@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { agentOpsGovernanceApi } from '../api/agentOpsGovernanceApi';
 import { MetricCatalogPage } from './MetricCatalogPage';
 import { RouterProvider } from '../../../../hooks/useRouter';
@@ -14,6 +14,7 @@ vi.mock('../api/agentOpsGovernanceApi', () => ({
     updateMetricDetail: vi.fn(),
     updateMetricDefinition: vi.fn(),
     updateMetricStatus: vi.fn(),
+    getMetricDomainsOverview: vi.fn(),
   },
 }));
 
@@ -75,6 +76,149 @@ const catalog = {
   },
 };
 
+const metricDomainsOverview = {
+  domains: [
+    {
+      domainId: 'domain-support',
+      domainCode: 'customer-support',
+      domainName: 'Клиентская поддержка',
+      description: 'Домен качества поддержки',
+      domainType: 'business',
+      domainTypeLabel: 'Бизнес',
+      parentDomainCode: null,
+      parentDomainName: null,
+      activeMetricCount: 1,
+      scoringModelLabel: 'Support Quality',
+      selectedProfileId: 'profile-support',
+      selectedVersionId: 'version-support',
+      thresholds: {
+        pass: 85,
+        warn: 70,
+        fail: 50,
+      },
+      verdictPolicyLabel: 'Взвешенное большинство',
+      inheritance: {
+        enabled: false,
+        inheritedCount: 0,
+        localCount: 1,
+        overriddenCount: 0,
+        inheritedPercent: 0,
+      },
+      overrideCount: 0,
+      conflictCount: 0,
+      lastChangedAt: '2026-05-14T08:00:00Z',
+      status: 'active',
+    },
+  ],
+  selectedDomainCode: 'customer-support',
+  inspector: null,
+  summary: {
+    totalDomains: 1,
+    activeDomains: 1,
+    draftDomains: 0,
+    businessDomains: 1,
+    technicalDomains: 0,
+    internalDomains: 0,
+    totalActiveMetrics: 1,
+    totalConflicts: 0,
+  },
+  filters: {
+    domainTypes: ['business'],
+    statuses: ['active'],
+    environments: [],
+    profileKinds: [],
+  },
+};
+
+const metricDomainInspector = {
+  domain: metricDomainsOverview.domains[0],
+  relatedProfiles: [
+    {
+      id: 'profile-support',
+      projectId: null,
+      name: 'Support Quality',
+      profileCode: 'support-quality',
+      profileKind: 'business',
+      status: 'active',
+      baseProfile: true,
+      starred: true,
+      overrideCount: 0,
+      conflictCount: 0,
+      draftVersionId: 'version-support',
+      publishedVersionId: null,
+      selectedVersionId: 'version-support',
+      selectedVersionStatus: 'draft',
+      supportedAgentTypes: ['support-agent'],
+      updatedAt: '2026-05-14T08:00:00Z',
+    },
+  ],
+  supportedAgentTypes: [
+    {
+      name: 'Support Agent',
+      description: 'Агент поддержки',
+      level: 'L3',
+      category: 'Support',
+      tags: ['support'],
+      supported: true,
+    },
+  ],
+  metricGroups: [
+    {
+      groupId: 'group-quality',
+      groupCode: 'quality',
+      groupName: 'Quality',
+      groupColor: '#2563eb',
+      weightPercent: 100,
+      metricCount: 1,
+      metrics: [
+        {
+          metricId: 'metric-1',
+          metricCode: 'accuracy',
+          metricName: 'Accuracy',
+          weightPercent: 100,
+          targetValue: 0.9,
+          warnThreshold: 0.7,
+          failThreshold: 0.5,
+          hardGate: false,
+          included: true,
+        },
+      ],
+    },
+  ],
+  scoringModel: {
+    modelId: 'profile-support',
+    modelVersionId: 'version-support',
+    version: 'v1',
+    versionStatus: 'draft',
+    formula: 'weighted_sum',
+    totalWeightPercent: 100,
+    scoreScale: 'percent',
+    verdictRanges: [],
+    latestSimulation: null,
+    latestScorecard: null,
+  },
+  hardGates: [],
+  conflicts: [],
+  environmentOverrides: [],
+  history: [
+    {
+      id: 'event-1',
+      entityType: 'evaluation_domain',
+      entityId: 'domain-support',
+      action: 'update',
+      actor: 'qa-owner',
+      label: 'Домен обновлен',
+      createdAt: '2026-05-14T08:00:00Z',
+    },
+  ],
+  editable: true,
+};
+
+const metricDomainsOverviewWithInspector = {
+  ...metricDomainsOverview,
+  inspector: metricDomainInspector,
+};
+
 const renderPage = () => {
   window.history.pushState({}, '', '/agentops/metric-catalog');
   const queryClient = new QueryClient({
@@ -93,6 +237,12 @@ const renderPage = () => {
 };
 
 describe('MetricCatalogPage', () => {
+  beforeEach(() => {
+    vi.mocked(agentOpsGovernanceApi.getMetricDomainsOverview).mockImplementation(async (query = {}) =>
+      query.domainCode ? metricDomainsOverviewWithInspector : metricDomainsOverview
+    );
+  });
+
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
@@ -324,6 +474,57 @@ describe('MetricCatalogPage', () => {
     await user.click(screen.getByRole('button', { name: 'Открыть дашборд риска' }));
 
     expect(window.location.pathname).toBe('/agentops/metrics/accuracy/risk-dashboard');
+  });
+
+  it('filters by metric domain and opens domain info from metric chips', async () => {
+    const user = userEvent.setup();
+    const metricWithDomain = {
+      ...metric,
+      domains: ['customer-support'],
+    };
+    vi.mocked(agentOpsGovernanceApi.searchMetricCatalog).mockResolvedValue({
+      ...catalog,
+      items: [metricWithDomain],
+      facets: {
+        ...catalog.facets,
+        domains: [{ value: 'customer-support', count: 1 }],
+      },
+    });
+    vi.mocked(agentOpsGovernanceApi.getMetricDetail).mockResolvedValue({
+      metric: metricWithDomain,
+      group: catalog.groups[0],
+      domains: [{ code: 'customer-support', name: 'Клиентская поддержка' }],
+      scenarios: [],
+      latestResult: null,
+      trend: [],
+      auditHistory: [],
+    });
+
+    renderPage();
+
+    expect((await screen.findAllByRole('button', { name: /Клиентская поддержка/ })).length).toBeGreaterThan(0);
+    await user.selectOptions(screen.getByLabelText('Домен'), 'customer-support');
+
+    await waitFor(() => {
+      expect(agentOpsGovernanceApi.searchMetricCatalog).toHaveBeenCalledWith(
+        expect.objectContaining({ domain: 'customer-support' })
+      );
+    });
+
+    await user.click(screen.getAllByRole('button', { name: /Клиентская поддержка/ })[0]);
+    expect(window.location.pathname).toBe('/agentops/metric-catalog');
+    await waitFor(() => {
+      expect(agentOpsGovernanceApi.getMetricDomainsOverview).toHaveBeenCalledWith(
+        expect.objectContaining({ domainCode: 'customer-support' })
+      );
+    });
+    expect(await screen.findByText(/Информация о домене/)).toBeTruthy();
+    expect(screen.getAllByText('Support Quality').length).toBeGreaterThan(0);
+    expect(screen.getByText('Назначенные группы метрик')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: /Открыть раздел домена/ }));
+    expect(window.location.pathname).toBe('/agentops/metric-domains');
+    expect(window.location.search).toContain('domainCode=customer-support');
   });
 
   it('edits existing metric through full detail endpoint', async () => {

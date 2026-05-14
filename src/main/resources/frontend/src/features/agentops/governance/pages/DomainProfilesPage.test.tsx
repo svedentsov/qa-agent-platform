@@ -384,7 +384,7 @@ describe('DomainProfilesPage', () => {
     renderPage(mismatchWorkspace);
 
     expect(screen.getByText('Домены каталога: Безопасность')).toBeTruthy();
-    expect(screen.getByText('Не отмечена для домена rag')).toBeTruthy();
+    expect(screen.getByText('Не отмечена для домена RAG')).toBeTruthy();
     expect(screen.getByText('METRIC_DOMAIN_MISMATCH')).toBeTruthy();
   });
 });

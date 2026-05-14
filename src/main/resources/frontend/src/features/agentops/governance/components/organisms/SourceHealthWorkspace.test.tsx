@@ -117,6 +117,7 @@ const data: SourceHealthResponse = {
       riskLevel: 'LOW',
       signalsCount: 128000000,
       metricsUsedCount: 12,
+      domains: ['Quality', 'qa', 'Safety', 'security', 'GenAI'],
       completenessPercent: 99.2,
       freshnessP95Seconds: 120,
       errorRatePercent: 0.18,
@@ -164,8 +165,21 @@ const data: SourceHealthResponse = {
 describe('SourceHealthWorkspace', () => {
   afterEach(cleanup);
 
+  const renderWorkspace = (payload = data) => render(
+    <SourceHealthWorkspace
+      data={payload}
+      formatDomain={(value) => ({
+        genai: 'RAG',
+        quality: 'QA',
+        qa: 'QA',
+        safety: 'Безопасность',
+        security: 'Безопасность',
+      }[value.trim().toLowerCase()] ?? value)}
+    />
+  );
+
   it('renders source table, health summary and quality events', () => {
-    render(<SourceHealthWorkspace data={data} />);
+    renderWorkspace();
 
     expect(screen.getByText('98.2%')).toBeTruthy();
     expect(screen.getByText('Телеметрия языковой модели')).toBeTruthy();
@@ -173,6 +187,7 @@ describe('SourceHealthWorkspace', () => {
     expect(screen.getByText('Итоговая уверенность')).toBeTruthy();
     expect(screen.getByText('67.0%')).toBeTruthy();
     expect(screen.getByText('Здоровье источников: 87.0')).toBeTruthy();
+    expect(screen.getByText('QA, Безопасность, RAG')).toBeTruthy();
     expect(screen.getByText('Метрики под угрозой')).toBeTruthy();
     expect(screen.getAllByText('Доля принятых ревью').length).toBeGreaterThan(0);
     expect(screen.getByText('Агент качества оценок')).toBeTruthy();
@@ -191,7 +206,7 @@ describe('SourceHealthWorkspace', () => {
   });
 
   it('filters sources and events by problem KPI click', () => {
-    render(<SourceHealthWorkspace data={data} />);
+    renderWorkspace();
 
     expect(screen.getByText('Телеметрия языковой модели')).toBeTruthy();
 

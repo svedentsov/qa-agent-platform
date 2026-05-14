@@ -570,8 +570,8 @@ public class AgentEvaluationPanelService {
                     .delta(round(delta))
                     .deltaUnit(dashboardKpi == null ? null : dashboardKpi.deltaUnit())
                     .deltaDirection(direction)
-                    .severity(required.key().equals("regression_risk") ? regressionRisk.status() : value == null ? dashboardKpi == null ? null : severityForDashboard(dashboardKpi.severity()) : severityForValue(value, required.lowerIsBetter()))
-                    .statusLabel(required.key().equals("regression_risk") ? regressionRisk.label() : value == null ? null : statusLabel(value, required.lowerIsBetter()))
+                    .severity(kpiSeverity(required.key(), value, required.lowerIsBetter(), dashboardKpi, regressionRisk))
+                    .statusLabel(kpiStatusLabel(required.key(), value, required.lowerIsBetter(), dashboardKpi, regressionRisk))
                     .source(required.source())
                     .build());
         }
@@ -1523,8 +1523,19 @@ public class AgentEvaluationPanelService {
         AgentRunReadModel runModel = run.orElse(null);
         AgentOpsScorecard scorecardModel = scorecard.orElse(null);
         UUID resolvedModelVersionId = firstNonNull(modelVersionId, scorecard.map(AgentOpsScorecard::getModelVersionId).orElse(null));
-        UUID resolvedProjectId = firstNonNull(projectId, scorecard.map(AgentOpsScorecard::getProjectId).orElse(null));
+        Map<String, Object> input = runModel == null
+                ? Map.of()
+                : jsonService.read(runModel.inputPayload(), OBJECT_MAP, Map.<String, Object>of());
+        UUID resolvedProjectId = firstNonNull(
+                projectId,
+                scorecard.map(AgentOpsScorecard::getProjectId).orElse(null),
+                inputUuid(input, "projectId", "project_id")
+        );
         OffsetDateTime startedAt = runModel == null ? null : runModel.startedAt();
+        String resolvedAgentName = firstNonBlank(
+                scorecardModel == null ? null : scorecardModel.getAgentName(),
+                runModel == null ? null : runModel.agentName()
+        );
         OffsetDateTime resolvedEnd = firstNonNull(
                 toOffset(end),
                 scorecardModel == null ? null : scorecardModel.getPeriodEnd(),
@@ -1549,8 +1560,13 @@ public class AgentEvaluationPanelService {
                 runId,
                 resolvedModelVersionId,
                 resolvedProjectId,
-                firstNonBlank(scorecardModel == null ? null : scorecardModel.getAgentName(), runModel == null ? null : runModel.agentName()),
-                firstNonBlank(scorecardModel == null ? null : scorecardModel.getAgentLevel(), runModel == null ? null : runModel.agentLevel()),
+                resolvedAgentName,
+                firstNonBlank(
+                        scorecardModel == null ? null : scorecardModel.getAgentLevel(),
+                        runModel == null ? null : runModel.agentLevel(),
+                        inputString(input, "agentLevel", "agent_level"),
+                        agentLevelFromRegistry(resolvedAgentName)
+                ),
                 runModel == null ? null : runModel.modelName(),
                 runModel == null ? null : runModel.status(),
                 scorecard.map(AgentOpsScorecard::getVerdict).orElse(runModel == null ? null : runModel.verdict()),
@@ -1565,6 +1581,43 @@ public class AgentEvaluationPanelService {
 
     private List<ScoringSimulationResponse.MetricScoreDto> metricScores(Optional<AgentOpsScorecard> scorecard) {
         return scorecard.map(this::metricScores).orElseGet(List::of);
+    }
+
+    private String inputString(Map<String, Object> input, String... keys) {
+        if (input == null || input.isEmpty()) {
+            return null;
+        }
+        for (String key : keys) {
+            Object value = input.get(key);
+            if (value instanceof String text && !text.isBlank()) {
+                return text.trim();
+            }
+        }
+        return null;
+    }
+
+    private UUID inputUuid(Map<String, Object> input, String... keys) {
+        String value = inputString(input, keys);
+        if (value == null) {
+            return null;
+        }
+        try {
+            return UUID.fromString(value);
+        } catch (IllegalArgumentException ignored) {
+            return null;
+        }
+    }
+
+    private String agentLevelFromRegistry(String agentName) {
+        if (agentName == null || agentName.isBlank()) {
+            return null;
+        }
+        return agentRegistryService.getAllAgents().stream()
+                .filter(definition -> definition.name() != null && definition.name().equalsIgnoreCase(agentName))
+                .map(definition -> definition.level() == null ? null : definition.level().name())
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElse(null);
     }
 
     private List<ScoringSimulationResponse.MetricScoreDto> metricScores(AgentOpsScorecard scorecard) {
@@ -1846,6 +1899,46 @@ public class AgentEvaluationPanelService {
         };
     }
 
+    private String kpiSeverity(
+            String key,
+            BigDecimal value,
+            boolean lowerIsBetter,
+            AgentMetricsDashboardResponse.KpiDto dashboardKpi,
+            RegressionOutcome regressionRisk
+    ) {
+        String normalized = normalize(key);
+        if ("regression_risk".equals(normalized)) {
+            return regressionRisk.status();
+        }
+        if (value == null) {
+            return dashboardKpi == null || dashboardKpi.formattedValue() == null ? "no_data" : severityForDashboard(dashboardKpi.severity());
+        }
+        if ("hard_gate_violations".equals(normalized) || normalized.contains("violation")) {
+            return value.compareTo(BigDecimal.ZERO) > 0 ? "fail" : "pass";
+        }
+        return severityForValue(value, lowerIsBetter);
+    }
+
+    private String kpiStatusLabel(
+            String key,
+            BigDecimal value,
+            boolean lowerIsBetter,
+            AgentMetricsDashboardResponse.KpiDto dashboardKpi,
+            RegressionOutcome regressionRisk
+    ) {
+        String normalized = normalize(key);
+        if ("regression_risk".equals(normalized)) {
+            return regressionRisk.label();
+        }
+        if (value == null && (dashboardKpi == null || dashboardKpi.formattedValue() == null)) {
+            return "Нет данных";
+        }
+        if (value != null && ("hard_gate_violations".equals(normalized) || normalized.contains("violation"))) {
+            return value.compareTo(BigDecimal.ZERO) > 0 ? "Высокий риск" : "Хорошо";
+        }
+        return value == null ? null : statusLabel(value, lowerIsBetter);
+    }
+
     private String severityForDashboard(String severity) {
         if (severity == null) {
             return "neutral";
@@ -1976,6 +2069,7 @@ public class AgentEvaluationPanelService {
                 || normalized.contains("risk")
                 || normalized.contains("error")
                 || normalized.contains("failure")
+                || normalized.contains("violation")
                 || normalized.contains("hallucination")
                 || normalized.contains("timeout");
     }

@@ -485,6 +485,20 @@ export const RunInspectorPage: React.FC = () => {
               <ExternalLink size={16} />
               Открыть трассировку
             </button>
+            <button
+              type="button"
+              className={styles.secondaryButton}
+              onClick={() => navigate(`/agentops/runs/${encodeURIComponent(appliedRunId || runIdInput)}/review${buildSearch({
+                modelVersionId: appliedModelVersionId,
+                projectId: appliedProjectId,
+                selectedSignalCode,
+                selectedMetricCode,
+              })}`)}
+              disabled={!appliedRunId && !runIdInput.trim()}
+            >
+              <ShieldAlert size={16} />
+              Детали аудита
+            </button>
           </div>
         </header>
 

@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { agentOpsGovernanceApi } from '../api/agentOpsGovernanceApi';
 import {
   useDomainManagementMatrix,
+  useRunMetricDomainSimulation,
   useUpdateDomainManagementFormulaSettings,
   useUpdateDomainManagementMetricRules,
   useUpsertDomainManagementEnvironmentOverride,
@@ -14,6 +15,7 @@ import {
 vi.mock('../api/agentOpsGovernanceApi', () => ({
   agentOpsGovernanceApi: {
     getDomainManagementMatrix: vi.fn(),
+    simulateMetricDomain: vi.fn(),
     updateDomainManagementFormulaSettings: vi.fn(),
     updateDomainManagementMetricRules: vi.fn(),
     upsertDomainManagementEnvironmentOverride: vi.fn(),
@@ -135,6 +137,59 @@ describe('domain-management query hooks', () => {
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['agentops', 'governance', 'domain-management-matrix'] });
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['agentops', 'governance', 'domain-profiles-workspace'] });
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['agentops', 'governance', 'evaluation-model-configuration'] });
+    });
+  });
+
+  it('доменная симуляция инвалидирует обзор доменов метрик', async () => {
+    const user = userEvent.setup();
+    const queryClient = createQueryClient();
+    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
+    vi.mocked(agentOpsGovernanceApi.simulateMetricDomain).mockResolvedValue({
+      modelVersionId: 'version-1',
+      modelVersion: 'v1',
+      totalScore: 91,
+      verdict: 'PASS',
+      metricScores: [],
+      hardGateResults: [],
+      summary: {
+        hardGatesPassed: 1,
+        hardGatesTotal: 1,
+        metricsBelowWarn: 0,
+        metricsBelowFail: 0,
+        topNegativeContributors: [],
+        topPositiveContributors: [],
+        groupBreakdown: [],
+      },
+    });
+
+    const Consumer: React.FC = () => {
+      const mutation = useRunMetricDomainSimulation();
+      return (
+        <button
+          type="button"
+          onClick={() => {
+            void mutation.mutateAsync({
+              domainCode: 'customer-support',
+              payload: { includeDecisionSummary: true },
+            });
+          }}
+        >
+          simulate
+        </button>
+      );
+    };
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Consumer />
+      </QueryClientProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'simulate' }));
+
+    await waitFor(() => {
+      expect(agentOpsGovernanceApi.simulateMetricDomain).toHaveBeenCalledWith('customer-support', { includeDecisionSummary: true });
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['agentops', 'governance', 'metric-domains-overview'] });
     });
   });
 });

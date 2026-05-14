@@ -5,6 +5,7 @@ import { agentOpsGovernanceApi } from './agentOpsGovernanceApi';
 vi.mock('../../../../api', () => ({
   api: {
     get: vi.fn(),
+    post: vi.fn(),
     put: vi.fn(),
   },
 }));
@@ -52,6 +53,87 @@ describe('вызовы API управления доменами AgentOps', () =
       },
     });
     expect(JSON.stringify(vi.mocked(api.get).mock.calls)).not.toMatch(/export|import/i);
+  });
+
+  it('getMetricDomainsOverview запрашивает русскоязычный экран доменов без export/import параметров', async () => {
+    vi.mocked(api.get).mockResolvedValue({
+      data: {
+        domains: [],
+        selectedDomainCode: null,
+        inspector: null,
+        summary: {
+          totalDomains: 0,
+          activeDomains: 0,
+          draftDomains: 0,
+          businessDomains: 0,
+          technicalDomains: 0,
+          internalDomains: 0,
+          totalActiveMetrics: 0,
+          totalConflicts: 0,
+        },
+        filters: {
+          domainTypes: ['business', 'technical', 'internal'],
+          statuses: ['active'],
+          environments: [],
+          profileKinds: ['profile'],
+        },
+      },
+    });
+
+    await agentOpsGovernanceApi.getMetricDomainsOverview({
+      domainCode: ' customer-support ',
+      query: ' поддержка ',
+      type: 'business',
+      status: '',
+      limit: 100,
+    });
+
+    expect(api.get).toHaveBeenCalledWith('/agentops/metric-domains', {
+      params: {
+        domainCode: 'customer-support',
+        query: 'поддержка',
+        type: 'business',
+        limit: 100,
+      },
+    });
+    expect(JSON.stringify(vi.mocked(api.get).mock.calls)).not.toMatch(/export|import/i);
+  });
+
+  it('не подменяет пользовательские коды доменов клиентскими алиасами', async () => {
+    vi.mocked(api.get).mockResolvedValue({
+      data: {
+        items: [],
+        groups: [],
+        facets: { statuses: [], hardGate: [], domains: [], profiles: [] },
+        pageMeta: { offset: 0, limit: 25, returned: 0, total: 0, hasMore: false },
+      },
+    });
+    vi.mocked(api.post).mockResolvedValue({
+      data: { domains: [], metricGroups: [], environments: [], summary: {} },
+    });
+
+    await agentOpsGovernanceApi.searchMetricCatalog({
+      domain: ' support ',
+      offset: 0,
+      limit: 25,
+    });
+    await agentOpsGovernanceApi.createDomainManagementDomain({
+      code: 'support',
+      name: 'Поддержка',
+    });
+
+    expect(api.get).toHaveBeenCalledWith('/agentops/metric-catalog/metrics/search', {
+      params: {
+        domain: 'support',
+        offset: 0,
+        limit: 25,
+      },
+    });
+    expect(api.post).toHaveBeenCalledWith('/agentops/domain-management/domains', {
+      code: 'support',
+      name: 'Поддержка',
+      updatedBy: undefined,
+    });
   });
 
   it('вызывает реальные command endpoints для metric rules, agent types и environment override', async () => {
@@ -103,6 +185,24 @@ describe('вызовы API управления доменами AgentOps', () =
       verdictWarnThreshold: 85,
       verdictFailThreshold: 70,
       updatedBy: 'qa-owner',
+    });
+  });
+
+  it('запускает симуляцию домена через отдельный backend endpoint без локальных metricValues', async () => {
+    vi.mocked(api.post).mockResolvedValue({ data: { totalScore: 91, verdict: 'pass' } });
+
+    await agentOpsGovernanceApi.simulateMetricDomain('customer-support', {
+      projectId: 'project-1',
+      includeDecisionSummary: true,
+      includeFormulaExplanation: true,
+      createdBy: 'qa-owner',
+    });
+
+    expect(api.post).toHaveBeenCalledWith('/agentops/metric-domains/customer-support/simulate', {
+      projectId: 'project-1',
+      includeDecisionSummary: true,
+      includeFormulaExplanation: true,
+      createdBy: 'qa-owner',
     });
   });
 });

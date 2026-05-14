@@ -54,6 +54,7 @@ public class PolicyPreviewService {
     private final ScoreVerdictThresholdService verdictThresholdService;
     private final ScoringSettingsResolver scoringSettingsResolver;
     private final AgentOpsJsonService jsonService;
+    private final FormulaScoringService formulaScoringService;
 
     public Mono<PolicyPreviewResponse> preview(
             UUID modelVersionId,
@@ -137,23 +138,26 @@ public class PolicyPreviewService {
     }
 
     private ScoringResult calculate(ScoringPlan plan, Map<String, BigDecimal> metricValues) {
+        ScoringResult result;
         if (plan.groupRules().isEmpty()) {
-            return scoringEngine.calculate(
+            result = scoringEngine.calculate(
                     plan.version().getId(),
                     plan.metricRules(),
                     metricValues,
                     plan.thresholds(),
                     plan.settings()
             );
+        } else {
+            result = scoringEngine.calculateGrouped(
+                    plan.version().getId(),
+                    plan.groupRules(),
+                    plan.metricRules(),
+                    metricValues,
+                    plan.thresholds(),
+                    plan.settings()
+            );
         }
-        return scoringEngine.calculateGrouped(
-                plan.version().getId(),
-                plan.groupRules(),
-                plan.metricRules(),
-                metricValues,
-                plan.thresholds(),
-                plan.settings()
-        );
+        return formulaScoringService.applyFormula(result, plan.version().getFormula(), plan.thresholds());
     }
 
     private PolicyPreviewResponse response(

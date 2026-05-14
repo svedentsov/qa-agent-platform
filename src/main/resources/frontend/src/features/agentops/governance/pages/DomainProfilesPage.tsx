@@ -23,6 +23,7 @@ import {
   DomainProfileMetricRowDto,
   DomainProfilesWorkspaceResponse,
 } from '../types';
+import { canonicalDomainCode, displayDomainName } from '../utils/metricDomains';
 import styles from '../styles/AgentOpsGovernance.module.css';
 
 const formatNumber = (value?: number | null, digits = 2): string => {
@@ -133,12 +134,16 @@ const gateActionLabel = (action?: string | null): string => {
 };
 
 const metricCatalogDomainsLabel = (row: DomainProfileMetricRowDto): string => {
-  const domains = row.catalogDomains ?? [];
+  const domains = Array.from(
+    new Map((row.catalogDomains ?? [])
+      .map((domain) => [canonicalDomainCode(domain.code), domain]))
+      .values()
+  );
   if (!domains.length) {
     return 'В каталоге домены не заданы';
   }
   return `Домены каталога: ${domains
-    .map((domain) => domain.name || domain.code)
+    .map((domain) => displayDomainName(domain.code, domain.name))
     .filter(Boolean)
     .join(', ')}`;
 };
@@ -182,7 +187,7 @@ const initialQueryValue = (key: string, fallback = ''): string => {
 };
 
 export const DomainProfilesPage: React.FC = () => {
-  const [domainCode, setDomainCode] = useState(() => initialQueryValue('domain'));
+  const [domainCode, setDomainCode] = useState(() => canonicalDomainCode(initialQueryValue('domain')));
   const [profileId, setProfileId] = useState(() => initialQueryValue('profile'));
   const [environment, setEnvironment] = useState(() => initialQueryValue('environment'));
   const [compareOpen, setCompareOpen] = useState(false);
@@ -200,6 +205,10 @@ export const DomainProfilesPage: React.FC = () => {
 
   const workspace = workspaceQuery.data;
   const selectedProfile = workspace?.inspector.profile ?? workspace?.profiles.find((profile) => profile.id === workspace.selectedProfileId) ?? null;
+  const domainNameByCode = useMemo(() => new Map((workspace?.domains ?? [])
+    .map((domain) => [canonicalDomainCode(domain.code), domain.name])), [workspace?.domains]);
+  const domainDisplayName = (code?: string | null): string =>
+    displayDomainName(code, domainNameByCode.get(canonicalDomainCode(code)));
   const rows = useMemo(() => matrixRows(workspace), [workspace]);
   const visibleColumnCount = MATRIX_COLUMNS.filter((column) => visibleColumns[column.id]).length;
   const matrixColumnSpan = visibleColumnCount + 2;
@@ -215,7 +224,7 @@ export const DomainProfilesPage: React.FC = () => {
       return;
     }
     if (!domainCode && workspace.selectedDomainCode) {
-      setDomainCode(workspace.selectedDomainCode);
+      setDomainCode(canonicalDomainCode(workspace.selectedDomainCode));
     }
     if (!profileId && isUuid(workspace.selectedProfileId)) {
       setProfileId(workspace.selectedProfileId);
@@ -263,14 +272,14 @@ export const DomainProfilesPage: React.FC = () => {
     createProfileMutation.mutate(
       {
         name: name.trim(),
-        domainCode: (workspace?.selectedDomainCode ?? domainCode) || 'universal',
+        domainCode: canonicalDomainCode(workspace?.selectedDomainCode ?? domainCode) || 'universal',
         inheritsFromModelId: selectedProfile?.id ?? null,
         supportedAgentTypes: selectedProfile?.supportedAgentTypes ?? [],
         createdBy: 'ui',
       },
       {
         onSuccess: (nextWorkspace) => {
-          setDomainCode(nextWorkspace.selectedDomainCode ?? domainCode);
+          setDomainCode(canonicalDomainCode(nextWorkspace.selectedDomainCode ?? domainCode));
           setProfileId(nextWorkspace.selectedProfileId ?? '');
           toast.success('Профиль создан');
         },
@@ -401,22 +410,25 @@ export const DomainProfilesPage: React.FC = () => {
             <span>Оценка агентов</span>
           </div>
           <div className={styles.domainProfilesDomainList}>
-            {(workspace?.domains ?? []).map((domain) => (
+            {(workspace?.domains ?? []).map((domain) => {
+              const code = canonicalDomainCode(domain.code);
+              return (
               <button
                 key={domain.code}
                 type="button"
-                className={`${styles.domainProfilesDomainButton} ${domainCode === domain.code || workspace?.selectedDomainCode === domain.code ? styles.domainProfilesDomainButtonActive : ''}`}
+                className={`${styles.domainProfilesDomainButton} ${domainCode === code || canonicalDomainCode(workspace?.selectedDomainCode) === code ? styles.domainProfilesDomainButtonActive : ''}`}
                 onClick={() => {
-                  setDomainCode(domain.code);
+                  setDomainCode(code);
                   setProfileId('');
                 }}
               >
-                <span>{domain.name}</span>
+                <span>{displayDomainName(code, domain.name)}</span>
                 <span className={domain.conflictCount ? styles.domainProfilesCounterDanger : styles.domainProfilesCounter}>
                   {domain.profileCount}
                 </span>
               </button>
-            ))}
+            );
+            })}
           </div>
         </aside>
 
@@ -553,7 +565,7 @@ export const DomainProfilesPage: React.FC = () => {
                         <span className={styles.domainProfilesMetricDomains}>{metricCatalogDomainsLabel(row.metric)}</span>
                         {row.metric.domainMismatch ? (
                           <span className={styles.domainProfilesDomainMismatch}>
-                            Не отмечена для домена {workspace?.selectedDomainCode ?? domainCode}
+                            Не отмечена для домена {domainDisplayName(workspace?.selectedDomainCode ?? domainCode)}
                           </span>
                         ) : null}
                       </td>
@@ -585,7 +597,7 @@ export const DomainProfilesPage: React.FC = () => {
           <section className={styles.domainProfilesInspectorSection}>
             <h3>{selectedProfile?.name ?? 'Инспектор'}</h3>
             <dl className={styles.domainProfilesMetaList}>
-              <div><dt>Домен</dt><dd>{selectedProfile?.domainCode ?? '—'}</dd></div>
+              <div><dt>Домен</dt><dd>{selectedProfile?.domainCode ? domainDisplayName(selectedProfile.domainCode) : '—'}</dd></div>
               <div><dt>Профиль</dt><dd>{selectedProfile?.profileCode ?? '—'}</dd></div>
               <div><dt>Наследуется</dt><dd>{selectedProfile?.inheritsFromName ?? '—'}</dd></div>
               <div><dt>Последнее изменение</dt><dd>{selectedProfile?.updatedAt ? new Date(selectedProfile.updatedAt).toLocaleString() : '—'}</dd></div>

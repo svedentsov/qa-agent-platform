@@ -1,21 +1,26 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { Copy, FileText, Play, Square, X } from 'lucide-react';
+import { Copy, FileText, Play, Plus, Save, Square, TimerReset, Trash2, X } from 'lucide-react';
 import {
     JobExecutionHistoryRow,
     JobExecutionResponse,
     JobStatus,
     JobTriggerType,
+    RescheduleJobRequest,
+    ScheduleResourceRequirementRequest,
     ScheduledJobResponse,
 } from '../types/schedule.types';
 import {
     useExecutionLogs,
+    useJobResources,
     useJobExecutionDetail,
     useJobExecutionHistory,
     useScheduleAudit,
     useScheduleJobSummary,
+    useScheduleResourceActions,
+    useScheduleResources,
     useScheduleSummaryActions,
 } from '../hooks/useScheduleJobs';
 import * as api from '../api/scheduleApi';
@@ -34,9 +39,19 @@ const triggerLabels: Record<JobTriggerType, string> = {
     CRON: 'Расписание',
     INTERVAL: 'Интервал',
     ONE_TIME: 'Однократно',
+    EVENT: 'Событие',
 };
 
-type DetailTab = 'overview' | 'history' | 'parameters' | 'logs' | 'errors' | 'audit';
+type DetailTab = 'overview' | 'schedule' | 'resources' | 'history' | 'parameters' | 'logs' | 'errors' | 'audit';
+
+interface RescheduleForm {
+    triggerType: JobTriggerType;
+    cronExpression: string;
+    intervalMs: number;
+    executeAt: string;
+    timeZone: string;
+    enabled: boolean;
+}
 
 interface JobDetailPanelProps {
     job: ScheduledJobResponse;
@@ -54,8 +69,13 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
     const queryClient = useQueryClient();
     const [activeTab, setActiveTab] = useState<DetailTab>('overview');
     const [statusFilter, setStatusFilter] = useState('');
+    const [resourceDraft, setResourceDraft] = useState<ScheduleResourceRequirementRequest[]>([]);
+    const [rescheduleForm, setRescheduleForm] = useState<RescheduleForm>(() => rescheduleFormFromJob(job));
 
     const { data: summary } = useScheduleJobSummary(job.id);
+    const { data: resourcePools = [] } = useScheduleResources();
+    const { data: jobResources = [] } = useJobResources(job.id);
+    const resourceActions = useScheduleResourceActions();
     const { data: history } = useJobExecutionHistory(job.id, {
         status: statusFilter || undefined,
         page: 0,
@@ -69,6 +89,19 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
     const { data: executionLogs } = useExecutionLogs(selectedExecutionId ?? null);
     const { data: audit } = useScheduleAudit(job.id);
     const summaryActions = useScheduleSummaryActions();
+
+    useEffect(() => {
+        setResourceDraft(jobResources.map(resource => ({
+            resourceCode: resource.resourceCode,
+            requiredUnits: resource.requiredUnits,
+            usageMode: resource.usageMode,
+            notes: resource.notes,
+        })));
+    }, [jobResources]);
+
+    useEffect(() => {
+        setRescheduleForm(rescheduleFormFromJob(job));
+    }, [job]);
 
     const executeMutation = useMutation({
         mutationFn: () => api.executeJob(job.id),
@@ -112,6 +145,60 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
         }
     };
 
+    const resourceValidationError = validateResourceDraft(resourceDraft);
+
+    const addResourceRequirement = () => {
+        const availablePool = resourcePools.find(pool => !resourceDraft.some(requirement => requirement.resourceCode === pool.code));
+        setResourceDraft(current => [
+            ...current,
+            {
+                resourceCode: availablePool?.code ?? 'WORKER_POOL',
+                requiredUnits: 1,
+                usageMode: 'SHARED',
+                notes: null,
+            },
+        ]);
+    };
+
+    const updateResourceRequirement = (index: number, patch: Partial<ScheduleResourceRequirementRequest>) => {
+        setResourceDraft(current => current.map((requirement, currentIndex) =>
+            currentIndex === index ? { ...requirement, ...patch } : requirement
+        ));
+    };
+
+    const removeResourceRequirement = (index: number) => {
+        setResourceDraft(current => current.filter((_, currentIndex) => currentIndex !== index));
+    };
+
+    const saveResourceRequirements = async () => {
+        if (resourceValidationError) {
+            toast.error(resourceValidationError);
+            return;
+        }
+        try {
+            await resourceActions.replaceRequirementsMutation.mutateAsync({ jobId: job.id, requirements: resourceDraft });
+            toast.success('Требования к ресурсам сохранены');
+        } catch (error) {
+            toast.error(`Ошибка: ${(error as Error).message}`);
+        }
+    };
+
+    const saveReschedule = async () => {
+        const validationError = validateRescheduleForm(rescheduleForm);
+        if (validationError) {
+            toast.error(validationError);
+            return;
+        }
+        const request = rescheduleRequest(rescheduleForm);
+        try {
+            await resourceActions.rescheduleMutation.mutateAsync({ jobId: job.id, request });
+            toast.success('Расписание обновлено');
+            onRefresh();
+        } catch (error) {
+            toast.error(`Ошибка: ${(error as Error).message}`);
+        }
+    };
+
     const overview = summary?.job;
     const retryDescription = summary?.retryPolicy?.humanDescription ?? `${job.maxRetries ?? 0} повторов`;
     const historyRows = history?.items ?? fallbackHistoryRows(executions);
@@ -121,6 +208,8 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
 
     const tabs = useMemo(() => [
         { id: 'overview' as const, label: 'Обзор' },
+        { id: 'schedule' as const, label: 'Расписание' },
+        { id: 'resources' as const, label: 'Ресурсы' },
         { id: 'history' as const, label: 'История запусков' },
         { id: 'parameters' as const, label: 'Параметры' },
         { id: 'logs' as const, label: 'Логи' },
@@ -210,6 +299,177 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
                             )}
                         </section>
                     </>
+                )}
+
+                {activeTab === 'schedule' && (
+                    <section className={styles.panelSection}>
+                        <div className={styles.sectionToolbar}>
+                            <h4 className={styles.panelSectionTitle}>Быстрый перенос</h4>
+                            <button
+                                className={styles.iconButton}
+                                onClick={saveReschedule}
+                                disabled={resourceActions.rescheduleMutation.isPending}
+                                title="Сохранить расписание"
+                                type="button"
+                            >
+                                <TimerReset size={16} />
+                            </button>
+                        </div>
+                        <div className={styles.formStack}>
+                            <label className={styles.formField}>
+                                <span>Тип триггера</span>
+                                <select
+                                    className={styles.compactSelect}
+                                    value={rescheduleForm.triggerType}
+                                    onChange={(event) => setRescheduleForm(current => ({
+                                        ...current,
+                                        triggerType: event.target.value as JobTriggerType,
+                                    }))}
+                                >
+                                    <option value="CRON">Расписание</option>
+                                    <option value="INTERVAL">Интервал</option>
+                                    <option value="ONE_TIME">Один раз</option>
+                                    <option value="EVENT">Событие</option>
+                                </select>
+                            </label>
+                            {rescheduleForm.triggerType === 'CRON' && (
+                                <label className={styles.formField}>
+                                    <span>Cron-выражение</span>
+                                    <input
+                                        className={styles.compactInput}
+                                        value={rescheduleForm.cronExpression}
+                                        onChange={(event) => setRescheduleForm(current => ({ ...current, cronExpression: event.target.value }))}
+                                        placeholder="0 3 * * *"
+                                    />
+                                </label>
+                            )}
+                            {rescheduleForm.triggerType === 'INTERVAL' && (
+                                <label className={styles.formField}>
+                                    <span>Интервал, мс</span>
+                                    <input
+                                        className={styles.compactInput}
+                                        type="number"
+                                        min={1000}
+                                        value={rescheduleForm.intervalMs}
+                                        onChange={(event) => setRescheduleForm(current => ({ ...current, intervalMs: Number(event.target.value) }))}
+                                    />
+                                </label>
+                            )}
+                            {rescheduleForm.triggerType === 'ONE_TIME' && (
+                                <label className={styles.formField}>
+                                    <span>Дата запуска</span>
+                                    <input
+                                        className={styles.compactInput}
+                                        type="datetime-local"
+                                        value={rescheduleForm.executeAt}
+                                        onChange={(event) => setRescheduleForm(current => ({ ...current, executeAt: event.target.value }))}
+                                    />
+                                </label>
+                            )}
+                            <label className={styles.formField}>
+                                <span>Часовой пояс</span>
+                                <input
+                                    className={styles.compactInput}
+                                    value={rescheduleForm.timeZone}
+                                    onChange={(event) => setRescheduleForm(current => ({ ...current, timeZone: event.target.value }))}
+                                />
+                            </label>
+                            <label className={styles.checkboxRow}>
+                                <input
+                                    type="checkbox"
+                                    checked={rescheduleForm.enabled}
+                                    onChange={(event) => setRescheduleForm(current => ({ ...current, enabled: event.target.checked }))}
+                                />
+                                <span>Задача активна</span>
+                            </label>
+                            <button
+                                type="button"
+                                className={styles.primaryAction}
+                                onClick={saveReschedule}
+                                disabled={resourceActions.rescheduleMutation.isPending}
+                            >
+                                <Save size={15} />
+                                Сохранить перенос
+                            </button>
+                        </div>
+                    </section>
+                )}
+
+                {activeTab === 'resources' && (
+                    <section className={styles.panelSection}>
+                        <div className={styles.sectionToolbar}>
+                            <h4 className={styles.panelSectionTitle}>Требования к ресурсам</h4>
+                            <button
+                                className={styles.iconButton}
+                                onClick={addResourceRequirement}
+                                disabled={resourcePools.length > 0 && resourceDraft.length >= resourcePools.length}
+                                title="Добавить ресурс"
+                                type="button"
+                            >
+                                <Plus size={16} />
+                            </button>
+                        </div>
+                        <div className={styles.resourceEditorList}>
+                            {resourceDraft.length === 0 ? (
+                                <p className={styles.emptyText}>Используется резервное требование: `WORKER_POOL = 1`.</p>
+                            ) : resourceDraft.map((requirement, index) => (
+                                <div key={`${requirement.resourceCode}-${index}`} className={styles.resourceEditorItem}>
+                                    <select
+                                        className={styles.compactSelect}
+                                        value={requirement.resourceCode}
+                                        onChange={(event) => updateResourceRequirement(index, { resourceCode: event.target.value })}
+                                    >
+                                        {resourcePools.map(pool => (
+                                            <option key={pool.code} value={pool.code}>
+                                                {pool.name}
+                                            </option>
+                                        ))}
+                                        {resourcePools.length === 0 && <option value={requirement.resourceCode}>{requirement.resourceCode}</option>}
+                                    </select>
+                                    <input
+                                        className={styles.compactInput}
+                                        type="number"
+                                        min={1}
+                                        value={requirement.requiredUnits ?? 1}
+                                        onChange={(event) => updateResourceRequirement(index, { requiredUnits: Number(event.target.value) })}
+                                        aria-label="Единицы ресурса"
+                                    />
+                                    <select
+                                        className={styles.compactSelect}
+                                        value={requirement.usageMode ?? 'SHARED'}
+                                        onChange={(event) => updateResourceRequirement(index, { usageMode: event.target.value })}
+                                    >
+                                        <option value="SHARED">Общий</option>
+                                        <option value="EXCLUSIVE">Эксклюзивный</option>
+                                    </select>
+                                    <input
+                                        className={styles.compactInput}
+                                        value={requirement.notes ?? ''}
+                                        onChange={(event) => updateResourceRequirement(index, { notes: event.target.value })}
+                                        placeholder="Комментарий"
+                                    />
+                                    <button
+                                        type="button"
+                                        className={styles.iconButton}
+                                        onClick={() => removeResourceRequirement(index)}
+                                        title="Удалить ресурс"
+                                    >
+                                        <Trash2 size={15} />
+                                    </button>
+                                </div>
+                            ))}
+                        </div>
+                        {resourceValidationError && <p className={styles.errorText}>{resourceValidationError}</p>}
+                        <button
+                            type="button"
+                            className={styles.primaryAction}
+                            onClick={saveResourceRequirements}
+                            disabled={resourceActions.replaceRequirementsMutation.isPending || !!resourceValidationError}
+                        >
+                            <Save size={15} />
+                            Сохранить ресурсы
+                        </button>
+                    </section>
                 )}
 
                 {activeTab === 'history' && (
@@ -306,6 +566,49 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
     );
 };
 
+const rescheduleFormFromJob = (job: ScheduledJobResponse): RescheduleForm => ({
+    triggerType: job.triggerType,
+    cronExpression: job.cronExpression ?? '0 3 * * *',
+    intervalMs: job.intervalMs ?? 900_000,
+    executeAt: toDateTimeLocal(job.executeAt),
+    timeZone: job.timeZone ?? 'Europe/Moscow',
+    enabled: job.enabled,
+});
+
+const validateResourceDraft = (requirements: ScheduleResourceRequirementRequest[]) => {
+    const seen = new Set<string>();
+    for (const requirement of requirements) {
+        const code = requirement.resourceCode?.trim();
+        if (!code) return 'Выберите ресурс для каждой строки';
+        if (seen.has(code)) return `Ресурс ${code} выбран дважды`;
+        seen.add(code);
+        if (!requirement.requiredUnits || requirement.requiredUnits <= 0) {
+            return 'Количество единиц ресурса должно быть больше 0';
+        }
+        if (requirement.usageMode && !['SHARED', 'EXCLUSIVE'].includes(requirement.usageMode)) {
+            return 'Режим ресурса должен быть SHARED или EXCLUSIVE';
+        }
+    }
+    return null;
+};
+
+const validateRescheduleForm = (form: RescheduleForm) => {
+    if (!form.timeZone.trim()) return 'Укажите часовой пояс';
+    if (form.triggerType === 'CRON' && !form.cronExpression.trim()) return 'Укажите cron-выражение';
+    if (form.triggerType === 'INTERVAL' && (!form.intervalMs || form.intervalMs < 1000)) return 'Интервал должен быть не меньше 1000 мс';
+    if (form.triggerType === 'ONE_TIME' && !form.executeAt) return 'Укажите дату одноразового запуска';
+    return null;
+};
+
+const rescheduleRequest = (form: RescheduleForm): RescheduleJobRequest => ({
+    triggerType: form.triggerType,
+    cronExpression: form.triggerType === 'CRON' ? form.cronExpression.trim() : null,
+    intervalMs: form.triggerType === 'INTERVAL' ? form.intervalMs : null,
+    executeAt: form.triggerType === 'ONE_TIME' ? toIsoString(form.executeAt) : null,
+    timeZone: form.timeZone.trim(),
+    enabled: form.enabled,
+});
+
 const InfoRow: React.FC<{ label: string; value: string }> = ({ label, value }) => (
     <div className={styles.infoRow}>
         <span className={styles.infoLabel}>{label}</span>
@@ -342,6 +645,18 @@ const fallbackHistoryRows = (executions: JobExecutionResponse[]): JobExecutionHi
 const formatDate = (dateStr: string | null | undefined) => {
     if (!dateStr) return '-';
     return new Date(dateStr).toLocaleString('ru-RU');
+};
+
+const toDateTimeLocal = (dateStr: string | null | undefined) => {
+    if (!dateStr) return '';
+    const date = new Date(dateStr);
+    if (Number.isNaN(date.getTime())) return '';
+    return date.toISOString().slice(0, 16);
+};
+
+const toIsoString = (dateTimeLocal: string) => {
+    if (!dateTimeLocal) return null;
+    return new Date(dateTimeLocal).toISOString();
 };
 
 const formatDuration = (ms: number | null | undefined) => {

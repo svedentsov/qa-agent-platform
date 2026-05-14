@@ -65,6 +65,7 @@ public class WhatIfSimulationService {
     private final AgentOpsJsonService jsonService;
     private final AgentOpsAuditService auditService;
     private final AgentOpsActorResolver actorResolver;
+    private final FormulaScoringService formulaScoringService;
 
     public Mono<WhatIfSimulationResponse> simulate(UUID modelVersionId, WhatIfSimulationRequest request) {
         if (request == null) {
@@ -649,10 +650,13 @@ public class WhatIfSimulationService {
     ) {
         ScoreVerdictThresholds thresholds = resolveThresholds(version, request);
         ScoringSettings settings = resolveSettings(version, request);
+        ScoringResult result;
         if (groupRules == null || groupRules.isEmpty()) {
-            return scoringEngine.calculate(modelVersionId, metricRules, values, thresholds, settings);
+            result = scoringEngine.calculate(modelVersionId, metricRules, values, thresholds, settings);
+        } else {
+            result = scoringEngine.calculateGrouped(modelVersionId, groupRules, metricRules, values, thresholds, settings);
         }
-        return scoringEngine.calculateGrouped(modelVersionId, groupRules, metricRules, values, thresholds, settings);
+        return formulaScoringService.applyFormula(result, version.getFormula(), thresholds);
     }
 
     private Mono<List<ScoringMetricRule>> resolveRules(UUID modelVersionId, WhatIfSimulationRequest request) {

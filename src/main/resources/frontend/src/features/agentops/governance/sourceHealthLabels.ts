@@ -1,3 +1,5 @@
+import { displayDomainName } from './utils/metricDomains';
+
 const normalizeKey = (value?: string | null): string => (value ?? '').trim().toLowerCase();
 const EMPTY_LABEL = 'Нет данных';
 
@@ -66,18 +68,6 @@ const METRIC_LABELS_BY_NAME: Record<string, string> = {
   'response appropriateness': 'Уместность ответа',
 };
 
-const DOMAIN_LABELS: Record<string, string> = {
-  security: 'Безопасность',
-  safety: 'Безопасность',
-  compliance: 'Комплаенс',
-  operations: 'Операции',
-  reliability: 'Надежность',
-  quality: 'Качество',
-  observability: 'Наблюдаемость',
-  cost: 'Стоимость',
-  finance: 'Финансы',
-};
-
 const ENVIRONMENT_LABELS: Record<string, string> = {
   all: 'Все окружения',
   prod: 'Продакшен',
@@ -89,6 +79,21 @@ const ENVIRONMENT_LABELS: Record<string, string> = {
   test: 'Тест',
   qa: 'QA',
   sandbox: 'Песочница',
+};
+
+const DOMAIN_LABELS: Record<string, string> = {
+  compliance: 'Комплаенс',
+  cost: 'Стоимость',
+  finance: 'Финансы',
+  genai: 'GenAI',
+  performance: 'Производительность',
+  qa: 'QA',
+  quality: 'Качество',
+  rag: 'RAG',
+  reliability: 'Надежность',
+  safety: 'Безопасность',
+  security: 'Безопасность',
+  ux: 'UX',
 };
 
 const RISK_LABELS: Record<string, string> = {
@@ -160,8 +165,7 @@ export const translateKnownText = (value?: string | null): string => {
   }
   const exact = fromDictionary(TEXT_LABELS, value)
     ?? fromDictionary(METRIC_LABELS_BY_NAME, value)
-    ?? fromDictionary(SOURCE_LABELS_BY_NAME, value)
-    ?? fromDictionary(DOMAIN_LABELS, value);
+    ?? fromDictionary(SOURCE_LABELS_BY_NAME, value);
   if (exact) {
     return exact;
   }
@@ -172,7 +176,8 @@ export const formatEnvironmentLabel = (value?: string | null): string => fromDic
 
 export const formatRiskLabel = (value?: string | null): string => fromDictionary(RISK_LABELS, value) ?? value ?? EMPTY_LABEL;
 
-export const formatDomainLabel = (value?: string | null): string => fromDictionary(DOMAIN_LABELS, value) ?? (translateKnownText(value) || EMPTY_LABEL);
+export const formatDomainLabel = (value?: string | null): string =>
+  fromDictionary(DOMAIN_LABELS, value) ?? (displayDomainName(value) || (translateKnownText(value) || EMPTY_LABEL));
 
 export const formatSourceTypeLabel = (value?: string | null): string => fromDictionary(SOURCE_TYPE_LABELS, value) ?? (translateKnownText(value) || EMPTY_LABEL);
 
@@ -198,8 +203,6 @@ export const formatMetricLabel = (code?: string | null, name?: string | null): s
 };
 
 export const formatMetricGroupLabel = (code?: string | null, name?: string | null): string => {
-  const label = fromDictionary(DOMAIN_LABELS, code)
-    ?? fromDictionary(DOMAIN_LABELS, name)
-    ?? (translateKnownText(name) || undefined);
+  const label = translateKnownText(name) || undefined;
   return label || code || 'Без группы';
 };

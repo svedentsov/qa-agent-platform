@@ -21,6 +21,7 @@ import io.r2dbc.postgresql.codec.Json;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.ai.chat.prompt.Prompt;
@@ -33,8 +34,10 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -50,6 +53,8 @@ class SupportQualityScenarioExecutionServiceTest {
     private ResilientLlmExecutor resilientLlmExecutor;
     @Mock
     private LlmClient llmClient;
+    @Mock
+    private RunInspectorRuntimePersistenceService runtimePersistenceService;
 
     private AgentRegistryService agentRegistryService;
     private SupportQualityScenarioExecutionService service;
@@ -71,8 +76,10 @@ class SupportQualityScenarioExecutionServiceTest {
                         BigDecimal.valueOf(80),
                         BigDecimal.valueOf(60),
                         BigDecimal.valueOf(40)
-                )
+                ),
+                runtimePersistenceService
         );
+        when(runtimePersistenceService.recordRuntime(any(), any())).thenReturn(Mono.empty());
     }
 
     @Test
@@ -103,7 +110,17 @@ class SupportQualityScenarioExecutionServiceTest {
                         getName(),
                         AgentResult.Status.SUCCESS,
                         "Ответ сформирован",
-                        Map.of("response", "Я проверю заказ и объясню условия возврата.")
+                        Map.of(
+                                "response", "Я проверю заказ и объясню условия возврата.",
+                                "toolCalls", List.of(Map.of(
+                                        "toolName", "order_lookup",
+                                        "status", "success",
+                                        "offsetMs", 120,
+                                        "durationMs", 40,
+                                        "inputSummary", "order lookup",
+                                        "outputSummary", "order found"
+                                ))
+                        )
                 ));
             }
         });
@@ -168,6 +185,23 @@ class SupportQualityScenarioExecutionServiceTest {
         assertEquals("registered_agent", execution.executionMode());
         assertEquals(0, BigDecimal.valueOf(0.91).compareTo(execution.metricValues().get("resolution_completeness")));
         assertEquals(historyId, execution.executionHistoryId());
+        @SuppressWarnings({"rawtypes", "unchecked"})
+        ArgumentCaptor<List<RunInspectorRuntimePersistenceService.TraceEventCommand>> traceCaptor =
+                ArgumentCaptor.forClass((Class) List.class);
+        verify(runtimePersistenceService, atLeast(2)).recordRuntime(any(), traceCaptor.capture());
+        List<RunInspectorRuntimePersistenceService.TraceEventCommand> traceEvents = traceCaptor.getAllValues().stream()
+                .flatMap(List::stream)
+                .toList();
+        assertEquals(List.of("user_input", "agent_start", "tool_call", "agent_output", "scorecard_calculated"),
+                traceEvents.stream().map(RunInspectorRuntimePersistenceService.TraceEventCommand::eventType).toList());
+        assertTrue(traceEvents.stream().allMatch(event -> runId.equals(event.runId())));
+        RunInspectorRuntimePersistenceService.TraceEventCommand toolCall = traceEvents.stream()
+                .filter(event -> "tool_call".equals(event.eventType()))
+                .findFirst()
+                .orElseThrow();
+        assertEquals("order_lookup", toolCall.name());
+        assertEquals(120L, toolCall.offsetMs());
+        assertEquals(40L, toolCall.durationMs());
         verify(llmGateway, never()).call(any(), any());
     }
 }

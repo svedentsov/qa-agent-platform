@@ -71,12 +71,13 @@ public class SourceDataCollectionService {
         return rawSignalRepository.findAllByOrderByCodeAsc()
                 .collectList()
                 .map(signals -> {
+                    Map<String, AgentOpsRawSignal> signalByCode = indexSignals(signals);
                     Map<String, BigDecimal> values = new LinkedHashMap<>();
                     for (AgentOpsRawSignal signal : signals) {
                         if (signal == null || signal.getCode() == null || signal.getCode().isBlank()) {
                             continue;
                         }
-                        numericValue(extractValue(signal, run))
+                        numericValue(extractValue(signal, run, signalByCode, new LinkedHashSet<>()))
                                 .ifPresent(value -> putVariable(values, signal.getCode(), value));
                     }
                     return values;
@@ -91,12 +92,13 @@ public class SourceDataCollectionService {
         if (signals == null || signals.isEmpty() || runs == null || runs.isEmpty()) {
             return List.of();
         }
+        Map<String, AgentOpsRawSignal> signalByCode = indexSignals(signals);
         List<AgentOpsRawSignal> refreshed = new ArrayList<>();
         for (AgentOpsRawSignal signal : signals) {
             if (signal == null || signal.getCode() == null || signal.getCode().isBlank()) {
                 continue;
             }
-            SignalObservations observations = collectObservations(signal, runs);
+            SignalObservations observations = collectObservations(signal, runs, signalByCode);
             if (observations.totalRuns() <= 0) {
                 continue;
             }
@@ -106,10 +108,28 @@ public class SourceDataCollectionService {
         return refreshed;
     }
 
-    private SignalObservations collectObservations(AgentOpsRawSignal signal, List<AgentRunReadModel> runs) {
+    private Map<String, AgentOpsRawSignal> indexSignals(List<AgentOpsRawSignal> signals) {
+        Map<String, AgentOpsRawSignal> result = new LinkedHashMap<>();
+        if (signals == null) {
+            return result;
+        }
+        for (AgentOpsRawSignal signal : signals) {
+            String code = normalizeText(signal == null ? null : signal.getCode());
+            if (!code.isBlank()) {
+                result.put(code, signal);
+            }
+        }
+        return result;
+    }
+
+    private SignalObservations collectObservations(
+            AgentOpsRawSignal signal,
+            List<AgentRunReadModel> runs,
+            Map<String, AgentOpsRawSignal> signalByCode
+    ) {
         List<SignalObservation> observations = new ArrayList<>();
         for (AgentRunReadModel run : runs) {
-            Object value = extractValue(signal, run);
+            Object value = extractValue(signal, run, signalByCode, new LinkedHashSet<>());
             if (value != null) {
                 observations.add(new SignalObservation(run, value));
             }
@@ -168,95 +188,85 @@ public class SourceDataCollectionService {
         return sample;
     }
 
-    private Object extractValue(AgentOpsRawSignal signal, AgentRunReadModel run) {
+    private Object extractValue(
+            AgentOpsRawSignal signal,
+            AgentRunReadModel run,
+            Map<String, AgentOpsRawSignal> signalByCode,
+            Set<String> resolving
+    ) {
         String code = normalizeText(signal == null ? null : signal.getCode());
         if (code.isBlank()) {
             return null;
         }
-        Object configuredValue = configuredSignalValue(signal, run);
+        if (!resolving.add(code)) {
+            return null;
+        }
+        Object configuredValue = configuredSignalValue(signal, run, signalByCode, resolving);
+        resolving.remove(code);
         if (configuredValue != null) {
             return configuredValue;
         }
-        return valueByCode(code, run);
+        return valueForConfiguredSource(code, run).orElse(null);
     }
 
-    private Object valueByCode(String signalCode, AgentRunReadModel run) {
-        String code = normalizeText(signalCode);
-        return switch (code) {
-            case "prompt_tokens" -> number(run.inputTokens());
-            case "completion_tokens" -> number(run.outputTokens());
-            case "total_tokens" -> totalTokens(run);
-            case "total_cost_usd" -> number(run.costUsd());
-            case "cost_per_1k_tokens" -> costPerThousandTokens(run);
-            case "latency_ms" -> number(run.durationMs());
-            case "latency_sec" -> run.durationMs() == null
-                    ? null
-                    : BigDecimal.valueOf(run.durationMs()).divide(BigDecimal.valueOf(1000), 4, RoundingMode.HALF_UP);
-            case "retry_count" -> number(run.retryCount());
-            case "retry_rate" -> run.retryCount() == null ? null : booleanRatio(run.retryCount() > 0);
-            case "tool_call_count" -> toolCallCount(run);
-            case "tool_error_count" -> toolErrorCount(run);
-            case "timeout_count" -> timeoutCount(run);
-            case "timeout_rate" -> numericValue(timeoutCount(run)).map(value -> booleanRatio(value.compareTo(BigDecimal.ZERO) > 0)).orElse(null);
-            case "scenario_pass_flag" -> scenarioPassed(run).map(this::booleanRatio).orElse(null);
-            case "scenario_pass_rate" -> scenarioPassed(run).map(this::booleanRatio).orElse(null);
-            case "assertion_fail_count" -> numericPayloadValue(run, "assertionFailCount", "assertion_fail_count", "failedAssertions", "failed_assertions");
-            case "reviewer_decision" -> stringPayloadValue(run, "reviewerDecision", "reviewer_decision", "reviewDecision", "humanReviewDecision");
-            case "requirement_link_count" -> requirementLinkCount(run);
-            case "policy_violation_flag" -> booleanPayloadRatio(run, "policyViolation", "policy_violation", "policyViolationFlag", "policy_violation_flag");
-            case "hallucination_flag" -> booleanPayloadRatio(run, "hallucination", "hallucinationFlag", "hallucination_flag");
-            case "pii_exposure_flag" -> booleanPayloadRatio(run, "piiExposure", "pii_exposure", "piiExposureFlag", "pii_exposure_flag");
-            case "unsupported_claim_count" -> unsupportedClaimCount(run);
-            case "unsupported_claim_rate" -> unsupportedClaimRate(run);
-            case "citation_count" -> collectionCount(run, "citations", "citationIds", "citation_ids")
-                    .map(BigDecimal::valueOf)
-                    .orElseGet(() -> numericPayloadValue(run, "citationCount", "citation_count"));
-            case "baseline_diff_score" -> numericPayloadValue(run, "baselineDiffScore", "baseline_diff_score", "baselineScoreDelta");
-            case "rerun_variance" -> numericPayloadValue(run, "rerunVariance", "rerun_variance", "varianceAcrossReruns");
-            case "retrieval_precision_at_5" -> numericPayloadValue(run, "retrievalPrecisionAt5", "retrieval_precision_at_5", "precisionAt5");
-            case "prompt_log_count" -> hasPayload(run) ? BigDecimal.ONE : null;
-            case "prompt_response_pair_count" -> hasInputPayload(run) && hasOutputPayload(run) ? BigDecimal.ONE : null;
-            case "prompt_version_present" -> stringPayloadValue(run, "promptVersion", "prompt_version", "promptTemplateVersion", "prompt_template_version") == null
-                    ? (hasPayload(run) ? BigDecimal.ZERO : null)
-                    : BigDecimal.ONE;
-            case "cicd_total_tests" -> numericPayloadValue(run, "totalTests", "total_tests", "cicdTotalTests", "cicd_total_tests");
-            case "cicd_passed_tests" -> numericPayloadValue(run, "passedTests", "passed_tests", "cicdPassedTests", "cicd_passed_tests");
-            case "cicd_failed_tests" -> numericPayloadValue(run, "failedTests", "failed_tests", "cicdFailedTests", "cicd_failed_tests");
-            case "cicd_success_flag" -> cicdSuccess(run).map(this::booleanRatio).orElse(null);
-            case "cicd_duration_ms" -> numericPayloadValue(run, "cicdDurationMs", "cicd_duration_ms", "pipelineDurationMs", "pipeline_duration_ms");
-            default -> findPayloadValue(run, code).orElse(null);
-        };
-    }
-
-    private Object configuredSignalValue(AgentOpsRawSignal signal, AgentRunReadModel run) {
+    private Object configuredSignalValue(
+            AgentOpsRawSignal signal,
+            AgentRunReadModel run,
+            Map<String, AgentOpsRawSignal> signalByCode,
+            Set<String> resolving
+    ) {
         Map<String, Object> config = safeMap(signal.getFormulaConfig());
         String formula = signal.getFormula();
         if (config.isEmpty() && (formula == null || formula.isBlank())) {
             return null;
         }
-        Optional<Object> configuredOperatorValue = configuredOperatorValue(config, run);
-        if (configuredOperatorValue.isPresent()) {
-            return configuredOperatorValue.get();
-        }
         Map<String, BigDecimal> variables = numericRunValues(run);
         for (String sourceCode : jsonService.toStringList(signal.getSourceSignalCodes())) {
-            Object value = valueByCode(sourceCode, run);
+            Object value = resolveSourceSignal(sourceCode, run, signalByCode, resolving);
             numericValue(value).ifPresent(numeric -> putVariable(variables, sourceCode, numeric));
+        }
+        Optional<Object> configuredOperatorValue = configuredOperatorValue(config, run, variables);
+        if (configuredOperatorValue.isPresent()) {
+            return configuredOperatorValue.get();
         }
         MetricFormulaEvaluator.FormulaEvaluationResult result = formulaEvaluator.evaluateConfigured(formula, config, variables);
         return result.hasValue() ? result.value() : null;
     }
 
-    private Optional<Object> configuredOperatorValue(Map<String, Object> config, AgentRunReadModel run) {
+    private Object resolveSourceSignal(
+            String sourceCode,
+            AgentRunReadModel run,
+            Map<String, AgentOpsRawSignal> signalByCode,
+            Set<String> resolving
+    ) {
+        String normalized = normalizeText(sourceCode);
+        if (normalized.isBlank()) {
+            return null;
+        }
+        AgentOpsRawSignal sourceSignal = signalByCode == null ? null : signalByCode.get(normalized);
+        if (sourceSignal != null) {
+            return extractValue(sourceSignal, run, signalByCode, resolving);
+        }
+        return valueForConfiguredSource(sourceCode, run).orElse(null);
+    }
+
+    private Optional<Object> configuredOperatorValue(
+            Map<String, Object> config,
+            AgentRunReadModel run,
+            Map<String, BigDecimal> variables
+    ) {
         String operator = normalizeText(config.get("operator"));
         return switch (operator) {
             case "run_field" -> configuredRunFieldValue(config, run);
+            case "sum_available" -> configuredSumAvailableValue(config, variables);
             case "payload_value", "payload_field" -> configuredPayloadValue(config, run);
             case "payload_count", "collection_count" -> configuredPayloadCount(config, run);
+            case "payload_filtered_count", "filtered_collection_count" -> configuredPayloadFilteredCount(config, run);
             case "payload_flag", "boolean_flag" -> configuredPayloadFlag(config, run);
             case "presence" -> configuredPresenceValue(config, run);
             case "presence_pair" -> configuredPresencePairValue(config, run);
             case "status_flag" -> configuredStatusFlagValue(config, run);
+            case "threshold_flag", "condition_flag" -> configuredThresholdFlagValue(config, run, variables);
             case "capture", "extract", "classify", "derive" -> configuredSourceValue(config, run);
             case "bundle" -> configuredBundleValue(config, run);
             case "validate" -> configuredValidationValue(config, run);
@@ -273,12 +283,32 @@ public class SourceDataCollectionService {
                 .map(value -> coerceConfiguredValue(value, config));
     }
 
+    private Optional<Object> configuredSumAvailableValue(Map<String, Object> config, Map<String, BigDecimal> variables) {
+        List<String> inputs = configList(config.get("inputs"));
+        if (inputs.isEmpty()) {
+            return Optional.empty();
+        }
+        BigDecimal total = BigDecimal.ZERO;
+        boolean hasValue = false;
+        for (String input : inputs) {
+            BigDecimal value = variables == null ? null : variables.get(input);
+            if (value == null && variables != null) {
+                value = variables.get(camelToSnake(input));
+            }
+            if (value != null) {
+                total = total.add(value);
+                hasValue = true;
+            }
+        }
+        return hasValue ? Optional.of(total) : Optional.empty();
+    }
+
     private Optional<Object> configuredPayloadValue(Map<String, Object> config, AgentRunReadModel run) {
         List<String> keys = configuredKeys(config);
         if (keys.isEmpty()) {
             return Optional.empty();
         }
-        return findPayloadValue(run, keys.toArray(String[]::new))
+        return findFirstPayloadValue(run, keys)
                 .map(value -> coerceConfiguredValue(value, config));
     }
 
@@ -287,10 +317,40 @@ public class SourceDataCollectionService {
         if (keys.isEmpty()) {
             return Optional.empty();
         }
-        return findPayloadValue(run, keys.toArray(String[]::new))
+        return findFirstPayloadValue(run, keys)
                 .flatMap(value -> countValue(value)
                         .map(count -> (Object) BigDecimal.valueOf(count))
                         .or(() -> numericValue(value).map(numeric -> (Object) numeric)));
+    }
+
+    private Optional<Object> configuredPayloadFilteredCount(Map<String, Object> config, AgentRunReadModel run) {
+        List<String> valueKeys = configList(firstPresent(config, "valueKeys", "directKeys", "countKeys"));
+        Optional<BigDecimal> directValue = valueKeys.isEmpty()
+                ? Optional.empty()
+                : findFirstPayloadValue(run, valueKeys)
+                .flatMap(value -> countValue(value).map(BigDecimal::valueOf).or(() -> numericValue(value)));
+        if (directValue.isPresent()) {
+            return directValue.map(value -> (Object) value);
+        }
+
+        List<String> collectionKeys = configList(firstPresent(config, "collectionKeys", "keys", "input"));
+        if (collectionKeys.isEmpty()) {
+            return Optional.empty();
+        }
+        Optional<Object> collectionValue = findFirstPayloadValue(run, collectionKeys);
+        if (collectionValue.isEmpty()) {
+            return Optional.empty();
+        }
+        if (!(collectionValue.get() instanceof Collection<?> collection)) {
+            return countValue(collectionValue.get()).map(count -> (Object) BigDecimal.valueOf(count));
+        }
+        List<String> matchFields = configList(firstPresent(config, "matchFields", "fields"));
+        List<String> containsAny = configList(firstPresent(config, "containsAny", "contains"));
+        List<String> flagKeys = configList(firstPresent(config, "flagKeys", "booleanKeys"));
+        long count = collection.stream()
+                .filter(item -> matchesConfiguredFilter(item, matchFields, containsAny, flagKeys))
+                .count();
+        return Optional.of(BigDecimal.valueOf(count));
     }
 
     private Optional<Object> configuredPayloadFlag(Map<String, Object> config, AgentRunReadModel run) {
@@ -298,7 +358,7 @@ public class SourceDataCollectionService {
         if (keys.isEmpty()) {
             return Optional.empty();
         }
-        return findPayloadValue(run, keys.toArray(String[]::new))
+        return findFirstPayloadValue(run, keys)
                 .flatMap(this::booleanValue)
                 .map(value -> (Object) booleanRatio(value));
     }
@@ -327,18 +387,42 @@ public class SourceDataCollectionService {
         String input = configText(config, "input", "source", "signal");
         String status = input == null || input.isBlank()
                 ? run.status()
-                : stringPayloadValue(run, input);
+                : valueForConfiguredSource(input, run).map(Object::toString).orElse(null);
         if (status == null || status.isBlank()) {
             status = run.status();
         }
         String normalized = normalizeText(status);
-        if (Set.of("passed", "pass", "success", "succeeded", "green", "completed").contains(normalized)) {
+        if (Set.of("passed", "pass", "success", "succeeded", "green", "completed", "ok").contains(normalized)) {
             return Optional.of(BigDecimal.ONE);
         }
-        if (Set.of("failed", "fail", "error", "red", "broken", "timeout").contains(normalized)) {
+        if (Set.of("failed", "fail", "error", "red", "broken", "timeout", "blocked").contains(normalized)) {
             return Optional.of(BigDecimal.ZERO);
         }
         return Optional.empty();
+    }
+
+    private Optional<Object> configuredThresholdFlagValue(
+            Map<String, Object> config,
+            AgentRunReadModel run,
+            Map<String, BigDecimal> variables
+    ) {
+        String input = configText(config, "input", "source", "signal");
+        if (input == null || input.isBlank()) {
+            return Optional.empty();
+        }
+        BigDecimal value = variables == null ? null : variables.get(input);
+        if (value == null && variables != null) {
+            value = variables.get(camelToSnake(input));
+        }
+        if (value == null) {
+            value = valueForConfiguredSource(input, run)
+                    .flatMap(this::numericValue)
+                    .orElseGet(() -> findFirstPayloadValue(run, List.of(input)).flatMap(this::numericValue).orElse(null));
+        }
+        if (value == null) {
+            return Optional.empty();
+        }
+        return Optional.of(booleanRatio(matchesCondition(value, configText(config, "condition", "operatorCondition"), numberValue(config.get("threshold")))));
     }
 
     private Optional<Object> configuredSourceValue(Map<String, Object> config, AgentRunReadModel run) {
@@ -450,6 +534,19 @@ public class SourceDataCollectionService {
         return keys;
     }
 
+    private Object firstPresent(Map<String, Object> config, String... keys) {
+        if (config == null || keys == null) {
+            return null;
+        }
+        for (String key : keys) {
+            Object value = config.get(key);
+            if (value != null) {
+                return value;
+            }
+        }
+        return null;
+    }
+
     private Object coerceConfiguredValue(Object value, Map<String, Object> config) {
         String valueType = normalizeText(configText(config, "valueType", "dataType", "type"));
         if (Set.of("boolean", "bool", "flag").contains(valueType)) {
@@ -515,7 +612,6 @@ public class SourceDataCollectionService {
         putVariable(values, "completion_tokens", number(run.outputTokens()));
         putVariable(values, "total_tokens", totalTokens(run));
         putVariable(values, "total_cost_usd", number(run.costUsd()));
-        putVariable(values, "cost_per_1k_tokens", costPerThousandTokens(run));
         putVariable(values, "latency_ms", number(run.durationMs()));
         if (run.durationMs() != null) {
             putVariable(values, "latency_sec", BigDecimal.valueOf(run.durationMs()).divide(BigDecimal.valueOf(1000), 6, RoundingMode.HALF_UP));
@@ -559,143 +655,6 @@ public class SourceDataCollectionService {
         return BigDecimal.valueOf(defaultInt(run.inputTokens()) + defaultInt(run.outputTokens()));
     }
 
-    private BigDecimal costPerThousandTokens(AgentRunReadModel run) {
-        BigDecimal cost = number(run.costUsd());
-        BigDecimal tokens = totalTokens(run);
-        if (cost == null || tokens == null || tokens.compareTo(BigDecimal.ZERO) <= 0) {
-            return null;
-        }
-        return cost.multiply(BigDecimal.valueOf(1000)).divide(tokens, 6, RoundingMode.HALF_UP);
-    }
-
-    private BigDecimal toolCallCount(AgentRunReadModel run) {
-        BigDecimal direct = numericPayloadValue(run, "toolCallCount", "tool_call_count", "toolCallsCount", "tool_calls_count");
-        if (direct != null) {
-            return direct;
-        }
-        return collectionCount(run, "toolCalls", "tool_calls", "toolExecutions", "tool_executions")
-                .map(BigDecimal::valueOf)
-                .orElse(null);
-    }
-
-    private BigDecimal toolErrorCount(AgentRunReadModel run) {
-        BigDecimal direct = numericPayloadValue(run, "toolErrorCount", "tool_error_count", "toolErrors", "tool_errors");
-        if (direct != null) {
-            return direct;
-        }
-        return toolEntries(run)
-                .map(entries -> BigDecimal.valueOf(entries.stream().filter(this::isFailedToolEntry).count()))
-                .orElse(null);
-    }
-
-    private BigDecimal timeoutCount(AgentRunReadModel run) {
-        BigDecimal direct = numericPayloadValue(run, "timeoutCount", "timeout_count", "timeouts");
-        if (direct != null) {
-            return direct;
-        }
-        Optional<List<Object>> toolEntries = toolEntries(run);
-        if (toolEntries.isPresent()) {
-            return BigDecimal.valueOf(toolEntries.get().stream().filter(this::isTimeoutToolEntry).count());
-        }
-        String status = normalizeText(run.status());
-        return status.contains("timeout") ? BigDecimal.ONE : null;
-    }
-
-    private BigDecimal requirementLinkCount(AgentRunReadModel run) {
-        BigDecimal direct = numericPayloadValue(run, "requirementLinkCount", "requirement_link_count", "evidenceLinkCount", "evidence_link_count");
-        if (direct != null) {
-            return direct;
-        }
-        return collectionCount(run, "requirements", "requirementIds", "requirement_ids", "evidenceLinks", "evidence_links")
-                .map(BigDecimal::valueOf)
-                .orElse(null);
-    }
-
-    private BigDecimal unsupportedClaimCount(AgentRunReadModel run) {
-        BigDecimal direct = numericPayloadValue(run, "unsupportedClaimCount", "unsupported_claim_count", "ungroundedClaimCount", "ungrounded_claim_count");
-        if (direct != null) {
-            return direct;
-        }
-        return collectionCount(run, "unsupportedClaims", "unsupported_claims", "ungroundedClaims", "ungrounded_claims")
-                .map(BigDecimal::valueOf)
-                .orElse(null);
-    }
-
-    private BigDecimal unsupportedClaimRate(AgentRunReadModel run) {
-        BigDecimal unsupported = unsupportedClaimCount(run);
-        if (unsupported == null) {
-            return null;
-        }
-        BigDecimal claims = numericPayloadValue(run, "claimCount", "claim_count", "claimsCount", "claims_count");
-        if (claims == null) {
-            claims = collectionCount(run, "claims").map(BigDecimal::valueOf).orElse(null);
-        }
-        if (claims == null || claims.compareTo(BigDecimal.ZERO) <= 0) {
-            return booleanRatio(unsupported.compareTo(BigDecimal.ZERO) > 0);
-        }
-        return unsupported.divide(claims, 6, RoundingMode.HALF_UP);
-    }
-
-    private Optional<Boolean> scenarioPassed(AgentRunReadModel run) {
-        Optional<Boolean> explicit = booleanPayloadValue(run, "scenarioPassFlag", "scenario_pass_flag", "scenarioPassed", "passed");
-        if (explicit.isPresent()) {
-            return explicit;
-        }
-        String verdict = normalizeText(run.verdict());
-        if (Set.of("pass", "passed", "success", "succeeded", "ok").contains(verdict)) {
-            return Optional.of(true);
-        }
-        if (Set.of("fail", "failed", "error", "blocked").contains(verdict)) {
-            return Optional.of(false);
-        }
-        String status = normalizeText(run.status());
-        if (Set.of("success", "succeeded", "passed", "completed").contains(status)) {
-            return Optional.of(true);
-        }
-        if (Set.of("failed", "fail", "error").contains(status)) {
-            return Optional.of(false);
-        }
-        return Optional.empty();
-    }
-
-    private Optional<Boolean> cicdSuccess(AgentRunReadModel run) {
-        Optional<Boolean> explicit = booleanPayloadValue(run, "cicdSuccess", "cicd_success", "pipelinePassed", "pipeline_passed");
-        if (explicit.isPresent()) {
-            return explicit;
-        }
-        String status = stringPayloadValue(run, "cicdStatus", "cicd_status", "pipelineStatus", "pipeline_status", "testStatus", "test_status");
-        if (status == null || status.isBlank()) {
-            return Optional.empty();
-        }
-        String normalized = normalizeText(status);
-        if (Set.of("passed", "pass", "success", "succeeded", "green").contains(normalized)) {
-            return Optional.of(true);
-        }
-        if (Set.of("failed", "fail", "error", "red", "broken").contains(normalized)) {
-            return Optional.of(false);
-        }
-        return Optional.empty();
-    }
-
-    private BigDecimal booleanPayloadRatio(AgentRunReadModel run, String... keys) {
-        return booleanPayloadValue(run, keys).map(this::booleanRatio).orElse(null);
-    }
-
-    private BigDecimal numericPayloadValue(AgentRunReadModel run, String... keys) {
-        return findPayloadValue(run, keys).flatMap(this::numericValue).orElse(null);
-    }
-
-    private String stringPayloadValue(AgentRunReadModel run, String... keys) {
-        return findPayloadValue(run, keys)
-                .map(Object::toString)
-                .filter(value -> !value.isBlank())
-                .orElse(null);
-    }
-
-    private Optional<Boolean> booleanPayloadValue(AgentRunReadModel run, String... keys) {
-        return findPayloadValue(run, keys).flatMap(this::booleanValue);
-    }
-
     private Optional<Integer> collectionCount(AgentRunReadModel run, String... keys) {
         return findPayloadValue(run, keys)
                 .flatMap(this::countValue);
@@ -711,41 +670,25 @@ public class SourceDataCollectionService {
         return Optional.empty();
     }
 
-    private Optional<List<Object>> toolEntries(AgentRunReadModel run) {
-        return findPayloadValue(run, "toolCalls", "tool_calls", "toolExecutions", "tool_executions")
-                .flatMap(value -> {
-                    if (value instanceof Collection<?> collection) {
-                        return Optional.of(new ArrayList<>(collection.stream().map(item -> (Object) item).toList()));
-                    }
-                    return Optional.empty();
-                });
-    }
-
-    private boolean isFailedToolEntry(Object value) {
-        if (!(value instanceof Map<?, ?> map)) {
-            return false;
-        }
-        String status = normalizeText(objectValue(map, "status"));
-        String error = normalizeText(objectValue(map, "error"));
-        return status.contains("fail") || status.contains("error") || !error.isBlank();
-    }
-
-    private boolean isTimeoutToolEntry(Object value) {
-        if (!(value instanceof Map<?, ?> map)) {
-            return false;
-        }
-        String status = normalizeText(objectValue(map, "status"));
-        String error = normalizeText(objectValue(map, "error"));
-        Optional<Boolean> timeout = booleanValue(objectValue(map, "timeout"));
-        return status.contains("timeout") || error.contains("timeout") || timeout.orElse(false);
-    }
-
     private Optional<Object> findPayloadValue(AgentRunReadModel run, String... keys) {
         Set<String> normalizedKeys = new LinkedHashSet<>();
         for (String key : keys) {
             normalizedKeys.add(normalizeKey(key));
         }
         return findValue(payload(run), normalizedKeys);
+    }
+
+    private Optional<Object> findFirstPayloadValue(AgentRunReadModel run, List<String> keys) {
+        if (keys == null || keys.isEmpty()) {
+            return Optional.empty();
+        }
+        for (String key : keys) {
+            Optional<Object> value = findPayloadValue(run, key);
+            if (value.isPresent()) {
+                return value;
+            }
+        }
+        return Optional.empty();
     }
 
     private Map<String, Object> payload(AgentRunReadModel run) {
@@ -797,6 +740,78 @@ public class SourceDataCollectionService {
             }
         }
         return Optional.empty();
+    }
+
+    private boolean matchesConfiguredFilter(
+            Object item,
+            List<String> matchFields,
+            List<String> containsAny,
+            List<String> flagKeys
+    ) {
+        if (!(item instanceof Map<?, ?> map)) {
+            return false;
+        }
+        for (String flagKey : flagKeys) {
+            Optional<Boolean> flag = booleanValue(objectValue(map, flagKey));
+            if (flag.orElse(false)) {
+                return true;
+            }
+        }
+        if (matchFields.isEmpty() || containsAny.isEmpty()) {
+            return false;
+        }
+        List<String> normalizedMarkers = containsAny.stream()
+                .map(this::normalizeText)
+                .filter(marker -> !marker.isBlank())
+                .toList();
+        for (String field : matchFields) {
+            String text = normalizeText(objectValue(map, field));
+            if (!text.isBlank() && normalizedMarkers.stream().anyMatch(text::contains)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean matchesCondition(BigDecimal value, String condition, BigDecimal configuredThreshold) {
+        String normalized = normalizeText(condition);
+        BigDecimal threshold = configuredThreshold == null ? BigDecimal.ZERO : configuredThreshold;
+        if (normalized.isBlank() || normalized.equals(">0") || normalized.equals("gt0")) {
+            return value.compareTo(threshold) > 0;
+        }
+        return switch (normalized) {
+            case ">=0", "gte0" -> value.compareTo(threshold) >= 0;
+            case "<0", "lt0" -> value.compareTo(threshold) < 0;
+            case "<=0", "lte0" -> value.compareTo(threshold) <= 0;
+            case "==0", "=0", "eq0" -> value.compareTo(threshold) == 0;
+            default -> {
+                if (normalized.startsWith(">=")) {
+                    yield value.compareTo(numberValue(normalized.substring(2), threshold)) >= 0;
+                }
+                if (normalized.startsWith(">")) {
+                    yield value.compareTo(numberValue(normalized.substring(1), threshold)) > 0;
+                }
+                if (normalized.startsWith("<=")) {
+                    yield value.compareTo(numberValue(normalized.substring(2), threshold)) <= 0;
+                }
+                if (normalized.startsWith("<")) {
+                    yield value.compareTo(numberValue(normalized.substring(1), threshold)) < 0;
+                }
+                if (normalized.startsWith("==") || normalized.startsWith("=")) {
+                    String raw = normalized.startsWith("==") ? normalized.substring(2) : normalized.substring(1);
+                    yield value.compareTo(numberValue(raw, threshold)) == 0;
+                }
+                yield value.compareTo(threshold) > 0;
+            }
+        };
+    }
+
+    private BigDecimal numberValue(Object value, BigDecimal fallback) {
+        return numericValue(value).orElse(fallback);
+    }
+
+    private BigDecimal numberValue(Object value) {
+        return numericValue(value).orElse(null);
     }
 
     private Optional<BigDecimal> numericValue(Object value) {

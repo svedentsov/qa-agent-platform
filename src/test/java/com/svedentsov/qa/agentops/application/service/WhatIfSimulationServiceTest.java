@@ -16,6 +16,7 @@ import com.svedentsov.qa.agentops.domain.scoring.model.ScoringMetricRule;
 import com.svedentsov.qa.agentops.domain.scoring.model.ScoringResult;
 import com.svedentsov.qa.agentops.domain.scoring.repository.AgentOpsScorecardRepository;
 import com.svedentsov.qa.agentops.domain.scoring.service.ScoringEngine;
+import com.svedentsov.qa.agentops.domain.scoring.service.VerdictResolver;
 import com.svedentsov.qa.agentops.domain.whatif.entity.AgentOpsWhatIfScenario;
 import com.svedentsov.qa.agentops.domain.whatif.repository.AgentOpsWhatIfScenarioRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -97,8 +98,18 @@ class WhatIfSimulationServiceTest {
                 sourceDataCollectionService,
                 jsonService,
                 auditService,
-                new AgentOpsActorResolver(new com.svedentsov.qa.shared.security.SecurityContextAccessor("qa-test"))
+                new AgentOpsActorResolver(new com.svedentsov.qa.shared.security.SecurityContextAccessor("qa-test")),
+                formulaScoringService()
         );
+    }
+
+    private FormulaScoringService formulaScoringService() {
+        FormulaScoringService service = new FormulaScoringService(
+                new MetricFormulaEvaluator(),
+                new VerdictResolver(BigDecimal.valueOf(70), BigDecimal.valueOf(50), BigDecimal.valueOf(30))
+        );
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "defaultScoringFormula", "weighted_sum");
+        return service;
     }
 
     @Test

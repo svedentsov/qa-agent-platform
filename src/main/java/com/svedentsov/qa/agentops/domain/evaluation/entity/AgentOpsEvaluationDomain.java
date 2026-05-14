@@ -36,6 +36,10 @@ public class AgentOpsEvaluationDomain {
     private String parentCode;
 
     @Builder.Default
+    @Column("domain_type")
+    private String domainType = "business";
+
+    @Builder.Default
     @Column("sort_order")
     private int sortOrder = 0;
 

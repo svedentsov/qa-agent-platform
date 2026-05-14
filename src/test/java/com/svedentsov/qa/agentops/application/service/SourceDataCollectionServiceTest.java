@@ -55,16 +55,69 @@ class SourceDataCollectionServiceTest {
 
     @Test
     void shouldRefreshSignalsFromRunReadModelAndConfiguredFormulas() {
-        AgentOpsRawSignal promptTokens = signal("prompt_tokens");
-        AgentOpsRawSignal totalTokens = signal("total_tokens");
-        AgentOpsRawSignal costPerThousand = signal("cost_per_1k_tokens");
-        AgentOpsRawSignal toolErrors = signal("tool_error_count");
-        AgentOpsRawSignal policyViolation = signal("policy_violation_flag");
-        AgentOpsRawSignal reviewerDecision = signal("reviewer_decision");
-        AgentOpsRawSignal promptLogCount = signal("prompt_log_count");
-        AgentOpsRawSignal promptVersionPresent = signal("prompt_version_present");
-        AgentOpsRawSignal cicdSuccess = signal("cicd_success_flag");
-        AgentOpsRawSignal answerClaimCount = signal("answer_claim_count");
+        AgentOpsRawSignal promptTokens = signal(
+                "prompt_tokens",
+                Map.of("operator", "run_field", "field", "inputTokens", "valueType", "number")
+        );
+        AgentOpsRawSignal completionTokens = signal(
+                "completion_tokens",
+                Map.of("operator", "run_field", "field", "outputTokens", "valueType", "number")
+        );
+        AgentOpsRawSignal totalCost = signal(
+                "total_cost_usd",
+                Map.of("operator", "run_field", "field", "costUsd", "valueType", "number")
+        );
+        AgentOpsRawSignal totalTokens = derivedSignal(
+                "total_tokens",
+                List.of("prompt_tokens", "completion_tokens"),
+                "prompt_tokens + completion_tokens",
+                Map.of("operator", "sum_available", "inputs", List.of("prompt_tokens", "completion_tokens"))
+        );
+        AgentOpsRawSignal costPerThousand = derivedSignal(
+                "cost_per_1k_tokens",
+                List.of("total_cost_usd", "total_tokens"),
+                "(total_cost_usd / total_tokens) * 1000",
+                Map.of("operator", "ratio_per_1000", "numerator", "total_cost_usd", "denominator", "total_tokens")
+        );
+        AgentOpsRawSignal toolErrors = signal(
+                "tool_error_count",
+                Map.of(
+                        "operator", "payload_filtered_count",
+                        "valueKeys", List.of("toolErrorCount", "tool_error_count", "toolErrors", "tool_errors"),
+                        "collectionKeys", List.of("toolCalls", "tool_calls", "toolExecutions", "tool_executions"),
+                        "matchFields", List.of("status", "error"),
+                        "containsAny", List.of("fail", "error"),
+                        "valueType", "number"
+                )
+        );
+        AgentOpsRawSignal policyViolation = signal(
+                "policy_violation_flag",
+                Map.of("operator", "payload_flag", "keys", List.of("policyViolation", "policy_violation", "policyViolationFlag", "policy_violation_flag"))
+        );
+        AgentOpsRawSignal reviewerDecision = signal(
+                "reviewer_decision",
+                Map.of("operator", "payload_value", "keys", List.of("reviewerDecision", "reviewer_decision", "reviewDecision", "humanReviewDecision"), "valueType", "string")
+        );
+        AgentOpsRawSignal promptLogCount = signal(
+                "prompt_log_count",
+                Map.of("operator", "presence", "input", "input_payload")
+        );
+        AgentOpsRawSignal promptVersionPresent = signal(
+                "prompt_version_present",
+                Map.of("operator", "presence", "input", "promptVersion")
+        );
+        AgentOpsRawSignal cicdSuccess = signal(
+                "cicd_success_flag",
+                Map.of("operator", "status_flag", "input", "cicdStatus")
+        );
+        AgentOpsRawSignal answerClaimCount = signal(
+                "answer_claim_count",
+                Map.of("operator", "payload_count", "keys", List.of("answerClaimCount", "answer_claim_count", "claimCount", "claim_count", "claims"), "valueType", "number")
+        );
+        AgentOpsRawSignal unsupportedClaimCount = signal(
+                "unsupported_claim_count",
+                Map.of("operator", "payload_count", "keys", List.of("unsupportedClaimCount", "unsupported_claim_count", "ungroundedClaimCount", "ungrounded_claim_count", "unsupportedClaims", "unsupported_claims", "ungroundedClaims", "ungrounded_claims"), "valueType", "number")
+        );
         AgentOpsRawSignal hallucinationRate = derivedSignal(
                 "hallucination_rate",
                 List.of("unsupported_claim_count", "answer_claim_count"),
@@ -139,6 +192,8 @@ class SourceDataCollectionServiceTest {
 
         when(rawSignalRepository.findAllByOrderByCodeAsc()).thenReturn(Flux.just(
                 promptTokens,
+                completionTokens,
+                totalCost,
                 totalTokens,
                 costPerThousand,
                 toolErrors,
@@ -148,6 +203,7 @@ class SourceDataCollectionServiceTest {
                 promptVersionPresent,
                 cicdSuccess,
                 answerClaimCount,
+                unsupportedClaimCount,
                 hallucinationRate,
                 promptVersionFromConfig,
                 promptResponsePairFromConfig,
@@ -165,7 +221,7 @@ class SourceDataCollectionServiceTest {
         });
 
         StepVerifier.create(service.refreshFromRunReadModel())
-                .expectNext(18)
+                .expectNext(21)
                 .verifyComplete();
 
         AgentOpsRawSignal savedPromptTokens = savedSignal(saved, "prompt_tokens");

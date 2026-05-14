@@ -1,6 +1,7 @@
 package com.svedentsov.qa.agentops.application.service;
 
 import com.svedentsov.qa.agentops.api.dto.request.DomainManagementGroupRulesUpdateRequest;
+import com.svedentsov.qa.agentops.api.dto.request.DomainManagementDomainRequest;
 import com.svedentsov.qa.agentops.api.dto.request.DomainManagementFormulaSettingsRequest;
 import com.svedentsov.qa.agentops.api.dto.request.DomainManagementMetricRulesUpdateRequest;
 import com.svedentsov.qa.agentops.api.dto.request.DomainProfileAgentTypesUpdateRequest;
@@ -12,6 +13,7 @@ import com.svedentsov.qa.agentops.api.dto.response.DomainManagementMatrixRespons
 import com.svedentsov.qa.agentops.api.dto.response.DomainProfilesWorkspaceResponse;
 import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelVersionResponse;
 import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelValidationResponse;
+import com.svedentsov.qa.agentops.domain.evaluation.entity.AgentOpsEvaluationDomain;
 import com.svedentsov.qa.agentops.domain.evaluation.entity.AgentOpsEvaluationModel;
 import com.svedentsov.qa.agentops.domain.evaluation.entity.AgentOpsEvaluationModelVersion;
 import com.svedentsov.qa.agentops.domain.evaluation.repository.AgentOpsEvaluationDomainRepository;
@@ -40,6 +42,7 @@ import static org.mockito.Mockito.when;
 class DomainManagementCommandServiceTest {
 
     private static final UUID PROJECT_ID = UUID.fromString("10000000-0000-0000-0000-000000000001");
+    private static final UUID DOMAIN_ID = UUID.fromString("20000000-0000-0000-0000-000000000001");
     private static final UUID PROFILE_ID = UUID.fromString("30000000-0000-0000-0000-000000000001");
     private static final UUID VERSION_ID = UUID.fromString("30000000-0000-0000-0000-000000000003");
     private static final UUID GROUP_ID = UUID.fromString("40000000-0000-0000-0000-000000000001");
@@ -82,6 +85,78 @@ class DomainManagementCommandServiceTest {
                 actorResolver,
                 auditService
         );
+    }
+
+    @Test
+    void shouldPersistDomainTypeWhenCreatingDomain() {
+        DomainManagementDomainRequest request = DomainManagementDomainRequest.builder()
+                .projectId(PROJECT_ID)
+                .code("rag")
+                .name("RAG")
+                .domainType("technical")
+                .updatedBy("qa-owner")
+                .build();
+        DomainManagementMatrixResponse matrix = DomainManagementMatrixResponse.builder()
+                .selectedDomainCode("rag")
+                .build();
+
+        when(domainRepository.findByCode("rag")).thenReturn(Mono.empty());
+        when(actorResolver.resolve("qa-owner")).thenReturn(Mono.just("qa-owner"));
+        when(domainRepository.save(org.mockito.ArgumentMatchers.any(AgentOpsEvaluationDomain.class)))
+                .thenAnswer(invocation -> {
+                    AgentOpsEvaluationDomain domain = invocation.getArgument(0);
+                    domain.setId(DOMAIN_ID);
+                    return Mono.just(domain);
+                });
+        when(auditService.record(eq(PROJECT_ID), eq("evaluation_domain"), eq(DOMAIN_ID), eq("create"), eq("qa-owner"), org.mockito.ArgumentMatchers.anyMap()))
+                .thenReturn(Mono.empty());
+        when(matrixService.getMatrix(PROJECT_ID, "rag", null, null, null, null, false))
+                .thenReturn(Mono.just(matrix));
+
+        StepVerifier.create(service.createDomain(request))
+                .expectNext(matrix)
+                .verifyComplete();
+
+        ArgumentCaptor<AgentOpsEvaluationDomain> domainCaptor = ArgumentCaptor.forClass(AgentOpsEvaluationDomain.class);
+        verify(domainRepository).save(domainCaptor.capture());
+        assertThat(domainCaptor.getValue().getDomainType()).isEqualTo("technical");
+    }
+
+    @Test
+    void shouldUpdateDomainType() {
+        AgentOpsEvaluationDomain domain = AgentOpsEvaluationDomain.builder()
+                .id(DOMAIN_ID)
+                .code("customer-support")
+                .name("Customer Support")
+                .domainType("business")
+                .status("active")
+                .build();
+        DomainManagementDomainRequest request = DomainManagementDomainRequest.builder()
+                .projectId(PROJECT_ID)
+                .name("Customer Support")
+                .domainType("internal")
+                .updatedBy("qa-owner")
+                .build();
+        DomainManagementMatrixResponse matrix = DomainManagementMatrixResponse.builder()
+                .selectedDomainCode("customer-support")
+                .build();
+
+        when(domainRepository.findByCode("customer-support")).thenReturn(Mono.just(domain));
+        when(actorResolver.resolve("qa-owner")).thenReturn(Mono.just("qa-owner"));
+        when(domainRepository.save(org.mockito.ArgumentMatchers.any(AgentOpsEvaluationDomain.class)))
+                .thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        when(auditService.record(eq(PROJECT_ID), eq("evaluation_domain"), eq(DOMAIN_ID), eq("update"), eq("qa-owner"), org.mockito.ArgumentMatchers.anyMap()))
+                .thenReturn(Mono.empty());
+        when(matrixService.getMatrix(PROJECT_ID, "customer-support", null, null, null, null, false))
+                .thenReturn(Mono.just(matrix));
+
+        StepVerifier.create(service.updateDomain("customer-support", request))
+                .expectNext(matrix)
+                .verifyComplete();
+
+        ArgumentCaptor<AgentOpsEvaluationDomain> domainCaptor = ArgumentCaptor.forClass(AgentOpsEvaluationDomain.class);
+        verify(domainRepository).save(domainCaptor.capture());
+        assertThat(domainCaptor.getValue().getDomainType()).isEqualTo("internal");
     }
 
     @Test

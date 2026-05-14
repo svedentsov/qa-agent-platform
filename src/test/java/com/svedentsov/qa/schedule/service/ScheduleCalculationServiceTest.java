@@ -49,6 +49,15 @@ class ScheduleCalculationServiceTest {
         assertTrue(runs.isEmpty());
     }
 
+    @Test
+    void shouldReturnNoPreviewForEventTrigger() {
+        CreateScheduledJobRequest request = request(JobTriggerType.EVENT, null, null, null);
+
+        List<ScheduledRunPreview> runs = service.preview(request, 5, Instant.parse("2026-04-29T10:00:00Z"));
+
+        assertTrue(runs.isEmpty());
+    }
+
     private CreateScheduledJobRequest request(JobTriggerType triggerType,
                                               String cronExpression,
                                               Long intervalMs,

@@ -55,6 +55,7 @@ public class DomainManagementCommandService {
                                     .name(request.name().trim())
                                     .description(blankToNull(request.description()))
                                     .parentCode(blankToNull(request.parentCode()))
+                                    .domainType(normalizeDomainType(request.domainType(), code))
                                     .sortOrder(request.sortOrder() == null ? 0 : request.sortOrder())
                                     .status(firstNonBlank(request.status(), "active"))
                                     .build();
@@ -96,6 +97,9 @@ public class DomainManagementCommandService {
                                 }
                                 domain.setDescription(blankToNull(request.description()));
                                 domain.setParentCode(blankToNull(request.parentCode()));
+                                if (!isBlank(request.domainType())) {
+                                    domain.setDomainType(normalizeDomainType(request.domainType(), domain.getCode()));
+                                }
                                 if (request.sortOrder() != null) {
                                     domain.setSortOrder(request.sortOrder());
                                 }
@@ -311,6 +315,14 @@ public class DomainManagementCommandService {
                 .toLowerCase(Locale.ROOT)
                 .replaceAll("[^a-z0-9_-]+", "-")
                 .replaceAll("(^-|-$)", "");
+    }
+
+    private String normalizeDomainType(String value, String domainCode) {
+        String normalized = isBlank(value) ? "business" : value.trim().toLowerCase(Locale.ROOT);
+        if (!"business".equals(normalized) && !"technical".equals(normalized) && !"internal".equals(normalized)) {
+            throw new IllegalArgumentException("Недопустимый тип домена: " + value);
+        }
+        return normalized;
     }
 
     private String firstNonBlank(String value, String fallback) {

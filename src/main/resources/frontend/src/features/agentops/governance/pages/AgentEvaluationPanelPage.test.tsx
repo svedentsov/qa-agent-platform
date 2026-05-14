@@ -270,8 +270,14 @@ describe('AgentEvaluationPanelPage', () => {
         agentName: null,
         agentLevel: null,
         status: null,
+        verdict: null,
       },
       agentCatalog: [],
+      verdictRail: {
+        ...panelData.verdictRail,
+        verdict: null,
+        status: null,
+      },
     });
 
     render(<AgentEvaluationPanelPage />);
@@ -280,6 +286,72 @@ describe('AgentEvaluationPanelPage', () => {
     expect(screen.getAllByText(/уровень не указан/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/уровень не указан · Нет данных/i)).toBeTruthy();
     expect(screen.queryByText(/L4 · unknown/i)).toBeNull();
+  });
+
+  it('uses final panel status and value-aware KPI fallbacks for incomplete run headers', () => {
+    mockReadyHooks(vi.fn(), vi.fn(), {
+      ...panelData,
+      header: {
+        ...panelData.header,
+        projectId: null,
+        agentLevel: null,
+        verdict: 'pass',
+      },
+      agentCatalog: [
+        {
+          level: 'L2',
+          title: 'Tools',
+          total: 1,
+          agents: [
+            {
+              name: 'workflow-orchestrator',
+              level: 'L2',
+              tags: [],
+              selected: true,
+            },
+          ],
+        },
+      ],
+      dataTabs: {
+        ...panelData.dataTabs,
+        input: { projectId: 'project-from-input' },
+      },
+      kpis: [
+        {
+          key: 'hard_gate_violations',
+          title: 'Hard gates',
+          value: 0,
+          formattedValue: '0',
+          severity: 'fail',
+          statusLabel: 'High risk',
+          source: 'dashboard',
+        },
+        {
+          key: 'drift_risk',
+          title: 'Drift',
+          value: null,
+          formattedValue: null,
+          severity: 'pass',
+          source: 'dashboard',
+        },
+      ],
+      verdictRail: {
+        ...panelData.verdictRail,
+        verdict: null,
+        status: 'requires_attention',
+        score: null,
+      },
+    });
+
+    render(<AgentEvaluationPanelPage />);
+
+    expect(screen.getAllByText('L2').length).toBeGreaterThan(0);
+    expect(screen.getByText('project-from-input')).toBeTruthy();
+    expect(screen.getAllByText('Требует внимания').length).toBeGreaterThan(0);
+    expect(screen.getByText('Hard gates')).toBeTruthy();
+    expect(screen.getByText('Хорошо')).toBeTruthy();
+    expect(screen.getByText('Drift')).toBeTruthy();
+    expect(screen.getByText('Нет данных')).toBeTruthy();
   });
 
   it('opens the latest real run when runId is not present in the URL', () => {

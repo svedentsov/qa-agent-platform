@@ -20,6 +20,13 @@ public interface AgentOpsRawSignalMetricLinkRepository extends ReactiveCrudRepos
             """)
     Flux<AgentOpsRawSignalMetricLink> findBySignalIds(UUID[] signalIds);
 
+    @Query("""
+            SELECT *
+            FROM agentops_raw_signal_metric_links
+            WHERE metric_id = ANY(:metricIds)
+            """)
+    Flux<AgentOpsRawSignalMetricLink> findByMetricIds(UUID[] metricIds);
+
     @Modifying
     @Query("""
             DELETE FROM agentops_raw_signal_metric_links

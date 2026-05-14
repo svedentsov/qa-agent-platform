@@ -7,10 +7,13 @@ import { StatusPill } from '../components/atoms/StatusPill';
 import { useSignalDomainUsageMatrix, useUpdateSignalDomainUsageCell } from '../hooks/useAgentOpsGovernanceQueries';
 import {
   SignalDomainUsageCellDto,
+  SignalDomainUsageDomainDto,
   SignalDomainUsageMatrixQuery,
+  SignalDomainUsageRowDto,
   SignalDomainUsageStatus,
 } from '../types';
 import { withChangedBy } from '../utils/currentActor';
+import { canonicalDomainCode, displayDomainName } from '../utils/metricDomains';
 import styles from '../styles/AgentOpsGovernance.module.css';
 
 const STATUS_OPTIONS: SignalDomainUsageStatus[] = [
@@ -73,6 +76,7 @@ const statusTone = (status?: string | null): string => {
 };
 
 const normalizedOption = (value: string): string | undefined => (value && value !== 'all' ? value : undefined);
+const normalizedDomainOption = (value: string): string | undefined => normalizedOption(canonicalDomainCode(value));
 
 const cellClassName = (cell: SignalDomainUsageCellDto, selected: boolean): string => [
   styles.domainUsageCell,
@@ -96,15 +100,38 @@ export const SignalDomainUsageMatrixPage: React.FC = () => {
     signalType: normalizedOption(signalType),
     status: normalizedOption(status),
     source: normalizedOption(source),
-    domain: normalizedOption(domain),
+    domain: normalizedDomainOption(domain),
     differencesOnly,
   }), [differencesOnly, domain, queryText, signalType, source, status]);
   const matrix = useSignalDomainUsageMatrix(matrixQuery);
   const mutation = useUpdateSignalDomainUsageCell();
   const summary = matrix.data?.summary;
   const panel = matrix.data?.selectedDomain;
+  const domains = useMemo<SignalDomainUsageDomainDto[]>(() => {
+    const byCode = new Map<string, SignalDomainUsageDomainDto>();
+    (matrix.data?.domains ?? []).forEach((item) => {
+      const code = canonicalDomainCode(item.code);
+      if (!code || byCode.has(code)) {
+        return;
+      }
+      byCode.set(code, {
+        ...item,
+        code,
+        name: displayDomainName(code, item.name),
+        parentDomainCode: canonicalDomainCode(item.parentDomainCode) || null,
+      });
+    });
+    return Array.from(byCode.values());
+  }, [matrix.data?.domains]);
+  const rows = useMemo<SignalDomainUsageRowDto[]>(() => (matrix.data?.rows ?? []).map((row) => ({
+    ...row,
+    cells: row.cells.map((cell) => ({
+      ...cell,
+      domainCode: canonicalDomainCode(cell.domainCode),
+    })),
+  })), [matrix.data?.rows]);
   const selectedDomainName = selectedCell
-    ? matrix.data?.domains.find((item) => item.code === selectedCell.domainCode)?.name ?? selectedCell.domainCode
+    ? domains.find((item) => item.code === canonicalDomainCode(selectedCell.domainCode))?.name ?? displayDomainName(selectedCell.domainCode)
     : null;
   const matrixErrorMessage = matrix.error instanceof Error
     ? matrix.error.message
@@ -114,7 +141,7 @@ export const SignalDomainUsageMatrixPage: React.FC = () => {
     setSelectedCell(cell);
     setDraftStatus(cell.explicitStatus || cell.usageStatus);
     setOverrideReason(cell.overrideReason ?? '');
-    setDomain(cell.domainCode);
+    setDomain(canonicalDomainCode(cell.domainCode));
   };
 
   const saveCell = () => {
@@ -123,7 +150,7 @@ export const SignalDomainUsageMatrixPage: React.FC = () => {
     }
     mutation.mutate(withChangedBy({
       signalCode: selectedCell.signalCode,
-      domainCode: selectedCell.domainCode,
+      domainCode: canonicalDomainCode(selectedCell.domainCode),
       usageStatus: draftStatus,
       overrideReason: overrideReason.trim() || undefined,
     }), {
@@ -179,7 +206,7 @@ export const SignalDomainUsageMatrixPage: React.FC = () => {
           <label className={styles.filterControl}>
             Домен
             <select className={styles.select} value={domain} onChange={(event) => setDomain(event.target.value)}>
-              {(matrix.data?.domains ?? []).map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}
+              {domains.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}
             </select>
           </label>
           <label className={styles.toggleLabel}>
@@ -191,28 +218,28 @@ export const SignalDomainUsageMatrixPage: React.FC = () => {
 
       <div className={styles.kpiGrid}>
         <article className={styles.kpiTile}><span className={styles.kpiTitle}>Сигналы</span><strong className={styles.kpiValue}>{summary?.totalSignals ?? 0}</strong><small className={styles.kpiMeta}>в матрице</small></article>
-        <article className={styles.kpiTile}><span className={styles.kpiTitle}>Домены</span><strong className={styles.kpiValue}>{summary?.totalDomains ?? 0}</strong><small className={styles.kpiMeta}>активных колонок</small></article>
+        <article className={styles.kpiTile}><span className={styles.kpiTitle}>Домены</span><strong className={styles.kpiValue}>{domains.length || (summary?.totalDomains ?? 0)}</strong><small className={styles.kpiMeta}>активных колонок</small></article>
         <article className={styles.kpiTile}><span className={styles.kpiTitle}>Жесткие шлюзы</span><strong className={styles.kpiValue}>{summary?.hardGateCells ?? 0}</strong><small className={styles.kpiMeta}>источников шлюзов</small></article>
         <article className={styles.kpiTile}><span className={styles.kpiTitle}>Несоответствия</span><strong className={styles.kpiValue}>{summary?.inconsistencyCount ?? 0}</strong><small className={styles.kpiMeta}>{summary?.overriddenCells ?? 0} переопределений</small></article>
       </div>
 
       <div className={styles.signalCoverageLayout}>
         <div className={styles.signalCoverageMain}>
-          <SectionPanel title="Матрица" subtitle={`${matrix.data?.rows.length ?? 0} сигналов · ${matrix.data?.domains.length ?? 0} доменов`}>
+          <SectionPanel title="Матрица" subtitle={`${rows.length} сигналов · ${domains.length} доменов`}>
             {matrix.isLoading ? <div className={styles.emptyState}>Загрузка матрицы...</div> : null}
             {!matrix.isLoading && matrix.error ? <div className={styles.emptyState}>Не удалось загрузить матрицу: {matrixErrorMessage}</div> : null}
-            {!matrix.isLoading && !matrix.error && !matrix.data?.rows.length ? <div className={styles.emptyState}>По выбранным фильтрам данных нет</div> : null}
-            {matrix.data?.rows.length ? (
+            {!matrix.isLoading && !matrix.error && !rows.length ? <div className={styles.emptyState}>По выбранным фильтрам данных нет</div> : null}
+            {rows.length ? (
               <div className={styles.signalCoverageTableWrap}>
                 <table className={styles.domainUsageMatrix}>
                   <thead>
                     <tr>
                       <th>Сигнал</th>
-                      {matrix.data.domains.map((item) => <th key={item.code}>{item.name}</th>)}
+                      {domains.map((item) => <th key={item.code}>{item.name}</th>)}
                     </tr>
                   </thead>
                   <tbody>
-                    {matrix.data.rows.map((row) => (
+                    {rows.map((row) => (
                       <tr key={row.signalCode}>
                         <th>
                           <span className={styles.domainUsageSignal}>
@@ -220,12 +247,12 @@ export const SignalDomainUsageMatrixPage: React.FC = () => {
                             <small>{row.signalCode} · {signalTypeLabel(row.signalType)} · {row.metricCodes.length} метрик</small>
                           </span>
                         </th>
-                        {matrix.data.domains.map((item) => {
+                        {domains.map((item) => {
                           const cell = row.cells.find((candidate) => candidate.domainCode === item.code);
                           if (!cell) {
                             return <td key={item.code}>-</td>;
                           }
-                          const selected = selectedCell?.signalCode === cell.signalCode && selectedCell.domainCode === cell.domainCode;
+                          const selected = selectedCell?.signalCode === cell.signalCode && canonicalDomainCode(selectedCell.domainCode) === cell.domainCode;
                           return (
                             <td key={item.code}>
                               <button type="button" className={cellClassName(cell, selected)} onClick={() => chooseCell(cell)}>
@@ -246,11 +273,11 @@ export const SignalDomainUsageMatrixPage: React.FC = () => {
         </div>
 
         <aside className={styles.signalCoverageRail}>
-          <SectionPanel title={panel?.domain?.name ?? 'Домен'} subtitle={panel?.domain?.description ?? undefined}>
+          <SectionPanel title={displayDomainName(panel?.domain?.code, panel?.domain?.name) || 'Домен'} subtitle={panel?.domain?.description ?? undefined}>
             <div className={styles.metricRiskDetailList}>
               <div><span>Модель оценки</span><strong>{panel?.evaluationModel ?? '-'}</strong></div>
               <div><span>Жесткие шлюзы</span><strong>{panel?.hardGateSignals ?? 0}</strong></div>
-              <div><span>Родитель</span><strong>{panel?.parentDomainCode ?? '-'}</strong></div>
+              <div><span>Родитель</span><strong>{panel?.parentDomainCode ? displayDomainName(panel.parentDomainCode) : '-'}</strong></div>
               <div><span>Переопределения</span><strong>{panel?.overrideCount ?? 0}</strong></div>
             </div>
           </SectionPanel>

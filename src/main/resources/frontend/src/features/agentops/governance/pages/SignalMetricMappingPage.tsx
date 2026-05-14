@@ -20,6 +20,7 @@ import {
   useSignalMetricMappingFilters,
   useSignalMetricMappings,
 } from '../hooks/useAgentOpsGovernanceQueries';
+import { canonicalDomainCode, displayDomainName } from '../utils/metricDomains';
 import styles from '../styles/AgentOpsGovernance.module.css';
 
 type MappingModalMode = 'create' | 'edit' | null;
@@ -96,17 +97,6 @@ const impactTone = (level?: string | null): string => {
   return styles.riskBadgeLow;
 };
 
-const DOMAIN_LABELS: Record<string, string> = {
-  agent: 'Агенты',
-  compliance: 'Комплаенс',
-  finops: 'Финансы',
-  infra: 'Инфраструктура',
-  knowledge: 'Знания',
-  qa: 'Тестирование',
-  safety: 'Безопасность',
-  ux: 'Пользовательский опыт',
-};
-
 const METRIC_GROUP_LABELS: Record<string, string> = {
   efficiency: 'Эффективность',
   performance: 'Производительность',
@@ -145,7 +135,7 @@ const localizeByCode = (value: string | undefined | null, dictionary: Record<str
   return dictionary[value.trim().toLowerCase()] ?? value;
 };
 
-const domainLabel = (value: string): string => localizeByCode(value, DOMAIN_LABELS);
+const domainLabel = (value?: string | null, fallback?: string | null): string => displayDomainName(value, fallback) || '-';
 
 const metricGroupLabel = (value?: string | null): string => localizeByCode(value, METRIC_GROUP_LABELS);
 
@@ -198,7 +188,7 @@ export const SignalMetricMappingPage: React.FC = () => {
     () => ({
       query: filterValue(query),
       metricGroup: filterValue(metricGroup),
-      domain: filterValue(domain),
+      domain: filterValue(canonicalDomainCode(domain)),
       status: filterValue(status),
       includeInactive,
       modelVersionId: filterValue(modelVersionId),
@@ -355,8 +345,8 @@ export const SignalMetricMappingPage: React.FC = () => {
           <select className={styles.select} value={domain} onChange={(event) => setDomain(event.target.value)}>
             <option value="all">Все</option>
             {(filters?.domains ?? []).map((facet) => (
-              <option key={facet.value} value={facet.value}>
-                {domainLabel(facet.label || facet.value)} ({facet.count})
+              <option key={canonicalDomainCode(facet.value)} value={canonicalDomainCode(facet.value)}>
+                {domainLabel(facet.value, facet.label)} ({facet.count})
               </option>
             ))}
           </select>

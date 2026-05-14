@@ -27,12 +27,15 @@ import {
     DomainProfilesPage,
     EvaluationModelsPage,
     FormulaLabPage,
+    NormalizationWorkbenchPage,
     MetricCatalogPage,
+    MetricDomainsPage,
     MetricLibraryPage,
     MetricRelationsPage,
     MetricsHubPage,
     RawSignalRegistryPage,
     RunInspectorPage,
+    RunReviewDetailsPage,
     RunLineagePage,
     SignalMetricMappingPage,
     SignalCoverageMatrixPage,
@@ -96,9 +99,11 @@ const routes = [
     { path: '/agentops/signal-metric-mappings', PageComponent: SignalMetricMappingPage, ToolbarComponent: null },
     { path: '/agentops/signal-quality-rules', PageComponent: SignalQualityRulesPage, ToolbarComponent: null },
     { path: '/agentops/domains-profiles', PageComponent: DomainProfilesPage, ToolbarComponent: null },
+    { path: '/agentops/metric-domains', PageComponent: MetricDomainsPage, ToolbarComponent: null },
     { path: '/agentops/domain-management', PageComponent: DomainManagementPage, ToolbarComponent: null },
     { path: '/agentops/evaluation-models', PageComponent: EvaluationModelsPage, ToolbarComponent: null },
     { path: '/agentops/formula-lab', PageComponent: FormulaLabPage, ToolbarComponent: null },
+    { path: '/agentops/normalization', PageComponent: NormalizationWorkbenchPage, ToolbarComponent: null },
     { path: '/agentops/metric-library', PageComponent: MetricLibraryPage, ToolbarComponent: null },
     { path: '/agentops/agents/evaluation', PageComponent: AgentEvaluationPage, ToolbarComponent: null },
     { path: '/agentops/evaluation-panel', PageComponent: AgentEvaluationPanelPage, ToolbarComponent: null },
@@ -128,6 +133,10 @@ const PageRouter = () => {
     if (pathname === '/agentops') {
         navigate('/agentops/observability');
         return null;
+    }
+
+    if (pathname.startsWith('/agentops/runs/') && pathname.endsWith('/review')) {
+        return <RunReviewDetailsPage />;
     }
 
     if (pathname === '/agents/test-case-draft-generator/testbench') {

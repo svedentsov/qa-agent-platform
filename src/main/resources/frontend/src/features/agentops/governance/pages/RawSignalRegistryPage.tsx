@@ -21,6 +21,7 @@ import { AgentOpsGovernanceTemplate } from '../templates/AgentOpsGovernanceTempl
 import { StatusPill } from '../components/atoms/StatusPill';
 import { formatCompactNumber, formatDateTime, formatSeconds } from '../utils';
 import { withChangedBy } from '../utils/currentActor';
+import { canonicalDomainCode, canonicalDomainCodes, displayDomainName } from '../utils/metricDomains';
 import styles from '../styles/AgentOpsGovernance.module.css';
 
 const filterValue = (value: string): string | undefined => {
@@ -68,30 +69,6 @@ const UNIT_LABELS: Record<string, string> = {
   tokens: 'токены',
   usd: 'долл. США',
   USD: 'долл. США',
-};
-
-const DOMAIN_LABELS: Record<string, string> = {
-  Compliance: 'Комплаенс',
-  Cost: 'Стоимость',
-  Efficiency: 'Эффективность',
-  FinOps: 'Финансы',
-  GenAI: 'Генеративный ИИ',
-  genai: 'Генеративный ИИ',
-  Grounding: 'Обоснованность',
-  Human: 'Человек',
-  LLM: 'Языковая модель',
-  llm: 'Языковая модель',
-  Perf: 'Производительность',
-  Quality: 'Качество',
-  Regression: 'Регрессия',
-  Reliability: 'Надёжность',
-  Retrieval: 'Поиск',
-  Safety: 'Безопасность',
-  Stability: 'Стабильность',
-  Success: 'Успех',
-  Tooling: 'Инструменты',
-  Traceability: 'Трассируемость',
-  UX: 'Пользовательский опыт',
 };
 
 const SOURCE_LABELS: Record<string, string> = {
@@ -401,7 +378,7 @@ const signalToForm = (signal: RawSignalSummaryDto, detailSourceId?: string | nul
   required: signal.required,
   description: signal.description || '',
   owner: signal.owner || '',
-  domains: (signal.domains ?? []).join(', '),
+  domains: canonicalDomainCodes(signal.domains).map((code) => displayDomainName(code)).join(', '),
   derivedSignalCodes: '',
   sourceSignalCodes: '',
   formula: signal.formula || '',
@@ -417,9 +394,9 @@ const displayDataType = (value?: string | null): string => (value ? DATA_TYPE_LA
 
 const displayUnit = (value?: string | null): string => (value ? UNIT_LABELS[value] ?? value : '-');
 
-const displayDomain = (value?: string | null): string => (value ? DOMAIN_LABELS[value] ?? value : '-');
+const displayDomain = (value?: string | null): string => displayDomainName(value) || '-';
 
-const displayDomains = (values: string[] = []): string => values.map(displayDomain).join(', ') || '-';
+const displayDomains = (values: string[] = []): string => canonicalDomainCodes(values).map(displayDomain).join(', ') || '-';
 
 const displaySourceName = (source?: Pick<RawSignalSourceDto, 'code' | 'name'> | null): string =>
   source ? SOURCE_LABELS[source.code] ?? source.name ?? source.code ?? '-' : '-';
@@ -610,7 +587,7 @@ export const RawSignalRegistryPage: React.FC = () => {
       signalType: filterValue(signalType),
       sourceId: filterValue(sourceId),
       category: filterValue(category),
-      domain: filterValue(domain),
+      domain: filterValue(canonicalDomainCode(domain)),
       qualityStatus: filterValue(qualityStatus),
       status: filterValue(status),
       required: booleanFilter(required),
@@ -721,7 +698,7 @@ export const RawSignalRegistryPage: React.FC = () => {
       required: signalForm.required,
       description: signalForm.description.trim() || signalForm.displayName.trim(),
       owner: signalForm.owner.trim() || undefined,
-      domains: csvToList(signalForm.domains),
+      domains: canonicalDomainCodes(csvToList(signalForm.domains)),
       derivedSignalCodes: csvToList(signalForm.derivedSignalCodes),
       sourceSignalCodes: csvToList(signalForm.sourceSignalCodes),
       formula: signalForm.formula.trim() || undefined,
@@ -864,7 +841,7 @@ export const RawSignalRegistryPage: React.FC = () => {
               <select id="raw-signal-domain" value={domain} onChange={(event) => setDomain(event.target.value)}>
                 <option value="all">Все</option>
                 {(facets?.domains ?? []).map((facet) => (
-                  <option key={facet.value} value={facet.value}>
+                  <option key={canonicalDomainCode(facet.value)} value={canonicalDomainCode(facet.value)}>
                     {displayDomain(facet.value)}
                   </option>
                 ))}
@@ -1445,7 +1422,7 @@ export const RawSignalRegistryPage: React.FC = () => {
               </label>
               <label>
                 Домены
-                <input className={styles.input} value={signalForm.domains} onChange={(event) => setSignalForm({ ...signalForm, domains: event.target.value })} placeholder="Генеративный ИИ, Стоимость" />
+                <input className={styles.input} value={signalForm.domains} onChange={(event) => setSignalForm({ ...signalForm, domains: event.target.value })} placeholder="RAG, Финансы, Безопасность" />
               </label>
               <label className={styles.formWide}>
                 Формула

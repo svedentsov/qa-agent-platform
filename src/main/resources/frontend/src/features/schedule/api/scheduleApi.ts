@@ -17,6 +17,10 @@ import {
   JobExecutionLogResponse,
   ScheduleAuditResponse,
   ScheduleParameterCopyResponse,
+  RescheduleJobRequest,
+  ScheduleResourcePoolResponse,
+  ScheduleResourceRequirementRequest,
+  ScheduleResourceRequirementResponse,
   ScheduleMappingDetail,
   ScheduleMappingLevel,
   ScheduleMappingRow,
@@ -24,6 +28,7 @@ import {
   ScheduleTimelineResponse,
   ScheduleTargetType,
   ScheduleValidationStatus,
+  UpdateScheduledJobRequest,
   JobStatus,
   JobTriggerType
 } from '../types/schedule.types';
@@ -117,6 +122,16 @@ export const getJobSummary = async (id: number): Promise<ScheduledJobSummaryResp
 
 export const createJob = async (data: CreateScheduledJobRequest): Promise<ScheduledJobResponse> => {
   const response = await api.post(BASE_URL, data);
+  return response.data;
+};
+
+export const updateJob = async (id: number, data: UpdateScheduledJobRequest): Promise<ScheduledJobResponse> => {
+  const response = await api.patch(`${BASE_URL}/${id}`, data);
+  return response.data;
+};
+
+export const rescheduleJob = async (id: number, data: RescheduleJobRequest): Promise<ScheduledJobResponse> => {
+  const response = await api.patch(`${BASE_URL}/${id}/reschedule`, data);
   return response.data;
 };
 
@@ -278,6 +293,24 @@ export const getScheduleTimeline = async (params: ScheduleTimelineParams): Promi
   appendAll(queryParams, 'targetType', params.targetType);
   if (params.query) queryParams.set('query', params.query);
   const response = await api.get(`${BASE_URL}/timeline?${queryParams.toString()}`);
+  return response.data;
+};
+
+export const getScheduleResources = async (): Promise<ScheduleResourcePoolResponse[]> => {
+  const response = await api.get(`${BASE_URL}/resources`);
+  return response.data;
+};
+
+export const getJobResources = async (jobId: number): Promise<ScheduleResourceRequirementResponse[]> => {
+  const response = await api.get(`${BASE_URL}/${jobId}/resources`);
+  return response.data;
+};
+
+export const replaceJobResources = async (
+  jobId: number,
+  data: ScheduleResourceRequirementRequest[]
+): Promise<ScheduleResourceRequirementResponse[]> => {
+  const response = await api.put(`${BASE_URL}/${jobId}/resources`, data);
   return response.data;
 };
 

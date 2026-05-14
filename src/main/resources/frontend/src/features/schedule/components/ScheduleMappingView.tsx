@@ -35,6 +35,10 @@ const validationLabels: Record<ScheduleValidationStatus, string> = {
 const targetTypeLabels: Record<ScheduleTargetType, string> = {
     AGENT: 'Агент',
     PIPELINE: 'Пайплайн',
+    TMS: 'TMS',
+    KNOWLEDGE: 'База знаний',
+    MAINTENANCE: 'Обслуживание',
+    INTEGRATION: 'Интеграция',
 };
 
 const levelLabels: Record<ScheduleMappingLevel, string> = {

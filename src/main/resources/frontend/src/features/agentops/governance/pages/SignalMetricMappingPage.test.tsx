@@ -285,7 +285,7 @@ describe('SignalMetricMappingPage', () => {
 
     await user.type(screen.getByLabelText('Поиск'), 'hallucination');
     await user.selectOptions(screen.getByLabelText('Группа метрик'), 'quality');
-    await user.selectOptions(screen.getByLabelText('Домен'), 'Safety');
+    await user.selectOptions(screen.getByLabelText('Домен'), 'safety');
     await user.selectOptions(screen.getByLabelText('Статус'), 'active');
     await user.click(screen.getByLabelText('Показывать неактивные'));
 
@@ -294,7 +294,7 @@ describe('SignalMetricMappingPage', () => {
       expect(lastCall).toEqual(expect.objectContaining({
         query: 'hallucination',
         metricGroup: 'quality',
-        domain: 'Safety',
+        domain: 'safety',
         status: 'active',
         includeInactive: true,
         offset: 0,

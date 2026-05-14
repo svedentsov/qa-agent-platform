@@ -19,6 +19,8 @@ import {
   DomainProfileEnvironmentOverrideRequest,
   DomainProfilesWorkspaceQuery,
   DomainProfilesWorkspaceResponse,
+  MetricDomainOverviewQuery,
+  MetricDomainOverviewResponse,
   AgentEvaluationOverviewResponse,
   AgentEvaluationQuery,
   EvaluationModelRuleResponse,
@@ -37,6 +39,11 @@ import {
   MetricGroupResponse,
   MetricLibraryTemplateResponse,
   MetricLibraryTemplateComparisonResponse,
+  NormalizationWorkbenchQuery,
+  NormalizationWorkbenchResponse,
+  NormalizationWorkbenchSaveRequest,
+  NormalizationWorkbenchSimulationRequest,
+  NormalizationWorkbenchSimulationResponse,
   MetricRelationsQuery,
   MetricRelationsResponse,
   MetricRiskDashboardQuery,
@@ -65,6 +72,8 @@ import {
   RawSignalRegistryResponse,
   RunInspectorQuery,
   RunInspectorResponse,
+  RunReviewDetailsQuery,
+  RunReviewDetailsResponse,
   RunLineageQuery,
   RunLineageResponse,
   ScoringSimulationRequest,
@@ -103,6 +112,7 @@ import {
   WhatIfSimulationResponse,
   WeightRebalanceRequest,
 } from '../types';
+import { canonicalDomainCode, canonicalDomainCodes } from '../utils/metricDomains';
 
 const stripEmpty = (params: object): Record<string, unknown> =>
   Object.fromEntries(
@@ -111,31 +121,53 @@ const stripEmpty = (params: object): Record<string, unknown> =>
       .filter(([, value]) => value !== undefined && value !== null && value !== '')
   );
 
+const canonicalDomainParam = (value?: string | null): string | undefined => {
+  const code = canonicalDomainCode(value);
+  return code && code !== 'all' ? code : undefined;
+};
+
+const withCanonicalDomainParams = <T extends Record<string, unknown>>(query: T): T => ({
+  ...query,
+  domain: typeof query.domain === 'string' ? canonicalDomainParam(query.domain) : query.domain,
+  domainCode: typeof query.domainCode === 'string' ? canonicalDomainParam(query.domainCode) : query.domainCode,
+});
+
+const withCanonicalDomainPayload = <T extends { domain?: string | null; domainCode?: string | null; domains?: string[] | null; parentCode?: string | null; code?: string | null }>(
+  payload: T
+): T => ({
+  ...payload,
+  domain: typeof payload.domain === 'string' ? canonicalDomainCode(payload.domain) : payload.domain,
+  domainCode: typeof payload.domainCode === 'string' ? canonicalDomainCode(payload.domainCode) : payload.domainCode,
+  domains: Array.isArray(payload.domains) ? canonicalDomainCodes(payload.domains) : payload.domains,
+  parentCode: typeof payload.parentCode === 'string' ? canonicalDomainCode(payload.parentCode) || null : payload.parentCode,
+  code: typeof payload.code === 'string' ? canonicalDomainCode(payload.code) : payload.code,
+});
+
 export const agentOpsGovernanceApi = {
   async getSecurityComplianceDashboard(
     query: SecurityComplianceDashboardQuery = {}
   ): Promise<SecurityComplianceDashboardResponse> {
     const response = await api.get<SecurityComplianceDashboardResponse>('/agentops/compliance/dashboard', {
-      params: stripEmpty(query),
+      params: stripEmpty(withCanonicalDomainParams(query)),
     });
     return response.data;
   },
 
   async getMetricsHub(query: MetricsHubQuery = {}): Promise<MetricsHubResponse> {
-    const response = await api.get<MetricsHubResponse>('/agentops/metrics-hub', { params: stripEmpty(query) });
+    const response = await api.get<MetricsHubResponse>('/agentops/metrics-hub', { params: stripEmpty(withCanonicalDomainParams(query)) });
     return response.data;
   },
 
   async getMetricRelations(query: MetricRelationsQuery = {}): Promise<MetricRelationsResponse> {
     const response = await api.get<MetricRelationsResponse>('/agentops/metric-relations', {
-      params: stripEmpty(query),
+      params: stripEmpty(withCanonicalDomainParams(query)),
     });
     return response.data;
   },
 
   async getMetricRiskDashboard(metricCode: string, query: MetricRiskDashboardQuery = {}): Promise<MetricRiskDashboardResponse> {
     const response = await api.get<MetricRiskDashboardResponse>(`/agentops/metrics/${metricCode}/risk-dashboard`, {
-      params: stripEmpty(query),
+      params: stripEmpty(withCanonicalDomainParams(query)),
     });
     return response.data;
   },
@@ -153,7 +185,7 @@ export const agentOpsGovernanceApi = {
 
   async getSignalAnomalyDashboard(query: SignalAnomalyDashboardQuery = {}): Promise<SignalAnomalyDashboardResponse> {
     const response = await api.get<SignalAnomalyDashboardResponse>('/agentops/signal-anomalies/dashboard', {
-      params: stripEmpty(query),
+      params: stripEmpty(withCanonicalDomainParams(query)),
     });
     return response.data;
   },
@@ -163,7 +195,7 @@ export const agentOpsGovernanceApi = {
     query: Omit<SignalAnomalyDashboardQuery, 'signalCode' | 'severity' | 'status' | 'limit'> = {}
   ): Promise<SignalAnomalySelectedSignalDto> {
     const response = await api.get<SignalAnomalySelectedSignalDto>(`/agentops/signal-anomalies/${signalCode}`, {
-      params: stripEmpty(query),
+      params: stripEmpty(withCanonicalDomainParams(query)),
     });
     return response.data;
   },
@@ -228,12 +260,12 @@ export const agentOpsGovernanceApi = {
   },
 
   async createSignalQualityRule(payload: SignalQualityRulePayload): Promise<SignalQualityRuleResponse> {
-    const response = await api.post<SignalQualityRuleResponse>('/agentops/signal-quality-rules', payload);
+    const response = await api.post<SignalQualityRuleResponse>('/agentops/signal-quality-rules', withCanonicalDomainPayload(payload));
     return response.data;
   },
 
   async updateSignalQualityRule(ruleId: string, payload: SignalQualityRulePayload): Promise<SignalQualityRuleResponse> {
-    const response = await api.put<SignalQualityRuleResponse>(`/agentops/signal-quality-rules/${ruleId}`, payload);
+    const response = await api.put<SignalQualityRuleResponse>(`/agentops/signal-quality-rules/${ruleId}`, withCanonicalDomainPayload(payload));
     return response.data;
   },
 
@@ -277,7 +309,7 @@ export const agentOpsGovernanceApi = {
 
   async getSupportQuality(query: SupportQualityQuery = {}): Promise<SupportQualityPageResponse> {
     const response = await api.get<SupportQualityPageResponse>('/agentops/support-quality', {
-      params: stripEmpty(query),
+      params: stripEmpty(withCanonicalDomainParams(query)),
     });
     return response.data;
   },
@@ -291,6 +323,13 @@ export const agentOpsGovernanceApi = {
 
   async getRunInspector(runId: string, query: RunInspectorQuery = {}): Promise<RunInspectorResponse> {
     const response = await api.get<RunInspectorResponse>(`/agentops/runs/${runId}/inspector`, {
+      params: stripEmpty(query),
+    });
+    return response.data;
+  },
+
+  async getRunReviewDetails(runId: string, query: RunReviewDetailsQuery = {}): Promise<RunReviewDetailsResponse> {
+    const response = await api.get<RunReviewDetailsResponse>(`/agentops/runs/${runId}/review-details`, {
       params: stripEmpty(query),
     });
     return response.data;
@@ -322,7 +361,7 @@ export const agentOpsGovernanceApi = {
 
   async searchMetricCatalog(query: MetricCatalogQuery = {}): Promise<MetricCatalogResponse> {
     const response = await api.get<MetricCatalogResponse>('/agentops/metric-catalog/metrics/search', {
-      params: stripEmpty(query),
+      params: stripEmpty(withCanonicalDomainParams(query)),
     });
     return response.data;
   },
@@ -333,13 +372,17 @@ export const agentOpsGovernanceApi = {
   },
 
   async updateMetricDetail(metricId: string, payload: MetricDetailUpdatePayload): Promise<MetricDetailResponse> {
-    const response = await api.put<MetricDetailResponse>(`/agentops/metric-catalog/metrics/${metricId}/detail`, payload);
+    const response = await api.put<MetricDetailResponse>(`/agentops/metric-catalog/metrics/${metricId}/detail`, {
+      ...payload,
+      metric: payload.metric ? withCanonicalDomainPayload(payload.metric) : payload.metric,
+      domains: payload.domains?.map((domain) => withCanonicalDomainPayload(domain)),
+    });
     return response.data;
   },
 
   async getRawSignals(query: RawSignalRegistryQuery = {}): Promise<RawSignalRegistryResponse> {
     const response = await api.get<RawSignalRegistryResponse>('/agentops/signals', {
-      params: stripEmpty(query),
+      params: stripEmpty(withCanonicalDomainParams(query)),
     });
     return response.data;
   },
@@ -355,12 +398,12 @@ export const agentOpsGovernanceApi = {
   },
 
   async createSignal(payload: SignalUpsertPayload): Promise<RawSignalDetailResponse> {
-    const response = await api.post<RawSignalDetailResponse>('/agentops/signals', payload);
+    const response = await api.post<RawSignalDetailResponse>('/agentops/signals', withCanonicalDomainPayload(payload));
     return response.data;
   },
 
   async updateSignal(signalId: string, payload: SignalUpsertPayload): Promise<RawSignalDetailResponse> {
-    const response = await api.put<RawSignalDetailResponse>(`/agentops/signals/${signalId}`, payload);
+    const response = await api.put<RawSignalDetailResponse>(`/agentops/signals/${signalId}`, withCanonicalDomainPayload(payload));
     return response.data;
   },
 
@@ -410,7 +453,7 @@ export const agentOpsGovernanceApi = {
     tags?: string[];
     changedBy?: string;
   }): Promise<MetricDefinitionResponse> {
-    const response = await api.post<MetricDefinitionResponse>('/agentops/metric-catalog/metrics', payload);
+    const response = await api.post<MetricDefinitionResponse>('/agentops/metric-catalog/metrics', withCanonicalDomainPayload(payload));
     return response.data;
   },
 
@@ -441,7 +484,7 @@ export const agentOpsGovernanceApi = {
       active?: boolean;
     }
   ): Promise<MetricDefinitionResponse> {
-    const response = await api.put<MetricDefinitionResponse>(`/agentops/metric-catalog/metrics/${metricId}`, payload);
+    const response = await api.put<MetricDefinitionResponse>(`/agentops/metric-catalog/metrics/${metricId}`, withCanonicalDomainPayload(payload));
     return response.data;
   },
 
@@ -512,7 +555,16 @@ export const agentOpsGovernanceApi = {
     query: DomainProfilesWorkspaceQuery = {}
   ): Promise<DomainProfilesWorkspaceResponse> {
     const response = await api.get<DomainProfilesWorkspaceResponse>('/agentops/domain-profiles/workspace', {
-      params: stripEmpty(query),
+      params: stripEmpty(withCanonicalDomainParams(query)),
+    });
+    return response.data;
+  },
+
+  async getMetricDomainsOverview(
+    query: MetricDomainOverviewQuery = {}
+  ): Promise<MetricDomainOverviewResponse> {
+    const response = await api.get<MetricDomainOverviewResponse>('/agentops/metric-domains', {
+      params: stripEmpty(withCanonicalDomainParams(query)),
     });
     return response.data;
   },
@@ -521,7 +573,7 @@ export const agentOpsGovernanceApi = {
     query: DomainManagementMatrixQuery = {}
   ): Promise<DomainManagementMatrixResponse> {
     const response = await api.get<DomainManagementMatrixResponse>('/agentops/domain-management/matrix', {
-      params: stripEmpty(query),
+      params: stripEmpty(withCanonicalDomainParams(query)),
     });
     return response.data;
   },
@@ -530,7 +582,7 @@ export const agentOpsGovernanceApi = {
     payload: DomainManagementDomainRequest
   ): Promise<DomainManagementMatrixResponse> {
     const response = await api.post<DomainManagementMatrixResponse>('/agentops/domain-management/domains', {
-      ...payload,
+      ...withCanonicalDomainPayload(payload),
       updatedBy: payload.updatedBy?.trim() || undefined,
     });
     return response.data;
@@ -541,8 +593,8 @@ export const agentOpsGovernanceApi = {
     payload: DomainManagementDomainRequest
   ): Promise<DomainManagementMatrixResponse> {
     const response = await api.put<DomainManagementMatrixResponse>(
-      `/agentops/domain-management/domains/${domainCode}`,
-      { ...payload, updatedBy: payload.updatedBy?.trim() || undefined }
+      `/agentops/domain-management/domains/${canonicalDomainCode(domainCode)}`,
+      { ...withCanonicalDomainPayload(payload), updatedBy: payload.updatedBy?.trim() || undefined }
     );
     return response.data;
   },
@@ -604,7 +656,7 @@ export const agentOpsGovernanceApi = {
 
   async createDomainProfile(payload: DomainProfileCreateRequest): Promise<DomainProfilesWorkspaceResponse> {
     const response = await api.post<DomainProfilesWorkspaceResponse>('/agentops/domain-profiles', {
-      ...payload,
+      ...withCanonicalDomainPayload(payload),
       createdBy: payload.createdBy?.trim() || undefined,
     });
     return response.data;
@@ -672,6 +724,33 @@ export const agentOpsGovernanceApi = {
   async getEvaluationModelConfiguration(modelVersionId: string): Promise<EvaluationModelConfigurationResponse> {
     const response = await api.get<EvaluationModelConfigurationResponse>(
       `/agentops/evaluation-models/versions/${modelVersionId}/configuration`
+    );
+    return response.data;
+  },
+
+  async getNormalizationWorkbench(query: NormalizationWorkbenchQuery = {}): Promise<NormalizationWorkbenchResponse> {
+    const response = await api.get<NormalizationWorkbenchResponse>('/agentops/normalization/workbench', {
+      params: stripEmpty(query),
+    });
+    return response.data;
+  },
+
+  async simulateNormalizationWorkbench(
+    payload: NormalizationWorkbenchSimulationRequest
+  ): Promise<NormalizationWorkbenchSimulationResponse> {
+    const response = await api.post<NormalizationWorkbenchSimulationResponse>(
+      '/agentops/normalization/workbench/simulate',
+      payload
+    );
+    return response.data;
+  },
+
+  async saveNormalizationWorkbench(
+    payload: NormalizationWorkbenchSaveRequest
+  ): Promise<NormalizationWorkbenchResponse> {
+    const response = await api.put<NormalizationWorkbenchResponse>(
+      '/agentops/normalization/workbench',
+      { ...payload, updatedBy: payload.updatedBy?.trim() || undefined }
     );
     return response.data;
   },
@@ -865,6 +944,17 @@ export const agentOpsGovernanceApi = {
     return response.data;
   },
 
+  async simulateMetricDomain(
+    domainCode: string,
+    payload: ScoringSimulationRequest
+  ): Promise<ScoringSimulationResponse> {
+    const response = await api.post<ScoringSimulationResponse>(
+      `/agentops/metric-domains/${domainCode}/simulate`,
+      payload
+    );
+    return response.data;
+  },
+
   async runWhatIfSimulation(
     modelVersionId: string,
     payload: WhatIfSimulationRequest
@@ -973,21 +1063,21 @@ export const agentOpsGovernanceApi = {
 
   async getSourceHealth(query: SourceHealthQuery = {}): Promise<SourceHealthResponse> {
     const response = await api.get<SourceHealthResponse>('/agentops/source-health', {
-      params: stripEmpty(query),
+      params: stripEmpty(withCanonicalDomainParams(query)),
     });
     return response.data;
   },
 
   async getSignalCoverageMatrix(query: SignalCoverageMatrixQuery = {}): Promise<SignalCoverageMatrixResponse> {
     const response = await api.get<SignalCoverageMatrixResponse>('/agentops/signal-coverage-matrix', {
-      params: stripEmpty(query),
+      params: stripEmpty(withCanonicalDomainParams(query)),
     });
     return response.data;
   },
 
   async getSignalDomainUsageMatrix(query: SignalDomainUsageMatrixQuery = {}): Promise<SignalDomainUsageMatrixResponse> {
     const response = await api.get<SignalDomainUsageMatrixResponse>('/agentops/signal-domain-usage-matrix', {
-      params: stripEmpty(query),
+      params: stripEmpty(withCanonicalDomainParams(query)),
     });
     return response.data;
   },
@@ -995,7 +1085,7 @@ export const agentOpsGovernanceApi = {
   async updateSignalDomainUsageCell(payload: SignalDomainUsageUpdateRequest): Promise<SignalDomainUsageMatrixResponse['rows'][number]['cells'][number]> {
     const response = await api.put<SignalDomainUsageMatrixResponse['rows'][number]['cells'][number]>(
       '/agentops/signal-domain-usage-matrix/cells',
-      payload
+      withCanonicalDomainPayload(payload)
     );
     return response.data;
   },

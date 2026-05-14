@@ -65,6 +65,7 @@ public class ScorecardService {
     private final AgentOpsRunReadModelRepository runReadModelRepository;
     private final RunSignalValueService runSignalValueService;
     private final RunInspectorRuntimePersistenceService runtimePersistenceService;
+    private final FormulaScoringService formulaScoringService;
 
     public Mono<ScorecardResponse> calculateAndSave(UUID modelVersionId, ScorecardCalculationRequest request) {
         if (request == null) {
@@ -130,23 +131,28 @@ public class ScorecardService {
             Map<String, BigDecimal> metricValues,
             AgentOpsEvaluationModelVersion version
     ) {
+        ScoringResult result;
+        var thresholds = verdictThresholdService.resolve(version.getVerdictThresholds());
+        var settings = scoringSettingsResolver.resolve(version.getNormalizationConfig());
         if (groupRules == null || groupRules.isEmpty()) {
-            return scoringEngine.calculate(
+            result = scoringEngine.calculate(
                     modelVersionId,
                     metricRules,
                     metricValues,
-                    verdictThresholdService.resolve(version.getVerdictThresholds()),
-                    scoringSettingsResolver.resolve(version.getNormalizationConfig())
+                    thresholds,
+                    settings
+            );
+        } else {
+            result = scoringEngine.calculateGrouped(
+                    modelVersionId,
+                    groupRules,
+                    metricRules,
+                    metricValues,
+                    thresholds,
+                    settings
             );
         }
-        return scoringEngine.calculateGrouped(
-                modelVersionId,
-                groupRules,
-                metricRules,
-                metricValues,
-                verdictThresholdService.resolve(version.getVerdictThresholds()),
-                scoringSettingsResolver.resolve(version.getNormalizationConfig())
-        );
+        return formulaScoringService.applyFormula(result, version.getFormula(), thresholds);
     }
 
     public ScorecardResponse mapScorecard(AgentOpsScorecard scorecard) {

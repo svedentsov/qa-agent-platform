@@ -63,6 +63,7 @@ public class ScoringSimulationService {
     private final AgentOpsRunSignalValueRepository runSignalValueRepository;
     private final SourceDataCollectionService sourceDataCollectionService;
     private final AgentOpsJsonService jsonService;
+    private final FormulaScoringService formulaScoringService;
 
     public Mono<ScoringSimulationResponse> simulate(UUID modelVersionId, ScoringSimulationRequest request) {
         if (request == null) {
@@ -110,10 +111,13 @@ public class ScoringSimulationService {
     ) {
         ScoreVerdictThresholds thresholds = resolveThresholds(version, request);
         ScoringSettings settings = resolveSettings(version, request);
+        ScoringResult result;
         if (groupRules == null || groupRules.isEmpty()) {
-            return scoringEngine.calculate(modelVersionId, metricRules, values, thresholds, settings);
+            result = scoringEngine.calculate(modelVersionId, metricRules, values, thresholds, settings);
+        } else {
+            result = scoringEngine.calculateGrouped(modelVersionId, groupRules, metricRules, values, thresholds, settings);
         }
-        return scoringEngine.calculateGrouped(modelVersionId, groupRules, metricRules, values, thresholds, settings);
+        return formulaScoringService.applyFormula(result, version.getFormula(), thresholds);
     }
 
     private ScoringSimulationResponse enrichResponse(

@@ -254,6 +254,84 @@
     padding: 0 0.5rem;
 }
 
+.formStack {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.formField {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    color: hsl(var(--muted-foreground));
+    font-size: 0.75rem;
+}
+
+.compactInput {
+    min-width: 0;
+    height: 32px;
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius);
+    background: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font-size: 0.75rem;
+    padding: 0 0.5rem;
+}
+
+.checkboxRow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: hsl(var(--foreground));
+    font-size: 0.8125rem;
+}
+
+.primaryAction {
+    min-height: 34px;
+    width: fit-content;
+    border: 1px solid hsl(var(--primary));
+    border-radius: var(--radius);
+    background: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    padding: 0.45rem 0.75rem;
+}
+
+.primaryAction:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.resourceEditorList {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+}
+
+.resourceEditorItem {
+    display: grid;
+    grid-template-columns: minmax(8rem, 1.1fr) minmax(4.5rem, 0.45fr) minmax(6rem, 0.7fr) minmax(7rem, 1fr) auto;
+    gap: 0.5rem;
+    align-items: center;
+    padding: 0.625rem;
+    border: 1px solid hsl(var(--border-subtle));
+    border-radius: var(--radius);
+    background: hsl(var(--muted) / 0.2);
+}
+
+.errorText {
+    margin: 0.625rem 0 0;
+    color: hsl(var(--destructive));
+    font-size: 0.75rem;
+}
+
 .codeBlock {
     margin: 0;
     padding: 0.75rem;
@@ -312,5 +390,9 @@
     .infoValue {
         justify-self: start;
         text-align: left;
+    }
+
+    .resourceEditorItem {
+        grid-template-columns: minmax(0, 1fr);
     }
 }

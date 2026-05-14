@@ -11,8 +11,10 @@ import com.svedentsov.qa.agentops.api.dto.response.MetricCatalogResponse;
 import com.svedentsov.qa.agentops.api.dto.response.MetricDefinitionResponse;
 import com.svedentsov.qa.agentops.api.dto.response.MetricDetailResponse;
 import com.svedentsov.qa.agentops.api.dto.response.MetricGroupResponse;
+import com.svedentsov.qa.agentops.domain.evaluation.entity.AgentOpsEvaluationDomain;
 import com.svedentsov.qa.agentops.domain.evaluation.entity.AgentOpsEvaluationModelMetricRule;
 import com.svedentsov.qa.agentops.domain.evaluation.entity.AgentOpsEvaluationModelVersion;
+import com.svedentsov.qa.agentops.domain.evaluation.repository.AgentOpsEvaluationDomainRepository;
 import com.svedentsov.qa.agentops.domain.evaluation.repository.AgentOpsEvaluationModelMetricRuleRepository;
 import com.svedentsov.qa.agentops.domain.evaluation.repository.AgentOpsEvaluationModelVersionRepository;
 import com.svedentsov.qa.agentops.domain.metriccatalog.entity.AgentOpsMetricDefinition;
@@ -110,6 +112,7 @@ public class MetricCatalogService {
     private final AgentOpsRunReadModelRepository runReadModelRepository;
     private final AgentOpsEvaluationModelMetricRuleRepository metricRuleRepository;
     private final AgentOpsEvaluationModelVersionRepository modelVersionRepository;
+    private final AgentOpsEvaluationDomainRepository domainRepository;
     private final AgentOpsAuditService auditService;
     private final AgentOpsActorResolver actorResolver;
     private final AgentOpsJsonService jsonService;
@@ -205,10 +208,11 @@ public class MetricCatalogService {
         String code = normalizeCode(request.code());
         return actorResolver.resolve(request.changedBy())
                 .flatMap(actor -> ensureMetricCodeAvailable(code, null)
-                        .then(resolveGroupId(request).map(groupId -> applyRequest(AgentOpsMetricDefinition.builder()
-                                .code(code)
-                                .active(true)
-                                .build(), request, groupId, actor)))
+                        .then(Mono.zip(resolveGroupId(request), normalizeAndValidateDomains(request.domains()))
+                                .map(tuple -> applyRequest(AgentOpsMetricDefinition.builder()
+                                        .code(code)
+                                        .active(true)
+                                        .build(), request, tuple.getT1(), tuple.getT2(), actor)))
                         .flatMap(metricDefinitionRepository::save)
                         .flatMap(saved -> auditService.record(
                                         null,
@@ -229,9 +233,9 @@ public class MetricCatalogService {
                 .flatMap(actor -> ensureMetricCodeAvailable(code, metricId)
                         .then(metricDefinitionRepository.findById(metricId))
                         .switchIfEmpty(Mono.error(new IllegalArgumentException("Metric definition not found: " + metricId)))
-                        .zipWith(resolveGroupId(request))
+                        .zipWith(Mono.zip(resolveGroupId(request), normalizeAndValidateDomains(request.domains())))
                         .flatMap(tuple -> {
-                            AgentOpsMetricDefinition metric = applyRequest(tuple.getT1(), request, tuple.getT2(), actor);
+                            AgentOpsMetricDefinition metric = applyRequest(tuple.getT1(), request, tuple.getT2().getT1(), tuple.getT2().getT2(), actor);
                             return metricDefinitionRepository.save(metric);
                         })
                         .flatMap(saved -> auditService.record(
@@ -301,7 +305,7 @@ public class MetricCatalogService {
                             .filter(metric -> matchesGroup(metric, groups, groupId, groupCode))
                             .filter(metric -> matchesStatus(metric, status))
                             .filter(metric -> hardGate == null || metric.isDefaultHardGate() == hardGate)
-                            .filter(metric -> contains(jsonService.toStringList(metric.getDomains()), domain))
+                            .filter(metric -> containsDomain(jsonService.toStringList(metric.getDomains()), domain))
                             .filter(metric -> contains(jsonService.toStringList(metric.getProfiles()), profile))
                             .sorted(metricComparator(sort, groups))
                             .map(metric -> mapMetric(metric, groups))
@@ -358,7 +362,8 @@ public class MetricCatalogService {
                             .flatMap(this::mapSourceLinks);
                     Mono<List<MetricDetailResponse.MetricDomainLinkDto>> domainsMono = domainLinkRepository.findByMetricId(metric.getId())
                             .collectList()
-                            .map(this::mapDomainLinks);
+                            .zipWith(loadDomainsByCode())
+                            .map(domainParts -> mapDomainLinks(domainParts.getT1(), domainParts.getT2()));
                     Mono<List<MetricDetailResponse.MetricProfileLinkDto>> profilesMono = profileLinkRepository.findByMetricId(metric.getId())
                             .collectList()
                             .map(this::mapProfileLinks);
@@ -429,8 +434,8 @@ public class MetricCatalogService {
                                 validateMetricRules(request.metric());
                                 String code = normalizeCode(request.metric().code());
                                 savedMono = ensureMetricCodeAvailable(code, metricId)
-                                        .then(resolveGroupId(request.metric()))
-                                        .map(groupId -> applyRequest(existing, request.metric(), groupId, actor))
+                                        .then(Mono.zip(resolveGroupId(request.metric()), normalizeAndValidateDomains(request.metric().domains())))
+                                        .map(tuple -> applyRequest(existing, request.metric(), tuple.getT1(), tuple.getT2(), actor))
                                         .flatMap(metricDefinitionRepository::save);
                             }
                             return savedMono.flatMap(saved -> replaceNestedMetricData(saved, request)
@@ -499,20 +504,30 @@ public class MetricCatalogService {
         List<MetricDetailUpsertRequest.MetricDomainLinkRequest> normalized = links.stream()
                 .filter(link -> link.code() != null && !link.code().isBlank())
                 .toList();
-        validateUnique(normalized.stream().map(link -> normalizeCode(link.code())).toList(), "Duplicate domain links are not allowed");
-        metric.setDomains(jsonService.toJson(normalized.stream().map(link -> normalizeCode(link.code())).toList()));
-        List<AgentOpsMetricDomainLink> entities = normalized.stream()
-                .map(link -> AgentOpsMetricDomainLink.builder()
-                        .metricId(metric.getId())
-                        .domainCode(normalizeCode(link.code()))
-                        .domainName(defaultString(link.name(), link.code()))
-                        .build())
-                .toList();
-        return metricDefinitionRepository.save(metric)
-                .then(domainLinkRepository.deleteByMetricId(metric.getId()))
-                .thenMany(Flux.fromIterable(entities))
-                .flatMap(domainLinkRepository::save)
-                .then();
+        List<String> canonicalCodes = MetricDomainCodes.normalizeAll(
+                normalized.stream().map(MetricDetailUpsertRequest.MetricDomainLinkRequest::code).toList()
+        );
+        validateUnique(canonicalCodes, "Duplicate domain links are not allowed");
+        return loadDomainsByCode()
+                .flatMap(domainsByCode -> {
+                    ensureRegisteredDomains(canonicalCodes, domainsByCode);
+                    metric.setDomains(jsonService.toJson(canonicalCodes));
+                    List<AgentOpsMetricDomainLink> entities = canonicalCodes.stream()
+                            .map(code -> {
+                                AgentOpsEvaluationDomain domain = domainsByCode.get(code);
+                                return AgentOpsMetricDomainLink.builder()
+                                        .metricId(metric.getId())
+                                        .domainCode(code)
+                                        .domainName(MetricDomainCodes.displayName(code, domain == null ? null : domain.getName()))
+                                        .build();
+                            })
+                            .toList();
+                    return metricDefinitionRepository.save(metric)
+                            .then(domainLinkRepository.deleteByMetricId(metric.getId()))
+                            .thenMany(Flux.fromIterable(entities))
+                            .flatMap(domainLinkRepository::save)
+                            .then();
+                });
     }
 
     private Mono<Void> replaceProfileLinks(AgentOpsMetricDefinition metric, List<MetricDetailUpsertRequest.MetricProfileLinkRequest> links) {
@@ -721,6 +736,7 @@ public class MetricCatalogService {
             AgentOpsMetricDefinition metric,
             MetricDefinitionUpsertRequest request,
             UUID groupId,
+            List<String> normalizedDomains,
             String changedBy
     ) {
         metric.setCode(normalizeCode(request.code()));
@@ -747,13 +763,48 @@ public class MetricCatalogService {
         metric.setStatus(defaultString(request.status(), "active").toLowerCase(Locale.ROOT));
         metric.setOwner(defaultString(request.owner(), "agentops"));
         metric.setTags(jsonService.toJson(request.tags() == null ? List.of(metric.getCode()) : request.tags()));
-        metric.setDomains(jsonService.toJson(request.domains() == null ? List.of() : request.domains()));
+        metric.setDomains(jsonService.toJson(normalizedDomains));
         metric.setProfiles(jsonService.toJson(request.profiles() == null ? List.of() : request.profiles()));
         metric.setExamples(jsonService.toJson(request.examples() == null ? List.of() : request.examples()));
         metric.setSourceConfidence(request.sourceConfidence());
         metric.setChangedBy(changedBy);
         metric.setActive(request.active() == null ? !"archived".equals(metric.getStatus()) : request.active());
         return metric;
+    }
+
+    private Mono<List<String>> normalizeAndValidateDomains(List<String> domains) {
+        List<String> normalizedDomains = MetricDomainCodes.normalizeAll(domains);
+        validateUnique(normalizedDomains, "Duplicate metric domains are not allowed");
+        if (normalizedDomains.isEmpty()) {
+            return Mono.just(normalizedDomains);
+        }
+        return loadDomainsByCode()
+                .map(domainsByCode -> {
+                    ensureRegisteredDomains(normalizedDomains, domainsByCode);
+                    return normalizedDomains;
+                });
+    }
+
+    private Mono<Map<String, AgentOpsEvaluationDomain>> loadDomainsByCode() {
+        return domainRepository.findAllOrdered()
+                .filter(domain -> MetricDomainCodes.normalize(domain.getCode()) != null)
+                .collectMap(
+                        domain -> MetricDomainCodes.normalize(domain.getCode()),
+                        Function.identity(),
+                        LinkedHashMap::new
+                );
+    }
+
+    private void ensureRegisteredDomains(
+            List<String> domainCodes,
+            Map<String, AgentOpsEvaluationDomain> domainsByCode
+    ) {
+        List<String> missing = domainCodes.stream()
+                .filter(code -> !domainsByCode.containsKey(code))
+                .toList();
+        if (!missing.isEmpty()) {
+            throw new IllegalArgumentException("Metric domains are not registered: " + String.join(", ", missing));
+        }
     }
 
     private boolean hasThresholdOrderProblem(MetricDefinitionUpsertRequest request, String direction) {
@@ -781,7 +832,9 @@ public class MetricCatalogService {
         return MetricCatalogResponse.FacetsDto.builder()
                 .statuses(counts(metrics.stream().map(this::statusOf).toList()))
                 .hardGate(counts(metrics.stream().map(metric -> Boolean.toString(metric.isDefaultHardGate())).toList()))
-                .domains(counts(metrics.stream().flatMap(metric -> jsonService.toStringList(metric.getDomains()).stream()).toList()))
+                .domains(counts(metrics.stream()
+                        .flatMap(metric -> MetricDomainCodes.normalizeAll(jsonService.toStringList(metric.getDomains())).stream())
+                        .toList()))
                 .profiles(counts(metrics.stream().flatMap(metric -> jsonService.toStringList(metric.getProfiles()).stream()).toList()))
                 .build();
     }
@@ -842,6 +895,15 @@ public class MetricCatalogService {
             return true;
         }
         return values.stream().anyMatch(item -> value.equalsIgnoreCase(item));
+    }
+
+    private boolean containsDomain(List<String> values, String value) {
+        if (value == null || value.isBlank() || "all".equalsIgnoreCase(value)) {
+            return true;
+        }
+        String normalized = MetricDomainCodes.normalize(value);
+        return MetricDomainCodes.normalizeAll(values).stream()
+                .anyMatch(item -> item.equalsIgnoreCase(normalized));
     }
 
     private boolean containsText(String value, String normalizedQuery) {
@@ -919,7 +981,7 @@ public class MetricCatalogService {
                 .status(statusOf(metric))
                 .owner(metric.getOwner())
                 .tags(jsonService.toStringList(metric.getTags()))
-                .domains(jsonService.toStringList(metric.getDomains()))
+                .domains(MetricDomainCodes.normalizeAll(jsonService.toStringList(metric.getDomains())))
                 .profiles(jsonService.toStringList(metric.getProfiles()))
                 .examples(metricExamples(metric))
                 .sourceConfidence(metric.getSourceConfidence())
@@ -1401,15 +1463,30 @@ public class MetricCatalogService {
                         .toList());
     }
 
-    private List<MetricDetailResponse.MetricDomainLinkDto> mapDomainLinks(List<AgentOpsMetricDomainLink> links) {
+    private List<MetricDetailResponse.MetricDomainLinkDto> mapDomainLinks(
+            List<AgentOpsMetricDomainLink> links,
+            Map<String, AgentOpsEvaluationDomain> domainsByCode
+    ) {
         if (links == null) {
             return List.of();
         }
-        return links.stream()
-                .sorted(Comparator.comparing(AgentOpsMetricDomainLink::getDomainCode, Comparator.nullsLast(String::compareToIgnoreCase)))
-                .map(link -> MetricDetailResponse.MetricDomainLinkDto.builder()
-                        .code(link.getDomainCode())
-                        .name(link.getDomainName())
+        Map<String, String> namesByCode = links.stream()
+                .filter(link -> link.getDomainCode() != null && !link.getDomainCode().isBlank())
+                .collect(Collectors.toMap(
+                        link -> MetricDomainCodes.normalize(link.getDomainCode()),
+                        link -> {
+                            String code = MetricDomainCodes.normalize(link.getDomainCode());
+                            AgentOpsEvaluationDomain domain = domainsByCode.get(code);
+                            return MetricDomainCodes.displayName(code, domain == null ? link.getDomainName() : domain.getName());
+                        },
+                        (left, right) -> left,
+                        LinkedHashMap::new
+                ));
+        return namesByCode.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey(String::compareToIgnoreCase))
+                .map(entry -> MetricDetailResponse.MetricDomainLinkDto.builder()
+                        .code(entry.getKey())
+                        .name(entry.getValue())
                         .build())
                 .toList();
     }

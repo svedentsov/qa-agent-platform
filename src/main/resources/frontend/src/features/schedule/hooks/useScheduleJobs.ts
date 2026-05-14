@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import * as api from '../api/scheduleApi';
 import { useScheduleStore } from '../store/useScheduleStore';
-import { JobStatus } from '../types/schedule.types';
+import { JobStatus, RescheduleJobRequest, ScheduleResourceRequirementRequest } from '../types/schedule.types';
 
 export const useScheduleJobs = () => {
     const queryClient = useQueryClient();
@@ -146,6 +146,48 @@ export const useScheduleSummaryActions = () => {
             mutationFn: (jobId: number) => api.copyScheduleParameters(jobId),
             onSuccess: async () => {
                 await queryClient.invalidateQueries({ queryKey: ['scheduleAudit'] });
+            },
+        }),
+    };
+};
+
+export const useScheduleResources = () => {
+    return useQuery({
+        queryKey: ['scheduleResources'],
+        queryFn: api.getScheduleResources,
+        staleTime: 60_000,
+    });
+};
+
+export const useJobResources = (jobId: number | null) => {
+    return useQuery({
+        queryKey: ['scheduleJobResources', jobId],
+        queryFn: () => jobId ? api.getJobResources(jobId) : Promise.resolve([]),
+        enabled: !!jobId,
+    });
+};
+
+export const useScheduleResourceActions = () => {
+    const queryClient = useQueryClient();
+
+    return {
+        replaceRequirementsMutation: useMutation({
+            mutationFn: ({ jobId, requirements }: { jobId: number; requirements: ScheduleResourceRequirementRequest[] }) =>
+                api.replaceJobResources(jobId, requirements),
+            onSuccess: async (_, variables) => {
+                await queryClient.invalidateQueries({ queryKey: ['scheduleJobResources', variables.jobId] });
+                await queryClient.invalidateQueries({ queryKey: ['scheduleTimeline'] });
+                await queryClient.invalidateQueries({ queryKey: ['scheduleReliabilityLoadDashboard'] });
+            },
+        }),
+        rescheduleMutation: useMutation({
+            mutationFn: ({ jobId, request }: { jobId: number; request: RescheduleJobRequest }) =>
+                api.rescheduleJob(jobId, request),
+            onSuccess: async (_, variables) => {
+                await queryClient.invalidateQueries({ queryKey: ['scheduleJobs'] });
+                await queryClient.invalidateQueries({ queryKey: ['scheduleJobSummary', variables.jobId] });
+                await queryClient.invalidateQueries({ queryKey: ['scheduleTimeline'] });
+                await queryClient.invalidateQueries({ queryKey: ['scheduleReliabilityLoadDashboard'] });
             },
         }),
     };

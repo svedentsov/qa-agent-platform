@@ -48,6 +48,7 @@ public class ScheduleCalculationService {
             case CRON -> cronInstants(request.cronExpression(), count, now, zone);
             case INTERVAL -> intervalInstants(request.intervalMs(), count, now);
             case ONE_TIME -> oneTimeInstants(request.executeAt(), now, zone);
+            case EVENT -> List.of();
         };
 
         List<ScheduledRunPreview> previews = new ArrayList<>();
@@ -76,7 +77,7 @@ public class ScheduleCalculationService {
         if (!job.isEnabled()) {
             return job.getNextExecutionAt();
         }
-        if (JobTriggerType.ONE_TIME.equals(job.getTriggerType())) {
+        if (JobTriggerType.ONE_TIME.equals(job.getTriggerType()) || JobTriggerType.EVENT.equals(job.getTriggerType())) {
             return null;
         }
         if (JobTriggerType.INTERVAL.equals(job.getTriggerType())) {

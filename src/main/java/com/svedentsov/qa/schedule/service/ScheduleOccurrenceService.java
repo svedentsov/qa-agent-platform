@@ -43,6 +43,9 @@ public class ScheduleOccurrenceService {
             if (JobTriggerType.ONE_TIME.equals(job.getTriggerType())) {
                 return oneTimeOccurrence(job, start, end).map(List::of).orElseGet(List::of);
             }
+            if (JobTriggerType.EVENT.equals(job.getTriggerType())) {
+                return List.of();
+            }
             if (JobTriggerType.INTERVAL.equals(job.getTriggerType())) {
                 return intervalOccurrences(job, start, end, maxPerJob);
             }

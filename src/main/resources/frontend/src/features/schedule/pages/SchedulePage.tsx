@@ -56,6 +56,7 @@ const triggerLabels: Record<JobTriggerType, string> = {
     CRON: 'Расписание',
     INTERVAL: 'Интервал',
     ONE_TIME: 'Однократно',
+    EVENT: 'Событие',
 };
 
 const windowOptions = [

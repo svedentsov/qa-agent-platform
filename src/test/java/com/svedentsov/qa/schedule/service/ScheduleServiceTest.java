@@ -1,10 +1,12 @@
 package com.svedentsov.qa.schedule.service;
 
 import com.svedentsov.qa.schedule.dto.CreateScheduledJobRequest;
+import com.svedentsov.qa.schedule.dto.RescheduleJobRequest;
 import com.svedentsov.qa.schedule.dto.ScheduleBindingPreview;
 import com.svedentsov.qa.schedule.dto.SchedulePreviewResponse;
 import com.svedentsov.qa.schedule.dto.ScheduleReferenceResolution;
 import com.svedentsov.qa.schedule.dto.ScheduledRunPreview;
+import com.svedentsov.qa.schedule.dto.UpdateScheduledJobRequest;
 import com.svedentsov.qa.schedule.entity.JobExecution;
 import com.svedentsov.qa.schedule.entity.ScheduledJob;
 import com.svedentsov.qa.schedule.infrastructure.JobExecutor;
@@ -27,6 +29,7 @@ import reactor.test.StepVerifier;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
@@ -38,6 +41,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -315,6 +320,92 @@ class ScheduleServiceTest {
         StepVerifier.create(service.createAndRunJob(request))
                 .expectErrorMatches(error -> error instanceof com.svedentsov.qa.schedule.model.ScheduleValidationException)
                 .verify();
+    }
+
+    @Test
+    void shouldUpdateJobAndRecalculateNextExecution() {
+        ScheduledJob job = existingJob(10L, 2L);
+        Instant nextRun = Instant.parse("2026-05-07T00:00:00Z");
+        UpdateScheduledJobRequest update = new UpdateScheduledJobRequest(
+                "Updated sync",
+                "Updated description",
+                JobTriggerType.CRON,
+                "0 3 * * *",
+                null,
+                null,
+                "Europe/Moscow",
+                "com.example.UpdatedHandler",
+                "{\"ownerTeam\":\"updated\"}",
+                4L,
+                600_000L,
+                true,
+                null,
+                null,
+                null,
+                null,
+                null,
+                "qa-platform",
+                null,
+                RetryStrategy.FIXED,
+                5_000L,
+                1.0D,
+                60_000L,
+                null
+        );
+
+        when(scheduledJobRepository.findById(10L)).thenReturn(Mono.just(job));
+        when(validationService.validateAndPreview(any(CreateScheduledJobRequest.class), anyInt())).thenReturn(preview(nextRun));
+        when(referenceResolver.resolve(any(CreateScheduledJobRequest.class))).thenReturn(Mono.just(new ScheduleReferenceResolution(
+                ScheduleBindingPreview.empty(),
+                List.of()
+        )));
+        when(scheduledJobRepository.save(any(ScheduledJob.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+
+        StepVerifier.create(service.updateJob(10L, update))
+                .assertNext(updated -> {
+                    assertEquals("Updated sync", updated.getName());
+                    assertEquals("0 3 * * *", updated.getCronExpression());
+                    assertEquals("com.example.UpdatedHandler", updated.getHandlerClass());
+                    assertEquals(nextRun, updated.getNextExecutionAt());
+                    assertEquals(600_000L, updated.getTimeoutMs());
+                    assertEquals(RetryStrategy.FIXED, updated.getRetryStrategy());
+                    assertEquals(clock.instant(), updated.getUpdatedAt());
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldRescheduleJobToInterval() {
+        ScheduledJob job = existingJob(10L, 2L);
+        Instant nextRun = Instant.parse("2026-05-06T00:15:00Z");
+        RescheduleJobRequest request = new RescheduleJobRequest(
+                JobTriggerType.INTERVAL,
+                null,
+                900_000L,
+                null,
+                "Europe/Moscow",
+                true
+        );
+
+        when(scheduledJobRepository.findById(10L)).thenReturn(Mono.just(job));
+        when(validationService.validateAndPreview(any(CreateScheduledJobRequest.class), anyInt())).thenReturn(preview(nextRun));
+        when(referenceResolver.resolve(any(CreateScheduledJobRequest.class))).thenReturn(Mono.just(new ScheduleReferenceResolution(
+                ScheduleBindingPreview.empty(),
+                List.of()
+        )));
+        when(scheduledJobRepository.save(any(ScheduledJob.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+
+        StepVerifier.create(service.rescheduleJob(10L, request))
+                .assertNext(updated -> {
+                    assertEquals(JobTriggerType.INTERVAL, updated.getTriggerType());
+                    assertNull(updated.getCronExpression());
+                    assertEquals(900_000L, updated.getIntervalMs());
+                    assertEquals(nextRun, updated.getNextExecutionAt());
+                    assertTrue(updated.isEnabled());
+                })
+                .verifyComplete();
+
+        verify(calculationService, never()).parseExecuteAt(any(), any(ZoneId.class));
     }
 
     @Test

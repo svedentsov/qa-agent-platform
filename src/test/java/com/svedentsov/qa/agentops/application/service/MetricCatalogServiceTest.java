@@ -3,6 +3,8 @@ package com.svedentsov.qa.agentops.application.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agentops.api.dto.request.MetricDefinitionUpsertRequest;
 import com.svedentsov.qa.agentops.api.dto.request.MetricGroupUpsertRequest;
+import com.svedentsov.qa.agentops.domain.evaluation.entity.AgentOpsEvaluationDomain;
+import com.svedentsov.qa.agentops.domain.evaluation.repository.AgentOpsEvaluationDomainRepository;
 import com.svedentsov.qa.agentops.domain.metriccatalog.entity.AgentOpsMetricDomainLink;
 import com.svedentsov.qa.agentops.domain.metriccatalog.entity.AgentOpsMetricDefinition;
 import com.svedentsov.qa.agentops.domain.metriccatalog.entity.AgentOpsMetricGroup;
@@ -93,6 +95,9 @@ class MetricCatalogServiceTest {
     private AgentOpsEvaluationModelVersionRepository modelVersionRepository;
 
     @Mock
+    private AgentOpsEvaluationDomainRepository domainRepository;
+
+    @Mock
     private AgentOpsAuditService auditService;
 
     private MetricCatalogService service;
@@ -102,6 +107,7 @@ class MetricCatalogServiceTest {
         lenient().when(scorecardRepository.findAllById(any(Iterable.class))).thenReturn(Flux.empty());
         lenient().when(metricRuleRepository.findByMetricId(any())).thenReturn(Flux.empty());
         lenient().when(modelVersionRepository.findAllById(any(Iterable.class))).thenReturn(Flux.empty());
+        lenient().when(domainRepository.findAllOrdered()).thenReturn(Flux.empty());
         lenient().when(metricResultRepository.countByMetricCode(any())).thenReturn(Mono.just(0L));
         lenient().when(metricResultRepository.countDistinctScorecardsByMetricCode(any())).thenReturn(Mono.just(0L));
         service = new MetricCatalogService(
@@ -118,6 +124,7 @@ class MetricCatalogServiceTest {
                 runReadModelRepository,
                 metricRuleRepository,
                 modelVersionRepository,
+                domainRepository,
                 auditService,
                 new AgentOpsActorResolver(new com.svedentsov.qa.shared.security.SecurityContextAccessor("qa-test")),
                 new AgentOpsJsonService(new ObjectMapper())
@@ -349,9 +356,13 @@ class MetricCatalogServiceTest {
                 .sourceType("evaluation")
                 .owner("qa")
                 .build()));
+        when(domainRepository.findAllOrdered()).thenReturn(Flux.just(AgentOpsEvaluationDomain.builder()
+                .code("customer-support")
+                .name("Customer Support")
+                .build()));
         when(domainLinkRepository.findByMetricId(metricId)).thenReturn(Flux.just(AgentOpsMetricDomainLink.builder()
                 .metricId(metricId)
-                .domainCode("support")
+                .domainCode("customer-support")
                 .domainName("Support")
                 .build()));
         when(profileLinkRepository.findByMetricId(metricId)).thenReturn(Flux.just(AgentOpsMetricProfileLink.builder()
@@ -375,7 +386,8 @@ class MetricCatalogServiceTest {
                 .assertNext(detail -> {
                     assertEquals("happy_path", detail.scenarios().getFirst().code());
                     assertEquals("judge", detail.sources().getFirst().sourceCode());
-                    assertEquals("support", detail.domains().getFirst().code());
+                    assertEquals("customer-support", detail.domains().getFirst().code());
+                    assertEquals("Customer Support", detail.domains().getFirst().name());
                     assertEquals("release-readiness", detail.profiles().getFirst().code());
                     assertEquals(BigDecimal.valueOf(0.9), detail.thresholdProfiles().getFirst().passThreshold());
                 })

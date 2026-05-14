@@ -17,12 +17,19 @@ import {
   SignalQualityViolationResponse,
 } from '../types';
 import {
+  useMetricDomainsOverview,
   useSignalQualityHistory,
   useSignalQualityReferences,
   useSignalQualityRules,
 } from '../hooks/useAgentOpsGovernanceQueries';
 import { AgentOpsGovernanceTemplate } from '../templates/AgentOpsGovernanceTemplate';
 import { withChangedBy, withCreatedBy } from '../utils/currentActor';
+import {
+  buildMetricDomainOptions,
+  canonicalDomainCode,
+  displayDomainName,
+  type MetricDomainOption,
+} from '../utils/metricDomains';
 import styles from '../styles/AgentOpsGovernance.module.css';
 
 type RulesTab = 'rules' | 'groups' | 'profiles' | 'history';
@@ -58,7 +65,7 @@ const defaultFormState: RuleFormState = {
   conditionConfig: '{}',
   severity: 'critical',
   action: 'block_metric_calculation',
-  domain: 'quality',
+  domain: 'qa',
   groupId: '',
   metricCodes: '',
   enabled: true,
@@ -165,7 +172,7 @@ const formFromRule = (rule: SignalQualityRuleResponse): RuleFormState => ({
   conditionConfig: JSON.stringify(rule.conditionConfig ?? {}, null, 2),
   severity: rule.severity,
   action: rule.action,
-  domain: rule.domain,
+  domain: canonicalDomainCode(rule.domain),
   groupId: rule.groupId ?? '',
   metricCodes: rule.metricCodes.join(', '),
   enabled: rule.enabled,
@@ -187,7 +194,7 @@ const buildPayload = (form: RuleFormState): SignalQualityRulePayload => {
     conditionConfig,
     severity: form.severity,
     action: form.action,
-    domain: form.domain.trim(),
+    domain: canonicalDomainCode(form.domain),
     groupId: form.groupId || null,
     metricCodes: form.metricCodes
       .split(',')
@@ -217,7 +224,7 @@ export const SignalQualityRulesPage: React.FC = () => {
   const ruleQuery: SignalQualityRuleQuery = useMemo(
     () => ({
       query: filterValue(query),
-      domain: filterValue(domain),
+      domain: filterValue(canonicalDomainCode(domain)),
       severity: filterValue(severity),
       action: filterValue(action),
       enabled: enabledFilter(enabled),
@@ -230,12 +237,56 @@ export const SignalQualityRulesPage: React.FC = () => {
   const rulesQuery = useSignalQualityRules(ruleQuery);
   const referencesQuery = useSignalQualityReferences();
   const historyQuery = useSignalQualityHistory(60);
+  const metricDomainsQuery = useMetricDomainsOverview({ limit: 250 });
   const rules = rulesQuery.data?.items ?? [];
   const groups = referencesQuery.data?.groups ?? [];
   const profiles = referencesQuery.data?.profiles ?? [];
   const history = historyQuery.data ?? [];
 
   const facets = rulesQuery.data?.facets;
+  const domainLabelByCode = useMemo(() => {
+    const labels = new Map<string, string>();
+    (metricDomainsQuery.data?.domains ?? []).forEach((item) => {
+      const code = canonicalDomainCode(item.domainCode);
+      if (code) {
+        labels.set(code, displayDomainName(code, item.domainName));
+      }
+    });
+    return labels;
+  }, [metricDomainsQuery.data?.domains]);
+  const domainLabel = (value?: string | null): string => {
+    const code = canonicalDomainCode(value);
+    return domainLabelByCode.get(code) ?? displayDomainName(code);
+  };
+  const domainFacetCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    (facets?.domains ?? []).forEach((facet) => {
+      const code = canonicalDomainCode(facet.value);
+      if (code) {
+        counts.set(code, (counts.get(code) ?? 0) + facet.count);
+      }
+    });
+    return counts;
+  }, [facets?.domains]);
+  const domainOptions = useMemo<MetricDomainOption[]>(() => {
+    return buildMetricDomainOptions(metricDomainsQuery.data?.domains ?? [], [], { includeFacetOnly: false })
+      .map((option) => ({
+        ...option,
+        count: domainFacetCounts.get(option.value),
+      }))
+      .sort((left, right) => left.label.localeCompare(right.label, 'ru'));
+  }, [domainFacetCounts, metricDomainsQuery.data?.domains]);
+  const modalDomainOptions = useMemo<MetricDomainOption[]>(() => {
+    const byValue = new Map(domainOptions.map((option) => [option.value, option]));
+    const formDomain = canonicalDomainCode(form.domain);
+    if (formDomain && !byValue.has(formDomain)) {
+      byValue.set(formDomain, {
+        value: formDomain,
+        label: domainLabel(formDomain),
+      });
+    }
+    return Array.from(byValue.values()).sort((left, right) => left.label.localeCompare(right.label, 'ru'));
+  }, [domainLabelByCode, domainOptions, form.domain]);
   const totalRules = rulesQuery.data?.pageMeta.total ?? 0;
   const activeRules = rules.filter((rule) => rule.enabled).length;
   const criticalRules = rules.filter((rule) => rule.severity === 'critical').length;
@@ -408,9 +459,9 @@ export const SignalQualityRulesPage: React.FC = () => {
           Домен
           <select className={styles.select} value={domain} onChange={(event) => setDomain(event.target.value)}>
             <option value="all">Все домены</option>
-            {facets?.domains.map((facet) => (
-              <option key={facet.value} value={facet.value}>
-                {facet.value} ({facet.count})
+            {domainOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}{option.count === undefined ? '' : ` (${option.count})`}
               </option>
             ))}
           </select>
@@ -450,6 +501,7 @@ export const SignalQualityRulesPage: React.FC = () => {
               total={totalRules}
               isLoading={rulesQuery.isLoading}
               isError={rulesQuery.isError}
+              domainLabel={domainLabel}
               onEdit={openEditModal}
               onToggle={handleToggle}
               togglePending={toggleMutation.isPending}
@@ -500,7 +552,7 @@ export const SignalQualityRulesPage: React.FC = () => {
           </SectionPanel>
 
           <SummaryPanel activeRules={activeRules} criticalRules={criticalRules} totalRules={totalRules} />
-          <CheckResultPanel check={latestCheck} />
+          <CheckResultPanel check={latestCheck} domainLabel={domainLabel} />
         </aside>
       </div>
 
@@ -509,6 +561,7 @@ export const SignalQualityRulesPage: React.FC = () => {
           mode={modalMode}
           form={form}
           groups={groups}
+          domainOptions={modalDomainOptions}
           isSaving={saveRuleMutation.isPending}
           error={formError}
           onChange={updateForm}
@@ -526,11 +579,21 @@ interface RulesTableProps {
   isLoading: boolean;
   isError: boolean;
   togglePending: boolean;
+  domainLabel: (value?: string | null) => string;
   onEdit: (rule: SignalQualityRuleResponse) => void;
   onToggle: (rule: SignalQualityRuleResponse, nextEnabled: boolean) => void;
 }
 
-const RulesTable: React.FC<RulesTableProps> = ({ rules, total, isLoading, isError, togglePending, onEdit, onToggle }) => (
+const RulesTable: React.FC<RulesTableProps> = ({
+  rules,
+  total,
+  isLoading,
+  isError,
+  togglePending,
+  domainLabel,
+  onEdit,
+  onToggle,
+}) => (
   <SectionPanel title="Правила" subtitle={`Показано ${rules.length} из ${total}`}>
     {isLoading ? <div className={styles.loadingState}>Загрузка правил...</div> : null}
     {isError ? <div className={styles.errorState}>Не удалось загрузить правила</div> : null}
@@ -565,7 +628,7 @@ const RulesTable: React.FC<RulesTableProps> = ({ rules, total, isLoading, isErro
                 <td>{conditionLabel(rule.conditionType)}</td>
                 <td><StatusPill value={rule.severity} /></td>
                 <td>{actionLabel(rule.action)}</td>
-                <td>{rule.domain}</td>
+                <td>{domainLabel(rule.domain)}</td>
                 <td>{rule.metricCodes.length ? rule.metricCodes.join(', ') : 'Все метрики'}</td>
                 <td>
                   <label className={styles.toggleLabel}>
@@ -719,7 +782,10 @@ const SummaryPanel: React.FC<{ activeRules: number; criticalRules: number; total
   </SectionPanel>
 );
 
-const CheckResultPanel: React.FC<{ check: SignalQualityCheckResponse | null }> = ({ check }) => {
+const CheckResultPanel: React.FC<{
+  check: SignalQualityCheckResponse | null;
+  domainLabel: (value?: string | null) => string;
+}> = ({ check, domainLabel }) => {
   if (!check) {
     return (
       <SectionPanel title="Итог проверки">
@@ -764,7 +830,7 @@ const CheckResultPanel: React.FC<{ check: SignalQualityCheckResponse | null }> =
         </div>
         <div className={styles.detailRow}>
           <span>Домен</span>
-          <strong>{check.domain ?? '-'}</strong>
+          <strong>{domainLabel(check.domain) || '-'}</strong>
         </div>
         <ViolationList violations={check.violations} />
       </div>
@@ -803,6 +869,7 @@ interface RuleModalProps {
   mode: Exclude<RuleModalMode, null>;
   form: RuleFormState;
   groups: SignalQualityRuleGroupDto[];
+  domainOptions: MetricDomainOption[];
   isSaving: boolean;
   error: string | null;
   onChange: <K extends keyof RuleFormState>(key: K, value: RuleFormState[K]) => void;
@@ -810,7 +877,17 @@ interface RuleModalProps {
   onSave: () => void;
 }
 
-const RuleModal: React.FC<RuleModalProps> = ({ mode, form, groups, isSaving, error, onChange, onClose, onSave }) => (
+const RuleModal: React.FC<RuleModalProps> = ({
+  mode,
+  form,
+  groups,
+  domainOptions,
+  isSaving,
+  error,
+  onChange,
+  onClose,
+  onSave,
+}) => (
   <div className={styles.modalBackdrop} role="presentation">
     <section className={styles.metricFormModal} role="dialog" aria-modal="true" aria-label="Правило качества сигнала">
       <header className={styles.modalHeader}>
@@ -868,7 +945,17 @@ const RuleModal: React.FC<RuleModalProps> = ({ mode, form, groups, isSaving, err
         </label>
         <label>
           Домен
-          <input className={styles.input} value={form.domain} onChange={(event) => onChange('domain', event.target.value)} />
+          <select
+            className={styles.select}
+            value={canonicalDomainCode(form.domain)}
+            onChange={(event) => onChange('domain', event.target.value)}
+          >
+            {domainOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
         </label>
         <label>
           Группа

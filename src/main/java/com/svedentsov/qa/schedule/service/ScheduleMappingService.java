@@ -433,6 +433,10 @@ public class ScheduleMappingService {
         return switch (targetType) {
             case AGENT -> "Агент";
             case PIPELINE -> "Пайплайн";
+            case TMS -> "TMS";
+            case KNOWLEDGE -> "База знаний";
+            case MAINTENANCE -> "Обслуживание";
+            case INTEGRATION -> "Интеграция";
         };
     }
 

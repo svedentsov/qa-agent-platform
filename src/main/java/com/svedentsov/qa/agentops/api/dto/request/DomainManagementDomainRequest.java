@@ -12,6 +12,7 @@ public record DomainManagementDomainRequest(
         String name,
         String description,
         String parentCode,
+        String domainType,
         Integer sortOrder,
         String status,
         Boolean createProfile,

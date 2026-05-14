@@ -81,7 +81,13 @@ public class ScheduleTimelineConflictDetector {
                 jobIds,
                 names,
                 200.0,
-                recommendation(reason.code())
+                recommendation(reason.code()),
+                reason.code(),
+                List.of(),
+                jobIds.size(),
+                java.time.Duration.between(start, end).toMillis(),
+                recommendation(reason.code()),
+                humanRecommendation(reason.code())
         );
     }
 
@@ -136,6 +142,15 @@ public class ScheduleTimelineConflictDetector {
             case "TARGET_OVERLAP" -> "review_schedule";
             case "RUNNING_OVERLAP" -> "check_running_execution";
             default -> "review_schedule";
+        };
+    }
+
+    private String humanRecommendation(String reason) {
+        return switch (reason) {
+            case "HANDLER_OVERLAP" -> "Разнесите запуски одного обработчика по времени";
+            case "TARGET_OVERLAP" -> "Проверьте расписание задач для одного целевого объекта";
+            case "RUNNING_OVERLAP" -> "Проверьте зависший или долгий запуск перед новым стартом";
+            default -> "Проверьте расписание конфликтующих задач";
         };
     }
 

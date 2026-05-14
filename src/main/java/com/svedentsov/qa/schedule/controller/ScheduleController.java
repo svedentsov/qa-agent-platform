@@ -3,10 +3,12 @@ package com.svedentsov.qa.schedule.controller;
 import com.svedentsov.qa.schedule.dto.CreateScheduledJobRequest;
 import com.svedentsov.qa.schedule.dto.JobExecutionResponse;
 import com.svedentsov.qa.schedule.dto.JobStatsResponse;
+import com.svedentsov.qa.schedule.dto.RescheduleJobRequest;
 import com.svedentsov.qa.schedule.dto.SchedulePreviewResponse;
 import com.svedentsov.qa.schedule.dto.ScheduledJobHandlerDescriptor;
 import com.svedentsov.qa.schedule.dto.ScheduledJobResponse;
 import com.svedentsov.qa.schedule.dto.ScheduledJobRunResponse;
+import com.svedentsov.qa.schedule.dto.UpdateScheduledJobRequest;
 import com.svedentsov.qa.schedule.entity.JobExecution;
 import com.svedentsov.qa.schedule.entity.ScheduledJob;
 import com.svedentsov.qa.schedule.infrastructure.JobExecutor;
@@ -81,6 +83,20 @@ public class ScheduleController {
     @GetMapping("/{id}")
     public Mono<ScheduledJobResponse> getJobById(@PathVariable Long id) {
         return scheduleService.findJobById(id)
+                .map(this::mapToResponse);
+    }
+
+    @PatchMapping("/{id}")
+    public Mono<ScheduledJobResponse> updateJob(@PathVariable Long id,
+                                                @Valid @RequestBody UpdateScheduledJobRequest request) {
+        return scheduleService.updateJob(id, request)
+                .map(this::mapToResponse);
+    }
+
+    @PatchMapping("/{id}/reschedule")
+    public Mono<ScheduledJobResponse> rescheduleJob(@PathVariable Long id,
+                                                    @Valid @RequestBody RescheduleJobRequest request) {
+        return scheduleService.rescheduleJob(id, request)
                 .map(this::mapToResponse);
     }
 

@@ -54,6 +54,7 @@ public class SupportQualityScenarioExecutionService {
     private final AgentOpsJsonService jsonService;
     private final ObjectMapper objectMapper;
     private final ScoreVerdictThresholdService verdictThresholdService;
+    private final RunInspectorRuntimePersistenceService runtimePersistenceService;
 
     public Mono<List<ScenarioExecution>> runScenarios(
             AgentOpsEvaluationRun run,
@@ -88,7 +89,8 @@ public class SupportQualityScenarioExecutionService {
         String executionMode = registeredAgent.isPresent() ? "registered_agent" : "llm_model";
 
         return historyService.startExecution(run.getAgentName(), inputPayload, "agentops-support-quality", run.getId())
-                .flatMap(history -> executeTarget(run, scenario, context, registeredAgent, request)
+                .flatMap(history -> recordScenarioStart(run.getId(), history.getId(), scenario, inputPayload, executionMode, startedAt)
+                        .then(executeTarget(run, scenario, context, registeredAgent, request))
                         .flatMap(result -> historyService.completeExecution(history.getId(), result)
                                 .then(handleAgentResult(
                                         run,
@@ -100,7 +102,9 @@ public class SupportQualityScenarioExecutionService {
                                         history.getId(),
                                         executionMode,
                                         startedAt
-                                )))
+                                ))
+                                .flatMap(execution -> recordScenarioCompletion(run.getId(), history.getId(), execution)
+                                        .thenReturn(execution)))
                         .onErrorResume(error -> historyService.failExecution(history.getId(), error.getMessage())
                                 .thenReturn(failedExecution(
                                         scenario,
@@ -110,7 +114,185 @@ public class SupportQualityScenarioExecutionService {
                                         executionMode,
                                         startedAt,
                                         error
-                                ))));
+                                ))
+                                .flatMap(execution -> recordScenarioFailure(run.getId(), history.getId(), execution, error)
+                                        .thenReturn(execution))));
+    }
+
+    private Mono<Void> recordScenarioStart(
+            UUID runId,
+            UUID executionHistoryId,
+            AgentOpsPackageScenario scenario,
+            Map<String, Object> inputPayload,
+            String executionMode,
+            OffsetDateTime startedAt
+    ) {
+        return runtimePersistenceService.recordRuntime(
+                        List.of(),
+                        List.of(
+                                traceCommand(
+                                        runId,
+                                        "user_input",
+                                        scenario.getCode(),
+                                        "success",
+                                        startedAt,
+                                        startedAt,
+                                        0L,
+                                        0L,
+                                        payload(
+                                                "executionHistoryId", executionHistoryId,
+                                                "scenarioCode", scenario.getCode(),
+                                                "scenarioName", scenario.getName(),
+                                                "input", inputPayload
+                                        )
+                                ),
+                                traceCommand(
+                                        runId,
+                                        "agent_start",
+                                        executionMode,
+                                        "success",
+                                        startedAt,
+                                        startedAt,
+                                        0L,
+                                        0L,
+                                        payload(
+                                                "executionHistoryId", executionHistoryId,
+                                                "scenarioCode", scenario.getCode(),
+                                                "executionMode", executionMode
+                                        )
+                                )
+                        )
+                )
+                .onErrorResume(ignored -> Mono.empty());
+    }
+
+    private Mono<Void> recordScenarioCompletion(UUID runId, UUID executionHistoryId, ScenarioExecution execution) {
+        OffsetDateTime outputAt = execution.completedAt() == null ? OffsetDateTime.now(ZoneOffset.UTC) : execution.completedAt();
+        List<RunInspectorRuntimePersistenceService.TraceEventCommand> events = new java.util.ArrayList<>();
+        appendToolCallTrace(events, runId, executionHistoryId, execution);
+        events.add(traceCommand(
+                runId,
+                "agent_output",
+                execution.scenario().getCode(),
+                "completed".equalsIgnoreCase(execution.status()) ? "success" : execution.status(),
+                outputAt,
+                outputAt,
+                execution.durationMs(),
+                0L,
+                payload(
+                        "executionHistoryId", executionHistoryId,
+                        "scenarioCode", execution.scenario().getCode(),
+                        "outputSummary", execution.agentResult() == null ? execution.errorMessage() : execution.agentResult().summary(),
+                        "result", execution.agentResult() == null ? Map.of() : agentResultPayload(execution.agentResult())
+                )
+        ));
+        events.add(traceCommand(
+                runId,
+                "scorecard_calculated",
+                "support-quality judge",
+                execution.verdict(),
+                outputAt,
+                outputAt,
+                execution.durationMs(),
+                0L,
+                payload(
+                        "executionHistoryId", executionHistoryId,
+                        "scenarioCode", execution.scenario().getCode(),
+                        "score", execution.score(),
+                        "verdict", execution.verdict(),
+                        "riskLevel", execution.riskLevel(),
+                        "metricValues", execution.metricValues()
+                )
+        ));
+        return runtimePersistenceService.recordRuntime(List.of(), events)
+                .onErrorResume(ignored -> Mono.empty());
+    }
+
+    private Mono<Void> recordScenarioFailure(UUID runId, UUID executionHistoryId, ScenarioExecution execution, Throwable error) {
+        OffsetDateTime failedAt = execution.completedAt() == null ? OffsetDateTime.now(ZoneOffset.UTC) : execution.completedAt();
+        return runtimePersistenceService.recordTraceEvent(traceCommand(
+                        runId,
+                        "error",
+                        execution.scenario().getCode(),
+                        "failed",
+                        failedAt,
+                        failedAt,
+                        execution.durationMs(),
+                        0L,
+                        payload(
+                                "executionHistoryId", executionHistoryId,
+                                "scenarioCode", execution.scenario().getCode(),
+                                "errorMessage", error.getMessage()
+                        )
+                ))
+                .then()
+                .onErrorResume(ignored -> Mono.empty());
+    }
+
+    @SuppressWarnings("unchecked")
+    private void appendToolCallTrace(
+            List<RunInspectorRuntimePersistenceService.TraceEventCommand> events,
+            UUID runId,
+            UUID executionHistoryId,
+            ScenarioExecution execution
+    ) {
+        if (execution.agentResult() == null || execution.agentResult().details() == null) {
+            return;
+        }
+        Object toolCalls = execution.agentResult().details().get("toolCalls");
+        if (!(toolCalls instanceof List<?> calls)) {
+            return;
+        }
+        OffsetDateTime startedAt = execution.startedAt();
+        for (Object item : calls) {
+            if (!(item instanceof Map<?, ?> rawMap)) {
+                continue;
+            }
+            Map<String, Object> payload = new LinkedHashMap<>();
+            rawMap.forEach((key, value) -> {
+                if (key != null) {
+                    payload.put(key.toString(), value);
+                }
+            });
+            String name = firstNonBlank(text(payload.get("toolName")), firstNonBlank(text(payload.get("name")), "tool_call"));
+            payload.putIfAbsent("executionHistoryId", executionHistoryId);
+            payload.putIfAbsent("scenarioCode", execution.scenario().getCode());
+            events.add(traceCommand(
+                    runId,
+                    "tool_call",
+                    name,
+                    firstNonBlank(text(payload.get("status")), "success"),
+                    startedAt,
+                    execution.completedAt(),
+                    numberAsLong(payload.get("offsetMs")),
+                    numberAsLong(payload.get("durationMs")),
+                    payload
+            ));
+        }
+    }
+
+    private RunInspectorRuntimePersistenceService.TraceEventCommand traceCommand(
+            UUID runId,
+            String eventType,
+            String name,
+            String status,
+            OffsetDateTime startedAt,
+            OffsetDateTime completedAt,
+            Long offsetMs,
+            Long durationMs,
+            Map<String, Object> payload
+    ) {
+        return RunInspectorRuntimePersistenceService.TraceEventCommand.builder()
+                .runId(runId)
+                .eventType(eventType)
+                .name(name)
+                .status(firstNonBlank(status, "success"))
+                .startedAt(startedAt)
+                .completedAt(completedAt)
+                .offsetMs(offsetMs)
+                .durationMs(durationMs)
+                .payload(payload)
+                .build();
     }
 
     private Mono<ScenarioExecution> handleAgentResult(
@@ -527,6 +709,20 @@ public class SupportQualityScenarioExecutionService {
         return null;
     }
 
+    private Long numberAsLong(Object value) {
+        if (value instanceof Number number) {
+            return number.longValue();
+        }
+        if (value instanceof String text && !text.isBlank()) {
+            try {
+                return Long.parseLong(text.trim());
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+        return null;
+    }
+
     private String text(Object value) {
         return value == null ? null : value.toString();
     }
@@ -541,6 +737,21 @@ public class SupportQualityScenarioExecutionService {
 
     private String firstNonBlank(String value, String fallback) {
         return value == null || value.isBlank() ? fallback : value.trim();
+    }
+
+    private Map<String, Object> payload(Object... keyValues) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        if (keyValues == null) {
+            return payload;
+        }
+        for (int index = 0; index + 1 < keyValues.length; index += 2) {
+            Object key = keyValues[index];
+            Object value = keyValues[index + 1];
+            if (key != null && value != null) {
+                payload.put(key.toString(), value);
+            }
+        }
+        return payload;
     }
 
     public record ScenarioExecution(

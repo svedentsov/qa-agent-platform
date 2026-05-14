@@ -1,4 +1,4 @@
-export type JobTriggerType = 'CRON' | 'INTERVAL' | 'ONE_TIME';
+export type JobTriggerType = 'CRON' | 'INTERVAL' | 'ONE_TIME' | 'EVENT';
 
 export type JobStatus = 'PENDING' | 'RUNNING' | 'COMPLETED' | 'WARNING' | 'FAILED' | 'CANCELLED';
 
@@ -6,7 +6,7 @@ export type RetryState = 'NONE' | 'QUEUED' | 'RUNNING_RETRY' | 'EXHAUSTED';
 
 export type RetryStrategy = 'EXPONENTIAL' | 'FIXED' | 'CUSTOM';
 
-export type ScheduleTargetType = 'AGENT' | 'PIPELINE';
+export type ScheduleTargetType = 'AGENT' | 'PIPELINE' | 'TMS' | 'KNOWLEDGE' | 'MAINTENANCE' | 'INTEGRATION';
 
 export type ScheduleMappingLevel = 'INFO' | 'WARN' | 'ERROR';
 
@@ -105,6 +105,50 @@ export interface CreateScheduledJobRequest {
     retryMultiplier?: number | null;
     retryMaxDelayMs?: number | null;
     retryDelaySequence?: string | null;
+}
+
+export type UpdateScheduledJobRequest = Partial<Omit<CreateScheduledJobRequest, 'enabled'>> & {
+    enabled?: boolean | null;
+};
+
+export interface RescheduleJobRequest {
+    triggerType?: JobTriggerType | null;
+    cronExpression?: string | null;
+    intervalMs?: number | null;
+    executeAt?: string | null;
+    timeZone?: string | null;
+    enabled?: boolean | null;
+}
+
+export interface ScheduleResourcePoolResponse {
+    id: number | null;
+    code: string;
+    name: string;
+    type: string;
+    capacityUnits: number;
+    warningThresholdPercent: number | null;
+    criticalThresholdPercent: number | null;
+    enabled: boolean;
+    createdAt: string | null;
+    updatedAt: string | null;
+}
+
+export interface ScheduleResourceRequirementRequest {
+    resourceCode: string;
+    requiredUnits?: number | null;
+    usageMode?: 'SHARED' | 'EXCLUSIVE' | string | null;
+    notes?: string | null;
+}
+
+export interface ScheduleResourceRequirementResponse {
+    id: number | null;
+    scheduledJobId: number | null;
+    resourceCode: string;
+    resourceName: string;
+    resourceType: string;
+    requiredUnits: number;
+    usageMode: 'SHARED' | 'EXCLUSIVE' | string;
+    notes: string | null;
 }
 
 export interface PageMeta {
@@ -510,6 +554,11 @@ export interface ScheduleTimelineItem {
     severity: 'success' | 'warning' | 'critical' | 'info' | 'neutral' | string;
     warnings: ScheduleWarning[];
     actions: ScheduleTimelineItemAction[];
+    resourceRequirements?: ScheduleResourceRequirementResponse[];
+    laneIndex?: number;
+    laneCount?: number;
+    blockingConflictCount?: number;
+    actionAvailabilityReason?: string | null;
 }
 
 export interface ScheduleTimelineItemAction {
@@ -543,19 +592,30 @@ export interface ScheduleTimelineConflict {
     scheduleNames: string[];
     estimatedLoad: number | null;
     recommendation: string | null;
+    conflictType?: string | null;
+    resourceCodes?: string[];
+    affectedResourceCount?: number;
+    overlapDurationMs?: number | null;
+    primaryAction?: string | null;
+    humanRecommendation?: string | null;
 }
 
 export interface ScheduleTimelineResourceUtilization {
     id: string;
+    resourceCode?: string;
     name: string;
     type: string;
     bucketStart: string;
     bucketEnd: string;
     utilizationPercent: number | null;
+    usedUnits?: number;
+    availableUnits?: number;
     activeItems: number;
     capacity: number;
+    thresholdPercent?: number | null;
     estimated: boolean;
     severity: 'success' | 'warning' | 'critical' | 'neutral' | string;
+    contributingItemIds?: string[];
 }
 
 export interface ScheduleTimelineFilterOptions {

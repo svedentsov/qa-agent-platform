@@ -3,6 +3,7 @@ package com.svedentsov.qa.agentops.application.service;
 import com.svedentsov.qa.agentops.api.dto.request.SignalQualityRuleEnabledRequest;
 import com.svedentsov.qa.agentops.api.dto.request.SignalQualityRuleUpsertRequest;
 import com.svedentsov.qa.agentops.api.dto.response.SignalQualityRuleResponse;
+import com.svedentsov.qa.agentops.domain.evaluation.repository.AgentOpsEvaluationDomainRepository;
 import com.svedentsov.qa.agentops.domain.signalquality.entity.AgentOpsSignalQualityRule;
 import com.svedentsov.qa.agentops.domain.signalquality.entity.AgentOpsSignalQualityRuleGroup;
 import com.svedentsov.qa.agentops.domain.signalquality.repository.AgentOpsSignalQualityRuleGroupRepository;
@@ -37,6 +38,7 @@ public class SignalQualityRuleCommandService {
 
     private final AgentOpsSignalQualityRuleRepository ruleRepository;
     private final AgentOpsSignalQualityRuleGroupRepository groupRepository;
+    private final AgentOpsEvaluationDomainRepository domainRepository;
     private final AgentOpsAuditService auditService;
     private final AgentOpsActorResolver actorResolver;
     private final AgentOpsJsonService jsonService;
@@ -47,8 +49,10 @@ public class SignalQualityRuleCommandService {
         String code = normalizeCode(request.code());
         return actorResolver.resolve(request.changedBy())
                 .flatMap(actor -> ensureCodeAvailable(code, null)
-                        .then(resolveGroup(request.groupId()))
-                        .flatMap(group -> {
+                        .then(Mono.zip(resolveGroup(request.groupId()), resolveDomainCode(request.domain())))
+                        .flatMap(tuple -> {
+                            AgentOpsSignalQualityRuleGroup group = tuple.getT1();
+                            String domainCode = tuple.getT2();
                             OffsetDateTime now = now();
                             AgentOpsSignalQualityRule rule = applyRequest(
                                     AgentOpsSignalQualityRule.builder()
@@ -58,6 +62,7 @@ public class SignalQualityRuleCommandService {
                                             .build(),
                                     request,
                                     code,
+                                    domainCode,
                                     now,
                                     actor
                             );
@@ -79,11 +84,14 @@ public class SignalQualityRuleCommandService {
         String code = normalizeCode(request.code());
         return actorResolver.resolve(request.changedBy())
                 .flatMap(actor -> ensureCodeAvailable(code, ruleId)
-                        .then(resolveGroup(request.groupId()))
-                        .flatMap(group -> ruleRepository.findById(ruleId)
+                        .then(Mono.zip(resolveGroup(request.groupId()), resolveDomainCode(request.domain())))
+                        .flatMap(tuple -> {
+                            AgentOpsSignalQualityRuleGroup group = tuple.getT1();
+                            String domainCode = tuple.getT2();
+                            return ruleRepository.findById(ruleId)
                                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Signal quality rule not found: " + ruleId)))
                                 .flatMap(existing -> {
-                                    AgentOpsSignalQualityRule updated = applyRequest(existing, request, code, now(), actor);
+                                    AgentOpsSignalQualityRule updated = applyRequest(existing, request, code, domainCode, now(), actor);
                                     return ruleRepository.save(updated);
                                 })
                                 .flatMap(saved -> auditService.record(
@@ -94,7 +102,8 @@ public class SignalQualityRuleCommandService {
                                                 actor,
                                                 Map.of("code", saved.getCode())
                                         )
-                                        .thenReturn(responseMapper.mapRule(saved, group)))));
+                                        .thenReturn(responseMapper.mapRule(saved, group)));
+                        }));
     }
 
     public Mono<SignalQualityRuleResponse> updateEnabled(UUID ruleId, SignalQualityRuleEnabledRequest request) {
@@ -126,6 +135,7 @@ public class SignalQualityRuleCommandService {
             AgentOpsSignalQualityRule rule,
             SignalQualityRuleUpsertRequest request,
             String code,
+            String domainCode,
             OffsetDateTime now,
             String changedBy
     ) {
@@ -137,7 +147,7 @@ public class SignalQualityRuleCommandService {
         rule.setConditionConfig(jsonService.toJson(request.conditionConfig() == null ? Map.of() : request.conditionConfig()));
         rule.setSeverity(normalizeToken(request.severity()));
         rule.setAction(normalizeToken(request.action()));
-        rule.setDomain(normalizeToken(request.domain()));
+        rule.setDomain(domainCode);
         rule.setGroupId(request.groupId());
         rule.setMetricCodes(jsonService.toJson(request.metricCodes() == null ? List.of() : request.metricCodes()));
         rule.setEnabled(request.enabled() == null || request.enabled());
@@ -177,6 +187,16 @@ public class SignalQualityRuleCommandService {
                     return Mono.error(new IllegalArgumentException("Signal quality rule code already exists: " + code));
                 })
                 .then();
+    }
+
+    private Mono<String> resolveDomainCode(String domain) {
+        String code = MetricDomainCodes.normalize(domain);
+        if (code == null) {
+            return Mono.error(new IllegalArgumentException("domain is required"));
+        }
+        return domainRepository.findByCode(code)
+                .switchIfEmpty(Mono.error(new IllegalArgumentException("Metric domain not found: " + code)))
+                .thenReturn(code);
     }
 
     private Mono<AgentOpsSignalQualityRuleGroup> resolveGroup(UUID groupId) {

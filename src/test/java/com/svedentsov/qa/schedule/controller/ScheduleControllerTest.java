@@ -2,8 +2,10 @@ package com.svedentsov.qa.schedule.controller;
 
 import com.svedentsov.qa.schedule.dto.CreateScheduledJobRequest;
 import com.svedentsov.qa.schedule.dto.FieldValidationError;
+import com.svedentsov.qa.schedule.dto.RescheduleJobRequest;
 import com.svedentsov.qa.schedule.dto.SchedulePreviewResponse;
 import com.svedentsov.qa.schedule.dto.ScheduledJobHandlerDescriptor;
+import com.svedentsov.qa.schedule.dto.UpdateScheduledJobRequest;
 import com.svedentsov.qa.schedule.entity.JobExecution;
 import com.svedentsov.qa.schedule.entity.ScheduledJob;
 import com.svedentsov.qa.schedule.infrastructure.JobExecutor;
@@ -114,6 +116,77 @@ class ScheduleControllerTest {
                 .jsonPath("$.job.id").isEqualTo(10)
                 .jsonPath("$.execution.id").isEqualTo(20)
                 .jsonPath("$.execution.status").isEqualTo("COMPLETED");
+    }
+
+    @Test
+    void shouldUpdateJob() {
+        UpdateScheduledJobRequest request = new UpdateScheduledJobRequest(
+                "Updated",
+                null,
+                JobTriggerType.CRON,
+                "0 3 * * *",
+                null,
+                null,
+                "Europe/Moscow",
+                null,
+                null,
+                null,
+                null,
+                true,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+        );
+        ScheduledJob job = scheduledJob();
+        job.setName("Updated");
+        job.setCronExpression("0 3 * * *");
+        when(scheduleService.updateJob(eq(10L), eq(request))).thenReturn(Mono.just(job));
+
+        webTestClient.patch()
+                .uri("/api/v1/schedule/10")
+                .bodyValue(request)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.id").isEqualTo(10)
+                .jsonPath("$.name").isEqualTo("Updated")
+                .jsonPath("$.cronExpression").isEqualTo("0 3 * * *");
+    }
+
+    @Test
+    void shouldRescheduleJob() {
+        RescheduleJobRequest request = new RescheduleJobRequest(
+                JobTriggerType.INTERVAL,
+                null,
+                900_000L,
+                null,
+                "Europe/Moscow",
+                true
+        );
+        ScheduledJob job = scheduledJob();
+        job.setTriggerType(JobTriggerType.INTERVAL);
+        job.setCronExpression(null);
+        job.setIntervalMs(900_000L);
+        when(scheduleService.rescheduleJob(eq(10L), eq(request))).thenReturn(Mono.just(job));
+
+        webTestClient.patch()
+                .uri("/api/v1/schedule/10/reschedule")
+                .bodyValue(request)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.id").isEqualTo(10)
+                .jsonPath("$.triggerType").isEqualTo("INTERVAL")
+                .jsonPath("$.intervalMs").isEqualTo(900000);
     }
 
     private CreateScheduledJobRequest request() {

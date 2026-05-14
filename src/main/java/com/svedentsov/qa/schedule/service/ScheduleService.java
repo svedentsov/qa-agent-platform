@@ -3,9 +3,11 @@ package com.svedentsov.qa.schedule.service;
 import com.svedentsov.qa.schedule.dto.CreateScheduledJobRequest;
 import com.svedentsov.qa.schedule.dto.FieldValidationError;
 import com.svedentsov.qa.schedule.dto.JobStatsResponse;
+import com.svedentsov.qa.schedule.dto.RescheduleJobRequest;
 import com.svedentsov.qa.schedule.dto.ScheduleBindingPreview;
 import com.svedentsov.qa.schedule.dto.SchedulePreviewResponse;
 import com.svedentsov.qa.schedule.dto.ScheduleReferenceResolution;
+import com.svedentsov.qa.schedule.dto.UpdateScheduledJobRequest;
 import com.svedentsov.qa.schedule.entity.JobExecutionAttempt;
 import com.svedentsov.qa.schedule.entity.JobExecution;
 import com.svedentsov.qa.schedule.entity.ScheduledJob;
@@ -191,6 +193,56 @@ public class ScheduleService {
                 .doOnNext(job -> job.setUpdatedAt(clock.instant()))
                 .flatMap(scheduledJobRepository::save)
                 .flatMap(job -> safeAudit(job.getId(), null, "disable", "API", "Запланированная задача отключена", null).thenReturn(job));
+    }
+
+    public Mono<ScheduledJob> updateJob(Long id, UpdateScheduledJobRequest request) {
+        return scheduledJobRepository.findById(id)
+                .switchIfEmpty(Mono.error(new IllegalArgumentException("Запланированная задача не найдена: " + id)))
+                .flatMap(existing -> {
+                    CreateScheduledJobRequest mergedRequest = mergeRequest(existing, request);
+                    return validateJob(mergedRequest, ScheduleDefaults.DEFAULT_PREVIEW_COUNT)
+                            .flatMap(preview -> {
+                                if (!preview.valid()) {
+                                    return Mono.error(new ScheduleValidationException(preview));
+                                }
+                                applyUpdate(existing, mergedRequest, preview);
+                                return scheduledJobRepository.save(existing)
+                                        .flatMap(saved -> safeAudit(saved.getId(), null, "update", "API", "Запланированная задача обновлена", null)
+                                                .thenReturn(saved));
+                            });
+                });
+    }
+
+    public Mono<ScheduledJob> rescheduleJob(Long id, RescheduleJobRequest request) {
+        UpdateScheduledJobRequest update = new UpdateScheduledJobRequest(
+                null,
+                null,
+                request.triggerType(),
+                request.cronExpression(),
+                request.intervalMs(),
+                request.executeAt(),
+                request.timeZone(),
+                null,
+                null,
+                null,
+                null,
+                request.enabled(),
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+        );
+        return updateJob(id, update)
+                .flatMap(job -> safeAudit(job.getId(), null, "reschedule", "API", "Расписание задачи перенесено", null)
+                        .thenReturn(job));
     }
 
     public Mono<JobExecution> triggerJob(Long id) {
@@ -527,6 +579,70 @@ public class ScheduleService {
             return value;
         }
         return value.substring(0, (int) maxLength) + "...";
+    }
+
+    private CreateScheduledJobRequest mergeRequest(ScheduledJob job, UpdateScheduledJobRequest request) {
+        JobTriggerType triggerType = request.triggerType() == null ? job.getTriggerType() : request.triggerType();
+        boolean enabled = request.enabled() == null ? job.isEnabled() : request.enabled();
+        return new CreateScheduledJobRequest(
+                firstNonNull(request.name(), job.getName()),
+                firstNonNull(request.description(), job.getDescription()),
+                triggerType,
+                firstNonNull(request.cronExpression(), job.getCronExpression()),
+                firstNonNull(request.intervalMs(), job.getIntervalMs()),
+                firstNonNull(request.executeAt(), job.getExecuteAt() == null ? null : job.getExecuteAt().toString()),
+                firstNonNull(request.timeZone(), job.getTimeZone()),
+                firstNonNull(request.handlerClass(), job.getHandlerClass()),
+                firstNonNull(request.parameters(), job.getParameters()),
+                firstNonNull(request.maxRetries(), job.getMaxRetries()),
+                firstNonNull(request.timeoutMs(), job.getTimeoutMs()),
+                enabled,
+                firstNonNull(request.projectId(), job.getProjectId() == null ? null : job.getProjectId().toString()),
+                firstNonNull(request.pipelineName(), job.getPipelineName()),
+                firstNonNull(request.targetType(), job.getTargetType()),
+                firstNonNull(request.targetName(), job.getTargetName()),
+                firstNonNull(request.mappingLevel(), job.getMappingLevel()),
+                firstNonNull(request.owner(), job.getOwner()),
+                firstNonNull(request.parameterSchemaId(), job.getParameterSchemaId()),
+                firstNonNull(request.retryStrategy(), job.getRetryStrategy()),
+                firstNonNull(request.retryInitialDelayMs(), job.getRetryInitialDelayMs()),
+                firstNonNull(request.retryMultiplier(), job.getRetryMultiplier()),
+                firstNonNull(request.retryMaxDelayMs(), job.getRetryMaxDelayMs()),
+                firstNonNull(request.retryDelaySequence(), job.getRetryDelaySequence())
+        );
+    }
+
+    private void applyUpdate(ScheduledJob job,
+                             CreateScheduledJobRequest request,
+                             SchedulePreviewResponse preview) {
+        job.setName(request.name());
+        job.setDescription(request.description());
+        job.setTriggerType(request.triggerType());
+        job.setCronExpression(JobTriggerType.CRON.equals(request.triggerType()) ? request.cronExpression() : null);
+        job.setIntervalMs(JobTriggerType.INTERVAL.equals(request.triggerType()) ? request.intervalMs() : null);
+        job.setExecuteAt(JobTriggerType.ONE_TIME.equals(request.triggerType()) && request.executeAt() != null
+                ? calculationService.parseExecuteAt(request.executeAt(), calculationService.resolveZone(preview.timeZone()))
+                : null);
+        job.setTimeZone(preview.timeZone());
+        job.setNextExecutionAt(preview.nextRuns().isEmpty() ? null : preview.nextRuns().getFirst().scheduledAt());
+        job.setHandlerClass(request.handlerClass());
+        job.setParameters(request.parameters());
+        job.setMaxRetries(request.maxRetries());
+        applyRetryPolicy(job, request);
+        job.setTimeoutMs(request.timeoutMs());
+        job.setEnabled(request.enabled());
+        job.setProjectId(preview.binding() == null ? null : preview.binding().projectId());
+        job.setPipelineName(preview.binding() == null ? null : preview.binding().pipelineName());
+        job.setTargetType(effectiveTargetType(request));
+        job.setTargetName(effectiveTargetName(request, preview));
+        job.setMappingLevel(request.mappingLevel());
+        job.setOwner(trimToNull(request.owner()));
+        job.setParameterSchemaId(trimToNull(request.parameterSchemaId()));
+        job.setUpdatedAt(clock.instant());
+    }
+
+    private <T> T firstNonNull(T candidate, T fallback) {
+        return candidate == null ? fallback : candidate;
     }
 
     private void applyRetryPolicy(ScheduledJob job, CreateScheduledJobRequest request) {

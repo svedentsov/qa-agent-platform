@@ -32,10 +32,70 @@ public record ScheduleTimelineItem(
         boolean enabled,
         String severity,
         List<ScheduleWarning> warnings,
-        List<ScheduleTimelineItemAction> actions
+        List<ScheduleTimelineItemAction> actions,
+        List<ScheduleResourceRequirementResponse> resourceRequirements,
+        int laneIndex,
+        int laneCount,
+        int blockingConflictCount,
+        String actionAvailabilityReason
 ) {
     public ScheduleTimelineItem {
         warnings = warnings == null ? List.of() : List.copyOf(warnings);
         actions = actions == null ? List.of() : List.copyOf(actions);
+        resourceRequirements = resourceRequirements == null ? List.of() : List.copyOf(resourceRequirements);
+        laneIndex = Math.max(0, laneIndex);
+        laneCount = Math.max(1, laneCount);
+        blockingConflictCount = Math.max(0, blockingConflictCount);
+    }
+
+    public ScheduleTimelineItem(String itemId,
+                                Long scheduledJobId,
+                                Long executionId,
+                                String name,
+                                String description,
+                                String groupId,
+                                ScheduleTargetType targetType,
+                                String targetName,
+                                String handlerClass,
+                                JobTriggerType triggerType,
+                                String triggerLabel,
+                                Instant scheduledAt,
+                                Instant estimatedEndAt,
+                                String localStart,
+                                String localEnd,
+                                Long estimatedDurationMs,
+                                boolean durationEstimated,
+                                JobStatus status,
+                                boolean enabled,
+                                String severity,
+                                List<ScheduleWarning> warnings,
+                                List<ScheduleTimelineItemAction> actions) {
+        this(itemId,
+                scheduledJobId,
+                executionId,
+                name,
+                description,
+                groupId,
+                targetType,
+                targetName,
+                handlerClass,
+                triggerType,
+                triggerLabel,
+                scheduledAt,
+                estimatedEndAt,
+                localStart,
+                localEnd,
+                estimatedDurationMs,
+                durationEstimated,
+                status,
+                enabled,
+                severity,
+                warnings,
+                actions,
+                List.of(),
+                0,
+                1,
+                0,
+                null);
     }
 }

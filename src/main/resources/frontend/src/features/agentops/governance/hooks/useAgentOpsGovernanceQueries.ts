@@ -15,8 +15,12 @@ import {
   DomainProfileCreateRequest,
   DomainProfileEnvironmentOverrideRequest,
   DomainProfilesWorkspaceQuery,
+  MetricDomainOverviewQuery,
   MetricRiskDashboardQuery,
   MetricRiskDashboardRunsQuery,
+  NormalizationWorkbenchQuery,
+  NormalizationWorkbenchSaveRequest,
+  NormalizationWorkbenchSimulationRequest,
   SignalAnomalyDashboardQuery,
   MetricDetailUpdatePayload,
   MetricCatalogQuery,
@@ -28,6 +32,7 @@ import {
   RawSignalRegistryQuery,
   ReviewerInputRequest,
   RunInspectorQuery,
+  RunReviewDetailsQuery,
   RunLineageQuery,
   ScoringSimulationRequest,
   SignalCoverageMatrixQuery,
@@ -119,6 +124,16 @@ export const useDomainProfilesWorkspace = (query: DomainProfilesWorkspaceQuery =
     queryFn: () => agentOpsGovernanceApi.getDomainProfilesWorkspace(query),
   });
 
+export const useMetricDomainsOverview = (
+  query: MetricDomainOverviewQuery = {},
+  options: { enabled?: boolean } = {}
+) =>
+  useQuery({
+    queryKey: ['agentops', 'governance', 'metric-domains-overview', query],
+    queryFn: () => agentOpsGovernanceApi.getMetricDomainsOverview(query),
+    enabled: options.enabled ?? true,
+  });
+
 export const useDomainManagementMatrix = (query: DomainManagementMatrixQuery = {}) =>
   useQuery({
     queryKey: ['agentops', 'governance', 'domain-management-matrix', query],
@@ -132,6 +147,7 @@ export const useCreateDomainManagementDomain = () => {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'domain-management-matrix'] });
       void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'domain-profiles-workspace'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'metric-domains-overview'] });
     },
   });
 };
@@ -144,6 +160,7 @@ export const useUpdateDomainManagementDomain = () => {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'domain-management-matrix'] });
       void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'domain-profiles-workspace'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'metric-domains-overview'] });
     },
   });
 };
@@ -268,6 +285,40 @@ export const useEvaluationModelConfiguration = (modelVersionId?: string) =>
     placeholderData: undefined,
   });
 
+export const useNormalizationWorkbench = (query: NormalizationWorkbenchQuery = {}) =>
+  useQuery({
+    queryKey: ['agentops', 'governance', 'normalization-workbench', query],
+    queryFn: () => agentOpsGovernanceApi.getNormalizationWorkbench(query),
+  });
+
+export const useRunNormalizationWorkbenchSimulation = () =>
+  useMutation({
+    mutationFn: (payload: NormalizationWorkbenchSimulationRequest) =>
+      agentOpsGovernanceApi.simulateNormalizationWorkbench(payload),
+  });
+
+export const useSaveNormalizationWorkbench = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: NormalizationWorkbenchSaveRequest) =>
+      agentOpsGovernanceApi.saveNormalizationWorkbench(payload),
+    onSuccess: (response) => {
+      queryClient.setQueryData(
+        ['agentops', 'governance', 'normalization-workbench', {
+          modelVersionId: response.modelVersionId,
+          projectId: undefined,
+          distributionDays: 30,
+        }],
+        response
+      );
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'normalization-workbench'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'evaluation-model-configuration'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'evaluation-model-versions'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'metrics-hub'] });
+    },
+  });
+};
+
 export const useEvaluationModelHistory = (modelVersionId?: string) =>
   useQuery({
     queryKey: ['agentops', 'governance', 'evaluation-model-history', modelVersionId],
@@ -377,6 +428,20 @@ export const useRunScoringSimulation = () =>
     mutationFn: ({ modelVersionId, payload }: { modelVersionId: string; payload: ScoringSimulationRequest }) =>
       agentOpsGovernanceApi.simulateScore(modelVersionId, payload),
   });
+
+export const useCreateMetricDomain = useCreateDomainManagementDomain;
+export const useUpdateMetricDomain = useUpdateDomainManagementDomain;
+
+export const useRunMetricDomainSimulation = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ domainCode, payload }: { domainCode: string; payload: ScoringSimulationRequest }) =>
+      agentOpsGovernanceApi.simulateMetricDomain(domainCode, payload),
+    onSuccess: (_result, variables) => {
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'metric-domains-overview'] });
+    },
+  });
+};
 
 export const useSaveWhatIfScenario = () => {
   const queryClient = useQueryClient();
@@ -505,6 +570,13 @@ export const useRunInspector = (runId?: string, query: RunInspectorQuery = {}) =
     enabled: Boolean(runId),
   });
 
+export const useRunReviewDetails = (runId?: string, query: RunReviewDetailsQuery = {}) =>
+  useQuery({
+    queryKey: ['agentops', 'governance', 'run-review-details', runId, query],
+    queryFn: () => agentOpsGovernanceApi.getRunReviewDetails(runId as string, query),
+    enabled: Boolean(runId),
+  });
+
 export const useAgentEvaluationPanel = (runId?: string, query: AgentEvaluationPanelQuery = {}) =>
   useQuery({
     queryKey: ['agentops', 'governance', 'agent-evaluation-panel', runId, query],
@@ -594,6 +666,7 @@ export const useRecordReviewerInput = () => {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'signal-coverage-matrix'] });
       void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'run-inspector'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'run-review-details'] });
       void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'source-health'] });
     },
   });

@@ -161,6 +161,195 @@
     min-height: 0;
 }
 
+.calendarTimelineLayout {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.calendarTimelineLayout .inspector {
+    max-height: none;
+}
+
+.monthCalendar {
+    min-width: 0;
+    max-height: calc(100vh - 220px);
+    overflow: auto;
+    border: 1px solid hsl(var(--border-subtle));
+    border-radius: var(--radius);
+    background: hsl(var(--background));
+}
+
+.monthHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 58px;
+    padding: 0 16px;
+    border-bottom: 1px solid hsl(var(--border-subtle));
+}
+
+.monthHeader > div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.monthHeader span,
+.monthHeader small {
+    color: hsl(var(--muted-foreground));
+    font-size: 0.75rem;
+}
+
+.monthHeader strong {
+    color: hsl(var(--foreground));
+    font-size: 1rem;
+}
+
+.weekdayHeader {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    border-bottom: 1px solid hsl(var(--border-subtle));
+    background: hsl(var(--muted) / 0.18);
+}
+
+.weekdayHeader span {
+    min-height: 34px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: hsl(var(--muted-foreground));
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.monthGrid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.monthDay {
+    min-height: 104px;
+    padding: 8px;
+    border-right: 1px solid hsl(var(--border-subtle));
+    border-bottom: 1px solid hsl(var(--border-subtle));
+    background: hsl(var(--background));
+}
+
+.monthDay:nth-child(7n) {
+    border-right: 0;
+}
+
+.monthDayOutside {
+    background: hsl(var(--muted) / 0.16);
+    color: hsl(var(--muted-foreground));
+}
+
+.selectedMonthDay {
+    box-shadow: inset 0 0 0 2px hsl(var(--primary));
+}
+
+.monthDayHeader {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    min-height: 24px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: hsl(var(--foreground));
+    cursor: pointer;
+    text-align: left;
+}
+
+.monthDayHeader:disabled {
+    cursor: default;
+}
+
+.monthDayHeader em,
+.monthDayHeader b {
+    min-width: 18px;
+    height: 18px;
+    border-radius: 999px;
+    font-size: 0.6875rem;
+    font-style: normal;
+    line-height: 18px;
+    text-align: center;
+}
+
+.monthDayHeader em {
+    margin-left: auto;
+    background: hsl(var(--muted));
+    color: hsl(var(--muted-foreground));
+}
+
+.monthDayHeader b {
+    background: #ef4444;
+    color: #fff;
+}
+
+.todayMarker {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    background: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+}
+
+.monthItemList {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-top: 8px;
+}
+
+.monthItem {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    min-height: 28px;
+    padding: 4px 7px;
+    border: 1px solid hsl(var(--border-subtle));
+    border-left-width: 3px;
+    border-radius: 6px;
+    background: hsl(var(--background));
+    color: hsl(var(--foreground));
+    cursor: pointer;
+    text-align: left;
+}
+
+.monthItem span,
+.monthItem strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.monthItem span {
+    display: none;
+}
+
+.monthItem strong {
+    min-width: 0;
+    font-size: 0.75rem;
+}
+
+.selectedMonthItem {
+    outline: 2px solid hsl(var(--primary));
+    outline-offset: 1px;
+}
+
+.monthMore {
+    color: hsl(var(--muted-foreground));
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
 .timelineBoard {
     position: relative;
     min-width: 0;
@@ -311,6 +500,7 @@
 }
 
 .card {
+    position: relative;
     grid-row: 2;
     z-index: 2;
     display: flex;
@@ -319,7 +509,7 @@
     justify-content: center;
     gap: 3px;
     min-width: 0;
-    min-height: 62px;
+    min-height: 84px;
     margin: 6px;
     padding: 8px 10px;
     border: 1px solid hsl(var(--border-subtle));
@@ -329,6 +519,7 @@
     color: hsl(var(--foreground));
     box-shadow: 0 2px 8px hsl(var(--foreground) / 0.06);
     cursor: pointer;
+    overflow: hidden;
     text-align: left;
 }
 
@@ -353,7 +544,17 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-size: 0.72rem;
+}
+
+.cardResources {
+    color: hsl(var(--muted-foreground));
+    font-size: 0.68rem;
+    text-transform: uppercase;
 }
 
 .cardTime {

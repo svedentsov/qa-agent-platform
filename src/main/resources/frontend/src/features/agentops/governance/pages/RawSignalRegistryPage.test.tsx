@@ -391,6 +391,7 @@ describe('RawSignalRegistryPage', () => {
     renderPage();
 
     await user.click(screen.getByTitle('Редактировать'));
+    expect(screen.getByDisplayValue('genai, cost')).toBeTruthy();
     const nameInput = screen.getByLabelText('Название');
     await user.clear(nameInput);
     await user.type(nameInput, 'Prompt Tokens Updated');
@@ -403,6 +404,7 @@ describe('RawSignalRegistryPage', () => {
           code: 'prompt_tokens',
           displayName: 'Prompt Tokens Updated',
           sourceId: 'source-telemetry',
+          domains: ['genai', 'cost'],
         })
       );
     });

@@ -175,6 +175,35 @@ class EvaluationModelCommandServiceTest {
     }
 
     @Test
+    void shouldStoreCustomScoringFormulaInsteadOfRejectingNonDefaultFormula() {
+        UUID versionId = UUID.randomUUID();
+        UUID modelId = UUID.randomUUID();
+        AgentOpsEvaluationModelVersion version = AgentOpsEvaluationModelVersion.builder()
+                .id(versionId)
+                .modelId(modelId)
+                .version("1.1.0")
+                .status("draft")
+                .formula("weighted_sum")
+                .verdictThresholds(Json.of("{\"pass\":80,\"warn\":60,\"fail\":40}"))
+                .normalizationConfig(Json.of("{}"))
+                .build();
+
+        when(versionRepository.findById(versionId)).thenReturn(Mono.just(version));
+        when(versionRepository.save(any(AgentOpsEvaluationModelVersion.class)))
+                .thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        when(auditService.record(eq(null), eq("evaluation_model_version"), eq(versionId), eq("update_parameters"), eq("qa-owner"), any()))
+                .thenReturn(Mono.empty());
+        when(metricsHubSnapshotService.invalidateAll()).thenReturn(Mono.empty());
+
+        StepVerifier.create(service.updateVersion(versionId, EvaluationModelVersionUpdateRequest.builder()
+                        .formula("0.35*correctness + 0.65*safety")
+                        .updatedBy("qa-owner")
+                        .build()))
+                .assertNext(response -> assertEquals("0.35*correctness + 0.65*safety", response.formula()))
+                .verifyComplete();
+    }
+
+    @Test
     void shouldRejectTargetThresholdBelowPassThreshold() {
         UUID versionId = UUID.randomUUID();
         when(versionRepository.findById(versionId)).thenReturn(Mono.just(AgentOpsEvaluationModelVersion.builder()

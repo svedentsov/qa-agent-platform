@@ -691,7 +691,7 @@ export const TrendsDriftPage: React.FC = () => {
             </div>
             <div className={styles.trendChart}>
               {trendRows.length ? (
-                <ResponsiveContainer width="100%" height={260} minWidth={0}>
+                <ResponsiveContainer width="100%" height={260} minWidth={1} initialDimension={{ width: 760, height: 260 }}>
                   <LineChart data={trendRows} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                     <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={20} />
@@ -710,6 +710,7 @@ export const TrendsDriftPage: React.FC = () => {
                         strokeWidth={2}
                         stroke={TREND_COLORS[index % TREND_COLORS.length]}
                         connectNulls={false}
+                        isAnimationActive={false}
                       />
                     ))}
                   </LineChart>

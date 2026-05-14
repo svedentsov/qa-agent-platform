@@ -611,9 +611,6 @@ public class ObservabilityDashboardService {
     }
 
     private Mono<LlmUsageDerivation> loadLlmUsageDerivation(Instant start, Instant end, String granularity) {
-        if (databaseClient == null) {
-            return Mono.just(LlmUsageDerivation.empty());
-        }
         String bucketSql = sqlBucketGranularity(granularity);
 
         Mono<LlmUsageDerivation.TotalUsageRow> totalsMono = databaseClient.sql("""

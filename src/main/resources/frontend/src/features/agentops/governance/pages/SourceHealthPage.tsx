@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useMutation } from '@tanstack/react-query';
 import { RotateCw } from 'lucide-react';
@@ -6,8 +6,9 @@ import { agentOpsGovernanceApi } from '../api/agentOpsGovernanceApi';
 import { FilterBar } from '../components/molecules/FilterBar';
 import { SourceHealthWorkspace } from '../components/organisms/SourceHealthWorkspace';
 import { AgentOpsGovernanceTemplate } from '../templates/AgentOpsGovernanceTemplate';
-import { useSourceHealth } from '../hooks/useAgentOpsGovernanceQueries';
+import { useDomainProfilesWorkspace, useSourceHealth } from '../hooks/useAgentOpsGovernanceQueries';
 import { formatDomainLabel, formatEnvironmentLabel, formatRiskLabel, formatSourceLabel } from '../sourceHealthLabels';
+import { canonicalDomainCode, displayDomainName } from '../utils/metricDomains';
 import styles from '../styles/AgentOpsGovernance.module.css';
 
 const MIN_LIMIT = 1;
@@ -42,14 +43,45 @@ export const SourceHealthPage: React.FC = () => {
       environment: normalizedOption(environment),
       periodStart: toIsoDateTime(periodStart),
       periodEnd: toIsoDateTime(periodEnd),
-      domain: normalizedOption(domain),
+      domain: normalizedOption(canonicalDomainCode(domain)),
       riskLevel: normalizedOption(riskLevel),
       problemOnly,
     }),
     [domain, environment, limit, normalizedLimit, openOnly, periodEnd, periodStart, problemOnly, riskLevel, sourceId]
   );
   const sourceHealthQuery = useSourceHealth(query);
+  const domainProfilesQuery = useDomainProfilesWorkspace();
   const filters = sourceHealthQuery.data?.filters;
+  const domainLabelByCode = useMemo(() => {
+    const labels = new Map<string, string>();
+    (domainProfilesQuery.data?.domains ?? []).forEach((item) => {
+      const code = canonicalDomainCode(item.code);
+      if (code) {
+        labels.set(code, displayDomainName(code, item.name));
+      }
+    });
+    return labels;
+  }, [domainProfilesQuery.data?.domains]);
+  const domainOptions = useMemo(() => {
+    return Array.from(domainLabelByCode, ([code, label]) => ({ code, label })).sort((left, right) =>
+      left.label.localeCompare(right.label, 'ru')
+    );
+  }, [domainLabelByCode]);
+  const hasDomainProfiles = Boolean(domainProfilesQuery.data);
+  useEffect(() => {
+    if (domain === 'all' || !hasDomainProfiles) {
+      return;
+    }
+    if (!domainLabelByCode.has(canonicalDomainCode(domain))) {
+      setDomain('all');
+    }
+  }, [domain, domainLabelByCode, hasDomainProfiles]);
+  const formatDomain = (value: string): string => {
+    const code = canonicalDomainCode(value);
+    return domainLabelByCode.get(code) ?? (value.trim() || formatDomainLabel(value));
+  };
+  const isKnownDomain = (value: string): boolean =>
+    !hasDomainProfiles || domainLabelByCode.has(canonicalDomainCode(value));
   const recalculateMutation = useMutation({
     mutationFn: agentOpsGovernanceApi.recalculateSourceHealth,
     onSuccess: async (count) => {
@@ -103,9 +135,9 @@ export const SourceHealthPage: React.FC = () => {
           Домен
           <select className={styles.select} value={domain} onChange={(event) => setDomain(event.target.value)}>
             <option value="all">Все домены</option>
-            {(filters?.domains ?? []).map((item) => (
-              <option key={item} value={item}>
-                {formatDomainLabel(item)}
+            {domainOptions.map((item) => (
+              <option key={item.code} value={item.code}>
+                {item.label}
               </option>
             ))}
           </select>
@@ -158,6 +190,8 @@ export const SourceHealthPage: React.FC = () => {
         errorMessage={errorMessage}
         selectedSourceId={sourceId || sourceHealthQuery.data?.summary?.selectedSourceId || null}
         onSelectSource={setSourceId}
+        formatDomain={formatDomain}
+        isKnownDomain={isKnownDomain}
       />
     </AgentOpsGovernanceTemplate>
   );

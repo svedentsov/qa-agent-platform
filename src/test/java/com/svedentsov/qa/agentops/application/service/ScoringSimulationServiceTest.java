@@ -23,6 +23,7 @@ import com.svedentsov.qa.agentops.domain.scoring.model.ScoringResult;
 import com.svedentsov.qa.agentops.domain.scoring.model.ScoringSettings;
 import com.svedentsov.qa.agentops.domain.scoring.repository.AgentOpsScorecardRepository;
 import com.svedentsov.qa.agentops.domain.scoring.service.ScoringEngine;
+import com.svedentsov.qa.agentops.domain.scoring.service.VerdictResolver;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -107,8 +108,18 @@ class ScoringSimulationServiceTest {
                 runReadModelRepository,
                 runSignalValueRepository,
                 sourceDataCollectionService,
-                jsonService
+                jsonService,
+                formulaScoringService()
         );
+    }
+
+    private FormulaScoringService formulaScoringService() {
+        FormulaScoringService service = new FormulaScoringService(
+                new MetricFormulaEvaluator(),
+                new VerdictResolver(BigDecimal.valueOf(80), BigDecimal.valueOf(60), BigDecimal.valueOf(40))
+        );
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "defaultScoringFormula", "weighted_sum");
+        return service;
     }
 
     @Test

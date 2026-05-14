@@ -23,6 +23,25 @@ public interface AgentOpsMetricResultRepository extends ReactiveCrudRepository<A
     Flux<AgentOpsMetricResult> findRecentByMetricCode(String metricCode, int limit);
 
     @Query("""
+            SELECT *
+            FROM agentops_metric_results
+            WHERE metric_code = :metricCode
+              AND raw_value IS NOT NULL
+              AND (:modelVersionId IS NULL OR model_version_id = :modelVersionId)
+              AND (:projectId IS NULL OR project_id = :projectId)
+              AND (:periodStart IS NULL OR calculated_at >= :periodStart OR period_end >= :periodStart)
+            ORDER BY calculated_at DESC
+            LIMIT :limit
+            """)
+    Flux<AgentOpsMetricResult> findDistributionSamples(
+            String metricCode,
+            UUID modelVersionId,
+            UUID projectId,
+            OffsetDateTime periodStart,
+            int limit
+    );
+
+    @Query("""
             SELECT COUNT(*)
             FROM agentops_metric_results
             WHERE metric_code = :metricCode

@@ -1,8 +1,16 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import toast from 'react-hot-toast';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useScheduleTimeline } from '../../hooks/useScheduleJobs';
 import { ScheduleTimelineResponse } from '../../types/schedule.types';
 import { ScheduleTimelineView } from './ScheduleTimelineView';
+
+vi.mock('react-hot-toast', () => ({
+    default: {
+        success: vi.fn(),
+        error: vi.fn(),
+    },
+}));
 
 vi.mock('../../hooks/useScheduleJobs', () => ({
     useScheduleTimeline: vi.fn(),
@@ -64,14 +72,14 @@ const timeline: ScheduleTimelineResponse = {
                     itemId: 'job-1-1',
                     scheduledJobId: 1,
                     executionId: null,
-                    name: 'Agent: Supplier Risk',
+                    name: 'Агент: Риск поставщика',
                     description: null,
                     groupId: 'AGENT',
                     targetType: 'AGENT',
                     targetName: 'supplier-risk',
                     handlerClass: 'com.company.SupplierRiskHandler',
                     triggerType: 'CRON',
-                    triggerLabel: 'CRON каждые 2 ч.',
+                    triggerLabel: 'Расписание каждые 2 ч.',
                     scheduledAt: '2026-05-13T07:00:00Z',
                     estimatedEndAt: '2026-05-13T07:35:00Z',
                     localStart: '2026-05-13 10:00',
@@ -93,14 +101,14 @@ const timeline: ScheduleTimelineResponse = {
                     itemId: 'job-2-1',
                     scheduledJobId: 2,
                     executionId: null,
-                    name: 'INT: S3 Export',
+                    name: 'ИНТ: Экспорт S3',
                     description: null,
                     groupId: 'AGENT',
                     targetType: 'AGENT',
                     targetName: 's3-export',
                     handlerClass: 'com.company.SupplierRiskHandler',
                     triggerType: 'CRON',
-                    triggerLabel: 'CRON ежедневно',
+                    triggerLabel: 'Расписание ежедневно',
                     scheduledAt: '2026-05-13T07:15:00Z',
                     estimatedEndAt: '2026-05-13T07:50:00Z',
                     localStart: '2026-05-13 10:15',
@@ -127,7 +135,7 @@ const timeline: ScheduleTimelineResponse = {
             handlerClass: 'com.company.SupplierRiskHandler',
             targetKey: 'supplier-risk',
             scheduledJobIds: [1, 2],
-            scheduleNames: ['Agent: Supplier Risk', 'INT: S3 Export'],
+            scheduleNames: ['Агент: Риск поставщика', 'ИНТ: Экспорт S3'],
             estimatedLoad: 2,
             recommendation: 'stagger_start_time',
         },
@@ -186,8 +194,8 @@ describe('Лента расписания', () => {
         renderTimeline();
 
         expect(screen.getAllByText('Агенты').length).toBeGreaterThan(0);
-        expect(screen.getAllByText('Agent: Supplier Risk').length).toBeGreaterThan(0);
-        expect(screen.getAllByText('INT: S3 Export').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('Агент: Риск поставщика').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('ИНТ: Экспорт S3').length).toBeGreaterThan(0);
         expect(screen.getByText('Пересекаются обработчики')).toBeTruthy();
         expect(screen.getByText('Пул обработчиков')).toBeTruthy();
     });
@@ -206,6 +214,35 @@ describe('Лента расписания', () => {
             bucketMinutes: 60,
         }));
         expect(window.localStorage.getItem('schedule.timeline.view.v1')).toContain('supplier');
+        expect(toast.success).toHaveBeenCalledWith('Вид расписания сохранен');
+    });
+
+    it('requests daily buckets for week mode', () => {
+        renderTimeline();
+
+        const dateInput = document.querySelector('input[type="date"]') as HTMLInputElement;
+        fireEvent.change(dateInput, { target: { value: '2026-05-13' } });
+        fireEvent.click(screen.getByText('Неделя'));
+
+        expect(vi.mocked(useScheduleTimeline)).toHaveBeenLastCalledWith(expect.objectContaining({
+            bucketMinutes: 1_440,
+        }));
+    });
+
+    it('renders a calendar grid for month mode', () => {
+        renderTimeline();
+
+        const dateInput = document.querySelector('input[type="date"]') as HTMLInputElement;
+        fireEvent.change(dateInput, { target: { value: '2026-05-13' } });
+        fireEvent.click(screen.getByText('Месяц'));
+
+        expect(vi.mocked(useScheduleTimeline)).toHaveBeenLastCalledWith(expect.objectContaining({
+            bucketMinutes: 1_440,
+        }));
+        expect(screen.getByText('Календарь')).toBeTruthy();
+        expect(screen.getByText('Май 2026')).toBeTruthy();
+        expect(screen.getAllByText('Ср').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('Агент: Риск поставщика').length).toBeGreaterThan(0);
     });
 
     it('routes selected item actions to page handlers', () => {

@@ -4,12 +4,26 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ArrowUpRight, CheckCircle2, Edit3, Filter, Layers, Plus, Search, ShieldAlert, X } from 'lucide-react';
 import { FilterSidebar } from '../../../../components';
 import { agentOpsGovernanceApi } from '../api/agentOpsGovernanceApi';
-import { MetricCatalogQuery, MetricDefinitionResponse, MetricDetailResponse } from '../types';
-import { useMetricCatalogSearch, useMetricDetail } from '../hooks/useAgentOpsGovernanceQueries';
+import {
+  MetricCatalogQuery,
+  MetricDefinitionResponse,
+  MetricDetailResponse,
+  MetricDomainGroupAssignmentDto,
+  MetricDomainInspectorDto,
+  MetricDomainOverviewQuery,
+} from '../types';
+import { useMetricCatalogSearch, useMetricDetail, useMetricDomainsOverview } from '../hooks/useAgentOpsGovernanceQueries';
 import { AgentOpsGovernanceTemplate } from '../templates/AgentOpsGovernanceTemplate';
 import { StatusPill } from '../components/atoms/StatusPill';
 import { formatDateTime, formatScore } from '../utils';
 import { withChangedBy } from '../utils/currentActor';
+import {
+  buildMetricDomainOptions,
+  canonicalDomainCode,
+  canonicalDomainCodes,
+  displayDomainName,
+  MetricDomainOption,
+} from '../utils/metricDomains';
 import { useRouter } from '../../../../hooks/useRouter';
 import styles from '../styles/AgentOpsGovernance.module.css';
 
@@ -24,19 +38,6 @@ const displayGroup = (groupName?: string | null): string => groupName || 'Без
 
 const displayMetricName = (metric: MetricDefinitionResponse): string => metric.shortName || metric.name;
 
-const DOMAIN_LABELS: Record<string, string> = {
-  commerce: 'Коммерция',
-  developer: 'Разработка',
-  finance: 'Финансы',
-  hr: 'HR',
-  legal: 'Юридический контур',
-  operations: 'Операции',
-  quality: 'Качество',
-  rag: 'RAG',
-  support: 'Поддержка',
-  tms: 'TMS',
-};
-
 const PROFILE_LABELS: Record<string, string> = {
   'cost-sensitive': 'Контроль стоимости',
   'prod-quality': 'Продакшен-качество',
@@ -46,11 +47,22 @@ const PROFILE_LABELS: Record<string, string> = {
   'support-eval': 'Оценка поддержки',
 };
 
+const DOMAIN_STATUS_LABELS: Record<string, string> = {
+  active: 'Активен',
+  draft: 'Черновик',
+  inactive: 'Неактивен',
+  archived: 'В архиве',
+  published: 'Опубликован',
+};
+
 const displayCatalogTag = (value: string, labels: Record<string, string>): string => labels[value] ?? value;
 
-const displayMetricPurpose = (metric: MetricDefinitionResponse): string => {
+const displayMetricPurpose = (
+  metric: MetricDefinitionResponse,
+  formatDomain: (code: string) => string = (code) => displayDomainName(code)
+): string => {
   const profiles = (metric.profiles ?? []).map((item) => displayCatalogTag(item, PROFILE_LABELS));
-  const domains = (metric.domains ?? []).map((item) => displayCatalogTag(item, DOMAIN_LABELS));
+  const domains = canonicalDomainCodes(metric.domains).map((item) => formatDomain(item));
   if (!profiles.length && !domains.length) {
     return 'Используется в моделях оценки AgentOps для контроля качества и рисков.';
   }
@@ -81,6 +93,31 @@ const detailScenarioText = (scenario?: MetricDetailResponse['scenarios'][number]
     ? inputExample.request
     : undefined;
   return String(request ?? scenario.description ?? scenario.name ?? scenario.code ?? '');
+};
+
+const normalizeLabel = (value?: string | null): string => value?.trim().toLowerCase() ?? '';
+
+const compactLabel = (value?: string | null): string => value?.trim() || '-';
+
+const formatPercentValue = (value?: number | null): string => {
+  if (value === undefined || value === null || Number.isNaN(Number(value))) {
+    return '-';
+  }
+  return `${threshold(Number(value), 1)}%`;
+};
+
+const domainStatusTone = (status?: string | null): string => {
+  const normalized = normalizeLabel(status);
+  if (normalized === 'active' || normalized === 'published') {
+    return styles.metricDomainsPillSuccess;
+  }
+  if (normalized === 'draft') {
+    return styles.metricDomainsPillWarning;
+  }
+  if (normalized === 'inactive' || normalized === 'archived') {
+    return styles.metricDomainsPillDanger;
+  }
+  return styles.metricDomainsPillNeutral;
 };
 
 type MetricFormState = {
@@ -118,6 +155,282 @@ const numberOrUndefined = (value: string): number | undefined => {
   }
   const parsed = Number(trimmed);
   return Number.isFinite(parsed) ? parsed : undefined;
+};
+
+const CatalogDomainGroupsList: React.FC<{ groups: MetricDomainGroupAssignmentDto[] }> = ({ groups }) => {
+  if (!groups.length) {
+    return <p className={styles.metricDomainsEmptyText}>Группы метрик пока не назначены.</p>;
+  }
+
+  return (
+    <div className={styles.metricDomainsGroupList}>
+      {groups.map((group) => {
+        const includedMetrics = group.metrics.filter((metric) => metric.included);
+        const weightPercent = Math.max(2, Math.min(Number(group.weightPercent ?? 0), 100));
+        return (
+          <div key={group.groupId ?? group.groupCode ?? group.groupName} className={styles.metricDomainsGroupRow}>
+            <div className={styles.metricDomainsGroupHeader}>
+              <span
+                className={styles.metricDomainsGroupSwatch}
+                style={{ background: group.groupColor ?? '#2563eb' }}
+                aria-hidden="true"
+              />
+              <strong>{group.groupName || group.groupCode || 'Группа метрик'}</strong>
+              <b>{formatPercentValue(group.weightPercent)}</b>
+            </div>
+            <div className={styles.metricDomainsBarTrack}>
+              <span style={{ width: `${weightPercent}%` }} />
+            </div>
+            <small>{group.metricCount} метрик</small>
+            {includedMetrics.length ? (
+              <div className={styles.catalogDomainMetricList}>
+                {includedMetrics.slice(0, 4).map((metric) => (
+                  <div key={metric.metricId ?? metric.metricCode ?? metric.metricName} className={styles.catalogDomainMetricItem}>
+                    <strong>{metric.metricName || metric.metricCode || 'Метрика'}</strong>
+                    <small>
+                      {formatPercentValue(metric.weightPercent)}
+                      {metric.hardGate ? ' · жесткое правило' : ''}
+                    </small>
+                  </div>
+                ))}
+                {includedMetrics.length > 4 ? (
+                  <small className={styles.metricDomainsMuted}>Еще {includedMetrics.length - 4} метрик</small>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
+const CatalogDomainInspector: React.FC<{
+  domainCode: string;
+  inspector?: MetricDomainInspectorDto | null;
+  isLoading: boolean;
+  error?: string | null;
+  onClose: () => void;
+  onOpenFull: () => void;
+}> = ({ domainCode, inspector, isLoading, error, onClose, onOpenFull }) => {
+  if (isLoading && !inspector) {
+    return (
+      <div className={styles.metricDomainsInspector}>
+        <div className={styles.metricDomainsInspectorHeader}>
+          <div className={styles.metricDomainsInspectorTitle}>
+            <Layers size={18} />
+            <div>
+              <h2>Информация о домене</h2>
+              <p>{domainCode}</p>
+            </div>
+          </div>
+          <button type="button" className={styles.iconButton} onClick={onClose} title="Закрыть" aria-label="Закрыть информацию о домене">
+            <X size={16} />
+          </button>
+        </div>
+        <div className={styles.metricDomainsInspectorLoading}>
+          <strong>Загружаем информацию о домене...</strong>
+          <span />
+          <span />
+          <span />
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className={styles.metricDomainsInspector}>
+        <div className={styles.metricDomainsInspectorHeader}>
+          <div className={styles.metricDomainsInspectorTitle}>
+            <Layers size={18} />
+            <div>
+              <h2>Информация о домене</h2>
+              <p>{domainCode}</p>
+            </div>
+          </div>
+          <button type="button" className={styles.iconButton} onClick={onClose} title="Закрыть" aria-label="Закрыть информацию о домене">
+            <X size={16} />
+          </button>
+        </div>
+        <div className={styles.errorState}>Не удалось загрузить домен: {error}</div>
+      </div>
+    );
+  }
+
+  if (!inspector) {
+    return (
+      <div className={styles.metricDomainsInspector}>
+        <div className={styles.metricDomainsInspectorHeader}>
+          <div className={styles.metricDomainsInspectorTitle}>
+            <Layers size={18} />
+            <div>
+              <h2>Информация о домене</h2>
+              <p>{domainCode}</p>
+            </div>
+          </div>
+          <button type="button" className={styles.iconButton} onClick={onClose} title="Закрыть" aria-label="Закрыть информацию о домене">
+            <X size={16} />
+          </button>
+        </div>
+        <div className={styles.emptyState}>Данные домена пока не найдены.</div>
+      </div>
+    );
+  }
+
+  const { domain } = inspector;
+  const supportedAgents = inspector.supportedAgentTypes.filter((agent) => agent.supported);
+  const scoringModel = inspector.scoringModel;
+  const latestRun = scoringModel?.latestSimulation ?? scoringModel?.latestScorecard;
+  const statusLabel = DOMAIN_STATUS_LABELS[normalizeLabel(domain.status)] ?? compactLabel(domain.status);
+
+  return (
+    <div className={styles.metricDomainsInspector}>
+      <div className={styles.metricDomainsInspectorHeader}>
+        <div className={styles.metricDomainsInspectorTitle}>
+          <Layers size={18} />
+          <div>
+            <h2>{displayDomainName(domain.domainCode, domain.domainName)}</h2>
+            <p>Информация о домене · {domain.domainCode}</p>
+          </div>
+        </div>
+        <div className={styles.metricDomainsInspectorActions}>
+          <button type="button" className={styles.secondaryButton} onClick={onOpenFull}>
+            <ArrowUpRight size={16} />
+            Открыть раздел домена
+          </button>
+          <button type="button" className={styles.iconButton} onClick={onClose} title="Закрыть" aria-label="Закрыть информацию о домене">
+            <X size={16} />
+          </button>
+        </div>
+      </div>
+
+      <div className={styles.metricDomainsInspectorBody}>
+        <section className={styles.metricDomainsSection}>
+          <div className={styles.metricDomainsSectionHeader}>
+            <h3>Обзор</h3>
+            <span className={`${styles.metricDomainsPill} ${domainStatusTone(domain.status)}`}>{statusLabel}</span>
+          </div>
+          <p className={styles.metricDomainsMuted}>{domain.description || 'Описание домена пока не задано.'}</p>
+          <div className={styles.drawerThresholdGrid}>
+            <div><span>Активные метрики</span><strong>{domain.activeMetricCount}</strong></div>
+            <div><span>Профили</span><strong>{inspector.relatedProfiles.length}</strong></div>
+            <div><span>Конфликты</span><strong>{domain.conflictCount}</strong></div>
+            <div><span>Переопределения</span><strong>{domain.overrideCount}</strong></div>
+          </div>
+        </section>
+
+        <section className={styles.metricDomainsSection}>
+          <div className={styles.metricDomainsSectionHeader}>
+            <h3>Связанные профили</h3>
+            <span>{inspector.relatedProfiles.length}</span>
+          </div>
+          <div className={styles.metricDomainsProfileList}>
+            {inspector.relatedProfiles.length ? inspector.relatedProfiles.map((profile) => (
+              <div key={profile.id} className={styles.metricDomainsProfileRow}>
+                <div>
+                  <strong>{profile.name}</strong>
+                  <small>{compactLabel(profile.profileCode)} · {DOMAIN_STATUS_LABELS[normalizeLabel(profile.status)] ?? compactLabel(profile.status)}</small>
+                </div>
+                <span className={`${styles.metricDomainsPill} ${profile.baseProfile ? styles.metricDomainsPillSuccess : styles.metricDomainsPillNeutral}`}>
+                  {profile.baseProfile ? 'Основной' : 'Профиль'}
+                </span>
+              </div>
+            )) : <p className={styles.metricDomainsEmptyText}>Профили оценки не найдены.</p>}
+          </div>
+        </section>
+
+        <section className={styles.metricDomainsSection}>
+          <div className={styles.metricDomainsSectionHeader}>
+            <h3>Типы агентов</h3>
+            <span>{supportedAgents.length}</span>
+          </div>
+          <div className={styles.metricDomainsChipList}>
+            {supportedAgents.length ? supportedAgents.map((agent) => (
+              <span key={agent.name} className={styles.metricDomainsChip}>
+                {agent.name}
+              </span>
+            )) : <span className={styles.metricDomainsMuted}>Нет включенных типов агентов</span>}
+          </div>
+        </section>
+
+        <section className={styles.metricDomainsSection}>
+          <div className={styles.metricDomainsSectionHeader}>
+            <h3>Назначенные группы метрик</h3>
+            <span>{inspector.metricGroups.length}</span>
+          </div>
+          <CatalogDomainGroupsList groups={inspector.metricGroups} />
+        </section>
+
+        <section className={styles.metricDomainsSection}>
+          <div className={styles.metricDomainsSectionHeader}>
+            <h3>Модель оценки</h3>
+            <span>{formatPercentValue(scoringModel?.totalWeightPercent)}</span>
+          </div>
+          <div className={styles.metricDomainsFormulaBox}>
+            <strong>{domain.scoringModelLabel || (scoringModel?.version ? `Версия ${scoringModel.version}` : 'Модель не выбрана')}</strong>
+            <p>{scoringModel?.formula || 'Итоговый балл = взвешенная сумма нормализованных метрик'}</p>
+          </div>
+          <div className={styles.metricDomainsThresholdLegend}>
+            <span><i data-kind="pass" />≥ {threshold(domain.thresholds?.pass, 1)}</span>
+            <span><i data-kind="warn" />{threshold(domain.thresholds?.warn, 1)} – {threshold(domain.thresholds?.pass, 1)}</span>
+            <span><i data-kind="fail" />&lt; {threshold(domain.thresholds?.warn, 1)}</span>
+          </div>
+          {latestRun ? (
+            <div className={styles.detailList}>
+              <div className={styles.detailRow}>
+                <span>Последний расчет</span>
+                <strong>{'verdict' in latestRun ? compactLabel(latestRun.verdict) : 'Расчет'}</strong>
+              </div>
+            </div>
+          ) : null}
+        </section>
+
+        <section className={styles.metricDomainsSection}>
+          <div className={styles.metricDomainsSectionHeader}>
+            <h3>Наследование</h3>
+            <span>{domain.inheritance?.enabled ? 'Включено' : 'Локально'}</span>
+          </div>
+          <div className={styles.drawerThresholdGrid}>
+            <div><span>Унаследовано</span><strong>{domain.inheritance?.inheritedCount ?? 0}</strong></div>
+            <div><span>Локально</span><strong>{domain.inheritance?.localCount ?? 0}</strong></div>
+            <div><span>Переопределено</span><strong>{domain.inheritance?.overriddenCount ?? 0}</strong></div>
+            <div><span>Доля</span><strong>{formatPercentValue(domain.inheritance?.inheritedPercent)}</strong></div>
+          </div>
+        </section>
+
+        <section className={styles.metricDomainsSection}>
+          <div className={styles.metricDomainsSectionHeader}>
+            <h3>Жесткие правила</h3>
+            <span>{inspector.hardGates.length}</span>
+          </div>
+          <div className={styles.detailList}>
+            {inspector.hardGates.length ? inspector.hardGates.slice(0, 4).map((gate) => (
+              <div key={gate.ruleId ?? gate.name ?? gate.ruleKind} className={styles.detailRow}>
+                <span>{gate.name || gate.ruleKind}</span>
+                <strong>{compactLabel(gate.severity)} · {compactLabel(gate.action)}</strong>
+              </div>
+            )) : <div className={styles.emptyInline}>Жесткие правила не настроены</div>}
+          </div>
+        </section>
+
+        <section className={styles.metricDomainsSection}>
+          <div className={styles.metricDomainsSectionHeader}>
+            <h3>История</h3>
+            <span>{domain.lastChangedAt ? formatDateTime(domain.lastChangedAt) : '-'}</span>
+          </div>
+          <div className={styles.eventList}>
+            {inspector.history.length ? inspector.history.slice(0, 3).map((event) => (
+              <article className={styles.formulaBox} key={event.id}>
+                <strong>{event.label || event.action || 'Изменение домена'}</strong>
+                <div>{compactLabel(event.actor)} · {formatDateTime(event.createdAt)}</div>
+              </article>
+            )) : <div className={styles.emptyInline}>История изменений пока пустая</div>}
+          </div>
+        </section>
+      </div>
+    </div>
+  );
 };
 
 const defaultMetricForm = (groupCode: string): MetricFormState => ({
@@ -159,7 +472,7 @@ const metricToForm = (metric: MetricDefinitionResponse): MetricFormState => ({
   failThreshold: metric.failThreshold == null ? '' : String(metric.failThreshold),
   defaultHardGate: Boolean(metric.defaultHardGate),
   status: String(metric.status || (metric.active ? 'active' : 'archived')).toLowerCase(),
-  domains: (metric.domains ?? []).join(', '),
+  domains: canonicalDomainCodes(metric.domains).join(', '),
   profiles: (metric.profiles ?? []).join(', '),
   tags: (metric.tags ?? []).join(', '),
 });
@@ -171,8 +484,10 @@ export const MetricCatalogPage: React.FC = () => {
   const [groupCode, setGroupCode] = useState('all');
   const [status, setStatus] = useState('active');
   const [hardGate, setHardGate] = useState<'all' | 'true' | 'false'>('all');
+  const [domain, setDomain] = useState('all');
   const [profile, setProfile] = useState('all');
   const [selectedMetricId, setSelectedMetricId] = useState('');
+  const [selectedDomainCode, setSelectedDomainCode] = useState('');
   const [drawerTab, setDrawerTab] = useState<'overview' | 'thresholds' | 'examples' | 'history' | 'usage'>('overview');
   const [metricModalMode, setMetricModalMode] = useState<'create' | 'edit' | null>(null);
   const [metricForm, setMetricForm] = useState<MetricFormState>(() => defaultMetricForm('quality'));
@@ -184,12 +499,13 @@ export const MetricCatalogPage: React.FC = () => {
       groupCode: filterValue(groupCode),
       status: filterValue(status),
       hardGate: hardGate === 'all' ? undefined : hardGate === 'true',
+      domain: filterValue(domain),
       profile: filterValue(profile),
       offset: 0,
       limit: 200,
       sort: 'group',
     }),
-    [groupCode, hardGate, profile, search, status]
+    [domain, groupCode, hardGate, profile, search, status]
   );
 
   const allMetricsCountQueryParams = useMemo<MetricCatalogQuery>(
@@ -197,16 +513,26 @@ export const MetricCatalogPage: React.FC = () => {
       query: search,
       status: filterValue(status),
       hardGate: hardGate === 'all' ? undefined : hardGate === 'true',
+      domain: filterValue(domain),
       profile: filterValue(profile),
       offset: 0,
       limit: 1,
       sort: 'group',
     }),
-    [hardGate, profile, search, status]
+    [domain, hardGate, profile, search, status]
   );
 
   const catalogQuery = useMetricCatalogSearch(query);
   const allMetricsCountQuery = useMetricCatalogSearch(allMetricsCountQueryParams);
+  const metricDomainsQuery = useMetricDomainsOverview({ limit: 200 });
+  const selectedDomainQuery = useMemo<MetricDomainOverviewQuery>(
+    () => ({
+      domainCode: selectedDomainCode || undefined,
+      limit: 100,
+    }),
+    [selectedDomainCode]
+  );
+  const selectedDomainOverviewQuery = useMetricDomainsOverview(selectedDomainQuery, { enabled: Boolean(selectedDomainCode) });
   const catalog = catalogQuery.data;
   const metrics = catalog?.items ?? [];
   const fallbackAllMetricsCount = (catalog?.groups ?? []).reduce((sum, group) => sum + (group.metricCount ?? 0), 0);
@@ -219,6 +545,36 @@ export const MetricCatalogPage: React.FC = () => {
   const selectedDetail = detailQuery.data?.metric.id === selectedMetric?.id ? detailQuery.data : undefined;
   const selectedScenario = selectedDetail?.scenarios?.[0];
   const profileOptions = catalog?.facets.profiles ?? [];
+  const domainLabelByCode = useMemo(() => {
+    const labels = new Map<string, string>();
+    (metricDomainsQuery.data?.domains ?? []).forEach((item) => {
+      const code = canonicalDomainCode(item.domainCode);
+      if (code) {
+        labels.set(code, displayDomainName(code, item.domainName));
+      }
+    });
+    (selectedDetail?.domains ?? []).forEach((item) => {
+      const code = canonicalDomainCode(item.code);
+      const name = item.name?.trim();
+      if (code && name) {
+        labels.set(code, name);
+      }
+    });
+    return labels;
+  }, [metricDomainsQuery.data?.domains, selectedDetail?.domains]);
+  const domainLabel = (code?: string | null, fallback?: string | null): string => {
+    const normalizedCode = canonicalDomainCode(code);
+    return fallback?.trim() || domainLabelByCode.get(normalizedCode) || displayDomainName(normalizedCode);
+  };
+  const domainOptions = useMemo<MetricDomainOption[]>(
+    () => buildMetricDomainOptions(metricDomainsQuery.data?.domains ?? [], catalog?.facets.domains ?? []),
+    [catalog?.facets.domains, metricDomainsQuery.data?.domains]
+  );
+  const registeredDomainOptions = useMemo<MetricDomainOption[]>(
+    () => buildMetricDomainOptions(metricDomainsQuery.data?.domains ?? [], [], { includeFacetOnly: false }),
+    [metricDomainsQuery.data?.domains]
+  );
+  const metricFormDomainCodes = useMemo(() => canonicalDomainCodes(csvToList(metricForm.domains)), [metricForm.domains]);
   const defaultGroupCode = groupCode !== 'all' ? groupCode : catalog?.groups?.[0]?.code ?? 'quality';
   const sidebarItems = useMemo(
     () => [
@@ -271,6 +627,7 @@ export const MetricCatalogPage: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'metric-catalog-search'] }),
       queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'metric-detail'] }),
       queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'metric-catalog'] }),
+      queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'metric-domains-overview'] }),
     ]);
   };
 
@@ -299,7 +656,7 @@ export const MetricCatalogPage: React.FC = () => {
       failThreshold: numberOrUndefined(metricForm.failThreshold),
       defaultHardGate: metricForm.defaultHardGate,
       status: metricForm.status,
-      domains: csvToList(metricForm.domains),
+      domains: canonicalDomainCodes(csvToList(metricForm.domains)),
       profiles: csvToList(metricForm.profiles),
       tags: csvToList(metricForm.tags || metricForm.code),
       active: metricForm.status !== 'archived',
@@ -310,7 +667,7 @@ export const MetricCatalogPage: React.FC = () => {
       const metric = metricModalMode === 'edit' && selectedMetric
         ? (await agentOpsGovernanceApi.updateMetricDetail(selectedMetric.id, withChangedBy({
           metric: payload,
-          domains: csvToList(metricForm.domains).map((code) => ({ code, name: displayCatalogTag(code, DOMAIN_LABELS) })),
+          domains: canonicalDomainCodes(csvToList(metricForm.domains)).map((code) => ({ code, name: domainLabel(code) })),
           profiles: csvToList(metricForm.profiles).map((code) => ({ code, name: displayCatalogTag(code, PROFILE_LABELS) })),
         }))).metric
         : await agentOpsGovernanceApi.createMetricDefinition(payload);
@@ -347,6 +704,29 @@ export const MetricCatalogPage: React.FC = () => {
       return;
     }
     navigate(`/agentops/metrics/${encodeURIComponent(metricCode)}/risk-dashboard`);
+  };
+
+  const openMetricDomain = (domainCode?: string | null) => {
+    const code = canonicalDomainCode(domainCode);
+    if (!code) {
+      return;
+    }
+    setSelectedDomainCode(code);
+  };
+
+  const openMetricDomainWorkspace = (domainCode?: string | null) => {
+    const code = canonicalDomainCode(domainCode);
+    if (!code) {
+      return;
+    }
+    navigate(`/agentops/metric-domains?domainCode=${encodeURIComponent(code)}`);
+  };
+
+  const toggleMetricFormDomain = (domainCode: string) => {
+    const next = metricFormDomainCodes.includes(domainCode)
+      ? metricFormDomainCodes.filter((item) => item !== domainCode)
+      : [...metricFormDomainCodes, domainCode];
+    setMetricForm({ ...metricForm, domains: next.join(', ') });
   };
 
   return (
@@ -427,6 +807,17 @@ export const MetricCatalogPage: React.FC = () => {
                 ))}
               </select>
             </label>
+            <label className={styles.compactSelect}>
+              Домен
+              <select value={domain} onChange={(event) => setDomain(event.target.value)}>
+                <option value="all">Все</option>
+                {domainOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}{option.count === undefined ? '' : ` (${option.count})`}
+                  </option>
+                ))}
+              </select>
+            </label>
             <span className={styles.catalogCount}>
               <Filter size={14} />
               {catalog?.pageMeta.total ?? 0} метрик
@@ -446,6 +837,7 @@ export const MetricCatalogPage: React.FC = () => {
                   <tr>
                     <th>Метрика</th>
                     <th>Группа</th>
+                    <th>Домены</th>
                     <th>Описание</th>
                     <th>Что измеряет</th>
                     <th>Источник</th>
@@ -465,7 +857,10 @@ export const MetricCatalogPage: React.FC = () => {
                     <tr
                       key={metric.id}
                       className={selectedMetric?.id === metric.id ? styles.selectedTableRow : undefined}
-                      onClick={() => setSelectedMetricId(metric.id)}
+                      onClick={() => {
+                        setSelectedMetricId(metric.id);
+                        setSelectedDomainCode('');
+                      }}
                     >
                       <td>
                         <div className={styles.metricNameCell}>
@@ -475,6 +870,28 @@ export const MetricCatalogPage: React.FC = () => {
                       </td>
                       <td>
                         <span className={styles.groupPill}>{displayGroup(metric.groupName)}</span>
+                      </td>
+                      <td className={styles.catalogDomainCell}>
+                        {canonicalDomainCodes(metric.domains).length ? (
+                          <div className={styles.domainPillList}>
+                            {canonicalDomainCodes(metric.domains).map((domainCode) => (
+                              <button
+                                type="button"
+                                key={domainCode}
+                                className={styles.domainLinkPill}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  openMetricDomain(domainCode);
+                                }}
+                                title={`Показать информацию о домене ${domainLabel(domainCode)}`}
+                              >
+                                <span>{domainLabel(domainCode)}</span>
+                              </button>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className={styles.emptyInline}>-</span>
+                        )}
                       </td>
                       <td className={styles.catalogTextCell}>{metric.description}</td>
                       <td className={styles.catalogTextCell}>{metric.whatMeasures}</td>
@@ -507,7 +924,7 @@ export const MetricCatalogPage: React.FC = () => {
                   ))}
                   {!metrics.length ? (
                     <tr>
-                      <td colSpan={14}>
+                      <td colSpan={15}>
                         <div className={styles.emptyState}>Метрики не найдены.</div>
                       </td>
                     </tr>
@@ -519,7 +936,16 @@ export const MetricCatalogPage: React.FC = () => {
         </main>
 
         <aside className={styles.metricDetailDrawer}>
-          {selectedMetric ? (
+          {selectedDomainCode ? (
+            <CatalogDomainInspector
+              domainCode={selectedDomainCode}
+              inspector={selectedDomainOverviewQuery.data?.inspector}
+              isLoading={selectedDomainOverviewQuery.isLoading || selectedDomainOverviewQuery.isFetching}
+              error={selectedDomainOverviewQuery.error instanceof Error ? selectedDomainOverviewQuery.error.message : null}
+              onClose={() => setSelectedDomainCode('')}
+              onOpenFull={() => openMetricDomainWorkspace(selectedDomainCode)}
+            />
+          ) : selectedMetric ? (
             <>
               <div className={styles.metricDrawerHeader}>
                 <div>
@@ -586,7 +1012,7 @@ export const MetricCatalogPage: React.FC = () => {
 
               <section className={styles.drawerSection}>
                 <h3>Для чего используется</h3>
-                <p>{displayMetricPurpose(selectedMetric)}</p>
+                <p>{displayMetricPurpose(selectedMetric, domainLabel)}</p>
               </section>
 
               <section className={styles.drawerSection}>
@@ -639,18 +1065,37 @@ export const MetricCatalogPage: React.FC = () => {
               <section className={styles.drawerSection}>
                 <h3>Используется в доменах</h3>
                 <div className={styles.cardMeta}>
-                  {(selectedMetric.domains ?? []).map((domain) => (
-                    <span className={styles.groupPill} key={domain}>{displayCatalogTag(domain, DOMAIN_LABELS)}</span>
-                  ))}
+                  {canonicalDomainCodes(selectedMetric.domains).length ? canonicalDomainCodes(selectedMetric.domains).map((domainCode) => (
+                    <button
+                      type="button"
+                      className={styles.domainLinkPill}
+                      key={domainCode}
+                      onClick={() => openMetricDomain(domainCode)}
+                      title={`Показать информацию о домене ${domainLabel(domainCode)}`}
+                    >
+                      <span>{domainLabel(domainCode)}</span>
+                    </button>
+                  )) : <span className={styles.emptyInline}>Домены не назначены</span>}
                 </div>
                 {(selectedDetail?.domains ?? []).length ? (
                   <div className={styles.detailList}>
-                    {selectedDetail?.domains?.map((domain) => (
-                      <div className={styles.detailRow} key={domain.code}>
-                        <span>{domain.name || domain.code}</span>
-                        <strong>{domain.code}</strong>
+                    {selectedDetail?.domains?.map((domain) => {
+                      const domainCode = canonicalDomainCode(domain.code);
+                      const domainName = domainLabel(domainCode, domain.name);
+                      return (
+                      <div className={styles.detailRow} key={domainCode}>
+                        <span>{domainName}</span>
+                        <button
+                          type="button"
+                          className={styles.domainInlineButton}
+                          onClick={() => openMetricDomain(domainCode)}
+                          title={`Показать информацию о домене ${domainName}`}
+                        >
+                          <span>{domainCode}</span>
+                        </button>
                       </div>
-                    ))}
+                    );
+                    })}
                   </div>
                 ) : null}
               </section>
@@ -933,10 +1378,35 @@ export const MetricCatalogPage: React.FC = () => {
                 Нормализация
                 <input className={styles.input} value={metricForm.normalization} onChange={(event) => setMetricForm({ ...metricForm, normalization: event.target.value })} />
               </label>
-              <label className={styles.formWide}>
-                Домены
-                <input className={styles.input} value={metricForm.domains} onChange={(event) => setMetricForm({ ...metricForm, domains: event.target.value })} />
-              </label>
+              <div className={`${styles.formWide} ${styles.metricFormField}`}>
+                <span>Домены</span>
+                {registeredDomainOptions.length ? (
+                  <div className={styles.domainPickerGrid}>
+                    {registeredDomainOptions.map((option) => {
+                      const selected = metricFormDomainCodes.includes(option.value);
+                      return (
+                        <button
+                          type="button"
+                          key={option.value}
+                          className={`${styles.domainPickerOption} ${selected ? styles.domainPickerOptionActive : ''}`}
+                          aria-pressed={selected}
+                          onClick={() => toggleMetricFormDomain(option.value)}
+                        >
+                          <span>{option.label}</span>
+                          <small>{option.value}</small>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : null}
+                <input
+                  aria-label="Коды доменов"
+                  className={styles.input}
+                  value={metricForm.domains}
+                  onChange={(event) => setMetricForm({ ...metricForm, domains: event.target.value })}
+                  placeholder="customer-support, security"
+                />
+              </div>
               <label className={styles.formWide}>
                 Профили
                 <input className={styles.input} value={metricForm.profiles} onChange={(event) => setMetricForm({ ...metricForm, profiles: event.target.value })} />

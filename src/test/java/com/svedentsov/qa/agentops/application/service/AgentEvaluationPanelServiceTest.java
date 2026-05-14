@@ -410,6 +410,131 @@ class AgentEvaluationPanelServiceTest {
                 .verifyComplete();
     }
 
+    @Test
+    void shouldRecoverHeaderContextAndNormalizeDashboardOnlyKpiStates() {
+        UUID runId = UUID.randomUUID();
+        UUID projectId = UUID.randomUUID();
+        UUID scorecardId = UUID.randomUUID();
+
+        AgentRunReadModel run = AgentRunReadModel.builder()
+                .id(runId)
+                .agentName("test-detail")
+                .status("SUCCESS")
+                .verdict("pass")
+                .startedAt(CURRENT_START.plusHours(12))
+                .durationMs(24_199L)
+                .inputPayload(json(Map.of("projectId", projectId.toString())))
+                .outputResult(json(Map.of()))
+                .build();
+        RunInspectorResponse inspector = inspector(runId, scorecardId, null, projectId, false);
+        AgentMetricsDashboardResponse dashboard = dashboardWithKpis(projectId, null, List.of(
+                AgentMetricsDashboardResponse.KpiDto.builder()
+                        .key("hard_gate_violations")
+                        .title("Нарушения жестких ограничений")
+                        .value(BigDecimal.ZERO)
+                        .formattedValue("0")
+                        .severity("critical")
+                        .sourceMetricCode("hard_gate_violations")
+                        .build(),
+                AgentMetricsDashboardResponse.KpiDto.builder()
+                        .key("drift_risk")
+                        .title("Риск дрифта")
+                        .value(null)
+                        .formattedValue(null)
+                        .severity("good")
+                        .sourceMetricCode("drift_score")
+                        .build()
+        ));
+
+        when(runReadModelRepository.findRunById(runId, null)).thenReturn(Mono.just(run));
+        when(scorecardRepository.findLatestByRunId(runId)).thenReturn(Mono.empty());
+        when(runInspectorService.getRunInspector(eq(runId), eq(null), eq(projectId), eq(null), eq(null), eq(false)))
+                .thenReturn(Mono.just(inspector));
+        when(runLineageService.getRunLineage(eq(runId), eq(null), eq(projectId), eq(null), eq(null)))
+                .thenReturn(Mono.just(emptyLineage(runId, scorecardId, null, projectId)));
+        when(metricsDashboardService.getDashboard(
+                eq(projectId),
+                eq(null),
+                any(),
+                any(),
+                any(),
+                any(),
+                eq("L2"),
+                eq(null),
+                eq("test-detail"),
+                eq("lastRunAt"),
+                eq("desc"),
+                eq(0),
+                eq(50)
+        )).thenReturn(Mono.just(dashboard));
+        when(metricsDashboardService.getDashboard(
+                eq(null),
+                eq(null),
+                any(),
+                any(),
+                any(),
+                any(),
+                eq(null),
+                eq(null),
+                eq(null),
+                eq("lastRunAt"),
+                eq("desc"),
+                eq(0),
+                eq(500)
+        )).thenReturn(Mono.just(dashboardWithKpis(projectId, null, List.of())));
+        when(runReadModelRepository.findRuns(any(Instant.class), any(Instant.class), eq(projectId), eq(200)))
+                .thenReturn(Flux.just(run));
+        when(scorecardRepository.findForTrend(eq(projectId), eq(null), any(), any(), eq(500)))
+                .thenReturn(Flux.empty());
+        when(scenarioRepository.findByRunId(runId)).thenReturn(Flux.empty());
+        when(recommendationService.getRecommendations(projectId, "test-detail", null, 10))
+                .thenReturn(Flux.empty());
+        when(agentRegistryService.getAllAgents()).thenReturn(List.of(new AgentDefinition(
+                "test-detail",
+                "Test detail",
+                "com.svedentsov.qa.agent.TestDetailAgent",
+                AgentLevel.L2,
+                AgentCategory.TESTING,
+                List.of("agentops"),
+                "test-detail",
+                null,
+                null,
+                null
+        )));
+
+        StepVerifier.create(service.getPanel(
+                        runId,
+                        null,
+                        null,
+                        CURRENT_START.toInstant(),
+                        CURRENT_END.toInstant(),
+                        BASELINE_START.toInstant(),
+                        BASELINE_END.toInstant(),
+                        null,
+                        null,
+                        false
+                ))
+                .assertNext(panel -> {
+                    assertThat(panel.header().projectId()).isEqualTo(projectId);
+                    assertThat(panel.header().agentLevel()).isEqualTo("L2");
+                    assertThat(panel.kpis())
+                            .filteredOn(kpi -> "hard_gate_violations".equals(kpi.key()))
+                            .singleElement()
+                            .satisfies(kpi -> {
+                                assertThat(kpi.severity()).isEqualTo("pass");
+                                assertThat(kpi.statusLabel()).isEqualTo("Хорошо");
+                            });
+                    assertThat(panel.kpis())
+                            .filteredOn(kpi -> "drift_risk".equals(kpi.key()))
+                            .singleElement()
+                            .satisfies(kpi -> {
+                                assertThat(kpi.severity()).isEqualTo("no_data");
+                                assertThat(kpi.statusLabel()).isEqualTo("Нет данных");
+                            });
+                })
+                .verifyComplete();
+    }
+
     private AgentOpsScorecard scorecard(
             UUID scorecardId,
             UUID runId,
@@ -573,6 +698,14 @@ class AgentEvaluationPanelServiceTest {
     }
 
     private AgentMetricsDashboardResponse emptyDashboard(UUID projectId, UUID modelVersionId) {
+        return dashboardWithKpis(projectId, modelVersionId, List.of());
+    }
+
+    private AgentMetricsDashboardResponse dashboardWithKpis(
+            UUID projectId,
+            UUID modelVersionId,
+            List<AgentMetricsDashboardResponse.KpiDto> kpis
+    ) {
         return AgentMetricsDashboardResponse.builder()
                 .headerMeta(AgentMetricsDashboardResponse.HeaderMetaDto.builder()
                         .projectId(projectId)
@@ -585,7 +718,7 @@ class AgentEvaluationPanelServiceTest {
                         .dataQualityStatus("complete")
                         .dataQualityWarnings(List.of())
                         .build())
-                .kpis(List.of())
+                .kpis(kpis)
                 .levelSummaries(List.of())
                 .agents(List.of())
                 .topRisks(List.of())

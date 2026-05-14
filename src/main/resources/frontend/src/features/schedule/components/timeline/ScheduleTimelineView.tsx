@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import toast from 'react-hot-toast';
 import {
     AlertTriangle,
     Ban,
@@ -22,6 +23,7 @@ import {
     ScheduleTimelineConflict,
     ScheduleTimelineInterval,
     ScheduleTimelineItem,
+    ScheduleTimelineResponse,
     ScheduleTimelineResourceUtilization,
 } from '../../types/schedule.types';
 import styles from './ScheduleTimelineView.module.css';
@@ -50,6 +52,24 @@ interface ScheduleTimelineViewProps {
 }
 
 const STORAGE_KEY = 'schedule.timeline.view.v1';
+const TIMELINE_LANE_HEIGHT = 96;
+const TIMELINE_ROW_VERTICAL_PADDING = 48;
+const DAY_BUCKET_MINUTES = 1_440;
+const WEEKDAY_LABELS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+const MONTH_NAMES = [
+    'Январь',
+    'Февраль',
+    'Март',
+    'Апрель',
+    'Май',
+    'Июнь',
+    'Июль',
+    'Август',
+    'Сентябрь',
+    'Октябрь',
+    'Ноябрь',
+    'Декабрь',
+];
 
 const defaultState = (): TimelineViewState => ({
     mode: 'day',
@@ -75,18 +95,19 @@ export const ScheduleTimelineView: React.FC<ScheduleTimelineViewProps> = ({
     const [selectedIntervalStart, setSelectedIntervalStart] = useState<string | null>(null);
     const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
     const range = useMemo(() => dateRange(view.date, view.mode), [view.date, view.mode]);
+    const effectiveBucketMinutes = timelineBucketMinutes(view.mode, view.bucketMinutes);
     const params = useMemo(() => ({
         from: range.from,
         to: range.to,
         timeZone: view.timeZone,
-        bucketMinutes: view.bucketMinutes,
+        bucketMinutes: effectiveBucketMinutes,
         status: view.status ? [view.status] : undefined,
         handler: view.handler || undefined,
         triggerType: view.triggerType ? [view.triggerType] : undefined,
         enabled: view.enabled === 'all' ? undefined : view.enabled === 'true',
         targetType: view.targetType ? [view.targetType] : undefined,
         query: view.query || undefined,
-    }), [range.from, range.to, view]);
+    }), [effectiveBucketMinutes, range.from, range.to, view]);
     const { data, isLoading, isError, refetch } = useScheduleTimeline(params);
     const intervals = data?.intervals ?? [];
     const allItems = useMemo(() => data?.groups.flatMap(group => group.items) ?? [], [data]);
@@ -129,6 +150,7 @@ export const ScheduleTimelineView: React.FC<ScheduleTimelineViewProps> = ({
 
     const saveView = () => {
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify(view));
+        toast.success('Вид расписания сохранен');
     };
 
     const runAction = (item: ScheduleTimelineItem, actionId: string) => {
@@ -147,6 +169,12 @@ export const ScheduleTimelineView: React.FC<ScheduleTimelineViewProps> = ({
         if (actionId === 'details') {
             onOpenDetails(item.scheduledJobId);
         }
+    };
+
+    const selectItem = (item: ScheduleTimelineItem) => {
+        setSelectedItemId(item.itemId);
+        const interval = intervalForItem(item, intervals);
+        setSelectedIntervalStart(interval?.intervalStart ?? selectedIntervalStart);
     };
 
     return (
@@ -175,13 +203,38 @@ export const ScheduleTimelineView: React.FC<ScheduleTimelineViewProps> = ({
                         Повторить
                     </button>
                 </div>
-            ) : data.summary.totalItems === 0 ? (
+            ) : view.mode === 'day' && data.summary.totalItems === 0 ? (
                 <div className={styles.state}>
                     <CalendarDays size={34} />
                     <span>В выбранном окне нет запланированных запусков</span>
                 </div>
+            ) : view.mode === 'month' ? (
+                <div className={`${styles.timelineLayout} ${styles.calendarTimelineLayout}`}>
+                    <MonthCalendarView
+                        data={data}
+                        view={view}
+                        intervals={intervals}
+                        items={allItems}
+                        selectedInterval={selectedInterval}
+                        selectedItemId={selectedItemId}
+                        onSelectInterval={setSelectedIntervalStart}
+                        onSelectItem={selectItem}
+                    />
+
+                    <TimelineInspector
+                        mode={view.mode}
+                        interval={selectedInterval}
+                        items={selectedItems}
+                        selectedItem={selectedItem}
+                        conflicts={selectedConflicts}
+                        resources={selectedResources}
+                        actionPending={actionPending}
+                        onSelectItem={setSelectedItemId}
+                        onAction={runAction}
+                    />
+                </div>
             ) : (
-                <div className={styles.timelineLayout}>
+                <div className={`${styles.timelineLayout} ${view.mode === 'week' ? styles.calendarTimelineLayout : ''}`}>
                     <div className={styles.timelineBoard}>
                         <div className={styles.axis}>
                             <div className={styles.axisCorner}>
@@ -199,7 +252,7 @@ export const ScheduleTimelineView: React.FC<ScheduleTimelineViewProps> = ({
                                         className={`${styles.axisTick} ${selectedInterval?.intervalStart === interval.intervalStart ? styles.selectedTick : ''}`}
                                         onClick={() => setSelectedIntervalStart(interval.intervalStart)}
                                     >
-                                        <span>{timeLabel(interval.localStart)}</span>
+                                        <span>{intervalLabel(interval.localStart, view.mode)}</span>
                                         {interval.conflictCount > 0 && <b>{interval.conflictCount}</b>}
                                     </button>
                                 ))}
@@ -207,14 +260,18 @@ export const ScheduleTimelineView: React.FC<ScheduleTimelineViewProps> = ({
                         </div>
                         <div className={styles.rows}>
                             {data.groups.map(group => (
-                                <div key={group.id} className={styles.groupRow}>
+                                <div
+                                    key={group.id}
+                                    className={styles.groupRow}
+                                    style={{ minHeight: `${TIMELINE_ROW_VERTICAL_PADDING + groupLaneCount(group.items) * TIMELINE_LANE_HEIGHT}px` }}
+                                >
                                     <div className={styles.groupLabel}>
                                         <strong>{group.label}</strong>
                                         <span>{group.totalItems} заданий</span>
                                     </div>
                                     <div
                                         className={styles.groupGrid}
-                                        style={gridStyle(intervals.length)}
+                                        style={groupGridStyle(intervals.length, group.items)}
                                     >
                                         {intervals.map(interval => (
                                             <button
@@ -231,11 +288,7 @@ export const ScheduleTimelineView: React.FC<ScheduleTimelineViewProps> = ({
                                                 item={item}
                                                 intervals={intervals}
                                                 selected={selectedItemId === item.itemId}
-                                                onSelect={() => {
-                                                    setSelectedItemId(item.itemId);
-                                                    const interval = intervalForItem(item, intervals);
-                                                    setSelectedIntervalStart(interval?.intervalStart ?? selectedIntervalStart);
-                                                }}
+                                                onSelect={() => selectItem(item)}
                                             />
                                         ))}
                                     </div>
@@ -253,6 +306,7 @@ export const ScheduleTimelineView: React.FC<ScheduleTimelineViewProps> = ({
                     </div>
 
                     <TimelineInspector
+                        mode={view.mode}
                         interval={selectedInterval}
                         items={selectedItems}
                         selectedItem={selectedItem}
@@ -320,13 +374,15 @@ const TimelineToolbar: React.FC<TimelineToolbarProps> = ({
             <option value="UTC">UTC</option>
             <option value="Europe/Berlin">Europe/Berlin</option>
         </select>
-        <select className={styles.select} value={view.bucketMinutes} onChange={(event) => onChange({ bucketMinutes: Number(event.target.value) })}>
-            <option value={15}>15 мин</option>
-            <option value={30}>30 мин</option>
-            <option value={60}>1 час</option>
-            <option value={120}>2 часа</option>
-            <option value={360}>6 часов</option>
-        </select>
+        {view.mode === 'day' && (
+            <select className={styles.select} value={view.bucketMinutes} onChange={(event) => onChange({ bucketMinutes: Number(event.target.value) })}>
+                <option value={15}>15 мин</option>
+                <option value={30}>30 мин</option>
+                <option value={60}>1 час</option>
+                <option value={120}>2 часа</option>
+                <option value={360}>6 часов</option>
+            </select>
+        )}
         <div className={styles.filterStrip}>
             <Filter size={15} />
             <select className={styles.select} value={view.status} onChange={(event) => onChange({ status: event.target.value as JobStatus | '' })}>
@@ -340,9 +396,10 @@ const TimelineToolbar: React.FC<TimelineToolbarProps> = ({
             </select>
             <select className={styles.select} value={view.triggerType} onChange={(event) => onChange({ triggerType: event.target.value as JobTriggerType | '' })}>
                 <option value="">Все триггеры</option>
-                <option value="CRON">CRON</option>
+                <option value="CRON">Расписание</option>
                 <option value="INTERVAL">Интервал</option>
                 <option value="ONE_TIME">Однократно</option>
+                <option value="EVENT">Событие</option>
             </select>
             <select className={styles.select} value={view.enabled} onChange={(event) => onChange({ enabled: event.target.value as TimelineViewState['enabled'] })}>
                 <option value="all">Включено: все</option>
@@ -353,6 +410,10 @@ const TimelineToolbar: React.FC<TimelineToolbarProps> = ({
                 <option value="">Все цели</option>
                 <option value="AGENT">Агенты</option>
                 <option value="PIPELINE">Пайплайны</option>
+                <option value="TMS">TMS</option>
+                <option value="KNOWLEDGE">Знания</option>
+                <option value="MAINTENANCE">Обслуживание</option>
+                <option value="INTEGRATION">Интеграции</option>
             </select>
             <select className={styles.select} value={view.handler} onChange={(event) => onChange({ handler: event.target.value })}>
                 <option value="">Все обработчики</option>
@@ -391,13 +452,18 @@ const TimelineCard: React.FC<{
         <button
             type="button"
             className={`${styles.card} ${styles[`card_${item.severity}`] ?? ''} ${selected ? styles.selectedCard : ''}`}
-            style={{ gridColumn: `${placement.start} / span ${placement.span}` }}
+            style={{ gridColumn: `${placement.start} / span ${placement.span}`, gridRow: `${2 + (item.laneIndex ?? 0)}` }}
             onClick={onSelect}
             title={`${item.name} ${item.localStart} - ${item.localEnd}`}
         >
             <span className={styles.cardTime}>{timeLabel(item.localStart)}</span>
             <strong>{item.name}</strong>
             <span>{item.triggerLabel}</span>
+            {(item.resourceRequirements?.length ?? 0) > 0 && (
+                <span className={styles.cardResources}>
+                    {item.resourceRequirements?.map(resource => resource.resourceCode).join(', ')}
+                </span>
+            )}
             <small>
                 <Clock size={12} />
                 {formatDuration(item.estimatedDurationMs)}
@@ -408,7 +474,90 @@ const TimelineCard: React.FC<{
     );
 };
 
+const MonthCalendarView: React.FC<{
+    data: ScheduleTimelineResponse;
+    view: TimelineViewState;
+    intervals: ScheduleTimelineInterval[];
+    items: ScheduleTimelineItem[];
+    selectedInterval: ScheduleTimelineInterval | null;
+    selectedItemId: string | null;
+    onSelectInterval: (intervalStart: string) => void;
+    onSelectItem: (item: ScheduleTimelineItem) => void;
+}> = ({ data, view, intervals, items, selectedInterval, selectedItemId, onSelectInterval, onSelectItem }) => {
+    const days = calendarMonthDays(view.date);
+    const intervalByDate = new Map(intervals.map(interval => [dateKeyFromLocalStart(interval.localStart), interval]));
+    const itemsById = new Map(items.map(item => [item.itemId, item]));
+    const selectedDate = selectedInterval ? dateKeyFromLocalStart(selectedInterval.localStart) : null;
+
+    return (
+        <div className={styles.monthCalendar}>
+            <div className={styles.monthHeader}>
+                <div>
+                    <span>Календарь</span>
+                    <strong>{monthTitle(view.date)}</strong>
+                </div>
+                <small>{data.summary.totalItems} запусков · {data.summary.conflictCount} конфликтов</small>
+            </div>
+            <div className={styles.weekdayHeader}>
+                {WEEKDAY_LABELS.map(day => (
+                    <span key={day}>{day}</span>
+                ))}
+            </div>
+            <div className={styles.monthGrid}>
+                {days.map(day => {
+                    const dateKey = toDateInputValue(day);
+                    const interval = intervalByDate.get(dateKey) ?? null;
+                    const dayItems = interval
+                        ? interval.itemIds
+                            .map(itemId => itemsById.get(itemId))
+                            .filter((item): item is ScheduleTimelineItem => Boolean(item))
+                        : [];
+                    const selected = selectedDate === dateKey;
+                    const outside = !sameMonthDate(day, view.date);
+                    const today = dateKey === toDateInputValue(new Date());
+
+                    return (
+                        <div
+                            key={dateKey}
+                            className={`${styles.monthDay} ${outside ? styles.monthDayOutside : ''} ${selected ? styles.selectedMonthDay : ''} ${interval ? styles[`cell_${interval.severity}`] ?? '' : ''}`}
+                        >
+                            <button
+                                type="button"
+                                className={styles.monthDayHeader}
+                                disabled={!interval}
+                                onClick={() => interval && onSelectInterval(interval.intervalStart)}
+                            >
+                                <span className={today ? styles.todayMarker : ''}>{day.getDate()}</span>
+                                {interval && interval.totalItems > 0 && <em>{interval.totalItems}</em>}
+                                {interval && interval.conflictCount > 0 && <b>{interval.conflictCount}</b>}
+                            </button>
+                            <div className={styles.monthItemList}>
+                                {dayItems.slice(0, 3).map(item => (
+                                    <button
+                                        key={item.itemId}
+                                        type="button"
+                                        className={`${styles.monthItem} ${styles[`card_${item.severity}`] ?? ''} ${selectedItemId === item.itemId ? styles.selectedMonthItem : ''}`}
+                                        onClick={() => onSelectItem(item)}
+                                        title={`${item.name} ${item.localStart}`}
+                                    >
+                                        <span>{timeLabel(item.localStart)}</span>
+                                        <strong>{item.name}</strong>
+                                    </button>
+                                ))}
+                                {dayItems.length > 3 && (
+                                    <span className={styles.monthMore}>+{dayItems.length - 3}</span>
+                                )}
+                            </div>
+                        </div>
+                    );
+                })}
+            </div>
+        </div>
+    );
+};
+
 const TimelineInspector: React.FC<{
+    mode: TimelineMode;
     interval: ScheduleTimelineInterval | null;
     items: ScheduleTimelineItem[];
     selectedItem: ScheduleTimelineItem | null;
@@ -417,11 +566,11 @@ const TimelineInspector: React.FC<{
     actionPending: boolean;
     onSelectItem: (itemId: string) => void;
     onAction: (item: ScheduleTimelineItem, actionId: string) => void;
-}> = ({ interval, items, selectedItem, conflicts, resources, actionPending, onSelectItem, onAction }) => (
+}> = ({ mode, interval, items, selectedItem, conflicts, resources, actionPending, onSelectItem, onAction }) => (
     <aside className={styles.inspector}>
         <div className={styles.inspectorHeader}>
-            <span>Интервал</span>
-            <strong>{interval ? `${timeLabel(interval.localStart)} - ${timeLabel(interval.localEnd)}` : 'не выбран'}</strong>
+            <span>{mode === 'day' ? 'Интервал' : 'День'}</span>
+            <strong>{interval ? intervalRangeLabel(interval, mode) : 'не выбран'}</strong>
         </div>
         <section className={styles.panelSection}>
             <h3>Запланированные задания ({items.length})</h3>
@@ -455,8 +604,11 @@ const TimelineInspector: React.FC<{
                         <div key={conflict.id} className={styles.conflictItem}>
                             <AlertTriangle size={15} />
                             <span>
-                                <strong>{conflictReasonLabel(conflict.reason)}</strong>
+                                <strong>{conflictReasonLabel(conflict.conflictType ?? conflict.reason)}</strong>
                                 <small>{conflict.scheduleNames.join(' / ')}</small>
+                                {conflict.humanRecommendation && (
+                                    <small>{conflict.humanRecommendation}</small>
+                                )}
                             </span>
                         </div>
                     ))}
@@ -471,7 +623,9 @@ const TimelineInspector: React.FC<{
                 <div key={resource.id} className={styles.resourceRow}>
                     <div>
                         <strong>{resource.name}</strong>
-                        <small>{resource.activeItems}/{resource.capacity} · {resource.estimated ? 'оценка' : 'факт'}</small>
+                        <small>
+                            {resource.usedUnits ?? resource.activeItems}/{resource.capacity} · {resource.utilizationPercent ?? 0}% · {resource.estimated ? 'оценка' : 'факт'}
+                        </small>
                     </div>
                     <div className={styles.resourceBar}>
                         <span
@@ -520,16 +674,41 @@ const loadView = (): TimelineViewState => {
     }
 };
 
+const timelineBucketMinutes = (mode: TimelineMode, bucketMinutes: number) =>
+    mode === 'day' ? bucketMinutes : DAY_BUCKET_MINUTES;
+
 const dateRange = (date: string, mode: TimelineMode) => {
-    const start = new Date(`${date}T00:00:00`);
+    const selected = new Date(`${date}T00:00:00`);
+    const start = new Date(selected);
+
+    if (mode === 'week') {
+        start.setDate(selected.getDate() - mondayOffset(selected));
+    }
+
+    if (mode === 'month') {
+        start.setDate(1);
+    }
+
+    start.setHours(0, 0, 0, 0);
     const end = new Date(start);
-    end.setDate(start.getDate() + (mode === 'month' ? 30 : mode === 'week' ? 7 : 1));
+
+    if (mode === 'month') {
+        end.setMonth(start.getMonth() + 1, 1);
+    } else {
+        end.setDate(start.getDate() + (mode === 'week' ? 7 : 1));
+    }
+
     return { from: start.toISOString(), to: end.toISOString() };
 };
 
 const shiftDate = (date: string, mode: TimelineMode, delta: number) => {
     const current = new Date(`${date}T00:00:00`);
-    current.setDate(current.getDate() + delta * (mode === 'month' ? 30 : mode === 'week' ? 7 : 1));
+    if (mode === 'month') {
+        current.setDate(1);
+        current.setMonth(current.getMonth() + delta);
+    } else {
+        current.setDate(current.getDate() + delta * (mode === 'week' ? 7 : 1));
+    }
     return toDateInputValue(current);
 };
 
@@ -545,6 +724,55 @@ const modeLabel = (mode: TimelineMode) => {
     if (mode === 'month') return 'Месяц';
     return 'День';
 };
+
+const mondayOffset = (date: Date) => (date.getDay() + 6) % 7;
+
+const dateKeyFromLocalStart = (value: string) => value.slice(0, 10);
+
+const dateFromInput = (value: string) => new Date(`${value}T00:00:00`);
+
+const sameMonthDate = (date: Date, selectedDate: string) => {
+    const selected = dateFromInput(selectedDate);
+    return date.getFullYear() === selected.getFullYear() && date.getMonth() === selected.getMonth();
+};
+
+const calendarMonthDays = (selectedDate: string) => {
+    const selected = dateFromInput(selectedDate);
+    const first = new Date(selected.getFullYear(), selected.getMonth(), 1);
+    const gridStart = new Date(first);
+    gridStart.setDate(first.getDate() - mondayOffset(first));
+    const last = new Date(selected.getFullYear(), selected.getMonth() + 1, 0);
+    const gridEnd = new Date(last);
+    gridEnd.setDate(last.getDate() + (6 - mondayOffset(last)));
+
+    const days: Date[] = [];
+    const cursor = new Date(gridStart);
+    while (cursor <= gridEnd) {
+        days.push(new Date(cursor));
+        cursor.setDate(cursor.getDate() + 1);
+    }
+    return days;
+};
+
+const monthTitle = (selectedDate: string) => {
+    const date = dateFromInput(selectedDate);
+    return `${MONTH_NAMES[date.getMonth()]} ${date.getFullYear()}`;
+};
+
+const shortDateLabel = (value: string) => {
+    const dateKey = dateKeyFromLocalStart(value);
+    const date = dateFromInput(dateKey);
+    const weekday = WEEKDAY_LABELS[mondayOffset(date)];
+    return `${weekday}, ${dateKey.slice(8, 10)}.${dateKey.slice(5, 7)}`;
+};
+
+const intervalLabel = (value: string, mode: TimelineMode) =>
+    mode === 'day' ? timeLabel(value) : shortDateLabel(value);
+
+const intervalRangeLabel = (interval: ScheduleTimelineInterval, mode: TimelineMode) =>
+    mode === 'day'
+        ? `${timeLabel(interval.localStart)} - ${timeLabel(interval.localEnd)}`
+        : shortDateLabel(interval.localStart);
 
 const within = (value: string, start: string, end: string) => {
     const time = new Date(value).getTime();
@@ -579,6 +807,15 @@ const gridStyle = (columns: number) => ({
     gridTemplateColumns: `repeat(${Math.max(1, columns)}, minmax(88px, 1fr))`,
 }) as React.CSSProperties;
 
+const groupLaneCount = (items: ScheduleTimelineItem[]) =>
+    Math.max(1, ...items.map(item => item.laneCount ?? 1));
+
+const groupGridStyle = (columns: number, items: ScheduleTimelineItem[]) => ({
+    ...gridStyle(columns),
+    gridTemplateRows: `24px repeat(${groupLaneCount(items)}, ${TIMELINE_LANE_HEIGHT}px) 24px`,
+    minHeight: `${TIMELINE_ROW_VERTICAL_PADDING + groupLaneCount(items) * TIMELINE_LANE_HEIGHT}px`,
+}) as React.CSSProperties;
+
 const timeLabel = (value: string) => value.slice(11, 16);
 
 const formatDuration = (valueMs: number) => {
@@ -594,6 +831,10 @@ const conflictReasonLabel = (reason: string) => {
     if (reason === 'TARGET_OVERLAP') return 'Пересечение по целевому объекту';
     if (reason === 'RUNNING_OVERLAP') return 'Пересечение с выполняющимся запуском';
     if (reason === 'HANDLER_LOAD') return 'Превышена загрузка обработчика';
+    if (reason === 'RESOURCE_OVERLOAD') return 'Конфликт ресурсов';
+    if (reason === 'RESOURCE_CAPACITY') return 'Превышена емкость ресурса';
+    if (reason === 'RESOURCE_EXCLUSIVE') return 'Эксклюзивный ресурс занят';
+    if (reason === 'RESOURCE_SATURATION') return 'Ресурс близок к насыщению';
     return reason;
 };
 

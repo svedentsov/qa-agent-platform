@@ -18,5 +18,12 @@ public interface AgentOpsEvaluationDomainRepository extends ReactiveCrudReposito
             """)
     Flux<AgentOpsEvaluationDomain> findActive();
 
+    @Query("""
+            SELECT *
+            FROM agentops_evaluation_domains
+            ORDER BY sort_order ASC, name ASC
+            """)
+    Flux<AgentOpsEvaluationDomain> findAllOrdered();
+
     Mono<AgentOpsEvaluationDomain> findByCode(String code);
 }

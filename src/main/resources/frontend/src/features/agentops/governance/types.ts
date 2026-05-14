@@ -1090,12 +1090,210 @@ export interface DomainManagementSummaryDto {
   domainsWithoutProfileCount: number;
 }
 
+export interface MetricDomainOverviewQuery {
+  projectId?: string;
+  domainCode?: string;
+  query?: string;
+  status?: string;
+  type?: 'business' | 'technical' | 'internal' | string;
+  profileKind?: string;
+  environment?: string;
+  offset?: number;
+  limit?: number;
+}
+
+export interface MetricDomainOverviewResponse {
+  domains: MetricDomainRowDto[];
+  selectedDomainCode?: string | null;
+  inspector?: MetricDomainInspectorDto | null;
+  summary: MetricDomainSummaryDto;
+  filters: MetricDomainFiltersDto;
+}
+
+export interface MetricDomainRowDto {
+  domainId: string;
+  domainCode: string;
+  domainName: string;
+  description?: string | null;
+  domainType: 'business' | 'technical' | 'internal' | string;
+  domainTypeLabel?: string | null;
+  parentDomainCode?: string | null;
+  parentDomainName?: string | null;
+  activeMetricCount: number;
+  scoringModelLabel?: string | null;
+  selectedProfileId?: string | null;
+  selectedVersionId?: string | null;
+  thresholds?: MetricDomainThresholdBadgeSetDto | null;
+  verdictPolicyLabel?: string | null;
+  inheritance?: MetricDomainInheritanceSummaryDto | null;
+  overrideCount: number;
+  conflictCount: number;
+  lastChangedAt?: string | null;
+  status: string;
+}
+
+export interface MetricDomainInspectorDto {
+  domain: MetricDomainRowDto;
+  relatedProfiles: MetricDomainRelatedProfileDto[];
+  supportedAgentTypes: DomainProfileSupportedAgentTypeDto[];
+  metricGroups: MetricDomainGroupAssignmentDto[];
+  scoringModel?: MetricDomainScoringModelDto | null;
+  hardGates: MetricDomainHardGateDto[];
+  conflicts: DomainProfileConflictDto[];
+  environmentOverrides: DomainProfileEnvironmentOverrideDto[];
+  history: MetricDomainHistoryEventDto[];
+  editable: boolean;
+}
+
+export interface MetricDomainRelatedProfileDto {
+  id: string;
+  projectId?: string | null;
+  name: string;
+  profileCode?: string | null;
+  profileKind?: string | null;
+  status: string;
+  baseProfile: boolean;
+  starred: boolean;
+  overrideCount: number;
+  conflictCount: number;
+  draftVersionId?: string | null;
+  publishedVersionId?: string | null;
+  selectedVersionId?: string | null;
+  selectedVersionStatus?: string | null;
+  supportedAgentTypes: string[];
+  updatedAt?: string | null;
+}
+
+export interface MetricDomainGroupAssignmentDto {
+  groupId?: string | null;
+  groupCode?: string | null;
+  groupName?: string | null;
+  groupColor?: string | null;
+  groupIcon?: string | null;
+  weightPercent?: number | null;
+  metricCount: number;
+  metrics: MetricDomainMetricDto[];
+}
+
+export interface MetricDomainMetricDto {
+  metricId?: string | null;
+  metricCode?: string | null;
+  metricName?: string | null;
+  weightPercent?: number | null;
+  targetValue?: number | null;
+  warnThreshold?: number | null;
+  failThreshold?: number | null;
+  hardGate: boolean;
+  hardGateAction?: string | null;
+  severity?: string | null;
+  included: boolean;
+}
+
+export interface MetricDomainScoringModelDto {
+  modelId?: string | null;
+  modelVersionId?: string | null;
+  version?: string | null;
+  versionStatus?: string | null;
+  formula?: string | null;
+  totalWeightPercent?: number | null;
+  scoreScale?: string | null;
+  verdictRanges: MetricDomainVerdictRangeDto[];
+  scoringSettings?: EvaluationModelScoringSettings | null;
+  latestSimulation?: MetricDomainLatestSimulationDto | null;
+  latestScorecard?: MetricDomainLatestScorecardDto | null;
+}
+
+export interface MetricDomainVerdictRangeDto {
+  verdict: string;
+  minInclusive?: number | null;
+  maxExclusive?: number | null;
+  rule?: string | null;
+}
+
+export interface MetricDomainLatestScorecardDto {
+  id: string;
+  runId?: string | null;
+  agentName?: string | null;
+  agentLevel?: string | null;
+  totalScore?: number | null;
+  verdict?: string | null;
+  calculatedAt?: string | null;
+}
+
+export interface MetricDomainLatestSimulationDto {
+  runId: string;
+  totalScorePercent?: number | null;
+  totalScoreRatio?: number | null;
+  verdict?: string | null;
+  status?: string | null;
+  createdAt?: string | null;
+}
+
+export interface MetricDomainThresholdBadgeSetDto {
+  excellent?: number | null;
+  target?: number | null;
+  pass?: number | null;
+  warn?: number | null;
+  fail?: number | null;
+}
+
+export interface MetricDomainInheritanceSummaryDto {
+  enabled: boolean;
+  parentProfileId?: string | null;
+  parentProfileName?: string | null;
+  inheritedCount: number;
+  localCount: number;
+  overriddenCount: number;
+  inheritedPercent?: number | null;
+}
+
+export interface MetricDomainHardGateDto {
+  ruleId?: string | null;
+  ruleKind: string;
+  name?: string | null;
+  action?: string | null;
+  severity?: string | null;
+  gateMode?: string | null;
+  warnThreshold?: number | null;
+  failThreshold?: number | null;
+}
+
+export interface MetricDomainHistoryEventDto {
+  id: string;
+  entityType?: string | null;
+  entityId?: string | null;
+  action?: string | null;
+  actor?: string | null;
+  details?: string | null;
+  label?: string | null;
+  createdAt?: string | null;
+}
+
+export interface MetricDomainSummaryDto {
+  totalDomains: number;
+  activeDomains: number;
+  draftDomains: number;
+  businessDomains: number;
+  technicalDomains: number;
+  internalDomains: number;
+  totalActiveMetrics: number;
+  totalConflicts: number;
+}
+
+export interface MetricDomainFiltersDto {
+  domainTypes: string[];
+  statuses: string[];
+  environments: string[];
+  profileKinds: string[];
+}
+
 export interface DomainManagementDomainRequest {
   projectId?: string | null;
   code?: string;
   name: string;
   description?: string | null;
   parentCode?: string | null;
+  domainType?: 'business' | 'technical' | 'internal' | string | null;
   sortOrder?: number | null;
   status?: string | null;
   createProfile?: boolean;
@@ -4077,6 +4275,142 @@ export interface RunInspectorResponse {
   selectedContext: RunInspectorSelectedContext;
 }
 
+export interface RunReviewDetailsQuery extends RunInspectorQuery {
+  selectedMetricCode?: string;
+  selectedSignalCode?: string;
+}
+
+export interface RunReviewDetailsResponse {
+  header: {
+    runId: string;
+    displayRunId?: string | null;
+    scorecardId?: string | null;
+    modelVersionId?: string | null;
+    projectId?: string | null;
+    agentName?: string | null;
+    agentLevel?: string | null;
+    scenario?: string | null;
+    modelName?: string | null;
+    environment?: string | null;
+    startedAt?: string | null;
+    durationMs?: number | null;
+    costUsd?: number | null;
+    inputTokens?: number | null;
+    outputTokens?: number | null;
+    totalTokens?: number | null;
+    status?: string | null;
+    operationalStatus?: string | null;
+    verdict?: string | null;
+    score?: number | null;
+    confidence?: number | null;
+  };
+  tabs: RunInspectorTabSummary[];
+  metrics: Array<{
+    metricResultId?: string | null;
+    metricCode?: string | null;
+    metricName?: string | null;
+    description?: string | null;
+    groupCode?: string | null;
+    groupName?: string | null;
+    rawValue?: number | null;
+    normalizedScore?: number | null;
+    normalizedScorePercent?: number | null;
+    weightPercent?: number | null;
+    contribution?: number | null;
+    contributionLabel?: string | null;
+    thresholdLabel?: string | null;
+    thresholdPassed?: boolean | null;
+    status?: string | null;
+    hardGate: boolean;
+    hardGatePassed?: boolean | null;
+    evidenceCount: number;
+    evidenceIds: string[];
+    traceEventIds: string[];
+    signalCodes: string[];
+    reason?: string | null;
+    provenanceSummary?: string | null;
+  }>;
+  scorePanel: {
+    score?: number | null;
+    maxScore?: number | null;
+    scorePercent?: number | null;
+    passThreshold?: number | null;
+    verdict?: string | null;
+    confidence?: number | null;
+    hardGatesPassed: number;
+    hardGatesTotal: number;
+    hardGateViolations: number;
+    hardGateViolationDetails: Array<{
+      metricCode?: string | null;
+      metricName?: string | null;
+      thresholdLabel?: string | null;
+      actualValue?: number | null;
+      status?: string | null;
+      reason?: string | null;
+    }>;
+    reviewerDecision?: string | null;
+    reviewerId?: string | null;
+    reviewedAt?: string | null;
+    reviewerComment?: string | null;
+    reviewerScore?: number | null;
+    decisionExplanation?: string | null;
+  };
+  trace: Array<RunInspectorTraceEvent & {
+    rawEventType?: string | null;
+    inputSummary?: string | null;
+    outputSummary?: string | null;
+    errorMessage?: string | null;
+    payloadPreview?: string | null;
+  }>;
+  toolCalls: Array<RunInspectorToolCall & {
+    payloadPreview?: string | null;
+  }>;
+  output: {
+    inputPreview?: string | null;
+    finalAnswer?: string | null;
+    rawInput?: Record<string, unknown> | null;
+    rawOutput?: Record<string, unknown> | null;
+    dialogMessages: Array<Record<string, unknown>>;
+    modelUsage?: Record<string, unknown> | null;
+  };
+  evidence: Array<RunInspectorEvidence & {
+    metricCodes: string[];
+    signalCodes: string[];
+    metadataPreview?: string | null;
+  }>;
+  reviewerNotes: {
+    decision?: string | null;
+    score?: number | null;
+    comment?: string | null;
+    flags: string[];
+    reviewerId?: string | null;
+    reviewedAt?: string | null;
+    qualityStatus?: string | null;
+    usedMetricCodes: string[];
+    provenance?: Record<string, unknown> | null;
+  };
+  linkedContext: {
+    runId: string;
+    scorecardId?: string | null;
+    modelVersionId?: string | null;
+    projectId?: string | null;
+    selectedMetricCode?: string | null;
+    selectedSignalCode?: string | null;
+    inspectorPath?: string | null;
+    lineagePath?: string | null;
+    evaluationPanelPath?: string | null;
+  };
+  pageMeta: {
+    generatedAt?: string | null;
+    includeTracePayload: boolean;
+    metricCount: number;
+    traceEventCount: number;
+    toolCallCount: number;
+    evidenceCount: number;
+    reviewerInputAvailable: boolean;
+  };
+}
+
 export interface AgentEvaluationPanelQuery extends RunInspectorQuery {
   start?: string;
   end?: string;
@@ -4525,4 +4859,195 @@ export interface SecurityComplianceAuditEvidence {
   status?: string | null;
   uri?: string | null;
   drillDownPath?: string | null;
+}
+
+export interface NormalizationWorkbenchQuery {
+  modelVersionId?: string;
+  projectId?: string;
+  distributionDays?: number;
+}
+
+export interface NormalizationWorkbenchResponse {
+  modelId: string;
+  modelName: string;
+  modelVersionId: string;
+  modelVersion: string;
+  versionStatus?: string | null;
+  formula?: string | null;
+  generatedAt?: string | null;
+  versions: NormalizationVersionOption[];
+  rows: NormalizationMetricRow[];
+  distributions: NormalizationDistribution[];
+  scoreSummary?: NormalizationScoreSummary | null;
+  formulaGuide?: NormalizationFormulaGuide | null;
+  summary?: NormalizationWorkbenchSummary | null;
+}
+
+export interface NormalizationVersionOption {
+  id: string;
+  version: string;
+  status?: string | null;
+  selected: boolean;
+  publishedAt?: string | null;
+  createdAt?: string | null;
+}
+
+export interface NormalizationMetricRow {
+  index: number;
+  ruleId?: string | null;
+  metricId?: string | null;
+  groupId?: string | null;
+  metricCode?: string | null;
+  metricName?: string | null;
+  metricDescription?: string | null;
+  rawSignalCode?: string | null;
+  rawSignalName?: string | null;
+  rawSignalRole?: string | null;
+  rawSignalConfidence?: number | null;
+  unit?: string | null;
+  direction?: string | null;
+  directionLabel?: string | null;
+  normalization?: string | null;
+  normalizationLabel?: string | null;
+  displayFormula?: string | null;
+  minBound?: number | null;
+  targetValue?: number | null;
+  warnThreshold?: number | null;
+  failThreshold?: number | null;
+  maxBound?: number | null;
+  clampEnabled: boolean;
+  invertEnabled: boolean;
+  weightPercent?: number | null;
+  exampleRawValue?: number | null;
+  normalizedScoreExample?: number | null;
+  contributionExample?: number | null;
+  status?: string | null;
+  groupCode?: string | null;
+  groupName?: string | null;
+  groupColor?: string | null;
+  impactMode?: string | null;
+  hardGate: boolean;
+  gateMode?: string | null;
+  hardGateAction?: string | null;
+  included: boolean;
+  sortOrder: number;
+  controlRange?: {
+    min?: number | null;
+    max?: number | null;
+    step?: number | null;
+    defaultValue?: number | null;
+  } | null;
+}
+
+export interface NormalizationDistribution {
+  metricCode?: string | null;
+  metricName?: string | null;
+  unit?: string | null;
+  empty: boolean;
+  sampleCount: number;
+  min?: number | null;
+  max?: number | null;
+  p50?: number | null;
+  p95?: number | null;
+  bins: Array<{
+    start?: number | null;
+    end?: number | null;
+    count: number;
+  }>;
+}
+
+export interface NormalizationScoreSummary {
+  totalScore?: number | null;
+  totalScoreRatio?: number | null;
+  verdict?: string | null;
+  title?: string | null;
+  message?: string | null;
+  hardGatesPassed: number;
+  hardGatesTotal: number;
+  topNegativeContributors: Array<{
+    metricId?: string | null;
+    metricCode?: string | null;
+    metricName?: string | null;
+    groupCode?: string | null;
+    groupName?: string | null;
+    contribution?: number | null;
+    contributionLoss?: number | null;
+    status?: string | null;
+  }>;
+}
+
+export interface NormalizationFormulaGuide {
+  lowerIsBetterFormula?: string | null;
+  higherIsBetterFormula?: string | null;
+  targetRangeFormula?: string | null;
+  booleanFormula?: string | null;
+  clampRule?: string | null;
+  invertRule?: string | null;
+  finalFormula?: string | null;
+}
+
+export interface NormalizationWorkbenchSummary {
+  metricCount: number;
+  normalizedMetricCount: number;
+  hardGateCount: number;
+  totalWeightPercent?: number | null;
+  hasDistributionData: boolean;
+}
+
+export interface NormalizationWorkbenchSimulationRequest {
+  modelVersionId: string;
+  projectId?: string | null;
+  runId?: string | null;
+  agentName?: string | null;
+  agentLevel?: string | null;
+  metricValues?: Record<string, number>;
+  createdBy?: string;
+}
+
+export interface NormalizationWorkbenchSaveRequest {
+  modelVersionId: string;
+  projectId?: string | null;
+  distributionDays?: number;
+  updatedBy?: string;
+  rules: NormalizationRulePatch[];
+}
+
+export interface NormalizationRulePatch {
+  ruleId: string;
+  minValue?: number | null;
+  targetValue?: number | null;
+  warnThreshold?: number | null;
+  failThreshold?: number | null;
+  weightPercent?: number | null;
+  normalizationEnabled?: boolean;
+  normalizationOverride?: string | null;
+}
+
+export interface NormalizationWorkbenchSimulationResponse {
+  modelVersionId: string;
+  totalScore?: number | null;
+  totalScoreRatio?: number | null;
+  verdict?: string | null;
+  title?: string | null;
+  message?: string | null;
+  metrics: Record<string, NormalizationMetricSimulation>;
+  hardGateResults: ScoringSimulationResponse['hardGateResults'];
+  summary?: ScoringSimulationResponse['summary'] | null;
+  decisionSummary?: ScoringSimulationResponse['decisionSummary'] | null;
+  formulaExplanation?: ScoringSimulationResponse['formulaExplanation'] | null;
+}
+
+export interface NormalizationMetricSimulation {
+  metricId?: string | null;
+  metricCode?: string | null;
+  metricName?: string | null;
+  rawValue?: number | null;
+  normalizedScore?: number | null;
+  normalizedScoreRatio?: number | null;
+  weightPercent?: number | null;
+  effectiveWeightPercent?: number | null;
+  contribution?: number | null;
+  status?: string | null;
+  reason?: string | null;
+  hardGate: boolean;
 }

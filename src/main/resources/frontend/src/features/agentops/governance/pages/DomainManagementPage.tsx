@@ -36,6 +36,7 @@ import {
   MetricGroupRuleRequest,
   MetricRuleRequest,
 } from '../types';
+import { canonicalDomainCode, displayDomainName } from '../utils/metricDomains';
 import styles from '../styles/AgentOpsGovernance.module.css';
 
 interface MetricGroupRuleDraft extends MetricGroupRuleRequest {
@@ -329,8 +330,8 @@ const DomainEditor: React.FC<DomainEditorProps> = ({
   const domain = matrix?.inspector?.domain;
   const thresholds = matrix?.inspector?.thresholds;
   const formula = matrix?.inspector?.formula;
-  const [code, setCode] = useState(domain?.code ?? '');
-  const [name, setName] = useState(domain?.name ?? '');
+  const [code, setCode] = useState(canonicalDomainCode(domain?.code));
+  const [name, setName] = useState(displayDomainName(domain?.code, domain?.name));
   const [description, setDescription] = useState(domain?.description ?? '');
   const [sortOrder, setSortOrder] = useState(String(domain?.sortOrder ?? 0));
   const [domainStatus, setDomainStatus] = useState(domain?.status ?? 'active');
@@ -360,8 +361,8 @@ const DomainEditor: React.FC<DomainEditorProps> = ({
   const canEditProfileSettings = mode === 'edit' && Boolean(matrix?.inspector?.editable);
 
   useEffect(() => {
-    setCode(mode === 'create' ? '' : domain?.code ?? '');
-    setName(mode === 'create' ? '' : domain?.name ?? '');
+    setCode(mode === 'create' ? '' : canonicalDomainCode(domain?.code));
+    setName(mode === 'create' ? '' : displayDomainName(domain?.code, domain?.name));
     setDescription(mode === 'create' ? '' : domain?.description ?? '');
     setSortOrder(String(mode === 'create' ? 0 : domain?.sortOrder ?? 0));
     setDomainStatus(mode === 'create' ? 'active' : domain?.status ?? 'active');
@@ -472,7 +473,7 @@ const DomainEditor: React.FC<DomainEditorProps> = ({
       return;
     }
     const payload = {
-      code: code.trim() || undefined,
+      code: canonicalDomainCode(code) || undefined,
       name: name.trim(),
       description: description.trim() || undefined,
       sortOrder: Number(sortOrder) || 0,
@@ -1064,7 +1065,7 @@ const DomainEditor: React.FC<DomainEditorProps> = ({
 };
 
 export const DomainManagementPage: React.FC = () => {
-  const [selectedDomain, setSelectedDomain] = useState(() => initialParam('domain'));
+  const [selectedDomain, setSelectedDomain] = useState(() => canonicalDomainCode(initialParam('domain')));
   const [selectedProfileId, setSelectedProfileId] = useState(() => initialParam('profile'));
   const [environment, setEnvironment] = useState(() => initialParam('environment'));
   const [query, setQuery] = useState(() => initialParam('query'));
@@ -1101,7 +1102,7 @@ export const DomainManagementPage: React.FC = () => {
       return;
     }
     if (matrix.selectedDomainCode) {
-      setSelectedDomain(matrix.selectedDomainCode);
+      setSelectedDomain(canonicalDomainCode(matrix.selectedDomainCode));
     }
   }, [matrix, selectedDomain]);
 
@@ -1153,8 +1154,8 @@ export const DomainManagementPage: React.FC = () => {
     if (!matrix) {
       return null;
     }
-    const activeDomain = selectedDomain || matrix.selectedDomainCode;
-    return matrix.domains.find((domain) => domain.domainCode === activeDomain) ?? matrix.domains[0] ?? null;
+    const activeDomain = canonicalDomainCode(selectedDomain || matrix.selectedDomainCode);
+    return matrix.domains.find((domain) => canonicalDomainCode(domain.domainCode) === activeDomain) ?? matrix.domains[0] ?? null;
   }, [matrix, selectedDomain]);
   const formulaWeightRows = useMemo<Array<DomainManagementCellDto & { groupName: string }>>(() => {
     if (!matrix || !selectedRow) {
@@ -1171,14 +1172,14 @@ export const DomainManagementPage: React.FC = () => {
 
   const saveCreateDomain = async (payload: DomainManagementDomainFormPayload) => {
     const response = await createDomainMutation.mutateAsync(payload);
-    setSelectedDomain(response.selectedDomainCode ?? payload.code ?? '');
+    setSelectedDomain(canonicalDomainCode(response.selectedDomainCode ?? payload.code));
     setSelectedProfileId(response.selectedProfileId ?? '');
     setEditorMode(null);
     toast.success('Домен создан');
   };
 
   const saveUpdateDomain = async (payload: DomainManagementDomainFormPayload) => {
-    const domainCode = matrix?.inspector?.domain?.code;
+    const domainCode = canonicalDomainCode(matrix?.inspector?.domain?.code);
     if (!domainCode) {
       return;
     }
@@ -1280,7 +1281,7 @@ export const DomainManagementPage: React.FC = () => {
   const availableEnvironments = (matrix?.environments ?? []).filter(isConcreteEnvironment);
   const affectedAgents = matrix?.inspector?.affectedAgents ?? [];
   const visibleAgents = showAllAgents ? affectedAgents : affectedAgents.slice(0, 6);
-  const activeDomainCode = selectedDomain || matrix?.selectedDomainCode;
+  const activeDomainCode = canonicalDomainCode(selectedDomain || matrix?.selectedDomainCode);
   const thresholds = matrix?.inspector?.thresholds;
   const targetThreshold = thresholds?.target ?? null;
   const excellentThreshold = thresholds?.excellent ?? null;
@@ -1291,6 +1292,9 @@ export const DomainManagementPage: React.FC = () => {
     '--target-threshold': `${clampPercent(targetThreshold)}%`,
     '--excellent-threshold': `${clampPercent(excellentThreshold)}%`,
   } as React.CSSProperties;
+  const matrixColumnStyle = {
+    '--domain-management-columns': String(matrix?.metricGroups.length ?? 1),
+  } as React.CSSProperties & Record<'--domain-management-columns', string>;
   const formulaState = formulaStatus(selectedProfile, matrix?.inspector?.formula);
 
   return (
@@ -1376,7 +1380,7 @@ export const DomainManagementPage: React.FC = () => {
               </button>
             </div>
           ) : matrix && matrix.domains.length > 0 ? (
-            <section className={styles.domainManagementTableWrap}>
+            <section className={styles.domainManagementTableWrap} style={matrixColumnStyle}>
               <table className={styles.domainManagementTable}>
                 <thead>
                   <tr>
@@ -1389,24 +1393,26 @@ export const DomainManagementPage: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {matrix.domains.map((domain) => (
+                  {matrix.domains.map((domain) => {
+                    const domainCode = canonicalDomainCode(domain.domainCode);
+                    return (
                     <tr
-                      key={domain.domainCode}
-                      data-testid={`domain-management-row-${domain.domainCode}`}
-                      className={domain.domainCode === activeDomainCode ? styles.domainManagementSelectedRow : ''}
+                      key={domainCode}
+                      data-testid={`domain-management-row-${domainCode}`}
+                      className={domainCode === activeDomainCode ? styles.domainManagementSelectedRow : ''}
                       onClick={() => {
-                        setSelectedDomain(domain.domainCode);
+                        setSelectedDomain(domainCode);
                         setSelectedProfileId(domain.profileId ?? '');
                         setShowAllAgents(false);
                         setEditorRuleFocus(null);
                       }}
                     >
                       <td>
-                        <strong>{domain.domainName}</strong>
+                        <strong>{displayDomainName(domainCode, domain.domainName)}</strong>
                         <span>{domain.agentCount} агентов</span>
                       </td>
                       {domain.cells.map((cell) => (
-                        <td key={`${domain.domainCode}-${cell.groupCode}`}>
+                        <td key={`${domainCode}-${cell.groupCode}`}>
                           <span
                             className={statusClass(cell.status)}
                             title={cellTitle(cell)}
@@ -1421,7 +1427,8 @@ export const DomainManagementPage: React.FC = () => {
                         </td>
                       ))}
                     </tr>
-                  ))}
+                  );
+                  })}
                 </tbody>
               </table>
             </section>
@@ -1433,7 +1440,7 @@ export const DomainManagementPage: React.FC = () => {
         <aside className={styles.domainManagementInspector}>
           <div className={styles.domainManagementInspectorHeader}>
             <div>
-              <h2>{matrix?.inspector?.domain?.name ?? selectedRow?.domainName ?? 'Домен'}</h2>
+              <h2>{displayDomainName(matrix?.inspector?.domain?.code ?? selectedRow?.domainCode, matrix?.inspector?.domain?.name ?? selectedRow?.domainName ?? 'Домен')}</h2>
               <p>{matrix?.inspector?.domain?.description ?? selectedRow?.description ?? 'Нет описания'}</p>
               {selectedProfile ? (
                 <span className={styles.domainManagementProfileStatus}>

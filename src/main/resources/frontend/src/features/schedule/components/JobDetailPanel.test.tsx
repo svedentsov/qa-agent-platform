@@ -11,6 +11,8 @@ import {
   ScheduledJobResponse,
   ScheduledJobSummaryResponse,
   ScheduleAuditResponse,
+  ScheduleResourcePoolResponse,
+  ScheduleResourceRequirementResponse,
 } from '../types/schedule.types';
 import { JobDetailPanel } from './JobDetailPanel';
 
@@ -27,6 +29,18 @@ vi.mock('../hooks/useScheduleJobs', () => ({
   useJobExecutionDetail: vi.fn(() => ({ data: executionDetail })),
   useExecutionLogs: vi.fn(() => ({ data: logs })),
   useScheduleAudit: vi.fn(() => ({ data: audit })),
+  useScheduleResources: vi.fn(() => ({ data: resourcePools })),
+  useJobResources: vi.fn(() => ({ data: jobResourceRequirements })),
+  useScheduleResourceActions: vi.fn(() => ({
+    replaceRequirementsMutation: {
+      mutateAsync: replaceRequirementsMutateAsync,
+      isPending: false,
+    },
+    rescheduleMutation: {
+      mutateAsync: rescheduleMutateAsync,
+      isPending: false,
+    },
+  })),
   useScheduleSummaryActions: vi.fn(() => ({
     copyParametersMutation: {
       mutateAsync: vi.fn(),
@@ -260,6 +274,49 @@ const audit: ScheduleAuditResponse = {
   },
 };
 
+const resourcePools: ScheduleResourcePoolResponse[] = [
+  {
+    id: 1,
+    code: 'GPU_POOL',
+    name: 'Пул GPU',
+    type: 'GPU',
+    capacityUnits: 2,
+    warningThresholdPercent: 75,
+    criticalThresholdPercent: 100,
+    enabled: true,
+    createdAt: '2026-05-01T00:00:00Z',
+    updatedAt: '2026-05-01T00:00:00Z',
+  },
+  {
+    id: 2,
+    code: 'WORKER_POOL',
+    name: 'Пул обработчиков',
+    type: 'WORKER',
+    capacityUnits: 6,
+    warningThresholdPercent: 75,
+    criticalThresholdPercent: 100,
+    enabled: true,
+    createdAt: '2026-05-01T00:00:00Z',
+    updatedAt: '2026-05-01T00:00:00Z',
+  },
+];
+
+const jobResourceRequirements: ScheduleResourceRequirementResponse[] = [
+  {
+    id: 33,
+    scheduledJobId: 10,
+    resourceCode: 'GPU_POOL',
+    resourceName: 'Пул GPU',
+    resourceType: 'GPU',
+    requiredUnits: 1,
+    usageMode: 'SHARED',
+    notes: 'heavy embedding refresh',
+  },
+];
+
+const replaceRequirementsMutateAsync = vi.fn().mockResolvedValue(jobResourceRequirements);
+const rescheduleMutateAsync = vi.fn().mockResolvedValue(job);
+
 const renderPanel = () => {
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -345,5 +402,49 @@ describe('JobDetailPanel', () => {
 
     await user.click(screen.getByTitle('Отключить'));
     expect(scheduleApi.disableJob).toHaveBeenCalledWith(10);
+  });
+
+  it('сохраняет быстрый перенос расписания из detail panel', async () => {
+    const user = userEvent.setup();
+    renderPanel();
+
+    await user.click(screen.getByRole('button', { name: 'Расписание' }));
+    await user.clear(screen.getByLabelText('Cron-выражение'));
+    await user.type(screen.getByLabelText('Cron-выражение'), '0 7 * * *');
+    await user.click(screen.getByRole('button', { name: 'Сохранить перенос' }));
+
+    expect(rescheduleMutateAsync).toHaveBeenCalledWith({
+      jobId: 10,
+      request: expect.objectContaining({
+        triggerType: 'CRON',
+        cronExpression: '0 7 * * *',
+        timeZone: 'Europe/Moscow',
+        enabled: true,
+      }),
+    });
+  });
+
+  it('редактирует и сохраняет требования к ресурсам', async () => {
+    const user = userEvent.setup();
+    renderPanel();
+
+    await user.click(screen.getByRole('button', { name: 'Ресурсы' }));
+    expect(screen.getByText('Требования к ресурсам')).toBeTruthy();
+
+    const unitsInput = screen.getByLabelText('Единицы ресурса');
+    await user.clear(unitsInput);
+    await user.type(unitsInput, '2');
+    await user.click(screen.getByRole('button', { name: 'Сохранить ресурсы' }));
+
+    expect(replaceRequirementsMutateAsync).toHaveBeenCalledWith({
+      jobId: 10,
+      requirements: [
+        expect.objectContaining({
+          resourceCode: 'GPU_POOL',
+          requiredUnits: 2,
+          usageMode: 'SHARED',
+        }),
+      ],
+    });
   });
 });

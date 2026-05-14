@@ -71,8 +71,18 @@ class PolicyPreviewServiceTest {
                 scoringEngine,
                 new ScoreVerdictThresholdService(jsonService, BigDecimal.valueOf(80), BigDecimal.valueOf(60), BigDecimal.valueOf(40)),
                 new ScoringSettingsResolver(jsonService),
-                jsonService
+                jsonService,
+                formulaScoringService(BigDecimal.valueOf(80), BigDecimal.valueOf(60), BigDecimal.valueOf(40))
         );
+    }
+
+    private FormulaScoringService formulaScoringService(BigDecimal pass, BigDecimal warn, BigDecimal fail) {
+        FormulaScoringService service = new FormulaScoringService(
+                new MetricFormulaEvaluator(),
+                new VerdictResolver(pass, warn, fail)
+        );
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "defaultScoringFormula", "weighted_sum");
+        return service;
     }
 
     @Test

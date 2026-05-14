@@ -465,10 +465,7 @@ public class EvaluationModelCommandService {
         if (resolved == null || resolved.isBlank()) {
             resolved = defaultScoringFormula;
         }
-        if (!defaultScoringFormula.equalsIgnoreCase(resolved)) {
-            throw new IllegalArgumentException("Поддерживается только формула " + defaultScoringFormula);
-        }
-        return defaultScoringFormula;
+        return resolved.trim();
     }
 
     private ScoreVerdictThresholds resolveThresholds(

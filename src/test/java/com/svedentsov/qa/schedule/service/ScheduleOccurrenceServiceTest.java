@@ -66,6 +66,20 @@ class ScheduleOccurrenceServiceTest {
         assertEquals(Instant.parse("2026-05-13T07:00:00Z"), runs.getFirst().scheduledAt());
     }
 
+    @Test
+    void shouldNotForecastEventOccurrences() {
+        ScheduledJob job = job(1L, JobTriggerType.EVENT);
+
+        List<ScheduleOccurrenceService.ScheduleOccurrence> runs = service.expectedRuns(
+                job,
+                Instant.parse("2026-05-13T00:00:00Z"),
+                Instant.parse("2026-05-14T00:00:00Z"),
+                10
+        );
+
+        assertEquals(0, runs.size());
+    }
+
     private ScheduledJob job(Long id, JobTriggerType triggerType) {
         ScheduledJob job = new ScheduledJob();
         job.setId(id);

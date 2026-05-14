@@ -15,6 +15,7 @@ import {
   formatSourceTypeLabel,
   translateKnownText,
 } from '../../sourceHealthLabels';
+import { canonicalDomainCode, canonicalDomainCodes } from '../../utils/metricDomains';
 import styles from '../../styles/AgentOpsGovernance.module.css';
 
 interface SourceHealthWorkspaceProps {
@@ -23,6 +24,8 @@ interface SourceHealthWorkspaceProps {
   errorMessage?: string | null;
   selectedSourceId?: string | null;
   onSelectSource?: (sourceId: string) => void;
+  formatDomain?: (value: string) => string;
+  isKnownDomain?: (value: string) => boolean;
 }
 
 const riskTone = (risk?: string | null): 'success' | 'warning' | 'danger' => {
@@ -92,12 +95,35 @@ const topText = (items?: string[], limit = 3, formatter: (value: string) => stri
   return items.length > limit ? `${visible} +${items.length - limit}` : visible;
 };
 
+const domainText = (
+  items: string[] | undefined,
+  limit = 3,
+  formatter: (value: string) => string = formatDomainLabel,
+  isKnownDomain?: (value: string) => boolean
+): string => {
+  const labelsByCode = new Map<string, string>();
+  (items ?? []).forEach((item) => {
+    const code = canonicalDomainCode(item);
+    if (code && (!isKnownDomain || isKnownDomain(item)) && !labelsByCode.has(code)) {
+      labelsByCode.set(code, formatter(item) || item);
+    }
+  });
+  const labels = Array.from(new Set(labelsByCode.values()));
+  if (!labels.length) {
+    return '-';
+  }
+  const visible = labels.slice(0, limit).join(', ');
+  return labels.length > limit ? `${visible} +${labels.length - limit}` : visible;
+};
+
 export const SourceHealthWorkspace: React.FC<SourceHealthWorkspaceProps> = ({
   data,
   isLoading = false,
   errorMessage,
   selectedSourceId,
   onSelectSource,
+  formatDomain = formatDomainLabel,
+  isKnownDomain,
 }) => {
   const [activeProblemType, setActiveProblemType] = React.useState<string | null>(null);
 
@@ -213,7 +239,7 @@ export const SourceHealthWorkspace: React.FC<SourceHealthWorkspaceProps> = ({
                       </td>
                       <td>{formatCompactNumber(source.signalsCount)}</td>
                       <td>{formatCompactNumber(source.affectedMetricsCount ?? source.metricsUsedCount)}</td>
-                      <td>{topText(source.domains, 3, formatDomainLabel)}</td>
+                      <td>{domainText(source.domains, 3, formatDomain, isKnownDomain)}</td>
                       <td>{formatPercent(source.completenessPercent, 1)}</td>
                       <td>{formatSeconds(source.freshnessP95Seconds)}</td>
                       <td>{formatPercent(source.errorRatePercent, 2)}</td>
@@ -304,11 +330,13 @@ export const SourceHealthWorkspace: React.FC<SourceHealthWorkspaceProps> = ({
                 <div className={styles.kpiMeta}>Потеря: {formatPercent(selectedImpact.confidenceDelta, 1)}</div>
               </article>
               <div className={styles.signalList}>
-                {selectedImpact.affectedDomains.map((domain) => (
-                  <span className={styles.signalPill} key={domain}>
-                    {formatDomainLabel(domain)}
-                  </span>
-                ))}
+                {canonicalDomainCodes(selectedImpact.affectedDomains)
+                  .filter((domain) => !isKnownDomain || isKnownDomain(domain))
+                  .map((domain) => (
+                    <span className={styles.signalPill} key={domain}>
+                      {formatDomain(domain)}
+                    </span>
+                  ))}
               </div>
             </div>
           ) : (

@@ -21,16 +21,58 @@ import {
   compactDate,
   compactDuration,
   compactNumber,
+  displayMetricValue,
   displayValue,
+  AgentCatalogItem,
   FailedAssertion,
+  kpiDisplayValue,
+  kpiStatusText,
+  kpiStatusValue,
   matchesAssertion,
   metricLabel,
+  numericKpiValue,
+  overallScoreValue,
+  panelStatusValue,
   PanelData,
   preview,
+  resolvedAgentLevel,
+  resolvedProjectId,
   statusLabel,
   tabLabels,
   toneClass,
 } from './AgentEvaluationPanelPage.utils';
+
+const secondaryMetricValue = (value?: string | null, unit?: string | null) => {
+  if (!value) {
+    return '—';
+  }
+  const secondMatch = value.match(/^(-?\d+(?:[.,]\d+)?)s$/i);
+  if (secondMatch) {
+    return `${compactNumber(Number(secondMatch[1].replace(',', '.')), 2)}с`;
+  }
+  const millisecondMatch = value.match(/^(-?\d+(?:[.,]\d+)?)ms$/i);
+  if (millisecondMatch) {
+    return `${compactNumber(Number(millisecondMatch[1].replace(',', '.')), 0)}мс`;
+  }
+  const localized = displayMetricValue(value, undefined, 2);
+  if (localized !== value) {
+    return localized;
+  }
+  if (!unit) {
+    return value;
+  }
+  const lowerValue = String(value).toLowerCase();
+  const lowerUnit = unit.toLowerCase();
+  if (
+    lowerValue.includes(lowerUnit)
+    || (lowerUnit === 's' && (lowerValue.includes('сек') || lowerValue.includes('sec')))
+    || (lowerUnit === 'ms' && lowerValue.includes('мс'))
+    || (lowerUnit === 'usd' && lowerValue.includes('$'))
+  ) {
+    return value;
+  }
+  return `${value} ${unit}`;
+};
 
 const MiniLine: React.FC<{ points: Array<{ value?: number | null }>; tone?: string | null }> = ({ points, tone }) => {
   const values = points.map((point) => point.value).filter((value): value is number => typeof value === 'number');
@@ -54,7 +96,19 @@ const MiniLine: React.FC<{ points: Array<{ value?: number | null }>; tone?: stri
   );
 };
 
-const StatusPill: React.FC<{ value?: string | null; compact?: boolean }> = ({ value, compact = false }) => (
+const pointsLabel = (count: number) => {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 === 1 && mod100 !== 11) {
+    return `${count} точка`;
+  }
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+    return `${count} точки`;
+  }
+  return `${count} точек`;
+};
+
+export const StatusPill: React.FC<{ value?: string | null; compact?: boolean }> = ({ value, compact = false }) => (
   <span className={`${styles.evaluationStatusPill} ${toneClass(value)} ${compact ? styles.evaluationStatusCompact : ''}`}>
     {statusLabel(value)}
   </span>
@@ -77,88 +131,97 @@ const PanelCard: React.FC<{ title: string; subtitle?: string; className?: string
   </section>
 );
 
-export const KpiStrip: React.FC<{ data: PanelData }> = ({ data }) => (
-  <section className={styles.evaluationKpiStrip}>
-    {data.kpis.map((kpi) => (
-      <article key={kpi.key} className={`${styles.evaluationKpiCard} ${toneClass(kpi.severity)}`}>
-        <div className={styles.evaluationKpiTitle}>{metricLabel(kpi.key, kpi.title)}</div>
-        <div className={styles.evaluationKpiValue}>{kpi.formattedValue ?? compactNumber(kpi.value)}</div>
-        <div className={styles.evaluationKpiMeta}>
-          <span>{kpi.statusLabel ?? statusLabel(kpi.severity)}</span>
-          {typeof kpi.delta === 'number' ? (
-            <strong className={toneClass(kpi.deltaDirection)}>
-              {kpi.deltaDirection === 'degraded' ? '↓' : kpi.deltaDirection === 'improved' ? '↑' : '→'} {compactNumber(Math.abs(kpi.delta))}
-            </strong>
-          ) : null}
+export const KpiStrip: React.FC<{ data: PanelData }> = ({ data }) => {
+  if (!data.kpis.length) {
+    return <div className={styles.evaluationEmptyPanel}><strong>KPI не рассчитаны</strong><span>Оценка загрузилась, но scorecard не вернул агрегированные показатели.</span></div>;
+  }
+
+  return (
+    <section className={styles.evaluationKpiStrip}>
+      {data.kpis.map((kpi) => (
+        <article key={kpi.key} className={`${styles.evaluationKpiCard} ${toneClass(kpiStatusValue(kpi))}`}>
+          <div className={styles.evaluationKpiTitle}>{metricLabel(kpi.key, kpi.title)}</div>
+          <div className={styles.evaluationKpiValue}>{kpiDisplayValue(kpi)}</div>
+          <div className={styles.evaluationKpiMeta}>
+            <span>{kpiStatusText(kpi)}</span>
+            {typeof kpi.delta === 'number' ? (
+              <strong className={toneClass(kpi.deltaDirection)}>
+                {kpi.deltaDirection === 'degraded' ? '↓' : kpi.deltaDirection === 'improved' ? '↑' : '→'} {compactNumber(Math.abs(kpi.delta))}
+              </strong>
+            ) : null}
+          </div>
+        </article>
+      ))}
+    </section>
+  );
+};
+
+export const SecondaryStrip: React.FC<{ data: PanelData }> = ({ data }) => {
+  if (!data.secondaryMetrics.length) {
+    return null;
+  }
+
+  return (
+    <section className={styles.evaluationSecondaryStrip}>
+      {data.secondaryMetrics.slice(0, 14).map((metric) => (
+        <div key={metric.key} className={styles.evaluationSecondaryMetric}>
+          <span>{metric.label}</span>
+          <strong>{secondaryMetricValue(metric.value, metric.unit)}</strong>
         </div>
-      </article>
-    ))}
-  </section>
-);
+      ))}
+    </section>
+  );
+};
 
-export const SecondaryStrip: React.FC<{ data: PanelData }> = ({ data }) => (
-  <section className={styles.evaluationSecondaryStrip}>
-    {data.secondaryMetrics.slice(0, 14).map((metric) => (
-      <div key={metric.key} className={styles.evaluationSecondaryMetric}>
-        <span>{metric.label}</span>
-        <strong>{metric.value}{metric.unit && !String(metric.value).includes(metric.unit) ? ` ${metric.unit}` : ''}</strong>
-      </div>
-    ))}
-  </section>
-);
-
-export const AgentRail: React.FC<{ data: PanelData }> = ({ data }) => {
+export const AgentRail: React.FC<{ data: PanelData; onSelectAgent: (agent: AgentCatalogItem) => void }> = ({ data, onSelectAgent }) => {
+  const [searchTerm, setSearchTerm] = useState('');
+  const agentLevel = resolvedAgentLevel(data);
+  const projectId = resolvedProjectId(data);
+  const finalStatus = panelStatusValue(data);
+  const hasBlockingSignal = data.qualityChecks.some((check) => check.blocking)
+    || data.failedAssertions.length > 0
+    || !data.verdictRail.canApproveBaseline;
   const filters = [
-    ['Тип агента', displayValue(data.header.agentLevel)],
-    ['Проект', displayValue(data.header.projectId)],
+    ['Тип агента', displayValue(agentLevel)],
+    ['Проект', displayValue(projectId)],
     ['Окружение', displayValue(data.header.environment)],
     ['Модель', displayValue(data.header.modelName)],
     ['Период', compactDate(data.context.periodEnd)],
-    ['SLA', data.qualityChecks.some((check) => check.blocking) ? 'Нарушен' : 'OK'],
+    ['SLA', hasBlockingSignal ? 'Нарушен' : 'OK'],
   ];
   const catalog = data.agentCatalog ?? [];
+  const normalizedSearch = searchTerm.trim().toLowerCase();
+  const visibleCatalog = catalog
+    .map((group) => {
+      const matchedAgents = group.agents.filter((agent) => {
+        if (!normalizedSearch) {
+          return true;
+        }
+        return [agent.name, agent.description, agent.categoryLabel, agent.level, ...(agent.tags ?? [])]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase()
+          .includes(normalizedSearch);
+      });
+      const orderedAgents = [...matchedAgents].sort((left, right) => Number(right.selected) - Number(left.selected));
+      const agents = orderedAgents.slice(0, normalizedSearch ? 12 : 6);
+      return {
+        ...group,
+        agents,
+        matchedCount: matchedAgents.length,
+        hiddenCount: Math.max(0, matchedAgents.length - agents.length),
+      };
+    })
+    .filter((group) => group.agents.length || group.matchedCount);
 
   return (
     <aside className={styles.evaluationLeftRail}>
-      <div className={styles.evaluationRailBlock}>
-        <div className={styles.evaluationRailHeader}>
-          <strong>Каталог агентов</strong>
-          <SlidersHorizontal size={15} />
-        </div>
-        <label className={styles.evaluationSearch}>
-          <Search size={14} />
-          <input value={data.header.agentName ?? ''} readOnly aria-label="Поиск агента" />
-        </label>
-        <div className={styles.evaluationAgentTree}>
-          {catalog.length ? catalog.map((group) => (
-            <div key={group.level} className={styles.evaluationTreeGroup}>
-              <span>{group.level} {group.title} ({group.total})</span>
-              {group.agents.map((agent) => (
-                <button
-                  type="button"
-                  key={`${group.level}-${agent.name}`}
-                  className={agent.selected ? styles.evaluationTreeItemActive : styles.evaluationTreeItem}
-                  title={agent.description ?? agent.categoryLabel ?? agent.name}
-                  disabled={!agent.selected}
-                >
-                  <Bot size={13} />
-                  <span>{agent.name}</span>
-                  {agent.selected ? <CheckCircle2 size={13} /> : null}
-                </button>
-              ))}
-            </div>
-          )) : (
-            <div className={styles.evaluationEmptyInline}>Каталог агентов недоступен для этого прогона</div>
-          )}
-        </div>
-      </div>
-
       <div className={styles.evaluationRailBlock}>
         <div className={styles.evaluationAgentSummary}>
           <Workflow size={22} />
           <div>
             <strong>{displayValue(data.header.agentName, 'Агент не указан')}</strong>
-            <span>{displayValue(data.header.agentLevel, 'уровень не указан')} · {statusLabel(data.header.status)}</span>
+            <span>{displayValue(agentLevel, 'уровень не указан')} · {statusLabel(finalStatus)}</span>
           </div>
         </div>
         <dl className={styles.evaluationFilterList}>
@@ -174,43 +237,126 @@ export const AgentRail: React.FC<{ data: PanelData }> = ({ data }) => {
           <span>Запустить прогон</span>
         </a>
       </div>
+
+      <div className={styles.evaluationRailBlock}>
+        <div className={styles.evaluationRailHeader}>
+          <strong>Каталог агентов</strong>
+          <SlidersHorizontal size={15} />
+        </div>
+        <label className={styles.evaluationSearch}>
+          <Search size={14} />
+          <input
+            value={searchTerm}
+            onChange={(event) => setSearchTerm(event.target.value)}
+            placeholder={displayValue(data.header.agentName, 'Найти агента')}
+            aria-label="Поиск агента"
+          />
+        </label>
+        <div className={styles.evaluationAgentTree}>
+          {visibleCatalog.length ? visibleCatalog.map((group) => (
+            <div key={group.level} className={styles.evaluationTreeGroup}>
+              <span>{group.level} {group.title} ({group.total})</span>
+              {group.agents.map((agent) => (
+                <button
+                  type="button"
+                  key={`${group.level}-${agent.name}`}
+                  className={agent.selected ? styles.evaluationTreeItemActive : styles.evaluationTreeItem}
+                  title={agent.lastRunId
+                    ? agent.description ?? agent.categoryLabel ?? agent.name
+                    : 'Нет реального прогона: откроем панель с фильтром по агенту'}
+                  onClick={() => onSelectAgent(agent)}
+                >
+                  <Bot size={13} />
+                  <span>{agent.name}</span>
+                  {agent.selected ? <CheckCircle2 size={13} /> : null}
+                </button>
+              ))}
+              {group.hiddenCount ? (
+                <small className={styles.evaluationTreeMore}>Еще {group.hiddenCount}: уточните поиск</small>
+              ) : null}
+            </div>
+          )) : (
+            <div className={styles.evaluationEmptyInline}>Агенты не найдены</div>
+          )}
+        </div>
+      </div>
     </aside>
   );
 };
 
-export const BaselineTable: React.FC<{ data: PanelData }> = ({ data }) => (
-  <PanelCard title="Сравнение прогнозов" subtitle={data.context.baselineFound ? 'Текущий прогон против базового' : 'Базовый прогон не найден'}>
-    <div className={styles.evaluationTableWrap}>
-      <table className={styles.evaluationDenseTable}>
-        <thead>
-          <tr>
-            <th>Метрика</th>
-            <th>Базовый</th>
-            <th>Текущий</th>
-            <th>Δ</th>
-            <th>%</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.baselineComparison.slice(0, 9).map((row) => (
-            <tr key={`${row.metricKey}-${row.source}`}>
-              <th>{metricLabel(row.metricKey, row.label)}</th>
-              <td>{compactNumber(row.baselineValue)}</td>
-              <td>{compactNumber(row.currentValue)}</td>
-              <td className={toneClass(row.deltaDirection)}>{typeof row.absoluteDelta === 'number' ? compactNumber(row.absoluteDelta) : '—'}</td>
-              <td className={toneClass(row.severity)}>{typeof row.percentDelta === 'number' ? `${compactNumber(row.percentDelta)}%` : '—'}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  </PanelCard>
-);
+export const BaselineTable: React.FC<{ data: PanelData }> = ({ data }) => {
+  const rows = data.baselineComparison.slice(0, 9);
 
-export const MetricProfile: React.FC<{ data: PanelData }> = ({ data }) => (
-  <PanelCard title="Профиль метрик" subtitle="Группы оценки">
-    <div className={styles.evaluationProfileList}>
-      {data.metricProfile.axes.slice(0, 8).map((axis) => (
+  return (
+    <PanelCard title="Сравнение прогнозов" subtitle={data.context.baselineFound ? 'Текущий прогон против базового' : 'Базовый прогон не найден'}>
+      {rows.length ? (
+        <div className={styles.evaluationTableWrap}>
+          <table className={styles.evaluationDenseTable}>
+            <thead>
+              <tr>
+                <th>Метрика</th>
+                <th>Базовый</th>
+                <th>Текущий</th>
+                <th>Δ</th>
+                <th>%</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={`${row.metricKey}-${row.source}`}>
+                  <th>{metricLabel(row.metricKey, row.label)}</th>
+                  <td>{compactNumber(row.baselineValue)}</td>
+                  <td>{compactNumber(row.currentValue)}</td>
+                  <td className={toneClass(row.deltaDirection)}>{typeof row.absoluteDelta === 'number' ? compactNumber(row.absoluteDelta) : '—'}</td>
+                  <td className={toneClass(row.severity)}>{typeof row.percentDelta === 'number' ? `${compactNumber(row.percentDelta)}%` : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className={styles.evaluationEmptyPanel}>
+          <strong>{data.context.baselineFound ? 'Нет сопоставимых метрик' : 'Базовый прогон еще не выбран'}</strong>
+          <span>{data.context.baselineFound ? 'В этом прогоне не нашлось метрик для сравнения с baseline.' : 'После утверждения baseline здесь появятся дельты и процентные отклонения.'}</span>
+        </div>
+      )}
+    </PanelCard>
+  );
+};
+
+export const MetricProfile: React.FC<{ data: PanelData }> = ({ data }) => {
+  const isProfileKpi = (key?: string | null) => {
+    const normalized = key?.toLowerCase() ?? '';
+    if (['total_cost_usd', 'p95_latency_sec', 'total_tokens', 'hard_gate_violations', 'drift_risk'].includes(normalized)) {
+      return false;
+    }
+    return normalized.includes('score')
+      || normalized.includes('rate')
+      || normalized.includes('reliability')
+      || normalized.includes('safety')
+      || normalized.includes('security')
+      || normalized.includes('quality')
+      || normalized.includes('coverage')
+      || normalized.includes('compliance')
+      || normalized.includes('performance')
+      || normalized.includes('reproducibility');
+  };
+  const axes = data.metricProfile.axes.length
+    ? data.metricProfile.axes
+    : data.kpis
+      .filter((kpi) => isProfileKpi(kpi.key) && numericKpiValue(kpi) !== null)
+      .slice(0, 8)
+      .map((kpi) => ({
+        key: kpi.key,
+        label: kpi.title,
+        value: numericKpiValue(kpi),
+        severity: kpiStatusValue(kpi),
+      }));
+
+  return (
+    <PanelCard title="Профиль метрик" subtitle="Группы оценки">
+      {axes.length ? <div className={styles.evaluationProfileList}>
+        {axes.slice(0, 8).map((axis) => (
         <div key={axis.key} className={styles.evaluationProfileRow}>
           <span>{metricLabel(axis.key, axis.label)}</span>
           <div className={styles.evaluationProfileTrack}>
@@ -218,27 +364,80 @@ export const MetricProfile: React.FC<{ data: PanelData }> = ({ data }) => (
           </div>
           <strong>{compactNumber(axis.value)}</strong>
         </div>
-      ))}
-    </div>
-  </PanelCard>
-);
+        ))}
+      </div> : (
+        <div className={styles.evaluationEmptyPanel}>
+          <strong>Профиль не рассчитан</strong>
+          <span>Нужны нормализованные группы метрик или KPI с числовыми значениями.</span>
+        </div>
+      )}
+    </PanelCard>
+  );
+};
 
-export const TrendPanel: React.FC<{ data: PanelData }> = ({ data }) => (
-  <PanelCard title="Тренд" subtitle="Последние точки по прогону">
-    <div className={styles.evaluationTrendStack}>
-      {data.trends.series.slice(0, 4).map((series) => (
+export const TrendPanel: React.FC<{ data: PanelData }> = ({ data }) => {
+  const series = data.trends.series.length
+    ? data.trends.series
+    : [
+        {
+          key: 'score',
+          label: 'Оценка',
+          severity: data.header.verdict ?? data.header.status,
+          points: data.runHistory
+            .slice(0, 10)
+            .reverse()
+            .filter((run) => typeof run.totalScore === 'number')
+            .map((run) => ({ timestamp: run.startedAt, value: run.totalScore })),
+        },
+        {
+          key: 'duration',
+          label: 'Длительность',
+          severity: data.trace.summary.status,
+          points: data.runHistory
+            .slice(0, 10)
+            .reverse()
+            .filter((run) => typeof run.durationMs === 'number')
+            .map((run) => ({ timestamp: run.startedAt, value: run.durationMs })),
+        },
+      ].filter((item) => item.points.length);
+
+  const trendValue = (series: typeof data.trends.series[number]) => {
+    const value = series.points[series.points.length - 1]?.value;
+    const unit = series.unit?.toLowerCase();
+    if (unit === 'ms') {
+      return compactDuration(value);
+    }
+    if (unit === 's' || unit === 'sec' || unit === 'сек') {
+      return value === undefined || value === null ? '—' : `${compactNumber(value, 2)}с`;
+    }
+    if (unit === '%' || unit === 'percent') {
+      return `${compactNumber(value)}%`;
+    }
+    return compactNumber(value);
+  };
+
+  return (
+    <PanelCard title="Тренд" subtitle="Последние точки по прогону">
+      {series.length ? <div className={styles.evaluationTrendStack}>
+        {series.slice(0, 4).map((series) => (
         <div key={series.key} className={styles.evaluationTrendRow}>
           <div>
             <strong>{series.label}</strong>
-            <span>{series.points.length ? `${series.points.length} точек` : 'Нет данных'}</span>
+            <span>{series.points.length ? pointsLabel(series.points.length) : 'Нет данных'}</span>
           </div>
           <MiniLine points={series.points} tone={series.severity} />
-          <b>{compactNumber(series.points[series.points.length - 1]?.value)}</b>
+          <b>{trendValue(series)}</b>
         </div>
-      ))}
-    </div>
-  </PanelCard>
-);
+        ))}
+      </div> : (
+        <div className={styles.evaluationEmptyPanel}>
+          <strong>Недостаточно истории</strong>
+          <span>Тренд появится после нескольких прогонов этого агента.</span>
+        </div>
+      )}
+    </PanelCard>
+  );
+};
 
 export const QualityChecks: React.FC<{ data: PanelData; selectedAssertion?: FailedAssertion }> = ({ data, selectedAssertion }) => (
   <PanelCard title="Проверки качества" subtitle={`${data.qualityChecks.length} проверок`}>
@@ -338,6 +537,9 @@ export const DataTabs: React.FC<{
     if (tab === 'signals') return signalRows;
     return data.artifacts;
   }, [data, signalRows, tab]);
+  const hasPayload = Array.isArray(payload)
+    ? payload.length > 0
+    : Boolean(payload && typeof payload === 'object' && Object.keys(payload).length);
   return (
     <PanelCard title="Вкладки данных" subtitle="Вход, выход, сигналы, метрики, трасса, артефакты">
       <div className={styles.evaluationTabs}>
@@ -383,10 +585,16 @@ export const DataTabs: React.FC<{
               <StatusPill value={metric.status} compact />
             </button>
           ))}
-          {!data.dataTabs.metricsImpact.length ? <pre className={styles.evaluationJsonPreview}>{JSON.stringify(payload, null, 2)}</pre> : null}
+          {!data.dataTabs.metricsImpact.length && hasPayload ? <pre className={styles.evaluationJsonPreview}>{JSON.stringify(payload, null, 2)}</pre> : null}
+          {!data.dataTabs.metricsImpact.length && !hasPayload ? <div className={styles.evaluationEmptyPanel}><strong>Метрики не рассчитаны</strong><span>Для этого прогона нет вкладов метрик.</span></div> : null}
         </div>
-      ) : (
+      ) : hasPayload ? (
         <pre className={styles.evaluationJsonPreview}>{JSON.stringify(payload, null, 2)}</pre>
+      ) : (
+        <div className={styles.evaluationEmptyPanel}>
+          <strong>Нет данных во вкладке</strong>
+          <span>Источник не передал содержимое для выбранного раздела.</span>
+        </div>
       )}
     </PanelCard>
   );
@@ -411,32 +619,39 @@ export const ArtifactsPanel: React.FC<{ data: PanelData }> = ({ data }) => (
 
 export const RunHistoryPanel: React.FC<{ data: PanelData }> = ({ data }) => (
   <PanelCard title="История прогонов" subtitle="Последние 10">
-    <div className={styles.evaluationTableWrap}>
-      <table className={styles.evaluationDenseTable}>
-        <thead>
-          <tr>
-            <th>Время</th>
-            <th>ID прогона</th>
-            <th>Вердикт</th>
-            <th>Токены</th>
-            <th>Длит.</th>
-            <th>Стоимость</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.runHistory.map((run) => (
-            <tr key={run.runId}>
-              <td>{compactDate(run.startedAt)}</td>
-              <td>{run.runId.slice(0, 8)}</td>
-              <td><StatusPill value={run.verdict ?? run.status} compact /></td>
-              <td>{compactNumber(run.totalTokens, 0)}</td>
-              <td>{compactDuration(run.durationMs)}</td>
-              <td>{typeof run.costUsd === 'number' ? `$${compactNumber(run.costUsd, 3)}` : '—'}</td>
+    {data.runHistory.length ? (
+      <div className={styles.evaluationTableWrap}>
+        <table className={styles.evaluationDenseTable}>
+          <thead>
+            <tr>
+              <th>Время</th>
+              <th>ID прогона</th>
+              <th>Вердикт</th>
+              <th>Токены</th>
+              <th>Длит.</th>
+              <th>Стоимость</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {data.runHistory.map((run) => (
+              <tr key={run.runId}>
+                <td>{compactDate(run.startedAt)}</td>
+                <td>{run.runId.slice(0, 8)}</td>
+                <td><StatusPill value={run.verdict ?? run.status} compact /></td>
+                <td>{compactNumber(run.totalTokens, 0)}</td>
+                <td>{compactDuration(run.durationMs)}</td>
+                <td>{typeof run.costUsd === 'number' ? `$${compactNumber(run.costUsd, 3)}` : '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    ) : (
+      <div className={styles.evaluationEmptyPanel}>
+        <strong>Истории пока нет</strong>
+        <span>После повторных прогонов здесь будут видны динамика, стоимость и вердикты.</span>
+      </div>
+    )}
   </PanelCard>
 );
 
@@ -482,23 +697,43 @@ export const FailedAssertionsPanel: React.FC<{
 
 export const ScenarioCoveragePanel: React.FC<{ data: PanelData }> = ({ data }) => (
   <PanelCard title="Покрытие сценариев" subtitle={`${data.scenarioCoverage.passed}/${data.scenarioCoverage.total} успешно`}>
-    <div className={styles.evaluationHeatmap}>
-      <div className={styles.evaluationHeatmapHeader}>
-        <span>Сценарий</span>
-        {data.scenarioCoverage.metricColumns.slice(0, 6).map((column) => <span key={column}>{metricLabel(column)}</span>)}
-      </div>
-      {data.scenarioCoverage.rows.slice(0, 6).map((row) => (
-        <div key={row.scenarioId ?? row.scenarioCode} className={styles.evaluationHeatmapRow}>
-          <strong>{row.scenarioCode ?? row.title}</strong>
-          {row.cells.slice(0, 6).map((cell) => (
-            <span key={cell.metricKey} className={`${styles.evaluationHeatCell} ${toneClass(cell.status)}`}>
-              {compactNumber(cell.value, 0)}
-            </span>
-          ))}
+    {data.scenarioCoverage.rows.length ? (
+      <div className={styles.evaluationHeatmap}>
+        <div className={styles.evaluationHeatmapHeader}>
+          <span>Сценарий</span>
+          {data.scenarioCoverage.metricColumns.slice(0, 6).map((column) => <span key={column}>{metricLabel(column)}</span>)}
         </div>
-      ))}
-      {!data.scenarioCoverage.rows.length ? <div className={styles.evaluationEmptyInline}>Нет сценариев</div> : null}
-    </div>
+        {data.scenarioCoverage.rows.slice(0, 6).map((row) => (
+          <div key={row.scenarioId ?? row.scenarioCode} className={styles.evaluationHeatmapRow}>
+            <strong>{row.scenarioCode ?? row.title}</strong>
+            {row.cells.slice(0, 6).map((cell) => (
+              <span key={cell.metricKey} className={`${styles.evaluationHeatCell} ${toneClass(cell.status)}`}>
+                {compactNumber(cell.value, 0)}
+              </span>
+            ))}
+          </div>
+        ))}
+      </div>
+    ) : (
+      <div className={styles.evaluationCoverageSummary}>
+        <div className={styles.evaluationCoverageStat}>
+          <span>Всего</span>
+          <strong>{data.scenarioCoverage.total}</strong>
+        </div>
+        <div className={styles.evaluationCoverageStat}>
+          <span>Успешно</span>
+          <strong>{data.scenarioCoverage.passed}</strong>
+        </div>
+        <div className={styles.evaluationCoverageStat}>
+          <span>С предупреждениями</span>
+          <strong>{data.scenarioCoverage.warning}</strong>
+        </div>
+        <div className={styles.evaluationCoverageStat}>
+          <span>Провалено</span>
+          <strong>{data.scenarioCoverage.failed}</strong>
+        </div>
+      </div>
+    )}
   </PanelCard>
 );
 
@@ -510,9 +745,11 @@ export const RelatedEntitiesPanel: React.FC<{ data: PanelData }> = ({ data }) =>
     ['Инструменты', data.relatedEntities.tools, <Database size={15} />],
     ['Дочерние агенты', data.relatedEntities.childAgents, <Network size={15} />],
   ] as const;
+  const hasAnyEntity = groups.some(([, items]) => items.length);
+
   return (
     <PanelCard title="Связанные сущности" subtitle="Контекст прогона">
-      <div className={styles.evaluationRelatedGrid}>
+      {hasAnyEntity ? <div className={styles.evaluationRelatedGrid}>
         {groups.map(([title, items, icon]) => (
           <div key={title} className={styles.evaluationRelatedGroup}>
             <strong>{icon}{title}</strong>
@@ -522,7 +759,12 @@ export const RelatedEntitiesPanel: React.FC<{ data: PanelData }> = ({ data }) =>
             {!items.length ? <small>—</small> : null}
           </div>
         ))}
-      </div>
+      </div> : (
+        <div className={styles.evaluationEmptyPanel}>
+          <strong>Связи не прикреплены</strong>
+          <span>Для этого run пока нет требований, тестов, документов или дочерних агентов.</span>
+        </div>
+      )}
     </PanelCard>
   );
 };
@@ -531,16 +773,16 @@ export const VerdictRail: React.FC<{ data: PanelData }> = ({ data }) => (
   <aside className={styles.evaluationVerdictRail}>
     <div className={`${styles.evaluationVerdictHero} ${toneClass(data.verdictRail.verdict ?? data.verdictRail.status)}`}>
       <span>{data.verdictRail.title}</span>
-      <strong>{compactNumber(data.verdictRail.score)} <small>/100</small></strong>
+      <strong>{compactNumber(overallScoreValue(data))} <small>/100</small></strong>
       <p>{data.verdictRail.message}</p>
     </div>
-    <div className={styles.evaluationRiskBox}>
+    {typeof data.verdictRail.regressionRisk.value === 'number' ? <div className={styles.evaluationRiskBox}>
       <div>
         <span>Риск регрессии</span>
         <strong>{compactNumber(data.verdictRail.regressionRisk.value)}%</strong>
       </div>
       <StatusPill value={data.verdictRail.regressionRisk.status} />
-    </div>
+    </div> : null}
     <div className={styles.evaluationWeightedList}>
       {data.verdictRail.weightedScores.slice(0, 7).map((score) => (
         <div key={score.key} className={styles.evaluationWeightedRow}>

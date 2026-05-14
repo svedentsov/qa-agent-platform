@@ -7,6 +7,7 @@ import com.svedentsov.qa.schedule.dto.ScheduleTimelineInterval;
 import com.svedentsov.qa.schedule.dto.ScheduleTimelineItem;
 import com.svedentsov.qa.schedule.dto.ScheduleTimelineItemAction;
 import com.svedentsov.qa.schedule.dto.ScheduleTimelineResourceUtilization;
+import com.svedentsov.qa.schedule.dto.ScheduleResourceRequirementResponse;
 import com.svedentsov.qa.schedule.dto.ScheduleTimelineResponse;
 import com.svedentsov.qa.schedule.dto.ScheduleTimelineSummary;
 import com.svedentsov.qa.schedule.dto.ScheduleWarning;
@@ -18,6 +19,9 @@ import com.svedentsov.qa.schedule.model.ScheduleTargetType;
 import com.svedentsov.qa.schedule.repository.JobExecutionRepository;
 import com.svedentsov.qa.schedule.repository.ScheduledJobRepository;
 import com.svedentsov.qa.schedule.service.ScheduleOccurrenceService.ScheduleOccurrence;
+import com.svedentsov.qa.schedule.service.ScheduleResourceService.ResourceAnalysis;
+import com.svedentsov.qa.schedule.service.ScheduleResourceService.ResourceSnapshot;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
@@ -53,6 +57,7 @@ public class ScheduleTimelineService {
     private static final long DEFAULT_DURATION_MS = Duration.ofMinutes(30).toMillis();
     private static final long MAX_TIMEOUT_AS_DURATION_MS = Duration.ofHours(6).toMillis();
     private static final int MAX_OCCURRENCES_PER_JOB = 1_000;
+    private static final int MAX_CONFLICTS = 300;
     private static final int DEFAULT_WORKER_CAPACITY = 4;
     private static final DateTimeFormatter LOCAL_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
@@ -61,7 +66,25 @@ public class ScheduleTimelineService {
     private final ScheduleCalculationService calculationService;
     private final ScheduleOccurrenceService occurrenceService;
     private final ScheduleTimelineConflictDetector conflictDetector;
+    private final ScheduleResourceService resourceService;
     private final Clock clock;
+
+    @Autowired
+    public ScheduleTimelineService(ScheduledJobRepository scheduledJobRepository,
+                                   JobExecutionRepository jobExecutionRepository,
+                                   ScheduleCalculationService calculationService,
+                                   ScheduleOccurrenceService occurrenceService,
+                                   ScheduleTimelineConflictDetector conflictDetector,
+                                   ScheduleResourceService resourceService,
+                                   Clock clock) {
+        this.scheduledJobRepository = scheduledJobRepository;
+        this.jobExecutionRepository = jobExecutionRepository;
+        this.calculationService = calculationService;
+        this.occurrenceService = occurrenceService;
+        this.conflictDetector = conflictDetector;
+        this.resourceService = resourceService;
+        this.clock = clock;
+    }
 
     public ScheduleTimelineService(ScheduledJobRepository scheduledJobRepository,
                                    JobExecutionRepository jobExecutionRepository,
@@ -69,12 +92,13 @@ public class ScheduleTimelineService {
                                    ScheduleOccurrenceService occurrenceService,
                                    ScheduleTimelineConflictDetector conflictDetector,
                                    Clock clock) {
-        this.scheduledJobRepository = scheduledJobRepository;
-        this.jobExecutionRepository = jobExecutionRepository;
-        this.calculationService = calculationService;
-        this.occurrenceService = occurrenceService;
-        this.conflictDetector = conflictDetector;
-        this.clock = clock;
+        this(scheduledJobRepository,
+                jobExecutionRepository,
+                calculationService,
+                occurrenceService,
+                conflictDetector,
+                null,
+                clock);
     }
 
     public Mono<ScheduleTimelineResponse> getTimeline(Instant from,
@@ -96,14 +120,19 @@ public class ScheduleTimelineService {
             Mono<List<JobExecution>> executions = jobExecutionRepository
                     .findTimelineExecutions(historyStart, timelineQuery.to())
                     .collectList();
+            Mono<ResourceSnapshot> resourceSnapshot = resourceService == null
+                    ? Mono.just(ScheduleResourceService.defaultSnapshot())
+                    : resourceService.loadSnapshot()
+                    .onErrorReturn(ScheduleResourceService.defaultSnapshot());
 
-            return Mono.zip(jobs, executions)
-                    .map(tuple -> buildTimeline(tuple.getT1(), tuple.getT2(), timelineQuery));
+            return Mono.zip(jobs, executions, resourceSnapshot)
+                    .map(tuple -> buildTimeline(tuple.getT1(), tuple.getT2(), tuple.getT3(), timelineQuery));
         });
     }
 
     private ScheduleTimelineResponse buildTimeline(List<ScheduledJob> allJobs,
                                                    List<JobExecution> executions,
+                                                   ResourceSnapshot resourceSnapshot,
                                                    TimelineQuery query) {
         Instant generatedAt = clock.instant();
         List<ScheduledJob> filteredJobs = allJobs.stream()
@@ -147,10 +176,14 @@ public class ScheduleTimelineService {
                 .sorted(Comparator.comparing(ScheduleTimelineItem::scheduledAt)
                         .thenComparing(ScheduleTimelineItem::name, Comparator.nullsLast(String::compareToIgnoreCase)))
                 .toList();
-        List<ScheduleTimelineConflict> conflicts = conflictDetector.detect(statusFilteredItems, 300);
-        List<ScheduleTimelineItem> finalItems = applyConflictWarnings(statusFilteredItems, conflicts);
+        List<ScheduleTimelineItem> resourceAwareItems = attachResourceRequirements(statusFilteredItems, resourceSnapshot);
+        List<ScheduleTimelineConflict> scheduleConflicts = conflictDetector.detect(resourceAwareItems, MAX_CONFLICTS);
+        ResourceAnalysis resourceAnalysis = analyzeResources(resourceAwareItems, resourceSnapshot, query);
+        List<ScheduleTimelineConflict> conflicts = Stream.concat(scheduleConflicts.stream(), resourceAnalysis.conflicts().stream())
+                .limit(MAX_CONFLICTS)
+                .toList();
+        List<ScheduleTimelineItem> finalItems = applyLaneLayout(applyConflictWarnings(resourceAwareItems, conflicts), conflicts);
         List<ScheduleTimelineInterval> intervals = intervals(finalItems, conflicts, query);
-        List<ScheduleTimelineResourceUtilization> resources = resourceUtilization(finalItems, query);
 
         return new ScheduleTimelineResponse(
                 query.from(),
@@ -162,7 +195,7 @@ public class ScheduleTimelineService {
                 groups(finalItems),
                 intervals,
                 conflicts,
-                resources,
+                resourceAnalysis.utilization(),
                 filterOptions(allJobs),
                 summary(filteredJobs, finalItems, conflicts)
         );
@@ -329,14 +362,124 @@ public class ScheduleTimelineService {
                     warnings.add(new ScheduleWarning("SCHEDULE_CONFLICT", "warning",
                             "Найдено конфликтов для запуска: " + itemConflicts.size()));
                     String severity = "critical".equals(item.severity()) ? "critical" : "warning";
-                    return copyItem(item, warnings, severity);
+                    return copyItem(item,
+                            warnings,
+                            severity,
+                            item.resourceRequirements(),
+                            item.laneIndex(),
+                            item.laneCount(),
+                            itemConflicts.size(),
+                            item.actionAvailabilityReason());
                 })
                 .toList();
     }
 
+    private List<ScheduleTimelineItem> attachResourceRequirements(List<ScheduleTimelineItem> items,
+                                                                  ResourceSnapshot snapshot) {
+        ResourceSnapshot effectiveSnapshot = snapshot == null ? ScheduleResourceService.defaultSnapshot() : snapshot;
+        return items.stream()
+                .map(item -> copyItem(item,
+                        item.warnings(),
+                        item.severity(),
+                        resourceService == null
+                                ? fallbackRequirements(item, effectiveSnapshot)
+                                : resourceService.requirementsForItem(item, effectiveSnapshot),
+                        item.laneIndex(),
+                        item.laneCount(),
+                        item.blockingConflictCount(),
+                        item.actionAvailabilityReason()))
+                .toList();
+    }
+
+    private ResourceAnalysis analyzeResources(List<ScheduleTimelineItem> items,
+                                              ResourceSnapshot snapshot,
+                                              TimelineQuery query) {
+        if (resourceService == null) {
+            return new ResourceAnalysis(resourceUtilization(items, query), List.of());
+        }
+        return resourceService.analyze(items, query.from(), query.to(), query.bucketMinutes(), snapshot);
+    }
+
+    private List<ScheduleResourceRequirementResponse> fallbackRequirements(ScheduleTimelineItem item,
+                                                                           ResourceSnapshot snapshot) {
+        ResourceSnapshot effectiveSnapshot = snapshot == null ? ScheduleResourceService.defaultSnapshot() : snapshot;
+        return List.of(new ScheduleResourceRequirementResponse(
+                null,
+                item.scheduledJobId(),
+                ScheduleResourceService.DEFAULT_WORKER_POOL_CODE,
+                effectiveSnapshot.pool(ScheduleResourceService.DEFAULT_WORKER_POOL_CODE).getName(),
+                effectiveSnapshot.pool(ScheduleResourceService.DEFAULT_WORKER_POOL_CODE).getType(),
+                1,
+                "SHARED",
+                "default"
+        ));
+    }
+
+    private List<ScheduleTimelineItem> applyLaneLayout(List<ScheduleTimelineItem> items,
+                                                       List<ScheduleTimelineConflict> conflicts) {
+        if (items.isEmpty()) {
+            return items;
+        }
+        Map<Long, Integer> conflictsByJob = conflicts.stream()
+                .flatMap(conflict -> conflict.scheduledJobIds().stream())
+                .filter(Objects::nonNull)
+                .collect(Collectors.toMap(Function.identity(), ignored -> 1, Integer::sum));
+        Map<String, List<ScheduleTimelineItem>> byGroup = items.stream()
+                .collect(Collectors.groupingBy(ScheduleTimelineItem::groupId, LinkedHashMap::new, Collectors.toList()));
+        Map<String, Integer> laneByItem = new HashMap<>();
+        Map<String, Integer> laneCountByGroup = new HashMap<>();
+
+        for (Map.Entry<String, List<ScheduleTimelineItem>> entry : byGroup.entrySet()) {
+            List<Instant> laneEnds = new ArrayList<>();
+            List<ScheduleTimelineItem> sorted = entry.getValue().stream()
+                    .sorted(Comparator.comparing(ScheduleTimelineItem::scheduledAt)
+                            .thenComparing(ScheduleTimelineItem::estimatedEndAt))
+                    .toList();
+            for (ScheduleTimelineItem item : sorted) {
+                int laneIndex = firstFreeLane(laneEnds, item.scheduledAt());
+                if (laneIndex == laneEnds.size()) {
+                    laneEnds.add(item.estimatedEndAt());
+                } else {
+                    laneEnds.set(laneIndex, item.estimatedEndAt());
+                }
+                laneByItem.put(item.itemId(), laneIndex);
+            }
+            laneCountByGroup.put(entry.getKey(), Math.max(1, laneEnds.size()));
+        }
+
+        return items.stream()
+                .map(item -> {
+                    int conflictCount = conflictsByJob.getOrDefault(item.scheduledJobId(), item.blockingConflictCount());
+                    return copyItem(item,
+                            item.warnings(),
+                            item.severity(),
+                            item.resourceRequirements(),
+                            laneByItem.getOrDefault(item.itemId(), 0),
+                            laneCountByGroup.getOrDefault(item.groupId(), 1),
+                            conflictCount,
+                            conflictCount > 0 ? "Есть конфликт расписания или ресурсов" : item.actionAvailabilityReason());
+                })
+                .toList();
+    }
+
+    private int firstFreeLane(List<Instant> laneEnds, Instant scheduledAt) {
+        for (int index = 0; index < laneEnds.size(); index++) {
+            Instant endAt = laneEnds.get(index);
+            if (endAt == null || !endAt.isAfter(scheduledAt)) {
+                return index;
+            }
+        }
+        return laneEnds.size();
+    }
+
     private ScheduleTimelineItem copyItem(ScheduleTimelineItem item,
                                           List<ScheduleWarning> warnings,
-                                          String severity) {
+                                          String severity,
+                                          List<ScheduleResourceRequirementResponse> resourceRequirements,
+                                          int laneIndex,
+                                          int laneCount,
+                                          int blockingConflictCount,
+                                          String actionAvailabilityReason) {
         return new ScheduleTimelineItem(
                 item.itemId(),
                 item.scheduledJobId(),
@@ -359,7 +502,12 @@ public class ScheduleTimelineService {
                 item.enabled(),
                 severity,
                 warnings,
-                item.actions()
+                item.actions(),
+                resourceRequirements,
+                laneIndex,
+                laneCount,
+                blockingConflictCount,
+                actionAvailabilityReason
         );
     }
 
@@ -556,10 +704,10 @@ public class ScheduleTimelineService {
     }
 
     private String groupId(ScheduledJob job) {
-        if (ScheduleTargetType.AGENT.equals(job.getTargetType())) {
-            return "AGENT";
+        if (job.getTargetType() != null) {
+            return job.getTargetType().name();
         }
-        if (ScheduleTargetType.PIPELINE.equals(job.getTargetType()) || hasText(job.getPipelineName())) {
+        if (hasText(job.getPipelineName())) {
             return "PIPELINE";
         }
         return "OTHER";
@@ -569,6 +717,10 @@ public class ScheduleTimelineService {
         return switch (groupId) {
             case "AGENT" -> "Агенты";
             case "PIPELINE" -> "Пайплайны";
+            case "TMS" -> "TMS";
+            case "KNOWLEDGE" -> "База знаний";
+            case "MAINTENANCE" -> "Обслуживание";
+            case "INTEGRATION" -> "Интеграции";
             default -> "Другие";
         };
     }
@@ -577,7 +729,11 @@ public class ScheduleTimelineService {
         return switch (groupId) {
             case "AGENT" -> 0;
             case "PIPELINE" -> 1;
-            default -> 2;
+            case "TMS" -> 2;
+            case "KNOWLEDGE" -> 3;
+            case "MAINTENANCE" -> 4;
+            case "INTEGRATION" -> 5;
+            default -> 6;
         };
     }
 
@@ -600,13 +756,16 @@ public class ScheduleTimelineService {
 
     private String triggerLabel(ScheduledJob job) {
         if (JobTriggerType.CRON.equals(job.getTriggerType())) {
-            return "CRON " + Optional.ofNullable(job.getCronExpression()).orElse("");
+            return "Расписание " + Optional.ofNullable(job.getCronExpression()).orElse("");
         }
         if (JobTriggerType.INTERVAL.equals(job.getTriggerType())) {
             return "Интервал каждые " + humanDuration(job.getIntervalMs());
         }
         if (JobTriggerType.ONE_TIME.equals(job.getTriggerType())) {
             return "Однократно";
+        }
+        if (JobTriggerType.EVENT.equals(job.getTriggerType())) {
+            return "По событию";
         }
         return "Неизвестный триггер";
     }

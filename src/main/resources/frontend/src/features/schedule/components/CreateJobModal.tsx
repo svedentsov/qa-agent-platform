@@ -69,11 +69,16 @@ const triggerLabels: Record<JobTriggerType, string> = {
     CRON: 'Расписание',
     INTERVAL: 'Интервал',
     ONE_TIME: 'Один раз',
+    EVENT: 'Событие',
 };
 
 const targetTypeLabels: Record<ScheduleTargetType, string> = {
     AGENT: 'Агент',
     PIPELINE: 'Пайплайн',
+    TMS: 'TMS',
+    KNOWLEDGE: 'База знаний',
+    MAINTENANCE: 'Обслуживание',
+    INTEGRATION: 'Интеграция',
 };
 
 const mappingLevelLabels: Record<ScheduleMappingLevel, string> = {
@@ -297,6 +302,20 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
             );
         }
 
+        if (formData.triggerType === 'EVENT') {
+            return (
+                <FormField label="Событие">
+                    <input
+                        type="text"
+                        className={styles.input}
+                        value="Запуск по внешнему событию"
+                        disabled
+                    />
+                    <div className={styles.helpText}>Событийные задачи не имеют прогнозируемых будущих запусков.</div>
+                </FormField>
+            );
+        }
+
         return (
             <FormField label="Дата и время запуска">
                 <input
@@ -425,8 +444,9 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                                     onChange={(e) => setFormData({ ...formData, targetType: e.target.value as ScheduleTargetType | '' })}
                                 >
                                     <option value="">Только обработчик</option>
-                                    <option value="AGENT">{targetTypeLabels.AGENT}</option>
-                                    <option value="PIPELINE">{targetTypeLabels.PIPELINE}</option>
+                                    {(Object.keys(targetTypeLabels) as ScheduleTargetType[]).map(type => (
+                                        <option key={type} value={type}>{targetTypeLabels[type]}</option>
+                                    ))}
                                 </select>
                             </FormField>
                             <FormField label="Уровень">
