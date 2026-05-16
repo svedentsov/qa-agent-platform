@@ -1,16 +1,19 @@
-import { FC, useEffect } from 'react';
-import { Send, Square, Paperclip, Loader2, Bot, Book, X, FileText, AtSign, Library } from 'lucide-react';
+import { FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Send, Square, Paperclip, Loader2, Bot, Book, X, FileText, AtSign, Library, ChevronDown, Check } from 'lucide-react';
 import { ScrollToBottomButton } from '../../../components/ScrollToBottomButton';
 import { Tooltip } from '../../../components/Tooltip';
 import { useChatInput } from '../hooks/useChatInput';
-import { useQueryClient } from '@tanstack/react-query';
-import { FileDto, PromptUsage } from '@/types';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { api } from '@/api';
+import { SelectionPopover, selectionPopoverStyles } from '@/components/shared/molecules';
+import { useClickOutside } from '@/hooks/useClickOutside';
+import { FileDto, OllamaModel, PromptUsage } from '@/types';
 import { PromptVariableDialog } from './PromptVariableDialog';
 import { PromptPickerMenu } from './PromptPickerMenu';
 import styles from './ChatInput.module.css';
 
 interface ChatInputProps {
-    onSendMessage: (text: string, fileIds?: string[], knowledgePageIds?: string[], promptUsages?: PromptUsage[]) => void;
+    onSendMessage: (text: string, fileIds?: string[], knowledgePageIds?: string[], promptUsages?: PromptUsage[], modelName?: string) => void;
     onStopGenerating: () => void;
     onUpload: (file: File) => void;
     isLoading: boolean;
@@ -22,6 +25,55 @@ interface ChatInputProps {
     layoutMode: 'full' | 'centered';
 }
 
+const MODEL_SELECTION_STORAGE_KEY = 'chat.selectedModelName';
+
+interface ModelOption {
+    value: string;
+    label: string;
+    description: string;
+}
+
+const AUTO_MODEL_OPTION: ModelOption = {
+    value: '',
+    label: 'Авто',
+    description: 'Системная модель по умолчанию',
+};
+
+const EMBEDDING_MODEL_FAMILY_HINTS = new Set(['bert', 'nomic-bert', 'sentence-transformers']);
+const EMBEDDING_MODEL_NAME_HINTS = ['embed', 'embedding', 'mxbai', 'nomic-embed', 'bge', 'all-minilm'];
+
+const isChatCapableModel = (model: OllamaModel): boolean => {
+    const families = [
+        model.details?.family,
+        ...(model.details?.families ?? []),
+    ]
+        .filter((family): family is string => Boolean(family))
+        .map((family) => family.toLowerCase());
+    const modelName = (model.name || model.model || '').toLowerCase();
+
+    if (families.some((family) => EMBEDDING_MODEL_FAMILY_HINTS.has(family))) {
+        return false;
+    }
+
+    return !EMBEDDING_MODEL_NAME_HINTS.some((hint) => modelName.includes(hint));
+};
+
+const formatModelDescription = (model: OllamaModel): string => {
+    const details = model.details;
+    return [
+        details?.parameter_size,
+        details?.quantization_level,
+        details?.family,
+    ].filter(Boolean).join(' · ') || 'Локальная модель';
+};
+
+const readStoredModelName = (): string => {
+    if (typeof window === 'undefined') {
+        return '';
+    }
+    return window.localStorage.getItem(MODEL_SELECTION_STORAGE_KEY) ?? '';
+};
+
 export const ChatInput: FC<ChatInputProps> = (props) => {
     const {
         onSendMessage, onStopGenerating, onUpload, isLoading, isUploading,
@@ -29,17 +81,42 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
         onClearSelection, layoutMode
     } = props;
 
+    const queryClient = useQueryClient();
+    const modelSelectorRef = useRef<HTMLDivElement>(null);
+    const [selectedModelName, setSelectedModelName] = useState(readStoredModelName);
+    const [isModelMenuOpen, setIsModelMenuOpen] = useState(false);
+    const { data: models = [], isLoading: isModelsLoading, isError: isModelsError } = useQuery({
+        queryKey: ['models'],
+        queryFn: api.getModels,
+        staleTime: 30_000,
+    });
+    const filesData = queryClient.getQueryData<{content: FileDto[]}>(['files', 0, 20, {id:'createdAt', desc:true}, '']);
+    const attachedFiles = (filesData?.content || []).filter(f => selectedFileIds.has(f.id));
+    const chatModels = useMemo(() => models.filter(isChatCapableModel), [models]);
+    const modelOptions = useMemo<ModelOption[]>(() => [
+        AUTO_MODEL_OPTION,
+        ...chatModels.map((model) => ({
+            value: model.name,
+            label: model.name,
+            description: formatModelDescription(model),
+        })),
+    ], [chatModels]);
+    const selectedModel = modelOptions.find((option) => option.value === selectedModelName) ?? AUTO_MODEL_OPTION;
     const {
         editorRef, fileInputRef, inputLength, agentMentionCount, knowledgeMentionCount, promptUsageCount,
         queryLimit, isOverLimit, isSendDisabled, sendDisabledReason, isStreaming,
         handleAttachClick, handleInput, handlePaste, handleKeyDown, submitMessage,
         mentionState, knowledgeState, promptState, toggleKnowledgeMenu,
         openPromptMenu, promptDialog, closePromptDialog, renderPendingPrompt
-    } = useChatInput({ onSendMessage, onUpload, onClearSelection, selectedFileIds, isLoading, isUploading });
-
-    const queryClient = useQueryClient();
-    const filesData = queryClient.getQueryData<{content: FileDto[]}>(['files', 0, 20, {id:'createdAt', desc:true}, '']);
-    const attachedFiles = (filesData?.content || []).filter(f => selectedFileIds.has(f.id));
+    } = useChatInput({
+        onSendMessage,
+        onUpload,
+        onClearSelection,
+        selectedFileIds,
+        isLoading,
+        isUploading,
+        selectedModelName: selectedModel.value,
+    });
     const showCharacterCount = inputLength > queryLimit * 0.8 || isOverLimit;
     const hasContextPills = attachedFiles.length > 0 || agentMentionCount > 0 || knowledgeMentionCount > 0 || promptUsageCount > 0;
     const promptDialogApplyLabel = promptState.insertMode === 'send'
@@ -66,6 +143,37 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
                         <span>Новая строка (Shift + Enter)</span>
                     </div>
                 );
+
+    useClickOutside(modelSelectorRef, () => setIsModelMenuOpen(false));
+
+    useEffect(() => {
+        if (isModelsLoading || isModelsError || !selectedModelName) {
+            return;
+        }
+
+        const isSelectedModelAvailable = chatModels.some((model) => model.name === selectedModelName);
+        if (isSelectedModelAvailable) {
+            return;
+        }
+
+        setSelectedModelName('');
+        if (typeof window !== 'undefined') {
+            window.localStorage.removeItem(MODEL_SELECTION_STORAGE_KEY);
+        }
+    }, [chatModels, isModelsError, isModelsLoading, selectedModelName]);
+
+    const selectModel = useCallback((modelName: string) => {
+        setSelectedModelName(modelName);
+        if (typeof window !== 'undefined') {
+            if (modelName) {
+                window.localStorage.setItem(MODEL_SELECTION_STORAGE_KEY, modelName);
+            } else {
+                window.localStorage.removeItem(MODEL_SELECTION_STORAGE_KEY);
+            }
+        }
+        setIsModelMenuOpen(false);
+        editorRef.current?.focus();
+    }, [editorRef]);
 
     useEffect(() => {
         editorRef.current?.focus();
@@ -216,21 +324,83 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
                                     {inputLength}/{queryLimit}
                                 </span>
                             )}
-                            <Tooltip
-                                content={submitTooltipContent}
-                                position="top"
+                            <div
+                                ref={modelSelectorRef}
+                                className={styles.modelSelector}
+                                onClick={(event) => event.stopPropagation()}
                             >
-                                <button
-                                    type="button"
-                                    onClick={isStreaming ? onStopGenerating : submitMessage}
-                                    disabled={!isStreaming && isSendDisabled}
-                                    className={styles.submitButton}
-                                    aria-label={isStreaming ? "Остановить генерацию" : "Отправить запрос"}
-                                    title={typeof submitTooltipContent === 'string' ? submitTooltipContent : 'Отправить запрос'}
+                                <Tooltip content={`Модель: ${selectedModel.label}`} position="top">
+                                    <button
+                                        type="button"
+                                        className={`${styles.modelButton} ${isModelMenuOpen ? styles.modelButtonActive : ''}`}
+                                        onClick={() => setIsModelMenuOpen((open) => !open)}
+                                        onKeyDown={(event) => {
+                                            if (event.key === 'Escape') {
+                                                setIsModelMenuOpen(false);
+                                            }
+                                        }}
+                                        disabled={isLoading}
+                                        aria-haspopup="menu"
+                                        aria-expanded={isModelMenuOpen}
+                                        aria-label={`Выбрать модель: ${selectedModel.label}`}
+                                        title={`Модель: ${selectedModel.label}`}
+                                    >
+                                        <span className={styles.modelButtonText}>{selectedModel.label}</span>
+                                        <ChevronDown size={14} className={isModelMenuOpen ? styles.modelChevronOpen : ''} />
+                                    </button>
+                                </Tooltip>
+                                {isModelMenuOpen && (
+                                    <SelectionPopover align="end" size="md" role="menu" aria-label="Выбор модели">
+                                        <div className={selectionPopoverStyles.list}>
+                                            {modelOptions.map((option) => {
+                                                const isSelected = option.value === selectedModel.value;
+                                                return (
+                                                    <button
+                                                        key={option.value || 'auto'}
+                                                        type="button"
+                                                        className={`${selectionPopoverStyles.item} ${isSelected ? selectionPopoverStyles.itemActive : ''}`}
+                                                        onClick={() => selectModel(option.value)}
+                                                        role="menuitemradio"
+                                                        aria-checked={isSelected}
+                                                    >
+                                                        <span className={selectionPopoverStyles.itemContent}>
+                                                            <span className={selectionPopoverStyles.itemTitle}>{option.label}</span>
+                                                            <span className={selectionPopoverStyles.itemDescription}>{option.description}</span>
+                                                        </span>
+                                                        {isSelected && <Check size={16} className={selectionPopoverStyles.itemCheck} />}
+                                                    </button>
+                                                );
+                                            })}
+                                            {isModelsLoading && (
+                                                <div className={selectionPopoverStyles.status}>
+                                                    <Loader2 size={14} className="animate-spin" />
+                                                    <span>Загрузка моделей</span>
+                                                </div>
+                                            )}
+                                            {!isModelsLoading && chatModels.length === 0 && (
+                                                <div className={selectionPopoverStyles.status}>Нет доступных чат-моделей</div>
+                                            )}
+                                        </div>
+                                    </SelectionPopover>
+                                )}
+                            </div>
+                            <div className={styles.submitButtonSlot}>
+                                <Tooltip
+                                    content={submitTooltipContent}
+                                    position="top"
                                 >
-                                    {isStreaming ? <Square size={18} fill="currentColor" /> : <Send size={18} />}
-                                </button>
-                            </Tooltip>
+                                    <button
+                                        type="button"
+                                        onClick={isStreaming ? onStopGenerating : submitMessage}
+                                        disabled={!isStreaming && isSendDisabled}
+                                        className={styles.submitButton}
+                                        aria-label={isStreaming ? "Остановить генерацию" : "Отправить запрос"}
+                                        title={typeof submitTooltipContent === 'string' ? submitTooltipContent : 'Отправить запрос'}
+                                    >
+                                        {isStreaming ? <Square size={18} fill="currentColor" /> : <Send size={18} />}
+                                    </button>
+                                </Tooltip>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -283,7 +453,6 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
                     <PromptPickerMenu
                         isOpen={promptState.isOpen}
                         prompts={promptState.filteredPrompts}
-                        totalCount={promptState.totalCount}
                         searchTerm={promptState.searchTerm}
                         onClose={promptState.closePicker}
                         onSearchTermChange={promptState.setSearchTerm}

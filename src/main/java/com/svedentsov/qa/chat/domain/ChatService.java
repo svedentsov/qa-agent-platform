@@ -22,18 +22,30 @@ public class ChatService {
     private final LlmClient llmClient;
 
     public Mono<Tuple2<String, Prompt>> processChatRequestAsync(List<Message> history) {
+        return processChatRequestAsync(history, null);
+    }
+
+    public Mono<Tuple2<String, Prompt>> processChatRequestAsync(List<Message> history, String modelName) {
         log.info("Обработка 'чистого' асинхронного запроса в чат.");
         Prompt prompt = new Prompt(history);
-        return llmClient.callChat(prompt, ModelCapability.BALANCED, false, false);
+        return llmClient.callChat(prompt, ModelCapability.BALANCED, false, false, modelName);
     }
 
     public Flux<String> processChatRequestStream(Prompt prompt) {
+        return processChatRequestStream(prompt, null);
+    }
+
+    public Flux<String> processChatRequestStream(Prompt prompt, String modelName) {
         log.info("Обработка 'чистого' потокового запроса в чат.");
-        return llmClient.streamChat(prompt, ModelCapability.BALANCED, false);
+        return llmClient.streamChat(prompt, ModelCapability.BALANCED, false, modelName);
     }
 
     public Flux<ChatResponse> processChatRequestStreamFullResponse(Prompt prompt) {
+        return processChatRequestStreamFullResponse(prompt, null);
+    }
+
+    public Flux<ChatResponse> processChatRequestStreamFullResponse(Prompt prompt, String modelName) {
         log.info("Обработка 'чистого' потокового запроса в чат с метаданными.");
-        return llmClient.streamChatResponse(prompt, ModelCapability.BALANCED, true);
+        return llmClient.streamChatResponse(prompt, ModelCapability.BALANCED, true, modelName);
     }
 }

@@ -33,14 +33,15 @@ const useFileAttachment = (sessionId: string) => {
 const useMessageSender = (sessionId: string) => {
     const queryClient = useQueryClient();
     const { startStream, stopStream } = useStreamManager();
-    const sendMessage = useCallback((inputText: string, fileIds?: string[], knowledgePageIds?: string[], promptUsages?: PromptUsage[]) => {
+    const sendMessage = useCallback((inputText: string, fileIds?: string[], knowledgePageIds?: string[], promptUsages?: PromptUsage[], modelName?: string) => {
         const userMessage: Message = {
             id: uuidv4(),
             type: 'user',
             text: inputText,
             createdAt: new Date().toISOString(),
             fileIds,
-            promptUsages
+            promptUsages,
+            modelName
         };
 
         const assistantMessage: Message = {
@@ -75,7 +76,7 @@ const useMessageSender = (sessionId: string) => {
             });
         });
 
-        startStream(sessionId, inputText, assistantMessage.id, [...(queryClient.getQueryData<Message[]>(['messages', sessionId]) || []).slice(0, -1), userMessage], fileIds, knowledgePageIds, undefined, promptUsages);
+        startStream(sessionId, inputText, assistantMessage.id, [...(queryClient.getQueryData<Message[]>(['messages', sessionId]) || []).slice(0, -1), userMessage], fileIds, knowledgePageIds, undefined, promptUsages, modelName);
     }, [queryClient, sessionId, startStream]);
 
     const regenerateMessage = useCallback((messageToRegenerate: Message, currentMessages: Message[]) => {
@@ -125,7 +126,8 @@ const useMessageSender = (sessionId: string) => {
 
         queryClient.setQueryData<Message[]>(['messages', sessionId], (old = []) => [...old, newAssistantMessage]);
 
-        startStream(sessionId, userMessage.text, newAssistantMessage.id, historySlice, userMessage.fileIds, undefined, parentMessageId, userMessage.promptUsages);
+        const modelName = userMessage.modelName ?? (messageToRegenerate.type === 'assistant' ? messageToRegenerate.generationStats?.model : undefined);
+        startStream(sessionId, userMessage.text, newAssistantMessage.id, historySlice, userMessage.fileIds, undefined, parentMessageId, userMessage.promptUsages, modelName);
     }, [queryClient, sessionId, startStream]);
 
     return { sendMessage, regenerateMessage, stopStream };

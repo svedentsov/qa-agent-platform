@@ -4,11 +4,16 @@ import styles from './ScrollOverlay.module.css';
 
 const SCROLLBAR_SIZE = 10;
 const PIXELS_PER_LINE = 16;
+const MAX_HORIZONTAL_WHEEL_STEP = 72;
 
 interface ScrollOverlayProps extends HTMLAttributes<HTMLDivElement> {
   children: React.ReactNode;
   hidden?: boolean;
+  hideHorizontalScrollbar?: boolean;
   hideVerticalScrollbar?: boolean;
+  horizontalOverlayOffsetX?: number;
+  routeVerticalWheelToAncestor?: boolean;
+  scrollRight?: boolean;
   verticalOverlayScope?: 'self' | 'parent';
 }
 
@@ -30,17 +35,65 @@ interface ContainerRect {
   height: number;
 }
 
+const normalizeWheelDeltaValue = (delta: number, deltaMode: number, pageSize: number): number => {
+  if (deltaMode === 1) {
+    return delta * PIXELS_PER_LINE;
+  }
+
+  if (deltaMode === 2) {
+    return delta * pageSize;
+  }
+
+  return delta;
+};
+
+const canScrollVertically = (element: HTMLElement): boolean => {
+  const overflowY = window.getComputedStyle(element).overflowY;
+  return /(auto|scroll|overlay)/.test(overflowY) && element.scrollHeight - element.clientHeight > 1;
+};
+
+const getNearestVerticalScrollHost = (element: HTMLElement | null): HTMLElement | null => {
+  let current = element?.parentElement ?? null;
+
+  while (current && current !== document.body) {
+    if (canScrollVertically(current)) {
+      return current;
+    }
+    current = current.parentElement;
+  }
+
+  return document.scrollingElement instanceof HTMLElement ? document.scrollingElement : null;
+};
+
+const scrollNearestVerticalAncestor = (element: HTMLElement | null, delta: number) => {
+  const verticalHost = getNearestVerticalScrollHost(element);
+
+  if (verticalHost) {
+    verticalHost.scrollTop += delta;
+    return;
+  }
+
+  window.scrollBy({ top: delta, behavior: 'auto' });
+};
+
 export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
   children,
   className = '',
   hidden = false,
+  hideHorizontalScrollbar = false,
   hideVerticalScrollbar = false,
+  horizontalOverlayOffsetX = 0,
+  routeVerticalWheelToAncestor = false,
+  scrollRight = true,
   verticalOverlayScope = 'self',
   onWheel,
   ...props
 }, forwardedRef) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<number | null>(null);
+  const horizontalWheelFrameRef = useRef<number | null>(null);
+  const horizontalWheelDeltaRef = useRef(0);
+  const horizontalWheelHostRef = useRef<HTMLElement | null>(null);
   const [scrollState, setScrollState] = useState<ScrollState>({
     scrollTop: 0,
     scrollLeft: 0,
@@ -74,6 +127,7 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
     height: 0
   });
   const [isHovered, setIsHovered] = useState(false);
+  const [isScrollbarDragging, setIsScrollbarDragging] = useState(false);
 
   useImperativeHandle(forwardedRef, () => containerRef.current as HTMLDivElement, []);
 
@@ -88,15 +142,18 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
     return containerRef.current;
   }, []);
 
-  // Автоскролл вправо при загрузке
   useEffect(() => {
+    if (!scrollRight) {
+      return undefined;
+    }
+
     const timer = setTimeout(() => {
       if (containerRef.current) {
         containerRef.current.scrollLeft = containerRef.current.scrollWidth;
       }
     }, 0);
     return () => clearTimeout(timer);
-  }, []);
+  }, [scrollRight]);
 
   const updateScrollState = useCallback(() => {
     if (containerRef.current) {
@@ -160,6 +217,46 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
     });
   }, [updateScrollState]);
 
+  const cancelHorizontalWheelAnimation = useCallback(() => {
+    if (horizontalWheelFrameRef.current !== null) {
+      cancelAnimationFrame(horizontalWheelFrameRef.current);
+      horizontalWheelFrameRef.current = null;
+    }
+    horizontalWheelDeltaRef.current = 0;
+    horizontalWheelHostRef.current = null;
+  }, []);
+
+  const scheduleHorizontalWheelScroll = useCallback((horizontalHost: HTMLElement) => {
+    if (horizontalWheelHostRef.current && horizontalWheelHostRef.current !== horizontalHost) {
+      cancelHorizontalWheelAnimation();
+    }
+
+    horizontalWheelHostRef.current = horizontalHost;
+
+    if (horizontalWheelFrameRef.current !== null) {
+      return;
+    }
+
+    const step = () => {
+      const host = horizontalWheelHostRef.current;
+
+      if (!host) {
+        horizontalWheelFrameRef.current = null;
+        horizontalWheelHostRef.current = null;
+        return;
+      }
+
+      const delta = horizontalWheelDeltaRef.current;
+      horizontalWheelDeltaRef.current = 0;
+      horizontalWheelFrameRef.current = null;
+      horizontalWheelHostRef.current = null;
+      host.scrollLeft += delta;
+      scheduleScrollStateUpdate();
+    };
+
+    horizontalWheelFrameRef.current = requestAnimationFrame(step);
+  }, [cancelHorizontalWheelAnimation, scheduleScrollStateUpdate]);
+
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -189,6 +286,7 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
     if (horizontalHost && horizontalHost !== container) {
       horizontalHost.addEventListener('scroll', handleScroll, { passive: true });
     }
+    window.addEventListener('scroll', handleScroll, true);
     window.addEventListener('resize', handleResize);
 
     return () => {
@@ -197,6 +295,7 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
       if (horizontalHost && horizontalHost !== container) {
         horizontalHost.removeEventListener('scroll', handleScroll);
       }
+      window.removeEventListener('scroll', handleScroll, true);
       window.removeEventListener('resize', handleResize);
       resizeObserver.disconnect();
       mutationObserver.disconnect();
@@ -204,8 +303,9 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
         cancelAnimationFrame(frameRef.current);
         frameRef.current = null;
       }
+      cancelHorizontalWheelAnimation();
     };
-  }, [updateScrollState, scheduleScrollStateUpdate, getHorizontalScrollHost]);
+  }, [updateScrollState, scheduleScrollStateUpdate, getHorizontalScrollHost, cancelHorizontalWheelAnimation]);
 
   const handleScroll = useCallback((scrollTop: number) => {
     if (containerRef.current) {
@@ -217,27 +317,65 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
   const handleHorizontalScroll = useCallback((scrollLeft: number) => {
     const horizontalHost = getHorizontalScrollHost();
     if (horizontalHost) {
+      cancelHorizontalWheelAnimation();
       horizontalHost.scrollLeft = scrollLeft;
       updateScrollState();
     }
-  }, [getHorizontalScrollHost, updateScrollState]);
+  }, [cancelHorizontalWheelAnimation, getHorizontalScrollHost, updateScrollState]);
 
   const normalizeWheelDelta = useCallback((event: React.WheelEvent<HTMLDivElement>) => {
-    const baseDelta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+    const baseDelta = event.shiftKey && Math.abs(event.deltaY) > 0
+      ? event.deltaY
+      : (Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY);
 
-    if (event.deltaMode === 1) {
-      return baseDelta * PIXELS_PER_LINE;
-    }
-
-    if (event.deltaMode === 2) {
-      return baseDelta * (containerRef.current?.clientWidth ?? window.innerWidth);
-    }
-
-    return baseDelta;
+    return normalizeWheelDeltaValue(
+      baseDelta,
+      event.deltaMode,
+      containerRef.current?.clientWidth ?? window.innerWidth
+    );
   }, []);
+
+  const routeVerticalWheel = useCallback((event: React.WheelEvent<HTMLDivElement>) => {
+    if (!routeVerticalWheelToAncestor) {
+      return false;
+    }
+
+    const horizontalHost = getHorizontalScrollHost();
+    if (!horizontalHost || horizontalHost.scrollWidth <= horizontalHost.clientWidth) {
+      return false;
+    }
+
+    const horizontalIntent = Math.abs(event.deltaX) > Math.abs(event.deltaY);
+    if (horizontalIntent) {
+      return false;
+    }
+
+    if (event.deltaY === 0) {
+      return false;
+    }
+
+    const delta = normalizeWheelDeltaValue(
+      event.deltaY,
+      event.deltaMode,
+      containerRef.current?.clientHeight ?? window.innerHeight
+    );
+    if (delta === 0) {
+      return false;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+    scrollNearestVerticalAncestor(containerRef.current, delta);
+    scheduleScrollStateUpdate();
+    return true;
+  }, [getHorizontalScrollHost, routeVerticalWheelToAncestor, scheduleScrollStateUpdate]);
 
   const handleWheel = useCallback((event: React.WheelEvent<HTMLDivElement>) => {
     if (!event.shiftKey) {
+      if (routeVerticalWheel(event)) {
+        onWheel?.(event);
+        return;
+      }
       onWheel?.(event);
       return;
     }
@@ -254,21 +392,54 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
       return;
     }
 
+    const clampedDelta = Math.sign(delta) * Math.min(Math.abs(delta), MAX_HORIZONTAL_WHEEL_STEP);
     const maxScrollLeft = horizontalHost.scrollWidth - horizontalHost.clientWidth;
-    const nextScrollLeft = Math.max(0, Math.min(horizontalHost.scrollLeft + delta, maxScrollLeft));
-    if (nextScrollLeft === horizontalHost.scrollLeft) {
+    const queuedDelta = horizontalWheelHostRef.current === horizontalHost ? horizontalWheelDeltaRef.current : 0;
+    const baseScrollLeft = horizontalHost.scrollLeft + queuedDelta;
+    const nextScrollLeft = Math.max(0, Math.min(baseScrollLeft + clampedDelta, maxScrollLeft));
+    const nextDelta = nextScrollLeft - horizontalHost.scrollLeft;
+    if (nextDelta === 0) {
       onWheel?.(event);
       return;
     }
 
     event.preventDefault();
-    horizontalHost.scrollLeft = nextScrollLeft;
-    updateScrollState();
+    horizontalWheelDeltaRef.current = nextDelta;
+    scheduleHorizontalWheelScroll(horizontalHost);
     onWheel?.(event);
-  }, [getHorizontalScrollHost, normalizeWheelDelta, onWheel, updateScrollState]);
+  }, [getHorizontalScrollHost, normalizeWheelDelta, onWheel, routeVerticalWheel, scheduleHorizontalWheelScroll]);
+
+  const handleVerticalOverlayWheel = useCallback((event: React.WheelEvent<HTMLDivElement>) => {
+    const container = containerRef.current;
+    if (!container) {
+      onWheel?.(event);
+      return;
+    }
+
+    const delta = normalizeWheelDeltaValue(event.deltaY, event.deltaMode, container.clientHeight);
+    if (delta === 0) {
+      onWheel?.(event);
+      return;
+    }
+
+    const maxScrollTop = container.scrollHeight - container.clientHeight;
+    const nextScrollTop = Math.max(0, Math.min(container.scrollTop + delta, maxScrollTop));
+    if (nextScrollTop === container.scrollTop) {
+      onWheel?.(event);
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+    container.scrollTop = nextScrollTop;
+    scheduleScrollStateUpdate();
+    onWheel?.(event);
+  }, [onWheel, scheduleScrollStateUpdate]);
 
   const hasScroll = scrollState.scrollHeight > scrollState.clientHeight;
   const hasHorizontalScroll = scrollState.scrollWidth > scrollState.clientWidth;
+  const isOverlayActive = isHovered || isScrollbarDragging;
+  const horizontalOverlayWidth = Math.max(0, horizontalHostRect.width - horizontalOverlayOffsetX);
 
   return (
     <div
@@ -283,12 +454,14 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
 
       {!hidden && !hideVerticalScrollbar && hasScroll && (
         <div
-          className={`${styles.overlay} ${styles.overlayVertical} ${isHovered ? styles.overlayVisible : styles.overlayIdle}`}
+          className={`${styles.overlay} ${styles.overlayVertical} ${isOverlayActive ? styles.overlayVisible : styles.overlayIdle}`}
+          onWheel={handleVerticalOverlayWheel}
           style={{
             top: verticalOverlayRect.top,
             left: verticalOverlayRect.right - SCROLLBAR_SIZE,
             height: verticalOverlayRect.height,
           }}
+          data-scrollbar-dragging={isScrollbarDragging ? 'true' : undefined}
         >
           <ScrollBar
             scrollTop={scrollState.scrollTop}
@@ -296,25 +469,29 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
             containerHeight={scrollState.clientHeight}
             trackSize={verticalOverlayRect.height}
             onScroll={handleScroll}
+            onDragChange={setIsScrollbarDragging}
           />
         </div>
       )}
 
-      {!hidden && hasHorizontalScroll && (
+      {!hidden && !hideHorizontalScrollbar && hasHorizontalScroll && (
         <div
-          className={`${styles.overlay} ${styles.overlayHorizontal} ${isHovered ? styles.overlayVisible : styles.overlayIdle}`}
+          className={`${styles.overlay} ${styles.overlayHorizontal} ${isOverlayActive ? styles.overlayVisible : styles.overlayIdle}`}
           style={{
             top: horizontalHostRect.bottom - SCROLLBAR_SIZE,
-            left: horizontalHostRect.left,
-            width: horizontalHostRect.width,
+            left: horizontalHostRect.left + horizontalOverlayOffsetX,
+            width: horizontalOverlayWidth,
           }}
+          data-scrollbar-dragging={isScrollbarDragging ? 'true' : undefined}
         >
           <ScrollBar
             orientation="horizontal"
             scrollTop={scrollState.scrollLeft}
             scrollHeight={scrollState.scrollWidth}
             containerHeight={scrollState.clientWidth}
+            trackSize={horizontalOverlayWidth}
             onScroll={handleHorizontalScroll}
+            onDragChange={setIsScrollbarDragging}
           />
         </div>
       )}

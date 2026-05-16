@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { SlidersHorizontal } from 'lucide-react';
+import { SlidersHorizontal, X } from 'lucide-react';
 import { Tooltip } from '../../Tooltip';
 import styles from './FilterButton.module.css';
 
@@ -10,6 +10,8 @@ export interface FilterButtonProps extends React.ButtonHTMLAttributes<HTMLButton
     active?: boolean;
     /** Количество активных фильтров */
     count?: number;
+    /** Callback для сброса активных фильтров через бейдж */
+    onClearFilters?: (event: React.MouseEvent<HTMLButtonElement>) => void;
     /** Dropdown контент */
     dropdown?: React.ReactNode;
     /** Callback при открытии/закрытии */
@@ -33,6 +35,7 @@ export const FilterButton: React.FC<FilterButtonProps> = ({
     tooltip = 'Фильтры',
     active = false,
     count,
+    onClearFilters,
     dropdown,
     onOpenChange,
     onClick,
@@ -71,6 +74,14 @@ export const FilterButton: React.FC<FilterButtonProps> = ({
         onClick?.(e);
     };
 
+    const handleClearFilters = (e: React.MouseEvent<HTMLButtonElement>) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onClearFilters?.(e);
+    };
+
+    const hasBadge = count !== undefined && count > 0;
+
     const button = (
         <div ref={containerRef} className={styles.container}>
             <button
@@ -83,10 +94,21 @@ export const FilterButton: React.FC<FilterButtonProps> = ({
                 {...props}
             >
                 <SlidersHorizontal size={16} />
-                {count !== undefined && count > 0 && (
-                    <span className={styles.badge}>{count}</span>
-                )}
             </button>
+            {hasBadge && (
+                <button
+                    type="button"
+                    className={`${styles.badge} ${onClearFilters ? styles.clearableBadge : ''}`}
+                    aria-label="Сбросить фильтры"
+                    title="Сбросить фильтры"
+                    onClick={handleClearFilters}
+                >
+                    <span className={styles.badgeCount}>{count}</span>
+                    {onClearFilters && (
+                        <X className={styles.badgeClearIcon} size={12} aria-hidden="true" />
+                    )}
+                </button>
+            )}
             {isOpen && dropdown && (
                 <div className={styles.dropdownWrapper}>
                     {dropdown}

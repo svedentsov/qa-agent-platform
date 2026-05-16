@@ -562,6 +562,9 @@ public class EvaluationModelCommandService {
                 .gateMode(gateMode(request.gateMode(), request.hardGateAction()))
                 .hardGateAction(hardGateAction(request.hardGateAction(), request.gateMode()))
                 .severity(severity(request.severity(), request.hardGate()))
+                .escalationTarget(blankToNull(request.escalationTarget()))
+                .escalationPolicy(blankToNull(request.escalationPolicy()))
+                .escalationSlaMinutes(request.escalationSlaMinutes())
                 .included(request.included() == null || request.included())
                 .required(Boolean.TRUE.equals(request.required()))
                 .requiredReason(blankToNull(request.requiredReason()))
@@ -591,6 +594,9 @@ public class EvaluationModelCommandService {
                 .gateMode(gateMode(request.gateMode(), request.hardGateAction()))
                 .hardGateAction(hardGateAction(request.hardGateAction(), request.gateMode()))
                 .severity(severity(request.severity(), request.hardGate()))
+                .escalationTarget(blankToNull(request.escalationTarget()))
+                .escalationPolicy(blankToNull(request.escalationPolicy()))
+                .escalationSlaMinutes(request.escalationSlaMinutes())
                 .included(request.included() == null || request.included())
                 .sortOrder(request.sortOrder())
                 .build();
@@ -760,6 +766,15 @@ public class EvaluationModelCommandService {
         if (request.severity() != null && !request.severity().isBlank()) {
             rule.setSeverity(severity(request.severity(), rule.isHardGate()));
         }
+        if (request.escalationTarget() != null) {
+            rule.setEscalationTarget(blankToNull(request.escalationTarget()));
+        }
+        if (request.escalationPolicy() != null) {
+            rule.setEscalationPolicy(blankToNull(request.escalationPolicy()));
+        }
+        if (request.escalationSlaMinutes() != null) {
+            rule.setEscalationSlaMinutes(request.escalationSlaMinutes());
+        }
         if (request.weightPercent() != null) {
             rule.setWeightPercent(request.weightPercent());
         }
@@ -799,6 +814,15 @@ public class EvaluationModelCommandService {
         }
         if (request.severity() != null && !request.severity().isBlank()) {
             rule.setSeverity(severity(request.severity(), rule.isHardGate()));
+        }
+        if (request.escalationTarget() != null) {
+            rule.setEscalationTarget(blankToNull(request.escalationTarget()));
+        }
+        if (request.escalationPolicy() != null) {
+            rule.setEscalationPolicy(blankToNull(request.escalationPolicy()));
+        }
+        if (request.escalationSlaMinutes() != null) {
+            rule.setEscalationSlaMinutes(request.escalationSlaMinutes());
         }
         if (request.weightPercent() != null) {
             rule.setWeightPercent(request.weightPercent());

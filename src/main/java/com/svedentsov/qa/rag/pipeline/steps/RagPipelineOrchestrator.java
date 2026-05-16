@@ -82,10 +82,10 @@ public class RagPipelineOrchestrator {
                 .toList();
     }
 
-    public Mono<RagAnswer> queryAsync(String query, List<Message> history, int topK, double similarityThreshold, UUID sessionId, UUID taskId, List<UUID> fileIds, List<UUID> knowledgeIds) {
+    public Mono<RagAnswer> queryAsync(String query, List<Message> history, int topK, double similarityThreshold, UUID sessionId, UUID taskId, List<UUID> fileIds, List<UUID> knowledgeIds, String modelName) {
         return Mono.deferContextual(ctx -> {
             String requestId = ctx.getOrDefault("requestId", UUID.randomUUID().toString());
-            RagFlowContext initialContext = new RagFlowContext(query, history, topK, similarityThreshold, sessionId, fileIds, knowledgeIds);
+            RagFlowContext initialContext = new RagFlowContext(query, history, topK, similarityThreshold, sessionId, fileIds, knowledgeIds, modelName);
 
             // Передаем taskId для трекинга шагов
             return executePipeline(initialContext, taskId)
@@ -128,10 +128,10 @@ public class RagPipelineOrchestrator {
                 .flatMap(mono -> mono);
     }
 
-    public Flux<StreamingResponsePart> queryStream(String query, List<Message> history, int topK, double similarityThreshold, UUID sessionId, UUID taskId, List<UUID> fileIds, List<UUID> knowledgeIds) {
+    public Flux<StreamingResponsePart> queryStream(String query, List<Message> history, int topK, double similarityThreshold, UUID sessionId, UUID taskId, List<UUID> fileIds, List<UUID> knowledgeIds, String modelName) {
         return Flux.deferContextual(ctx -> {
             String requestId = ctx.getOrDefault("requestId", UUID.randomUUID().toString());
-            RagFlowContext initialContext = new RagFlowContext(query, history, topK, similarityThreshold, sessionId, fileIds, knowledgeIds);
+            RagFlowContext initialContext = new RagFlowContext(query, history, topK, similarityThreshold, sessionId, fileIds, knowledgeIds, modelName);
             AtomicReference<ResponseAccumulator> accumulatorRef = new AtomicReference<>(new ResponseAccumulator());
             return executePipeline(initialContext, taskId)
                     .flatMapMany(context -> {
@@ -139,7 +139,7 @@ public class RagPipelineOrchestrator {
                         taskLifecycleService.emitEvent(taskId,
                                 new UniversalResponse.ThinkingThought("Генерация ответа", UniversalResponse.ThoughtStatus.RUNNING));
 
-                        return generationStep.generateStructuredStream(context.finalPrompt(), context.allDocuments(), extractQueryHistory(context))
+                        return generationStep.generateStructuredStream(context.finalPrompt(), context.allDocuments(), extractQueryHistory(context), context.modelName())
                                 .doOnNext(part -> accumulatorRef.get().append(part))
                                 .doFinally(signal -> {
                                     // Завершаем шаг генерации

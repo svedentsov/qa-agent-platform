@@ -21,7 +21,8 @@ export function useStreamManager() {
     fileIds?: string[],
     knowledgePageIds?: string[],
     parentMessageId?: string,
-    promptUsages?: PromptUsage[]
+    promptUsages?: PromptUsage[],
+    modelName?: string
   ) => {
     const abortController = startStreamInStore(assistantMessageId, sessionId);
     let collectedThinkingSteps: ThinkingStep[] = [];
@@ -35,7 +36,7 @@ export function useStreamManager() {
     };
 
     try {
-      for await (const event of streamChatResponse(query, sessionId, abortController.signal, historyForContext, fileIds, knowledgePageIds, parentMessageId, promptUsages)) {
+      for await (const event of streamChatResponse(query, sessionId, abortController.signal, historyForContext, fileIds, knowledgePageIds, parentMessageId, promptUsages, modelName)) {
         switch (event.type) {
             case 'task_started':
                 finalMessage.taskId = event.taskId;

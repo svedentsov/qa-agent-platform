@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Loader2, Trash2, Copy } from 'lucide-react';
 import * as api from '../api/testPlanApi';
@@ -15,33 +15,85 @@ import {
 import { Heading } from '../../../components/elements';
 import { TestPlansTable } from './TestPlansTable';
 import { useTableSelection } from '../../../components/table';
-import { BulkActionButton, DataTableToolbar, SearchInput, FilterButton, FilterDropdown, FilterConfig } from '../../../components/table-toolbar';
+import { BulkActionButton, DataTableToolbar, SearchInput, FilterButton } from '../../../components/table-toolbar';
 import { Content } from '../../../components/containers';
+import { TestPlanFilters, TestPlansFilterPanel } from './TestPlansFilterPanel';
 import toast from 'react-hot-toast';
 import styles from './ProjectTestCasesContent.module.css';
 
-// Конфигурация фильтров для планов тестирования
-const PLAN_FILTER_CONFIGS: FilterConfig[] = [
-  {
-    key: 'status',
-    label: 'Статус',
-    options: [
-      { value: PlanStatus.DRAFT, label: PlanStatusLabels[PlanStatus.DRAFT] },
-      { value: PlanStatus.ACTIVE, label: PlanStatusLabels[PlanStatus.ACTIVE] },
-      { value: PlanStatus.ARCHIVED, label: PlanStatusLabels[PlanStatus.ARCHIVED] },
-    ],
-  },
-  {
-    key: 'type',
-    label: 'Тип',
-    options: [
-      { value: PlanType.REGRESSION, label: PlanTypeLabels[PlanType.REGRESSION] },
-      { value: PlanType.SMOKE, label: PlanTypeLabels[PlanType.SMOKE] },
-      { value: PlanType.EXPLORATORY, label: PlanTypeLabels[PlanType.EXPLORATORY] },
-      { value: PlanType.FUNCTIONAL, label: PlanTypeLabels[PlanType.FUNCTIONAL] },
-    ],
-  },
-];
+const EMPTY_PLAN_FILTERS: TestPlanFilters = {
+  status: null,
+  type: null,
+  createdBy: null,
+  createdAt: null,
+  updatedAt: null,
+  lastRunAt: null,
+  testCaseCount: null,
+  estimatedDuration: null,
+  tags: null,
+};
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const isNonEmptyString = (value: string | undefined | null): value is string => Boolean(value);
+
+const matchesDatePreset = (dateString: string | undefined, preset: string | null): boolean => {
+  if (!preset) return true;
+  if (!dateString) return false;
+
+  const date = new Date(dateString);
+  if (Number.isNaN(date.getTime())) return false;
+
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startOfTomorrow = startOfToday + DAY_MS;
+  const time = date.getTime();
+
+  switch (preset) {
+    case 'today':
+      return time >= startOfToday && time < startOfTomorrow;
+    case 'last7':
+      return time >= now.getTime() - 7 * DAY_MS;
+    case 'last30':
+      return time >= now.getTime() - 30 * DAY_MS;
+    case 'older30':
+      return time < now.getTime() - 30 * DAY_MS;
+    default:
+      return true;
+  }
+};
+
+const matchesCountFilter = (count: number, filter: string | null): boolean => {
+  switch (filter) {
+    case 'none':
+      return count === 0;
+    case '1-10':
+      return count >= 1 && count <= 10;
+    case '11-50':
+      return count >= 11 && count <= 50;
+    case '51plus':
+      return count >= 51;
+    default:
+      return true;
+  }
+};
+
+const matchesDurationFilter = (duration: number | undefined, filter: string | null): boolean => {
+  const value = duration ?? 0;
+
+  switch (filter) {
+    case 'none':
+      return value === 0;
+    case 'under30':
+      return value > 0 && value < 30;
+    case '30-120':
+      return value >= 30 && value <= 120;
+    case 'over120':
+      return value > 120;
+    default:
+      return true;
+  }
+};
 
 interface TestPlansTabProps {
   projectId: string;
@@ -56,7 +108,17 @@ export const TestPlansTab: React.FC<TestPlansTabProps> = ({ projectId, isCreateM
   
   // Состояние поиска и фильтров
   const [searchQuery, setSearchQuery] = useState('');
-  const [filterValues, setFilterValues] = useState<Record<string, string | null>>({ status: null, type: null });
+  const [showFilters, setShowFilters] = useState(false);
+  const [filterValues, setFilterValues] = useState<TestPlanFilters>(EMPTY_PLAN_FILTERS);
+  const hasActivePlanFilters = Object.values(filterValues).some(v => v !== null);
+  const activePlanFiltersCount = Object.values(filterValues).filter(v => v !== null).length;
+  const clearPlanFilters = useCallback(() => setFilterValues(EMPTY_PLAN_FILTERS), []);
+  const handleFilterChange = useCallback((key: keyof TestPlanFilters, value: string | null) => {
+    setFilterValues(prev => ({
+      ...prev,
+      [key]: value,
+    }));
+  }, []);
   
   // Синхронизируем внутренний state с внешним (для открытия модального окна извне)
   useEffect(() => {
@@ -83,8 +145,56 @@ export const TestPlansTab: React.FC<TestPlansTabProps> = ({ projectId, isCreateM
     enabled: !!projectId,
   });
 
+  const createdByOptions = useMemo(() => (
+    Array.from(new Set(plans.map(plan => plan.createdBy).filter(isNonEmptyString)))
+      .sort((a, b) => a.localeCompare(b, 'ru'))
+  ), [plans]);
+
+  const tagOptions = useMemo(() => (
+    Array.from(new Set(plans.flatMap(plan => plan.tags ?? []).filter(isNonEmptyString)))
+      .sort((a, b) => a.localeCompare(b, 'ru'))
+  ), [plans]);
+
+  const filteredPlans = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+
+    return plans.filter((plan) => {
+      const matchesSearch = !query || [
+        plan.name,
+        plan.description,
+        plan.createdBy,
+        ...(plan.tags ?? []),
+      ].some(value => value?.toLowerCase().includes(query));
+      const matchesStatus = !filterValues.status || plan.status === filterValues.status;
+      const matchesType = !filterValues.type || plan.type === filterValues.type;
+      const matchesCreatedBy = !filterValues.createdBy || plan.createdBy === filterValues.createdBy;
+      const matchesCreatedAt = matchesDatePreset(plan.createdAt, filterValues.createdAt);
+      const matchesUpdatedAt = matchesDatePreset(plan.updatedAt, filterValues.updatedAt);
+      const matchesLastRunAt = filterValues.lastRunAt === 'never'
+        ? !plan.lastRunAt
+        : matchesDatePreset(plan.lastRunAt, filterValues.lastRunAt);
+      const matchesTestCaseCount = matchesCountFilter(plan.testCaseCount, filterValues.testCaseCount);
+      const matchesEstimatedDuration = matchesDurationFilter(plan.estimatedDurationMinutes, filterValues.estimatedDuration);
+      const matchesTags = !filterValues.tags ||
+        (filterValues.tags === 'withoutTags'
+          ? !(plan.tags?.length)
+          : Boolean(plan.tags?.includes(filterValues.tags)));
+
+      return matchesSearch &&
+        matchesStatus &&
+        matchesType &&
+        matchesCreatedBy &&
+        matchesCreatedAt &&
+        matchesUpdatedAt &&
+        matchesLastRunAt &&
+        matchesTestCaseCount &&
+        matchesEstimatedDuration &&
+        matchesTags;
+    });
+  }, [plans, searchQuery, filterValues]);
+
   // Table selection
-  const planIds = plans.map(p => p.id);
+  const planIds = filteredPlans.map(p => p.id);
   const {
     selectedIds,
     clearSelection,
@@ -96,7 +206,6 @@ export const TestPlansTab: React.FC<TestPlansTabProps> = ({ projectId, isCreateM
   } = useTableSelection(planIds);
 
   const selectedCount = selectedIds.size;
-  const hasSelected = selectedCount > 0;
   
   // Create run from plan mutation
   const createRunMutation = useMutation({
@@ -176,14 +285,6 @@ export const TestPlansTab: React.FC<TestPlansTabProps> = ({ projectId, isCreateM
     },
   });
 
-  const formatDate = (dateStr: string) => {
-    return new Date(dateStr).toLocaleDateString('ru-RU', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    });
-  };
-
   const handleOpenPlan = useCallback((plan: TestPlan) => {
     setSelectedPlan(plan);
   }, []);
@@ -226,13 +327,15 @@ export const TestPlansTab: React.FC<TestPlansTabProps> = ({ projectId, isCreateM
     );
   }
 
+  const toolbarVisible = plans.length > 0 || hasActivePlanFilters || searchQuery.trim().length > 0;
+
   return (
     <div className={styles.testCasesListContainer}>
       {/* Plans List Section */}
       <Content>
         {/* Header with actions - using atomic design DataTableToolbar */}
         <DataTableToolbar
-          visible={plans.length > 0}
+          visible={toolbarVisible}
           left={
             <>
               <BulkActionButton
@@ -256,27 +359,30 @@ export const TestPlansTab: React.FC<TestPlansTabProps> = ({ projectId, isCreateM
           }
           right={
             <>
+              <FilterButton
+                tooltip={activePlanFiltersCount > 0 ? `Фильтры: ${activePlanFiltersCount}` : 'Фильтры'}
+                active={showFilters || hasActivePlanFilters}
+                count={activePlanFiltersCount}
+                onClick={() => setShowFilters(prev => !prev)}
+                onClearFilters={clearPlanFilters}
+              />
               <SearchInput
                 placeholder="Поиск планов..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
-              <FilterButton
-                tooltip="Фильтры"
-                active={Object.values(filterValues).some(v => v !== null)}
-                count={Object.values(filterValues).filter(v => v !== null).length}
-                dropdown={
-                  <FilterDropdown
-                    configs={PLAN_FILTER_CONFIGS}
-                    values={filterValues}
-                    onChange={(key, value) => setFilterValues(prev => ({ ...prev, [key]: value }))}
-                    onClear={() => setFilterValues({ status: null, type: null })}
-                  />
-                }
-              />
             </>
           }
         />
+
+        {showFilters && (
+          <TestPlansFilterPanel
+            filters={filterValues}
+            createdByOptions={createdByOptions}
+            tagOptions={tagOptions}
+            onFilterChange={handleFilterChange}
+          />
+        )}
 
         {/* Plans Table */}
         {plans.length === 0 ? (
@@ -291,10 +397,14 @@ export const TestPlansTab: React.FC<TestPlansTabProps> = ({ projectId, isCreateM
               Создать план
             </button>
           </div>
+        ) : filteredPlans.length === 0 ? (
+          <div className={styles.emptySection}>
+            <p>Планы не найдены. Измените фильтры или поисковый запрос.</p>
+          </div>
         ) : (
           <div className={styles.tableWrapper}>
             <TestPlansTable
-              plans={plans}
+              plans={filteredPlans}
               onOpen={handleOpenPlan}
               onCreateRun={handleCreateRun}
               onClone={handleClonePlan}

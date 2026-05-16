@@ -159,6 +159,7 @@ export interface Message {
   error?: string;
   isStreaming?: boolean;
   fileIds?: string[];
+  modelName?: string;
 }
 
 export type UniversalStreamResponse =

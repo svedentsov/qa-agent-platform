@@ -48,8 +48,14 @@ public class IssueSearchService {
         if (request.getType() != null && !request.getType().isEmpty()) {
             criteria = criteria.and("type").in(request.getType());
         }
+        if (request.getSeverity() != null && !request.getSeverity().isEmpty()) {
+            criteria = criteria.and("severity").in(request.getSeverity());
+        }
         if (request.getAssigneeId() != null) {
             criteria = criteria.and("assignee_id").is(request.getAssigneeId());
+        }
+        if (request.getAssigneeType() != null && !request.getAssigneeType().isBlank()) {
+            criteria = criteria.and("assignee_type").is(request.getAssigneeType());
         }
         if (request.getReporterId() != null) {
             criteria = criteria.and("reporter_id").is(request.getReporterId());
@@ -85,8 +91,14 @@ public class IssueSearchService {
         if (request.getType() != null && !request.getType().isEmpty()) {
             criteria = criteria.and("type").in(request.getType());
         }
+        if (request.getSeverity() != null && !request.getSeverity().isEmpty()) {
+            criteria = criteria.and("severity").in(request.getSeverity());
+        }
         if (request.getAssigneeId() != null) {
             criteria = criteria.and("assignee_id").is(request.getAssigneeId());
+        }
+        if (request.getAssigneeType() != null && !request.getAssigneeType().isBlank()) {
+            criteria = criteria.and("assignee_type").is(request.getAssigneeType());
         }
         if (request.getReporterId() != null) {
             criteria = criteria.and("reporter_id").is(request.getReporterId());

@@ -24,10 +24,12 @@
 
 .overlayVertical {
   width: 10px;
+  z-index: 10001;
 }
 
 .overlayHorizontal {
   height: 10px;
+  z-index: 9999;
 }
 
 .overlayIdle {

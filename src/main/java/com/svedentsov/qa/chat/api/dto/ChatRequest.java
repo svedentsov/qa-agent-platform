@@ -23,7 +23,11 @@ public record ChatRequest(
         UUID parentMessageId,
 
         @Schema(description = "Prompts applied to the user message")
-        List<PromptUsageDto> promptUsages
+        List<PromptUsageDto> promptUsages,
+
+        @Schema(description = "Опциональное имя LLM-модели для выполнения запроса")
+        @Size(max = 128)
+        String modelName
 ) {
     public UniversalRequest toUniversalRequest() {
         return new UniversalRequest(
@@ -36,7 +40,8 @@ public record ChatRequest(
                 null,
                 null,
                 null,
-                this.promptUsages
+                this.promptUsages,
+                this.modelName
         );
     }
 }

@@ -12,8 +12,9 @@ import { IssueFilterPanel } from './IssueFilterPanel';
 import { IssuesTableNew } from './IssuesTable';
 import { Pagination } from './Pagination';
 import { KanbanBoard } from './Kanban';
-import { IssueResponse } from '../types';
+import { IssueResponse, IssueSearchRequest } from '../types';
 import { useIssuesStore } from '../store/useIssuesStore';
+import { getActiveIssueFilterCount } from '../utils/filterCount';
 import styles from './IssuesListContent.module.css';
 
 interface IssuesListContentProps {
@@ -33,6 +34,7 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
   const searchFilters = useIssuesStore(state => state.searchFilters);
   const totalElements = useIssuesStore(state => state.totalElements);
   const searchIssues = useIssuesStore(state => state.searchIssues);
+  const setSearchFilters = useIssuesStore(state => state.setSearchFilters);
   const deleteIssue = useIssuesStore(state => state.deleteIssue);
   const cloneIssue = useIssuesStore(state => state.cloneIssue);
   const bulkCloneIssues = useIssuesStore(state => state.bulkCloneIssues);
@@ -75,6 +77,32 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
 
   const hasLoadedOnceRef = useRef(false);
   const prevProjectIdRef = useRef<string | null>(null);
+
+  const searchRequest = useMemo((): IssueSearchRequest | null => {
+    if (!projectId) {
+      return null;
+    }
+
+    const request: IssueSearchRequest = {
+      projectId,
+      page: searchFilters.page ?? 0,
+      size: searchFilters.size ?? 20,
+      sort: searchFilters.sort ?? 'updatedAt',
+      sortDir: searchFilters.sortDir ?? 'DESC'
+    };
+    const searchText = searchQuery.trim();
+
+    if (searchFilters.status?.length) request.status = searchFilters.status;
+    if (searchFilters.priority?.length) request.priority = searchFilters.priority;
+    if (searchFilters.type?.length) request.type = searchFilters.type;
+    if (searchFilters.severity?.length) request.severity = searchFilters.severity;
+    if (searchFilters.assigneeId) request.assigneeId = searchFilters.assigneeId;
+    if (searchFilters.assigneeType) request.assigneeType = searchFilters.assigneeType;
+    if (searchFilters.reporterId) request.reporterId = searchFilters.reporterId;
+    if (searchText) request.searchText = searchText;
+
+    return request;
+  }, [projectId, searchFilters, searchQuery]);
 
   const handleCloneSelected = useCallback(async () => {
     if (selectedCount === 0) return;
@@ -157,35 +185,60 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
   }, [bulkDeleteIssues]);
 
   useEffect(() => {
-    if (!projectId) return;
+    if (!projectId || !searchRequest) return;
 
     const isProjectChange = prevProjectIdRef.current !== projectId;
     prevProjectIdRef.current = projectId;
     if (isProjectChange) {
       hasLoadedOnceRef.current = false;
+      setSearchFilters({ projectId, page: 0 });
+      return;
     }
 
     const doFetch = async () => {
       try {
-        await searchIssues({
-          ...searchFilters,
-          projectId,
-          searchText: searchQuery || undefined
-        });
+        await searchIssues(searchRequest);
         hasLoadedOnceRef.current = true;
       } catch (err) {
         console.error('Error loading issues:', err);
       }
     };
 
-    const timer = setTimeout(doFetch, searchQuery ? 300 : 0);
+    const timer = setTimeout(doFetch, searchQuery.trim() ? 300 : 0);
     return () => clearTimeout(timer);
-  }, [projectId, searchQuery, searchFilters, searchIssues]);
+  }, [projectId, searchQuery, searchRequest, searchIssues, setSearchFilters]);
 
   const totalIssues = issues?.length ?? 0;
   const hasData = totalIssues > 0;
   const showLoader = loading && !hasLoadedOnceRef.current && !hasData;
   const showEmptyState = !showLoader && !hasData;
+  const activeIssueFilterCount = useMemo(
+    () => getActiveIssueFilterCount(searchFilters),
+    [searchFilters]
+  );
+  const hasActiveSearchFilters = Boolean(
+    activeIssueFilterCount > 0 ||
+    searchQuery.trim()
+  );
+  const toolbarVisible = hasData || showFilters || hasActiveSearchFilters;
+  const handleClearConfiguredFilters = useCallback(() => {
+    if (!projectId) return;
+    setSearchFilters({
+      projectId,
+      page: 0,
+      size: searchFilters.size,
+      sort: 'updatedAt',
+      sortDir: 'DESC',
+      status: undefined,
+      priority: undefined,
+      type: undefined,
+      severity: undefined,
+      assigneeId: undefined,
+      assigneeType: undefined,
+      reporterId: undefined,
+      searchText: undefined
+    });
+  }, [projectId, searchFilters.size, setSearchFilters]);
 
   return (
     <div className={styles.container}>
@@ -202,7 +255,7 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
       <div className={styles.contentLayout}>
         <div className={styles.content}>
           <DataTableToolbar
-            visible={totalIssues > 0}
+            visible={toolbarVisible}
             left={(
               <>
                 <BulkActionButton
@@ -239,14 +292,19 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
             right={(
               <>
                 <FilterButton
-                  tooltip="Фильтры"
-                  active={showFilters}
+                  tooltip={activeIssueFilterCount > 0 ? `Фильтры: ${activeIssueFilterCount}` : 'Фильтры'}
+                  active={showFilters || activeIssueFilterCount > 0}
+                  count={activeIssueFilterCount}
+                  onClearFilters={handleClearConfiguredFilters}
                   onClick={() => setShowFilters(!showFilters)}
                 />
                 <SearchInput
                   placeholder="Поиск задач..."
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setSearchFilters({ projectId: projectId ?? undefined, page: 0 });
+                  }}
                 />
                 <ToggleGroup
                   options={viewModeOptions}
@@ -265,19 +323,10 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
               filters={searchFilters}
               onFiltersChange={(newFilters) => {
                 if (!projectId) return;
-                searchIssues({
-                  ...searchFilters,
+                setSearchFilters({
                   ...newFilters,
                   projectId,
                   page: 0
-                });
-              }}
-              onClear={() => {
-                if (!projectId) return;
-                searchIssues({
-                  projectId,
-                  page: 0,
-                  size: searchFilters.size
                 });
               }}
             />
@@ -339,8 +388,7 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
               totalPages={Math.ceil(totalElements / (searchFilters.size || 20))}
               totalElements={totalElements}
               pageSize={searchFilters.size || 20}
-              onPageChange={(page) => searchIssues({
-                ...searchFilters,
+              onPageChange={(page) => setSearchFilters({
                 projectId,
                 page
               })}

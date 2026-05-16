@@ -1,131 +1,142 @@
 import React from 'react';
-import { IssueStatus, IssuePriority, IssueType, IssueSeverity, IssueSearchFilters } from '../types';
-import { X } from 'lucide-react';
-import styles from './IssueFilterPanel.module.css';
+import { FilterControlsPanel, FilterField, FilterSelect } from '../../../components/table-toolbar';
+import { AssigneeType, IssueStatus, IssuePriority, IssueType, IssueSeverity, IssueSearchRequest } from '../types';
 
 interface IssueFilterPanelProps {
-    filters: Partial<IssueSearchFilters>;
-    onFiltersChange: (filters: Partial<IssueSearchFilters>) => void;
-    onClear: () => void;
+    filters: Partial<IssueSearchRequest>;
+    onFiltersChange: (filters: Partial<IssueSearchRequest>) => void;
 }
+
+const ISSUE_STATUS_LABELS: Record<IssueStatus, string> = {
+    [IssueStatus.OPEN]: 'Открыто',
+    [IssueStatus.IN_PROGRESS]: 'В работе',
+    [IssueStatus.IN_REVIEW]: 'На проверке',
+    [IssueStatus.RESOLVED]: 'Решено',
+    [IssueStatus.CLOSED]: 'Закрыто',
+    [IssueStatus.REJECTED]: 'Отклонено',
+    [IssueStatus.BLOCKED]: 'Заблокировано',
+};
+
+const ISSUE_PRIORITY_LABELS: Record<IssuePriority, string> = {
+    [IssuePriority.CRITICAL]: 'Критический',
+    [IssuePriority.HIGH]: 'Высокий',
+    [IssuePriority.MEDIUM]: 'Средний',
+    [IssuePriority.LOW]: 'Низкий',
+};
+
+const ISSUE_TYPE_LABELS: Record<IssueType, string> = {
+    [IssueType.ISSUE]: 'Задача',
+    [IssueType.FEATURE]: 'Фича',
+    [IssueType.IMPROVEMENT]: 'Улучшение',
+    [IssueType.AGENT_ISSUE]: 'Задача агента',
+    [IssueType.EPIC]: 'Эпик',
+    [IssueType.SUB_TASK]: 'Подзадача',
+    [IssueType.BUG]: 'Ошибка',
+};
+
+const ISSUE_SEVERITY_LABELS: Record<IssueSeverity, string> = {
+    [IssueSeverity.BLOCKER]: 'Блокирующий',
+    [IssueSeverity.CRITICAL]: 'Критический',
+    [IssueSeverity.MAJOR]: 'Важный',
+    [IssueSeverity.MINOR]: 'Незначительный',
+    [IssueSeverity.TRIVIAL]: 'Тривиальный',
+};
 
 /**
  * Панель расширенной фильтрации задач
  */
 export const IssueFilterPanel: React.FC<IssueFilterPanelProps> = ({
     filters,
-    onFiltersChange,
-    onClear
+    onFiltersChange
 }) => {
-    const handleChange = (field: keyof IssueSearchFilters, value: any) => {
-        onFiltersChange({
-            ...filters,
-            [field]: value
-        });
+    const handleChange = (patch: Partial<IssueSearchRequest>) => {
+        onFiltersChange(patch);
     };
 
-    const hasActiveFilters = filters.status || filters.priority || filters.type || filters.severity || filters.assigneeId;
-
     return (
-        <div className={styles.filtersGrid}>
+        <FilterControlsPanel>
             {/* Статус */}
-            <div className={styles.filterGroup}>
-                <label className={styles.label}>Статус</label>
-                <select
-                    className={styles.select}
-                    value={filters.status || ''}
-                    onChange={e => handleChange('status', e.target.value || undefined)}
+            <FilterField label="Статус">
+                <FilterSelect
+                    value={filters.status?.[0] || ''}
+                    onChange={e => handleChange({ status: e.target.value ? [e.target.value as IssueStatus] : undefined })}
                 >
                     <option value="">Все статусы</option>
                     {Object.values(IssueStatus).map(status => (
-                        <option key={status} value={status}>{status}</option>
+                        <option key={status} value={status}>{ISSUE_STATUS_LABELS[status]}</option>
                     ))}
-                </select>
-            </div>
+                </FilterSelect>
+            </FilterField>
 
             {/* Приоритет */}
-            <div className={styles.filterGroup}>
-                <label className={styles.label}>Приоритет</label>
-                <select
-                    className={styles.select}
-                    value={filters.priority || ''}
-                    onChange={e => handleChange('priority', e.target.value || undefined)}
+            <FilterField label="Приоритет">
+                <FilterSelect
+                    value={filters.priority?.[0] || ''}
+                    onChange={e => handleChange({ priority: e.target.value ? [e.target.value as IssuePriority] : undefined })}
                 >
                     <option value="">Все приоритеты</option>
                     {Object.values(IssuePriority).map(priority => (
-                        <option key={priority} value={priority}>{priority}</option>
+                        <option key={priority} value={priority}>{ISSUE_PRIORITY_LABELS[priority]}</option>
                     ))}
-                </select>
-            </div>
+                </FilterSelect>
+            </FilterField>
 
             {/* Тип */}
-            <div className={styles.filterGroup}>
-                <label className={styles.label}>Тип</label>
-                <select
-                    className={styles.select}
-                    value={filters.type || ''}
-                    onChange={e => handleChange('type', e.target.value || undefined)}
+            <FilterField label="Тип">
+                <FilterSelect
+                    value={filters.type?.[0] || ''}
+                    onChange={e => handleChange({ type: e.target.value ? [e.target.value as IssueType] : undefined })}
                 >
                     <option value="">Все типы</option>
                     {Object.values(IssueType).map(type => (
-                        <option key={type} value={type}>{type}</option>
+                        <option key={type} value={type}>{ISSUE_TYPE_LABELS[type]}</option>
                     ))}
-                </select>
-            </div>
+                </FilterSelect>
+            </FilterField>
 
             {/* Серьезность */}
-            <div className={styles.filterGroup}>
-                <label className={styles.label}>Серьезность</label>
-                <select
-                    className={styles.select}
-                    value={filters.severity || ''}
-                    onChange={e => handleChange('severity', e.target.value || undefined)}
+            <FilterField label="Серьезность">
+                <FilterSelect
+                    value={filters.severity?.[0] || ''}
+                    onChange={e => handleChange({ severity: e.target.value ? [e.target.value as IssueSeverity] : undefined })}
                 >
                     <option value="">Все уровни</option>
                     {Object.values(IssueSeverity).map(severity => (
-                        <option key={severity} value={severity}>{severity}</option>
+                        <option key={severity} value={severity}>{ISSUE_SEVERITY_LABELS[severity]}</option>
                     ))}
-                </select>
-            </div>
+                </FilterSelect>
+            </FilterField>
 
             {/* Исполнитель */}
-            <div className={styles.filterGroup}>
-                <label className={styles.label}>Исполнитель</label>
-                <select
-                    className={styles.select}
-                    value={filters.assigneeId || ''}
-                    onChange={e => handleChange('assigneeId', e.target.value || undefined)}
+            <FilterField label="Исполнитель">
+                <FilterSelect
+                    value={filters.assigneeType === AssigneeType.UNASSIGNED ? AssigneeType.UNASSIGNED : filters.assigneeId || ''}
+                    onChange={e => {
+                        const value = e.target.value;
+                        if (value === AssigneeType.UNASSIGNED) {
+                            handleChange({ assigneeId: undefined, assigneeType: AssigneeType.UNASSIGNED });
+                            return;
+                        }
+                        handleChange({ assigneeId: value || undefined, assigneeType: undefined });
+                    }}
                 >
                     <option value="">Все исполнители</option>
-                    <option value="unassigned">Не назначено</option>
-                </select>
-            </div>
+                    <option value={AssigneeType.UNASSIGNED}>Не назначено</option>
+                </FilterSelect>
+            </FilterField>
 
             {/* Сортировка */}
-            <div className={styles.filterGroup}>
-                <label className={styles.label}>Сортировка</label>
-                <select
-                    className={styles.select}
-                    value={filters.sortBy || 'updatedAt'}
-                    onChange={e => handleChange('sortBy', e.target.value)}
+            <FilterField label="Сортировка" wide>
+                <FilterSelect
+                    value={filters.sort || 'updatedAt'}
+                    onChange={e => handleChange({ sort: e.target.value })}
                 >
                     <option value="updatedAt">Дата обновления</option>
                     <option value="createdAt">Дата создания</option>
                     <option value="priority">Приоритет</option>
                     <option value="dueDate">Срок выполнения</option>
-                </select>
-            </div>
-
-            {/* Кнопка сброса */}
-            {hasActiveFilters && (
-                <div className={styles.filterGroup}>
-                    <label className={styles.label}>&nbsp;</label>
-                    <button className={styles.clearButton} onClick={onClear}>
-                        <X size={14} />
-                        <span>Сбросить</span>
-                    </button>
-                </div>
-            )}
-        </div>
+                </FilterSelect>
+            </FilterField>
+        </FilterControlsPanel>
     );
 };

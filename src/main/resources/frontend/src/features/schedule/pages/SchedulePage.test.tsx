@@ -59,6 +59,127 @@ const reliabilityDashboard: ScheduleReliabilityLoadDashboardResponse = {
   scheduleRows: [],
 };
 
+const richReliabilityDashboard: ScheduleReliabilityLoadDashboardResponse = {
+  ...reliabilityDashboard,
+  kpis: [
+    {
+      id: 'successRate',
+      title: 'Успешность',
+      value: 98.57,
+      unit: '%',
+      delta: 2.35,
+      direction: 'improved',
+      severity: 'success',
+      dataQuality: 'ok',
+      hint: 'Доля успешных запусков',
+      thresholdWarning: 98,
+      thresholdCritical: 95,
+    },
+    {
+      id: 'runCost',
+      title: 'Стоимость',
+      value: 1842.47,
+      unit: 'currency',
+      delta: -6.4,
+      direction: 'improved',
+      severity: 'success',
+      dataQuality: 'ok',
+      hint: 'Стоимость запусков',
+      thresholdWarning: null,
+      thresholdCritical: null,
+    },
+  ],
+  runsOverTime: [
+    { bucketStart: '2026-05-06T01:00:00Z', successfulRuns: 12, failedRuns: 2, missedRuns: 1 },
+  ],
+  durationTrend: [
+    { bucketStart: '2026-05-06T01:00:00Z', averageDurationMs: 145000, p95DurationMs: 982000 },
+  ],
+  retryDistribution: [
+    { label: '1 попытка', runs: 815, percent: 65.3 },
+    { label: '2 попытки', runs: 295, percent: 23.7 },
+    { label: '3 попытки', runs: 95, percent: 7.6 },
+    { label: '4+ попытки', runs: 42, percent: 3.4 },
+  ],
+  loadForecast: [
+    { bucketStart: '2026-05-06T01:00:00Z', actualRuns: 1200, forecastRuns: null },
+    { bucketStart: '2026-05-07T01:00:00Z', actualRuns: null, forecastRuns: 1500 },
+  ],
+  unstableSchedules: [
+    {
+      scheduledJobId: 10,
+      name: 'billing.reconcile',
+      handlerClass: 'com.example.BillingHandler',
+      status: 'FAILED',
+      enabled: true,
+      reliability: 61.32,
+      failedRuns: 124,
+      totalRuns: 202,
+      p95DurationMs: 978000,
+    },
+  ],
+  handlerBottlenecks: [
+    {
+      handlerClass: 'com.example.ReportHandler',
+      utilization: 92,
+      totalRuns: 77,
+      failedRuns: 9,
+      p95DurationMs: 1122000,
+      activeRuns: 3,
+      estimated: true,
+    },
+  ],
+  scheduleConflicts: [
+    {
+      conflictAt: '2026-05-07T00:15:00Z',
+      handlerClass: null,
+      scheduledJobIds: [10, 11],
+      scheduleNames: ['billing.reconcile', 'report.generate'],
+      reason: 'Превышена емкость ресурса: Пул обработчиков',
+      estimatedLoad: 100,
+      resourceCodes: ['WORKER_POOL'],
+      conflictType: 'RESOURCE_CAPACITY',
+      recommendation: 'Разнесите запуски или увеличьте емкость ресурса.',
+    },
+  ],
+  recommendations: [
+    {
+      id: 'global-cost-retry-waste',
+      severity: 'warning',
+      title: 'Снизить стоимость повторных запусков',
+      description: 'Стоимость запусков уже доступна в телеметрии, а доля повторных попыток повышена.',
+      evidence: 'стоимость=1842.47',
+      targetType: 'планировщик',
+      targetId: 'глобально',
+      suggestedAction: 'Сначала стабилизируйте дорогие расписания.',
+      impact: 'Снижение прямых затрат выполнения',
+      effort: 'medium',
+      relatedScheduleIds: [10],
+    },
+  ],
+  scheduleRows: [
+    {
+      scheduledJobId: 10,
+      name: 'billing.reconcile',
+      handlerClass: 'com.example.BillingHandler',
+      reliability: 61.32,
+      failedRuns: 124,
+      totalRuns: 202,
+      averageDurationMs: 507000,
+      p95DurationMs: 978000,
+      nextExecutionAt: '2026-05-07T00:07:00Z',
+      trend: [90, 82, 61],
+      lastFailureType: 'TIMEOUT',
+      lastError: 'TimeoutError: ETIMEOUT',
+      ownerTeam: 'billing-team',
+      retryState: 'EXHAUSTED',
+      timeoutMs: 900000,
+      cost: 287.33,
+      costPerSuccessfulRun: 3.68,
+    },
+  ],
+};
+
 const timelineDashboard: ScheduleTimelineResponse = {
   windowStart: '2026-05-13T00:00:00Z',
   windowEnd: '2026-05-14T00:00:00Z',
@@ -242,6 +363,32 @@ describe('Дашборд сбоев расписаний', () => {
     expect(screen.getAllByText('cluster-abcdef12').length).toBeGreaterThan(0);
     expect(screen.getByText('AccountsService')).toBeTruthy();
     expect(screen.getAllByText(/ETIMEOUT/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Export|Import|Экспорт|Импорт/i)).toBeNull();
+  });
+
+  it('показывает панель надежности со стоимостью, ресурсными конфликтами и рекомендациями', async () => {
+    vi.mocked(scheduleApi.getJobs).mockResolvedValue([]);
+    vi.mocked(scheduleApi.getStats).mockResolvedValue({
+      totalJobs: 0,
+      enabledJobs: 0,
+      runningJobs: 0,
+      completedToday: 0,
+      failedToday: 0,
+    });
+    vi.mocked(scheduleApi.getScheduleTimeline).mockResolvedValue(timelineDashboard);
+    vi.mocked(scheduleApi.getReliabilityLoadDashboard).mockResolvedValue(richReliabilityDashboard);
+    vi.mocked(scheduleApi.getFailureDashboard).mockResolvedValue(failureDashboard);
+
+    window.history.pushState({}, '', '/schedule/reliability');
+    renderPage();
+
+    await waitFor(() => expect(scheduleApi.getReliabilityLoadDashboard).toHaveBeenCalled());
+
+    expect(screen.getByText('Расписания: надежность и нагрузка')).toBeTruthy();
+    expect(screen.getAllByText('billing.reconcile').length).toBeGreaterThan(0);
+    expect(screen.getByText('WORKER_POOL')).toBeTruthy();
+    expect(screen.getByText(/Снизить стоимость повторных запусков/)).toBeTruthy();
+    expect(screen.getByText('$287,33')).toBeTruthy();
     expect(screen.queryByText(/Export|Import|Экспорт|Импорт/i)).toBeNull();
   });
 });

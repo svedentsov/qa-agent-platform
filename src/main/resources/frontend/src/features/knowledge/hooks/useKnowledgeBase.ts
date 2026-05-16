@@ -89,10 +89,22 @@ export function useKnowledgeBase(searchTerm: string, selectedCollectionId: strin
 
     const filteredAndSortedItems = useMemo(() => {
         let filtered = unifiedItems;
+        const normalizedSearchTerm = searchTerm.trim().toLowerCase();
 
         // Filter by selected collection
         if (selectedCollectionId && collectionItemIds) {
             filtered = filtered.filter(item => collectionItemIds.has(item.id));
+        }
+
+        if (normalizedSearchTerm) {
+            filtered = filtered.filter(item => {
+                if (item.type === 'file') {
+                    return true;
+                }
+
+                const searchableText = `${item.title} ${item.content ?? ''}`.toLowerCase();
+                return searchableText.includes(normalizedSearchTerm);
+            });
         }
 
         if (typeFilter !== 'ALL') {
@@ -143,7 +155,7 @@ export function useKnowledgeBase(searchTerm: string, selectedCollectionId: strin
         });
 
         return sorted;
-    }, [unifiedItems, selectedCollectionId, collectionItemIds, typeFilter, dateFilter, statusFilter, sortBy, sortDirection]);
+    }, [unifiedItems, searchTerm, selectedCollectionId, collectionItemIds, typeFilter, dateFilter, statusFilter, sortBy, sortDirection]);
 
     const stats = useMemo((): KnowledgeStats => {
         const pages = filteredAndSortedItems.filter(i => i.type === 'page');
@@ -409,6 +421,8 @@ export function useKnowledgeBase(searchTerm: string, selectedCollectionId: strin
         setTypeFilter,
         setDateFilter,
         setStatusFilter,
+        setSortBy,
+        setSortDirection,
         setFilePagination,
 
         // Handlers

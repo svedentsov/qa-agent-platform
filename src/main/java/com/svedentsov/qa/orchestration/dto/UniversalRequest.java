@@ -51,7 +51,11 @@ public record UniversalRequest(
 
         @Schema(description = "Prompts applied to the user chat message")
         @Valid
-        List<PromptUsageDto> promptUsages
+        List<PromptUsageDto> promptUsages,
+
+        @Schema(description = "Опциональное имя LLM-модели для выполнения запроса")
+        @Size(max = 128)
+        String modelName
 ) {
 
     public AgentContext toAgentContext() {
@@ -65,6 +69,7 @@ public record UniversalRequest(
         if (fileIds != null) payload.put("fileIds", fileIds);
         if (knowledgePageIds != null) payload.put("knowledgePageIds", knowledgePageIds);
         if (promptUsages != null) payload.put("promptUsages", promptUsages);
+        if (modelName != null) payload.put("modelName", modelName);
         return new AgentContext(payload);
     }
 
@@ -78,11 +83,11 @@ public record UniversalRequest(
     public RagQueryRequest toRagQueryRequest() {
         Integer topK = (this.ragOptions != null) ? this.ragOptions.topK() : null;
         Double similarityThreshold = (this.ragOptions != null) ? this.ragOptions.similarityThreshold() : null;
-        return new RagQueryRequest(this.query, this.sessionId, this.parentMessageId, topK, similarityThreshold, this.fileIds, this.knowledgePageIds, this.promptUsages);
+        return new RagQueryRequest(this.query, this.sessionId, this.parentMessageId, topK, similarityThreshold, this.fileIds, this.knowledgePageIds, this.promptUsages, this.modelName);
     }
 
     public ChatRequest toChatRequest() {
-        return new ChatRequest(this.query, this.sessionId, this.parentMessageId, this.promptUsages);
+        return new ChatRequest(this.query, this.sessionId, this.parentMessageId, this.promptUsages, this.modelName);
     }
 
     public CodeGenerationRequest toCodeGenerationRequest() {

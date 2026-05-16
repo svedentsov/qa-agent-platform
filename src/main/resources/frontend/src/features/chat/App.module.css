@@ -8,6 +8,7 @@
     min-width: 0;
     min-height: 0;
     position: relative;
+    isolation: isolate;
 }
 
 .dragOverlay {
@@ -63,7 +64,7 @@
 }
 
 .messagesWrapperCentered {
-    max-width: 960px;
+    max-width: 100%;
 }
 
 .emptyState {

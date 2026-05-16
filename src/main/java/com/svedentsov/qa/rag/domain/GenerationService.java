@@ -7,6 +7,7 @@ import com.svedentsov.qa.rag.domain.model.RagAnswer;
 import com.svedentsov.qa.rag.domain.model.SourceCitation;
 import com.svedentsov.qa.shared.exception.GenerationException;
 import com.svedentsov.qa.shared.llm.LlmClient;
+import com.svedentsov.qa.shared.llm.LlmRouterService;
 import com.svedentsov.qa.shared.llm.ModelCapability;
 import com.svedentsov.qa.shared.processing.PiiRedactionService;
 import lombok.RequiredArgsConstructor;
@@ -28,18 +29,24 @@ import java.util.stream.Collectors;
 public class GenerationService {
 
     private final LlmClient llmClient;
+    private final LlmRouterService llmRouterService;
     private final NoContextStrategy noContextStrategy;
     private final PiiRedactionService piiRedactionService;
 
     public Mono<RagAnswer> generate(Prompt prompt, List<Document> documents, List<QueryFormationStep> queryFormationHistory) {
+        return generate(prompt, documents, queryFormationHistory, null);
+    }
+
+    public Mono<RagAnswer> generate(Prompt prompt, List<Document> documents, List<QueryFormationStep> queryFormationHistory, String modelName) {
         if (documents == null || documents.isEmpty()) {
             log.warn("На этап Generation не передано документов. Применяется стратегия '{}'.", noContextStrategy.getClass().getSimpleName());
-            return noContextStrategy.handle(prompt);
+            return noContextStrategy.handle(prompt, modelName);
         }
 
         long startTime = System.currentTimeMillis();
 
-        return llmClient.callChat(prompt, ModelCapability.BALANCED, true, true)
+        return llmRouterService.getModelFor(ModelCapability.BALANCED, modelName)
+                .flatMap(resolvedModelName -> llmClient.callChat(prompt, ModelCapability.BALANCED, true, true, resolvedModelName)
                 .map(tuple -> {
                     String generatedAnswer = tuple.getT1();
                     long duration = System.currentTimeMillis() - startTime;
@@ -52,9 +59,9 @@ public class GenerationService {
                             null, null,
                             null,
                             duration,
-                            "LLM"
+                            resolvedModelName
                     );
-                })
+                }))
                 .onErrorMap(ex -> {
                     log.error("Ошибка на этапе генерации ответа LLM", ex);
                     return new GenerationException("Не удалось сгенерировать ответ от LLM.", ex);
@@ -62,18 +69,31 @@ public class GenerationService {
     }
 
     public Flux<StreamingResponsePart> generateStructuredStream(Prompt prompt, List<Document> documents, List<QueryFormationStep> queryFormationHistory) {
+        return generateStructuredStream(prompt, documents, queryFormationHistory, null);
+    }
+
+    public Flux<StreamingResponsePart> generateStructuredStream(Prompt prompt, List<Document> documents, List<QueryFormationStep> queryFormationHistory, String modelName) {
         if (documents == null || documents.isEmpty()) {
             log.warn("В потоковом запросе на этап Generation не передано документов.");
-            return noContextStrategy.handle(prompt)
-                    .flatMapMany(answer -> Flux.just(
-                            new StreamingResponsePart.Content(answer.answer()),
-                            new StreamingResponsePart.Done("Завершено без контекста")
-                    ));
+            return noContextStrategy.handle(prompt, modelName)
+                    .flatMapMany(answer -> {
+                        Flux<StreamingResponsePart> parts = Flux.just(new StreamingResponsePart.Content(answer.answer()));
+                        if (answer.modelName() != null) {
+                            parts = Flux.concat(parts, Flux.just(new StreamingResponsePart.Statistics(
+                                    answer.modelName(),
+                                    answer.totalTokens(),
+                                    answer.durationMs(),
+                                    0.0
+                            )));
+                        }
+                        return Flux.concat(parts, Flux.just(new StreamingResponsePart.Done("Завершено без контекста")));
+                    });
         }
 
         long startTime = System.currentTimeMillis();
 
-        return llmClient.streamChatResponse(prompt, ModelCapability.BALANCED, true)
+        return llmRouterService.getModelFor(ModelCapability.BALANCED, modelName)
+                .flatMapMany(resolvedModelName -> llmClient.streamChatResponse(prompt, ModelCapability.BALANCED, true, resolvedModelName)
                 .flatMap(chatResponse -> {
                     Flux<StreamingResponsePart> parts = Flux.empty();
                     if (chatResponse.getResult() != null && chatResponse.getResult().getOutput().getText() != null) {
@@ -85,14 +105,14 @@ public class GenerationService {
                         double tps = duration > 0 ? (double) usage.getCompletionTokens() / (duration / 1000.0) : 0;
 
                         parts = Flux.concat(parts, Flux.just(new StreamingResponsePart.Statistics(
-                                "LLM",
+                                resolvedModelName,
                                 usage.getTotalTokens().intValue(),
                                 duration,
                                 tps
                         )));
                     }
                     return parts;
-                })
+                }))
                 .concatWith(Flux.just(
                         new StreamingResponsePart.Sources(extractCitations(documents), queryFormationHistory, prompt.getContents()),
                         new StreamingResponsePart.Done("Успешно завершено")

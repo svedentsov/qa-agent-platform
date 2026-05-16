@@ -28,12 +28,16 @@ public class GenerationStep implements RagPipelineStep {
     public Mono<RagFlowContext> process(RagFlowContext context) {
         log.info("Шаг [40] Generation: подготовка к генерации ответа. Всего документов: {}", context.allDocuments().size());
         List<QueryFormationStep> history = context.processedQueries() != null ? context.processedQueries().formationHistory() : List.of();
-        return generationService.generate(context.finalPrompt(), context.allDocuments(), history)
+        return generationService.generate(context.finalPrompt(), context.allDocuments(), history, context.modelName())
                 .map(context::withFinalAnswer);
     }
 
     public Flux<StreamingResponsePart> generateStructuredStream(Prompt prompt, List<Document> documents, List<QueryFormationStep> queryFormationHistory) {
+        return generateStructuredStream(prompt, documents, queryFormationHistory, null);
+    }
+
+    public Flux<StreamingResponsePart> generateStructuredStream(Prompt prompt, List<Document> documents, List<QueryFormationStep> queryFormationHistory, String modelName) {
         log.info("Шаг [40] Generation (Stream): делегирование генерации потокового ответа для {} документов.", documents.size());
-        return generationService.generateStructuredStream(prompt, documents, queryFormationHistory);
+        return generationService.generateStructuredStream(prompt, documents, queryFormationHistory, modelName);
     }
 }

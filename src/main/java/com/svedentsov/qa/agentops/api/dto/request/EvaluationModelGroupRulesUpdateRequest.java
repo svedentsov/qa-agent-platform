@@ -30,6 +30,9 @@ public record EvaluationModelGroupRulesUpdateRequest(
             String gateMode,
             String hardGateAction,
             String severity,
+            String escalationTarget,
+            String escalationPolicy,
+            Integer escalationSlaMinutes,
             Boolean included,
             int sortOrder
     ) {

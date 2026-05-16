@@ -22,6 +22,14 @@ public class LlmRouterService {
     private final SystemSettingsRepository settingsRepository;
 
     public Mono<String> getModelFor(ModelCapability capability) {
+        return getModelFor(capability, null);
+    }
+
+    public Mono<String> getModelFor(ModelCapability capability, String modelNameOverride) {
+        if (modelNameOverride != null && !modelNameOverride.isBlank()) {
+            return validateAndResolve(modelNameOverride.trim(), capability);
+        }
+
         String settingKey = "app.llm.models." + capability.name();
         String defaultModel = llmProperties.getModels().getOrDefault(capability, llmProperties.getFallbackModel());
 

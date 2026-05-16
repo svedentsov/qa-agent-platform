@@ -1,16 +1,49 @@
-import React from 'react';
-import { TestCase, TestCaseStatus, TestCaseType, Priority } from '../types';
-import { StatusBadge } from './StatusBadge';
+import React, { useCallback, useMemo, useState } from 'react';
+import {
+  TestCase,
+  TestCaseStatus,
+  TestCaseStatusLabels,
+  TestCaseType,
+  TestTypeLabels,
+  Priority,
+  PriorityLabels,
+} from '../types';
+import { DataTableToolbar, SearchInput, FilterButton, FilterDropdown, FilterConfig } from '../../../components/table-toolbar';
 import styles from './ProjectDashboard.module.css';
 import {
   FileText,
   CheckCircle,
   Clock,
   AlertCircle,
-  Archive,
   PlayCircle,
-  TrendingUp,
 } from 'lucide-react';
+
+const DASHBOARD_FILTER_CONFIGS: FilterConfig[] = [
+  {
+    key: 'status',
+    label: 'Статус',
+    options: Object.values(TestCaseStatus).map((status) => ({
+      value: status,
+      label: TestCaseStatusLabels[status],
+    })),
+  },
+  {
+    key: 'type',
+    label: 'Тип',
+    options: Object.values(TestCaseType).map((type) => ({
+      value: type,
+      label: TestTypeLabels[type],
+    })),
+  },
+  {
+    key: 'priority',
+    label: 'Приоритет',
+    options: Object.values(Priority).map((priority) => ({
+      value: priority,
+      label: PriorityLabels[priority],
+    })),
+  },
+];
 
 interface ProjectDashboardProps {
   testCases: TestCase[];
@@ -65,13 +98,53 @@ const DistributionBar: React.FC<DistributionBarProps> = ({ label, value, total, 
 };
 
 export const ProjectDashboard: React.FC<ProjectDashboardProps> = ({ testCases }) => {
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filters, setFilters] = useState<Record<string, string | null>>({
+    status: null,
+    type: null,
+    priority: null,
+  });
+
+  const hasActiveFilters = Object.values(filters).some(value => value !== null);
+  const activeFiltersCount = Object.values(filters).filter(value => value !== null).length;
+
+  const clearFilters = useCallback(() => {
+    setFilters({ status: null, type: null, priority: null });
+  }, []);
+
+  const handleFilterChange = useCallback((key: string, value: string | null) => {
+    setFilters(prev => ({
+      ...prev,
+      [key]: value,
+    }));
+  }, []);
+
+  const filteredTestCases = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+
+    return testCases.filter((testCase) => {
+      const matchesSearch = !query || [
+        testCase.title,
+        testCase.description,
+        ...(testCase.tags || []),
+      ].some(value => value?.toLowerCase().includes(query));
+      const matchesStatus = !filters.status || testCase.status === filters.status;
+      const matchesType = !filters.type || testCase.type === filters.type;
+      const matchesPriority = !filters.priority || testCase.priority === filters.priority;
+
+      return matchesSearch && matchesStatus && matchesType && matchesPriority;
+    });
+  }, [testCases, searchQuery, filters]);
+
+  const toolbarVisible = testCases.length > 0 || hasActiveFilters || searchQuery.trim().length > 0;
+
   // Calculate statistics
-  const totalTestCases = testCases.length;
-  const activeTestCases = testCases.filter(tc => tc.status === 'ACTIVE').length;
-  const draftTestCases = testCases.filter(tc => tc.status === 'DRAFT').length;
-  const pendingReview = testCases.filter(tc => tc.status === 'PENDING_APPROVAL').length;
-  const approvedTestCases = testCases.filter(tc => tc.status === 'APPROVED').length;
-  const archivedTestCases = testCases.filter(tc => tc.status === 'ARCHIVED').length;
+  const totalTestCases = filteredTestCases.length;
+  const activeTestCases = filteredTestCases.filter(tc => tc.status === 'ACTIVE').length;
+  const draftTestCases = filteredTestCases.filter(tc => tc.status === 'DRAFT').length;
+  const pendingReview = filteredTestCases.filter(tc => tc.status === 'PENDING_APPROVAL').length;
+  const approvedTestCases = filteredTestCases.filter(tc => tc.status === 'APPROVED').length;
+  const archivedTestCases = filteredTestCases.filter(tc => tc.status === 'ARCHIVED').length;
 
   // Status distribution
   const statusDistribution = [

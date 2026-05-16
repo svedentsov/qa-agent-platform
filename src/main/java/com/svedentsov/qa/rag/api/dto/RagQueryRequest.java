@@ -35,7 +35,11 @@ public record RagQueryRequest(
         List<UUID> knowledgePageIds,
 
         @Schema(description = "Prompts applied to the user message")
-        List<PromptUsageDto> promptUsages
+        List<PromptUsageDto> promptUsages,
+
+        @Schema(description = "Опциональное имя LLM-модели для выполнения запроса")
+        @Size(max = 128)
+        String modelName
 ) {
     public RagQueryRequest {
         if (topK == null) topK = 4;
@@ -44,6 +48,6 @@ public record RagQueryRequest(
 
     public UniversalRequest toUniversalRequest() {
         UniversalRequest.RagOptions ragOptions = new UniversalRequest.RagOptions(this.topK, this.similarityThreshold);
-        return new UniversalRequest(this.query, this.sessionId, this.parentMessageId, null, null, ragOptions, null, this.fileIds, this.knowledgePageIds, this.promptUsages);
+        return new UniversalRequest(this.query, this.sessionId, this.parentMessageId, null, null, ragOptions, null, this.fileIds, this.knowledgePageIds, this.promptUsages, this.modelName);
     }
 }

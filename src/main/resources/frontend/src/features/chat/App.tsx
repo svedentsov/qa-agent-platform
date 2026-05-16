@@ -40,7 +40,12 @@ export const App: FC<AppProps> = ({ sessionId }) => {
           </div>
       )}
 
-      <ScrollOverlay className={styles.chatMessageContainer} ref={refs.containerRef} verticalOverlayScope="parent">
+      <ScrollOverlay
+        className={styles.chatMessageContainer}
+        ref={refs.containerRef}
+        hideHorizontalScrollbar
+        verticalOverlayScope="parent"
+      >
         <div className={messagesWrapperClass}>
           {state.isLoading && (
              <div className={styles.centered}>

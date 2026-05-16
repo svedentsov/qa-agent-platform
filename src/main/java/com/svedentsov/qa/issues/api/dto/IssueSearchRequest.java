@@ -20,7 +20,9 @@ public class IssueSearchRequest {
     private List<String> status;
     private List<String> priority;
     private List<String> type;
+    private List<String> severity;
     private UUID assigneeId;
+    private String assigneeType;
     private UUID reporterId;
     private String searchText;
 

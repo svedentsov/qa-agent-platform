@@ -66,6 +66,7 @@ public class ScorecardService {
     private final RunSignalValueService runSignalValueService;
     private final RunInspectorRuntimePersistenceService runtimePersistenceService;
     private final FormulaScoringService formulaScoringService;
+    private final AgentOpsAlertEvaluationService alertEvaluationService;
 
     public Mono<ScorecardResponse> calculateAndSave(UUID modelVersionId, ScorecardCalculationRequest request) {
         if (request == null) {
@@ -119,6 +120,7 @@ public class ScorecardService {
                                             collection.provenanceByMetric()
                                     ))
                                     .then(persistRuntimeSignals(saved))
+                                    .then(alertEvaluationService.evaluateAndPersist(mapScorecard(saved)))
                                     .thenReturn(saved))
                             .map(this::mapScorecard);
                 });

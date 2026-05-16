@@ -9,6 +9,7 @@ interface ScrollBarProps {
   trackSize?: number;
   orientation?: 'vertical' | 'horizontal';
   onScroll: (scrollTop: number) => void;
+  onDragChange?: (isDragging: boolean) => void;
 }
 
 export const ScrollBar: React.FC<ScrollBarProps> = ({
@@ -17,7 +18,8 @@ export const ScrollBar: React.FC<ScrollBarProps> = ({
   containerHeight,
   trackSize = containerHeight,
   orientation = 'vertical',
-  onScroll
+  onScroll,
+  onDragChange
 }) => {
   const maxScroll = scrollHeight - containerHeight;
   
@@ -54,6 +56,7 @@ export const ScrollBar: React.FC<ScrollBarProps> = ({
     document.body.style.userSelect = 'none';
     (document.body.style as CSSStyleDeclaration & { webkitUserSelect: string }).webkitUserSelect = 'none';
     window.getSelection()?.removeAllRanges();
+    onDragChange?.(true);
 
     const handleMouseMove = (moveEvent: MouseEvent) => {
       moveEvent.preventDefault();
@@ -66,6 +69,7 @@ export const ScrollBar: React.FC<ScrollBarProps> = ({
     const handleMouseUp = () => {
       document.body.style.userSelect = previousUserSelect;
       (document.body.style as CSSStyleDeclaration & { webkitUserSelect: string }).webkitUserSelect = previousWebkitUserSelect;
+      onDragChange?.(false);
       document.removeEventListener('mousemove', handleMouseMove);
       document.removeEventListener('mouseup', handleMouseUp);
     };

@@ -582,7 +582,8 @@ export async function* streamChatResponse(
     fileIds?: string[],
     knowledgePageIds?: string[],
     parentMessageId?: string,
-    promptUsages?: PromptUsage[]
+    promptUsages?: PromptUsage[],
+    modelName?: string
 ): AsyncGenerator<UniversalStreamResponse, void, undefined> {
     const historyDto = history
         .filter(m => m.text && m.text.trim().length > 0)
@@ -602,7 +603,8 @@ export async function* streamChatResponse(
             fileIds,
             knowledgePageIds,
             parentMessageId,
-            promptUsages
+            promptUsages,
+            modelName: modelName || undefined
         }),
         signal,
     });

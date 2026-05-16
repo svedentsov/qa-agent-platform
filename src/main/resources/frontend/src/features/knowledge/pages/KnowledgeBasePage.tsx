@@ -5,14 +5,15 @@ import { useFileManagerStore } from '../hooks/useFileManagerStore';
 import { useFileUpload } from '../hooks/useFileUpload';
 import { useKnowledgeBase } from '../hooks/useKnowledgeBase';
 import { useDragAndDrop } from '../../../hooks/useDragAndDrop';
-import { SearchInput, SectionHeader, Heading, Button } from '../../../components';
+import { SectionHeader, Heading, Button } from '../../../components';
 import { KnowledgeConfigPanel } from '../components/KnowledgeConfigPanel';
 import { FileUploadProgress } from '../components/FileUploadProgress';
 import { PaginationControls } from '../components/PaginationControls';
 import { FileViewerModal } from '../components/FileViewerModal';
-import { DataTableToolbar, BulkActionButton, TableToolbarButton } from '../../../components/table-toolbar';
-import { TypeFilter, DateFilter } from '../types';
+import { DataTableToolbar, BulkActionButton, TableToolbarButton, FilterButton, SearchInput } from '../../../components/table-toolbar';
+import { TypeFilter, DateFilter, SortBy, SortDirection } from '../types';
 import { KnowledgeDataTable } from '../components/KnowledgeDataTable';
+import { KnowledgeFilterPanel } from '../components/KnowledgeFilterPanel';
 import { GenerateTestsModal } from '../components/GenerateTestsModal';
 import { LinkToProjectModal } from '../components/LinkToProjectModal';
 import { AttachToCollectionModal } from '../components/AttachToCollectionModal';
@@ -55,6 +56,7 @@ export const KnowledgeBasePage: FC = () => {
     const [isAttachToCollectionModalOpen, setIsAttachToCollectionModalOpen] = useState(false);
     const [attachToCollectionItem, setAttachToCollectionItem] = useState<UnifiedItem | null>(null);
     const [viewMode, setViewMode] = useState<'list' | 'dashboard'>('list');
+    const [showFilters, setShowFilters] = useState(false);
 
     const {
         // State
@@ -76,6 +78,8 @@ export const KnowledgeBasePage: FC = () => {
         setTypeFilter,
         setDateFilter,
         setStatusFilter,
+        setSortBy,
+        setSortDirection,
         setFilePagination,
 
         // Handlers
@@ -143,10 +147,56 @@ export const KnowledgeBasePage: FC = () => {
         handleReindexFailed(filteredAndSortedItems);
     }, [handleReindexFailed, filteredAndSortedItems]);
 
+    const resetFilePage = useCallback(() => {
+        setFilePagination(prev => ({ ...prev, page: 0 }));
+    }, [setFilePagination]);
+
     // Search handler
-    const handleSearchChange = (value: string) => {
+    const handleSearchChange = useCallback((value: string) => {
         setSearchTerm(value);
-    };
+        resetFilePage();
+    }, [resetFilePage, setSearchTerm]);
+
+    const handleTypeFilterChange = useCallback((value: TypeFilter) => {
+        setTypeFilter(value);
+        resetFilePage();
+    }, [resetFilePage, setTypeFilter]);
+
+    const handleDateFilterChange = useCallback((value: DateFilter) => {
+        setDateFilter(value);
+        resetFilePage();
+    }, [resetFilePage, setDateFilter]);
+
+    const handleStatusFilterChange = useCallback((value: string) => {
+        setStatusFilter(value);
+        resetFilePage();
+    }, [resetFilePage, setStatusFilter]);
+
+    const handleSortByChange = useCallback((value: SortBy) => {
+        setSortBy(value);
+        resetFilePage();
+    }, [resetFilePage, setSortBy]);
+
+    const handleSortDirectionChange = useCallback((value: SortDirection) => {
+        setSortDirection(value);
+        resetFilePage();
+    }, [resetFilePage, setSortDirection]);
+
+    const handleClearConfiguredFilters = useCallback(() => {
+        setTypeFilter('ALL');
+        setDateFilter('ALL');
+        setStatusFilter('ALL');
+        setSortBy('title');
+        setSortDirection('asc');
+        resetFilePage();
+    }, [resetFilePage, setDateFilter, setSortBy, setSortDirection, setStatusFilter, setTypeFilter]);
+
+    const activeKnowledgeFilterCount = [
+        typeFilter !== 'ALL',
+        dateFilter !== 'ALL',
+        statusFilter !== 'ALL',
+        sortBy !== 'title' || sortDirection !== 'asc',
+    ].filter(Boolean).length;
 
     // Collection handlers
     const handleSelectCollection = useCallback((collectionId: string | null) => {
@@ -248,13 +298,6 @@ export const KnowledgeBasePage: FC = () => {
                                 >
                                     {viewMode === 'list' ? 'Аналитика' : 'Список'}
                                 </Button>
-                                {/* SearchInput */}
-                                <SearchInput
-                                    value={searchTerm}
-                                    onChange={handleSearchChange}
-                                    placeholder="Поиск по базе знаний..."
-                                    isAlwaysHighlighted={!!searchTerm}
-                                />
                                 {/* Кнопка Создать страницу */}
                                 <Button
                                     variant="secondary"
@@ -315,49 +358,47 @@ export const KnowledgeBasePage: FC = () => {
                                         tooltipWithoutSelection="Выберите страницы для генерации тестов"
                                         onClick={handleBulkGenerateTests}
                                     />
-                                    {/* Фильтры */}
-                                    <select 
-                                        className={styles.filterSelect} 
-                                        value={typeFilter} 
-                                        onChange={(e) => setTypeFilter(e.target.value as TypeFilter)}
-                                    >
-                                        <option value="ALL">Все типы</option>
-                                        <option value="page">Страницы</option>
-                                        <option value="file">Файлы</option>
-                                    </select>
-                                    <select 
-                                        className={styles.filterSelect} 
-                                        value={dateFilter} 
-                                        onChange={(e) => setDateFilter(e.target.value as DateFilter)}
-                                    >
-                                        <option value="ALL">За все время</option>
-                                        <option value="today">Сегодня</option>
-                                        <option value="7days">За последние 7 дней</option>
-                                        <option value="30days">За последние 30 дней</option>
-                                    </select>
-                                    <select 
-                                        className={styles.filterSelect} 
-                                        value={statusFilter} 
-                                        onChange={(e) => setStatusFilter(e.target.value)}
-                                    >
-                                        <option value="ALL">Все статусы</option>
-                                        <option value="SUCCESS">Готов</option>
-                                        <option value="INDEXING">Индексация</option>
-                                        <option value="FAILED">Ошибка</option>
-                                        <option value="PENDING">Ожидание</option>
-                                    </select>
                                 </>
                             }
                             right={
-                                <TableToolbarButton
-                                    icon={<Settings size={18} />}
-                                    iconOnly={false}
-                                    onClick={() => setIsConfigOpen(true)}
-                                >
-                                    Конфигурация
-                                </TableToolbarButton>
+                                <>
+                                    <FilterButton
+                                        tooltip={activeKnowledgeFilterCount > 0 ? `Фильтры: ${activeKnowledgeFilterCount}` : 'Фильтры'}
+                                        active={showFilters || activeKnowledgeFilterCount > 0}
+                                        count={activeKnowledgeFilterCount}
+                                        onClearFilters={handleClearConfiguredFilters}
+                                        onClick={() => setShowFilters(prev => !prev)}
+                                    />
+                                    <SearchInput
+                                        placeholder="Поиск по базе знаний..."
+                                        value={searchTerm}
+                                        onChange={(e) => handleSearchChange(e.target.value)}
+                                    />
+                                    <TableToolbarButton
+                                        icon={<Settings size={18} />}
+                                        iconOnly={false}
+                                        onClick={() => setIsConfigOpen(true)}
+                                    >
+                                        Конфигурация
+                                    </TableToolbarButton>
+                                </>
                             }
                         />
+
+                        {showFilters && (
+                            <KnowledgeFilterPanel
+                                typeFilter={typeFilter}
+                                dateFilter={dateFilter}
+                                statusFilter={statusFilter}
+                                sortBy={sortBy}
+                                sortDirection={sortDirection}
+                                onTypeFilterChange={handleTypeFilterChange}
+                                onDateFilterChange={handleDateFilterChange}
+                                onStatusFilterChange={handleStatusFilterChange}
+                                onSortByChange={handleSortByChange}
+                                onSortDirectionChange={handleSortDirectionChange}
+                            />
+                        )}
 
                         <KnowledgeDataTable
                             className={styles.tableWrapper}

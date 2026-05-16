@@ -218,6 +218,14 @@
     gap: 1rem;
 }
 
+.dashboardControls {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
 .dashboardTitle {
     margin: 0;
     color: hsl(var(--foreground));
@@ -298,9 +306,32 @@
 
 .dashboardLowerGrid {
     display: grid;
-    grid-template-columns: minmax(240px, 0.8fr) minmax(320px, 1.1fr) minmax(320px, 0.9fr);
+    grid-template-columns: minmax(260px, 0.8fr) minmax(360px, 1.2fr);
     gap: 0.75rem;
     align-items: start;
+}
+
+.reliabilityWorkspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+    gap: 0.75rem;
+    align-items: start;
+}
+
+.reliabilityMain {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+}
+
+.reliabilityRail {
+    position: sticky;
+    top: 64px;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
 }
 
 .failureWorkspace {
@@ -428,6 +459,12 @@
     font-weight: 650;
 }
 
+.panelMeta {
+    color: hsl(var(--muted-foreground));
+    font-size: 0.75rem;
+    white-space: nowrap;
+}
+
 .sideStack {
     display: flex;
     flex-direction: column;
@@ -491,6 +528,44 @@
     font-size: 0.8125rem;
 }
 
+.chartEmpty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 220px;
+    color: hsl(var(--muted-foreground));
+    font-size: 0.8125rem;
+    border: 1px dashed hsl(var(--border-subtle));
+    border-radius: 6px;
+    background: hsl(var(--muted) / 0.16);
+}
+
+.retryLegend {
+    display: grid;
+    gap: 0.45rem;
+    margin-top: 0.5rem;
+}
+
+.retryLegendItem {
+    display: grid;
+    grid-template-columns: 10px minmax(0, 1fr) auto;
+    gap: 0.5rem;
+    align-items: center;
+    color: hsl(var(--muted-foreground));
+    font-size: 0.75rem;
+}
+
+.retryLegendItem strong {
+    color: hsl(var(--foreground));
+    font-weight: 650;
+}
+
+.retryLegendSwatch {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+}
+
 .reliabilityPill {
     display: inline-flex;
     min-width: 64px;
@@ -519,6 +594,84 @@
 .reliabilityUnknown {
     background: hsl(var(--muted) / 0.5);
     color: hsl(var(--muted-foreground));
+}
+
+.tableScroller {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.reliabilityTable {
+    min-width: 1180px;
+}
+
+.reliabilityTable th,
+.reliabilityTable td {
+    width: auto;
+}
+
+.metricCell {
+    font-weight: 650;
+    color: hsl(var(--foreground));
+}
+
+.tableSubtle {
+    max-width: 220px;
+    margin-top: 0.15rem;
+    color: hsl(var(--muted-foreground));
+    font-size: 0.75rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.skeletonBlock,
+.skeletonTitle,
+.skeletonButton,
+.skeletonChart,
+.skeletonSmallChart,
+.skeletonPanel {
+    position: relative;
+    overflow: hidden;
+    background: hsl(var(--muted) / 0.35);
+}
+
+.skeletonBlock::after,
+.skeletonTitle::after,
+.skeletonButton::after,
+.skeletonChart::after,
+.skeletonSmallChart::after,
+.skeletonPanel::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, hsl(var(--background) / 0.42), transparent);
+    animation: shimmer 1.4s infinite;
+}
+
+.skeletonTitle {
+    width: min(360px, 70%);
+    height: 32px;
+    border-radius: 6px;
+}
+
+.skeletonButton {
+    width: 160px;
+    height: 36px;
+    border-radius: var(--radius);
+}
+
+.skeletonChart {
+    min-height: 310px;
+}
+
+.skeletonSmallChart {
+    min-height: 270px;
+}
+
+.skeletonPanel {
+    min-height: 150px;
 }
 
 .panel {
@@ -688,6 +841,195 @@
 
 .table tr.selected {
     background-color: hsl(var(--accent) / 0.5);
+}
+
+.reliabilityTable {
+    min-width: 1180px;
+}
+
+.reliabilityTable th,
+.reliabilityTable td {
+    height: 48px;
+    padding: 0.65rem 0.75rem;
+    overflow: visible;
+}
+
+.reliabilityTable th:nth-child(1),
+.reliabilityTable td:nth-child(1) {
+    width: 42px;
+}
+
+.reliabilityTable th:nth-child(2),
+.reliabilityTable td:nth-child(2) {
+    width: 180px;
+}
+
+.reliabilityTable th:nth-child(3),
+.reliabilityTable td:nth-child(3) {
+    width: 170px;
+}
+
+.reliabilityTable th:nth-child(4),
+.reliabilityTable td:nth-child(4) {
+    width: 110px;
+}
+
+.reliabilityTable th:nth-child(5),
+.reliabilityTable td:nth-child(5) {
+    width: 90px;
+}
+
+.reliabilityTable th:nth-child(6),
+.reliabilityTable td:nth-child(6) {
+    width: 120px;
+}
+
+.reliabilityTable th:nth-child(7),
+.reliabilityTable td:nth-child(7) {
+    width: 110px;
+}
+
+.reliabilityTable th:nth-child(8),
+.reliabilityTable td:nth-child(8) {
+    width: 140px;
+}
+
+.reliabilityTable th:nth-child(9),
+.reliabilityTable td:nth-child(9) {
+    width: 110px;
+}
+
+.reliabilityTable th:nth-child(10),
+.reliabilityTable td:nth-child(10) {
+    width: 80px;
+}
+
+.reliabilityTable th:nth-child(11),
+.reliabilityTable td:nth-child(11) {
+    width: 44px;
+}
+
+.statusCell {
+    text-align: center;
+}
+
+.statusDot {
+    display: inline-flex;
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    box-shadow: 0 0 0 3px hsl(var(--background));
+}
+
+.statusSuccess {
+    background: hsl(var(--success));
+}
+
+.statusWarning {
+    background: hsl(var(--warning));
+}
+
+.statusCritical {
+    background: hsl(var(--destructive));
+}
+
+.statusRunning {
+    background: hsl(var(--primary));
+}
+
+.statusMuted {
+    background: hsl(var(--muted-foreground));
+}
+
+.nextRunCell {
+    display: grid;
+    gap: 0.15rem;
+}
+
+.nextRunCell small {
+    color: hsl(var(--muted-foreground));
+    font-size: 0.72rem;
+}
+
+.sparkline {
+    display: block;
+    width: 72px;
+    height: 26px;
+    color: hsl(var(--primary));
+}
+
+.sparklineEmpty {
+    color: hsl(var(--muted-foreground));
+}
+
+.rowActions {
+    position: relative;
+    display: inline-flex;
+    justify-content: flex-end;
+}
+
+.actionMenuButton {
+    width: 30px;
+    height: 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    background: transparent;
+    color: hsl(var(--muted-foreground));
+    cursor: pointer;
+}
+
+.actionMenuButton:hover,
+.actionMenuButton:focus-visible {
+    border-color: hsl(var(--border-subtle));
+    background: hsl(var(--accent));
+    color: hsl(var(--foreground));
+    outline: none;
+}
+
+.actionMenuPanel {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 4px);
+    z-index: 20;
+    width: 180px;
+    display: none;
+    padding: 0.35rem;
+    border: 1px solid hsl(var(--border-subtle));
+    border-radius: var(--radius);
+    background: hsl(var(--popover, var(--card)));
+    box-shadow: var(--shadow-lg);
+}
+
+.rowActions:hover .actionMenuPanel,
+.rowActions:focus-within .actionMenuPanel {
+    display: grid;
+}
+
+.actionMenuPanel button {
+    width: 100%;
+    border: 0;
+    border-radius: calc(var(--radius) - 2px);
+    background: transparent;
+    color: hsl(var(--foreground));
+    cursor: pointer;
+    font-size: 0.82rem;
+    padding: 0.45rem 0.55rem;
+    text-align: left;
+}
+
+.actionMenuPanel button:hover:not(:disabled),
+.actionMenuPanel button:focus-visible:not(:disabled) {
+    background: hsl(var(--accent));
+    outline: none;
+}
+
+.actionMenuPanel button:disabled {
+    color: hsl(var(--muted-foreground));
+    cursor: not-allowed;
+    opacity: 0.55;
 }
 
 .jobName {
@@ -1026,6 +1368,10 @@
     to { transform: rotate(360deg); }
 }
 
+@keyframes shimmer {
+    100% { transform: translateX(100%); }
+}
+
 @media (max-width: 1200px) {
     .header {
         height: auto;
@@ -1051,8 +1397,15 @@
         margin-left: 0;
     }
 
-    .dashboardLowerGrid {
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    .dashboardLowerGrid,
+    .reliabilityWorkspace {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .reliabilityRail {
+        position: static;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .failureWorkspace {
@@ -1097,7 +1450,17 @@
 
     .dashboardGrid,
     .dashboardLowerGrid,
-    .sideStack {
+    .sideStack,
+    .reliabilityRail {
         grid-template-columns: minmax(0, 1fr);
+    }
+
+    .dashboardToolbar {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .dashboardControls {
+        justify-content: flex-start;
     }
 }

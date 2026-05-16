@@ -36,6 +36,7 @@ interface IssuesState {
   deleteIssue: (id: string) => Promise<void>;
   cloneIssue: (id: string) => Promise<IssueResponse>;
   bulkDeleteIssues: (ids: string[]) => Promise<void>;
+  bulkCloneIssues: (ids: string[]) => Promise<void>;
   bulkUpdateStatus: (ids: string[], status: string) => Promise<void>;
   bulkUpdateAssignee: (ids: string[], assigneeId: string | null) => Promise<void>;
   fetchAnalytics: () => Promise<void>;
@@ -63,7 +64,7 @@ export const useIssuesStore = create<IssuesState>()(
       searchFilters: {
         page: 0,
         size: 20,
-        sort: 'createdAt',
+        sort: 'updatedAt',
         sortDir: 'DESC'
       },
 
@@ -309,9 +310,28 @@ export const useIssuesStore = create<IssuesState>()(
 
       setCurrentIssue: (issue) => set({ currentIssue: issue }),
 
-      setSearchFilters: (filters) => set(state => ({
-        searchFilters: { ...state.searchFilters, ...filters }
-      })),
+      setSearchFilters: (filters) => set(state => {
+        const nextFilters: Partial<IssueSearchRequest> = { ...state.searchFilters };
+
+        (Object.keys(filters) as Array<keyof IssueSearchRequest>).forEach((key) => {
+          const value = filters[key];
+          if (value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0)) {
+            delete nextFilters[key];
+            return;
+          }
+          (nextFilters as any)[key] = value;
+        });
+
+        return {
+          searchFilters: {
+            page: nextFilters.page ?? 0,
+            size: nextFilters.size ?? 20,
+            sort: nextFilters.sort ?? 'updatedAt',
+            sortDir: nextFilters.sortDir ?? 'DESC',
+            ...nextFilters
+          }
+        };
+      }),
 
       clearError: () => set({ error: null })
     }),

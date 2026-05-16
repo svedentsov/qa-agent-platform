@@ -427,6 +427,9 @@ export interface DashboardKpi {
     direction: 'improved' | 'degraded' | 'flat' | string;
     severity: 'success' | 'warning' | 'critical' | 'neutral' | string;
     dataQuality: 'ok' | 'no_data' | string;
+    hint?: string | null;
+    thresholdWarning?: number | null;
+    thresholdCritical?: number | null;
 }
 
 export interface RunsOverTimePoint {
@@ -458,6 +461,8 @@ export interface UnstableSchedule {
     scheduledJobId: number;
     name: string;
     handlerClass: string;
+    status: JobStatus | string | null;
+    enabled: boolean;
     reliability: number | null;
     failedRuns: number;
     totalRuns: number;
@@ -476,11 +481,14 @@ export interface HandlerBottleneck {
 
 export interface ScheduleConflict {
     conflictAt: string;
-    handlerClass: string;
+    handlerClass: string | null;
     scheduledJobIds: number[];
     scheduleNames: string[];
     reason: string;
     estimatedLoad: number | null;
+    resourceCodes: string[];
+    conflictType: string | null;
+    recommendation: string | null;
 }
 
 export interface OptimizationRecommendation {
@@ -492,6 +500,9 @@ export interface OptimizationRecommendation {
     targetType: string;
     targetId: string;
     suggestedAction: string;
+    impact: string | null;
+    effort: string | null;
+    relatedScheduleIds: number[];
 }
 
 export interface ScheduleDashboardRow {
@@ -505,6 +516,13 @@ export interface ScheduleDashboardRow {
     p95DurationMs: number | null;
     nextExecutionAt: string | null;
     trend: number[];
+    lastFailureType: string | null;
+    lastError: string | null;
+    ownerTeam: string | null;
+    retryState: RetryState | string | null;
+    timeoutMs: number | null;
+    cost: number | null;
+    costPerSuccessfulRun: number | null;
 }
 
 export interface ScheduleTimelineResponse {

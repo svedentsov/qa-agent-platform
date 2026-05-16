@@ -39,7 +39,8 @@ class ScheduleReliabilityLoadControllerTest {
                 Instant.parse("2026-05-07T00:00:00Z"),
                 Instant.parse("2026-05-07T00:00:00Z"),
                 List.of(new ScheduleReliabilityLoadDashboardResponse.DashboardKpi(
-                        "successRate", "Успешность", 98.0, "%", 1.0, "improved", "success", "ok"
+                        "successRate", "Успешность", 98.0, "%", 1.0, "improved", "success", "ok",
+                        "Доля успешных запусков", 98.0, 95.0
                 )),
                 List.of(),
                 List.of(),

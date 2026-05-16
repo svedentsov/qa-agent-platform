@@ -19,6 +19,9 @@ public record EvaluationModelGroupRulesBulkUpdateRequest(
         String normalizationOverride,
         String hardGateAction,
         String severity,
+        String escalationTarget,
+        String escalationPolicy,
+        Integer escalationSlaMinutes,
         BigDecimal weightPercent,
         String updatedBy
 ) {

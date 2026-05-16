@@ -47,7 +47,7 @@ public class ChatApplicationService {
                                     messagesForLlm.add(new SystemMessage(formattedHistory + "\n\n"));
                                     String formattedUserMessage = chatHistoryFormatter.formatEntry("USER", request.message(), OffsetDateTime.now());
                                     messagesForLlm.add(new UserMessage(formattedUserMessage));
-                                    return chatService.processChatRequestAsync(messagesForLlm)
+                                    return chatService.processChatRequestAsync(messagesForLlm, request.modelName())
                                             .flatMap(tuple -> {
                                                 String llmAnswer = tuple.getT1();
                                                 String finalPrompt = tuple.getT2().getContents();
@@ -63,7 +63,7 @@ public class ChatApplicationService {
 
     public Flux<UniversalResponse> processChatRequestStream(ChatRequest request, UUID taskId) {
         long startTime = System.currentTimeMillis();
-        return llmRouterService.getModelFor(ModelCapability.BALANCED)
+        return llmRouterService.getModelFor(ModelCapability.BALANCED, request.modelName())
                 .flatMapMany(resolvedModelName -> dialogManager.findOrCreateSession(request.sessionId())
                         .flatMapMany(session -> {
                             final StringBuilder fullResponseBuilder = new StringBuilder();
@@ -79,7 +79,7 @@ public class ChatApplicationService {
                                         messagesForLlm.add(new UserMessage(formattedUserMessage));
                                         Prompt prompt = new Prompt(messagesForLlm);
                                         String finalPromptContent = prompt.getContents();
-                                        return chatService.processChatRequestStreamFullResponse(prompt)
+                                        return chatService.processChatRequestStreamFullResponse(prompt, resolvedModelName)
                                                 .flatMap(chatResponse -> {
                                                     if (chatResponse.getMetadata() != null && chatResponse.getMetadata().getUsage() != null) {
                                                         usageRef.set(chatResponse.getMetadata().getUsage());

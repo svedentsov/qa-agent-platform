@@ -38,14 +38,17 @@ class PromptUsageContractTest {
                 null,
                 List.of(),
                 List.of(),
-                List.of(usage)
+                List.of(usage),
+                "llama3.1:8b"
         );
 
         ChatRequest chatRequest = request.toChatRequest();
 
         assertEquals(List.of(usage), chatRequest.promptUsages());
+        assertEquals("llama3.1:8b", chatRequest.modelName());
         assertEquals(List.of(usage), chatRequest.toUniversalRequest().promptUsages());
         assertEquals(List.of(usage), request.toRagQueryRequest().promptUsages());
+        assertEquals("llama3.1:8b", request.toRagQueryRequest().modelName());
     }
 
     @Test

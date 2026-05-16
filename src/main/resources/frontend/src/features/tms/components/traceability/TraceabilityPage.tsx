@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { 
-  Search,
   AlertTriangle,
   Pencil,
   Trash2,
@@ -41,10 +40,11 @@ import { RequirementEditor } from './RequirementEditor';
 import { AiLinkSuggestionsModal } from './AiLinkSuggestionsModal';
 import { getRequirementLinks as getRequirementDocumentLinks } from '../../api/traceabilityApi';
 import { GenerationSettingsModal, GenerationSettings } from '../GenerationSettingsModal';
-import { ViewModeToggle, SearchInput, FilterButton, FilterDropdown, FilterConfig, BulkActionButton } from '../../../../components/table-toolbar';
+import { ViewModeToggle, SearchInput, FilterButton, BulkActionButton } from '../../../../components/table-toolbar';
 import { useTableSelection } from '../../../../components/table';
 import { ScrollOverlay } from '../../../../components/scroll/organisms/ScrollOverlay';
 import { Content, SectionHeader } from '../../../../components/containers';
+import { TraceabilityFilters, TraceabilityFilterPanel } from './TraceabilityFilterPanel';
 import styles from './styles/Traceability.module.css';
 
 // Функции для перевода типа и приоритета на русский
@@ -85,6 +85,104 @@ const getLinkTypeLabel = (linkType: string | undefined): string => {
   }
 };
 
+const EMPTY_TRACEABILITY_FILTERS: TraceabilityFilters = {
+  status: null,
+  type: null,
+  priority: null,
+  coverage: null,
+  links: null,
+  sourceType: null,
+  createdBy: null,
+  createdAt: null,
+  updatedAt: null,
+  approvedAt: null,
+  confidence: null,
+};
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const isNonEmptyString = (value: string | undefined | null): value is string => Boolean(value);
+
+const normalizeFilterPercent = (value?: number): number => {
+  if (value == null) return 0;
+  return value <= 1 ? value * 100 : value;
+};
+
+const matchesDatePreset = (dateString: string | undefined, preset: string | null): boolean => {
+  if (!preset) return true;
+  if (!dateString) return false;
+
+  const date = new Date(dateString);
+  if (Number.isNaN(date.getTime())) return false;
+
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startOfTomorrow = startOfToday + DAY_MS;
+  const time = date.getTime();
+
+  switch (preset) {
+    case 'today':
+      return time >= startOfToday && time < startOfTomorrow;
+    case 'last7':
+      return time >= now.getTime() - 7 * DAY_MS;
+    case 'last30':
+      return time >= now.getTime() - 30 * DAY_MS;
+    case 'older30':
+      return time < now.getTime() - 30 * DAY_MS;
+    default:
+      return true;
+  }
+};
+
+const matchesCoverageFilter = (coverage: number, filter: string | null): boolean => {
+  switch (filter) {
+    case 'none':
+      return coverage <= 0;
+    case 'under50':
+      return coverage > 0 && coverage < 50;
+    case '50-79':
+      return coverage >= 50 && coverage < 80;
+    case '80plus':
+      return coverage >= 80;
+    case 'full':
+      return coverage >= 100;
+    default:
+      return true;
+  }
+};
+
+const matchesLinksFilter = (count: number, filter: string | null): boolean => {
+  switch (filter) {
+    case 'none':
+      return count === 0;
+    case 'one':
+      return count === 1;
+    case '2-5':
+      return count >= 2 && count <= 5;
+    case '6plus':
+      return count >= 6;
+    default:
+      return true;
+  }
+};
+
+const matchesConfidenceFilter = (confidence: number | undefined, filter: string | null): boolean => {
+  if (!filter) return true;
+  if (filter === 'notSet') return confidence == null;
+
+  const percent = normalizeFilterPercent(confidence);
+  switch (filter) {
+    case 'under50':
+      return percent > 0 && percent < 50;
+    case '50-79':
+      return percent >= 50 && percent < 80;
+    case '80plus':
+      return percent >= 80;
+    default:
+      return true;
+  }
+};
+
 type ViewMode = 'list' | 'grid';
 
 interface TraceabilityPageProps {
@@ -108,15 +206,8 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
   }, [viewMode]);
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [filters, setFilters] = useState<{
-    status: string | null;
-    type: string | null;
-    priority: string | null;
-  }>({
-    status: null,
-    type: null,
-    priority: null,
-  });
+  const [showFilters, setShowFilters] = useState(false);
+  const [filters, setFilters] = useState<TraceabilityFilters>(EMPTY_TRACEABILITY_FILTERS);
   const [selectedRequirement, setSelectedRequirement] = useState<RequirementDto | null>(null);
   const [showLinkEditor, setShowLinkEditor] = useState(false);
   const [linkEditorRequirement, setLinkEditorRequirement] = useState<RequirementDto | null>(null);
@@ -312,48 +403,19 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
     }
   }, [refreshData]);
 
-  // Filter configs
-  const filterConfigs: FilterConfig[] = useMemo(() => [
-    {
-      key: 'status',
-      label: 'Статус',
-      options: [
-        { value: 'NEW', label: 'Новый' },
-        { value: 'APPROVED', label: 'Одобрен' },
-        { value: 'REJECTED', label: 'Отклонён' },
-        { value: 'uncovered', label: 'Непокрытый' },
-        { value: 'partial', label: 'Частично покрытый' },
-      ],
-    },
-    {
-      key: 'type',
-      label: 'Тип',
-      options: [
-        { value: 'FUNCTIONAL', label: 'Функциональный' },
-        { value: 'NON_FUNCTIONAL', label: 'Нефункциональный' },
-        { value: 'BUSINESS', label: 'Бизнес' },
-        { value: 'TECHNICAL', label: 'Технический' },
-      ],
-    },
-    {
-      key: 'priority',
-      label: 'Приоритет',
-      options: [
-        { value: 'HIGH', label: 'Высокий' },
-        { value: 'MEDIUM', label: 'Средний' },
-        { value: 'LOW', label: 'Низкий' },
-      ],
-    },
-  ], []);
+  const createdByOptions = useMemo(() => (
+    Array.from(new Set(requirements.map(requirement => requirement.createdBy).filter(isNonEmptyString)))
+      .sort((a, b) => a.localeCompare(b, 'ru'))
+  ), [requirements]);
 
-  const hasActiveFilters = filters.status !== null || filters.type !== null || filters.priority !== null;
-  const activeFiltersCount = [filters.status, filters.type, filters.priority].filter(Boolean).length;
+  const hasActiveFilters = Object.values(filters).some(value => value !== null);
+  const activeFiltersCount = Object.values(filters).filter(value => value !== null).length;
 
   const clearFilters = useCallback(() => {
-    setFilters({ status: null, type: null, priority: null });
+    setFilters(EMPTY_TRACEABILITY_FILTERS);
   }, []);
 
-  const handleFilterChange = useCallback((key: string, value: string | null) => {
+  const handleFilterChange = useCallback((key: keyof TraceabilityFilters, value: string | null) => {
     setFilters(prev => ({
       ...prev,
       [key]: value,
@@ -361,46 +423,56 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
   }, []);
 
   const filteredRequirements = useMemo(() => {
-    let result = [...requirements];
+    const query = searchQuery.trim().toLowerCase();
 
-    // Filter by status
-    if (filters.status) {
-      if (filters.status === 'uncovered') {
-        result = result.filter(req => {
-          const links = linksMap[req.id] || [];
-          return links.length === 0;
-        });
-      } else if (filters.status === 'partial') {
-        result = result.filter(req => {
-          const links = linksMap[req.id] || [];
-          return links.length > 0 && links.length < 2;
-        });
-      } else {
-        result = result.filter(req => req.status === filters.status);
-      }
-    }
+    return requirements.filter(req => {
+      const links = linksMap[req.id] || [];
+      const linkCoverage = links.length > 0
+        ? links.reduce((sum, link) => sum + normalizeFilterPercent(link.confidence), 0) / links.length
+        : null;
+      const matrixCoverage = normalizeFilterPercent(matrix?.requirements?.find(row => row.id === req.id)?.coverageScore);
+      const coverage = linkCoverage ?? matrixCoverage;
 
-    // Filter by type
-    if (filters.type) {
-      result = result.filter(req => req.type === filters.type);
-    }
+      const matchesSearch = !query || [
+        req.title,
+        req.description,
+        req.createdBy,
+        req.updatedBy,
+        req.approvedBy,
+        req.sourceReference,
+        req.sourceType,
+        getRequirementTypeLabel(req.type),
+        getRequirementPriorityLabel(req.priority),
+      ].some(value => value?.toLowerCase().includes(query));
 
-    // Filter by priority
-    if (filters.priority) {
-      result = result.filter(req => req.priority === filters.priority);
-    }
+      const matchesStatus = !filters.status || req.status === filters.status;
+      const matchesType = !filters.type || req.type === filters.type;
+      const matchesPriority = !filters.priority || req.priority === filters.priority;
+      const matchesCoverage = matchesCoverageFilter(coverage, filters.coverage);
+      const matchesLinks = matchesLinksFilter(links.length, filters.links);
+      const matchesSourceType = !filters.sourceType || req.sourceType === filters.sourceType;
+      const matchesCreatedBy = !filters.createdBy || req.createdBy === filters.createdBy;
+      const matchesCreatedAt = matchesDatePreset(req.createdAt, filters.createdAt);
+      const matchesUpdatedAt = matchesDatePreset(req.updatedAt, filters.updatedAt);
+      const matchesApprovedAt = filters.approvedAt === 'notApproved'
+        ? !req.approvedAt
+        : matchesDatePreset(req.approvedAt, filters.approvedAt);
+      const matchesConfidence = matchesConfidenceFilter(req.confidence, filters.confidence);
 
-    // Filter by search
-    if (searchQuery) {
-      const query = searchQuery.toLowerCase();
-      result = result.filter(req => 
-        req.title.toLowerCase().includes(query) ||
-        req.description?.toLowerCase().includes(query)
-      );
-    }
-
-    return result;
-  }, [requirements, filters, searchQuery, linksMap]);
+      return matchesSearch &&
+        matchesStatus &&
+        matchesType &&
+        matchesPriority &&
+        matchesCoverage &&
+        matchesLinks &&
+        matchesSourceType &&
+        matchesCreatedBy &&
+        matchesCreatedAt &&
+        matchesUpdatedAt &&
+        matchesApprovedAt &&
+        matchesConfidence;
+    });
+  }, [requirements, filters, searchQuery, linksMap, matrix]);
 
   const getCoverageForRequirement = (reqId: string): number => {
     const row = matrix?.requirements?.find(r => r.id === reqId);
@@ -427,7 +499,7 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
   }, [requirements, matrix, linksMap]);
 
   // Selection
-  const requirementIds = requirements.map(r => r.id);
+  const requirementIds = filteredRequirements.map(r => r.id);
   const {
     selectedIds,
     clearSelection,
@@ -1019,27 +1091,29 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
                 />
               </div>
               <div className={styles.toolbarRight}>
+                <FilterButton
+                  tooltip={activeFiltersCount > 0 ? `Фильтры: ${activeFiltersCount}` : 'Фильтры'}
+                  active={showFilters || hasActiveFilters}
+                  count={activeFiltersCount}
+                  onClick={() => setShowFilters(prev => !prev)}
+                  onClearFilters={clearFilters}
+                />
                 <SearchInput
                   placeholder="Поиск требований..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
-                <FilterButton
-                  tooltip="Фильтры"
-                  active={hasActiveFilters}
-                  count={activeFiltersCount}
-                  dropdown={
-                    <FilterDropdown
-                      configs={filterConfigs}
-                      values={filters}
-                      onChange={handleFilterChange}
-                      onClear={hasActiveFilters ? clearFilters : undefined}
-                    />
-                  }
-                />
                 <ViewModeToggle value={viewMode} onChange={setViewMode} />
               </div>
             </div>
+          )}
+
+          {hasRequirements && showFilters && (
+            <TraceabilityFilterPanel
+              filters={filters}
+              createdByOptions={createdByOptions}
+              onFilterChange={handleFilterChange}
+            />
           )}
 
           {/* Content - скрываем при отсутствии требований */}

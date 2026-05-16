@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import toast from 'react-hot-toast';
 import { 
     Plus, Play, Trash2, 
-    Clock, Calendar, AlertTriangle, Gauge, RefreshCw, Ban, TimerReset, Bell, FilePlus
+    Clock, Calendar, AlertTriangle, Gauge, RefreshCw, Ban, TimerReset, Bell, FilePlus, MoreVertical
 } from 'lucide-react';
 import {
     Bar,
@@ -39,6 +39,7 @@ import {
     JobTriggerType,
     JobStatus,
     ScheduleFailureDashboardResponse,
+    ScheduleDashboardRow,
     ScheduleReliabilityLoadDashboardResponse,
     ScheduledJobFailureDetail
 } from '../types/schedule.types';
@@ -232,6 +233,12 @@ export const SchedulePage: React.FC = () => {
         navigate(scheduleViewPaths.list);
     };
 
+    const handleReliabilityOpenFailures = (jobName: string) => {
+        setFailureQuery(jobName);
+        setSelectedFailureId(null);
+        navigate(scheduleViewPaths.failures);
+    };
+
     const handleFailureAction = (
         actionId: string,
         executionId: number,
@@ -405,6 +412,12 @@ export const SchedulePage: React.FC = () => {
                             isError={isDashboardError}
                             window={dashboardWindow}
                             onWindowChange={setDashboardWindow}
+                            actionPending={executeMutation.isPending || cancelJobMutation.isPending}
+                            onOpenDetails={handleTimelineDetails}
+                            onOpenFailures={handleReliabilityOpenFailures}
+                            onOpenTimeline={() => navigate(scheduleViewPaths.timeline)}
+                            onRunJob={handleExecute}
+                            onCancelJob={handleTimelineCancel}
                         />
                     ) : activeView === 'mappings' ? (
                         <ScheduleMappingView />
@@ -562,7 +575,13 @@ interface ReliabilityDashboardProps {
     isLoading: boolean;
     isError: boolean;
     window: string;
+    actionPending: boolean;
     onWindowChange: (value: string) => void;
+    onOpenDetails: (scheduledJobId: number) => void;
+    onOpenFailures: (jobName: string) => void;
+    onOpenTimeline: () => void;
+    onRunJob: (scheduledJobId: number) => void;
+    onCancelJob: (scheduledJobId: number) => void;
 }
 
 interface FailureDashboardProps {
@@ -897,15 +916,16 @@ const ReliabilityDashboard: React.FC<ReliabilityDashboardProps> = ({
     isLoading,
     isError,
     window,
+    actionPending,
     onWindowChange,
+    onOpenDetails,
+    onOpenFailures,
+    onOpenTimeline,
+    onRunJob,
+    onCancelJob,
 }) => {
     if (isLoading) {
-        return (
-            <div className={styles.loadingState}>
-                <Clock className={styles.spinner} size={32} />
-                <span>Загрузка метрик...</span>
-            </div>
-        );
+        return <ReliabilityDashboardSkeleton />;
     }
 
     if (isError || !dashboard) {
@@ -949,18 +969,21 @@ const ReliabilityDashboard: React.FC<ReliabilityDashboardProps> = ({
                 <div>
                     <h2 className={styles.dashboardTitle}>Расписания: надежность и нагрузка</h2>
                     <span className={styles.dashboardMeta}>
-                        {formatDateTime(dashboard.windowStart)} - {formatDateTime(dashboard.windowEnd)}
+                        {formatDateTime(dashboard.windowStart)} - {formatDateTime(dashboard.windowEnd)} · обновлено {formatDateTime(dashboard.generatedAt)}
                     </span>
                 </div>
-                <select
-                    className={styles.filterSelect}
-                    value={window}
-                    onChange={(event) => onWindowChange(event.target.value)}
-                >
-                    {windowOptions.map(option => (
-                        <option key={option.value} value={option.value}>{option.label}</option>
-                    ))}
-                </select>
+                <div className={styles.dashboardControls}>
+                    <select
+                        className={styles.filterSelect}
+                        value={window}
+                        onChange={(event) => onWindowChange(event.target.value)}
+                    >
+                        {windowOptions.map(option => (
+                            <option key={option.value} value={option.value}>{option.label}</option>
+                        ))}
+                    </select>
+                    <span className={styles.dashboardMeta}>Автообновление: 30 с</span>
+                </div>
             </div>
 
             <div className={styles.kpiGrid}>
@@ -969,91 +992,131 @@ const ReliabilityDashboard: React.FC<ReliabilityDashboardProps> = ({
                 ))}
             </div>
 
-            <div className={styles.dashboardGrid}>
-                <section className={styles.chartPanel}>
-                    <div className={styles.panelHeading}>
-                        <h3>Запуски во времени</h3>
-                    </div>
-                    <ResponsiveContainer width="100%" height={240}>
-                        <BarChart data={runsData}>
-                            <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                            <XAxis dataKey="time" tick={{ fontSize: 11 }} />
-                            <YAxis tick={{ fontSize: 11 }} width={42} />
-                            <Tooltip />
-                            <Bar dataKey="successful" stackId="runs" fill={chartColors.success} name="Успешные" />
-                            <Bar dataKey="failed" stackId="runs" fill={chartColors.failed} name="Неудачные" />
-                            <Bar dataKey="missed" stackId="runs" fill={chartColors.missed} name="Пропущенные" />
-                        </BarChart>
-                    </ResponsiveContainer>
-                </section>
+            <div className={styles.reliabilityWorkspace}>
+                <div className={styles.reliabilityMain}>
+                    <div className={styles.dashboardGrid}>
+                        <section className={styles.chartPanel}>
+                            <div className={styles.panelHeading}>
+                                <h3>Запуски во времени</h3>
+                                <span className={styles.panelMeta}>успешные / неудачные / пропущенные</span>
+                            </div>
+                            {runsData.length === 0 ? (
+                                <ChartEmpty />
+                            ) : (
+                                <ResponsiveContainer width="100%" height={260}>
+                                    <BarChart data={runsData}>
+                                        <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                                        <XAxis dataKey="time" tick={{ fontSize: 11 }} />
+                                        <YAxis tick={{ fontSize: 11 }} width={42} />
+                                        <Tooltip />
+                                        <Bar dataKey="successful" stackId="runs" fill={chartColors.success} name="Успешные" />
+                                        <Bar dataKey="failed" stackId="runs" fill={chartColors.failed} name="Неудачные" />
+                                        <Bar dataKey="missed" stackId="runs" fill={chartColors.missed} name="Пропущенные" />
+                                    </BarChart>
+                                </ResponsiveContainer>
+                            )}
+                        </section>
 
-                <section className={styles.chartPanel}>
-                    <div className={styles.panelHeading}>
-                        <h3>Тренд длительности</h3>
+                        <section className={styles.chartPanel}>
+                            <div className={styles.panelHeading}>
+                                <h3>Тренд длительности</h3>
+                                <span className={styles.panelMeta}>средняя и p95</span>
+                            </div>
+                            {durationData.length === 0 ? (
+                                <ChartEmpty />
+                            ) : (
+                                <ResponsiveContainer width="100%" height={260}>
+                                    <LineChart data={durationData}>
+                                        <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                                        <XAxis dataKey="time" tick={{ fontSize: 11 }} />
+                                        <YAxis tick={{ fontSize: 11 }} width={42} />
+                                        <Tooltip formatter={(value) => [`${formatNumber(Number(value))} мин`, '']} />
+                                        <Line type="monotone" dataKey="average" stroke={chartColors.primary} name="Средняя" dot={false} strokeWidth={2} connectNulls />
+                                        <Line type="monotone" dataKey="p95" stroke={chartColors.orange} name="p95" dot={false} strokeWidth={2} connectNulls />
+                                    </LineChart>
+                                </ResponsiveContainer>
+                            )}
+                        </section>
                     </div>
-                    <ResponsiveContainer width="100%" height={240}>
-                        <LineChart data={durationData}>
-                            <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                            <XAxis dataKey="time" tick={{ fontSize: 11 }} />
-                            <YAxis tick={{ fontSize: 11 }} width={42} />
-                            <Tooltip formatter={(value) => [`${formatNumber(Number(value))} мин`, '']} />
-                            <Line type="monotone" dataKey="average" stroke={chartColors.primary} name="Средняя" dot={false} strokeWidth={2} connectNulls />
-                            <Line type="monotone" dataKey="p95" stroke={chartColors.orange} name="p95" dot={false} strokeWidth={2} connectNulls />
-                        </LineChart>
-                    </ResponsiveContainer>
-                </section>
-            </div>
 
-            <div className={styles.dashboardLowerGrid}>
-                <section className={styles.chartPanel}>
-                    <div className={styles.panelHeading}>
-                        <h3>Повторные попытки</h3>
+                    <div className={styles.dashboardLowerGrid}>
+                        <section className={styles.chartPanel}>
+                            <div className={styles.panelHeading}>
+                                <h3>Повторные попытки</h3>
+                            </div>
+                            {retryData.every(item => item.value === 0) ? (
+                                <ChartEmpty />
+                            ) : (
+                                <ResponsiveContainer width="100%" height={230}>
+                                    <PieChart>
+                                        <Pie
+                                            data={retryData}
+                                            dataKey="value"
+                                            nameKey="name"
+                                            innerRadius={54}
+                                            outerRadius={82}
+                                            paddingAngle={2}
+                                        >
+                                            {retryData.map((_, index) => (
+                                                <Cell
+                                                    key={`retry-${index}`}
+                                                    fill={[chartColors.primary, '#60a5fa', chartColors.orange, chartColors.failed][index]}
+                                                />
+                                            ))}
+                                        </Pie>
+                                        <Tooltip formatter={(value, name) => [`${value} запусков`, name]} />
+                                    </PieChart>
+                                </ResponsiveContainer>
+                            )}
+                            <RetryLegend items={retryData} />
+                        </section>
+
+                        <section className={styles.chartPanel}>
+                            <div className={styles.panelHeading}>
+                                <h3>Прогноз нагрузки</h3>
+                                <span className={styles.panelMeta}>факт и ближайший прогноз</span>
+                            </div>
+                            {forecastData.length === 0 ? (
+                                <ChartEmpty />
+                            ) : (
+                                <ResponsiveContainer width="100%" height={230}>
+                                    <LineChart data={forecastData}>
+                                        <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                                        <XAxis dataKey="time" tick={{ fontSize: 11 }} />
+                                        <YAxis tick={{ fontSize: 11 }} width={42} />
+                                        <Tooltip />
+                                        <Line type="monotone" dataKey="actual" stroke={chartColors.primary} name="Факт" dot={false} strokeWidth={2} connectNulls />
+                                        <Line type="monotone" dataKey="forecast" stroke={chartColors.warning} name="Прогноз" dot={false} strokeWidth={2} strokeDasharray="5 5" connectNulls />
+                                    </LineChart>
+                                </ResponsiveContainer>
+                            )}
+                        </section>
                     </div>
-                    <ResponsiveContainer width="100%" height={220}>
-                        <PieChart>
-                            <Pie
-                                data={retryData}
-                                dataKey="value"
-                                nameKey="name"
-                                innerRadius={54}
-                                outerRadius={82}
-                                paddingAngle={2}
-                            >
-                                {retryData.map((_, index) => (
-                                    <Cell
-                                        key={`retry-${index}`}
-                                        fill={[chartColors.primary, '#60a5fa', chartColors.orange, chartColors.failed][index]}
-                                    />
-                                ))}
-                            </Pie>
-                            <Tooltip formatter={(value, name) => [`${value} запусков`, name]} />
-                        </PieChart>
-                    </ResponsiveContainer>
-                </section>
 
-                <section className={styles.chartPanel}>
-                    <div className={styles.panelHeading}>
-                        <h3>Прогноз нагрузки</h3>
-                    </div>
-                    <ResponsiveContainer width="100%" height={220}>
-                        <LineChart data={forecastData}>
-                            <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                            <XAxis dataKey="time" tick={{ fontSize: 11 }} />
-                            <YAxis tick={{ fontSize: 11 }} width={42} />
-                            <Tooltip />
-                            <Line type="monotone" dataKey="actual" stroke={chartColors.primary} name="Факт" dot={false} strokeWidth={2} connectNulls />
-                            <Line type="monotone" dataKey="forecast" stroke={chartColors.warning} name="Прогноз" dot={false} strokeWidth={2} strokeDasharray="5 5" connectNulls />
-                        </LineChart>
-                    </ResponsiveContainer>
-                </section>
+                    <section className={styles.tablePanel}>
+                        <div className={styles.panelHeading}>
+                            <h3>Расписания</h3>
+                            <span className={styles.panelMeta}>{dashboard.scheduleRows.length} строк</span>
+                        </div>
+                        <ScheduleReliabilityTable
+                            rows={dashboard.scheduleRows}
+                            actionPending={actionPending}
+                            onOpenDetails={onOpenDetails}
+                            onOpenFailures={onOpenFailures}
+                            onOpenTimeline={onOpenTimeline}
+                            onRunJob={onRunJob}
+                            onCancelJob={onCancelJob}
+                        />
+                    </section>
+                </div>
 
-                <aside className={styles.sideStack}>
+                <aside className={styles.reliabilityRail}>
                     <DiagnosticList
                         title="Топ нестабильных расписаний"
                         items={dashboard.unstableSchedules.map(item => ({
                             id: String(item.scheduledJobId),
                             label: item.name,
-                            value: `${formatPercent(item.reliability)} · ${item.failedRuns} сбоев`,
+                            value: `${formatPercent(item.reliability)} · ${item.failedRuns} сбоев · p95 ${formatDuration(item.p95DurationMs)}`,
                             severity: item.reliability !== null && item.reliability < 80 ? 'critical' : 'warning',
                         }))}
                     />
@@ -1062,17 +1125,17 @@ const ReliabilityDashboard: React.FC<ReliabilityDashboardProps> = ({
                         items={dashboard.handlerBottlenecks.map(item => ({
                             id: item.handlerClass,
                             label: shortClassName(item.handlerClass),
-                            value: `${formatPercent(item.utilization)} · p95 ${formatDuration(item.p95DurationMs)}`,
-                            severity: item.utilization !== null && item.utilization > 80 ? 'critical' : 'warning',
+                            value: `${formatPercent(item.utilization)} · p95 ${formatDuration(item.p95DurationMs)} · активно ${item.activeRuns}`,
+                            severity: item.utilization !== null && item.utilization > 90 ? 'critical' : 'warning',
                         }))}
                     />
                     <DiagnosticList
                         title="Конфликты расписаний"
                         items={dashboard.scheduleConflicts.map(item => ({
-                            id: `${item.handlerClass}-${item.conflictAt}`,
-                            label: shortClassName(item.handlerClass),
-                            value: `${item.scheduleNames.join(' и ')} · ${formatDateTime(item.conflictAt)}`,
-                            severity: 'warning',
+                            id: `${item.conflictType ?? 'conflict'}-${item.conflictAt}`,
+                            label: item.resourceCodes?.length ? item.resourceCodes.join(', ') : shortClassName(item.handlerClass),
+                            value: `${item.scheduleNames.join(' и ')} · ${formatDateTime(item.conflictAt)} · ${item.recommendation ?? item.reason}`,
+                            severity: item.conflictType === 'RESOURCE_CAPACITY' || item.conflictType === 'RESOURCE_EXCLUSIVE' ? 'critical' : 'warning',
                         }))}
                     />
                     <DiagnosticList
@@ -1080,50 +1143,215 @@ const ReliabilityDashboard: React.FC<ReliabilityDashboardProps> = ({
                         items={dashboard.recommendations.map(item => ({
                             id: item.id,
                             label: item.title,
-                            value: item.suggestedAction,
+                            value: `${item.suggestedAction}${item.impact ? ` · ${item.impact}` : ''}`,
                             severity: item.severity,
                         }))}
                     />
                 </aside>
             </div>
+        </div>
+    );
+};
 
-            <section className={styles.tablePanel}>
-                <div className={styles.panelHeading}>
-                    <h3>Расписания</h3>
+const ReliabilityDashboardSkeleton: React.FC = () => (
+    <div className={styles.dashboard}>
+        <div className={styles.dashboardToolbar}>
+            <div className={styles.skeletonTitle} />
+            <div className={styles.skeletonButton} />
+        </div>
+        <div className={styles.kpiGrid}>
+            {Array.from({ length: 9 }).map((_, index) => (
+                <div key={index} className={`${styles.kpiTile} ${styles.skeletonBlock}`} />
+            ))}
+        </div>
+        <div className={styles.reliabilityWorkspace}>
+            <div className={styles.reliabilityMain}>
+                <div className={styles.dashboardGrid}>
+                    <div className={`${styles.chartPanel} ${styles.skeletonChart}`} />
+                    <div className={`${styles.chartPanel} ${styles.skeletonChart}`} />
                 </div>
-                <table className={styles.table}>
-                    <thead>
-                        <tr>
-                            <th>Расписание</th>
-                            <th>Обработчик</th>
-                            <th>Надежность</th>
-                            <th>Сбои</th>
-                            <th>Средняя длит.</th>
-                            <th>p95 длит.</th>
-                            <th>Следующий запуск</th>
+                <div className={styles.dashboardLowerGrid}>
+                    <div className={`${styles.chartPanel} ${styles.skeletonSmallChart}`} />
+                    <div className={`${styles.chartPanel} ${styles.skeletonSmallChart}`} />
+                </div>
+            </div>
+            <aside className={styles.reliabilityRail}>
+                {Array.from({ length: 4 }).map((_, index) => (
+                    <div key={index} className={`${styles.diagnosticPanel} ${styles.skeletonPanel}`} />
+                ))}
+            </aside>
+        </div>
+    </div>
+);
+
+const ChartEmpty: React.FC = () => (
+    <div className={styles.chartEmpty}>Нет данных за выбранный период</div>
+);
+
+const RetryLegend: React.FC<{ items: Array<{ name: string; value: number; percent: number | null }> }> = ({ items }) => (
+    <div className={styles.retryLegend}>
+        {items.map((item, index) => (
+            <div key={item.name} className={styles.retryLegendItem}>
+                <span
+                    className={styles.retryLegendSwatch}
+                    style={{ backgroundColor: [chartColors.primary, '#60a5fa', chartColors.orange, chartColors.failed][index] }}
+                />
+                <span>{item.name}</span>
+                <strong>{formatPercent(item.percent)} ({item.value})</strong>
+            </div>
+        ))}
+    </div>
+);
+
+interface ScheduleReliabilityTableProps {
+    rows: ScheduleDashboardRow[];
+    actionPending: boolean;
+    onOpenDetails: (scheduledJobId: number) => void;
+    onOpenFailures: (jobName: string) => void;
+    onOpenTimeline: () => void;
+    onRunJob: (scheduledJobId: number) => void;
+    onCancelJob: (scheduledJobId: number) => void;
+}
+
+const ScheduleReliabilityTable: React.FC<ScheduleReliabilityTableProps> = ({
+    rows,
+    actionPending,
+    onOpenDetails,
+    onOpenFailures,
+    onOpenTimeline,
+    onRunJob,
+    onCancelJob,
+}) => {
+    if (rows.length === 0) {
+        return <div className={styles.compactEmpty}>Нет расписаний для выбранного периода</div>;
+    }
+
+    return (
+        <div className={styles.tableScroller}>
+            <table className={`${styles.table} ${styles.reliabilityTable}`}>
+                <thead>
+                    <tr>
+                        <th aria-label="Статус" />
+                        <th>Расписание</th>
+                        <th>Обработчик</th>
+                        <th>Надежность</th>
+                        <th>Неудачные</th>
+                        <th>Средняя</th>
+                        <th>p95</th>
+                        <th>Следующий запуск</th>
+                        <th>Стоимость</th>
+                        <th>Тренд</th>
+                        <th aria-label="Действия" />
+                    </tr>
+                </thead>
+                <tbody>
+                    {rows.map(row => (
+                        <tr key={row.scheduledJobId}>
+                            <td className={styles.statusCell}>
+                                <span
+                                    className={`${styles.statusDot} ${statusDotClass(row)}`}
+                                    title={row.status ? statusLabels[row.status as JobStatus] ?? row.status : 'Статус не указан'}
+                                />
+                            </td>
+                            <td>
+                                <div className={styles.jobName}>{row.name}</div>
+                                <div className={styles.jobDescription}>{row.ownerTeam ?? row.lastFailureType ?? 'без владельца'}</div>
+                            </td>
+                            <td title={row.handlerClass}>{shortClassName(row.handlerClass)}</td>
+                            <td>
+                                <span className={`${styles.reliabilityPill} ${reliabilityClass(row.reliability)}`}>
+                                    {formatPercent(row.reliability)}
+                                </span>
+                            </td>
+                            <td>
+                                <div className={styles.metricCell}>{row.failedRuns}</div>
+                                {row.lastError && <div className={styles.tableSubtle} title={row.lastError}>{row.lastError}</div>}
+                            </td>
+                            <td>{formatDuration(row.averageDurationMs)}</td>
+                            <td>{formatDuration(row.p95DurationMs)}</td>
+                            <td>
+                                {row.nextExecutionAt ? (
+                                    <div className={styles.nextRunCell}>
+                                        <span>{formatRelativeTime(row.nextExecutionAt)}</span>
+                                        <small>{formatDateTime(row.nextExecutionAt)}</small>
+                                    </div>
+                                ) : '-'}
+                            </td>
+                            <td>
+                                <div className={styles.metricCell}>{formatMoney(row.cost)}</div>
+                                {row.costPerSuccessfulRun !== null && (
+                                    <div className={styles.tableSubtle}>{formatMoney(row.costPerSuccessfulRun)} / успех</div>
+                                )}
+                            </td>
+                            <td>
+                                <TrendSparkline values={row.trend} />
+                            </td>
+                            <td>
+                                <ScheduleReliabilityRowActions
+                                    row={row}
+                                    disabled={actionPending}
+                                    onOpenDetails={onOpenDetails}
+                                    onOpenFailures={onOpenFailures}
+                                    onOpenTimeline={onOpenTimeline}
+                                    onRunJob={onRunJob}
+                                    onCancelJob={onCancelJob}
+                                />
+                            </td>
                         </tr>
-                    </thead>
-                    <tbody>
-                        {dashboard.scheduleRows.map(row => (
-                            <tr key={row.scheduledJobId}>
-                                <td>
-                                    <div className={styles.jobName}>{row.name}</div>
-                                </td>
-                                <td>{shortClassName(row.handlerClass)}</td>
-                                <td>
-                                    <span className={`${styles.reliabilityPill} ${reliabilityClass(row.reliability)}`}>
-                                        {formatPercent(row.reliability)}
-                                    </span>
-                                </td>
-                                <td>{row.failedRuns}</td>
-                                <td>{formatDuration(row.averageDurationMs)}</td>
-                                <td>{formatDuration(row.p95DurationMs)}</td>
-                                <td>{row.nextExecutionAt ? formatDateTime(row.nextExecutionAt) : '-'}</td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </section>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+    );
+};
+
+const TrendSparkline: React.FC<{ values: number[] }> = ({ values }) => {
+    if (!values.length) {
+        return <span className={styles.sparklineEmpty}>-</span>;
+    }
+
+    const width = 72;
+    const height = 26;
+    const normalized = values.map(value => Math.max(0, Math.min(100, value)));
+    const points = normalized.map((value, index) => {
+        const x = normalized.length === 1 ? width / 2 : (index / (normalized.length - 1)) * width;
+        const y = height - (value / 100) * height;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(' ');
+    const last = normalized[normalized.length - 1];
+
+    return (
+        <svg className={styles.sparkline} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Тренд надежности ${formatPercent(last)}`}>
+            <polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+    );
+};
+
+const ScheduleReliabilityRowActions: React.FC<{
+    row: ScheduleDashboardRow;
+    disabled: boolean;
+    onOpenDetails: (scheduledJobId: number) => void;
+    onOpenFailures: (jobName: string) => void;
+    onOpenTimeline: () => void;
+    onRunJob: (scheduledJobId: number) => void;
+    onCancelJob: (scheduledJobId: number) => void;
+}> = ({ row, disabled, onOpenDetails, onOpenFailures, onOpenTimeline, onRunJob, onCancelJob }) => {
+    const isRunning = row.status === 'RUNNING';
+    const canRun = row.enabled && !isRunning;
+    const canCancel = isRunning;
+
+    return (
+        <div className={styles.rowActions}>
+            <button className={styles.actionMenuButton} type="button" title="Действия">
+                <MoreVertical size={16} />
+            </button>
+            <div className={styles.actionMenuPanel}>
+                <button type="button" onClick={() => onOpenDetails(row.scheduledJobId)}>Открыть детали</button>
+                <button type="button" onClick={() => onOpenFailures(row.name)}>Открыть сбои</button>
+                <button type="button" onClick={onOpenTimeline}>Открыть таймлайн</button>
+                <button type="button" disabled={disabled || !canRun} onClick={() => onRunJob(row.scheduledJobId)}>Запустить сейчас</button>
+                <button type="button" disabled={disabled || !canCancel} onClick={() => onCancelJob(row.scheduledJobId)}>Отменить</button>
+            </div>
         </div>
     );
 };
@@ -1131,7 +1359,7 @@ const ReliabilityDashboard: React.FC<ReliabilityDashboardProps> = ({
 const KpiTile: React.FC<{ kpi: DashboardKpi }> = ({ kpi }) => {
     const title = kpiLabels[kpi.id] ?? kpi.title;
     return (
-        <div className={`${styles.kpiTile} ${styles[`kpi_${kpi.severity}`] ?? ''}`}>
+        <div className={`${styles.kpiTile} ${styles[`kpi_${kpi.severity}`] ?? ''}`} title={kpi.hint ?? title}>
             <div className={styles.kpiHeader}>
                 <span>{title}</span>
                 {kpi.severity === 'critical' || kpi.severity === 'warning' ? (
@@ -1212,7 +1440,7 @@ const formatKpiValue = (kpi: DashboardKpi) => {
         return formatDuration(kpi.value);
     }
     if (kpi.unit === 'currency') {
-        return `$${formatNumber(kpi.value)}`;
+        return formatMoney(kpi.value);
     }
     return formatNumber(kpi.value);
 };
@@ -1228,6 +1456,9 @@ const formatDelta = (delta: number | null, unit: string) => {
     if (unit === 'ms') {
         return `${sign}${formatDuration(delta)}`;
     }
+    if (unit === 'currency') {
+        return `${sign}${formatMoney(delta)}`;
+    }
     return `${sign}${formatNumber(delta)}`;
 };
 
@@ -1236,6 +1467,13 @@ const formatNumber = (value: number) => new Intl.NumberFormat('ru-RU', {
 }).format(value);
 
 const formatPercent = (value: number | null) => value === null ? '-' : `${formatNumber(value)}%`;
+
+const formatMoney = (value: number | null) => value === null
+    ? '-'
+    : `$${new Intl.NumberFormat('ru-RU', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    }).format(value)}`;
 
 const formatDuration = (valueMs: number | null) => {
     if (valueMs === null) {
@@ -1256,12 +1494,33 @@ const formatDateTime = (value: string) => new Date(value).toLocaleString('ru-RU'
     minute: '2-digit',
 });
 
+const formatRelativeTime = (value: string) => {
+    const diffMs = new Date(value).getTime() - Date.now();
+    const absMs = Math.abs(diffMs);
+    const suffix = diffMs >= 0 ? '' : ' назад';
+    const prefix = diffMs >= 0 ? 'через ' : '';
+
+    if (absMs < 60_000) {
+        return diffMs >= 0 ? 'меньше минуты' : 'только что';
+    }
+    if (absMs < 3_600_000) {
+        return `${prefix}${Math.round(absMs / 60_000)} мин${suffix}`;
+    }
+    if (absMs < 86_400_000) {
+        return `${prefix}${Math.round(absMs / 3_600_000)} ч${suffix}`;
+    }
+    return `${prefix}${Math.round(absMs / 86_400_000)} дн${suffix}`;
+};
+
 const formatBucket = (value: string) => new Date(value).toLocaleTimeString('ru-RU', {
     hour: '2-digit',
     minute: '2-digit',
 });
 
-const shortClassName = (className: string) => {
+const shortClassName = (className?: string | null) => {
+    if (!className) {
+        return '-';
+    }
     const parts = className.split('.');
     return parts[parts.length - 1] || className;
 };
@@ -1277,4 +1536,20 @@ const reliabilityClass = (value: number | null) => {
         return styles.reliabilityWarning;
     }
     return styles.reliabilityGood;
+};
+
+const statusDotClass = (row: ScheduleDashboardRow) => {
+    if (row.status === 'RUNNING') {
+        return styles.statusRunning;
+    }
+    if (row.status === 'FAILED' || row.status === 'CANCELLED' || (row.reliability !== null && row.reliability < 80)) {
+        return styles.statusCritical;
+    }
+    if (row.status === 'WARNING' || (row.reliability !== null && row.reliability < 95)) {
+        return styles.statusWarning;
+    }
+    if (!row.enabled) {
+        return styles.statusMuted;
+    }
+    return styles.statusSuccess;
 };

@@ -31,6 +31,9 @@ public record EvaluationModelGroupRuleResponse(
         String gateMode,
         String hardGateAction,
         String severity,
+        String escalationTarget,
+        String escalationPolicy,
+        Integer escalationSlaMinutes,
         boolean included,
         int sortOrder
 ) {

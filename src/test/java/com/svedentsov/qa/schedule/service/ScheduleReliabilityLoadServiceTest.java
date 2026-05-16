@@ -54,8 +54,14 @@ class ScheduleReliabilityLoadServiceTest {
     @Test
     void shouldBuildDashboardFromExecutionHistory() {
         ScheduledJob job = job(10L, "billing.reconcile", "billing.Handler");
+        job.setTimeoutMs(2_000L);
         JobExecution success = execution(10L, JobStatus.COMPLETED, "2026-05-06T01:00:00Z", 1_000L, 1L, false);
         JobExecution failure = execution(10L, JobStatus.FAILED, "2026-05-06T02:00:00Z", 2_000L, 3L, true);
+        success.setCost(0.4);
+        failure.setCost(0.6);
+        failure.setErrorMessage("TimeoutError");
+        failure.setOwnerTeam("billing-team");
+        failure.setQueueDelayMs(90_000L);
         JobExecution baseline = execution(10L, JobStatus.COMPLETED, "2026-05-05T01:00:00Z", 500L, 1L, false);
 
         when(scheduledJobRepository.findAll()).thenReturn(Flux.just(job));
@@ -70,6 +76,8 @@ class ScheduleReliabilityLoadServiceTest {
                     assertEquals(9, response.kpis().size());
                     assertKpi(response, "successRate", 50.0);
                     assertKpi(response, "failedRuns", 1.0);
+                    assertKpi(response, "runCost", 1.0);
+                    assertTrue(response.kpis().stream().allMatch(kpi -> kpi.hint() != null));
                     assertFalse(response.retryDistribution().isEmpty());
                     assertTrue(response.retryDistribution().stream()
                             .anyMatch(bucket -> "3 попытки".equals(bucket.label()) && bucket.runs() == 1));
@@ -80,7 +88,70 @@ class ScheduleReliabilityLoadServiceTest {
                     assertTrue(response.recommendations().stream()
                             .anyMatch(recommendation -> "расписание".equals(recommendation.targetType())
                                     && "10".equals(recommendation.targetId())));
+                    assertTrue(response.recommendations().stream()
+                            .anyMatch(recommendation -> "schedule-timeout-margin-10".equals(recommendation.id())));
+                    assertTrue(response.recommendations().stream()
+                            .anyMatch(recommendation -> "global-queue-delay".equals(recommendation.id())));
                     assertEquals(1, response.scheduleRows().size());
+                    ScheduleReliabilityLoadDashboardResponse.ScheduleRow row = response.scheduleRows().getFirst();
+                    assertEquals("PENDING", row.status());
+                    assertTrue(row.enabled());
+                    assertEquals("TIMEOUT", row.lastFailureType());
+                    assertEquals("TimeoutError", row.lastError());
+                    assertEquals("billing-team", row.ownerTeam());
+                    assertEquals(1.0, row.cost());
+                    assertEquals(1.0, row.costPerSuccessfulRun());
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldSurfaceHandlerOverlapConflicts() {
+        ScheduledJob first = job(10L, "billing.reconcile", "billing.Handler",
+                Instant.parse("2026-05-07T00:05:00Z"));
+        ScheduledJob second = job(11L, "billing.audit", "billing.Handler",
+                Instant.parse("2026-05-07T00:08:00Z"));
+
+        when(scheduledJobRepository.findAll()).thenReturn(Flux.just(first, second));
+        when(jobExecutionRepository.findAllByStartedAtGreaterThanEqualAndStartedAtLessThan(any(), any()))
+                .thenReturn(Flux.empty(), Flux.empty());
+        when(jobExecutionRepository.findAllByStatus(JobStatus.RUNNING)).thenReturn(Flux.empty());
+
+        StepVerifier.create(service.getDashboard("24h", null, null, 5))
+                .assertNext(response -> {
+                    assertTrue(response.scheduleConflicts().stream()
+                            .anyMatch(conflict -> "HANDLER_OVERLAP".equals(conflict.conflictType())
+                                    && "billing.Handler".equals(conflict.handlerClass())
+                                    && conflict.scheduledJobIds().containsAll(List.of(10L, 11L))));
+                    assertTrue(response.recommendations().stream()
+                            .anyMatch(recommendation -> "обработчик".equals(recommendation.targetType())
+                                    && "billing.Handler".equals(recommendation.targetId())));
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldSurfaceResourceAwareUpcomingConflicts() {
+        ScheduledJob first = job(10L, "billing.reconcile", "billing.Handler",
+                Instant.parse("2026-05-07T00:05:00Z"));
+        ScheduledJob second = job(11L, "report.generate", "report.Handler",
+                Instant.parse("2026-05-07T00:06:00Z"));
+        ScheduledJob third = job(12L, "analytics.aggregate", "analytics.Handler",
+                Instant.parse("2026-05-07T00:07:00Z"));
+
+        when(scheduledJobRepository.findAll()).thenReturn(Flux.just(first, second, third));
+        when(jobExecutionRepository.findAllByStartedAtGreaterThanEqualAndStartedAtLessThan(any(), any()))
+                .thenReturn(Flux.empty(), Flux.empty());
+        when(jobExecutionRepository.findAllByStatus(JobStatus.RUNNING)).thenReturn(Flux.empty());
+
+        StepVerifier.create(service.getDashboard("24h", null, null, 5))
+                .assertNext(response -> {
+                    assertTrue(response.scheduleConflicts().stream()
+                            .anyMatch(conflict -> "RESOURCE_SATURATION".equals(conflict.conflictType())
+                                    && conflict.resourceCodes().contains("WORKER_POOL")
+                                    && conflict.scheduledJobIds().containsAll(List.of(10L, 11L, 12L))));
+                    assertTrue(response.recommendations().stream()
+                            .anyMatch(recommendation -> recommendation.relatedScheduleIds().containsAll(List.of(10L, 11L, 12L))));
                 })
                 .verifyComplete();
     }
@@ -140,6 +211,7 @@ class ScheduleReliabilityLoadServiceTest {
         job.setTriggerType(JobTriggerType.ONE_TIME);
         job.setExecuteAt(executeAt);
         job.setHandlerClass(handlerClass);
+        job.setStatus(JobStatus.PENDING);
         job.setCreatedAt(Instant.parse("2026-05-01T00:00:00Z"));
         job.setEnabled(true);
         return job;

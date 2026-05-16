@@ -2,9 +2,11 @@ package com.svedentsov.qa.agentops.application.service;
 
 import com.svedentsov.qa.agentops.api.dto.request.EvaluationModelGroupRulesBulkUpdateRequest;
 import com.svedentsov.qa.agentops.api.dto.request.EvaluationModelGroupRulesUpdateRequest;
+import com.svedentsov.qa.agentops.api.dto.request.EvaluationModelRulesBulkUpdateRequest;
 import com.svedentsov.qa.agentops.api.dto.request.EvaluationModelVersionUpdateRequest;
 import com.svedentsov.qa.agentops.api.dto.response.EvaluationModelValidationResponse;
 import com.svedentsov.qa.agentops.domain.evaluation.entity.AgentOpsEvaluationModelGroupRule;
+import com.svedentsov.qa.agentops.domain.evaluation.entity.AgentOpsEvaluationModelMetricRule;
 import com.svedentsov.qa.agentops.domain.evaluation.entity.AgentOpsEvaluationModelVersion;
 import com.svedentsov.qa.agentops.domain.evaluation.repository.AgentOpsEvaluationModelGroupRuleRepository;
 import com.svedentsov.qa.agentops.domain.evaluation.repository.AgentOpsEvaluationModelMetricRuleRepository;
@@ -324,6 +326,78 @@ class EvaluationModelCommandServiceTest {
 
     @Test
     @SuppressWarnings("unchecked")
+    void shouldBulkUpdateSelectedMetricRulesWithEscalationFields() {
+        UUID versionId = UUID.randomUUID();
+        UUID hallucinationMetricId = UUID.randomUUID();
+        UUID latencyMetricId = UUID.randomUUID();
+        AgentOpsEvaluationModelVersion version = AgentOpsEvaluationModelVersion.builder()
+                .id(versionId)
+                .modelId(UUID.randomUUID())
+                .version("1.1.0")
+                .status("draft")
+                .build();
+        AgentOpsEvaluationModelMetricRule hallucinationRule = AgentOpsEvaluationModelMetricRule.builder()
+                .modelVersionId(versionId)
+                .metricId(hallucinationMetricId)
+                .weightPercent(BigDecimal.valueOf(50))
+                .aggregation("average")
+                .impactMode("FULL")
+                .impactWeightFactor(BigDecimal.ONE)
+                .normalizationEnabled(true)
+                .hardGate(false)
+                .included(true)
+                .sortOrder(10)
+                .build();
+        AgentOpsEvaluationModelMetricRule latencyRule = AgentOpsEvaluationModelMetricRule.builder()
+                .modelVersionId(versionId)
+                .metricId(latencyMetricId)
+                .weightPercent(BigDecimal.valueOf(50))
+                .aggregation("average")
+                .impactMode("FULL")
+                .impactWeightFactor(BigDecimal.ONE)
+                .normalizationEnabled(true)
+                .hardGate(false)
+                .included(true)
+                .sortOrder(20)
+                .build();
+        EvaluationModelValidationResponse validation = EvaluationModelValidationResponse.builder()
+                .modelVersionId(versionId)
+                .status("valid")
+                .totalWeightPercent(BigDecimal.valueOf(100))
+                .errors(List.of())
+                .warnings(List.of())
+                .build();
+
+        when(versionRepository.findById(versionId)).thenReturn(Mono.just(version));
+        when(ruleRepository.findByModelVersionIdOrderBySortOrderAsc(versionId)).thenReturn(Flux.just(hallucinationRule, latencyRule));
+        when(ruleRepository.saveAll(any(Iterable.class))).thenAnswer(invocation -> Flux.fromIterable(invocation.getArgument(0)));
+        when(validationService.validate(versionId)).thenReturn(Mono.just(validation));
+        when(validationRunService.recordValidation(validation, "qa-owner")).thenReturn(Mono.empty());
+        when(auditService.record(eq(null), eq("evaluation_model_version"), eq(versionId), eq("bulk_update_rules"), eq("qa-owner"), any()))
+                .thenReturn(Mono.empty());
+
+        StepVerifier.create(service.bulkUpdateRules(versionId, EvaluationModelRulesBulkUpdateRequest.builder()
+                        .metricIds(List.of(hallucinationMetricId))
+                        .severity("critical")
+                        .escalationTarget("#runtime-alerts")
+                        .escalationPolicy("runtime-quality-guardrails")
+                        .escalationSlaMinutes(15)
+                        .updatedBy("qa-owner")
+                        .build()))
+                .expectNext(validation)
+                .verifyComplete();
+
+        assertEquals("critical", hallucinationRule.getSeverity());
+        assertEquals("#runtime-alerts", hallucinationRule.getEscalationTarget());
+        assertEquals("runtime-quality-guardrails", hallucinationRule.getEscalationPolicy());
+        assertEquals(15, hallucinationRule.getEscalationSlaMinutes());
+        assertEquals(null, latencyRule.getEscalationTarget());
+        assertEquals(null, latencyRule.getEscalationPolicy());
+        assertEquals(null, latencyRule.getEscalationSlaMinutes());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
     void shouldBulkUpdateSelectedGroupRules() {
         UUID versionId = UUID.randomUUID();
         UUID qualityGroupId = UUID.randomUUID();
@@ -384,6 +458,9 @@ class EvaluationModelCommandServiceTest {
                         .impactWeightFactor(BigDecimal.valueOf(0.5))
                         .normalizationEnabled(false)
                         .normalizationOverride("ratio")
+                        .escalationTarget("Качество AI")
+                        .escalationPolicy("runtime-quality-guardrails")
+                        .escalationSlaMinutes(30)
                         .weightPercent(BigDecimal.valueOf(65))
                         .updatedBy("qa-owner")
                         .build()))
@@ -397,9 +474,13 @@ class EvaluationModelCommandServiceTest {
         assertEquals(0, BigDecimal.valueOf(0.5).compareTo(qualityRule.getImpactWeightFactor()));
         assertEquals(false, qualityRule.isNormalizationEnabled());
         assertEquals("ratio", qualityRule.getNormalizationOverride());
+        assertEquals("Качество AI", qualityRule.getEscalationTarget());
+        assertEquals("runtime-quality-guardrails", qualityRule.getEscalationPolicy());
+        assertEquals(30, qualityRule.getEscalationSlaMinutes());
         assertEquals(0, BigDecimal.valueOf(65).compareTo(qualityRule.getWeightPercent()));
         assertEquals(true, safetyRule.isIncluded());
         assertEquals(false, safetyRule.isHardGate());
         assertEquals(0, BigDecimal.valueOf(50).compareTo(safetyRule.getWeightPercent()));
+        assertEquals(null, safetyRule.getEscalationTarget());
     }
 }

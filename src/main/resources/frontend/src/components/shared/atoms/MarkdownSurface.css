@@ -292,6 +292,23 @@
     margin-bottom: 0.75em;
 }
 
+.markdown-surface li:has(> input[type="checkbox"]) {
+    list-style: none;
+}
+
+.markdown-surface li > input[type="checkbox"] {
+    width: 1rem;
+    height: 1rem;
+    margin: 0 0.45rem 0 -1.35rem;
+    vertical-align: -0.15em;
+    accent-color: var(--chatgpt-accent);
+    cursor: default;
+}
+
+.markdown-surface li > input[type="checkbox"]:disabled {
+    opacity: 0.95;
+}
+
 .markdown-surface .editor-nested-listitem {
     list-style-type: none;
 }
@@ -579,6 +596,63 @@
 
 .markdown-surface img[align="left"] {
     padding-right: 20px;
+}
+
+.markdown-surface details {
+    margin: 0.75rem 0;
+    padding: 0.75rem 1rem;
+    background: var(--chatgpt-bg-soft);
+    border: 1px solid var(--chatgpt-border-subtle);
+    border-radius: 8px;
+}
+
+.markdown-surface summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.markdown-surface summary:focus-visible {
+    outline: 2px solid var(--chatgpt-accent);
+    outline-offset: 3px;
+    border-radius: 4px;
+}
+
+.markdown-surface kbd {
+    display: inline-block;
+    min-width: 1.6em;
+    padding: 0.1rem 0.35rem;
+    color: var(--chatgpt-fg-default);
+    font-family: var(--chatgpt-font-mono);
+    font-size: 0.85em;
+    line-height: 1.35;
+    text-align: center;
+    background: var(--chatgpt-bg-soft);
+    border: 1px solid var(--chatgpt-border-default);
+    border-bottom-width: 2px;
+    border-radius: 5px;
+}
+
+.markdown-surface sup,
+.markdown-surface sub {
+    font-size: 0.75em;
+    line-height: 0;
+}
+
+.markdown-surface .footnotes {
+    margin-top: 1.5rem;
+    padding-top: 0.75rem;
+    color: var(--chatgpt-fg-muted);
+    font-size: 0.875em;
+    border-top: 1px solid var(--chatgpt-border-subtle);
+}
+
+.markdown-surface .footnotes ol {
+    padding-left: 1.5rem;
+}
+
+.markdown-surface .data-footnote-backref {
+    margin-left: 0.25rem;
+    text-decoration: none;
 }
 
 .markdown-surface .editor-mark {

@@ -3,18 +3,20 @@
     background-color: hsl(var(--background));
     position: relative;
     flex-shrink: 0;
-    z-index: 2;
+    z-index: 10000;
 }
 
 .chatInputForm {
-    width: calc(100% - 3rem);
-    margin: 0 auto 1.5rem;
+    width: calc(100% - 32px);
+    margin: 0 16px 16px;
     display: flex;
     flex-direction: column;
 }
 
 .formCentered {
     max-width: 960px;
+    margin-right: auto;
+    margin-left: auto;
 }
 
 .inputRow {
@@ -24,22 +26,37 @@
 }
 
 .inputWrapper {
+    --composer-action-inset: 0.5rem;
+    --composer-border-color: hsl(220 10% 86%);
+    --composer-border-color-hover: hsl(220 8% 80%);
+    --composer-shadow: 0 8px 24px rgb(0 0 0 / 0.07), 0 1px 2px rgb(0 0 0 / 0.04);
+    --composer-shadow-hover: 0 10px 28px rgb(0 0 0 / 0.08), 0 1px 3px rgb(0 0 0 / 0.05);
     flex-grow: 1;
     display: flex;
     flex-direction: column;
     background-color: hsl(var(--background));
-    border: 1px solid #000;
+    border: 1px solid var(--composer-border-color);
     border-radius: var(--radius);
     min-height: 52px;
     box-sizing: border-box;
     position: relative;
-    overflow: hidden;
-    box-shadow: none;
+    overflow: visible;
+    box-shadow: var(--composer-shadow);
     transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
 }
 
+.inputWrapper:hover,
 .inputWrapper:focus-within {
     background-color: hsl(var(--background));
+    border-color: var(--composer-border-color-hover);
+    box-shadow: var(--composer-shadow-hover);
+}
+
+:global(:root[data-color-mode="dark"]) .inputWrapper {
+    --composer-border-color: hsl(var(--foreground) / 0.18);
+    --composer-border-color-hover: hsl(var(--foreground) / 0.24);
+    --composer-shadow: 0 10px 28px rgb(0 0 0 / 0.28), 0 1px 2px rgb(0 0 0 / 0.2);
+    --composer-shadow-hover: 0 12px 32px rgb(0 0 0 / 0.32), 0 1px 3px rgb(0 0 0 / 0.24);
 }
 
 .editableArea {
@@ -48,7 +65,7 @@
     min-height: 20px;
     max-height: min(16rem, 35vh);
     overflow-y: auto;
-    color: hsl(var(--foreground));
+    color: hsl(var(--muted-foreground));
     font-family: var(--font-family-sans);
     font-size: var(--font-size-base);
     line-height: 1.5;
@@ -207,7 +224,7 @@
 }
 
 .removeAttachmentButton:hover {
-    color: hsl(var(--foreground));
+    color: hsl(var(--muted-foreground));
 }
 
 .submitButton {
@@ -248,7 +265,7 @@
     display: flex;
     align-items: center;
     gap: 0.25rem;
-    padding: 0.25rem 0.5rem 0.5rem 0.5rem;
+    padding: 0.25rem var(--composer-action-inset) var(--composer-action-inset) 0.5rem;
     background-color: hsl(var(--background));
     border-radius: 0 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px);
 }
@@ -293,8 +310,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 32px;
-    height: 32px;
+    width: 36px;
+    height: 36px;
     color: hsl(var(--muted-foreground));
     border: none;
     background: transparent;
@@ -313,10 +330,84 @@
     cursor: not-allowed;
 }
 
+.modelSelector {
+    position: relative;
+    flex: 0 1 auto;
+    min-width: 0;
+}
+
+.modelButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    max-width: min(16rem, 30vw);
+    height: 36px;
+    padding: 0 0.35rem;
+    border: 0;
+    border-radius: 8px;
+    background-color: transparent;
+    color: hsl(var(--muted-foreground));
+    cursor: pointer;
+    font-family: var(--font-family-sans);
+    font-size: var(--font-size-base);
+    font-weight: var(--font-weight-normal);
+    line-height: 1.5;
+    box-shadow: none;
+    transition: color 0.15s ease;
+}
+
+.modelButton:hover:not(:disabled),
+.modelButtonActive {
+    background-color: transparent;
+    color: hsl(var(--muted-foreground));
+    box-shadow: none;
+}
+
+.modelButton:focus-visible {
+    outline: 2px solid hsl(var(--ring) / 0.32);
+    outline-offset: 2px;
+    background-color: transparent;
+}
+
+.modelButton:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.modelButtonText {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: inherit;
+}
+
+.modelChevronOpen {
+    transform: rotate(180deg);
+}
+
+.modelButton svg {
+    flex-shrink: 0;
+    color: hsl(var(--muted-foreground));
+    transition: color 0.15s ease, transform 0.15s ease;
+}
+
+.modelButton:hover:not(:disabled) svg,
+.modelButtonActive svg {
+    color: hsl(var(--muted-foreground));
+}
+
+.submitButtonSlot {
+    display: inline-flex;
+    flex: 0 0 auto;
+}
+
 @media (max-width: 720px) {
     .chatInputForm {
-        width: calc(100% - 1.5rem);
-        margin-bottom: 1rem;
+        width: calc(100% - 32px);
+        margin-bottom: 16px;
     }
 
     .editableArea {
@@ -330,6 +421,14 @@
     .composerStatus {
         max-width: 7.5rem;
     }
+
+    .modelButton {
+        max-width: 7rem;
+        height: 36px;
+        padding-inline: 0.5rem;
+        font-size: var(--font-size-base);
+    }
+
 }
 
 .attachButton {
@@ -421,13 +520,6 @@
     color: hsl(var(--foreground));
 }
 
-.promptEmptyState {
-    padding: 0.75rem;
-    color: hsl(var(--muted-foreground));
-    font-size: var(--font-size-sm);
-    text-align: center;
-}
-
 .promptItemContent {
     display: flex;
     min-width: 0;
@@ -448,156 +540,4 @@
     line-height: 1.35;
     text-overflow: ellipsis;
     white-space: nowrap;
-}
-
-.promptPickerPopover {
-    position: absolute;
-    bottom: calc(100% + 0.5rem);
-    left: 0;
-    z-index: 120;
-    display: flex;
-    width: min(340px, calc(100vw - 2rem));
-    max-height: min(420px, 66vh);
-    flex-direction: column;
-    overflow: hidden;
-    border: 1px solid hsl(var(--border-subtle));
-    border-radius: var(--radius);
-    background-color: hsl(var(--card));
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-    color: hsl(var(--foreground));
-}
-
-.promptPickerHeader {
-    display: flex;
-    box-sizing: border-box;
-    height: 44px;
-    align-items: center;
-    padding: 0 14px;
-    border-bottom: 1px solid hsl(var(--border-subtle));
-}
-
-.promptSearch {
-    display: flex;
-    height: 100%;
-    min-width: 0;
-    flex: 1;
-    align-items: center;
-    position: relative;
-    color: hsl(var(--muted-foreground));
-}
-
-.promptSearch input {
-    height: 43px;
-    min-width: 0;
-    border: 0;
-    background: transparent;
-    box-shadow: none;
-    padding: 0 24px 0 0;
-    font-size: 14px;
-}
-
-.promptSearch input:focus {
-    box-shadow: none;
-}
-
-.promptSearchClearButton {
-    position: absolute;
-    right: 0;
-    top: 50%;
-    display: inline-flex;
-    width: 20px;
-    height: 20px;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    border: 0;
-    border-radius: 4px;
-    background: transparent;
-    color: hsl(var(--muted-foreground));
-    cursor: pointer;
-    font-size: 18px;
-    line-height: 1;
-    transform: translateY(-50%);
-}
-
-.promptSearchClearButton:hover {
-    background-color: hsl(var(--accent));
-    color: hsl(var(--foreground));
-}
-
-.promptPickerSectionLabel {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    padding: 0.375rem 0.75rem;
-    color: hsl(var(--muted-foreground));
-    font-size: 0.7rem;
-    font-weight: 600;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    user-select: none;
-}
-
-.promptPickerList {
-    display: flex;
-    min-height: 0;
-    flex-direction: column;
-    overflow-y: auto;
-    padding: 0.25rem 0;
-}
-
-.promptPickerList:focus {
-    outline: none;
-}
-
-.promptPickerItem {
-    display: block;
-    width: 100%;
-    padding: 0.5rem 0.75rem;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    color: hsl(var(--foreground));
-    text-align: left;
-    cursor: pointer;
-    transition: background-color 0.15s;
-}
-
-.promptPickerItem:hover,
-.promptPickerItemActive {
-    background-color: hsl(var(--accent));
-}
-
-.promptPickerItemContent {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    gap: 0.12rem;
-}
-
-.promptPickerItemTitle {
-    overflow: hidden;
-    font-size: 0.875rem;
-    font-weight: 400;
-    line-height: 1.25;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.promptPickerItemDescription {
-    overflow: hidden;
-    color: hsl(var(--muted-foreground));
-    font-size: var(--font-size-xs);
-    line-height: 1.35;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-@media (max-width: 720px) {
-    .promptPickerPopover {
-        right: 0;
-        width: auto;
-        max-height: min(460px, 68vh);
-    }
 }

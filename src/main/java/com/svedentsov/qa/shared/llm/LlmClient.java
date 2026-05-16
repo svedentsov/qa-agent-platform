@@ -43,11 +43,15 @@ public class LlmClient {
     }
 
     public Mono<Tuple2<String, Prompt>> callChat(Prompt prompt, ModelCapability capability, boolean isJson, boolean applySystemPrompt) {
+        return callChat(prompt, capability, isJson, applySystemPrompt, null);
+    }
+
+    public Mono<Tuple2<String, Prompt>> callChat(Prompt prompt, ModelCapability capability, boolean isJson, boolean applySystemPrompt, String modelNameOverride) {
         Mono<String> systemInstructionMono = applySystemPrompt
                 ? systemPromptAdvisor.getPersonalityInjection()
                 : Mono.just("");
 
-        return Mono.zip(llmRouterService.getModelFor(capability), systemInstructionMono)
+        return Mono.zip(llmRouterService.getModelFor(capability, modelNameOverride), systemInstructionMono)
                 .flatMap(tuple -> {
                     String modelName = tuple.getT1();
                     String systemInstruction = tuple.getT2();
@@ -68,11 +72,15 @@ public class LlmClient {
     }
 
     public Flux<String> streamChat(Prompt prompt, ModelCapability capability, boolean applySystemPrompt) {
+        return streamChat(prompt, capability, applySystemPrompt, null);
+    }
+
+    public Flux<String> streamChat(Prompt prompt, ModelCapability capability, boolean applySystemPrompt, String modelNameOverride) {
         Mono<String> systemInstructionMono = applySystemPrompt
                 ? systemPromptAdvisor.getPersonalityInjection()
                 : Mono.just("");
 
-        return Mono.zip(llmRouterService.getModelFor(capability), systemInstructionMono)
+        return Mono.zip(llmRouterService.getModelFor(capability, modelNameOverride), systemInstructionMono)
                 .flatMapMany(tuple -> {
                     String modelName = tuple.getT1();
                     String systemInstruction = tuple.getT2();
@@ -86,11 +94,15 @@ public class LlmClient {
     }
 
     public Flux<ChatResponse> streamChatResponse(Prompt prompt, ModelCapability capability, boolean applySystemPrompt) {
+        return streamChatResponse(prompt, capability, applySystemPrompt, null);
+    }
+
+    public Flux<ChatResponse> streamChatResponse(Prompt prompt, ModelCapability capability, boolean applySystemPrompt, String modelNameOverride) {
         Mono<String> systemInstructionMono = applySystemPrompt
                 ? systemPromptAdvisor.getPersonalityInjection()
                 : Mono.just("");
 
-        return Mono.zip(llmRouterService.getModelFor(capability), systemInstructionMono)
+        return Mono.zip(llmRouterService.getModelFor(capability, modelNameOverride), systemInstructionMono)
                 .flatMapMany(tuple -> {
                     String modelName = tuple.getT1();
                     String systemInstruction = tuple.getT2();

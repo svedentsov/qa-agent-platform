@@ -5,11 +5,14 @@ import { ChatInput } from './ChatInput';
 import { RouterProvider } from '@/hooks/useRouter';
 import { UserPrompt } from '@/features/prompts/types';
 
+const apiMocks = vi.hoisted(() => ({
+    getAgents: vi.fn(),
+    getKnowledgePages: vi.fn(),
+    getModels: vi.fn(),
+}));
+
 vi.mock('@/api', () => ({
-    api: {
-        getAgents: vi.fn().mockResolvedValue([]),
-        getKnowledgePages: vi.fn().mockResolvedValue([]),
-    },
+    api: apiMocks,
 }));
 
 const promptApiMocks = vi.hoisted(() => ({
@@ -102,6 +105,9 @@ const pasteIntoEditor = (
 
 describe('ChatInput', () => {
     beforeEach(() => {
+        apiMocks.getAgents.mockResolvedValue([]);
+        apiMocks.getKnowledgePages.mockResolvedValue([]);
+        apiMocks.getModels.mockResolvedValue([]);
         promptApiMocks.getAllPrompts.mockResolvedValue([]);
         promptApiMocks.incrementUsage.mockResolvedValue(undefined);
         promptApiMocks.renderPrompt.mockResolvedValue('Готовый текст промпта');
@@ -109,6 +115,7 @@ describe('ChatInput', () => {
 
     afterEach(() => {
         cleanup();
+        window.localStorage.clear();
         vi.clearAllMocks();
     });
 
@@ -116,10 +123,106 @@ describe('ChatInput', () => {
         renderInput();
 
         expect(screen.getByRole('button', { name: 'Прикрепить файл' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: /Выбрать модель/ })).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Упомянуть источник знаний' })).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Вставить промпт' })).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Отправить запрос' })).toBeTruthy();
     });
+
+    it('places the model selector directly before the send button', () => {
+        renderInput();
+
+        const toolbarButtons = screen.getAllByRole('button');
+        const modelButton = screen.getByRole('button', { name: /Выбрать модель/ });
+        const sendButton = screen.getByRole('button', { name: 'Отправить запрос' });
+
+        expect(toolbarButtons.indexOf(sendButton)).toBe(toolbarButtons.indexOf(modelButton) + 1);
+    });
+
+    it('sends the selected model name with the submitted message', async () => {
+        apiMocks.getModels.mockResolvedValue([
+            {
+                name: 'mxbai-embed-large:latest',
+                details: {
+                    parameter_size: '334M',
+                    quantization_level: 'F16',
+                    family: 'bert',
+                    families: ['bert'],
+                },
+            },
+            {
+                name: 'llama3.2:latest',
+                details: {
+                    parameter_size: '3B',
+                    quantization_level: 'Q4_K_M',
+                    family: 'llama',
+                    families: ['llama'],
+                },
+            },
+        ]);
+        const onSendMessage = vi.fn();
+        renderInput({ onSendMessage });
+
+        fireEvent.click(document.querySelector('[aria-haspopup="menu"]') as HTMLButtonElement);
+        const llamaOption = await screen.findByRole('menuitemradio', { name: /llama3\.2:latest/ });
+        expect(screen.queryByRole('menuitemradio', { name: /mxbai-embed-large:latest/ })).toBeNull();
+        fireEvent.click(llamaOption);
+
+        await waitFor(() => {
+            expect(document.querySelector('[aria-haspopup="menu"]')?.textContent).toContain('llama3.2:latest');
+        });
+
+        const editor = screen.getByRole('textbox');
+        setEditorText(editor, 'Explain coverage gaps');
+        fireEvent.keyDown(editor, { key: 'Enter' });
+
+        expect(onSendMessage).toHaveBeenCalledWith('Explain coverage gaps', [], [], [], 'llama3.2:latest');
+        expect(window.localStorage.getItem('chat.selectedModelName')).toBe('llama3.2:latest');
+    });
+
+    it('falls back to auto when the stored model is not available', async () => {
+        window.localStorage.setItem('chat.selectedModelName', 'missing:model');
+        const onSendMessage = vi.fn();
+        renderInput({ onSendMessage });
+
+        await waitFor(() => {
+            expect(apiMocks.getModels).toHaveBeenCalled();
+        });
+
+        const editor = screen.getByRole('textbox');
+        setEditorText(editor, 'Use the default model');
+        fireEvent.keyDown(editor, { key: 'Enter' });
+
+        expect(onSendMessage).toHaveBeenCalledWith('Use the default model', [], [], [], undefined);
+    });
+
+    it('clears a stored embedding model because it cannot be used for chat generation', async () => {
+        window.localStorage.setItem('chat.selectedModelName', 'mxbai-embed-large:latest');
+        apiMocks.getModels.mockResolvedValue([
+            {
+                name: 'mxbai-embed-large:latest',
+                details: {
+                    parameter_size: '334M',
+                    quantization_level: 'F16',
+                    family: 'bert',
+                    families: ['bert'],
+                },
+            },
+        ]);
+        const onSendMessage = vi.fn();
+        renderInput({ onSendMessage });
+
+        await waitFor(() => {
+            expect(window.localStorage.getItem('chat.selectedModelName')).toBeNull();
+        });
+
+        const editor = screen.getByRole('textbox');
+        setEditorText(editor, 'Use auto model');
+        fireEvent.keyDown(editor, { key: 'Enter' });
+
+        expect(onSendMessage).toHaveBeenCalledWith('Use auto model', [], [], [], undefined);
+    });
+
     it('keeps the composer container free from conditional elevation classes', () => {
         const { container } = renderInput();
 

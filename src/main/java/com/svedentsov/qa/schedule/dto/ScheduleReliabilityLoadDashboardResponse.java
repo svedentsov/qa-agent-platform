@@ -31,7 +31,10 @@ public record ScheduleReliabilityLoadDashboardResponse(
             Double delta,
             String direction,
             String severity,
-            String dataQuality
+            String dataQuality,
+            String hint,
+            Double thresholdWarning,
+            Double thresholdCritical
     ) {}
 
     public record RunsOverTimePoint(
@@ -89,7 +92,10 @@ public record ScheduleReliabilityLoadDashboardResponse(
             List<Long> scheduledJobIds,
             List<String> scheduleNames,
             String reason,
-            Double estimatedLoad
+            Double estimatedLoad,
+            List<String> resourceCodes,
+            String conflictType,
+            String recommendation
     ) {}
 
     public record OptimizationRecommendation(
@@ -100,13 +106,18 @@ public record ScheduleReliabilityLoadDashboardResponse(
             String evidence,
             String targetType,
             String targetId,
-            String suggestedAction
+            String suggestedAction,
+            String impact,
+            String effort,
+            List<Long> relatedScheduleIds
     ) {}
 
     public record ScheduleRow(
             Long scheduledJobId,
             String name,
             String handlerClass,
+            String status,
+            boolean enabled,
             Double reliability,
             long failedRuns,
             long totalRuns,
@@ -114,6 +125,13 @@ public record ScheduleReliabilityLoadDashboardResponse(
             Double p95DurationMs,
             @JsonFormat(shape = JsonFormat.Shape.STRING)
             Instant nextExecutionAt,
-            List<Double> trend
+            List<Double> trend,
+            String lastFailureType,
+            String lastError,
+            String ownerTeam,
+            String retryState,
+            Long timeoutMs,
+            Double cost,
+            Double costPerSuccessfulRun
     ) {}
 }

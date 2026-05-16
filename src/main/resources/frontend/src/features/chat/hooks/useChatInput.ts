@@ -14,12 +14,13 @@ export type PromptInsertMode = 'insert' | 'replace' | 'send';
 export type PromptQuickFilter = 'all' | 'popular' | 'recent' | 'category' | 'withoutVariables';
 
 interface UseChatInputProps {
-    onSendMessage: (text: string, fileIds?: string[], knowledgePageIds?: string[], promptUsages?: PromptUsage[]) => void;
+    onSendMessage: (text: string, fileIds?: string[], knowledgePageIds?: string[], promptUsages?: PromptUsage[], modelName?: string) => void;
     onUpload: (file: File) => void;
     onClearSelection: () => void;
     selectedFileIds: Set<string>;
     isLoading: boolean;
     isUploading: boolean;
+    selectedModelName?: string;
 }
 
 export interface PromptUsageDraft {
@@ -105,7 +106,8 @@ export const useChatInput = ({
     onClearSelection,
     selectedFileIds,
     isLoading,
-    isUploading
+    isUploading,
+    selectedModelName
 }: UseChatInputProps) => {
     const queryClient = useQueryClient();
     const { search, navigate } = useRouter();
@@ -376,7 +378,7 @@ export const useChatInput = ({
         const promptUsage = buildPromptUsage(prompt, renderedContent, variables, 'send');
         incrementPromptUsage(prompt.id);
         pushMessageHistory(renderedContent);
-        onSendMessage(renderedContent, Array.from(selectedFileIds), [], [promptUsage]);
+        onSendMessage(renderedContent, Array.from(selectedFileIds), [], [promptUsage], selectedModelName || undefined);
         editorRef.current && (editorRef.current.innerHTML = '');
         setInputLength(0);
         setMentionCounts({ agentMentions: 0, knowledgeMentions: 0 });
@@ -385,7 +387,7 @@ export const useChatInput = ({
         programmaticPromptTriggerRef.current = null;
         promptInsertRangeRef.current = null;
         onClearSelection();
-    }, [buildPromptUsage, incrementPromptUsage, onClearSelection, onSendMessage, pushMessageHistory, selectedFileIds]);
+    }, [buildPromptUsage, incrementPromptUsage, onClearSelection, onSendMessage, pushMessageHistory, selectedFileIds, selectedModelName]);
 
     const insertPromptText = useCallback((prompt: UserPrompt, renderedContent: string, variables: Record<string, unknown>) => {
         if (promptInsertMode === 'send') {
@@ -661,7 +663,7 @@ export const useChatInput = ({
             insertMode: prompt.insertMode,
         }));
 
-        onSendMessage(text, Array.from(selectedFileIds), pageIds, promptUsages);
+        onSendMessage(text, Array.from(selectedFileIds), pageIds, promptUsages, selectedModelName || undefined);
         pushMessageHistory(text);
 
         editor.innerHTML = '';

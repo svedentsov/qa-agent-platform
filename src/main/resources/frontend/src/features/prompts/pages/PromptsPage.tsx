@@ -3,21 +3,24 @@
  */
 
 import React, { useEffect, useCallback, useMemo, useState } from 'react';
-import { Plus, FileText, RotateCcw, AlertCircle, Clock, Flame, Braces, ListFilter, Layers } from 'lucide-react';
+import { Plus, FileText, RotateCcw, AlertCircle, Layers } from 'lucide-react';
 import { usePromptStore } from '../store/usePromptStore';
 import { UserPrompt } from '../types';
 import { CategoryEditorModal, PromptEditorModal, PromptDataTable, PromptDetailPanel } from '../components';
 import { Button, Heading } from '../../../components/elements';
 import { SectionHeader, Content } from '../../../components/containers';
-import { FilterSidebar, SearchInput } from '../../../components';
+import { FilterSidebar } from '../../../components';
+import { DataTableToolbar, FilterButton, SearchInput } from '../../../components/table-toolbar';
 import { useRouter } from '../../../hooks/useRouter';
 import { useThemeStore } from '../../../state/useThemeStore';
 import sharedStyles from '../../knowledge/styles/shared.module.css';
+import { PromptFilterPanel, PromptQuickFilter } from '../components/PromptFilterPanel';
 import styles from './PromptsPage.module.css';
 
 export const PromptsPage: React.FC = () => {
     const { search } = useRouter();
-    const [quickFilter, setQuickFilter] = useState<'all' | 'popular' | 'recent' | 'withVariables' | 'withoutVariables'>('all');
+    const [quickFilter, setQuickFilter] = useState<PromptQuickFilter>('all');
+    const [showFilters, setShowFilters] = useState(false);
     const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
     const contentLayout = useThemeStore((state) => state.contentLayout);
     const {
@@ -112,7 +115,7 @@ export const PromptsPage: React.FC = () => {
         setQuickFilter('all');
     }, [setFilter]);
 
-    const handleQuickFilterChange = useCallback((filter: typeof quickFilter) => {
+    const handleQuickFilterChange = useCallback((filter: PromptQuickFilter) => {
         setQuickFilter(filter);
         if (filter === 'popular') {
             setSort('usageCount', 'desc');
@@ -188,6 +191,10 @@ export const PromptsPage: React.FC = () => {
     // Проверяем, есть ли промпты вообще (до фильтрации)
     const showEmptyState = !isLoading && filteredPrompts.length === 0;
     const hasActiveFilters = Boolean(searchTerm.trim()) || categoryFilter !== 'ALL' || quickFilter !== 'all';
+    const activePromptFilterCount = [
+        categoryFilter !== 'ALL',
+        quickFilter !== 'all',
+    ].filter(Boolean).length;
     const emptyTitle = prompts.length === 0
         ? 'Нет промптов'
         : 'Ничего не найдено';
@@ -214,13 +221,10 @@ export const PromptsPage: React.FC = () => {
                         isPageHeader
                         title={<Heading level={2}>Промпты</Heading>}
                         actions={
-                            <>
-                                <SearchInput value={searchTerm} onChange={handleSearch} placeholder="Поиск промптов..." />
-                                <Button variant="primary" onClick={handleCreate}>
-                                    <Plus size={16} />
-                                    Новый промпт
-                                </Button>
-                            </>
+                            <Button variant="primary" onClick={handleCreate}>
+                                <Plus size={16} />
+                                Новый промпт
+                            </Button>
                         }
                     />
 
@@ -235,48 +239,36 @@ export const PromptsPage: React.FC = () => {
                             </div>
                         )}
 
-                        <div className={styles.quickFilters} aria-label="Быстрые фильтры промптов">
-                            <Button
-                                variant={quickFilter === 'all' ? 'primary' : 'outline'}
-                                size="small"
-                                onClick={() => handleQuickFilterChange('all')}
-                            >
-                                <ListFilter size={14} />
-                                Все
-                            </Button>
-                            <Button
-                                variant={quickFilter === 'popular' ? 'primary' : 'outline'}
-                                size="small"
-                                onClick={() => handleQuickFilterChange('popular')}
-                            >
-                                <Flame size={14} />
-                                Популярные
-                            </Button>
-                            <Button
-                                variant={quickFilter === 'recent' ? 'primary' : 'outline'}
-                                size="small"
-                                onClick={() => handleQuickFilterChange('recent')}
-                            >
-                                <Clock size={14} />
-                                Недавние
-                            </Button>
-                            <Button
-                                variant={quickFilter === 'withVariables' ? 'primary' : 'outline'}
-                                size="small"
-                                onClick={() => handleQuickFilterChange('withVariables')}
-                            >
-                                <Braces size={14} />
-                                С переменными
-                            </Button>
-                            <Button
-                                variant={quickFilter === 'withoutVariables' ? 'primary' : 'outline'}
-                                size="small"
-                                onClick={() => handleQuickFilterChange('withoutVariables')}
-                            >
-                                <Braces size={14} />
-                                Без переменных
-                            </Button>
-                        </div>
+                        <DataTableToolbar
+                            visible
+                            className={styles.filterToolbar}
+                            right={
+                                <>
+                                    <FilterButton
+                                        tooltip={activePromptFilterCount > 0 ? `Фильтры: ${activePromptFilterCount}` : 'Фильтры'}
+                                        active={showFilters || activePromptFilterCount > 0}
+                                        count={activePromptFilterCount}
+                                        onClearFilters={handleResetFilters}
+                                        onClick={() => setShowFilters(prev => !prev)}
+                                    />
+                                    <SearchInput
+                                        placeholder="Поиск промптов..."
+                                        value={searchTerm}
+                                        onChange={(e) => handleSearch(e.target.value)}
+                                    />
+                                </>
+                            }
+                        />
+
+                        {showFilters && (
+                            <PromptFilterPanel
+                                categories={categories}
+                                categoryFilter={categoryFilter}
+                                quickFilter={quickFilter}
+                                onCategoryChange={handleCategorySelect}
+                                onQuickFilterChange={handleQuickFilterChange}
+                            />
+                        )}
 
                         {/* Таблица */}
                         {!showEmptyState && (

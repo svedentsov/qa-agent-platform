@@ -6,6 +6,7 @@ import com.svedentsov.qa.rag.api.dto.RagQueryResponse;
 import com.svedentsov.qa.rag.api.dto.StreamingResponsePart;
 import com.svedentsov.qa.rag.cache.SemanticCacheService;
 import com.svedentsov.qa.rag.domain.RagResponseProcessor;
+import com.svedentsov.qa.rag.domain.model.RagAnswer;
 import com.svedentsov.qa.rag.pipeline.steps.RagPipelineOrchestrator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,6 +20,7 @@ import reactor.core.scheduler.Schedulers;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
 @Service
 @Slf4j
@@ -33,7 +35,7 @@ public class RagApplicationService {
 
     public Mono<RagQueryResponse> processRagRequestAsync(RagQueryRequest request, UUID taskId) {
         return dialogManager.findOrCreateSession(request.sessionId())
-                .flatMap(session -> semanticCacheService.findCachedAnswer(request.query())
+                .flatMap(session -> findCachedAnswer(request)
                         .flatMap(cached -> dialogManager.saveTurn(
                                         session, request.query(), cached.answer(), taskId, "FROM_CACHE",
                                         request.parentMessageId(), request.fileIds(), request.knowledgePageIds(), request.promptUsages())
@@ -42,20 +44,20 @@ public class RagApplicationService {
                                 .flatMap(history -> {
                                     List<Message> messages = new ArrayList<>(history);
                                     messages.add(new UserMessage(request.query()));
-                                    return ragPipelineOrchestrator.queryAsync(
+                                            return ragPipelineOrchestrator.queryAsync(
                                                     request.query(), messages, request.topK(), request.similarityThreshold(),
-                                                    session.getSessionId(), taskId, request.fileIds(), request.knowledgePageIds())
+                                                    session.getSessionId(), taskId, request.fileIds(), request.knowledgePageIds(), request.modelName())
                                             .flatMap(ragAnswer -> dialogManager.saveTurn(
                                                             session, request.query(), ragAnswer.answer(), taskId, ragAnswer.finalPrompt(),
                                                             request.parentMessageId(), request.fileIds(), request.knowledgePageIds(), request.promptUsages())
-                                                    .then(Mono.fromRunnable(() -> semanticCacheService.cacheResponse(request.query(), ragAnswer).subscribeOn(Schedulers.boundedElastic()).subscribe()))
+                                                    .then(Mono.fromRunnable(() -> cacheResponse(request, ragAnswer)))
                                                     .thenReturn(new RagQueryResponse(ragAnswer.answer(), ragAnswer.sourceCitations(), session.getSessionId(), ragAnswer.queryFormationHistory(), ragAnswer.finalPrompt(), ragAnswer.trustScoreReport(), ragAnswer.validationReport(), ragAnswer.totalTokens(), ragAnswer.durationMs(), ragAnswer.modelName())));
                                 }))));
     }
 
     public Flux<StreamingResponsePart> processRagRequestStream(RagQueryRequest request, UUID taskId) {
         return dialogManager.findOrCreateSession(request.sessionId())
-                .flatMapMany(session -> semanticCacheService.findCachedAnswer(request.query())
+                .flatMapMany(session -> findCachedAnswer(request)
                         .flatMapMany(cached -> Flux.<StreamingResponsePart>concat(
                                 Flux.just(new StreamingResponsePart.Content(cached.answer())),
                                 Flux.just(new StreamingResponsePart.Sources(cached.sourceCitations(), List.of(), "FROM_CACHE")),
@@ -63,22 +65,60 @@ public class RagApplicationService {
                         ).doOnComplete(() -> dialogManager.saveTurn(session, request.query(), cached.answer(), taskId, "FROM_CACHE", request.parentMessageId(), request.fileIds(), request.knowledgePageIds(), request.promptUsages()).subscribe()))
                         .switchIfEmpty(Flux.defer(() -> {
                             final StringBuilder fullRes = new StringBuilder();
+                            final AtomicReference<String> finalPromptRef = new AtomicReference<>();
+                            final AtomicReference<String> modelNameRef = new AtomicReference<>();
+                            final AtomicReference<Integer> totalTokensRef = new AtomicReference<>();
+                            final AtomicReference<Long> durationMsRef = new AtomicReference<>();
                             return chatHistoryService.getLastNMessages(session.getSessionId(), 10)
                                     .flatMapMany(history -> {
                                         List<Message> msgs = new ArrayList<>(history);
                                         msgs.add(new UserMessage(request.query()));
                                         return ragPipelineOrchestrator.queryStream(
                                                         request.query(), msgs, request.topK(), request.similarityThreshold(),
-                                                        session.getSessionId(), taskId, request.fileIds(), request.knowledgePageIds())
+                                                        session.getSessionId(), taskId, request.fileIds(), request.knowledgePageIds(), request.modelName())
                                                 .doOnNext(part -> {
-                                                    if (part instanceof StreamingResponsePart.Content c)
+                                                    if (part instanceof StreamingResponsePart.Content c) {
                                                         fullRes.append(c.text());
+                                                    } else if (part instanceof StreamingResponsePart.Sources s) {
+                                                        finalPromptRef.set(s.finalPrompt());
+                                                    } else if (part instanceof StreamingResponsePart.Statistics stats) {
+                                                        modelNameRef.set(stats.model());
+                                                        totalTokensRef.set(stats.totalTokens());
+                                                        durationMsRef.set(stats.durationMs());
+                                                    }
                                                 })
                                                 .doFinally(signal -> {
                                                     String cleanAnswer = responseProcessor.extractFinalAnswer(fullRes.toString());
-                                                    dialogManager.saveTurn(session, request.query(), cleanAnswer, taskId, null, request.parentMessageId(), request.fileIds(), request.knowledgePageIds(), request.promptUsages()).subscribe();
+                                                    Mono<Void> save = modelNameRef.get() != null || totalTokensRef.get() != null || durationMsRef.get() != null
+                                                            ? dialogManager.saveTurnWithMetrics(
+                                                                    session, request.query(), cleanAnswer, taskId, finalPromptRef.get(),
+                                                                    modelNameRef.get(), totalTokensRef.get(), durationMsRef.get(),
+                                                                    request.parentMessageId(), request.fileIds(), request.knowledgePageIds(), request.promptUsages())
+                                                            : dialogManager.saveTurn(
+                                                                    session, request.query(), cleanAnswer, taskId, finalPromptRef.get(),
+                                                                    request.parentMessageId(), request.fileIds(), request.knowledgePageIds(), request.promptUsages());
+                                                    save.subscribe();
                                                 });
                                     });
                         })));
+    }
+
+    private Mono<RagAnswer> findCachedAnswer(RagQueryRequest request) {
+        return hasModelOverride(request)
+                ? Mono.empty()
+                : semanticCacheService.findCachedAnswer(request.query());
+    }
+
+    private void cacheResponse(RagQueryRequest request, RagAnswer answer) {
+        if (hasModelOverride(request)) {
+            return;
+        }
+        semanticCacheService.cacheResponse(request.query(), answer)
+                .subscribeOn(Schedulers.boundedElastic())
+                .subscribe();
+    }
+
+    private boolean hasModelOverride(RagQueryRequest request) {
+        return request.modelName() != null && !request.modelName().isBlank();
     }
 }

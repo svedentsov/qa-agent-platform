@@ -1,12 +1,11 @@
 import { FC, KeyboardEvent, MouseEvent, useEffect, useRef, useState } from 'react';
 import { Input } from '../../../components/elements';
+import { SelectionPopover, selectionPopoverStyles } from '@/components/shared/molecules';
 import { UserPrompt } from '../../prompts/types';
-import styles from './ChatInput.module.css';
 
 interface PromptPickerMenuProps {
     isOpen: boolean;
     prompts: UserPrompt[];
-    totalCount: number;
     searchTerm: string;
     onClose: () => void;
     onSearchTermChange: (value: string) => void;
@@ -27,7 +26,6 @@ const formatPromptMeta = (prompt: UserPrompt) => {
 export const PromptPickerMenu: FC<PromptPickerMenuProps> = ({
     isOpen,
     prompts,
-    totalCount,
     searchTerm,
     onClose,
     onSearchTermChange,
@@ -93,15 +91,16 @@ export const PromptPickerMenu: FC<PromptPickerMenuProps> = ({
     };
 
     return (
-        <div
+        <SelectionPopover
             ref={popoverRef}
-            className={styles.promptPickerPopover}
+            align="start"
+            size="sm"
             role="dialog"
             aria-label="Выбрать промпт"
             onKeyDown={handleListKeyDown}
         >
-            <div className={styles.promptPickerHeader}>
-                <label className={styles.promptSearch}>
+            <div className={selectionPopoverStyles.header}>
+                <label className={selectionPopoverStyles.search}>
                     <Input
                         value={searchTerm}
                         onChange={event => onSearchTermChange(event.target.value)}
@@ -114,7 +113,7 @@ export const PromptPickerMenu: FC<PromptPickerMenuProps> = ({
                     {searchTerm && (
                         <button
                             type="button"
-                            className={styles.promptSearchClearButton}
+                            className={selectionPopoverStyles.clearButton}
                             onMouseDown={(event: MouseEvent<HTMLButtonElement>) => event.preventDefault()}
                             onClick={() => onSearchTermChange('')}
                             aria-label="Очистить поиск"
@@ -125,25 +124,20 @@ export const PromptPickerMenu: FC<PromptPickerMenuProps> = ({
                 </label>
             </div>
 
-            <div className={styles.promptPickerSectionLabel}>
-                <span>Результаты</span>
-                <span>{prompts.length} из {totalCount}</span>
-            </div>
-
-            <div className={styles.promptPickerList} role="listbox" aria-label="Промпты" tabIndex={0}>
+            <div className={selectionPopoverStyles.list} role="listbox" aria-label="Промпты" tabIndex={0}>
                 {prompts.map(prompt => (
                     <button
                         key={prompt.id}
                         type="button"
-                        className={`${styles.promptPickerItem} ${selectedPrompt?.id === prompt.id ? styles.promptPickerItemActive : ''}`}
+                        className={`${selectionPopoverStyles.item} ${selectedPrompt?.id === prompt.id ? selectionPopoverStyles.itemActive : ''}`}
                         onMouseEnter={() => setSelectedPromptId(prompt.id)}
                         onClick={() => onSelectPrompt(prompt)}
                         role="option"
                         aria-selected={selectedPrompt?.id === prompt.id}
                     >
-                        <span className={styles.promptPickerItemContent}>
-                            <span className={styles.promptPickerItemTitle}>{prompt.name}</span>
-                            <span className={styles.promptPickerItemDescription}>
+                        <span className={selectionPopoverStyles.itemContent}>
+                            <span className={selectionPopoverStyles.itemTitle}>{prompt.name}</span>
+                            <span className={selectionPopoverStyles.itemDescription}>
                                 {prompt.description || formatPromptMeta(prompt)}
                             </span>
                         </span>
@@ -151,11 +145,11 @@ export const PromptPickerMenu: FC<PromptPickerMenuProps> = ({
                 ))}
 
                 {prompts.length === 0 && (
-                    <div className={styles.promptEmptyState}>
+                    <div className={selectionPopoverStyles.emptyState}>
                         Промпты не найдены
                     </div>
                 )}
             </div>
-        </div>
+        </SelectionPopover>
     );
 };

@@ -20,10 +20,9 @@ import {
     ViewModeToggle,
     SearchInput,
     FilterButton,
-    FilterDropdown,
-    FilterConfig
 } from '../../../components/table-toolbar';
 import { Content } from '../../../components/containers';
+import { TestCasesFilterPanel, TestCasesFilters } from './TestCasesFilterPanel';
 import styles from './ProjectTestCasesContent.module.css';
 
 interface TestCaseEnrichmentState {
@@ -46,6 +45,78 @@ interface TestCasesListProps {
   onCreateTestCase?: () => void;
 }
 
+const EMPTY_FILTERS: TestCasesFilters = {
+    type: null,
+    priority: null,
+    status: null,
+    createdBy: null,
+    updatedBy: null,
+    createdAt: null,
+    updatedAt: null,
+    steps: null,
+    progress: null,
+    tokens: null,
+    generationDuration: null,
+};
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const matchesDatePreset = (dateString: string | undefined, preset: string | null): boolean => {
+    if (!preset) return true;
+    if (!dateString) return false;
+
+    const date = new Date(dateString);
+    if (Number.isNaN(date.getTime())) return false;
+
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const startOfTomorrow = startOfToday + DAY_MS;
+    const time = date.getTime();
+
+    switch (preset) {
+        case 'today':
+            return time >= startOfToday && time < startOfTomorrow;
+        case 'last7':
+            return time >= now.getTime() - 7 * DAY_MS;
+        case 'last30':
+            return time >= now.getTime() - 30 * DAY_MS;
+        case 'older30':
+            return time < now.getTime() - 30 * DAY_MS;
+        default:
+            return true;
+    }
+};
+
+const matchesStepsFilter = (stepsCount: number, filter: string | null): boolean => {
+    switch (filter) {
+        case 'none':
+            return stepsCount === 0;
+        case 'has':
+            return stepsCount > 0;
+        case '1-3':
+            return stepsCount >= 1 && stepsCount <= 3;
+        case '4plus':
+            return stepsCount >= 4;
+        default:
+            return true;
+    }
+};
+
+const matchesProgressFilter = (progress: number, filter: string | null): boolean => {
+    switch (filter) {
+        case 'notStarted':
+            return progress <= 0;
+        case 'inProgress':
+            return progress > 0 && progress < 100;
+        case 'complete':
+            return progress >= 100;
+        default:
+            return true;
+    }
+};
+
+const isNonEmptyString = (value: string | undefined | null): value is string => Boolean(value);
+
 export const TestCasesList: React.FC<TestCasesListProps> = ({
     projectId,
     onCreateTestCase
@@ -62,64 +133,23 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
     }, [viewMode]);
 
     const [searchQuery, setSearchQuery] = useState('');
+    const [showFilters, setShowFilters] = useState(false);
 
-    const [filters, setFilters] = useState<{
-        type: string | null;
-        priority: string | null;
-        status: string | null;
-    }>({
-        type: null,
-        priority: null,
-        status: null,
-    });
+    const [filters, setFilters] = useState<TestCasesFilters>(EMPTY_FILTERS);
 
-    const hasActiveFilters = filters.type !== null || filters.priority !== null || filters.status !== null;
-    const activeFiltersCount = [filters.type, filters.priority, filters.status].filter(Boolean).length;
+    const hasActiveFilters = Object.values(filters).some(Boolean);
+    const activeFiltersCount = Object.values(filters).filter(Boolean).length;
 
     const clearFilters = useCallback(() => {
-        setFilters({ type: null, priority: null, status: null });
+        setFilters(EMPTY_FILTERS);
     }, []);
 
-    const handleFilterChange = useCallback((key: string, value: string | null) => {
+    const handleFilterChange = useCallback((key: keyof TestCasesFilters, value: string | null) => {
         setFilters(prev => ({
             ...prev,
             [key]: value,
         }));
     }, []);
-
-    const filterConfigs: FilterConfig[] = useMemo(() => [
-        {
-            key: 'type',
-            label: 'Тип',
-            options: [
-                { value: 'POSITIVE', label: 'Позитивный' },
-                { value: 'NEGATIVE', label: 'Негативный' },
-                { value: 'EDGE_CASE', label: 'Граничный' },
-            ],
-        },
-        {
-            key: 'priority',
-            label: 'Приоритет',
-            options: [
-                { value: 'HIGH', label: 'Высокий' },
-                { value: 'MEDIUM', label: 'Средний' },
-                { value: 'LOW', label: 'Низкий' },
-            ],
-        },
-        {
-            key: 'status',
-            label: 'Статус',
-            options: [
-                { value: 'DRAFT', label: 'Черновик' },
-                { value: 'DETAILING', label: 'Детализация' },
-                { value: 'EDITING', label: 'В работе' },
-                { value: 'PENDING_APPROVAL', label: 'На ревью' },
-                { value: 'APPROVED', label: 'Одобрен' },
-                { value: 'ACTIVE', label: 'Активен' },
-                { value: 'ARCHIVED', label: 'Архивирован' },
-            ],
-        },
-    ], []);
 
     const sortField = useTestCasesStore((state) => state.sortField);
     const sortDesc = useTestCasesStore((state) => state.sortDesc);
@@ -162,6 +192,16 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
         queryFn: () => api.getTestCasesByProject(projectId),
         enabled: !!projectId,
     });
+
+    const createdByOptions = useMemo(() => (
+        Array.from(new Set(testCases.map(tc => tc.createdBy).filter(isNonEmptyString)))
+            .sort((a, b) => a.localeCompare(b, 'ru'))
+    ), [testCases]);
+
+    const updatedByOptions = useMemo(() => (
+        Array.from(new Set(testCases.map(tc => tc.updatedBy || tc.createdBy).filter(isNonEmptyString)))
+            .sort((a, b) => a.localeCompare(b, 'ru'))
+    ), [testCases]);
 
     useEffect(() => {
         if (!testCases.length) return;
@@ -348,6 +388,24 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
         if (filters.type) result = result.filter(tc => tc.type === filters.type);
         if (filters.priority) result = result.filter(tc => tc.priority === filters.priority);
         if (filters.status) result = result.filter(tc => tc.status === filters.status);
+        if (filters.createdBy) result = result.filter(tc => tc.createdBy === filters.createdBy);
+        if (filters.updatedBy) result = result.filter(tc => (tc.updatedBy || tc.createdBy) === filters.updatedBy);
+        if (filters.createdAt) result = result.filter(tc => matchesDatePreset(tc.createdAt, filters.createdAt));
+        if (filters.updatedAt) result = result.filter(tc => matchesDatePreset(tc.updatedAt, filters.updatedAt));
+        if (filters.steps) result = result.filter(tc => matchesStepsFilter(tc.steps?.length ?? 0, filters.steps));
+        if (filters.progress) result = result.filter(tc => matchesProgressFilter(tc.progress ?? 0, filters.progress));
+        if (filters.tokens) {
+            result = result.filter(tc => {
+                const totalTokens = (tc.inputTokens ?? 0) + (tc.outputTokens ?? 0);
+                return filters.tokens === 'withTokens' ? totalTokens > 0 : totalTokens === 0;
+            });
+        }
+        if (filters.generationDuration) {
+            result = result.filter(tc => {
+                const duration = tc.generationDurationMs ?? 0;
+                return filters.generationDuration === 'withDuration' ? duration > 0 : duration === 0;
+            });
+        }
 
         result.sort((a, b) => {
             let comparison = 0;
@@ -547,12 +605,13 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
     }
 
     const totalTestCases = testCases.length;
+    const toolbarVisible = totalTestCases > 0 || hasActiveFilters || searchQuery.trim().length > 0;
 
     return (
         <div className={styles.testCasesListContainer}>
             <Content>
                 <DataTableToolbar
-                    visible={totalTestCases > 0}
+                    visible={toolbarVisible}
                     left={
                         <>
                             <BulkActionButton
@@ -616,28 +675,31 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                     }
                     right={
                         <>
+                            <FilterButton
+                                tooltip={activeFiltersCount > 0 ? `Фильтры: ${activeFiltersCount}` : 'Фильтры'}
+                                active={showFilters || hasActiveFilters}
+                                count={activeFiltersCount}
+                                onClearFilters={clearFilters}
+                                onClick={() => setShowFilters(prev => !prev)}
+                            />
                             <SearchInput
                                 placeholder="Поиск тест-кейсов..."
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
                             />
-                            <FilterButton
-                                tooltip="Фильтры"
-                                active={hasActiveFilters}
-                                count={activeFiltersCount}
-                                dropdown={
-                                    <FilterDropdown
-                                        configs={filterConfigs}
-                                        values={filters}
-                                        onChange={handleFilterChange}
-                                        onClear={hasActiveFilters ? clearFilters : undefined}
-                                    />
-                                }
-                            />
                             <ViewModeToggle value={viewMode} onChange={setViewMode} />
                         </>
                     }
                 />
+
+                {showFilters && (
+                    <TestCasesFilterPanel
+                        filters={filters}
+                        createdByOptions={createdByOptions}
+                        updatedByOptions={updatedByOptions}
+                        onFilterChange={handleFilterChange}
+                    />
+                )}
 
                 {testCases.length === 0 ? (
                     <div className={styles.emptySection}>

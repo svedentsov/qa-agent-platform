@@ -59,9 +59,8 @@ export const IssueResolution = {
 export type IssueResolution = typeof IssueResolution[keyof typeof IssueResolution];
 
 export const AssigneeType = {
-  USER: 'USER',
+  HUMAN: 'HUMAN',
   AGENT: 'AGENT',
-  TEAM: 'TEAM',
   UNASSIGNED: 'UNASSIGNED'
 } as const;
 
@@ -143,7 +142,9 @@ export interface IssueSearchRequest {
   status?: IssueStatus[];
   priority?: IssuePriority[];
   type?: IssueType[];
+  severity?: IssueSeverity[];
   assigneeId?: string;
+  assigneeType?: AssigneeType;
   reporterId?: string;
   searchText?: string;
   page: number;
@@ -151,6 +152,8 @@ export interface IssueSearchRequest {
   sort?: string;
   sortDir?: 'ASC' | 'DESC';
 }
+
+export type IssueSearchFilters = Partial<IssueSearchRequest>;
 
 export interface IssueCommentDto {
   id: string;

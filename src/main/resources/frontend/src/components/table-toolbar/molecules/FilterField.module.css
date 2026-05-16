@@ -1,0 +1,19 @@
+.field {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 136px;
+    gap: 6px;
+    min-width: 0;
+}
+
+.wide {
+    flex-basis: 158px;
+    flex-grow: 1.15;
+}
+
+.label {
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    color: hsl(var(--muted-foreground));
+}

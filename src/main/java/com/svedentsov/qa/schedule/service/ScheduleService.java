@@ -1,5 +1,7 @@
 package com.svedentsov.qa.schedule.service;
 
+import com.svedentsov.qa.agent.AgentResult;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.schedule.dto.CreateScheduledJobRequest;
 import com.svedentsov.qa.schedule.dto.FieldValidationError;
 import com.svedentsov.qa.schedule.dto.JobStatsResponse;
@@ -34,13 +36,18 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 @Service
 public class ScheduleService {
 
     private static final long MAX_TIMEOUT_MS = 86_400_000L;
     private static final long STACK_TRACE_RESULT_LIMIT = 2_000L;
+    private static final ObjectMapper COST_OBJECT_MAPPER = new ObjectMapper();
 
     private final ScheduledJobRepository scheduledJobRepository;
     private final JobExecutionRepository jobExecutionRepository;
@@ -455,6 +462,7 @@ public class ScheduleService {
                     execution.setDurationMs(result.durationMs());
                     execution.setRetryAttempts(attemptNumber);
                     execution.setTimedOut(result.timedOut());
+                    addExecutionCost(execution, result.data());
 
                     if (result.success()) {
                         boolean warning = !result.warnings().isEmpty();
@@ -537,6 +545,118 @@ public class ScheduleService {
         execution.setOwnerTeam(metadata.ownerTeam());
         execution.setExternalService(metadata.externalService());
         execution.setExternalEndpoint(metadata.externalEndpoint());
+    }
+
+    private void addExecutionCost(JobExecution execution, Object resultData) {
+        Double cost = extractCost(resultData);
+        if (cost == null) {
+            return;
+        }
+        double previousCost = execution.getCost() == null ? 0.0 : execution.getCost();
+        execution.setCost(roundCost(previousCost + cost));
+    }
+
+    private Double extractCost(Object value) {
+        Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        return extractCost(value, seen);
+    }
+
+    private Double extractCost(Object value, Set<Object> seen) {
+        if (value == null) {
+            return null;
+        }
+        if (!(value instanceof String) && !(value instanceof Number) && !seen.add(value)) {
+            return null;
+        }
+        if (value instanceof AgentResult agentResult) {
+            return extractCost(agentResult.details(), seen);
+        }
+        if (value instanceof Map<?, ?> map) {
+            Double direct = directCost(map);
+            if (direct != null) {
+                return direct;
+            }
+            return sumNestedCosts(map.values(), seen);
+        }
+        if (value instanceof Iterable<?> iterable) {
+            return sumNestedCosts(iterable, seen);
+        }
+        if (value instanceof String text) {
+            return extractCostFromJson(text, seen);
+        }
+        return null;
+    }
+
+    private Double extractCostFromJson(String text, Set<Object> seen) {
+        String trimmed = text == null ? "" : text.trim();
+        if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) {
+            return null;
+        }
+        try {
+            Object parsed = COST_OBJECT_MAPPER.readValue(trimmed, Object.class);
+            return extractCost(parsed, seen);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private Double directCost(Map<?, ?> map) {
+        for (String key : List.of(
+                "costUsd",
+                "cost_usd",
+                "totalCostUsd",
+                "total_cost_usd",
+                "totalCost",
+                "total_cost",
+                "costPerRunUsd",
+                "cost_per_run_usd",
+                "cost"
+        )) {
+            if (map.containsKey(key)) {
+                Double cost = parseCost(map.get(key));
+                if (cost != null) {
+                    return cost;
+                }
+            }
+        }
+        return null;
+    }
+
+    private Double sumNestedCosts(Iterable<?> values, Set<Object> seen) {
+        double total = 0.0;
+        boolean found = false;
+        for (Object nested : values) {
+            Double cost = extractCost(nested, seen);
+            if (cost != null) {
+                total += cost;
+                found = true;
+            }
+        }
+        return found ? total : null;
+    }
+
+    private Double parseCost(Object value) {
+        if (value instanceof Number number) {
+            double parsed = number.doubleValue();
+            return Double.isFinite(parsed) && parsed >= 0.0 ? parsed : null;
+        }
+        if (value instanceof String text) {
+            try {
+                String normalized = text.trim().replace("$", "").replace(",", ".");
+                if (normalized.isBlank()) {
+                    return null;
+                }
+                double parsed = Double.parseDouble(normalized);
+                return Double.isFinite(parsed) && parsed >= 0.0 ? parsed : null;
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private double roundCost(double value) {
+        return Math.round(value * 1_000_000.0) / 1_000_000.0;
     }
 
     private Mono<JobExecution> cancelExecutionRecord(JobExecution execution, Instant now, String message) {

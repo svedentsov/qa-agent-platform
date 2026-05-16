@@ -33,6 +33,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -182,6 +183,122 @@ class ScheduleServiceTest {
                     assertEquals(JobStatus.FAILED, result.execution().getStatus());
                     assertEquals("boom", result.execution().getErrorMessage());
                 })
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldPersistCostFromHandlerResultTelemetry() {
+        ScheduledJob job = existingJob(10L, 0L);
+        AtomicReference<JobExecution> savedExecution = new AtomicReference<>();
+
+        when(scheduledJobRepository.findById(10L)).thenReturn(Mono.just(job));
+        when(scheduledJobRepository.save(any(ScheduledJob.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        when(jobExecutionRepository.save(any(JobExecution.class))).thenAnswer(invocation -> {
+            JobExecution execution = invocation.getArgument(0);
+            if (execution.getId() == null) {
+                execution.setId(40L);
+            }
+            savedExecution.set(execution);
+            return Mono.just(execution);
+        });
+        when(attemptRepository.save(any())).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        when(jobExecutor.executeJob(any(ScheduledJob.class))).thenReturn(Mono.just(new JobExecutionResult(
+                true,
+                "ok",
+                Map.of("usage", Map.of("total_cost_usd", 0.0412)),
+                10L
+        )));
+        when(jobExecutionRepository.findAllByScheduledJobId(10L)).thenReturn(Flux.defer(() -> Flux.just(savedExecution.get())));
+
+        StepVerifier.create(service.triggerJob(10L))
+                .assertNext(execution -> assertEquals(0.0412, execution.getCost()))
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldPersistCostFromJsonResultTelemetry() {
+        ScheduledJob job = existingJob(10L, 0L);
+        AtomicReference<JobExecution> savedExecution = new AtomicReference<>();
+
+        when(scheduledJobRepository.findById(10L)).thenReturn(Mono.just(job));
+        when(scheduledJobRepository.save(any(ScheduledJob.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        when(jobExecutionRepository.save(any(JobExecution.class))).thenAnswer(invocation -> {
+            JobExecution execution = invocation.getArgument(0);
+            if (execution.getId() == null) {
+                execution.setId(41L);
+            }
+            savedExecution.set(execution);
+            return Mono.just(execution);
+        });
+        when(attemptRepository.save(any())).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        when(jobExecutor.executeJob(any(ScheduledJob.class))).thenReturn(Mono.just(new JobExecutionResult(
+                true,
+                "ok",
+                "{\"usage\":{\"total_cost_usd\":0.0735}}",
+                10L
+        )));
+        when(jobExecutionRepository.findAllByScheduledJobId(10L)).thenReturn(Flux.defer(() -> Flux.just(savedExecution.get())));
+
+        StepVerifier.create(service.triggerJob(10L))
+                .assertNext(execution -> assertEquals(0.0735, execution.getCost()))
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldIgnoreMalformedCostTelemetry() {
+        ScheduledJob job = existingJob(10L, 0L);
+        AtomicReference<JobExecution> savedExecution = new AtomicReference<>();
+
+        when(scheduledJobRepository.findById(10L)).thenReturn(Mono.just(job));
+        when(scheduledJobRepository.save(any(ScheduledJob.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        when(jobExecutionRepository.save(any(JobExecution.class))).thenAnswer(invocation -> {
+            JobExecution execution = invocation.getArgument(0);
+            if (execution.getId() == null) {
+                execution.setId(42L);
+            }
+            savedExecution.set(execution);
+            return Mono.just(execution);
+        });
+        when(attemptRepository.save(any())).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        when(jobExecutor.executeJob(any(ScheduledJob.class))).thenReturn(Mono.just(new JobExecutionResult(
+                true,
+                "ok",
+                "{\"usage\":{\"total_cost_usd\":\"not-a-number\"}}",
+                10L
+        )));
+        when(jobExecutionRepository.findAllByScheduledJobId(10L)).thenReturn(Flux.defer(() -> Flux.just(savedExecution.get())));
+
+        StepVerifier.create(service.triggerJob(10L))
+                .assertNext(execution -> assertNull(execution.getCost()))
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldIgnoreNullCostTelemetry() {
+        ScheduledJob job = existingJob(10L, 0L);
+        AtomicReference<JobExecution> savedExecution = new AtomicReference<>();
+
+        when(scheduledJobRepository.findById(10L)).thenReturn(Mono.just(job));
+        when(scheduledJobRepository.save(any(ScheduledJob.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        when(jobExecutionRepository.save(any(JobExecution.class))).thenAnswer(invocation -> {
+            JobExecution execution = invocation.getArgument(0);
+            if (execution.getId() == null) {
+                execution.setId(43L);
+            }
+            savedExecution.set(execution);
+            return Mono.just(execution);
+        });
+        when(attemptRepository.save(any())).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        when(jobExecutor.executeJob(any(ScheduledJob.class))).thenReturn(Mono.just(new JobExecutionResult(
+                true,
+                "ok",
+                null,
+                10L
+        )));
+        when(jobExecutionRepository.findAllByScheduledJobId(10L)).thenReturn(Flux.defer(() -> Flux.just(savedExecution.get())));
+
+        StepVerifier.create(service.triggerJob(10L))
+                .assertNext(execution -> assertNull(execution.getCost()))
                 .verifyComplete();
     }
 

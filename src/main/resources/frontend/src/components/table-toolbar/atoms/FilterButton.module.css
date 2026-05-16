@@ -35,13 +35,13 @@
 .active {
     background: hsl(var(--accent));
     color: hsl(var(--accent-foreground));
-    border-color: hsl(var(--accent));
+    border-color: hsl(var(--border-subtle));
 }
 
 .open {
     background: hsl(var(--accent));
     color: hsl(var(--accent-foreground));
-    border-color: hsl(var(--accent));
+    border-color: hsl(var(--border-subtle));
 }
 
 .badge {
@@ -51,14 +51,57 @@
     min-width: 16px;
     height: 16px;
     padding: 0 4px;
+    border: 1px solid hsl(var(--background));
     background: hsl(var(--primary));
     color: hsl(var(--primary-foreground));
+    font-family: inherit;
     font-size: 10px;
     font-weight: 600;
     border-radius: 8px;
     display: flex;
     align-items: center;
     justify-content: center;
+    cursor: default;
+    line-height: 1;
+    outline: none;
+    transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+    z-index: 2;
+}
+
+.clearableBadge {
+    cursor: pointer;
+}
+
+.clearableBadge:hover,
+.clearableBadge:focus-visible {
+    background: hsl(var(--destructive));
+    color: hsl(var(--destructive-foreground));
+    transform: scale(1.04);
+}
+
+.badgeCount,
+.badgeClearIcon {
+    grid-area: 1 / 1;
+}
+
+.badgeCount {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.badgeClearIcon {
+    display: none;
+}
+
+.clearableBadge:hover .badgeCount,
+.clearableBadge:focus-visible .badgeCount {
+    display: none;
+}
+
+.clearableBadge:hover .badgeClearIcon,
+.clearableBadge:focus-visible .badgeClearIcon {
+    display: inline-flex;
 }
 
 .dropdownWrapper {

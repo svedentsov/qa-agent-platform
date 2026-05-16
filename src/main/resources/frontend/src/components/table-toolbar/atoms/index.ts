@@ -6,3 +6,6 @@ export type { SearchInputProps } from './SearchInput';
 
 export { FilterButton } from './FilterButton';
 export type { FilterButtonProps } from './FilterButton';
+
+export { FilterSelect } from './FilterSelect';
+export type { FilterSelectProps } from './FilterSelect';

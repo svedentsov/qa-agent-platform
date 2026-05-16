@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Play, Pause, CheckCircle, XCircle, Clock, Loader2, Plus, PlayCircle, StopCircle, Download, Copy, Trash2 } from 'lucide-react';
+import { Pause, CheckCircle, XCircle, Clock, Loader2, Plus, PlayCircle, StopCircle, Download, Copy, Trash2 } from 'lucide-react';
 import * as api from '../api/testRunApi';
 import * as testCaseApi from '../api/testCaseApi';
 import {
@@ -10,13 +10,13 @@ import {
   RunStatusColors,
   ResultStatusLabels,
   ResultStatusColors,
-  RunStatusType
 } from '../types';
 import { Heading } from '../../../components/elements';
 import { TestRunsTable } from './TestRunsTable';
 import { useTableSelection } from '../../../components/table';
-import { BulkActionButton, DataTableToolbar, SearchInput, FilterButton, FilterDropdown, FilterConfig } from '../../../components/table-toolbar';
+import { BulkActionButton, DataTableToolbar, SearchInput, FilterButton } from '../../../components/table-toolbar';
 import { Content, SectionHeader } from '../../../components/containers';
+import { TestRunFilters, TestRunsFilterPanel } from './TestRunsFilterPanel';
 import toast from 'react-hot-toast';
 import styles from './ProjectTestCasesContent.module.css';
 
@@ -27,7 +27,7 @@ interface TestRunsTabProps {
 }
 
 // Конфигурация фильтров для тестовых прогонов
-const RUN_FILTER_CONFIGS: FilterConfig[] = [
+const RUN_FILTER_CONFIGS = [
   {
     key: 'status',
     label: 'Статус',
@@ -41,6 +41,104 @@ const RUN_FILTER_CONFIGS: FilterConfig[] = [
   },
 ];
 
+const EMPTY_RUN_FILTERS: TestRunFilters = {
+  status: null,
+  environment: null,
+  createdBy: null,
+  createdAt: null,
+  startedAt: null,
+  completedAt: null,
+  totalCases: null,
+  progress: null,
+  passRate: null,
+  failures: null,
+};
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const isNonEmptyString = (value: string | undefined | null): value is string => Boolean(value);
+
+const matchesDatePreset = (dateString: string | undefined, preset: string | null): boolean => {
+  if (!preset) return true;
+  if (!dateString) return false;
+
+  const date = new Date(dateString);
+  if (Number.isNaN(date.getTime())) return false;
+
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startOfTomorrow = startOfToday + DAY_MS;
+  const time = date.getTime();
+
+  switch (preset) {
+    case 'today':
+      return time >= startOfToday && time < startOfTomorrow;
+    case 'last7':
+      return time >= now.getTime() - 7 * DAY_MS;
+    case 'last30':
+      return time >= now.getTime() - 30 * DAY_MS;
+    case 'older30':
+      return time < now.getTime() - 30 * DAY_MS;
+    default:
+      return true;
+  }
+};
+
+const getProgressPercent = (run: TestRun): number => {
+  if (run.totalCases <= 0) return 0;
+  const completed = run.passedCount + run.failedCount + run.blockedCount + run.skippedCount;
+  return Math.round((completed / run.totalCases) * 100);
+};
+
+const getPassRate = (run: TestRun): number => (
+  run.totalCases > 0 ? Math.round((run.passedCount / run.totalCases) * 100) : 0
+);
+
+const matchesTotalCasesFilter = (totalCases: number, filter: string | null): boolean => {
+  switch (filter) {
+    case 'none':
+      return totalCases === 0;
+    case '1-10':
+      return totalCases >= 1 && totalCases <= 10;
+    case '11-50':
+      return totalCases >= 11 && totalCases <= 50;
+    case '51plus':
+      return totalCases >= 51;
+    default:
+      return true;
+  }
+};
+
+const matchesProgressFilter = (progress: number, filter: string | null): boolean => {
+  switch (filter) {
+    case 'notStarted':
+      return progress <= 0;
+    case 'inProgress':
+      return progress > 0 && progress < 100;
+    case 'complete':
+      return progress >= 100;
+    default:
+      return true;
+  }
+};
+
+const matchesPassRateFilter = (passRate: number, filter: string | null): boolean => {
+  switch (filter) {
+    case 'zero':
+      return passRate === 0;
+    case 'under50':
+      return passRate > 0 && passRate < 50;
+    case '50-79':
+      return passRate >= 50 && passRate < 80;
+    case '80plus':
+      return passRate >= 80;
+    case 'perfect':
+      return passRate === 100;
+    default:
+      return true;
+  }
+};
+
 export const TestRunsTab: React.FC<TestRunsTabProps> = ({ projectId, isCreateModalOpen: externalIsCreateModalOpen, onCloseCreateModal }) => {
   const queryClient = useQueryClient();
   const [selectedRun, setSelectedRun] = useState<TestRun | null>(null);
@@ -48,7 +146,17 @@ export const TestRunsTab: React.FC<TestRunsTabProps> = ({ projectId, isCreateMod
   
   // Состояние поиска и фильтров
   const [searchQuery, setSearchQuery] = useState('');
-  const [filterValues, setFilterValues] = useState<Record<string, string | null>>({ status: null });
+  const [showFilters, setShowFilters] = useState(false);
+  const [filterValues, setFilterValues] = useState<TestRunFilters>(EMPTY_RUN_FILTERS);
+  const hasActiveRunFilters = Object.values(filterValues).some(v => v !== null);
+  const activeRunFiltersCount = Object.values(filterValues).filter(v => v !== null).length;
+  const clearRunFilters = useCallback(() => setFilterValues(EMPTY_RUN_FILTERS), []);
+  const handleFilterChange = useCallback((key: keyof TestRunFilters, value: string | null) => {
+    setFilterValues(prev => ({
+      ...prev,
+      [key]: value,
+    }));
+  }, []);
   
   // Синхронизируем внутренний state с внешним (для открытия модального окна извне)
   useEffect(() => {
@@ -82,8 +190,59 @@ export const TestRunsTab: React.FC<TestRunsTabProps> = ({ projectId, isCreateMod
     enabled: !!projectId,
   });
 
+  const environmentOptions = useMemo(() => (
+    Array.from(new Set(runs.map(run => run.environment).filter(isNonEmptyString)))
+      .sort((a, b) => a.localeCompare(b, 'ru'))
+  ), [runs]);
+
+  const createdByOptions = useMemo(() => (
+    Array.from(new Set(runs.map(run => run.createdBy).filter(isNonEmptyString)))
+      .sort((a, b) => a.localeCompare(b, 'ru'))
+  ), [runs]);
+
+  const filteredRuns = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+
+    return runs.filter((run) => {
+      const matchesSearch = !query || [
+        run.name,
+        run.description,
+        run.environment,
+        run.createdBy,
+        run.buildNumber,
+        run.branch,
+        run.browser,
+        run.os,
+        run.version,
+      ].some(value => value?.toLowerCase().includes(query));
+      const matchesStatus = !filterValues.status || run.status === filterValues.status;
+      const matchesEnvironment = !filterValues.environment || run.environment === filterValues.environment;
+      const matchesCreatedBy = !filterValues.createdBy || run.createdBy === filterValues.createdBy;
+      const matchesCreatedAt = matchesDatePreset(run.createdAt, filterValues.createdAt);
+      const matchesStartedAt = matchesDatePreset(run.actualStartDate || run.plannedStartDate, filterValues.startedAt);
+      const matchesCompletedAt = matchesDatePreset(run.completedAt || run.actualEndDate, filterValues.completedAt);
+      const matchesTotalCases = matchesTotalCasesFilter(run.totalCases, filterValues.totalCases);
+      const matchesProgress = matchesProgressFilter(getProgressPercent(run), filterValues.progress);
+      const matchesPassRate = matchesPassRateFilter(getPassRate(run), filterValues.passRate);
+      const matchesFailures = !filterValues.failures ||
+        (filterValues.failures === 'withFailures' ? run.failedCount > 0 : run.failedCount === 0);
+
+      return matchesSearch &&
+        matchesStatus &&
+        matchesEnvironment &&
+        matchesCreatedBy &&
+        matchesCreatedAt &&
+        matchesStartedAt &&
+        matchesCompletedAt &&
+        matchesTotalCases &&
+        matchesProgress &&
+        matchesPassRate &&
+        matchesFailures;
+    });
+  }, [runs, searchQuery, filterValues]);
+
   // Table selection
-  const runIds = runs.map(r => r.id);
+  const runIds = filteredRuns.map(r => r.id);
   const {
     selectedIds,
     clearSelection,
@@ -95,7 +254,6 @@ export const TestRunsTab: React.FC<TestRunsTabProps> = ({ projectId, isCreateMod
   } = useTableSelection(runIds);
 
   const selectedCount = selectedIds.size;
-  const hasSelected = selectedCount > 0;
 
   // Start run mutation
   const startRunMutation = useMutation({
@@ -190,16 +348,6 @@ export const TestRunsTab: React.FC<TestRunsTabProps> = ({ projectId, isCreateMod
     }
   };
 
-  const formatDate = (dateStr: string) => {
-    return new Date(dateStr).toLocaleDateString('ru-RU', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  };
-
   const handleOpenRun = useCallback((run: TestRun) => {
     setSelectedRun(run);
   }, []);
@@ -241,6 +389,8 @@ export const TestRunsTab: React.FC<TestRunsTabProps> = ({ projectId, isCreateMod
       </div>
     );
   }
+
+  const toolbarVisible = runs.length > 0 || hasActiveRunFilters || searchQuery.trim().length > 0;
 
   return (
     <div className={styles.testCasesListContainer}>
@@ -301,7 +451,7 @@ export const TestRunsTab: React.FC<TestRunsTabProps> = ({ projectId, isCreateMod
       <Content>
         {/* Header with actions - using atomic design DataTableToolbar */}
         <DataTableToolbar
-          visible={runs.length > 0}
+          visible={toolbarVisible}
           left={
             <>
               <BulkActionButton
@@ -325,27 +475,30 @@ export const TestRunsTab: React.FC<TestRunsTabProps> = ({ projectId, isCreateMod
           }
           right={
             <>
+              <FilterButton
+                tooltip={activeRunFiltersCount > 0 ? `Фильтры: ${activeRunFiltersCount}` : 'Фильтры'}
+                active={showFilters || hasActiveRunFilters}
+                count={activeRunFiltersCount}
+                onClearFilters={clearRunFilters}
+                onClick={() => setShowFilters(prev => !prev)}
+              />
               <SearchInput
                 placeholder="Поиск прогонов..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
-              <FilterButton
-                tooltip="Фильтры"
-                active={Object.values(filterValues).some(v => v !== null)}
-                count={Object.values(filterValues).filter(v => v !== null).length}
-                dropdown={
-                  <FilterDropdown
-                    configs={RUN_FILTER_CONFIGS}
-                    values={filterValues}
-                    onChange={(key, value) => setFilterValues(prev => ({ ...prev, [key]: value }))}
-                    onClear={() => setFilterValues({ status: null })}
-                  />
-                }
-              />
             </>
           }
         />
+
+        {showFilters && (
+          <TestRunsFilterPanel
+            filters={filterValues}
+            environmentOptions={environmentOptions}
+            createdByOptions={createdByOptions}
+            onFilterChange={handleFilterChange}
+          />
+        )}
 
         {/* Runs Table */}
         {runs.length === 0 ? (
@@ -360,10 +513,14 @@ export const TestRunsTab: React.FC<TestRunsTabProps> = ({ projectId, isCreateMod
               Создать прогон
             </button>
           </div>
+        ) : filteredRuns.length === 0 ? (
+          <div className={styles.emptySection}>
+            <p>Прогоны не найдены. Измените фильтры или поисковый запрос.</p>
+          </div>
         ) : (
           <div className={styles.tableWrapper}>
             <TestRunsTable
-              runs={runs}
+              runs={filteredRuns}
               onOpen={handleOpenRun}
               onStart={handleStartRun}
               onComplete={handleCompleteRun}

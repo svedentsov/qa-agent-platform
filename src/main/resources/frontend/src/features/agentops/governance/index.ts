@@ -2,6 +2,7 @@ export { MetricsHubPage } from './pages/MetricsHubPage';
 export { MetricRelationsPage } from './pages/MetricRelationsPage';
 export { SignalMetricMappingPage } from './pages/SignalMetricMappingPage';
 export { SignalQualityRulesPage } from './pages/SignalQualityRulesPage';
+export { AlertsEscalationsPage } from './pages/AlertsEscalationsPage';
 export { MetricCatalogPage } from './pages/MetricCatalogPage';
 export { RawSignalRegistryPage } from './pages/RawSignalRegistryPage';
 export { SignalCoverageMatrixPage } from './pages/SignalCoverageMatrixPage';
