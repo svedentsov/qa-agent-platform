@@ -23,8 +23,8 @@
           Режим Production: подключаем скомпилированные и версионированные ассеты.
           Пути абсолютные, так как Spring Boot будет отдавать их из директории static.
         -->
-        <link rel="stylesheet" href="/assets/main.css?v=agentops-signal-quality-rules-20260514-v3">
-        <script type="module" defer src="/assets/main.js?v=agentops-signal-quality-rules-20260514-v3"></script>
+        <link rel="stylesheet" href="/assets/main.css?v=knowledge-title-edit-20260514-v7">
+        <script type="module" defer src="/assets/main.js?v=knowledge-title-edit-20260514-v7"></script>
     </#if>
 </head>
 <body>

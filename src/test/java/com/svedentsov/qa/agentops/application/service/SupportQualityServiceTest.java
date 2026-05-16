@@ -236,6 +236,38 @@ class SupportQualityServiceTest {
         );
     }
 
+    @Test
+    void shouldBuildDialogFromPackageScenarioWhenRunScenarioIsMissing() {
+        UUID runId = UUID.randomUUID();
+        UUID packageId = UUID.randomUUID();
+        Json inputPayload = Json.of("{\"message\":\"Где мой заказ?\"}");
+        AgentOpsEvaluationRun run = AgentOpsEvaluationRun.builder()
+                .id(runId)
+                .packageId(packageId)
+                .dialogRef("dialog://" + runId)
+                .build();
+        AgentOpsPackageScenario scenario = AgentOpsPackageScenario.builder()
+                .id(UUID.randomUUID())
+                .packageId(packageId)
+                .code("order_status")
+                .name("Статус заказа")
+                .inputPayload(inputPayload)
+                .build();
+        when(runRepository.findById(runId)).thenReturn(Mono.just(run));
+        when(runScenarioRepository.findByRunId(runId)).thenReturn(Flux.empty());
+        when(scenarioRepository.findFirstByPackageIdAndActiveTrueOrderBySortOrderAsc(packageId)).thenReturn(Mono.just(scenario));
+        when(jsonService.toMap(inputPayload)).thenReturn(Map.of("message", "Где мой заказ?", "channel", "chat"));
+
+        var response = service.getDialog(runId).block();
+
+        assertEquals(runId, response.runId());
+        assertEquals("dialog://" + runId, response.dialogRef());
+        assertEquals(1, response.messages().size());
+        assertEquals("user", response.messages().getFirst().get("role"));
+        assertEquals("Где мой заказ?", response.messages().getFirst().get("text"));
+        assertEquals("chat", response.messages().getFirst().get("channel"));
+    }
+
     private ScoringMetricRule rule(UUID metricId, UUID groupId) {
         return ScoringMetricRule.builder()
                 .ruleId(UUID.randomUUID())

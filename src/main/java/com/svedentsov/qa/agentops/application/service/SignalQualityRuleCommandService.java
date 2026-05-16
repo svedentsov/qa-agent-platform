@@ -17,6 +17,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -51,7 +52,7 @@ public class SignalQualityRuleCommandService {
                 .flatMap(actor -> ensureCodeAvailable(code, null)
                         .then(Mono.zip(resolveGroup(request.groupId()), resolveDomainCode(request.domain())))
                         .flatMap(tuple -> {
-                            AgentOpsSignalQualityRuleGroup group = tuple.getT1();
+                            AgentOpsSignalQualityRuleGroup group = tuple.getT1().orElse(null);
                             String domainCode = tuple.getT2();
                             OffsetDateTime now = now();
                             AgentOpsSignalQualityRule rule = applyRequest(
@@ -86,7 +87,7 @@ public class SignalQualityRuleCommandService {
                 .flatMap(actor -> ensureCodeAvailable(code, ruleId)
                         .then(Mono.zip(resolveGroup(request.groupId()), resolveDomainCode(request.domain())))
                         .flatMap(tuple -> {
-                            AgentOpsSignalQualityRuleGroup group = tuple.getT1();
+                            AgentOpsSignalQualityRuleGroup group = tuple.getT1().orElse(null);
                             String domainCode = tuple.getT2();
                             return ruleRepository.findById(ruleId)
                                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Signal quality rule not found: " + ruleId)))
@@ -128,7 +129,7 @@ public class SignalQualityRuleCommandService {
                                                 actor,
                                                 Map.of("enabled", request.enabled())
                                         )
-                                        .thenReturn(responseMapper.mapRule(saved, group)))));
+                                        .thenReturn(responseMapper.mapRule(saved, group.orElse(null))))));
     }
 
     private AgentOpsSignalQualityRule applyRequest(
@@ -199,12 +200,13 @@ public class SignalQualityRuleCommandService {
                 .thenReturn(code);
     }
 
-    private Mono<AgentOpsSignalQualityRuleGroup> resolveGroup(UUID groupId) {
+    private Mono<Optional<AgentOpsSignalQualityRuleGroup>> resolveGroup(UUID groupId) {
         if (groupId == null) {
-            return Mono.just(AgentOpsSignalQualityRuleGroup.builder().build());
+            return Mono.just(Optional.empty());
         }
         return groupRepository.findById(groupId)
-                .switchIfEmpty(Mono.error(new IllegalArgumentException("Signal quality rule group not found: " + groupId)));
+                .switchIfEmpty(Mono.error(new IllegalArgumentException("Signal quality rule group not found: " + groupId)))
+                .map(Optional::of);
     }
 
     private void requireText(String value, String fieldName) {

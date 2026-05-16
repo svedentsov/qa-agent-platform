@@ -85,7 +85,7 @@ class SignalCoverageMatrixServiceTest {
                 UUID.randomUUID(),
                 "root-cause-analyzer",
                 "L2",
-                "L2 Инструменты",
+                "Анализ кода",
                 "success",
                 END.minusMinutes(5),
                 1200L,
@@ -100,7 +100,7 @@ class SignalCoverageMatrixServiceTest {
                 UUID.randomUUID(),
                 "root-cause-analyzer",
                 "L2",
-                "L2 Инструменты",
+                "Анализ кода",
                 "queued",
                 END.minusMinutes(30),
                 1600L,
@@ -134,6 +134,7 @@ class SignalCoverageMatrixServiceTest {
                     SignalCoverageMatrixResponse.RowDto group = row(response, "group");
                     SignalCoverageMatrixResponse.RowDto agent = row(response, "agent");
                     assertEquals("L2 Инструменты", level.displayName());
+                    assertEquals("Анализ кода", group.displayName());
                     assertEquals(level.rowId(), group.parentRowId());
                     assertEquals(group.rowId(), agent.parentRowId());
                     assertEquals(2, agent.totalRuns());
@@ -152,6 +153,43 @@ class SignalCoverageMatrixServiceTest {
                     assertEquals("danger", reviewer.status());
                     assertTrue(reviewer.affectedMetricCodes().contains("review_acceptance_rate"));
                     assertTrue(reviewer.affectedProfiles().contains("Prod - Default"));
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldAttachAgentsDirectlyToLevelWhenGroupIsOnlyLevelFallback() {
+        SignalCoverageMatrixReadRepository.RunRow run = run(
+                UUID.randomUUID(),
+                "root-cause-analyzer",
+                "L2",
+                null,
+                "success",
+                END.minusMinutes(5),
+                1200L,
+                null,
+                null,
+                null,
+                null,
+                Map.of(),
+                Map.of()
+        );
+
+        when(readRepository.findRuns(any(), any(), any(), anyInt())).thenReturn(Flux.just(run));
+        when(readRepository.findCatalogSignals()).thenReturn(Flux.empty());
+        when(readRepository.findRuntimeSignals(any())).thenReturn(Flux.empty());
+
+        StepVerifier.create(service.getMatrix(baseQuery().build()))
+                .assertNext(response -> {
+                    assertEquals(2, response.rows().size());
+                    assertTrue(response.rows().stream().noneMatch(row -> "group".equals(row.rowType())));
+
+                    SignalCoverageMatrixResponse.RowDto level = row(response, "level");
+                    SignalCoverageMatrixResponse.RowDto agent = row(response, "agent");
+                    assertEquals("L2 Инструменты", level.displayName());
+                    assertEquals(level.rowId(), agent.parentRowId());
+                    assertEquals(1, agent.depth());
+                    assertEquals(1, level.childCount());
                 })
                 .verifyComplete();
     }

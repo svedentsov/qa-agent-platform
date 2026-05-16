@@ -40,16 +40,34 @@ export function useKnowledgeEditor(options: UseKnowledgeEditorOptions = {}): Use
     const queryClient = useQueryClient();
     
     // Локальное состояние
-    const [content, setContent] = useState('');
-    const [title, setTitle] = useState('');
+    const [content, setContentState] = useState('');
+    const [title, setTitleState] = useState('');
     const [isDirty, setIsDirty] = useState(false);
     const [error, setError] = useState<string | null>(null);
     
     // Ref для хранения исходного контента (для сравнения при определении isDirty)
     const initialContentRef = useRef<string>('');
     const initialTitleRef = useRef<string>('');
+    const contentRef = useRef<string>('');
+    const titleRef = useRef<string>('');
+    const initializedPageIdRef = useRef<string | null>(null);
+    const initializedFileIdRef = useRef<string | null>(null);
     // Флаг, что исходный контент установлен
     const isInitializedRef = useRef(false);
+
+    const setContentValue = useCallback((newContent: string) => {
+        contentRef.current = newContent;
+        setContentState(newContent);
+    }, []);
+
+    const setTitleValue = useCallback((newTitle: string) => {
+        titleRef.current = newTitle;
+        setTitleState(newTitle);
+    }, []);
+
+    const updateDirty = useCallback((newTitle: string, newContent: string) => {
+        setIsDirty(newTitle !== initialTitleRef.current || newContent !== initialContentRef.current);
+    }, []);
     
     // Загрузка страницы
     const { data: page, isLoading: isPageLoading } = useQuery({
@@ -76,31 +94,43 @@ export function useKnowledgeEditor(options: UseKnowledgeEditorOptions = {}): Use
     // Инициализация состояния при загрузке страницы
     useEffect(() => {
         if (page && itemType === 'page') {
+            const pageKey = `page:${page.id || pageId || '__page__'}`;
+            if (initializedPageIdRef.current === pageKey) {
+                return;
+            }
             const pageTitle = page.title;
             const pageContent = page.content || '';
-            setTitle(pageTitle);
-            setContent(pageContent);
+            setTitleValue(pageTitle);
+            setContentValue(pageContent);
             // Сохраняем исходные значения
             initialTitleRef.current = pageTitle;
             initialContentRef.current = pageContent;
+            initializedPageIdRef.current = pageKey;
+            initializedFileIdRef.current = null;
             isInitializedRef.current = true;
             setIsDirty(false);
         }
-    }, [page, itemType]);
+    }, [page, pageId, itemType, setTitleValue, setContentValue]);
     
     // Инициализация состояния при загрузке файла
     useEffect(() => {
         if (fileContent !== null && fileContent !== undefined && itemType === 'file') {
+            const fileKey = `file:${fileId || '__file__'}`;
+            if (initializedFileIdRef.current === fileKey) {
+                return;
+            }
             const name = fileName || 'Файл';
-            setTitle(name);
-            setContent(fileContent);
+            setTitleValue(name);
+            setContentValue(fileContent);
             // Сохраняем исходные значения
             initialTitleRef.current = name;
             initialContentRef.current = fileContent;
+            initializedFileIdRef.current = fileKey;
+            initializedPageIdRef.current = null;
             isInitializedRef.current = true;
             setIsDirty(false);
         }
-    }, [fileContent, fileName, itemType]);
+    }, [fileContent, fileName, fileId, itemType, setTitleValue, setContentValue]);
     
     // Инициализация для новой страницы
     useEffect(() => {
@@ -109,9 +139,13 @@ export function useKnowledgeEditor(options: UseKnowledgeEditorOptions = {}): Use
             const emptyContent = '';
             initialTitleRef.current = emptyTitle;
             initialContentRef.current = emptyContent;
+            setTitleValue(emptyTitle);
+            setContentValue(emptyContent);
+            initializedPageIdRef.current = 'page:new';
+            initializedFileIdRef.current = null;
             isInitializedRef.current = true;
         }
-    }, [pageId, fileId, itemType]);
+    }, [pageId, fileId, itemType, setTitleValue, setContentValue]);
     
     // Сохранение страницы
     const savePageMutation = useMutation({
@@ -124,9 +158,10 @@ export function useKnowledgeEditor(options: UseKnowledgeEditorOptions = {}): Use
         onSuccess: (_savedPage, savedPage) => {
             setIsDirty(false);
             // Обновляем исходные значения после сохранения
-            initialTitleRef.current = title;
+            initialTitleRef.current = savedPage.title;
             initialContentRef.current = savedPage.content;
-            setContent(savedPage.content);
+            setTitleValue(savedPage.title);
+            setContentValue(savedPage.content);
             queryClient.invalidateQueries({ queryKey: ['knowledgePages'] });
         },
         onError: (err: Error) => {
@@ -143,7 +178,7 @@ export function useKnowledgeEditor(options: UseKnowledgeEditorOptions = {}): Use
             setIsDirty(false);
             // Обновляем исходные значения после сохранения
             initialContentRef.current = savedFile.content;
-            setContent(savedFile.content);
+            setContentValue(savedFile.content);
             queryClient.invalidateQueries({ queryKey: ['knowledgeFileContent', fileId] });
             queryClient.invalidateQueries({ queryKey: ['files'] });
         },
@@ -168,33 +203,33 @@ export function useKnowledgeEditor(options: UseKnowledgeEditorOptions = {}): Use
     
     // Обработчик изменения контента
     const handleContentChange = useCallback((newContent: string) => {
-        setContent(newContent);
+        setContentValue(newContent);
         // isDirty определяется сравнением с исходным контентом
-        setIsDirty(newContent !== initialContentRef.current || title !== initialTitleRef.current);
-    }, [title]);
+        updateDirty(titleRef.current, newContent);
+    }, [setContentValue, updateDirty]);
     
     // Обработчик изменения заголовка
     const handleTitleChange = useCallback((newTitle: string) => {
-        setTitle(newTitle);
+        setTitleValue(newTitle);
         // isDirty определяется сравнением с исходным заголовком
-        setIsDirty(newTitle !== initialTitleRef.current || content !== initialContentRef.current);
-    }, [content]);
+        updateDirty(newTitle, contentRef.current);
+    }, [setTitleValue, updateDirty]);
     
     // Сохранение
     const save = useCallback(async (contentOverride?: string) => {
         setError(null);
-        const contentToSave = contentOverride ?? content;
+        const contentToSave = contentOverride ?? contentRef.current;
         
         if (itemType === 'file' && fileId) {
             await saveFileMutation.mutateAsync({ fileId, content: contentToSave });
         } else if (itemType === 'page' && pageId) {
             await savePageMutation.mutateAsync({
                 id: pageId,
-                title,
+                title: titleRef.current,
                 content: contentToSave,
             });
         }
-    }, [itemType, fileId, pageId, title, content, saveFileMutation, savePageMutation]);
+    }, [itemType, fileId, pageId, saveFileMutation, savePageMutation]);
     
     // Создание новой страницы
     const create = useCallback(async () => {
@@ -202,27 +237,27 @@ export function useKnowledgeEditor(options: UseKnowledgeEditorOptions = {}): Use
         
         setError(null);
         const result = await createMutation.mutateAsync({
-            title: title || 'Новая страница',
-            content,
+            title: titleRef.current || 'Новая страница',
+            content: contentRef.current,
         });
-        return result.id;
-    }, [title, content, createMutation, itemType]);
+        return result.id ?? null;
+    }, [createMutation, itemType]);
     
     // Сброс состояния
     const reset = useCallback(() => {
         if (itemType === 'page' && page) {
-            setTitle(page.title);
-            setContent(page.content || '');
+            setTitleValue(page.title);
+            setContentValue(page.content || '');
         } else if (itemType === 'file' && fileContent !== null && fileContent !== undefined) {
-            setTitle(fileName || 'Файл');
-            setContent(fileContent);
+            setTitleValue(fileName || 'Файл');
+            setContentValue(fileContent);
         } else {
-            setTitle('');
-            setContent('');
+            setTitleValue('');
+            setContentValue('');
         }
         setIsDirty(false);
         setError(null);
-    }, [page, fileContent, fileName, itemType]);
+    }, [page, fileContent, fileName, itemType, setTitleValue, setContentValue]);
     
     return {
         page: page || null,

@@ -612,19 +612,24 @@ public class SignalCoverageMatrixService {
             RunRow run = observation.run();
             String level = normalizeLevel(run.agentLevel());
             String levelRowId = "level:" + normalizeKey(level);
-            String groupDisplay = firstNonBlank(run.agentGroup(), levelGroupLabel(level));
+            String levelGroupLabel = levelGroupLabel(level);
+            String explicitGroup = trimToNull(run.agentGroup());
+            boolean hasExplicitGroup = hasRealGroup(explicitGroup, level, levelGroupLabel);
+            String groupDisplay = hasExplicitGroup ? explicitGroup : levelGroupLabel;
             String groupRowId = "group:" + normalizeKey(level + ":" + groupDisplay);
+            boolean createGroupRow = includeGroups && (hasExplicitGroup || !includeLevels);
             if (includeLevels) {
-                rows.computeIfAbsent(levelRowId, id -> RowAccumulator.level(id, level, levelGroupLabel(level))).add(observation);
+                rows.computeIfAbsent(levelRowId, id -> RowAccumulator.level(id, level, levelGroupLabel)).add(observation);
             }
-            if (includeGroups) {
+            if (createGroupRow) {
                 rows.computeIfAbsent(groupRowId, id -> RowAccumulator.group(id, includeLevels ? levelRowId : null, level, groupDisplay)).add(observation);
             }
             if (includeAgents) {
                 String agentName = normalizedAgentName(run.agentName());
                 String agentRowId = "agent:" + normalizeKey(level + ":" + groupDisplay + ":" + agentName);
-                String parentId = includeGroups ? groupRowId : includeLevels ? levelRowId : null;
-                rows.computeIfAbsent(agentRowId, id -> RowAccumulator.agent(id, parentId, level, groupDisplay, agentName)).add(observation);
+                String parentId = createGroupRow ? groupRowId : includeLevels ? levelRowId : null;
+                int depth = createGroupRow ? 2 : includeLevels ? 1 : 0;
+                rows.computeIfAbsent(agentRowId, id -> RowAccumulator.agent(id, parentId, level, groupDisplay, agentName, depth)).add(observation);
             }
         }
         List<RowAccumulator> result = new ArrayList<>(rows.values());
@@ -744,7 +749,7 @@ public class SignalCoverageMatrixService {
                 .distinct()
                 .sorted(String::compareToIgnoreCase)
                 .toList();
-        return profiles.isEmpty() ? List.of("default") : profiles;
+        return profiles;
     }
 
     private NormalizedQuery normalizeQuery(SignalCoverageMatrixQuery query) {
@@ -863,6 +868,15 @@ public class SignalCoverageMatrixService {
     private String normalizeLevel(String value) {
         String normalized = normalizeText(value).toUpperCase(Locale.ROOT);
         return normalized.matches("L[2-6]") ? normalized : "Unknown";
+    }
+
+    private boolean hasRealGroup(String groupName, String level, String levelLabel) {
+        if (!hasText(groupName)) {
+            return false;
+        }
+        String normalizedGroup = normalizeText(groupName);
+        return !normalizedGroup.equals(normalizeText(level))
+                && !normalizedGroup.equals(normalizeText(levelLabel));
     }
 
     private String levelGroupLabel(String level) {
@@ -1184,8 +1198,8 @@ public class SignalCoverageMatrixService {
             return new RowAccumulator(rowId, parentRowId, "group", displayName, displayName, level, displayName, 1);
         }
 
-        private static RowAccumulator agent(String rowId, String parentRowId, String level, String groupName, String agentName) {
-            return new RowAccumulator(rowId, parentRowId, "agent", agentName, agentName, level, groupName, 2);
+        private static RowAccumulator agent(String rowId, String parentRowId, String level, String groupName, String agentName, int depth) {
+            return new RowAccumulator(rowId, parentRowId, "agent", agentName, agentName, level, groupName, depth);
         }
 
         private void add(RunObservation observation) {

@@ -55,7 +55,7 @@ const previousRange = (startDate: string, endDate: string): { compareStart?: str
   return { compareStart: compareStart.toISOString(), compareEnd: compareEnd.toISOString() };
 };
 
-const normalize = (value?: string | null): string => value?.trim().toLowerCase().replaceAll('-', '_') ?? '';
+const normalize = (value?: string | null): string => value?.trim().toLowerCase().replace(/-/g, '_') ?? '';
 
 const readLabel = (value?: string | number | null, fallback = '-'): string => {
   if (value === null || value === undefined) {

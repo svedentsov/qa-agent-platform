@@ -825,6 +825,8 @@ export interface MetricRuleRequest {
   hardGateAction?: 'block' | 'review' | 'fail' | 'escalate' | string | null;
   severity?: 'critical' | 'high' | 'medium' | 'low' | string | null;
   included: boolean;
+  required?: boolean;
+  requiredReason?: string | null;
   sortOrder: number;
 }
 
@@ -874,6 +876,173 @@ export interface EvaluationModelRuleResponse extends MetricRuleRequest {
   defaultAggregation?: string | null;
   sourceType?: string | null;
   normalization?: string | null;
+  required?: boolean;
+  requiredReason?: string | null;
+}
+
+export interface EvaluationProfilePolicySettings {
+  tracingMode: string;
+  evidencePolicy: string;
+  costMode: string;
+  maxCostPerRunUsd?: number | null;
+  approvalLogic: string;
+  hardGateAction: string;
+  exclusions: string[];
+  additionalSettings?: Record<string, unknown> | null;
+}
+
+export interface EvaluationProfilePresetDto {
+  id: string;
+  code: string;
+  name: string;
+  subtitle?: string | null;
+  agentClass: string;
+  domainCode: string;
+  description?: string | null;
+  icon?: string | null;
+  color?: string | null;
+  metricProfile?: string | null;
+  recommendedMetricCodes: string[];
+  requiredMetricCodes: string[];
+  scenarioPackageCodes: string[];
+  defaultPolicySettings: Record<string, unknown>;
+  sortOrder: number;
+}
+
+export interface EvaluationProfileDraftDto {
+  modelId?: string | null;
+  modelVersionId?: string | null;
+  projectId?: string | null;
+  name: string;
+  description?: string | null;
+  status: AgentOpsStatus | string;
+  version?: string | null;
+  presetCode?: string | null;
+  agentClass?: string | null;
+  domainCode?: string | null;
+  applicabilityScope?: string | null;
+  responseLanguage?: string | null;
+  formula?: string | null;
+  verdictPassThreshold?: number | null;
+  verdictWarnThreshold?: number | null;
+  verdictFailThreshold?: number | null;
+  verdictTargetThreshold?: number | null;
+  verdictExcellentThreshold?: number | null;
+  scoringSettings?: EvaluationModelScoringSettings | Record<string, unknown> | null;
+  policySettings?: EvaluationProfilePolicySettings | null;
+  updatedAt?: string | null;
+}
+
+export interface EvaluationProfileMetricEditorRow extends MetricRuleRequest {
+  ruleId?: string | null;
+  metricCode?: string | null;
+  metricName?: string | null;
+  metricDescription?: string | null;
+  metricUnit?: string | null;
+  metricDirection?: string | null;
+  groupCode?: string | null;
+  groupName?: string | null;
+  sourceType?: string | null;
+  required?: boolean;
+  requiredReason?: string | null;
+}
+
+export interface EvaluationProfileGroupEditorRow extends MetricGroupRuleRequest {
+  ruleId?: string | null;
+  groupCode?: string | null;
+  groupName?: string | null;
+  groupDescription?: string | null;
+  groupColor?: string | null;
+  groupIcon?: string | null;
+}
+
+export interface EvaluationProfileScenarioPackageDto {
+  id: string;
+  code: string;
+  name: string;
+  domainCode?: string | null;
+  description?: string | null;
+  icon?: string | null;
+  color?: string | null;
+  scenarioCount: number;
+  active: boolean;
+  selected: boolean;
+  required: boolean;
+  sortOrder: number;
+}
+
+export interface EvaluationProfileConfigurationSummary {
+  metricCount: number;
+  includedMetricCount: number;
+  requiredMetricCount: number;
+  hardGateCount: number;
+  scenarioPackageCount: number;
+  scenarioSetCount: number;
+  scenarioCount: number;
+  totalMetricWeight?: number | null;
+  totalGroupWeight?: number | null;
+  weightsStatus?: string | null;
+  thresholdsStatus?: string | null;
+  approvalLogic?: string | null;
+  tracingMode?: string | null;
+  costMode?: string | null;
+}
+
+export interface EvaluationProfileExpectedVerdict {
+  score?: number | null;
+  label: string;
+  sampleSize: number;
+  distribution: Array<{
+    verdict: string;
+    count: number;
+    percent: number;
+  }>;
+  warnings?: string[];
+}
+
+export interface EvaluationProfileEditorWorkspaceResponse {
+  presets: EvaluationProfilePresetDto[];
+  draft?: EvaluationProfileDraftDto | null;
+  metrics: EvaluationProfileMetricEditorRow[];
+  groups: EvaluationProfileGroupEditorRow[];
+  scenarioPackages: EvaluationProfileScenarioPackageDto[];
+  configurationSummary: EvaluationProfileConfigurationSummary;
+  expectedVerdict?: EvaluationProfileExpectedVerdict | null;
+  validation?: EvaluationModelValidationResponse | null;
+  blockers: string[];
+  warnings: string[];
+  generatedAt: string;
+}
+
+export interface EvaluationProfileEditorWorkspaceQuery {
+  projectId?: string;
+  modelVersionId?: string;
+  presetCode?: string;
+}
+
+export interface EvaluationProfileDraftSaveRequest {
+  projectId?: string | null;
+  name: string;
+  description?: string | null;
+  presetCode?: string | null;
+  agentClass?: string | null;
+  domainCode?: string | null;
+  applicabilityScope?: string | null;
+  responseLanguage?: string | null;
+  metricRules?: MetricRuleRequest[];
+  groupRules?: MetricGroupRuleRequest[];
+  scenarioPackageIds?: string[];
+  policySettings?: EvaluationProfilePolicySettings;
+  versionParameters?: {
+    formula?: string | null;
+    verdictPassThreshold?: number | null;
+    verdictWarnThreshold?: number | null;
+    verdictFailThreshold?: number | null;
+    verdictTargetThreshold?: number | null;
+    verdictExcellentThreshold?: number | null;
+    normalizationConfig?: Record<string, unknown>;
+  };
+  updatedBy?: string;
 }
 
 export interface DomainProfilesWorkspaceQuery {
@@ -2065,6 +2234,158 @@ export interface EvaluationModelVersionCompareResponse {
     delta?: number | null;
     severity: 'critical' | 'high' | 'medium' | 'low' | string;
   }>;
+}
+
+export interface EvaluationProfileComparisonQuery {
+  projectId?: string;
+  modelVersionIds: string[];
+  baselineModelVersionId?: string;
+  runId?: string;
+  environment?: string;
+  differencesOnly?: boolean;
+  includeInactive?: boolean;
+}
+
+export interface EvaluationProfileComparisonBadgeDto {
+  label: string;
+  tone?: 'positive' | 'warning' | 'negative' | 'info' | 'neutral' | string | null;
+}
+
+export interface EvaluationProfileComparisonProfileCardDto {
+  modelId: string;
+  modelVersionId: string;
+  profileCode?: string | null;
+  name: string;
+  description?: string | null;
+  domainCode?: string | null;
+  version?: string | null;
+  status?: string | null;
+  baseline: boolean;
+  selected: boolean;
+  baseProfile: boolean;
+  supportedAgentTypes: string[];
+  tone?: string | null;
+  icon?: string | null;
+  badges: EvaluationProfileComparisonBadgeDto[];
+}
+
+export interface EvaluationProfileComparisonCellDto {
+  modelVersionId: string;
+  value?: unknown;
+  displayValue?: string | null;
+  numericValue?: number | null;
+  deltaFromBaseline?: number | null;
+  deltaDisplayValue?: string | null;
+  deltaDirection?: 'positive' | 'negative' | 'neutral' | string | null;
+  severity?: string | null;
+  badges: EvaluationProfileComparisonBadgeDto[];
+  explanation?: string | null;
+}
+
+export interface EvaluationProfileComparisonRowDto {
+  code: string;
+  label: string;
+  helpText?: string | null;
+  unit?: string | null;
+  valueType?: string | null;
+  different: boolean;
+  important: boolean;
+  cells: EvaluationProfileComparisonCellDto[];
+}
+
+export interface EvaluationProfileComparisonSectionDto {
+  code: string;
+  title: string;
+  description?: string | null;
+  rows: EvaluationProfileComparisonRowDto[];
+}
+
+export interface EvaluationProfileComparisonKeyDifferenceDto {
+  code: string;
+  title: string;
+  description?: string | null;
+  tone?: string | null;
+  icon?: string | null;
+  modelVersionId?: string | null;
+  metricCodes: string[];
+}
+
+export interface EvaluationProfileComparisonRunExampleDto {
+  runId?: string | null;
+  scorecardId?: string | null;
+  agentName?: string | null;
+  agentLevel?: string | null;
+  scenario?: string | null;
+  scenarioPackage?: string | null;
+  provider?: string | null;
+  modelName?: string | null;
+  startedAt?: string | null;
+  durationMs?: number | null;
+  costUsd?: number | null;
+  tags: string[];
+  detailsUrl?: string | null;
+}
+
+export interface EvaluationProfileComparisonScoreChipDto {
+  code: string;
+  label: string;
+  value?: number | null;
+  displayValue?: string | null;
+  tone?: string | null;
+}
+
+export interface EvaluationProfileComparisonHardGateDto {
+  code?: string | null;
+  label?: string | null;
+  passed: boolean;
+  action?: string | null;
+  tone?: string | null;
+  reason?: string | null;
+}
+
+export interface EvaluationProfileComparisonMetricDeltaDto {
+  metricCode: string;
+  metricName?: string | null;
+  unit?: string | null;
+  value?: number | null;
+  displayValue?: string | null;
+  deltaFromBaseline?: number | null;
+  deltaDisplayValue?: string | null;
+  deltaDirection?: string | null;
+}
+
+export interface EvaluationProfileComparisonProfileScoreDto {
+  modelVersionId: string;
+  totalScore?: number | null;
+  verdict?: string | null;
+  verdictLabel?: string | null;
+  statusTone?: string | null;
+  confidence?: number | null;
+  chips: EvaluationProfileComparisonScoreChipDto[];
+  hardGates: EvaluationProfileComparisonHardGateDto[];
+  keyMetricDeltas: EvaluationProfileComparisonMetricDeltaDto[];
+}
+
+export interface EvaluationProfileComparisonRecommendedProfileDto {
+  modelVersionId?: string | null;
+  title?: string | null;
+  reason?: string | null;
+  supportingMetricCodes: string[];
+}
+
+export interface EvaluationProfileComparisonResponse {
+  generatedAt: string;
+  projectId?: string | null;
+  baselineModelVersionId: string;
+  environment?: string | null;
+  differencesOnly: boolean;
+  profiles: EvaluationProfileComparisonProfileCardDto[];
+  sections: EvaluationProfileComparisonSectionDto[];
+  keyDifferences: EvaluationProfileComparisonKeyDifferenceDto[];
+  runExample?: EvaluationProfileComparisonRunExampleDto | null;
+  scores: EvaluationProfileComparisonProfileScoreDto[];
+  recommendation?: EvaluationProfileComparisonRecommendedProfileDto | null;
+  warnings: string[];
 }
 
 export interface WeightRebalanceRequest {

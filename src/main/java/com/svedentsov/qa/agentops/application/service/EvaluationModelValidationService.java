@@ -74,6 +74,11 @@ public class EvaluationModelValidationService {
             errors.add("В версии модели нет включенных правил метрик");
         }
 
+        rules.stream()
+                .filter(AgentOpsEvaluationModelMetricRule::isRequired)
+                .filter(rule -> !rule.isIncluded())
+                .forEach(rule -> errors.add("Обязательная метрика " + rule.getMetricId() + " не может быть выключена"));
+
         BigDecimal totalWeight;
         if (groupLevelEnabled) {
             List<AgentOpsEvaluationModelGroupRule> scoringGroups = includedGroups.stream()

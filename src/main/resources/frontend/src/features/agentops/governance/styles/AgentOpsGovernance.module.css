@@ -11,6 +11,1187 @@
   background: var(--page-background-color);
 }
 
+.profileComparisonRoot {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.profileComparisonToolbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.profileComparisonCompactField,
+.profileComparisonRunField {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.profileComparisonCompactField {
+  width: 132px;
+}
+
+.profileComparisonRunField {
+  width: 244px;
+}
+
+.profileComparisonCheck {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.profileComparisonCheck input {
+  width: 15px;
+  height: 15px;
+  accent-color: #2563eb;
+}
+
+.profileComparisonSelector {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.profileComparisonCards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  min-width: 0;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  border: 0;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.profileComparisonProfileCard,
+.profileComparisonAddCard {
+  display: grid;
+  align-items: center;
+  min-width: 0;
+  min-height: 84px;
+  border: 1px solid #dbe3f5;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f172a;
+  padding: 12px;
+}
+
+.profileComparisonProfileCard {
+  grid-template-columns: 20px 30px minmax(0, 1fr);
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.profileComparisonProfileCard:disabled {
+  opacity: 0.56;
+  cursor: not-allowed;
+}
+
+.profileComparisonProfileCardSelected {
+  border-color: #2563eb;
+  background: #f8fbff;
+  box-shadow: inset 0 0 0 1px #2563eb;
+}
+
+.profileComparisonProfileCheck {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #2563eb;
+}
+
+.profileComparisonProfileIcon,
+.profileComparisonSummaryIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.profileComparisonProfileText {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.profileComparisonProfileText strong,
+.profileComparisonSummaryCard h2 {
+  overflow: hidden;
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 760;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profileComparisonProfileText small,
+.profileComparisonSummaryCard p,
+.profileComparisonMuted {
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.profileComparisonProfileText small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profileComparisonProfileText span {
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.profileComparisonAddCard {
+  gap: 8px;
+  border-style: dashed;
+}
+
+.profileComparisonAddCardDisabled {
+  opacity: 0.6;
+}
+
+.profileComparisonAddCard span {
+  color: #475569;
+  font-size: 12px;
+  font-weight: 720;
+}
+
+.profileComparisonSkeletonCard {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  min-height: 84px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 12px;
+}
+
+.profileComparisonSkeletonContent {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.profileComparisonSkeletonDot,
+.profileComparisonSkeletonLine,
+.profileComparisonSkeletonLineShort,
+.profileComparisonSkeletonPill,
+.profileComparisonSkeletonNavItem,
+.profileComparisonSkeletonHeading,
+.profileComparisonSkeletonRow {
+  display: block;
+  overflow: hidden;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #e2e8f0 0%, #f8fafc 42%, #e2e8f0 84%);
+  background-size: 220% 100%;
+  animation: profileComparisonSkeletonPulse 1.25s ease-in-out infinite;
+}
+
+.profileComparisonSkeletonDot {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+
+.profileComparisonSkeletonLine {
+  width: 78%;
+  height: 12px;
+}
+
+.profileComparisonSkeletonLineShort {
+  width: 56%;
+  height: 10px;
+}
+
+.profileComparisonSkeletonPill {
+  width: 72px;
+  height: 18px;
+}
+
+.profileComparisonSkeletonNavItem {
+  height: 32px;
+  margin: 10px 12px 0;
+}
+
+.profileComparisonSkeletonHeading {
+  width: min(280px, 72%);
+  height: 18px;
+}
+
+.profileComparisonSkeletonRows {
+  display: grid;
+  gap: 12px;
+  border-top: 1px solid #e2e8f0;
+  padding: 16px;
+}
+
+.profileComparisonSkeletonRow {
+  width: 100%;
+  height: 42px;
+  border-radius: 8px;
+}
+
+@keyframes profileComparisonSkeletonPulse {
+  0% {
+    background-position: 120% 0;
+  }
+  100% {
+    background-position: -120% 0;
+  }
+}
+
+.profileComparisonBaselineRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 40px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 8px 10px;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.profileComparisonBaselineRow .select {
+  min-width: 220px;
+}
+
+.profileComparisonLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 16px;
+  align-items: start;
+  min-width: 0;
+}
+
+.profileComparisonMain,
+.profileComparisonAside {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.profileComparisonAside {
+  position: sticky;
+  top: 72px;
+}
+
+.profileComparisonSummaryBand {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+
+.profileComparisonSummaryCard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 13px;
+}
+
+.profileComparisonSummaryTop {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+}
+
+.profileComparisonSummaryCard h2,
+.profileComparisonSummaryCard p {
+  margin: 0;
+}
+
+.profileComparisonMetaRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.profileComparisonMetaRow > span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 720;
+}
+
+.profileComparisonTablePanel,
+.profileComparisonAsidePanel {
+  min-width: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.profileComparisonTablePanel {
+  display: grid;
+  grid-template-columns: 176px minmax(0, 1fr);
+  align-items: stretch;
+  min-height: 560px;
+  overflow: hidden;
+}
+
+.profileComparisonSectionNav {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border-right: 1px solid #e2e8f0;
+  background: #f8fafc;
+  scrollbar-width: thin;
+}
+
+.profileComparisonSectionButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  min-height: 42px;
+  border: 0;
+  border-left: 2px solid transparent;
+  border-bottom: 1px solid #e2e8f0;
+  background: transparent;
+  color: #475569;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 720;
+  text-align: left;
+  cursor: pointer;
+}
+
+.profileComparisonSectionButton span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  min-height: 20px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #334155;
+  font-size: 11px;
+}
+
+.profileComparisonSectionButtonActive {
+  border-left-color: #2563eb;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.profileComparisonSectionButtonActive span {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.profileComparisonTableHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px 12px;
+}
+
+.profileComparisonMatrixBody {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.profileComparisonTableHeader h2,
+.profileComparisonAsideHeader h2 {
+  margin: 0;
+  color: #0f172a;
+  font-size: 15px;
+  font-weight: 760;
+}
+
+.profileComparisonTableHeader p {
+  margin: 3px 0 0;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.profileComparisonTableWrap {
+  max-width: 100%;
+  overflow: auto;
+  border-top: 1px solid #e2e8f0;
+  scrollbar-gutter: stable both-edges;
+  scrollbar-color: #cbd5e1 transparent;
+  scrollbar-width: thin;
+}
+
+.profileComparisonTable {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  color: #0f172a;
+  font-size: 12px;
+}
+
+.profileComparisonTable th,
+.profileComparisonTable td {
+  border-right: 1px solid #e2e8f0;
+  border-bottom: 1px solid #e2e8f0;
+  padding: 11px 12px;
+  vertical-align: top;
+}
+
+.profileComparisonTable tr:last-child td {
+  border-bottom: 0;
+}
+
+.profileComparisonTable th:last-child,
+.profileComparisonTable td:last-child {
+  border-right: 0;
+}
+
+.profileComparisonTable th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 780;
+  text-align: left;
+}
+
+.profileComparisonTable th:first-child,
+.profileComparisonTable td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  width: 180px;
+  background: #ffffff;
+}
+
+.profileComparisonTable th:first-child {
+  z-index: 3;
+  background: #f8fafc;
+}
+
+.profileComparisonTable th span,
+.profileComparisonTable th small,
+.profileComparisonTable td:first-child strong,
+.profileComparisonTable td:first-child span {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.profileComparisonTable th small,
+.profileComparisonTable td:first-child span {
+  margin-top: 3px;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.profileComparisonTable td:first-child strong {
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 760;
+  line-height: 1.25;
+}
+
+.profileComparisonDifferentRow td:first-child {
+  box-shadow: inset 3px 0 0 #2563eb;
+}
+
+.profileComparisonImportantRow td:first-child strong {
+  color: #1d4ed8;
+}
+
+.profileComparisonCell {
+  min-height: 52px;
+  background: #ffffff;
+}
+
+.profileComparisonCellPositive {
+  background: #f6fef9;
+}
+
+.profileComparisonCellWarning {
+  background: #fffbeb;
+}
+
+.profileComparisonCellNegative {
+  background: #fff7f7;
+}
+
+.profileComparisonCellInfo {
+  background: #eff6ff;
+}
+
+.profileComparisonCellNeutral {
+  background: #ffffff;
+}
+
+.profileComparisonCellValue {
+  overflow-wrap: anywhere;
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 690;
+  line-height: 1.35;
+}
+
+.profileComparisonDelta {
+  margin-top: 4px;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 720;
+}
+
+.profileComparisonBadges,
+.profileComparisonChipGrid {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.profileComparisonBadges {
+  margin-top: 6px;
+}
+
+.profileComparisonBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 21px;
+  border-radius: 999px;
+  padding: 0 7px;
+  font-size: 11px;
+  font-weight: 720;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.profileComparisonBadgePositive {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.profileComparisonBadgeWarning {
+  background: #ffedd5;
+  color: #9a3412;
+}
+
+.profileComparisonBadgeNegative {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.profileComparisonBadgeInfo {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.profileComparisonBadgeNeutral {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.profileComparisonAsidePanel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+}
+
+.profileComparisonAsideHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.profileComparisonAsideHeader a {
+  color: #2563eb;
+  font-size: 12px;
+  font-weight: 720;
+  text-decoration: none;
+}
+
+.profileComparisonAsideHeader span {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.profileComparisonHeaderActions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+}
+
+.profileComparisonHeaderActions .profileComparisonBadge {
+  color: #1d4ed8;
+  font-size: 11px;
+}
+
+.profileComparisonRunMeta {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+}
+
+.profileComparisonRunMeta div {
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.profileComparisonRunMeta dt {
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 720;
+}
+
+.profileComparisonRunMeta dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.profileComparisonMono {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+}
+
+.profileComparisonTagList {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.profileComparisonInlineAlert,
+.profileComparisonEmptyPanel {
+  display: grid;
+  gap: 8px;
+  align-items: center;
+  margin: 12px 16px 16px;
+  border-radius: 8px;
+  padding: 14px;
+}
+
+.profileComparisonInlineAlert {
+  grid-template-columns: 18px minmax(0, 1fr);
+  border: 1px solid #fecaca;
+  background: #fff7f7;
+  color: #991b1b;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.profileComparisonEmptyPanel {
+  justify-items: center;
+  border: 1px dashed #cbd5e1;
+  background: #f8fafc;
+  color: #64748b;
+  text-align: center;
+}
+
+.profileComparisonEmptyPanel strong {
+  color: #0f172a;
+  font-size: 13px;
+}
+
+.profileComparisonEmptyPanel span {
+  max-width: 420px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.profileComparisonScoreList,
+.profileComparisonDifferenceList {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+}
+
+.profileComparisonMetricTableWrap {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.profileComparisonMetricTable {
+  width: 100%;
+  min-width: 330px;
+  border-collapse: collapse;
+  color: #0f172a;
+  font-size: 11px;
+  table-layout: fixed;
+}
+
+.profileComparisonMetricTable th,
+.profileComparisonMetricTable td {
+  border-bottom: 1px solid #edf2f7;
+  padding: 7px 6px;
+  text-align: right;
+  vertical-align: middle;
+}
+
+.profileComparisonMetricTable th:first-child,
+.profileComparisonMetricTable td:first-child {
+  width: 96px;
+  text-align: left;
+}
+
+.profileComparisonMetricTable th {
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 780;
+}
+
+.profileComparisonMetricTable td:first-child {
+  overflow: hidden;
+  color: #334155;
+  font-weight: 720;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profileComparisonMetricDelta {
+  font-weight: 780;
+}
+
+.profileComparisonMetricDeltaPositive {
+  color: #059669;
+}
+
+.profileComparisonMetricDeltaNegative {
+  color: #dc2626;
+}
+
+.profileComparisonMetricDeltaWarning {
+  color: #d97706;
+}
+
+.profileComparisonMetricDeltaInfo,
+.profileComparisonMetricDeltaNeutral {
+  color: #64748b;
+}
+
+.profileComparisonGateList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.profileComparisonGateItem {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: start;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 9px;
+}
+
+.profileComparisonGateItemFailed {
+  border-color: #fecaca;
+  background: #fff7f7;
+}
+
+.profileComparisonGateItem strong,
+.profileComparisonGateItem span,
+.profileComparisonGateItem p {
+  display: block;
+  min-width: 0;
+}
+
+.profileComparisonGateItem strong {
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 760;
+  line-height: 1.25;
+}
+
+.profileComparisonGateItem div > span,
+.profileComparisonGateItem p {
+  margin: 3px 0 0;
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.profileComparisonGateItem em {
+  justify-self: end;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+  padding: 4px 7px;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 760;
+  white-space: nowrap;
+}
+
+.profileComparisonScoreCard {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 11px;
+}
+
+.profileComparisonScoreTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.profileComparisonScoreTop strong {
+  min-width: 0;
+  overflow: hidden;
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 760;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profileComparisonScoreValue {
+  color: #0f172a;
+  font-size: 30px;
+  font-weight: 780;
+  line-height: 1;
+}
+
+.profileComparisonScoreTrack {
+  overflow: hidden;
+  height: 7px;
+  border-radius: 999px;
+  background: #e2e8f0;
+}
+
+.profileComparisonScoreTrack span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #2563eb;
+}
+
+.profileComparisonChipGrid {
+  margin-top: 3px;
+}
+
+.profileComparisonRecommendationTitle {
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 760;
+  line-height: 1.35;
+}
+
+.profileComparisonDifferencesBand {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 12px;
+}
+
+.profileComparisonBandHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.profileComparisonBandHeader h2 {
+  margin: 0;
+  color: #0f172a;
+  font-size: 14px;
+  font-weight: 760;
+}
+
+.profileComparisonBandHeader span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 22px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 760;
+}
+
+.profileComparisonDifferenceGrid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+
+.profileComparisonDifferenceItem {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 9px;
+  min-width: 0;
+  border: 1px solid #edf2f7;
+  border-radius: 8px;
+  padding: 10px;
+}
+
+.profileComparisonDifferenceItem strong {
+  display: block;
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 760;
+  line-height: 1.25;
+}
+
+.profileComparisonDifferenceItem p {
+  margin: 3px 0 0;
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.profileComparisonWarningPanel {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  border: 1px solid #fed7aa;
+  border-radius: 8px;
+  background: #fffbeb;
+  color: #9a3412;
+  padding: 12px;
+}
+
+.profileComparisonWarningPanel p {
+  margin: 0 0 6px;
+  color: inherit;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.profileComparisonWarningPanel p:last-child {
+  margin-bottom: 0;
+}
+
+@media (max-width: 1260px) {
+  .profileComparisonLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .profileComparisonAside {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    position: static;
+  }
+
+  .profileComparisonDifferenceGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1120px) {
+  .profileComparisonCards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 860px) {
+  .profileComparisonToolbar,
+  .profileComparisonBaselineRow {
+    align-items: stretch;
+  }
+
+  .profileComparisonCompactField,
+  .profileComparisonRunField,
+  .profileComparisonBaselineRow .select,
+  .profileComparisonToolbar .secondaryButton {
+    width: 100%;
+  }
+
+  .profileComparisonSummaryBand,
+  .profileComparisonAside {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .profileComparisonTablePanel {
+    display: block;
+    min-height: 0;
+  }
+
+  .profileComparisonSectionNav {
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-right: 0;
+    border-bottom: 1px solid #e2e8f0;
+  }
+
+  .profileComparisonSectionButton {
+    flex: 0 0 auto;
+    border-left: 0;
+    border-right: 1px solid #e2e8f0;
+    border-bottom: 0;
+    padding: 0 12px;
+    white-space: nowrap;
+  }
+
+  .profileComparisonSectionButtonActive {
+    box-shadow: inset 0 -2px 0 #2563eb;
+  }
+
+  .profileComparisonTable {
+    min-width: 760px;
+  }
+}
+
+@media (max-width: 640px) {
+  .profileComparisonToolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-content: stretch;
+    width: 100%;
+  }
+
+  .profileComparisonCheck {
+    width: 100%;
+    min-width: 0;
+    justify-content: flex-start;
+    white-space: normal;
+  }
+
+  .profileComparisonCards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .profileComparisonDifferenceGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .profileComparisonProfileCard,
+  .profileComparisonAddCard,
+  .profileComparisonBaselineRow,
+  .profileComparisonTablePanel,
+  .profileComparisonAsidePanel {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .profileComparisonProfileCard {
+    grid-template-columns: 18px 28px minmax(0, 1fr);
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .profileComparisonBaselineRow {
+    flex-wrap: wrap;
+  }
+
+  .profileComparisonSectionButton {
+    flex: 0 0 auto;
+    padding: 0 12px;
+  }
+
+  .profileComparisonTableHeader {
+    flex-direction: column;
+  }
+
+  .profileComparisonTable {
+    min-width: 680px;
+  }
+
+  .profileComparisonTable th:first-child,
+  .profileComparisonTable td:first-child {
+    width: 180px;
+  }
+}
+
 .domainManagementLayout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(340px, 28vw, 420px);
@@ -3421,6 +4602,8 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .pageTitle {
@@ -3435,6 +4618,27 @@
   margin: 0;
   color: #64748b;
   font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.pageMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  margin: 0;
+  color: #94a3b8;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.pageMeta span {
+  min-width: 0;
+}
+
+.pageMeta span + span::before {
+  content: "· ";
 }
 
 .toolbar {
@@ -3692,6 +4896,446 @@
 .iconButton:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+.profileEditorRoot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(300px, 24vw, 360px);
+  gap: 16px;
+  align-items: start;
+  min-width: 0;
+}
+
+.profileEditorMain,
+.profileEditorRail {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.profileEditorActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.profileEditorActor {
+  min-width: 150px;
+  min-height: 38px;
+  border: 1px solid #dbe3f5;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f172a;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+.profileEditorIntro,
+.profileEditorSection,
+.profileEditorRailPanel {
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.profileEditorIntro,
+.profileEditorSection {
+  padding: 14px;
+}
+
+.profileEditorRailPanel {
+  padding: 13px;
+}
+
+.profileEditorTitleRow {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) 180px 180px;
+  gap: 10px;
+  min-width: 0;
+}
+
+.profileEditorNameInput,
+.profileEditorIntro textarea,
+.profileEditorTitleRow select,
+.profileEditorFieldRow input,
+.profileEditorFieldRow select,
+.profileEditorTable input,
+.profileEditorActor {
+  outline: none;
+}
+
+.profileEditorNameInput,
+.profileEditorIntro textarea,
+.profileEditorTitleRow select,
+.profileEditorFieldRow input,
+.profileEditorFieldRow select,
+.profileEditorTable input {
+  width: 100%;
+  border: 1px solid #dbe3f5;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f172a;
+  padding: 9px 10px;
+  font-size: 13px;
+  box-sizing: border-box;
+}
+
+.profileEditorNameInput {
+  font-size: 18px;
+  font-weight: 760;
+}
+
+.profileEditorIntro textarea {
+  display: block;
+  margin-top: 10px;
+  resize: vertical;
+  min-height: 58px;
+}
+
+.profileEditorSectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.profileEditorSectionHeader h2,
+.profileEditorRailPanel h2 {
+  margin: 0;
+  color: #0f172a;
+  font-size: 14px;
+  font-weight: 760;
+}
+
+.profileEditorSectionHeader span {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.profileEditorPresetGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+}
+
+.profileEditorPresetCard {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 5px;
+  min-height: 96px;
+  border: 1px solid #dbe3f5;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f172a;
+  cursor: pointer;
+}
+
+.profileEditorPresetCard:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.profileEditorPresetCardActive {
+  border-color: #2563eb;
+  box-shadow: inset 0 0 0 1px #2563eb;
+  background: #f8fbff;
+}
+
+.profileEditorPresetIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.profileEditorPresetCard strong {
+  font-size: 13px;
+  font-weight: 760;
+  line-height: 1.2;
+}
+
+.profileEditorPresetCard small {
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+.profileEditorTabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  border-bottom: 1px solid #e2e8f0;
+  margin: -14px -14px 0;
+  padding: 0 10px;
+}
+
+.profileEditorTabs button {
+  min-height: 48px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: #475569;
+  padding: 0 10px;
+  font-size: 13px;
+  font-weight: 680;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.profileEditorTabs .profileEditorTabActive {
+  color: #2563eb;
+  border-bottom-color: #2563eb;
+}
+
+.profileEditorTabBody {
+  min-height: 360px;
+  padding-top: 14px;
+}
+
+.profileEditorTableWrap {
+  overflow: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.profileEditorTable {
+  width: 100%;
+  min-width: 780px;
+  border-collapse: collapse;
+}
+
+.profileEditorTable th,
+.profileEditorTable td {
+  border-bottom: 1px solid #edf2f7;
+  padding: 10px 12px;
+  text-align: left;
+  vertical-align: middle;
+  color: #334155;
+  font-size: 12px;
+}
+
+.profileEditorTable th {
+  background: #f8fafc;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 760;
+}
+
+.profileEditorTable td strong,
+.profileEditorTable td span {
+  display: block;
+}
+
+.profileEditorTable td strong {
+  color: #0f172a;
+  font-size: 12px;
+}
+
+.profileEditorTable td span {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.profileEditorTable input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  accent-color: #2563eb;
+}
+
+.profileEditorTable input[type='number'] {
+  min-width: 96px;
+  padding: 6px 8px;
+}
+
+.profileEditorLock {
+  display: inline-flex;
+  width: fit-content;
+  min-height: 22px;
+  align-items: center;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #2563eb;
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 720;
+}
+
+.profileEditorRows {
+  display: grid;
+  gap: 10px;
+  max-width: 680px;
+}
+
+.profileEditorFieldRow {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.profileEditorHint {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.profileEditorScenarioGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 10px;
+}
+
+.profileEditorScenarioItem {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 12px;
+  color: #334155;
+}
+
+.profileEditorScenarioItem input {
+  margin-top: 2px;
+  accent-color: #2563eb;
+}
+
+.profileEditorScenarioItem strong,
+.profileEditorScenarioItem small {
+  display: block;
+}
+
+.profileEditorScenarioItem strong {
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 760;
+}
+
+.profileEditorScenarioItem small {
+  margin-top: 3px;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.profileEditorEmpty {
+  display: grid;
+  place-items: center;
+  min-height: 260px;
+  color: #64748b;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.profileEditorSummaryLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-top: 1px solid #edf2f7;
+  padding: 9px 0;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.profileEditorSummaryLine strong {
+  color: #0f172a;
+  font-weight: 760;
+  text-align: right;
+}
+
+.profileEditorScoreCard {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: end;
+  gap: 3px 6px;
+  margin: 10px 0;
+  color: #64748b;
+}
+
+.profileEditorScoreCard strong {
+  color: #0f172a;
+  font-size: 42px;
+  line-height: 1;
+}
+
+.profileEditorScoreCard small {
+  grid-column: 1 / -1;
+  color: #059669;
+  font-size: 12px;
+  font-weight: 760;
+}
+
+.profileEditorDistribution {
+  display: grid;
+}
+
+.profileEditorValidationGood,
+.profileEditorValidationBad {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  border-radius: 8px;
+  padding: 10px;
+  font-size: 12px;
+  font-weight: 680;
+  line-height: 1.35;
+}
+
+.profileEditorValidationGood {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.profileEditorValidationBad {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.profileEditorWarning {
+  margin-top: 8px;
+  border-radius: 8px;
+  background: #fffbeb;
+  color: #92400e;
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+@media (max-width: 1180px) {
+  .profileEditorRoot {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .profileEditorRail {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .profileEditorTitleRow,
+  .profileEditorFieldRow,
+  .profileEditorRail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .profileEditorActions {
+    justify-content: stretch;
+  }
+
+  .profileEditorActions > * {
+    flex: 1 1 180px;
+  }
 }
 
 .trendsHeaderControls {

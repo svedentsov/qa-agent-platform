@@ -76,42 +76,6 @@
     min-width: 0;
 }
 
-.viewTabs {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    padding: 2px;
-    border: 1px solid hsl(var(--border-subtle));
-    border-radius: var(--radius);
-    background: hsl(var(--muted) / 0.35);
-}
-
-.viewTab {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    height: 1.9rem;
-    padding: 0 0.65rem;
-    border: 0;
-    border-radius: calc(var(--radius) - 2px);
-    background: transparent;
-    color: hsl(var(--muted-foreground));
-    font-size: 0.8125rem;
-    font-weight: 500;
-    cursor: pointer;
-}
-
-.viewTab:hover {
-    color: hsl(var(--foreground));
-}
-
-.activeViewTab {
-    background: hsl(var(--background));
-    color: hsl(var(--foreground));
-    box-shadow: 0 1px 2px hsl(var(--foreground) / 0.08);
-}
-
 .headerFilters .searchInput {
     width: clamp(150px, 16vw, 200px);
     padding: 0.375rem 0.5rem;

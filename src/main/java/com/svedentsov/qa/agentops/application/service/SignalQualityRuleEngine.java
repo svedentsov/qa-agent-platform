@@ -74,8 +74,8 @@ public class SignalQualityRuleEngine {
         return violation(
                 rule,
                 null,
-                "present value",
-                rule.getSignalCode() + " is required but missing"
+                "значение присутствует",
+                "Сигнал " + rule.getSignalCode() + " обязателен, но отсутствует"
         );
     }
 
@@ -96,7 +96,7 @@ public class SignalQualityRuleEngine {
                 rule,
                 actual,
                 ">=" + threshold,
-                rule.getSignalCode() + " must be >= " + threshold
+                "Сигнал " + rule.getSignalCode() + " должен быть >= " + threshold
         );
     }
 
@@ -115,8 +115,8 @@ public class SignalQualityRuleEngine {
         return violation(
                 rule,
                 actual,
-                "<= " + defaultString(otherSignalCode, "other signal") + valueSuffix(expected),
-                rule.getSignalCode() + " must be <= " + defaultString(otherSignalCode, "other signal")
+                "<= " + defaultString(otherSignalCode, "другой сигнал") + valueSuffix(expected),
+                "Сигнал " + rule.getSignalCode() + " должен быть <= " + defaultString(otherSignalCode, "другой сигнал")
         );
     }
 
@@ -142,13 +142,13 @@ public class SignalQualityRuleEngine {
         }
 
         String expected = min == null || max == null
-                ? "value matching model pricing"
+                ? "значение согласно тарифам модели"
                 : "$" + min + "-$" + max;
         return violation(
                 rule,
                 actual,
                 expected,
-                rule.getSignalCode() + " must match model pricing"
+                "Сигнал " + rule.getSignalCode() + " должен соответствовать тарифам модели"
         );
     }
 
@@ -169,7 +169,7 @@ public class SignalQualityRuleEngine {
                 rule,
                 actual,
                 expected,
-                rule.getSignalCode() + " must equal " + expected
+                "Сигнал " + rule.getSignalCode() + " должен равняться " + expected
         );
     }
 
@@ -194,8 +194,8 @@ public class SignalQualityRuleEngine {
         return violation(
                 rule,
                 null,
-                "present when " + when,
-                rule.getSignalCode() + " is required for this run context"
+                "присутствует при условии " + when,
+                "Сигнал " + rule.getSignalCode() + " обязателен для этого контекста запуска"
         );
     }
 

@@ -1,7 +1,7 @@
 /**
  * Страница редактора страницы/файла Базы знаний
  */
-import React, { FC, useCallback, useEffect, useState } from 'react';
+import React, { FC, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Save, FileText, Loader2 } from 'lucide-react';
 import { useRouter } from '../../../hooks/useRouter';
 import { Button, Heading, SectionHeader } from '../../../components';
@@ -23,6 +23,9 @@ interface KnowledgeEditorPageProps {
 const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, itemType = 'page', fileName }) => {
     const { navigate } = useRouter();
     const [showSaveConfirmation, setShowSaveConfirmation] = useState(false);
+    const titleInputRef = useRef<HTMLInputElement | null>(null);
+    const titleInputIdentityRef = useRef<string | null>(null);
+    const handleSaveRef = useRef<(contentOverride?: string) => Promise<void>>(async () => undefined);
     
     // Collection store
     const selectedCollectionId = useKnowledgeStore((state) => state.selectedCollectionId);
@@ -61,6 +64,10 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
             }
         }
     }, [pageId, fileId, itemType, save, create, navigate]);
+
+    useLayoutEffect(() => {
+        handleSaveRef.current = handleSave;
+    }, [handleSave]);
     
     // Мемоизируем колбэки для предотвращения ре-рендера редактора
     const handleContentChange = useCallback((newContent: string) => {
@@ -68,8 +75,12 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
     }, [setContent]);
     
     const handleEditorSave = useCallback((markdown: string) => {
-        handleSave(markdown);
-    }, [handleSave]);
+        handleSaveRef.current(markdown);
+    }, []);
+
+    const handleTitleChange = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
+        setTitle(event.currentTarget.value);
+    }, [setTitle]);
     
     // Обработчик возврата к списку
     const handleBack = useCallback(() => {
@@ -130,7 +141,37 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
     }, [setEditingCollectionId, setCollectionPanelMode, setIsCollectionPanelOpen]);
     
     // Определяем, можно ли редактировать заголовок (только для страниц)
-    const canEditTitle = currentItemType === 'page' && !!pageId;
+    const canEditTitle = currentItemType === 'page';
+    const titleInputIdentity = useMemo(
+        () => `${currentItemType}:${pageId || fileId || 'new'}`,
+        [currentItemType, pageId, fileId]
+    );
+
+    useLayoutEffect(() => {
+        const input = titleInputRef.current;
+        if (!input || !canEditTitle) {
+            return;
+        }
+
+        const isSameDocument = titleInputIdentityRef.current === titleInputIdentity;
+        const isEditingTitle = document.activeElement === input;
+
+        if (!isSameDocument || !isEditingTitle) {
+            input.value = title;
+            titleInputIdentityRef.current = titleInputIdentity;
+        }
+    }, [canEditTitle, title, titleInputIdentity]);
+
+    const handleTitleInputEvent = useCallback((event: React.SyntheticEvent<HTMLInputElement>) => {
+        event.stopPropagation();
+    }, []);
+
+    const handleTitleKeyDown = useCallback((event: React.KeyboardEvent<HTMLInputElement>) => {
+        const isSaveShortcut = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's';
+        if (event.key === 'Escape' || isSaveShortcut) {
+            event.stopPropagation();
+        }
+    }, []);
     
     if (isLoading) {
         return (
@@ -164,9 +205,15 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
                                     <FileText size={24} />
                                     {canEditTitle ? (
                                         <input
+                                            ref={titleInputRef}
                                             type="text"
-                                            value={title}
-                                            onChange={(e) => setTitle(e.target.value)}
+                                            aria-label="Название страницы"
+                                            defaultValue={title}
+                                            onChange={handleTitleChange}
+                                            onPointerDown={handleTitleInputEvent}
+                                            onMouseDown={handleTitleInputEvent}
+                                            onClick={handleTitleInputEvent}
+                                            onKeyDown={handleTitleKeyDown}
                                             placeholder="Название страницы"
                                             className={styles.titleInput}
                                         />

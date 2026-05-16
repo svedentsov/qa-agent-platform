@@ -1241,29 +1241,39 @@ public class MetricCatalogService {
 
     private Mono<MetricDetailResponse.MetricRelatedRunDto> mapRelatedRun(AgentOpsMetricResult result, AgentOpsScorecard scorecard) {
         UUID runId = scorecard == null ? null : scorecard.getRunId();
-        Mono<AgentRunReadModel> runMono = runId == null
-                ? Mono.empty()
-                : runReadModelRepository.findRunById(runId, firstNonNull(scorecard.getProjectId(), result.getProjectId()));
-        return runMono.defaultIfEmpty(AgentRunReadModel.builder().id(runId).build())
-                .map(run -> MetricDetailResponse.MetricRelatedRunDto.builder()
-                        .runId(runId)
-                        .scorecardId(result.getScorecardId())
-                        .metricResultId(result.getId())
-                        .modelVersionId(firstNonNull(result.getModelVersionId(), scorecard == null ? null : scorecard.getModelVersionId()))
-                        .projectId(firstNonNull(result.getProjectId(), scorecard == null ? null : scorecard.getProjectId()))
-                        .agentName(defaultString(result.getAgentName(), scorecard == null ? null : scorecard.getAgentName()))
-                        .agentLevel(scorecard == null ? null : scorecard.getAgentLevel())
-                        .profile(scorecard == null ? null : scorecard.getAgentLevel())
-                        .modelName(run.modelName())
-                        .metricValue(result.getRawValue())
-                        .normalizedScore(result.getNormalizedScore())
-                        .status(result.getStatus())
-                        .verdict(defaultString(scorecard == null ? null : scorecard.getVerdict(), run.verdict()))
-                        .durationMs(run.durationMs())
-                        .costUsd(run.costUsd() == null ? null : BigDecimal.valueOf(run.costUsd()))
-                        .totalTokens(run.totalTokens())
-                        .calculatedAt(result.getCalculatedAt())
-                        .build());
+        if (runId == null) {
+            return Mono.just(buildRelatedRun(result, scorecard, null));
+        }
+        return runReadModelRepository.findRunById(runId, firstNonNull(scorecard.getProjectId(), result.getProjectId()))
+                .map(run -> buildRelatedRun(result, scorecard, run))
+                .switchIfEmpty(Mono.fromSupplier(() -> buildRelatedRun(result, scorecard, null)));
+    }
+
+    private MetricDetailResponse.MetricRelatedRunDto buildRelatedRun(
+            AgentOpsMetricResult result,
+            AgentOpsScorecard scorecard,
+            AgentRunReadModel run
+    ) {
+        UUID runId = scorecard == null ? null : scorecard.getRunId();
+        return MetricDetailResponse.MetricRelatedRunDto.builder()
+                .runId(runId)
+                .scorecardId(result.getScorecardId())
+                .metricResultId(result.getId())
+                .modelVersionId(firstNonNull(result.getModelVersionId(), scorecard == null ? null : scorecard.getModelVersionId()))
+                .projectId(firstNonNull(result.getProjectId(), scorecard == null ? null : scorecard.getProjectId()))
+                .agentName(firstNonBlank(result.getAgentName(), scorecard == null ? null : scorecard.getAgentName(), run == null ? null : run.agentName()))
+                .agentLevel(firstNonBlank(scorecard == null ? null : scorecard.getAgentLevel(), run == null ? null : run.agentLevel()))
+                .profile(null)
+                .modelName(run == null ? null : run.modelName())
+                .metricValue(result.getRawValue())
+                .normalizedScore(result.getNormalizedScore())
+                .status(result.getStatus())
+                .verdict(firstNonBlank(scorecard == null ? null : scorecard.getVerdict(), run == null ? null : run.verdict()))
+                .durationMs(run == null ? null : run.durationMs())
+                .costUsd(run == null || run.costUsd() == null ? null : BigDecimal.valueOf(run.costUsd()))
+                .totalTokens(run == null ? null : run.totalTokens())
+                .calculatedAt(result.getCalculatedAt())
+                .build();
     }
 
     private Mono<MetricDetailResponse.MetricUsageDto> buildUsage(
@@ -1434,6 +1444,18 @@ public class MetricCatalogService {
 
     private <T> T firstNonNull(T first, T second) {
         return first != null ? first : second;
+    }
+
+    private String firstNonBlank(String... values) {
+        if (values == null) {
+            return null;
+        }
+        for (String value : values) {
+            if (value != null && !value.isBlank()) {
+                return value.trim();
+            }
+        }
+        return null;
     }
 
     private Mono<List<MetricDetailResponse.MetricSourceLinkDto>> mapSourceLinks(List<AgentOpsMetricSourceLink> links) {

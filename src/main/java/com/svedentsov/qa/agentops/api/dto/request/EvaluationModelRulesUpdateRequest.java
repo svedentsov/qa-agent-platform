@@ -32,6 +32,8 @@ public record EvaluationModelRulesUpdateRequest(
             String hardGateAction,
             String severity,
             Boolean included,
+            Boolean required,
+            String requiredReason,
             int sortOrder
     ) {
     }

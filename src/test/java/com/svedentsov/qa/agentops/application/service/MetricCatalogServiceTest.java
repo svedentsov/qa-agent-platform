@@ -20,10 +20,12 @@ import com.svedentsov.qa.agentops.domain.metriccatalog.repository.AgentOpsMetric
 import com.svedentsov.qa.agentops.domain.metriccatalog.repository.AgentOpsMetricSourceLinkRepository;
 import com.svedentsov.qa.agentops.domain.metriccatalog.repository.AgentOpsMetricThresholdProfileRepository;
 import com.svedentsov.qa.agentops.domain.metrics.entity.AgentOpsMetricResult;
+import com.svedentsov.qa.agentops.domain.metrics.readmodel.AgentRunReadModel;
 import com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsMetricResultRepository;
 import com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsRunReadModelRepository;
 import com.svedentsov.qa.agentops.domain.evaluation.repository.AgentOpsEvaluationModelMetricRuleRepository;
 import com.svedentsov.qa.agentops.domain.evaluation.repository.AgentOpsEvaluationModelVersionRepository;
+import com.svedentsov.qa.agentops.domain.scoring.entity.AgentOpsScorecard;
 import com.svedentsov.qa.agentops.domain.scoring.repository.AgentOpsScorecardRepository;
 import com.svedentsov.qa.agentops.domain.sourcehealth.entity.AgentOpsSignalSource;
 import com.svedentsov.qa.agentops.domain.sourcehealth.repository.AgentOpsSignalSourceRepository;
@@ -44,6 +46,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -436,6 +439,123 @@ class MetricCatalogServiceTest {
                     Map<String, Object> output = scenario.expectedOutput();
                     assertEquals("accuracy", output.get("metricCode"));
                     assertEquals(BigDecimal.valueOf(0.91), output.get("rawValue"));
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldBuildRelatedRunsFromPersistedScorecardWhenReadModelIsMissing() {
+        UUID groupId = UUID.randomUUID();
+        UUID metricId = UUID.randomUUID();
+        UUID resultId = UUID.randomUUID();
+        UUID scorecardId = UUID.randomUUID();
+        UUID runId = UUID.randomUUID();
+        UUID modelVersionId = UUID.randomUUID();
+        UUID projectId = UUID.randomUUID();
+        when(groupRepository.findAll()).thenReturn(Flux.just(group(groupId, "quality", "Quality", 10)));
+        when(metricDefinitionRepository.findById(metricId)).thenReturn(Mono.just(metric(metricId, groupId, "accuracy", true)));
+        when(metricResultRepository.findRecentByMetricCode("accuracy", 14)).thenReturn(Flux.just(AgentOpsMetricResult.builder()
+                .id(resultId)
+                .scorecardId(scorecardId)
+                .metricCode("accuracy")
+                .metricName("Accuracy")
+                .groupCode("quality")
+                .rawValue(BigDecimal.valueOf(0.82))
+                .normalizedScore(BigDecimal.valueOf(0.82))
+                .status("WARN")
+                .calculatedAt(OffsetDateTime.parse("2026-05-15T09:30:00Z"))
+                .build()));
+        when(scorecardRepository.findAllById(any(Iterable.class))).thenReturn(Flux.just(AgentOpsScorecard.builder()
+                .id(scorecardId)
+                .runId(runId)
+                .modelVersionId(modelVersionId)
+                .projectId(projectId)
+                .agentName("support-agent")
+                .agentLevel("L3")
+                .verdict("WARN")
+                .build()));
+        when(runReadModelRepository.findRunById(runId, projectId)).thenReturn(Mono.empty());
+        when(auditService.getAuditEvents("metric_definition", metricId, 10)).thenReturn(Flux.empty());
+        when(scenarioRepository.findByMetricId(metricId)).thenReturn(Flux.empty());
+        when(sourceLinkRepository.findByMetricId(metricId)).thenReturn(Flux.empty());
+        when(domainLinkRepository.findByMetricId(metricId)).thenReturn(Flux.empty());
+        when(profileLinkRepository.findByMetricId(metricId)).thenReturn(Flux.empty());
+        when(thresholdProfileRepository.findByMetricId(metricId)).thenReturn(Flux.empty());
+
+        StepVerifier.create(service.getMetricDetail(metricId))
+                .assertNext(detail -> {
+                    assertEquals(1, detail.relatedRuns().size());
+                    var relatedRun = detail.relatedRuns().getFirst();
+                    assertEquals(runId, relatedRun.runId());
+                    assertEquals(scorecardId, relatedRun.scorecardId());
+                    assertEquals(resultId, relatedRun.metricResultId());
+                    assertEquals(modelVersionId, relatedRun.modelVersionId());
+                    assertEquals(projectId, relatedRun.projectId());
+                    assertEquals("support-agent", relatedRun.agentName());
+                    assertEquals("L3", relatedRun.agentLevel());
+                    assertEquals("WARN", relatedRun.verdict());
+                    assertEquals(BigDecimal.valueOf(0.82), relatedRun.metricValue());
+                    assertNull(relatedRun.modelName());
+                    assertNull(relatedRun.durationMs());
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldBuildRelatedRunsWithReadModelTelemetryWhenAvailable() {
+        UUID groupId = UUID.randomUUID();
+        UUID metricId = UUID.randomUUID();
+        UUID resultId = UUID.randomUUID();
+        UUID scorecardId = UUID.randomUUID();
+        UUID runId = UUID.randomUUID();
+        UUID projectId = UUID.randomUUID();
+        when(groupRepository.findAll()).thenReturn(Flux.just(group(groupId, "quality", "Quality", 10)));
+        when(metricDefinitionRepository.findById(metricId)).thenReturn(Mono.just(metric(metricId, groupId, "accuracy", true)));
+        when(metricResultRepository.findRecentByMetricCode("accuracy", 14)).thenReturn(Flux.just(AgentOpsMetricResult.builder()
+                .id(resultId)
+                .scorecardId(scorecardId)
+                .metricCode("accuracy")
+                .metricName("Accuracy")
+                .groupCode("quality")
+                .agentName("metric-agent")
+                .rawValue(BigDecimal.valueOf(0.93))
+                .normalizedScore(BigDecimal.valueOf(0.93))
+                .status("PASS")
+                .build()));
+        when(scorecardRepository.findAllById(any(Iterable.class))).thenReturn(Flux.just(AgentOpsScorecard.builder()
+                .id(scorecardId)
+                .runId(runId)
+                .projectId(projectId)
+                .agentName("scorecard-agent")
+                .agentLevel("L4")
+                .verdict("PASS")
+                .build()));
+        when(runReadModelRepository.findRunById(runId, projectId)).thenReturn(Mono.just(AgentRunReadModel.builder()
+                .id(runId)
+                .agentName("read-model-agent")
+                .agentLevel("L5")
+                .modelName("gpt-4.1")
+                .durationMs(1_250L)
+                .costUsd(0.42)
+                .totalTokens(1_024)
+                .verdict("PASS")
+                .build()));
+        when(auditService.getAuditEvents("metric_definition", metricId, 10)).thenReturn(Flux.empty());
+        when(scenarioRepository.findByMetricId(metricId)).thenReturn(Flux.empty());
+        when(sourceLinkRepository.findByMetricId(metricId)).thenReturn(Flux.empty());
+        when(domainLinkRepository.findByMetricId(metricId)).thenReturn(Flux.empty());
+        when(profileLinkRepository.findByMetricId(metricId)).thenReturn(Flux.empty());
+        when(thresholdProfileRepository.findByMetricId(metricId)).thenReturn(Flux.empty());
+
+        StepVerifier.create(service.getMetricDetail(metricId))
+                .assertNext(detail -> {
+                    var relatedRun = detail.relatedRuns().getFirst();
+                    assertEquals("metric-agent", relatedRun.agentName());
+                    assertEquals("L4", relatedRun.agentLevel());
+                    assertEquals("gpt-4.1", relatedRun.modelName());
+                    assertEquals(1_250L, relatedRun.durationMs());
+                    assertEquals(BigDecimal.valueOf(0.42), relatedRun.costUsd());
+                    assertEquals(1_024, relatedRun.totalTokens());
                 })
                 .verifyComplete();
     }

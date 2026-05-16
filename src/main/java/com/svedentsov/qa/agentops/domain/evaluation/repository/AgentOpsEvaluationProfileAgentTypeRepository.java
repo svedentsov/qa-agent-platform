@@ -17,8 +17,8 @@ public interface AgentOpsEvaluationProfileAgentTypeRepository extends ReactiveCr
     @Query("""
             SELECT *
             FROM agentops_evaluation_profile_agent_types
-            WHERE model_id IN (:modelIds)
+            WHERE model_id = ANY(:modelIds)
             ORDER BY agent_type ASC
             """)
-    Flux<AgentOpsEvaluationProfileAgentType> findByModelIds(Iterable<UUID> modelIds);
+    Flux<AgentOpsEvaluationProfileAgentType> findByModelIds(UUID[] modelIds);
 }

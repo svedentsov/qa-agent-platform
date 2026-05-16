@@ -204,6 +204,8 @@ public class EvaluationModelQueryService {
                 .hardGateAction(hardGateAction(rule.getHardGateAction(), rule.getGateMode()))
                 .severity(severity(rule.getSeverity(), rule.isHardGate()))
                 .included(rule.isIncluded())
+                .required(rule.isRequired())
+                .requiredReason(rule.getRequiredReason())
                 .sortOrder(rule.getSortOrder())
                 .build();
     }

@@ -4,6 +4,7 @@ import styles from '../styles/AgentOpsGovernance.module.css';
 interface AgentOpsGovernanceTemplateProps {
   title: string;
   subtitle: string;
+  meta?: React.ReactNode;
   toolbar?: React.ReactNode;
   hideHeader?: boolean;
   children: React.ReactNode;
@@ -12,6 +13,7 @@ interface AgentOpsGovernanceTemplateProps {
 export const AgentOpsGovernanceTemplate: React.FC<AgentOpsGovernanceTemplateProps> = ({
   title,
   subtitle,
+  meta,
   toolbar,
   hideHeader = false,
   children,
@@ -23,6 +25,7 @@ export const AgentOpsGovernanceTemplate: React.FC<AgentOpsGovernanceTemplateProp
           <div className={styles.titleBlock}>
             <h1 className={styles.pageTitle}>{title}</h1>
             <p className={styles.pageSubtitle}>{subtitle}</p>
+            {meta ? <p className={styles.pageMeta}>{meta}</p> : null}
           </div>
           {toolbar ? <div className={styles.toolbar}>{toolbar}</div> : null}
         </header>

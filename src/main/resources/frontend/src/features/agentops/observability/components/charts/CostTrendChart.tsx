@@ -123,6 +123,7 @@ export const CostTrendChart: React.FC<CostTrendChartProps> = ({
               strokeWidth={2}
               dot={{ r: 3, fill: '#2563eb', strokeWidth: 0 }}
               activeDot={{ r: 4 }}
+              isAnimationActive={false}
             />
             <Line
               type="linear"
@@ -133,6 +134,7 @@ export const CostTrendChart: React.FC<CostTrendChartProps> = ({
               dot={{ r: 2.5, fill: '#ffffff', stroke: '#3b82f6', strokeWidth: 1.5 }}
               activeDot={{ r: 4 }}
               connectNulls
+              isAnimationActive={false}
             />
           </LineChart>
         </ResponsiveContainer>

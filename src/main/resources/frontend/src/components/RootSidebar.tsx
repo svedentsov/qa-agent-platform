@@ -1,10 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  AlertTriangle,
   BarChart3,
   BookOpen,
   Bot,
   Brain,
+  Calendar,
+  CalendarDays,
   ChevronDown,
   ClipboardCheck,
   Clock,
@@ -12,10 +15,12 @@ import {
   DatabaseZap,
   FlaskConical,
   GitBranch,
+  GitCompare,
   History,
   Library,
   ListTodo,
   MessageSquare,
+  Network,
   Plug,
   Settings,
   Shapes,
@@ -153,7 +158,18 @@ export const RootSidebar: React.FC = () => {
     { href: '/tms', label: 'Тестирование', icon: <ClipboardCheck size={20} /> },
     { href: '/issues', label: 'Задачи', icon: <ListTodo size={20} /> },
     { href: '/data-tools', label: 'Инструменты данных', icon: <Database size={20} /> },
-    { href: '/schedule', label: 'Расписание', icon: <Clock size={20} /> },
+    {
+      id: 'schedule',
+      label: 'Расписание',
+      icon: <Clock size={20} />,
+      children: [
+        { href: '/schedule', label: 'Лента', icon: <CalendarDays size={18} /> },
+        { href: '/schedule/failures', label: 'Сбои', icon: <AlertTriangle size={18} /> },
+        { href: '/schedule/reliability', label: 'Надежность', icon: <Activity size={18} /> },
+        { href: '/schedule/mappings', label: 'Сопоставления', icon: <Network size={18} /> },
+        { href: '/schedule/list', label: 'Список', icon: <Calendar size={18} /> },
+      ],
+    },
     { href: '/models', label: 'Модели', icon: <Brain size={20} /> },
     {
       id: 'metrics',
@@ -163,9 +179,11 @@ export const RootSidebar: React.FC = () => {
         { href: '/agentops/agents/evaluation', label: 'Метрики агентов', icon: <Bot size={18} /> },
         { href: '/agentops/evaluation-panel', label: 'Панель оценки', icon: <Activity size={18} /> },
         { href: '/agentops/evaluation-models', label: 'Политики', icon: <ShieldCheck size={18} /> },
+        { href: '/agentops/evaluation-profiles/new', label: 'Профили оценки', icon: <SlidersHorizontal size={18} /> },
         { href: '/agentops/formula-lab', label: 'Лаборатория формул', icon: <FlaskConical size={18} /> },
         { href: '/agentops/normalization', label: 'Нормализация', icon: <SlidersHorizontal size={18} /> },
         { href: '/agentops/domains-profiles', label: 'Домены и профили', icon: <Table2 size={18} /> },
+        { href: '/agentops/profile-comparison', label: 'Сравнение профилей', icon: <GitCompare size={18} /> },
         { href: '/agentops/metric-domains', label: 'Домены метрик', icon: <Table2 size={18} /> },
         { href: '/agentops/domain-management', label: 'Управление доменами', icon: <Table2 size={18} /> },
         { href: '/agentops/observability', label: 'Стоимость и производительность', icon: <Activity size={18} /> },
@@ -200,8 +218,15 @@ export const RootSidebar: React.FC = () => {
     [navItems]
   );
 
+  const isActivePath = useCallback((href: string) => (
+    pathname === href
+    || pathname.startsWith(`${href}/`)
+    || (href.endsWith('/') && pathname.startsWith(href))
+    || (pathname === '/' && href === '/chat')
+  ), [pathname]);
+
   const activeNavId =
-    leafItems.find((item) => pathname.startsWith(item.href) || (pathname === '/' && item.href === '/chat'))?.href ?? null;
+    [...leafItems].sort((left, right) => right.href.length - left.href.length).find((item) => isActivePath(item.href))?.href ?? null;
 
   const activeGroupIds = useMemo(
     () => navItems

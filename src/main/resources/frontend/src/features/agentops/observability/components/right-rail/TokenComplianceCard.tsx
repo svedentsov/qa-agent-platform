@@ -83,6 +83,7 @@ export const TokenComplianceCard: React.FC<TokenComplianceCardProps> = ({
                 innerRadius={42}
                 outerRadius={62}
                 paddingAngle={2}
+                isAnimationActive={false}
               >
                 {tokenComplianceData.map((entry) => (
                   <Cell key={entry.name} fill={entry.color} />

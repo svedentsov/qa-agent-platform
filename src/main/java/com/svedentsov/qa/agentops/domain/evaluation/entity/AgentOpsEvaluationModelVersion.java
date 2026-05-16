@@ -45,6 +45,9 @@ public class AgentOpsEvaluationModelVersion {
     @Column("verdict_thresholds")
     private Json verdictThresholds;
 
+    @Column("profile_policy_settings")
+    private Json profilePolicySettings;
+
     @Column("created_by")
     private String createdBy;
 

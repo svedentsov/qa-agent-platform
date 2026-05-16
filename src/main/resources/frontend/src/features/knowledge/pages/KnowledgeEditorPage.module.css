@@ -23,6 +23,10 @@
     outline: none;
     color: hsl(var(--foreground));
     min-width: 300px;
+    position: relative;
+    z-index: 20;
+    pointer-events: auto;
+    user-select: text;
 }
 
 .titleInput::placeholder {

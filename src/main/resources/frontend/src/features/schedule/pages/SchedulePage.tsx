@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import toast from 'react-hot-toast';
 import { 
     Plus, Play, Trash2, 
-    Clock, Calendar, CalendarDays, Activity, AlertTriangle, Gauge, RefreshCw, Ban, TimerReset, Bell, FilePlus, Network
+    Clock, Calendar, AlertTriangle, Gauge, RefreshCw, Ban, TimerReset, Bell, FilePlus
 } from 'lucide-react';
 import {
     Bar,
@@ -19,6 +19,7 @@ import {
     YAxis,
 } from 'recharts';
 import { useScheduleStore } from '../store/useScheduleStore';
+import { useRouter } from '../../../hooks/useRouter';
 import {
     useScheduleJobs,
     useJobExecutions,
@@ -105,6 +106,32 @@ const chartColors = {
     warning: '#f59e0b',
 };
 
+type ScheduleView = 'timeline' | 'failures' | 'reliability' | 'mappings' | 'list';
+
+const scheduleViewPaths: Record<ScheduleView, string> = {
+    timeline: '/schedule',
+    failures: '/schedule/failures',
+    reliability: '/schedule/reliability',
+    mappings: '/schedule/mappings',
+    list: '/schedule/list',
+};
+
+const resolveScheduleView = (pathname: string): ScheduleView => {
+    if (pathname.startsWith('/schedule/failures')) {
+        return 'failures';
+    }
+    if (pathname.startsWith('/schedule/reliability')) {
+        return 'reliability';
+    }
+    if (pathname.startsWith('/schedule/mappings')) {
+        return 'mappings';
+    }
+    if (pathname.startsWith('/schedule/list')) {
+        return 'list';
+    }
+    return 'timeline';
+};
+
 const getStatusBadge = (status: JobStatus) => {
     return <span className={`${styles.badge} ${styles[status.toLowerCase()]}`}>{statusLabels[status] || status}</span>;
 };
@@ -115,8 +142,9 @@ const getTriggerBadge = (type: JobTriggerType) => {
 };
 
 export const SchedulePage: React.FC = () => {
+    const { pathname, navigate } = useRouter();
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-    const [activeView, setActiveView] = useState<'timeline' | 'failures' | 'reliability' | 'mappings' | 'list'>('timeline');
+    const activeView = resolveScheduleView(pathname);
     const [dashboardWindow, setDashboardWindow] = useState('24h');
     const [failureQuery, setFailureQuery] = useState('');
     const [failureStatus, setFailureStatus] = useState('');
@@ -201,7 +229,7 @@ export const SchedulePage: React.FC = () => {
 
     const handleTimelineDetails = (id: number) => {
         setSelectedJobId(id);
-        setActiveView('list');
+        navigate(scheduleViewPaths.list);
     };
 
     const handleFailureAction = (
@@ -302,48 +330,6 @@ export const SchedulePage: React.FC = () => {
                             <span className={styles.statValueSmall}>{stats?.completedToday ?? 0}</span>
                             <span className={styles.statLabelSmall}>выполнено</span>
                         </span>
-                    </div>
-                    <div className={styles.viewTabs}>
-                        <button
-                            type="button"
-                            className={`${styles.viewTab} ${activeView === 'timeline' ? styles.activeViewTab : ''}`}
-                            onClick={() => setActiveView('timeline')}
-                        >
-                            <CalendarDays size={15} />
-                            Лента
-                        </button>
-                        <button
-                            type="button"
-                            className={`${styles.viewTab} ${activeView === 'failures' ? styles.activeViewTab : ''}`}
-                            onClick={() => setActiveView('failures')}
-                        >
-                            <AlertTriangle size={15} />
-                            Сбои
-                        </button>
-                        <button
-                            type="button"
-                            className={`${styles.viewTab} ${activeView === 'reliability' ? styles.activeViewTab : ''}`}
-                            onClick={() => setActiveView('reliability')}
-                        >
-                            <Activity size={15} />
-                            Надежность
-                        </button>
-                        <button
-                            type="button"
-                            className={`${styles.viewTab} ${activeView === 'mappings' ? styles.activeViewTab : ''}`}
-                            onClick={() => setActiveView('mappings')}
-                        >
-                            <Network size={15} />
-                            Сопоставления
-                        </button>
-                        <button
-                            type="button"
-                            className={`${styles.viewTab} ${activeView === 'list' ? styles.activeViewTab : ''}`}
-                            onClick={() => setActiveView('list')}
-                        >
-                            <Calendar size={15} />
-                            Список
-                        </button>
                     </div>
                     {activeView === 'list' && (
                         <div className={styles.headerFilters}>

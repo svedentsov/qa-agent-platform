@@ -69,7 +69,7 @@ public class SignalQualityCheckService {
     @Transactional
     public Mono<SignalQualityCheckResponse> runCheck(UUID runId, SignalQualityCheckRequest request) {
         if (runId == null) {
-            return Mono.error(new IllegalArgumentException("runId is required"));
+            return Mono.error(new IllegalArgumentException("ID запуска обязателен"));
         }
         SignalQualityCheckRequest safeRequest = request == null ? SignalQualityCheckRequest.builder().build() : request;
         OffsetDateTime startedAt = now();
@@ -97,10 +97,10 @@ public class SignalQualityCheckService {
 
     public Mono<SignalQualityCheckResponse> getCheck(UUID checkId) {
         if (checkId == null) {
-            return Mono.error(new IllegalArgumentException("checkId is required"));
+            return Mono.error(new IllegalArgumentException("ID проверки обязателен"));
         }
         return checkRepository.findById(checkId)
-                .switchIfEmpty(Mono.error(new IllegalArgumentException("Signal quality check not found: " + checkId)))
+                .switchIfEmpty(Mono.error(new IllegalArgumentException("Проверка качества сигналов не найдена: " + checkId)))
                 .flatMap(this::mapCheckWithViolations);
     }
 
@@ -321,7 +321,7 @@ public class SignalQualityCheckService {
         String profileCode = normalizeProfileCode(requestedProfileCode);
         if (profileCode != null) {
             return profileRepository.findByCode(profileCode)
-                    .switchIfEmpty(Mono.error(new IllegalArgumentException("Signal quality profile not found: " + profileCode)))
+                    .switchIfEmpty(Mono.error(new IllegalArgumentException("Профиль качества сигналов не найден: " + profileCode)))
                     .flatMap(this::rulesForProfile);
         }
         return profileRepository.findByCode(DEFAULT_PROFILE_CODE)
@@ -333,7 +333,7 @@ public class SignalQualityCheckService {
 
     private Mono<ResolvedRules> rulesForProfile(AgentOpsSignalQualityProfile profile) {
         if (!profile.isEnabled()) {
-            return Mono.error(new IllegalArgumentException("Signal quality profile is disabled: " + profile.getCode()));
+            return Mono.error(new IllegalArgumentException("Профиль качества сигналов отключен: " + profile.getCode()));
         }
         List<String> ruleCodes = jsonService.toStringList(profile.getRuleCodes());
         if (ruleCodes.isEmpty()) {
@@ -425,7 +425,7 @@ public class SignalQualityCheckService {
             put(context, "agentName", request.agentName());
             put(context, "agentLevel", request.agentLevel());
         }
-        context.put("reason", "runId is absent; signal quality pre-check was skipped");
+        context.put("reason", "ID запуска не указан; предварительная проверка качества сигнала пропущена");
         return SignalQualityCheckResponse.builder()
                 .status("skipped")
                 .profileCode(null)

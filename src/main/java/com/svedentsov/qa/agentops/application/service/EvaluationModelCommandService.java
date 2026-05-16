@@ -563,6 +563,8 @@ public class EvaluationModelCommandService {
                 .hardGateAction(hardGateAction(request.hardGateAction(), request.gateMode()))
                 .severity(severity(request.severity(), request.hardGate()))
                 .included(request.included() == null || request.included())
+                .required(Boolean.TRUE.equals(request.required()))
+                .requiredReason(blankToNull(request.requiredReason()))
                 .sortOrder(request.sortOrder())
                 .build();
     }
@@ -618,6 +620,8 @@ public class EvaluationModelCommandService {
                 .escalationPolicy(source.getEscalationPolicy())
                 .escalationSlaMinutes(source.getEscalationSlaMinutes())
                 .included(source.isIncluded())
+                .required(source.isRequired())
+                .requiredReason(source.getRequiredReason())
                 .sortOrder(source.getSortOrder())
                 .build();
     }

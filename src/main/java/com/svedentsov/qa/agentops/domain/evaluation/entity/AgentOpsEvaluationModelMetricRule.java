@@ -100,6 +100,13 @@ public class AgentOpsEvaluationModelMetricRule {
     @Column("is_included")
     private boolean included = true;
 
+    @Builder.Default
+    @Column("is_required")
+    private boolean required = false;
+
+    @Column("required_reason")
+    private String requiredReason;
+
     @Column("sort_order")
     private int sortOrder;
 

@@ -40,6 +40,8 @@ public record EvaluationModelRuleResponse(
         String hardGateAction,
         String severity,
         boolean included,
+        boolean required,
+        String requiredReason,
         int sortOrder
 ) {
 }

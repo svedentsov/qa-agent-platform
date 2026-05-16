@@ -155,6 +155,25 @@ class EvaluationModelValidationServiceTest {
     }
 
     @Test
+    void shouldRejectDisabledRequiredMetric() {
+        UUID versionId = UUID.randomUUID();
+        UUID metricId = UUID.randomUUID();
+        AgentOpsEvaluationModelMetricRule rule = rule(metricId, 100);
+        rule.setRequired(true);
+        rule.setIncluded(false);
+
+        when(versionRepository.findById(versionId)).thenReturn(Mono.just(AgentOpsEvaluationModelVersion.builder().id(versionId).build()));
+        when(groupRuleRepository.findByModelVersionIdOrderBySortOrderAsc(versionId)).thenReturn(Flux.empty());
+        when(ruleRepository.findByModelVersionIdOrderBySortOrderAsc(versionId)).thenReturn(Flux.just(rule));
+        when(metricDefinitionRepository.findAllById(anyMetricIds())).thenReturn(Flux.empty());
+
+        var response = service.validate(versionId).block();
+
+        assertEquals("invalid", response.status());
+        assertTrue(response.errors().stream().anyMatch(error -> error.contains("Обязательная метрика")));
+    }
+
+    @Test
     void shouldRejectUnsupportedHardGateActionAndSeverity() {
         UUID versionId = UUID.randomUUID();
         UUID metricId = UUID.randomUUID();

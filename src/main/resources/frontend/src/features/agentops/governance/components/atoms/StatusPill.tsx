@@ -9,14 +9,19 @@ const STATUS_LABELS: Record<string, string> = {
   active: 'Активно',
   accept: 'Принято',
   accepted: 'Принято',
+  allowed: 'Разрешено',
   completed: 'Завершен',
+  confidence_reduced: 'Уверенность снижена',
   open: 'Открыто',
+  created: 'Создано',
   success: 'Успешно',
   successful: 'Успешно',
   pass: 'Пройдено',
   passed: 'Пройдено',
   published: 'Опубликовано',
   draft: 'Черновик',
+  disabled: 'Отключено',
+  enabled: 'Включено',
   warn: 'Предупреждение',
   warning: 'Предупреждение',
   update: 'Обновление',
@@ -28,6 +33,7 @@ const STATUS_LABELS: Record<string, string> = {
   rejected: 'Отклонено',
   critical: 'Критично',
   blocked: 'Заблокировано',
+  skipped: 'Пропущено',
   stale: 'Устарело',
   high: 'Высокий',
   medium: 'Средний',
@@ -50,13 +56,13 @@ const STATUS_LABELS: Record<string, string> = {
 
 const getToneClass = (value: string): string => {
   const normalized = value.toLowerCase();
-  if (normalized.includes('active') || normalized.includes('open') || normalized.includes('pass') || normalized.includes('success') || normalized.includes('accept') || normalized.includes('published') || normalized.includes('completed')) {
+  if (normalized.includes('active') || normalized.includes('open') || normalized.includes('pass') || normalized.includes('success') || normalized.includes('accept') || normalized.includes('allowed') || normalized.includes('enabled') || normalized.includes('published') || normalized.includes('completed')) {
     return styles.statusSuccess;
   }
-  if (normalized.includes('draft') || normalized.includes('warn') || normalized.includes('update')) {
+  if (normalized.includes('draft') || normalized.includes('warn') || normalized.includes('update') || normalized.includes('confidence_reduced') || normalized.includes('skipped')) {
     return styles.statusWarning;
   }
-  if (normalized.includes('fail') || normalized.includes('error') || normalized.includes('reject') || normalized.includes('critical') || normalized.includes('blocked') || normalized.includes('stale')) {
+  if (normalized.includes('fail') || normalized.includes('error') || normalized.includes('reject') || normalized.includes('critical') || normalized.includes('blocked') || normalized.includes('disabled') || normalized.includes('stale')) {
     return styles.statusDanger;
   }
   return styles.statusNeutral;

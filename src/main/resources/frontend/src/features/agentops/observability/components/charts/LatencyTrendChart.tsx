@@ -123,6 +123,7 @@ export const LatencyTrendChart: React.FC<LatencyTrendChartProps> = ({
               strokeWidth={2}
               dot={{ r: 3, fill: '#0f9d58', strokeWidth: 0 }}
               activeDot={{ r: 4 }}
+              isAnimationActive={false}
             />
             <Line
               type="linear"
@@ -133,6 +134,7 @@ export const LatencyTrendChart: React.FC<LatencyTrendChartProps> = ({
               dot={{ r: 2.5, fill: '#ffffff', stroke: '#16a34a', strokeWidth: 1.5 }}
               activeDot={{ r: 4 }}
               connectNulls
+              isAnimationActive={false}
             />
           </LineChart>
         </ResponsiveContainer>

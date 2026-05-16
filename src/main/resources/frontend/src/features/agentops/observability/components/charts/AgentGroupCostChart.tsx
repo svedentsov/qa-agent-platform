@@ -126,7 +126,13 @@ export const AgentGroupCostChart: React.FC<AgentGroupCostChartProps> = ({
             />
             <Tooltip formatter={(value: number) => formatCurrency(value)} />
             {groupKeys.map((group) => (
-              <Bar key={group} dataKey={group} stackId="group-cost" fill={GROUP_COLORS[group] ?? '#64748b'} />
+              <Bar
+                key={group}
+                dataKey={group}
+                stackId="group-cost"
+                fill={GROUP_COLORS[group] ?? '#64748b'}
+                isAnimationActive={false}
+              />
             ))}
           </BarChart>
         </ResponsiveContainer>

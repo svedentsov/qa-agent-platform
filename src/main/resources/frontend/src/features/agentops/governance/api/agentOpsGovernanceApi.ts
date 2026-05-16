@@ -28,6 +28,12 @@ import {
   EvaluationModelHistoryResponse,
   EvaluationModelSummaryResponse,
   EvaluationModelVersionCompareResponse,
+  EvaluationProfileDraftSaveRequest,
+  EvaluationProfileEditorWorkspaceQuery,
+  EvaluationProfileEditorWorkspaceResponse,
+  EvaluationProfileComparisonQuery,
+  EvaluationProfileComparisonResponse,
+  EvaluationProfilePresetDto,
   EvaluationModelVersionParametersDraft,
   EvaluationModelValidationResponse,
   EvaluationModelVersionResponse,
@@ -121,16 +127,28 @@ const stripEmpty = (params: object): Record<string, unknown> =>
       .filter(([, value]) => value !== undefined && value !== null && value !== '')
   );
 
+const withQueryString = (endpoint: string, params: object): string => {
+  const queryParams = new URLSearchParams();
+  Object.entries(stripEmpty(params)).forEach(([key, value]) => {
+    queryParams.append(key, String(value));
+  });
+  const query = queryParams.toString();
+  return query ? `${endpoint}?${query}` : endpoint;
+};
+
 const canonicalDomainParam = (value?: string | null): string | undefined => {
   const code = canonicalDomainCode(value);
   return code && code !== 'all' ? code : undefined;
 };
 
-const withCanonicalDomainParams = <T extends Record<string, unknown>>(query: T): T => ({
-  ...query,
-  domain: typeof query.domain === 'string' ? canonicalDomainParam(query.domain) : query.domain,
-  domainCode: typeof query.domainCode === 'string' ? canonicalDomainParam(query.domainCode) : query.domainCode,
-});
+const withCanonicalDomainParams = <T extends object>(query: T): T => {
+  const typedQuery = query as T & { domain?: unknown; domainCode?: unknown };
+  return {
+    ...query,
+    domain: typeof typedQuery.domain === 'string' ? canonicalDomainParam(typedQuery.domain) : typedQuery.domain,
+    domainCode: typeof typedQuery.domainCode === 'string' ? canonicalDomainParam(typedQuery.domainCode) : typedQuery.domainCode,
+  } as T;
+};
 
 const withCanonicalDomainPayload = <T extends { domain?: string | null; domainCode?: string | null; domains?: string[] | null; parentCode?: string | null; code?: string | null }>(
   payload: T
@@ -551,6 +569,62 @@ export const agentOpsGovernanceApi = {
     return response.data;
   },
 
+  async getEvaluationProfilePresets(): Promise<EvaluationProfilePresetDto[]> {
+    const response = await api.get<EvaluationProfilePresetDto[]>('/agentops/evaluation-profile-editor/presets');
+    return response.data;
+  },
+
+  async getEvaluationProfileEditorWorkspace(
+    query: EvaluationProfileEditorWorkspaceQuery = {}
+  ): Promise<EvaluationProfileEditorWorkspaceResponse> {
+    const response = await api.get<EvaluationProfileEditorWorkspaceResponse>('/agentops/evaluation-profile-editor/workspace', {
+      params: stripEmpty(withCanonicalDomainParams(query)),
+    });
+    return response.data;
+  },
+
+  async createEvaluationProfileDraft(
+    payload: EvaluationProfileDraftSaveRequest
+  ): Promise<EvaluationProfileEditorWorkspaceResponse> {
+    const response = await api.post<EvaluationProfileEditorWorkspaceResponse>('/agentops/evaluation-profile-editor/drafts', {
+      ...payload,
+      updatedBy: payload.updatedBy?.trim() || undefined,
+    });
+    return response.data;
+  },
+
+  async saveEvaluationProfileDraft(
+    modelVersionId: string,
+    payload: EvaluationProfileDraftSaveRequest
+  ): Promise<EvaluationProfileEditorWorkspaceResponse> {
+    const response = await api.put<EvaluationProfileEditorWorkspaceResponse>(
+      `/agentops/evaluation-profile-editor/drafts/${modelVersionId}`,
+      { ...payload, updatedBy: payload.updatedBy?.trim() || undefined }
+    );
+    return response.data;
+  },
+
+  async applyEvaluationProfilePreset(
+    modelVersionId: string,
+    presetCode: string,
+    requestedBy?: string
+  ): Promise<EvaluationProfileEditorWorkspaceResponse> {
+    const response = await api.post<EvaluationProfileEditorWorkspaceResponse>(
+      withQueryString(`/agentops/evaluation-profile-editor/drafts/${modelVersionId}/apply-preset`, { presetCode, requestedBy })
+    );
+    return response.data;
+  },
+
+  async publishEvaluationProfileDraft(
+    modelVersionId: string,
+    requestedBy?: string
+  ): Promise<EvaluationProfileEditorWorkspaceResponse> {
+    const response = await api.post<EvaluationProfileEditorWorkspaceResponse>(
+      withQueryString(`/agentops/evaluation-profile-editor/drafts/${modelVersionId}/publish`, { requestedBy })
+    );
+    return response.data;
+  },
+
   async getDomainProfilesWorkspace(
     query: DomainProfilesWorkspaceQuery = {}
   ): Promise<DomainProfilesWorkspaceResponse> {
@@ -780,6 +854,39 @@ export const agentOpsGovernanceApi = {
     return response.data;
   },
 
+  async compareEvaluationProfiles(
+    query: EvaluationProfileComparisonQuery
+  ): Promise<EvaluationProfileComparisonResponse> {
+    const params = new URLSearchParams();
+    query.modelVersionIds.forEach((modelVersionId) => {
+      if (modelVersionId) {
+        params.append('modelVersionIds', modelVersionId);
+      }
+    });
+    if (query.projectId) {
+      params.set('projectId', query.projectId);
+    }
+    if (query.baselineModelVersionId) {
+      params.set('baselineModelVersionId', query.baselineModelVersionId);
+    }
+    if (query.runId) {
+      params.set('runId', query.runId);
+    }
+    if (query.environment) {
+      params.set('environment', query.environment);
+    }
+    if (query.differencesOnly !== undefined) {
+      params.set('differencesOnly', String(query.differencesOnly));
+    }
+    if (query.includeInactive !== undefined) {
+      params.set('includeInactive', String(query.includeInactive));
+    }
+    const response = await api.get<EvaluationProfileComparisonResponse>(
+      `/agentops/evaluation-profiles/compare?${params.toString()}`
+    );
+    return response.data;
+  },
+
   async rebalanceEvaluationModelWeights(
     modelVersionId: string,
     payload: WeightRebalanceRequest = {}
@@ -793,9 +900,7 @@ export const agentOpsGovernanceApi = {
 
   async revertEvaluationModelDraft(modelVersionId: string, requestedBy?: string): Promise<EvaluationModelVersionResponse> {
     const response = await api.post<EvaluationModelVersionResponse>(
-      `/agentops/evaluation-models/versions/${modelVersionId}/revert-to-source`,
-      undefined,
-      { params: stripEmpty({ requestedBy }) }
+      withQueryString(`/agentops/evaluation-models/versions/${modelVersionId}/revert-to-source`, { requestedBy })
     );
     return response.data;
   },
@@ -917,18 +1022,14 @@ export const agentOpsGovernanceApi = {
 
   async validateEvaluationModelVersion(modelVersionId: string, requestedBy?: string): Promise<EvaluationModelValidationResponse> {
     const response = await api.post<EvaluationModelValidationResponse>(
-      `/agentops/evaluation-models/versions/${modelVersionId}/validate`,
-      undefined,
-      { params: stripEmpty({ requestedBy }) }
+      withQueryString(`/agentops/evaluation-models/versions/${modelVersionId}/validate`, { requestedBy })
     );
     return response.data;
   },
 
   async publishEvaluationModelVersion(modelVersionId: string, requestedBy?: string): Promise<EvaluationModelVersionResponse> {
     const response = await api.post<EvaluationModelVersionResponse>(
-      `/agentops/evaluation-models/versions/${modelVersionId}/publish`,
-      undefined,
-      { params: stripEmpty({ requestedBy }) }
+      withQueryString(`/agentops/evaluation-models/versions/${modelVersionId}/publish`, { requestedBy })
     );
     return response.data;
   },

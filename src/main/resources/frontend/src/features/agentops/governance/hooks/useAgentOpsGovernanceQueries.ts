@@ -22,6 +22,9 @@ import {
   NormalizationWorkbenchSaveRequest,
   NormalizationWorkbenchSimulationRequest,
   SignalAnomalyDashboardQuery,
+  EvaluationProfileComparisonQuery,
+  EvaluationProfileDraftSaveRequest,
+  EvaluationProfileEditorWorkspaceQuery,
   MetricDetailUpdatePayload,
   MetricCatalogQuery,
   MetricRelationsQuery,
@@ -117,6 +120,66 @@ export const useEvaluationModels = (projectId?: string) =>
     queryKey: ['agentops', 'governance', 'evaluation-models', projectId ?? 'global'],
     queryFn: () => agentOpsGovernanceApi.getEvaluationModels(projectId),
   });
+
+export const useEvaluationProfilePresets = () =>
+  useQuery({
+    queryKey: ['agentops', 'governance', 'evaluation-profile-presets'],
+    queryFn: () => agentOpsGovernanceApi.getEvaluationProfilePresets(),
+  });
+
+export const useEvaluationProfileEditorWorkspace = (query: EvaluationProfileEditorWorkspaceQuery = {}) =>
+  useQuery({
+    queryKey: ['agentops', 'governance', 'evaluation-profile-editor-workspace', query],
+    queryFn: () => agentOpsGovernanceApi.getEvaluationProfileEditorWorkspace(query),
+  });
+
+export const useCreateEvaluationProfileDraft = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: EvaluationProfileDraftSaveRequest) => agentOpsGovernanceApi.createEvaluationProfileDraft(payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'evaluation-profile-editor-workspace'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'evaluation-models'] });
+    },
+  });
+};
+
+export const useSaveEvaluationProfileDraft = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ modelVersionId, payload }: { modelVersionId: string; payload: EvaluationProfileDraftSaveRequest }) =>
+      agentOpsGovernanceApi.saveEvaluationProfileDraft(modelVersionId, payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'evaluation-profile-editor-workspace'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'evaluation-model-configuration'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'evaluation-models'] });
+    },
+  });
+};
+
+export const useApplyEvaluationProfilePreset = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ modelVersionId, presetCode, requestedBy }: { modelVersionId: string; presetCode: string; requestedBy?: string }) =>
+      agentOpsGovernanceApi.applyEvaluationProfilePreset(modelVersionId, presetCode, requestedBy),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'evaluation-profile-editor-workspace'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'evaluation-model-configuration'] });
+    },
+  });
+};
+
+export const usePublishEvaluationProfileDraft = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ modelVersionId, requestedBy }: { modelVersionId: string; requestedBy?: string }) =>
+      agentOpsGovernanceApi.publishEvaluationProfileDraft(modelVersionId, requestedBy),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'evaluation-profile-editor-workspace'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'evaluation-models'] });
+    },
+  });
+};
 
 export const useDomainProfilesWorkspace = (query: DomainProfilesWorkspaceQuery = {}) =>
   useQuery({
@@ -351,6 +414,16 @@ export const useCompareEvaluationModelVersions = () =>
   useMutation({
     mutationFn: ({ leftVersionId, rightVersionId }: { leftVersionId: string; rightVersionId: string }) =>
       agentOpsGovernanceApi.compareEvaluationModelVersions(leftVersionId, rightVersionId),
+  });
+
+export const useEvaluationProfileComparison = (
+  query: EvaluationProfileComparisonQuery,
+  options: { enabled?: boolean } = {}
+) =>
+  useQuery({
+    queryKey: ['agentops', 'governance', 'evaluation-profile-comparison', query],
+    queryFn: () => agentOpsGovernanceApi.compareEvaluationProfiles(query),
+    enabled: (options.enabled ?? true) && query.modelVersionIds.length >= 2,
   });
 
 export const useRebalanceEvaluationModelWeights = () => {

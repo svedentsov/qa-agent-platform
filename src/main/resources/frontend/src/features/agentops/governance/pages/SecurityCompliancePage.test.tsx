@@ -217,6 +217,11 @@ const renderPage = () => {
   return { navigate, view: render(<SecurityCompliancePage />) };
 };
 
+const latestDashboardQuery = () => {
+  const calls = vi.mocked(useSecurityComplianceDashboard).mock.calls;
+  return calls[calls.length - 1]?.[0];
+};
+
 describe('SecurityCompliancePage', () => {
   afterEach(() => {
     cleanup();
@@ -252,7 +257,7 @@ describe('SecurityCompliancePage', () => {
 
     fireEvent.change(screen.getByPlaceholderText('support-agent'), { target: { value: 'audit-agent' } });
     await waitFor(() => {
-      expect(vi.mocked(useSecurityComplianceDashboard).mock.calls.at(-1)?.[0]).toEqual(
+      expect(latestDashboardQuery()).toEqual(
         expect.objectContaining({ agentName: 'audit-agent' })
       );
     });
@@ -263,7 +268,7 @@ describe('SecurityCompliancePage', () => {
 
     await waitFor(() => {
       expect(dateInputs[0].getAttribute('aria-invalid')).toBe('true');
-      expect(vi.mocked(useSecurityComplianceDashboard).mock.calls.at(-1)?.[0]).toEqual(
+      expect(latestDashboardQuery()).toEqual(
         expect.objectContaining({ start: undefined, end: undefined })
       );
     });

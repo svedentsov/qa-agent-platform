@@ -220,11 +220,9 @@ public class SupportQualityService {
                         .next()
                         .flatMap(runScenario -> scenarioRepository.findById(runScenario.getScenarioId())
                                 .map(scenario -> dialogFromScenario(run, scenario, runScenario)))
-                        .defaultIfEmpty(SupportQualityPageResponse.DialogPayloadDto.builder()
-                                .runId(run.getId())
-                                .dialogRef(run.getDialogRef())
-                                .messages(List.of())
-                                .build()));
+                        .switchIfEmpty(scenarioRepository.findFirstByPackageIdAndActiveTrueOrderBySortOrderAsc(run.getPackageId())
+                                .map(scenario -> dialogFromScenario(run, scenario, null)))
+                        .switchIfEmpty(Mono.error(new IllegalArgumentException("Dialog scenario not found for evaluation run: " + runId))));
     }
 
     public Mono<SupportQualityPageResponse.LogPayloadDto> getLog(UUID runId) {

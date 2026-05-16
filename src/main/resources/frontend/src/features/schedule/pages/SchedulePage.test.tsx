@@ -1,12 +1,13 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as scheduleApi from '../api/scheduleApi';
 import {
   ScheduleFailureDashboardResponse,
   ScheduleReliabilityLoadDashboardResponse,
   ScheduleTimelineResponse,
 } from '../types/schedule.types';
+import { RouterProvider } from '../../../hooks/useRouter';
 import { SchedulePage } from './SchedulePage';
 
 vi.mock('../api/scheduleApi', () => ({
@@ -36,6 +37,10 @@ beforeAll(() => {
     disconnect() {}
   }
   global.ResizeObserver = ResizeObserverMock as typeof ResizeObserver;
+});
+
+beforeEach(() => {
+  window.history.pushState({}, '', '/schedule');
 });
 
 const reliabilityDashboard: ScheduleReliabilityLoadDashboardResponse = {
@@ -202,7 +207,9 @@ const renderPage = () => {
 
   return render(
     <QueryClientProvider client={queryClient}>
-      <SchedulePage />
+      <RouterProvider>
+        <SchedulePage />
+      </RouterProvider>
     </QueryClientProvider>
   );
 };
@@ -226,10 +233,8 @@ describe('Дашборд сбоев расписаний', () => {
     vi.mocked(scheduleApi.getReliabilityLoadDashboard).mockResolvedValue(reliabilityDashboard);
     vi.mocked(scheduleApi.getFailureDashboard).mockResolvedValue(failureDashboard);
 
+    window.history.pushState({}, '', '/schedule/failures');
     renderPage();
-
-    await waitFor(() => expect(scheduleApi.getScheduleTimeline).toHaveBeenCalled());
-    fireEvent.click(screen.getByRole('button', { name: /Сбои/i }));
 
     await waitFor(() => expect(scheduleApi.getFailureDashboard).toHaveBeenCalled());
 

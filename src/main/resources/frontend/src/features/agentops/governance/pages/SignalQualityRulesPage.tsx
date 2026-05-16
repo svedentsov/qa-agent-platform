@@ -71,6 +71,99 @@ const defaultFormState: RuleFormState = {
   enabled: true,
 };
 
+const RULE_TEXTS: Record<string, { name: string; description: string }> = {
+  latency_ms_present: {
+    name: 'Сигнал задержки обязателен',
+    description: 'Перед расчётом метрик производительности должна быть доступна сквозная задержка.',
+  },
+  prompt_tokens_non_negative: {
+    name: 'Токены промпта не могут быть отрицательными',
+    description: 'Количество токенов промпта не может быть отрицательным.',
+  },
+  completion_tokens_non_negative: {
+    name: 'Токены ответа не могут быть отрицательными',
+    description: 'Количество токенов ответа не может быть отрицательным.',
+  },
+  cost_per_run_matches_model_pricing: {
+    name: 'Стоимость запуска должна соответствовать тарифам модели',
+    description: 'Стоимость запуска должна соответствовать числу токенов и настроенным тарифам модели.',
+  },
+  citation_count_lte_answer_claim_count: {
+    name: 'Цитат не может быть больше, чем утверждений в ответе',
+    description: 'Количество цитат не должно превышать количество утверждений в ответе.',
+  },
+  tool_error_count_lte_tool_call_count: {
+    name: 'Ошибок инструментов не может быть больше, чем вызовов',
+    description: 'Количество неуспешных вызовов инструментов не должно превышать общее число вызовов.',
+  },
+  reviewer_decision_present_for_critical: {
+    name: 'Решение ревьюера обязательно для критичных сценариев',
+    description: 'Для критичных сценариев должен быть передан сигнал с решением ревьюера.',
+  },
+  requirement_link_count_present_for_tms: {
+    name: 'Связи с требованиями обязательны для TMS-сценариев',
+    description: 'Для TMS-сценариев должны быть переданы связи с требованиями и доказательствами.',
+  },
+  baseline_diff_score_present_for_regression: {
+    name: 'Оценка отличия от базовой линии обязательна для регрессии',
+    description: 'Для регрессионной проверки должна быть доступна оценка отличия от базовой линии.',
+  },
+  structured_output_required: {
+    name: 'Структурированный вывод обязателен',
+    description: 'Структурированный вывод обязателен перед расчётом метрик, зависящих от схемы ответа.',
+  },
+};
+
+const GROUP_TEXTS: Record<string, { name: string; description: string }> = {
+  performance: {
+    name: 'Производительность',
+    description: 'Сигналы задержки и производительности времени выполнения.',
+  },
+  usage: {
+    name: 'Использование',
+    description: 'Сигналы учета токенов и использования.',
+  },
+  finance: {
+    name: 'Финансы',
+    description: 'Сигналы согласованности стоимости и тарифов.',
+  },
+  answer_quality: {
+    name: 'Качество ответа',
+    description: 'Сигналы утверждений, цитат и качества ответа.',
+  },
+  tooling: {
+    name: 'Инструменты',
+    description: 'Сигналы вызовов инструментов и ошибок инструментов.',
+  },
+  governance: {
+    name: 'Управление',
+    description: 'Сигналы ревью и политик управления.',
+  },
+  traceability: {
+    name: 'Трассируемость',
+    description: 'Сигналы связей с требованиями и доказательствами.',
+  },
+  regression: {
+    name: 'Регрессия',
+    description: 'Сигналы сравнения с базовой линией и регрессии.',
+  },
+};
+
+const PROFILE_TEXTS: Record<string, { name: string; description: string }> = {
+  default: {
+    name: 'Профиль по умолчанию',
+    description: 'Профиль качества по умолчанию для расчёта AgentOps-метрик.',
+  },
+  'support-quality': {
+    name: 'Качество поддержки',
+    description: 'Профиль качества для оценочных запусков агента поддержки.',
+  },
+  'release-readiness': {
+    name: 'Готовность к релизу',
+    description: 'Профиль качества для релизных и регрессионных проверок.',
+  },
+};
+
 const filterValue = (value: string): string | undefined => {
   const trimmed = value.trim();
   return trimmed && trimmed !== 'all' ? trimmed : undefined;
@@ -86,23 +179,10 @@ const enabledFilter = (value: string): boolean | '' => {
   return '';
 };
 
-const severityLabel = (value?: string | null): string => {
-  switch (value) {
-    case 'critical':
-      return 'Критический';
-    case 'medium':
-      return 'Средний';
-    case 'low':
-      return 'Низкий';
-    default:
-      return value || '-';
-  }
-};
-
 const actionLabel = (value?: string | null): string => {
   switch (value) {
     case 'block_metric_calculation':
-      return 'Блокировать расчет';
+      return 'Блокировать расчёт метрик';
     case 'reduce_confidence':
       return 'Снизить уверенность';
     default:
@@ -122,6 +202,9 @@ const conditionLabel = (value?: string | null): string => {
       return 'соответствует тарифам';
     case 'conditional_present':
       return 'обязателен по условию';
+    case 'equals':
+    case 'must_equal':
+      return 'равен ожидаемому значению';
     default:
       return value || '-';
   }
@@ -138,6 +221,39 @@ const checkStatusLabel = (value?: string | null): string => {
     default:
       return value || '-';
   }
+};
+
+const localizedRuleName = (code?: string | null, fallback?: string | null): string => {
+  const normalized = code?.trim().toLowerCase() ?? '';
+  const fallbackLabel = fallback?.trim();
+  return RULE_TEXTS[normalized]?.name ?? (fallbackLabel || normalized || '-');
+};
+
+const localizedRuleDescription = (code?: string | null, fallback?: string | null): string => {
+  const normalized = code?.trim().toLowerCase() ?? '';
+  return RULE_TEXTS[normalized]?.description ?? fallback?.trim() ?? '';
+};
+
+const localizedGroupName = (code?: string | null, fallback?: string | null): string => {
+  const normalized = code?.trim().toLowerCase() ?? '';
+  const fallbackLabel = fallback?.trim();
+  return GROUP_TEXTS[normalized]?.name ?? (fallbackLabel || normalized || '-');
+};
+
+const localizedGroupDescription = (code?: string | null, fallback?: string | null): string => {
+  const normalized = code?.trim().toLowerCase() ?? '';
+  return GROUP_TEXTS[normalized]?.description ?? fallback?.trim() ?? '-';
+};
+
+const localizedProfileName = (code?: string | null, fallback?: string | null): string => {
+  const normalized = code?.trim().toLowerCase() ?? '';
+  const fallbackLabel = fallback?.trim();
+  return PROFILE_TEXTS[normalized]?.name ?? (fallbackLabel || normalized || '-');
+};
+
+const formatProfileCode = (code?: string | null): string => {
+  const normalized = code?.trim().toLowerCase();
+  return normalized ? localizedProfileName(normalized, code) : '-';
 };
 
 const formatDateTime = (value?: string | null): string => {
@@ -165,8 +281,8 @@ const formatValue = (value: unknown): string => {
 
 const formFromRule = (rule: SignalQualityRuleResponse): RuleFormState => ({
   code: rule.code,
-  name: rule.name,
-  description: rule.description ?? '',
+  name: localizedRuleName(rule.code, rule.name),
+  description: localizedRuleDescription(rule.code, rule.description),
   signalCode: rule.signalCode,
   conditionType: rule.conditionType,
   conditionConfig: JSON.stringify(rule.conditionConfig ?? {}, null, 2),
@@ -290,6 +406,12 @@ export const SignalQualityRulesPage: React.FC = () => {
   const totalRules = rulesQuery.data?.pageMeta.total ?? 0;
   const activeRules = rules.filter((rule) => rule.enabled).length;
   const criticalRules = rules.filter((rule) => rule.severity === 'critical').length;
+  const ruleNameByCode = useMemo(() => {
+    const labels = new Map<string, string>();
+    rules.forEach((rule) => labels.set(rule.code, localizedRuleName(rule.code, rule.name)));
+    Object.entries(RULE_TEXTS).forEach(([code, text]) => labels.set(code, text.name));
+    return labels;
+  }, [rules]);
 
   const saveRuleMutation = useMutation({
     mutationFn: async ({ payload, mode, ruleId }: RuleSaveMutationInput) => {
@@ -319,7 +441,7 @@ export const SignalQualityRulesPage: React.FC = () => {
         ...withChangedBy({}),
       }),
     onSuccess: () => {
-      toast.success('Статус правила обновлен');
+      toast.success('Статус правила обновлён');
       void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'signal-quality-rules'] });
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : 'Не удалось обновить статус'),
@@ -386,7 +508,7 @@ export const SignalQualityRulesPage: React.FC = () => {
   return (
     <AgentOpsGovernanceTemplate
       title="Правила качества сигналов"
-      subtitle="Проверка полноты и корректности runtime-сигналов перед расчетом метрик."
+      subtitle="Проверка полноты и корректности сигналов времени выполнения перед расчётом метрик."
       toolbar={(
         <button type="button" className={styles.primaryButton} onClick={openCreateModal}>
           <Plus size={16} />
@@ -467,7 +589,7 @@ export const SignalQualityRulesPage: React.FC = () => {
           </select>
         </label>
         <label className={styles.filterControl}>
-          Severity
+          Критичность
           <select className={styles.select} value={severity} onChange={(event) => setSeverity(event.target.value)}>
             <option value="all">Все уровни</option>
             <option value="critical">Критический</option>
@@ -479,7 +601,7 @@ export const SignalQualityRulesPage: React.FC = () => {
           Действие
           <select className={styles.select} value={action} onChange={(event) => setAction(event.target.value)}>
             <option value="all">Все действия</option>
-            <option value="block_metric_calculation">Блокировать расчет</option>
+            <option value="block_metric_calculation">Блокировать расчёт метрик</option>
             <option value="reduce_confidence">Снизить уверенность</option>
           </select>
         </label>
@@ -508,12 +630,14 @@ export const SignalQualityRulesPage: React.FC = () => {
             />
           ) : null}
           {activeTab === 'groups' ? <GroupsPanel groups={groups} isLoading={referencesQuery.isLoading} /> : null}
-          {activeTab === 'profiles' ? <ProfilesPanel profiles={profiles} isLoading={referencesQuery.isLoading} /> : null}
+          {activeTab === 'profiles' ? (
+            <ProfilesPanel profiles={profiles} isLoading={referencesQuery.isLoading} ruleNameByCode={ruleNameByCode} />
+          ) : null}
           {activeTab === 'history' ? <HistoryPanel history={history} isLoading={historyQuery.isLoading} /> : null}
         </main>
 
         <aside className={styles.sideColumn}>
-          <SectionPanel title="Проверка качества сигнала" subtitle="Запуск проверки для конкретного run">
+          <SectionPanel title="Проверка качества сигнала" subtitle="Запуск проверки для конкретного запуска">
             <div className={styles.stack}>
               <label className={styles.filterControl}>
                 ID запуска
@@ -521,7 +645,7 @@ export const SignalQualityRulesPage: React.FC = () => {
                   className={styles.input}
                   value={runId}
                   onChange={(event) => setRunId(event.target.value)}
-                  placeholder="UUID run"
+                  placeholder="UUID запуска"
                 />
               </label>
               <label className={styles.filterControl}>
@@ -531,10 +655,10 @@ export const SignalQualityRulesPage: React.FC = () => {
                   value={profileCode}
                   onChange={(event) => setProfileCode(event.target.value)}
                 >
-                  <option value="">Default</option>
+                  <option value="">Профиль по умолчанию</option>
                   {profiles.map((profile) => (
                     <option key={profile.id} value={profile.code}>
-                      {profile.name}
+                      {localizedProfileName(profile.code, profile.name)}
                     </option>
                   ))}
                 </select>
@@ -606,7 +730,7 @@ const RulesTable: React.FC<RulesTableProps> = ({
               <th>Правило</th>
               <th>Сигнал</th>
               <th>Условие</th>
-              <th>Severity</th>
+              <th>Критичность</th>
               <th>Действие</th>
               <th>Домен</th>
               <th>Метрики</th>
@@ -620,7 +744,7 @@ const RulesTable: React.FC<RulesTableProps> = ({
               <tr key={rule.id}>
                 <td>
                   <div className={styles.metricNameCell}>
-                    <strong className={styles.metricName}>{rule.name}</strong>
+                    <strong className={styles.metricName}>{localizedRuleName(rule.code, rule.name)}</strong>
                     <span className={styles.metricCode}>{rule.code}</span>
                   </div>
                 </td>
@@ -676,8 +800,8 @@ const GroupsPanel: React.FC<{ groups: SignalQualityRuleGroupDto[]; isLoading: bo
             {groups.map((group) => (
               <tr key={group.id}>
                 <td>{group.code}</td>
-                <td>{group.name}</td>
-                <td>{group.description ?? '-'}</td>
+                <td>{localizedGroupName(group.code, group.name)}</td>
+                <td>{localizedGroupDescription(group.code, group.description)}</td>
                 <td>{group.sortOrder}</td>
                 <td><StatusPill value={group.enabled ? 'active' : 'disabled'} /></td>
               </tr>
@@ -689,7 +813,14 @@ const GroupsPanel: React.FC<{ groups: SignalQualityRuleGroupDto[]; isLoading: bo
   </SectionPanel>
 );
 
-const ProfilesPanel: React.FC<{ profiles: SignalQualityProfileDto[]; isLoading: boolean }> = ({ profiles, isLoading }) => (
+const formatProfileRules = (ruleCodes: string[], ruleNameByCode: Map<string, string>): string =>
+  ruleCodes.map((code) => ruleNameByCode.get(code) ?? localizedRuleName(code, code)).join(', ');
+
+const ProfilesPanel: React.FC<{
+  profiles: SignalQualityProfileDto[];
+  isLoading: boolean;
+  ruleNameByCode: Map<string, string>;
+}> = ({ profiles, isLoading, ruleNameByCode }) => (
   <SectionPanel title="Профили качества">
     {isLoading ? <div className={styles.loadingState}>Загрузка профилей...</div> : null}
     {!isLoading && profiles.length === 0 ? <div className={styles.emptyState}>Профили не настроены</div> : null}
@@ -702,15 +833,15 @@ const ProfilesPanel: React.FC<{ profiles: SignalQualityProfileDto[]; isLoading: 
               <th>Название</th>
               <th>Правила</th>
               <th>Статус</th>
-              <th>Обновлен</th>
+              <th>Обновлён</th>
             </tr>
           </thead>
           <tbody>
             {profiles.map((profile) => (
               <tr key={profile.id}>
                 <td>{profile.code}</td>
-                <td>{profile.name}</td>
-                <td>{profile.ruleCodes.join(', ')}</td>
+                <td>{localizedProfileName(profile.code, profile.name)}</td>
+                <td>{formatProfileRules(profile.ruleCodes, ruleNameByCode)}</td>
                 <td><StatusPill value={profile.enabled ? 'active' : 'disabled'} /></td>
                 <td>{formatDateTime(profile.updatedAt)}</td>
               </tr>
@@ -731,12 +862,12 @@ const HistoryPanel: React.FC<{ history: SignalQualityHistoryResponse[]; isLoadin
         <table className={styles.dataTable}>
           <thead>
             <tr>
-              <th>Run</th>
+              <th>Запуск</th>
               <th>Профиль</th>
               <th>Итог</th>
-              <th>Critical</th>
-              <th>Medium</th>
-              <th>Low</th>
+              <th>Критичные</th>
+              <th>Средние</th>
+              <th>Низкие</th>
               <th>Завершена</th>
             </tr>
           </thead>
@@ -744,7 +875,7 @@ const HistoryPanel: React.FC<{ history: SignalQualityHistoryResponse[]; isLoadin
             {history.map((item) => (
               <tr key={item.checkId}>
                 <td>{item.runId}</td>
-                <td>{item.profileCode ?? '-'}</td>
+                <td>{formatProfileCode(item.profileCode)}</td>
                 <td><StatusPill value={item.metricCalculationStatus} /></td>
                 <td>{item.critical}</td>
                 <td>{item.medium}</td>
@@ -808,15 +939,15 @@ const CheckResultPanel: React.FC<{
         </div>
         <div className={styles.drawerThresholdGrid}>
           <div>
-            <span>Critical</span>
+            <span>Критичные</span>
             <strong>{check.severityCounts.critical}</strong>
           </div>
           <div>
-            <span>Medium</span>
+            <span>Средние</span>
             <strong>{check.severityCounts.medium}</strong>
           </div>
           <div>
-            <span>Low</span>
+            <span>Низкие</span>
             <strong>{check.severityCounts.low}</strong>
           </div>
         </div>
@@ -893,7 +1024,7 @@ const RuleModal: React.FC<RuleModalProps> = ({
       <header className={styles.modalHeader}>
         <div>
           <h2>{mode === 'create' ? 'Создать правило' : 'Редактировать правило'}</h2>
-          <p>Условия применяются перед расчетом метрик.</p>
+          <p>Условия применяются перед расчётом метрик.</p>
         </div>
         <button type="button" className={styles.iconButton} onClick={onClose} title="Закрыть">
           <X size={16} />
@@ -915,21 +1046,22 @@ const RuleModal: React.FC<RuleModalProps> = ({
             className={styles.input}
             value={form.signalCode}
             onChange={(event) => onChange('signalCode', event.target.value)}
-            placeholder="latency_ms"
+            placeholder="например, latency_ms"
           />
         </label>
         <label>
           Условие
           <select className={styles.select} value={form.conditionType} onChange={(event) => onChange('conditionType', event.target.value)}>
-            <option value="must_be_present">must_be_present</option>
-            <option value="gte">gte</option>
-            <option value="lte_signal">lte_signal</option>
-            <option value="matches_model_pricing">matches_model_pricing</option>
-            <option value="conditional_present">conditional_present</option>
+            <option value="must_be_present">Должен присутствовать</option>
+            <option value="gte">Не меньше порога</option>
+            <option value="lte_signal">Не больше другого сигнала</option>
+            <option value="matches_model_pricing">Соответствует тарифам модели</option>
+            <option value="conditional_present">Обязателен по условию</option>
+            <option value="equals">Равен ожидаемому значению</option>
           </select>
         </label>
         <label>
-          Severity
+          Критичность
           <select className={styles.select} value={form.severity} onChange={(event) => onChange('severity', event.target.value)}>
             <option value="critical">Критический</option>
             <option value="medium">Средний</option>
@@ -939,7 +1071,7 @@ const RuleModal: React.FC<RuleModalProps> = ({
         <label>
           Действие
           <select className={styles.select} value={form.action} onChange={(event) => onChange('action', event.target.value)}>
-            <option value="block_metric_calculation">Блокировать расчет</option>
+            <option value="block_metric_calculation">Блокировать расчёт метрик</option>
             <option value="reduce_confidence">Снизить уверенность</option>
           </select>
         </label>
@@ -963,7 +1095,7 @@ const RuleModal: React.FC<RuleModalProps> = ({
             <option value="">Без группы</option>
             {groups.map((group) => (
               <option key={group.id} value={group.id}>
-                {group.name}
+                {localizedGroupName(group.code, group.name)}
               </option>
             ))}
           </select>
@@ -974,7 +1106,7 @@ const RuleModal: React.FC<RuleModalProps> = ({
             className={styles.input}
             value={form.metricCodes}
             onChange={(event) => onChange('metricCodes', event.target.value)}
-            placeholder="accuracy, cost_per_run"
+            placeholder="например, accuracy, cost_per_run"
           />
         </label>
         <label className={styles.formWide}>
