@@ -5105,11 +5105,13 @@
   flex-wrap: wrap;
 }
 
+.alertsAlertActions .primaryButton,
 .alertsAlertActions .secondaryButton,
 .alertsAlertActions .ghostButton {
   min-height: 30px;
   padding: 0 9px;
   font-size: 12px;
+  text-decoration: none;
 }
 
 .alertsStepEditor {
@@ -5149,18 +5151,342 @@
   font-weight: 760;
 }
 
+.evaluationAlertsRoot {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.evaluationAlertsLive {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #166534;
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0;
+}
+
+.evaluationAlertsKpiGrid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.evaluationAlertsKpiCard,
+.evaluationAlertsKpiSkeleton {
+  min-height: 116px;
+  border: 1px solid #dbe3f5;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.evaluationAlertsKpiCard {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  padding: 14px;
+}
+
+.evaluationAlertsKpiSkeleton {
+  background: linear-gradient(90deg, #f8fafc, #eef2ff, #f8fafc);
+  background-size: 220% 100%;
+}
+
+.evaluationAlertsKpiCard > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  color: #1d4ed8;
+  background: #eff6ff;
+}
+
+.evaluationAlertsKpiCard div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.evaluationAlertsKpiCard small {
+  overflow: hidden;
+  color: #1e293b;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.evaluationAlertsKpiCard strong {
+  color: #0f172a;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.evaluationAlertsKpiCard em {
+  color: #64748b;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.evaluationAlertsKpiCard em[data-direction='up'] {
+  color: #dc2626;
+}
+
+.evaluationAlertsKpiCard em[data-direction='down'] {
+  color: #2563eb;
+}
+
+.evaluationAlertsKpiwarning > span {
+  color: #b45309;
+  background: #fef3c7;
+}
+
+.evaluationAlertsKpicritical > span,
+.evaluationAlertsKpiattention > span {
+  color: #b91c1c;
+  background: #fee2e2;
+}
+
+.evaluationAlertsWorkspaceGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 14px;
+  align-items: start;
+  min-width: 0;
+}
+
+.evaluationAlertsTable {
+  min-width: 1320px;
+}
+
+.evaluationAlertsTable input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: #2563eb;
+}
+
+.evaluationAlertsBulkBar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+  padding: 10px;
+}
+
+.evaluationAlertsBulkBar > span {
+  color: #475569;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.evaluationAlertsChartsGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: 14px;
+  min-width: 0;
+}
+
+.evaluationAlertsChart {
+  width: 100%;
+  height: 270px;
+  min-width: 0;
+}
+
+.evaluationAlertsDomainPanel {
+  display: grid;
+  grid-template-columns: minmax(150px, 190px) minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+}
+
+.evaluationAlertsDomainLegend {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.evaluationAlertsDomainLegend div {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.evaluationAlertsDomainLegend span {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+}
+
+.evaluationAlertsDomainLegend strong,
+.evaluationAlertsDomainLegend small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.evaluationAlertsDomainLegend strong {
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 760;
+}
+
+.evaluationAlertsDomainLegend small {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.evaluationAlertsIncidentHeader,
+.evaluationAlertsAckRow,
+.evaluationAlertsRuleRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.evaluationAlertsAckRow,
+.evaluationAlertsRuleRow {
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  border-bottom: 1px solid #e2e8f0;
+  padding: 0 0 8px;
+}
+
+.evaluationAlertsRuleRow {
+  grid-template-columns: 20px minmax(0, 1fr);
+}
+
+.evaluationAlertsAckRow:last-child,
+.evaluationAlertsRuleRow:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.evaluationAlertsAckRow svg,
+.evaluationAlertsRuleRow svg {
+  color: #16a34a;
+}
+
+.evaluationAlertsAckRow strong,
+.evaluationAlertsRuleRow strong {
+  display: block;
+  overflow: hidden;
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 760;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.evaluationAlertsAckRow small,
+.evaluationAlertsRuleRow small,
+.alertsRecentAlert small {
+  display: block;
+  overflow: hidden;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.evaluationAlertsAckRow > span {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.evaluationAlertsDefinitionList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+
+.evaluationAlertsDefinitionList div {
+  display: grid;
+  grid-template-columns: minmax(110px, 0.8fr) minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+}
+
+.evaluationAlertsDefinitionList dt {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.evaluationAlertsDefinitionList dd {
+  margin: 0;
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.evaluationAlertsNoisyList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-top: 1px solid #e2e8f0;
+  margin-top: 10px;
+  padding-top: 10px;
+}
+
+.evaluationAlertsNoisyList strong {
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 780;
+}
+
+.evaluationAlertsNoisyList span {
+  overflow: hidden;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 @media (max-width: 1180px) {
-  .alertsWorkspaceGrid {
+  .alertsWorkspaceGrid,
+  .evaluationAlertsWorkspaceGrid,
+  .evaluationAlertsChartsGrid {
     grid-template-columns: 1fr;
   }
 
-  .alertsSummaryGrid {
+  .alertsSummaryGrid,
+  .evaluationAlertsKpiGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 720px) {
-  .alertsSummaryGrid {
+  .alertsSummaryGrid,
+  .evaluationAlertsKpiGrid,
+  .evaluationAlertsDomainPanel {
     grid-template-columns: 1fr;
   }
 

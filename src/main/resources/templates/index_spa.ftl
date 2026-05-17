@@ -23,8 +23,8 @@
           Режим Production: подключаем скомпилированные и версионированные ассеты.
           Пути абсолютные, так как Spring Boot будет отдавать их из директории static.
         -->
-        <link rel="stylesheet" href="/assets/main.css?v=chat-scroll-layering-20260516-v1">
-        <script type="module" defer src="/assets/main.js?v=chat-scroll-layering-20260516-v1"></script>
+        <link rel="stylesheet" href="/assets/main.css?v=chat-table-spacing-20260517-v1">
+        <script type="module" defer src="/assets/main.js?v=chat-table-spacing-20260517-v1"></script>
     </#if>
 </head>
 <body>

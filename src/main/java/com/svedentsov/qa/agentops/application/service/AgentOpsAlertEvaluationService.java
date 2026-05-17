@@ -72,10 +72,10 @@ public class AgentOpsAlertEvaluationService {
             return Mono.just(0);
         }
         return buildCandidates(scorecard)
-                .flatMapMany(Flux::fromIterable)
-                .concatMap(this::upsertAlert)
-                .collectList()
-                .map(List::size);
+                .flatMap(candidates -> Flux.fromIterable(candidates)
+                        .concatMap(this::upsertAlert)
+                        .collectList()
+                        .flatMap(saved -> autoCloseRecovered(scorecard, candidates).thenReturn(saved.size())));
     }
 
     public Mono<AgentOpsAlertDryRunResponse> dryRun(AgentOpsAlertDryRunRequest request) {
@@ -326,7 +326,7 @@ public class AgentOpsAlertEvaluationService {
                 .agentName(candidate.agentName())
                 .title(candidate.title())
                 .message(candidate.message())
-                .details(jsonService.toJson(candidate.details()))
+                .details(jsonService.toJson(initialObservationDetails(candidate, now)))
                 .metricName(candidate.metricName())
                 .metricValue(candidate.metricValue())
                 .thresholdValue(candidate.thresholdValue())
@@ -358,7 +358,7 @@ public class AgentOpsAlertEvaluationService {
         alert.setRunId(candidate.runId());
         alert.setTitle(candidate.title());
         alert.setMessage(candidate.message());
-        alert.setDetails(jsonService.toJson(candidate.details()));
+        alert.setDetails(jsonService.toJson(mergeObservationDetails(alert, candidate, now)));
         alert.setMetricName(candidate.metricName());
         alert.setMetricValue(candidate.metricValue());
         alert.setThresholdValue(candidate.thresholdValue());
@@ -393,6 +393,44 @@ public class AgentOpsAlertEvaluationService {
                 .details(jsonService.toJson(details == null ? Map.of() : details))
                 .createdAt(OffsetDateTime.now(ZoneOffset.UTC))
                 .build());
+    }
+
+    private Mono<Integer> autoCloseRecovered(ScorecardResponse scorecard, List<AlertCandidate> currentCandidates) {
+        Set<String> activeDedupeKeys = currentCandidates.stream()
+                .map(AlertCandidate::dedupeKey)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        return alertRepository.findOpenEvaluationAlerts(scorecard.projectId(), scorecard.modelVersionId(), scorecard.agentName(), 200)
+                .filter(alert -> alert.getDedupeKey() != null)
+                .filter(alert -> !activeDedupeKeys.contains(alert.getDedupeKey()))
+                .concatMap(alert -> resolveRecoveredAlert(alert, scorecard, now))
+                .reduce(0, Integer::sum);
+    }
+
+    private Mono<Integer> resolveRecoveredAlert(AgentAlert alert, ScorecardResponse scorecard, OffsetDateTime now) {
+        alert.setStatus("RESOLVED");
+        alert.setResolvedAt(now);
+        alert.setResolvedBy(ENGINE_ACTOR);
+        alert.setEscalationCompleted(true);
+        alert.setNextEscalationAt(null);
+        alert.setSnoozedUntil(null);
+        alert.setUpdatedAt(now);
+
+        Map<String, Object> details = baseDetails(scorecard);
+        details.put("autoCloseRule", "not_reproduced_in_latest_scorecard");
+        details.put("dedupeKey", alert.getDedupeKey());
+        details.put("previousAlertId", alert.getId());
+        return alertRepository.save(alert)
+                .flatMap(saved -> recordAction(
+                        saved,
+                        "auto_closed",
+                        "completed",
+                        ENGINE_ACTOR,
+                        "Оповещение не воспроизвелось в свежей оценке",
+                        details
+                ))
+                .thenReturn(1);
     }
 
     private ScorecardResponse mapScorecard(AgentOpsScorecard scorecard) {
@@ -493,6 +531,8 @@ public class AgentOpsAlertEvaluationService {
                 String.valueOf(scorecard.projectId()),
                 String.valueOf(scorecard.modelVersionId()),
                 normalize(scorecard.agentName()),
+                normalize(contextValue(scorecard, "environment", "unknown")),
+                normalize(contextValue(scorecard, "scenarioPackageCode", "unknown")),
                 normalize(sourceType),
                 sourceRuleId == null ? normalize(sourceCode) : sourceRuleId.toString());
     }
@@ -508,7 +548,51 @@ public class AgentOpsAlertEvaluationService {
         details.put("verdict", scorecard.verdict());
         details.put("totalScore", scorecard.totalScore());
         details.put("calculatedAt", scorecard.calculatedAt());
+        details.put("environment", contextValue(scorecard, "environment", "unknown"));
+        details.put("scenarioPackageCode", contextValue(scorecard, "scenarioPackageCode", "unknown"));
+        details.put("domainCode", contextValue(scorecard, "domainCode", "general"));
         return details;
+    }
+
+    private Map<String, Object> initialObservationDetails(AlertCandidate candidate, OffsetDateTime now) {
+        Map<String, Object> details = new LinkedHashMap<>(candidate.details());
+        details.put("observedCount", 1);
+        details.put("firstObservedAt", now);
+        details.put("lastObservedAt", now);
+        details.put("dedupeKey", candidate.dedupeKey());
+        details.put("sourceType", candidate.sourceType());
+        details.put("sourceCode", candidate.sourceCode());
+        return details;
+    }
+
+    private Map<String, Object> mergeObservationDetails(AgentAlert alert, AlertCandidate candidate, OffsetDateTime now) {
+        Map<String, Object> details = new LinkedHashMap<>(jsonService.toMap(alert.getDetails()));
+        details.putAll(candidate.details());
+        details.put("observedCount", intDetail(details.get("observedCount")) + 1);
+        details.putIfAbsent("firstObservedAt", alert.getTriggeredAt());
+        details.put("lastObservedAt", now);
+        details.put("dedupeKey", candidate.dedupeKey());
+        details.put("sourceType", candidate.sourceType());
+        details.put("sourceCode", candidate.sourceCode());
+        return details;
+    }
+
+    private int intDetail(Object value) {
+        if (value instanceof Number number) {
+            return Math.max(0, number.intValue());
+        }
+        if (value instanceof String text) {
+            try {
+                return Math.max(0, Integer.parseInt(text));
+            } catch (NumberFormatException ignored) {
+                return 0;
+            }
+        }
+        return 0;
+    }
+
+    private String contextValue(ScorecardResponse scorecard, String key, String fallback) {
+        return fallback;
     }
 
     private String statusCondition(ScoringSimulationResponse.MetricScoreDto score, BigDecimal threshold) {

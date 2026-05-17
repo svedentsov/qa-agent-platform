@@ -6,7 +6,6 @@ import { SourceCitation } from '../../../types';
 import { MarkdownSurface, MermaidDiagram } from '../../../components/shared/atoms';
 import { TextHighlighter } from '../../../components/TextHighlighter';
 import { Tooltip } from '../../../components/Tooltip';
-import { ScrollOverlay } from '../../../components/scroll/organisms/ScrollOverlay';
 import { CodeBlock } from './CodeBlock';
 import styles from './ChatMessage.module.css';
 
@@ -481,18 +480,14 @@ const MarkdownTableFrame: FC<MarkdownTableFrameProps> = React.memo(({ children, 
           </button>
         </Tooltip>
       </div>
-      <ScrollOverlay
+      <div
         ref={scrollAreaRef}
         className={styles.markdownTableScroll}
-        hideVerticalScrollbar
-        horizontalOverlayOffsetX={5}
-        routeVerticalWheelToAncestor
-        scrollRight={false}
       >
         <table {...tableProps} ref={tableRef}>
           {children}
         </table>
-      </ScrollOverlay>
+      </div>
     </div>
   );
 });

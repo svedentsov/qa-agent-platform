@@ -9,6 +9,7 @@ import {
   AlertsEscalationsRuleEnabledPayload,
   AlertsEscalationsRulePayload,
   AlertsEscalationsWorkspaceQuery,
+  EvaluationAlertsDashboardQuery,
   AgentMetricsEvaluationRunRequest,
   AgentMetricsDashboardQuery,
   TrendsDriftDashboardQuery,
@@ -635,6 +636,13 @@ export const useAlertsEscalationsWorkspace = (query: AlertsEscalationsWorkspaceQ
     queryFn: () => agentOpsGovernanceApi.getAlertsEscalationsWorkspace(query),
   });
 
+export const useEvaluationAlertsDashboard = (query: EvaluationAlertsDashboardQuery = {}) =>
+  useQuery({
+    queryKey: ['agentops', 'governance', 'evaluation-alerts-dashboard', query],
+    queryFn: () => agentOpsGovernanceApi.getEvaluationAlertsDashboard(query),
+    refetchInterval: 15_000,
+  });
+
 export const useCreateAlertsEscalationsRule = () => {
   const queryClient = useQueryClient();
   return useMutation({
@@ -680,6 +688,7 @@ export const useAcknowledgeAlert = () => {
       agentOpsGovernanceApi.acknowledgeAlert(alertId, payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'alerts-escalations-workspace'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'evaluation-alerts-dashboard'] });
     },
   });
 };
@@ -691,6 +700,18 @@ export const useResolveAlert = () => {
       agentOpsGovernanceApi.resolveAlert(alertId, payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'alerts-escalations-workspace'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'evaluation-alerts-dashboard'] });
+    },
+  });
+};
+
+export const useCreateEvaluationAlertIncident = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ alertId, payload }: { alertId: string; payload: AlertsEscalationsAlertActionPayload }) =>
+      agentOpsGovernanceApi.createEvaluationAlertIncident(alertId, payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'evaluation-alerts-dashboard'] });
     },
   });
 };
@@ -702,6 +723,7 @@ export const useAssignAlert = () => {
       agentOpsGovernanceApi.assignAlert(alertId, payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'alerts-escalations-workspace'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'evaluation-alerts-dashboard'] });
     },
   });
 };
@@ -713,6 +735,7 @@ export const useSnoozeAlert = () => {
       agentOpsGovernanceApi.snoozeAlert(alertId, payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'alerts-escalations-workspace'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'evaluation-alerts-dashboard'] });
     },
   });
 };
@@ -724,6 +747,7 @@ export const useCommentAlert = () => {
       agentOpsGovernanceApi.commentAlert(alertId, payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'alerts-escalations-workspace'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'evaluation-alerts-dashboard'] });
     },
   });
 };

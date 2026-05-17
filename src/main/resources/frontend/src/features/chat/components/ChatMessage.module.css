@@ -95,7 +95,7 @@
     position: relative;
     width: 100%;
     max-width: 100%;
-    margin: 0.75rem 0 1rem;
+    margin: 0.75rem 0 0.25rem;
     overflow: hidden;
     color: hsl(var(--foreground));
     background: hsl(var(--background));
@@ -131,18 +131,6 @@
     opacity: 1;
 }
 
-.markdownTableFrame:not(:hover):not(:focus-within) :global([class*="overlayHorizontal"]:not([data-scrollbar-dragging="true"])) {
-    opacity: 0 !important;
-    pointer-events: none;
-}
-
-.markdownTableFrame:hover :global([class*="overlayHorizontal"]),
-.markdownTableFrame:focus-within :global([class*="overlayHorizontal"]),
-.markdownTableFrame :global([class*="overlayHorizontal"][data-scrollbar-dragging="true"]) {
-    opacity: 1 !important;
-    pointer-events: auto;
-}
-
 .markdownTableActions {
     position: absolute;
     top: 4px;
@@ -153,8 +141,11 @@
     gap: 0.25rem;
     padding: 2px;
     background: #fff;
+    border: 1px solid hsl(var(--border-subtle));
     border-radius: 8px;
-    box-shadow: 0 2px 8px hsl(var(--foreground) / 0.08);
+    box-shadow:
+        0 3px 8px -5px hsl(var(--foreground) / 0.22),
+        0 1px 3px hsl(var(--foreground) / 0.08);
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.15s ease;
@@ -193,7 +184,15 @@
 
 .markdownTableScroll {
     max-width: 100%;
-    overflow-y: hidden;
+    overflow: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.markdownTableScroll::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
 }
 
 .markdownTableFrame :global(table) {

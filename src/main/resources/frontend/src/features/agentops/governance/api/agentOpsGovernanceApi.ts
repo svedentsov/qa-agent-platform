@@ -36,6 +36,9 @@ import {
   AgentEvaluationQuery,
   EvaluationModelRuleResponse,
   EvaluationModelConfigurationResponse,
+  EvaluationAlertsDashboardQuery,
+  EvaluationAlertsDashboardResponse,
+  EvaluationAlertsIncidentDto,
   EvaluationModelHistoryResponse,
   EvaluationModelSummaryResponse,
   EvaluationModelVersionCompareResponse,
@@ -342,6 +345,26 @@ export const agentOpsGovernanceApi = {
     const response = await api.get<AlertsEscalationsWorkspaceResponse>('/agentops/alerts-escalations/workspace', {
       params: stripEmpty(query),
     });
+    return response.data;
+  },
+
+  async getEvaluationAlertsDashboard(
+    query: EvaluationAlertsDashboardQuery = {}
+  ): Promise<EvaluationAlertsDashboardResponse> {
+    const response = await api.get<EvaluationAlertsDashboardResponse>('/agentops/evaluation-alerts/dashboard', {
+      params: stripEmpty(withCanonicalDomainParams(query)),
+    });
+    return response.data;
+  },
+
+  async createEvaluationAlertIncident(
+    alertId: string,
+    payload: AlertsEscalationsAlertActionPayload = {}
+  ): Promise<EvaluationAlertsIncidentDto> {
+    const response = await api.post<EvaluationAlertsIncidentDto>(
+      `/agentops/evaluation-alerts/alerts/${alertId}/incident`,
+      payload
+    );
     return response.data;
   },
 

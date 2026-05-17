@@ -3,6 +3,7 @@ export { MetricRelationsPage } from './pages/MetricRelationsPage';
 export { SignalMetricMappingPage } from './pages/SignalMetricMappingPage';
 export { SignalQualityRulesPage } from './pages/SignalQualityRulesPage';
 export { AlertsEscalationsPage } from './pages/AlertsEscalationsPage';
+export { EvaluationAlertsDashboardPage } from './pages/EvaluationAlertsDashboardPage';
 export { MetricCatalogPage } from './pages/MetricCatalogPage';
 export { RawSignalRegistryPage } from './pages/RawSignalRegistryPage';
 export { SignalCoverageMatrixPage } from './pages/SignalCoverageMatrixPage';

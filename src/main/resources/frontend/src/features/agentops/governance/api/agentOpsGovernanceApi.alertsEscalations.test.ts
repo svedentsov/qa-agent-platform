@@ -88,6 +88,7 @@ describe('alerts and escalations API', () => {
     await agentOpsGovernanceApi.assignAlert('alert-1', { actor: 'lead', assignee: 'qa-owner' });
     await agentOpsGovernanceApi.snoozeAlert('alert-1', { actor: 'lead', snoozeUntil: '2026-05-16T10:00:00Z' });
     await agentOpsGovernanceApi.commentAlert('alert-1', { actor: 'lead', comment: 'Проверяем первопричину' });
+    await agentOpsGovernanceApi.createEvaluationAlertIncident('alert-1', { actor: 'lead', comment: 'Эскалируем как инцидент' });
 
     expect(api.post).toHaveBeenCalledWith('/agentops/alerts-escalations/rules/dry-run', {
       scorecardId: 'scorecard-1',
@@ -103,6 +104,10 @@ describe('alerts and escalations API', () => {
     expect(api.post).toHaveBeenCalledWith('/agentops/alerts-escalations/alerts/alert-1/comments', {
       actor: 'lead',
       comment: 'Проверяем первопричину',
+    });
+    expect(api.post).toHaveBeenCalledWith('/agentops/evaluation-alerts/alerts/alert-1/incident', {
+      actor: 'lead',
+      comment: 'Эскалируем как инцидент',
     });
   });
 

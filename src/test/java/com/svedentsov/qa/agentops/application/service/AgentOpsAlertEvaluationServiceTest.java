@@ -102,6 +102,7 @@ class AgentOpsAlertEvaluationServiceTest {
         AtomicReference<AgentAlert> savedAlert = new AtomicReference<>();
         stubRuleEngineInputs();
         when(alertRepository.findOpenByDedupeKey(anyString())).thenReturn(Mono.empty());
+        when(alertRepository.findOpenEvaluationAlerts(PROJECT_ID, VERSION_ID, "Quality Agent", 200)).thenReturn(Flux.empty());
         when(alertRepository.save(any(AgentAlert.class))).thenAnswer(invocation -> {
             AgentAlert alert = invocation.getArgument(0);
             alert.setId(UUID.randomUUID());
@@ -129,6 +130,12 @@ class AgentOpsAlertEvaluationServiceTest {
         assertEquals(CHAIN_ID, alert.getEscalationChainId());
         assertEquals("ACTIVE", alert.getStatus());
         assertNotNull(alert.getNextEscalationAt());
+        Map<String, Object> details = jsonService.toMap(alert.getDetails());
+        assertEquals(1, ((Number) details.get("observedCount")).intValue());
+        assertEquals("unknown", details.get("environment"));
+        assertEquals("unknown", details.get("scenarioPackageCode"));
+        assertEquals("general", details.get("domainCode"));
+        assertTrue(alert.getDedupeKey().contains(":unknown:unknown:"));
         verify(notificationService).notifyInitial(alert);
     }
 
@@ -137,6 +144,7 @@ class AgentOpsAlertEvaluationServiceTest {
         AtomicReference<AgentAlert> savedAlert = new AtomicReference<>();
         stubRuleEngineInputs(metricRuleWithoutAction());
         when(alertRepository.findOpenByDedupeKey(anyString())).thenReturn(Mono.empty());
+        when(alertRepository.findOpenEvaluationAlerts(PROJECT_ID, VERSION_ID, "Quality Agent", 200)).thenReturn(Flux.empty());
         when(alertRepository.save(any(AgentAlert.class))).thenAnswer(invocation -> {
             AgentAlert alert = invocation.getArgument(0);
             alert.setId(UUID.randomUUID());
@@ -180,6 +188,34 @@ class AgentOpsAlertEvaluationServiceTest {
         verify(notificationService, never()).notifyInitial(any(AgentAlert.class));
     }
 
+    @Test
+    void shouldAutoCloseRecoveredEvaluationAlertWhenLatestScorecardDoesNotTriggerIt() {
+        UUID alertId = UUID.fromString("20000000-0000-0000-0000-000000000008");
+        AgentAlert openAlert = AgentAlert.builder()
+                .id(alertId)
+                .alertType("evaluation_metric_rule")
+                .severity("critical")
+                .projectId(PROJECT_ID)
+                .modelVersionId(VERSION_ID)
+                .agentName("Quality Agent")
+                .dedupeKey("old-dedupe-key")
+                .status("ACTIVE")
+                .build();
+        stubRuleEngineInputs();
+        when(alertRepository.findOpenEvaluationAlerts(PROJECT_ID, VERSION_ID, "Quality Agent", 200)).thenReturn(Flux.just(openAlert));
+        when(alertRepository.save(any(AgentAlert.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        when(actionRepository.save(any(AgentOpsAlertEventAction.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+
+        StepVerifier.create(service.evaluateAndPersist(recoveredScorecardResponse()))
+                .expectNext(0)
+                .verifyComplete();
+
+        assertEquals("RESOLVED", openAlert.getStatus());
+        assertEquals("agentops-alert-engine", openAlert.getResolvedBy());
+        assertTrue(openAlert.isEscalationCompleted());
+        verify(actionRepository).save(any(AgentOpsAlertEventAction.class));
+    }
+
     private void stubRuleEngineInputs() {
         stubRuleEngineInputs(metricRule());
     }
@@ -200,6 +236,21 @@ class AgentOpsAlertEvaluationServiceTest {
                 .agentName("Quality Agent")
                 .agentLevel("L4")
                 .metricScores(List.of(metricScore()))
+                .hardGateResults(List.of())
+                .groupScores(Map.of())
+                .calculatedAt(NOW)
+                .build();
+    }
+
+    private ScorecardResponse recoveredScorecardResponse() {
+        return ScorecardResponse.builder()
+                .id(SCORECARD_ID)
+                .projectId(PROJECT_ID)
+                .modelVersionId(VERSION_ID)
+                .runId(RUN_ID)
+                .agentName("Quality Agent")
+                .agentLevel("L4")
+                .metricScores(List.of())
                 .hardGateResults(List.of())
                 .groupScores(Map.of())
                 .calculatedAt(NOW)

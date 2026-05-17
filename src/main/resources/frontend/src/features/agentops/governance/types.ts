@@ -997,6 +997,201 @@ export interface AlertsEscalationsChainPayload {
   actor?: string;
 }
 
+export interface EvaluationAlertsDashboardQuery {
+  projectId?: string | null;
+  modelVersionId?: string | null;
+  period?: string;
+  periodStart?: string | null;
+  periodEnd?: string | null;
+  severity?: string;
+  domain?: string;
+  agentName?: string;
+  environment?: string;
+  scenarioPackageCode?: string;
+  escalationStage?: string;
+  status?: string;
+  responsible?: string;
+  offset?: number;
+  limit?: number;
+}
+
+export interface EvaluationAlertsKpiDto {
+  key: string;
+  label: string;
+  value: number;
+  deltaPercent?: number | null;
+  deltaDirection: 'up' | 'down' | 'flat' | string;
+  deltaLabel: string;
+  tone: string;
+}
+
+export interface EvaluationAlertsActiveAlertDto {
+  id: string;
+  alertType: string;
+  severity: string;
+  scorecardId?: string | null;
+  runId?: string | null;
+  sourceCode?: string | null;
+  dedupeKey?: string | null;
+  metricCode?: string | null;
+  metricName?: string | null;
+  thresholdLabel?: string | null;
+  observedValue?: number | null;
+  thresholdValue?: number | null;
+  domainCode?: string | null;
+  domainName?: string | null;
+  agentName?: string | null;
+  agentLevel?: string | null;
+  environment?: string | null;
+  scenarioPackageCode?: string | null;
+  scenarioPackageName?: string | null;
+  escalationStage: string;
+  escalationStepTitle?: string | null;
+  responsible?: string | null;
+  status: string;
+  confirmationRequired: boolean;
+  hardGate: boolean;
+  slaRisk?: 'normal' | 'warning' | 'breached' | string;
+  repeatCount?: number | null;
+  ageSeconds: number;
+  triggeredAt?: string | null;
+  nextEscalationAt?: string | null;
+  lastObservedAt?: string | null;
+  inspectorPath?: string | null;
+  lineagePath?: string | null;
+  title?: string | null;
+  message?: string | null;
+  details?: Record<string, unknown>;
+}
+
+export interface EvaluationAlertsRouteStepDto {
+  level: number;
+  stage: string;
+  title: string;
+  targetType?: string | null;
+  target?: string | null;
+  waitMinutes: number;
+  queuedAlerts: number;
+  state: string;
+}
+
+export interface EvaluationAlertsIncidentDto {
+  code: string;
+  alertId?: string | null;
+  severity: string;
+  status: string;
+  title: string;
+  summary?: string | null;
+  agentName?: string | null;
+  ageSeconds: number;
+  openedAt?: string | null;
+}
+
+export interface EvaluationAlertsAutoCloseRuleDto {
+  code: string;
+  title: string;
+  description: string;
+  enabled: boolean;
+}
+
+export interface EvaluationAlertsDeduplicationPolicyDto {
+  keyPattern: string;
+  window: string;
+  similarityThresholdPercent: number;
+  action: string;
+}
+
+export interface EvaluationAlertsTrendBucketDto {
+  bucketStart: string;
+  label: string;
+  info: number;
+  warning: number;
+  critical: number;
+  hardGate: number;
+  total: number;
+}
+
+export interface EvaluationAlertsDomainDistributionDto {
+  domainCode: string;
+  domainName: string;
+  color: string;
+  count: number;
+  percent: number;
+}
+
+export interface EvaluationAlertsAcknowledgementDto {
+  alertId?: string | null;
+  actor?: string | null;
+  agentName?: string | null;
+  metricName?: string | null;
+  title?: string | null;
+  ageSeconds: number;
+  acknowledgedAt?: string | null;
+}
+
+export interface EvaluationAlertsTopDimensionDto {
+  code?: string | null;
+  label: string;
+  count: number;
+  percent: number;
+}
+
+export interface EvaluationAlertsOperationalMetricsDto {
+  mttaSeconds?: number | null;
+  mttrSeconds?: number | null;
+  repeatRatePercent?: number | null;
+  autoCloseRatioPercent?: number | null;
+  totalObservations: number;
+  topNoisyAgents: EvaluationAlertsTopDimensionDto[];
+  topNoisyDomains: EvaluationAlertsTopDimensionDto[];
+  topNoisyMetrics: EvaluationAlertsTopDimensionDto[];
+}
+
+export interface EvaluationAlertsFacetDto {
+  value: string;
+  label: string;
+  count: number;
+}
+
+export interface EvaluationAlertsDashboardResponse {
+  generatedAt: string;
+  periodStart: string;
+  periodEnd: string;
+  periodLabel: string;
+  live: boolean;
+  refreshIntervalSeconds: number;
+  kpis: EvaluationAlertsKpiDto[];
+  activeAlerts: EvaluationAlertsActiveAlertDto[];
+  escalationRoute: {
+    chainId?: string | null;
+    chainName: string;
+    steps: EvaluationAlertsRouteStepDto[];
+  };
+  recentIncidents: EvaluationAlertsIncidentDto[];
+  autoCloseRules: EvaluationAlertsAutoCloseRuleDto[];
+  deduplication: EvaluationAlertsDeduplicationPolicyDto;
+  trend: EvaluationAlertsTrendBucketDto[];
+  domainDistribution: EvaluationAlertsDomainDistributionDto[];
+  recentAcknowledgements: EvaluationAlertsAcknowledgementDto[];
+  operationalMetrics?: EvaluationAlertsOperationalMetricsDto | null;
+  filters: {
+    severities: EvaluationAlertsFacetDto[];
+    statuses: EvaluationAlertsFacetDto[];
+    domains: EvaluationAlertsFacetDto[];
+    agents: EvaluationAlertsFacetDto[];
+    environments: EvaluationAlertsFacetDto[];
+    scenarioPackages: EvaluationAlertsFacetDto[];
+    escalationStages: EvaluationAlertsFacetDto[];
+    responsibles: EvaluationAlertsFacetDto[];
+  };
+  pageMeta: {
+    offset: number;
+    limit: number;
+    total: number;
+    hasMore: boolean;
+  };
+}
+
 export interface EvaluationModelSummaryResponse {
   id: string;
   projectId?: string | null;
