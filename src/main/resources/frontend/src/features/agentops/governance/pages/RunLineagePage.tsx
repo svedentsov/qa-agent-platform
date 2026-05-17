@@ -394,7 +394,7 @@ export const RunLineagePage: React.FC = () => {
           <section className={styles.lineageHeaderStrip}>
             <div>
               <span className={styles.kpiTitle}>Статус</span>
-              <StatusPill value={lineage.runHeader.status ?? 'unknown'} />
+              <StatusPill value={lineage.runHeader.status} />
             </div>
             <div>
               <span className={styles.kpiTitle}>Дата</span>

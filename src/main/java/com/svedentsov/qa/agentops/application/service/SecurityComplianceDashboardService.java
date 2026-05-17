@@ -332,7 +332,7 @@ public class SecurityComplianceDashboardService {
                 .delta(null)
                 .formattedDelta(null)
                 .deltaDirection(null)
-                .severity(value == null ? "unknown" : severityForHigher(value))
+                .severity(value == null ? null : severityForHigher(value))
                 .status(value == null ? "missing" : "available")
                 .details(details)
                 .drillDownPath("/agentops/run-lineage")
@@ -949,14 +949,14 @@ public class SecurityComplianceDashboardService {
 
     private String severityForMetric(String metricCode, BigDecimal value) {
         if (value == null) {
-            return "unknown";
+            return null;
         }
         return LOWER_IS_BETTER.contains(metricCode) ? severityForLowerRisk(value) : severityForHigher(value);
     }
 
     private String severityForHigher(BigDecimal value) {
         if (value == null) {
-            return "unknown";
+            return null;
         }
         if (value.compareTo(new BigDecimal("85")) >= 0) {
             return "good";
@@ -969,7 +969,7 @@ public class SecurityComplianceDashboardService {
 
     private String severityForLowerRisk(BigDecimal value) {
         if (value == null) {
-            return "unknown";
+            return null;
         }
         if (value.compareTo(new BigDecimal("5")) <= 0) {
             return "good";
@@ -1014,7 +1014,7 @@ public class SecurityComplianceDashboardService {
             return "not_applicable";
         }
         if ("missing".equals(controlStatus)) {
-            return "unknown";
+            return "missing";
         }
         if ("failed".equals(controlStatus)) {
             return "failed";

@@ -131,7 +131,7 @@ class SourceHealthServiceTest {
                     var fallbackSource = response.sources().get(1);
                     assertEquals("audit_logs", fallbackSource.code());
                     assertNull(fallbackSource.healthScore());
-                    assertEquals("unknown", fallbackSource.riskLevel());
+                    assertNull(fallbackSource.riskLevel());
                     assertEquals(0L, fallbackSource.signalsCount());
                     assertNull(fallbackSource.lastSyncAt());
 
@@ -228,7 +228,7 @@ class SourceHealthServiceTest {
                 .verifyComplete();
 
         verify(recommendationRepository, never()).save(any(AgentOpsRecommendation.class));
-        verify(snapshotRepository).save(argThat(snapshot -> "unknown".equals(snapshot.getEnvironment())));
+        verify(snapshotRepository).save(argThat(snapshot -> snapshot.getEnvironment() == null));
     }
 
     private AgentOpsSignalSource source(UUID id, String code, String name, String schemaVersion) {

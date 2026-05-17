@@ -386,7 +386,7 @@ export const MetricRiskDashboardPage: React.FC = () => {
   );
 
   const maxBucketCount = Math.max(1, ...(data?.distribution?.buckets ?? []).map((bucket) => bucket.count));
-  const dashboardStatus = data?.status ?? data?.summary?.status ?? 'unknown';
+  const dashboardStatus = data?.status ?? data?.summary?.status;
   const tokenCorrelationPoints = useMemo(
     () => (data?.tokenCorrelation?.points ?? [])
       .filter((point) => point.totalTokens !== null && point.totalTokens !== undefined && point.latencyValue !== null && point.latencyValue !== undefined)

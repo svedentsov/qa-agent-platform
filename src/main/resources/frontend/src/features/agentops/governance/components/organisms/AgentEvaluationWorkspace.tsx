@@ -291,7 +291,7 @@ export const AgentEvaluationWorkspace: React.FC<AgentEvaluationWorkspaceProps> =
               <tbody>
                 {dashboard.agents.length ? (
                   dashboard.agents.map((agent) => (
-                    <tr key={agent.scorecardId ?? agent.lastRunId ?? `${agent.agentName}-${agent.agentLevel ?? 'unknown'}`}>
+                    <tr key={agent.scorecardId ?? agent.lastRunId ?? `${agent.agentName}-${agent.agentLevel ?? ''}`}>
                       <td>
                         <div className={styles.metricNameCell}>
                           <span className={styles.metricName}>{agent.agentName}</span>

@@ -582,7 +582,7 @@ public class SourceHealthService {
                 .owner(source.getOwner())
                 .schemaVersion(snapshot == null ? source.getSchemaVersion() : snapshot.getSchemaVersion())
                 .healthScore(snapshot == null ? null : snapshot.getHealthScore())
-                .riskLevel(snapshot == null ? "unknown" : snapshot.getRiskLevel())
+                .riskLevel(snapshot == null ? null : snapshot.getRiskLevel())
                 .signalsCount(snapshot == null ? (long) metadata.rawSignals().size() : snapshot.getSignalsCount())
                 .metricsUsedCount(snapshot == null ? metadata.metricCount() : snapshot.getMetricsUsedCount())
                 .completenessPercent(snapshot == null ? null : snapshot.getCompletenessPercent())
@@ -620,7 +620,7 @@ public class SourceHealthService {
                 .map(source -> {
                     AgentOpsSourceHealthSnapshot snapshot = snapshots.get(source.getId());
                     SourceMetadata sourceMetadata = metadata.sourceMetadata().getOrDefault(source.getId(), SourceMetadata.empty());
-                    String riskLevel = snapshot == null ? "unknown" : snapshot.getRiskLevel();
+                    String riskLevel = snapshot == null ? null : snapshot.getRiskLevel();
                     return SourceHealthResponse.SourceImpactDto.builder()
                             .sourceId(source.getId())
                             .sourceCode(source.getCode())
@@ -764,11 +764,11 @@ public class SourceHealthService {
         }
         AgentOpsSourceHealthSnapshot snapshot = snapshots.get(selectedSourceId);
         SourceMetadata sourceMetadata = metadata.sourceMetadata().getOrDefault(selectedSourceId, SourceMetadata.empty());
-        String riskLevel = snapshot == null ? "unknown" : snapshot.getRiskLevel();
+        String riskLevel = snapshot == null ? null : snapshot.getRiskLevel();
         BigDecimal healthScore = snapshot == null ? null : snapshot.getHealthScore();
         List<String> domains = sourceMetadata.domains();
         if (healthScore == null) {
-            String impactLevel = "unknown";
+            String impactLevel = null;
             return SourceHealthResponse.SelectedSourceImpactDto.builder()
                     .sourceId(selectedSource.getId())
                     .sourceCode(selectedSource.getCode())
@@ -1446,7 +1446,7 @@ public class SourceHealthService {
     }
 
     private int riskRank(String riskLevel) {
-        return switch (defaultString(riskLevel, "unknown").toLowerCase(Locale.ROOT)) {
+        return switch (defaultString(riskLevel).toLowerCase(Locale.ROOT)) {
             case "critical" -> 5;
             case "high" -> 4;
             case "medium" -> 3;
@@ -1459,7 +1459,7 @@ public class SourceHealthService {
         return riskLevels.stream()
                 .filter(value -> value != null && !value.isBlank())
                 .max(Comparator.comparingInt(this::riskRank))
-                .orElse("unknown");
+                .orElse(null);
     }
 
     private boolean isThreateningSource(String riskLevel, BigDecimal confidenceDrop) {
@@ -1473,7 +1473,7 @@ public class SourceHealthService {
     }
 
     private BigDecimal degradationPenalty(String riskLevel) {
-        return switch (defaultString(riskLevel, "unknown").toLowerCase(Locale.ROOT)) {
+        return switch (defaultString(riskLevel).toLowerCase(Locale.ROOT)) {
             case "critical" -> BigDecimal.valueOf(0.65);
             case "high" -> BigDecimal.valueOf(0.50);
             case "medium" -> BigDecimal.valueOf(0.30);
@@ -1582,7 +1582,8 @@ public class SourceHealthService {
     }
 
     private String defaultSourceHealthEnvironment() {
-        return defaultString(defaultSourceHealthEnvironment, "unknown").toLowerCase(Locale.ROOT);
+        String environment = defaultString(defaultSourceHealthEnvironment, null);
+        return environment == null ? null : environment.toLowerCase(Locale.ROOT);
     }
 
     private int defaultNumber(Integer value) {

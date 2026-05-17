@@ -50,19 +50,14 @@ public class ConfiguredMetricValueCollector implements MetricValueCollector {
                         metric.getCode(),
                         collectorType(),
                         "Configured/manual metric has no persisted runtime value; pass it in request.metricValues or persist it via a collectable source",
-                        Map.of(
-                                "sourceType", valueOrUnknown(metric.getSourceType()),
-                                "signalSource", valueOrUnknown(metric.getSignalSource())
-                        )
+                        sourceMetadata(metric)
                 )));
     }
 
     private CollectedMetricValue mapResult(AgentOpsMetricDefinition metric, AgentOpsMetricResult result) {
-        Map<String, Object> provenance = new LinkedHashMap<>();
-        provenance.put("sourceType", valueOrUnknown(metric.getSourceType()));
-        provenance.put("signalSource", valueOrUnknown(metric.getSignalSource()));
-        provenance.put("sourceMetricResultId", result.getId() == null ? null : result.getId().toString());
-        provenance.put("collectorType", valueOrUnknown(result.getCollectorType()));
+        Map<String, Object> provenance = sourceMetadata(metric);
+        putIfPresent(provenance, "sourceMetricResultId", result.getId() == null ? null : result.getId().toString());
+        putIfPresent(provenance, "collectorType", result.getCollectorType());
         provenance.put("calculatedAt", result.getCalculatedAt());
         return new CollectedMetricValue(
                 metric.getCode(),
@@ -74,8 +69,18 @@ public class ConfiguredMetricValueCollector implements MetricValueCollector {
         );
     }
 
-    private String valueOrUnknown(String value) {
-        return value == null || value.isBlank() ? "unknown" : value.trim();
+    private Map<String, Object> sourceMetadata(AgentOpsMetricDefinition metric) {
+        Map<String, Object> provenance = new LinkedHashMap<>();
+        putIfPresent(provenance, "sourceType", metric.getSourceType());
+        putIfPresent(provenance, "signalSource", metric.getSignalSource());
+        return provenance;
+    }
+
+    private void putIfPresent(Map<String, Object> target, String key, String value) {
+        String text = blankToNull(value);
+        if (text != null) {
+            target.put(key, text);
+        }
     }
 
     private java.time.OffsetDateTime toOffset(java.time.Instant instant) {

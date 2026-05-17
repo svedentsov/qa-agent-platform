@@ -46,7 +46,7 @@ public class RunExtractedSignalRowService {
                     .sourceTraceEventId(sourceTrace == null ? null : sourceTrace.id())
                     .extractionRule(extractionRule(signal, provenance))
                     .quality(quality(signal.qualityStatus()))
-                    .qualityStatus(firstNonBlank(signal.qualityStatus(), "unknown"))
+                    .qualityStatus(firstNonBlank(signal.qualityStatus()))
                     .usedMetricCodes(metricCodes(signal, linkedMetrics))
                     .usedMetricLabel(usedMetricLabel(linkedMetrics, signal.usedMetricCodes()))
                     .contribution(contribution(linkedMetrics))

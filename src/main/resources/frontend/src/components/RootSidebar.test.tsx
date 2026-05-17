@@ -70,4 +70,53 @@ describe('RootSidebar keyboard navigation', () => {
     expect(screen.queryByText('Игорь Сведенцов')).not.toBeNull();
     expect(screen.queryByText('svedentsov@gmail.com')).not.toBeNull();
   });
+
+  it('keeps AI-agent testing pages in their own sidebar group', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <RouterProvider>
+        <RootSidebar />
+      </RouterProvider>
+    );
+
+    await user.click(screen.getByRole('button', { name: /Метрики/i }));
+    await user.click(screen.getByRole('button', { name: /Тестирование AI-агентов/i }));
+
+    const metricsItems = document.getElementById('metrics-items');
+    const aiTestingItems = document.getElementById('ai-agent-testing-items');
+
+    expect(metricsItems).not.toBeNull();
+    expect(aiTestingItems).not.toBeNull();
+
+    expect(within(aiTestingItems as HTMLElement).getByText('Обзор')).toBeTruthy();
+    expect(within(aiTestingItems as HTMLElement).getByText('Сценарии')).toBeTruthy();
+    expect(within(aiTestingItems as HTMLElement).getByText('Качество поддержки')).toBeTruthy();
+    expect(within(aiTestingItems as HTMLElement).getByText('Инспектор запуска')).toBeTruthy();
+    expect(within(aiTestingItems as HTMLElement).getByText('Трассируемость запусков')).toBeTruthy();
+    expect(within(aiTestingItems as HTMLElement).getByText('Диагностика падений')).toBeTruthy();
+    expect(within(aiTestingItems as HTMLElement).getByText('Наблюдаемость')).toBeTruthy();
+
+    expect(within(metricsItems as HTMLElement).queryByText('Качество поддержки')).toBeNull();
+    expect(within(metricsItems as HTMLElement).queryByText('Панель оценки')).toBeNull();
+    expect(within(metricsItems as HTMLElement).queryByText('Инспектор запуска')).toBeNull();
+    expect(within(metricsItems as HTMLElement).queryByText('Трассируемость запусков')).toBeNull();
+    expect(within(metricsItems as HTMLElement).queryByText('Диагностика падений')).toBeNull();
+    expect(within(metricsItems as HTMLElement).queryByText('Стоимость и производительность')).toBeNull();
+  });
+
+  it('opens AI-agent testing group for run failure diagnostics routes', () => {
+    window.history.pushState({}, '', '/agentops/runs/run-2/failure-diagnostics');
+
+    render(
+      <RouterProvider>
+        <RootSidebar />
+      </RouterProvider>
+    );
+
+    const aiTestingItems = document.getElementById('ai-agent-testing-items');
+
+    expect(aiTestingItems).not.toBeNull();
+    expect(within(aiTestingItems as HTMLElement).getByText('Диагностика падений')).toBeTruthy();
+  });
 });

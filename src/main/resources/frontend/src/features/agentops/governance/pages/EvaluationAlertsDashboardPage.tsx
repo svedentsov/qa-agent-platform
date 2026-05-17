@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import {
   Activity,
@@ -62,6 +62,22 @@ const PERIODS = [
 ];
 
 const SAVED_VIEWS_STORAGE_KEY = 'agentops:evaluation-alerts:saved-views';
+const DEFAULT_DASHBOARD_QUERY: EvaluationAlertsDashboardQuery = {
+  period: '15m',
+  limit: 25,
+};
+const QUERY_STRING_FIELDS: Array<keyof EvaluationAlertsDashboardQuery> = [
+  'period',
+  'severity',
+  'domain',
+  'agentName',
+  'environment',
+  'scenarioPackageCode',
+  'escalationStage',
+  'status',
+  'responsible',
+];
+const QUERY_NUMBER_FIELDS: Array<keyof EvaluationAlertsDashboardQuery> = ['offset', 'limit'];
 
 const kpiIcons: Record<string, React.ReactNode> = {
   info: <Info size={20} />,
@@ -128,7 +144,6 @@ const KNOWN_LABELS: Record<string, string> = {
   acknowledged: 'Подтверждено',
   active: 'Активно',
   critical: 'Критичные',
-  general: 'Общий',
   hardgate: 'Жесткий гейт',
   hard_gate: 'Жесткий гейт',
   info: 'Информационные',
@@ -144,17 +159,66 @@ const knownLabel = (value?: string | null): string => {
   return KNOWN_LABELS[text.toLowerCase()] ?? text;
 };
 
+const CONTEXT_KEY_LABELS: Record<string, string> = {
+  environment: '\u0421\u0440\u0435\u0434\u0430',
+  scenarioPackageCode: '\u041f\u0430\u043a \u0441\u0446\u0435\u043d\u0430\u0440\u0438\u0435\u0432',
+  domainCode: '\u0414\u043e\u043c\u0435\u043d',
+};
+
+const CONTEXT_SOURCE_LABELS: Record<string, string> = {
+  agent_execution_history: '\u0418\u0441\u0442\u043e\u0440\u0438\u044f \u0432\u044b\u043f\u043e\u043b\u043d\u0435\u043d\u0438\u044f \u0430\u0433\u0435\u043d\u0442\u0430',
+  scorecard_context: '\u041a\u043e\u043d\u0442\u0435\u043a\u0441\u0442 scorecard',
+  derived_context: '\u041f\u0440\u043e\u0438\u0437\u0432\u043e\u0434\u043d\u044b\u0439 \u043a\u043e\u043d\u0442\u0435\u043a\u0441\u0442',
+  missing: '\u041d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d\u043e',
+};
+
 const optionLabel = (facet: EvaluationAlertsFacetDto): string => `${knownLabel(facet.label)} (${facet.count})`;
+
+const detailsRecord = (details: Record<string, unknown> | undefined, key: string): Record<string, unknown> => {
+  const value = details?.[key];
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+};
+
+const detailsList = (details: Record<string, unknown> | undefined, key: string): string[] => {
+  const value = details?.[key];
+  return Array.isArray(value) ? value.map(String) : [];
+};
+
+const missingContextKeys = (alert: EvaluationAlertsActiveAlertDto): string[] => detailsList(alert.details, 'missingContextKeys');
+
+const contextSources = (alert: EvaluationAlertsActiveAlertDto): Record<string, unknown> => detailsRecord(alert.details, 'contextSources');
+
+const isContextKeyMissing = (alert: EvaluationAlertsActiveAlertDto, key: string): boolean => (
+  missingContextKeys(alert).includes(key)
+);
+
+const contextSourceLabel = (source?: unknown): string => {
+  const text = typeof source === 'string' ? source : '';
+  return CONTEXT_SOURCE_LABELS[text] ?? readLabel(text);
+};
+
+const contextDisplayValue = (
+  alert: EvaluationAlertsActiveAlertDto,
+  key: string,
+  value?: string | null,
+  fallback = '\u041d\u0435 \u0443\u043a\u0430\u0437\u0430\u043d\u043e'
+): string => {
+  if (isContextKeyMissing(alert, key)) {
+    return fallback;
+  }
+  const text = readLabel(value, '');
+  if (!text || text.toLowerCase() === 'unknown') {
+    return fallback;
+  }
+  return key === 'environment' ? knownLabel(text) : text;
+};
 
 type AlertActionType = 'assign' | 'snooze' | 'comment' | 'resolve' | 'incident';
 type AlertActionState = { type: AlertActionType; alert: EvaluationAlertsActiveAlertDto } | null;
 type SavedAlertView = { id: string; name: string; query: EvaluationAlertsDashboardQuery };
 
 export const EvaluationAlertsDashboardPage: React.FC = () => {
-  const [query, setQuery] = useState<EvaluationAlertsDashboardQuery>({
-    period: '15m',
-    limit: 25,
-  });
+  const [query, setQuery] = useState<EvaluationAlertsDashboardQuery>(() => readDashboardQueryFromLocation());
   const dashboardQuery = useEvaluationAlertsDashboard(query);
   const acknowledgeAlert = useAcknowledgeAlert();
   const resolveAlert = useResolveAlert();
@@ -170,6 +234,9 @@ export const EvaluationAlertsDashboardPage: React.FC = () => {
   const [savedViews, setSavedViews] = useState<SavedAlertView[]>(() => loadSavedAlertViews());
 
   const actor = useMemo(() => getCurrentActor(), []);
+  useEffect(() => {
+    syncDashboardQueryToLocation(query);
+  }, [query]);
   const actionPending = acknowledgeAlert.isPending
     || resolveAlert.isPending
     || assignAlert.isPending
@@ -179,6 +246,10 @@ export const EvaluationAlertsDashboardPage: React.FC = () => {
   const activeAlerts = data?.activeAlerts ?? [];
   const operatorCounters = useMemo(() => buildOperatorCounters(activeAlerts), [activeAlerts]);
   const safeBulkAlerts = useMemo(() => activeAlerts.filter(isSafeBulkAlert), [activeAlerts]);
+  const trendData = data?.trend ?? [];
+  const domainDistribution = data?.domainDistribution ?? [];
+  const hasTrendData = trendData.some((bucket) => bucket.total > 0);
+  const hasDomainDistribution = domainDistribution.some((domain) => domain.count > 0);
   const selectedBulkAlerts = useMemo(
     () => safeBulkAlerts.filter((alert) => selectedAlertIds.includes(alert.id)),
     [safeBulkAlerts, selectedAlertIds]
@@ -194,7 +265,7 @@ export const EvaluationAlertsDashboardPage: React.FC = () => {
   };
 
   const clearFilters = () => {
-    setQuery({ period: query.period ?? '15m', limit: 25, offset: 0 });
+    setQuery({ ...DEFAULT_DASHBOARD_QUERY, period: query.period ?? DEFAULT_DASHBOARD_QUERY.period, offset: 0 });
   };
 
   const saveCurrentView = () => {
@@ -571,12 +642,14 @@ export const EvaluationAlertsDashboardPage: React.FC = () => {
                         </td>
                         <td>{readLabel(alert.thresholdLabel)}</td>
                         <td>{formatNumber(alert.observedValue)}</td>
-                        <td>{readLabel(alert.domainName ?? alert.domainCode)}</td>
+                        <td>{contextDisplayValue(alert, 'domainCode', alert.domainName ?? alert.domainCode)}</td>
                         <td>{readLabel(alert.agentName)}</td>
                         <td>
-                          <span className={styles.groupPill}>{knownLabel(readLabel(alert.environment, 'prod'))}</span>
+                          <span className={isContextKeyMissing(alert, 'environment') ? styles.contextMissingPill : styles.groupPill}>
+                            {contextDisplayValue(alert, 'environment', alert.environment)}
+                          </span>
                         </td>
-                        <td>{readLabel(alert.scenarioPackageName ?? alert.scenarioPackageCode)}</td>
+                        <td>{contextDisplayValue(alert, 'scenarioPackageCode', alert.scenarioPackageName ?? alert.scenarioPackageCode)}</td>
                         <td>
                           <div className={styles.alertsRouteCell}>
                             <span>{alert.escalationStage}</span>
@@ -667,8 +740,9 @@ export const EvaluationAlertsDashboardPage: React.FC = () => {
             <div className={styles.evaluationAlertsChartsGrid}>
               <SectionPanel title="Динамика оповещений" subtitle="Распределение срабатываний по критичности внутри выбранного периода.">
                 <div className={styles.evaluationAlertsChart}>
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={data?.trend ?? []} barCategoryGap={3}>
+                  {hasTrendData ? (
+                    <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
+                    <BarChart data={trendData} barCategoryGap={3}>
                       <CartesianGrid stroke="#e2e8f0" vertical={false} />
                       <XAxis dataKey="label" tick={{ fill: '#64748b', fontSize: 11 }} axisLine={false} tickLine={false} />
                       <YAxis tick={{ fill: '#64748b', fontSize: 11 }} axisLine={false} tickLine={false} width={34} />
@@ -678,31 +752,38 @@ export const EvaluationAlertsDashboardPage: React.FC = () => {
                       <Bar dataKey="critical" name="Критичные" stackId="alerts" fill="#ef4444" radius={[3, 3, 0, 0]} />
                       <Bar dataKey="hardGate" name="Жесткие гейты" stackId="hardGate" fill="#8b5cf6" radius={[3, 3, 0, 0]} />
                     </BarChart>
-                  </ResponsiveContainer>
+                    </ResponsiveContainer>
+                  ) : (
+                    <p className={styles.emptyInline}>{'\u041d\u0435\u0442 \u0434\u0430\u043d\u043d\u044b\u0445 \u0437\u0430 \u0432\u044b\u0431\u0440\u0430\u043d\u043d\u044b\u0439 \u043f\u0435\u0440\u0438\u043e\u0434.'}</p>
+                  )}
                 </div>
               </SectionPanel>
 
               <SectionPanel title="Оповещения по доменам" subtitle="Доля доменов в текущем окне наблюдения.">
                 <div className={styles.evaluationAlertsDomainPanel}>
-                  <ResponsiveContainer width="100%" height={190}>
+                  {hasDomainDistribution ? (
+                    <ResponsiveContainer width="100%" height={190} minWidth={1} minHeight={1}>
                     <PieChart>
                       <Pie
-                        data={data?.domainDistribution ?? []}
+                        data={domainDistribution}
                         dataKey="count"
                         nameKey="domainName"
                         innerRadius={52}
                         outerRadius={80}
                         paddingAngle={2}
                       >
-                        {(data?.domainDistribution ?? []).map((domain) => (
+                        {domainDistribution.map((domain) => (
                           <Cell key={domain.domainCode} fill={domain.color} />
                         ))}
                       </Pie>
                       <Tooltip />
                     </PieChart>
-                  </ResponsiveContainer>
+                    </ResponsiveContainer>
+                  ) : (
+                    <p className={styles.emptyInline}>{'\u041d\u0435\u0442 \u0434\u0430\u043d\u043d\u044b\u0445 \u043f\u043e \u0434\u043e\u043c\u0435\u043d\u0430\u043c.'}</p>
+                  )}
                   <div className={styles.evaluationAlertsDomainLegend}>
-                    {(data?.domainDistribution ?? []).map((domain) => (
+                    {domainDistribution.map((domain) => (
                       <div key={domain.domainCode}>
                         <span style={{ backgroundColor: domain.color }} />
                         <strong>{domain.domainName}</strong>
@@ -969,7 +1050,17 @@ const EvaluationAlertDetailsModal: React.FC<{
   onSnooze: (alert: EvaluationAlertsActiveAlertDto) => void;
   onComment: (alert: EvaluationAlertsActiveAlertDto) => void;
   onIncident: (alert: EvaluationAlertsActiveAlertDto) => void;
-}> = ({ alert, onClose, onAssign, onSnooze, onComment, onIncident }) => (
+}> = ({ alert, onClose, onAssign, onSnooze, onComment, onIncident }) => {
+  const sources = contextSources(alert);
+  const missing = missingContextKeys(alert);
+  const contextComplete = alert.details?.contextComplete === true || missing.length === 0;
+  const contextRows = [
+    { key: 'environment', value: contextDisplayValue(alert, 'environment', alert.environment) },
+    { key: 'scenarioPackageCode', value: contextDisplayValue(alert, 'scenarioPackageCode', alert.scenarioPackageName ?? alert.scenarioPackageCode) },
+    { key: 'domainCode', value: contextDisplayValue(alert, 'domainCode', alert.domainName ?? alert.domainCode) },
+  ];
+
+  return (
   <div className={styles.modalBackdrop} role="presentation">
     <section className={styles.metricFormModal} role="dialog" aria-modal="true" aria-label="Детали оповещения">
       <header className={styles.modalHeader}>
@@ -1011,6 +1102,30 @@ const EvaluationAlertDetailsModal: React.FC<{
           <dd>{formatDateTime(alert.lastObservedAt ?? alert.triggeredAt)}</dd>
         </div>
       </dl>
+      <div className={styles.alertContextPanel}>
+        <div className={styles.alertContextHeader}>
+          <strong>{'\u041a\u043e\u043d\u0442\u0435\u043a\u0441\u0442 \u0437\u0430\u043f\u0443\u0441\u043a\u0430'}</strong>
+          <span className={`${styles.statusPill} ${contextComplete ? styles.statusSuccess : styles.statusWarning}`}>
+            {contextComplete ? '\u041f\u043e\u043b\u043d\u044b\u0439' : '\u041d\u0435\u043f\u043e\u043b\u043d\u044b\u0439'}
+          </span>
+        </div>
+        <dl className={styles.alertContextGrid}>
+          {contextRows.map((row) => (
+            <div key={row.key}>
+              <dt>{CONTEXT_KEY_LABELS[row.key]}</dt>
+              <dd>
+                <span>{row.value}</span>
+                <small>{contextSourceLabel(sources[row.key])}</small>
+              </dd>
+            </div>
+          ))}
+        </dl>
+        {missing.length ? (
+          <p className={styles.alertContextWarning}>
+            {'\u041d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d\u043e \u0432 runtime payload'}: {missing.map((key) => CONTEXT_KEY_LABELS[key] ?? key).join(', ')}
+          </p>
+        ) : null}
+      </div>
       <div className={styles.alertsAlertActions}>
         {alert.inspectorPath ? (
           <a className={styles.secondaryButton} href={alert.inspectorPath}>
@@ -1031,7 +1146,8 @@ const EvaluationAlertDetailsModal: React.FC<{
       </div>
     </section>
   </div>
-);
+  );
+};
 
 const FacetSelect: React.FC<{
   label: string;
@@ -1051,6 +1167,70 @@ const FacetSelect: React.FC<{
     </select>
   </label>
 );
+
+const readDashboardQueryFromLocation = (): EvaluationAlertsDashboardQuery => {
+  if (typeof window === 'undefined') {
+    return { ...DEFAULT_DASHBOARD_QUERY };
+  }
+  const params = new URLSearchParams(window.location.search);
+  const query: EvaluationAlertsDashboardQuery = { ...DEFAULT_DASHBOARD_QUERY };
+  QUERY_STRING_FIELDS.forEach((field) => {
+    const value = params.get(field);
+    if (value && value.trim()) {
+      (query as Record<string, unknown>)[field] = value.trim();
+    }
+  });
+  QUERY_NUMBER_FIELDS.forEach((field) => {
+    const value = params.get(field);
+    if (!value) {
+      return;
+    }
+    const parsed = Number.parseInt(value, 10);
+    if (Number.isFinite(parsed) && parsed >= 0) {
+      (query as Record<string, unknown>)[field] = parsed;
+    }
+  });
+  return query;
+};
+
+const syncDashboardQueryToLocation = (query: EvaluationAlertsDashboardQuery) => {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  const url = new URL(window.location.href);
+  const params = new URLSearchParams(url.search);
+  [...QUERY_STRING_FIELDS, ...QUERY_NUMBER_FIELDS].forEach((field) => params.delete(field));
+  QUERY_STRING_FIELDS.forEach((field) => {
+    const value = query[field];
+    if (typeof value !== 'string' || !value.trim()) {
+      return;
+    }
+    if (field === 'period' && value === DEFAULT_DASHBOARD_QUERY.period) {
+      return;
+    }
+    params.set(field, value.trim());
+  });
+  QUERY_NUMBER_FIELDS.forEach((field) => {
+    const value = query[field];
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+      return;
+    }
+    if (field === 'limit' && value === DEFAULT_DASHBOARD_QUERY.limit) {
+      return;
+    }
+    if (field === 'offset' && value === 0) {
+      return;
+    }
+    params.set(field, String(value));
+  });
+
+  const nextSearch = params.toString();
+  const nextPath = `${url.pathname}${nextSearch ? `?${nextSearch}` : ''}`;
+  const currentPath = `${window.location.pathname}${window.location.search}`;
+  if (nextPath !== currentPath) {
+    window.history.replaceState(window.history.state, '', nextPath);
+  }
+};
 
 const loadSavedAlertViews = (): SavedAlertView[] => {
   if (typeof window === 'undefined') {

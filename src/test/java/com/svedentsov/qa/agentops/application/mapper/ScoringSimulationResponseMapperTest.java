@@ -14,6 +14,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 class ScoringSimulationResponseMapperTest {
 
@@ -62,5 +63,36 @@ class ScoringSimulationResponseMapperTest {
         assertEquals("warn", response.verdict());
         assertEquals("warn", response.metricScores().getFirst().status());
         assertFalse(response.hardGateResults().getFirst().passed());
+    }
+
+    @Test
+    void shouldKeepMissingMetricGroupEmptyInsteadOfUsingUnknownGroup() {
+        UUID versionId = UUID.randomUUID();
+        AgentOpsEvaluationModelVersion version = AgentOpsEvaluationModelVersion.builder()
+                .id(versionId)
+                .version("1.2.0")
+                .build();
+        ScoringResult result = ScoringResult.builder()
+                .modelVersionId(versionId)
+                .totalScore(BigDecimal.valueOf(91))
+                .verdict(ScoreVerdict.PASS)
+                .metricScores(List.of(MetricScore.builder()
+                        .metricId(UUID.randomUUID())
+                        .metricCode("groundedness")
+                        .metricName("Groundedness")
+                        .rawValue(BigDecimal.ONE)
+                        .normalizedScore(BigDecimal.ONE)
+                        .weightPercent(BigDecimal.TEN)
+                        .contribution(BigDecimal.TEN)
+                        .status(MetricScoreStatus.PASS)
+                        .build()))
+                .hardGateResults(List.of())
+                .build();
+
+        var response = mapper.map(version, result);
+
+        assertEquals(1, response.summary().groupBreakdown().size());
+        assertNull(response.summary().groupBreakdown().getFirst().groupCode());
+        assertNull(response.summary().groupBreakdown().getFirst().groupName());
     }
 }

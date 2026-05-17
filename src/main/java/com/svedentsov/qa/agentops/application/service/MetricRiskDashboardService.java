@@ -752,11 +752,13 @@ public class MetricRiskDashboardService {
                 .mapToLong(Integer::longValue)
                 .sum();
         Map<String, List<MetricResultRow>> baselineByKey = baselineRows.stream()
+                .filter(row -> breakdownKey(keyClassifier.apply(row)) != null)
                 .collect(Collectors.groupingBy(row -> breakdownKey(keyClassifier.apply(row)), LinkedHashMap::new, Collectors.toList()));
         Comparator<BigDecimal> valueComparator = lowerIsBetter(metric)
                 ? Comparator.reverseOrder()
                 : Comparator.naturalOrder();
         return currentRows.stream()
+                .filter(row -> breakdownKey(keyClassifier.apply(row)) != null)
                 .collect(Collectors.groupingBy(row -> breakdownKey(keyClassifier.apply(row)), LinkedHashMap::new, Collectors.toList()))
                 .entrySet()
                 .stream()
@@ -888,9 +890,9 @@ public class MetricRiskDashboardService {
                         .totalTokens(totalTokens(row))
                         .inputTokens(inputTokens(row))
                         .outputTokens(outputTokens(row))
-                        .scenarioPackageCode(defaultString(row.scenarioPackageCode(), "unknown"))
+                        .scenarioPackageCode(defaultString(row.scenarioPackageCode(), null))
                         .scenarioPackageName(scenarioPackageName(row))
-                        .scenarioName(defaultString(row.scenarioName(), "unknown"))
+                        .scenarioName(defaultString(row.scenarioName(), null))
                         .metricValue(scale(row.rawValue(), 6))
                         .formattedMetricValue(formatMetricValue(row.rawValue(), metric))
                         .status(normalizedRunStatus(row))
@@ -1097,16 +1099,18 @@ public class MetricRiskDashboardService {
             List<MetricRiskDashboardResponse.MetricAnomalyDto> anomalies
     ) {
         return (anomalies == null ? List.<MetricRiskDashboardResponse.MetricAnomalyDto>of() : anomalies).stream()
-                .map(anomaly -> MetricRiskDashboardResponse.AnalysisInsightDto.builder()
-                        .code(anomaly.code())
-                        .title(anomaly.title())
-                        .description(anomaly.explanation())
-                        .severity(anomaly.severity())
-                        .context(Map.of(
-                                "segmentType", defaultString(anomaly.segmentType(), "unknown"),
-                                "segmentName", defaultString(anomaly.segmentName(), "unknown")
-                        ))
-                        .build())
+                .map(anomaly -> {
+                    Map<String, Object> context = new LinkedHashMap<>();
+                    putIfPresent(context, "segmentType", anomaly.segmentType());
+                    putIfPresent(context, "segmentName", anomaly.segmentName());
+                    return MetricRiskDashboardResponse.AnalysisInsightDto.builder()
+                            .code(anomaly.code())
+                            .title(anomaly.title())
+                            .description(anomaly.explanation())
+                            .severity(anomaly.severity())
+                            .context(context)
+                            .build();
+                })
                 .toList();
     }
 
@@ -1767,13 +1771,13 @@ public class MetricRiskDashboardService {
 
     private String modelName(MetricResultRow row) {
         if (row == null) {
-            return "unknown";
+            return null;
         }
         if (row.modelName() != null && !row.modelName().isBlank()) {
             return row.modelName().trim();
         }
         return textField(row, "model", "modelName", "model_name")
-                .orElse("unknown");
+                .orElse(null);
     }
 
     private Integer totalTokens(MetricResultRow row) {
@@ -1850,7 +1854,10 @@ public class MetricRiskDashboardService {
             return rows == null ? List.of() : rows;
         }
         return (rows == null ? List.<MetricResultRow>of() : rows).stream()
-                .filter(row -> modelName(row).toLowerCase(Locale.ROOT).contains(filter))
+                .filter(row -> {
+                    String rowModelName = modelName(row);
+                    return rowModelName != null && rowModelName.toLowerCase(Locale.ROOT).contains(filter);
+                })
                 .toList();
     }
 
@@ -2019,11 +2026,18 @@ public class MetricRiskDashboardService {
     }
 
     private String scenarioPackageName(MetricResultRow row) {
-        return defaultString(row.scenarioPackageName(), defaultString(row.scenarioPackageCode(), "unknown"));
+        return defaultString(row.scenarioPackageName(), defaultString(row.scenarioPackageCode(), null));
     }
 
     private String breakdownKey(String value) {
-        return defaultString(value, "unknown");
+        return defaultString(value, null);
+    }
+
+    private void putIfPresent(Map<String, Object> target, String key, String value) {
+        String text = defaultString(value, null);
+        if (text != null) {
+            target.put(key, text);
+        }
     }
 
     private String defaultString(String value, String fallback) {

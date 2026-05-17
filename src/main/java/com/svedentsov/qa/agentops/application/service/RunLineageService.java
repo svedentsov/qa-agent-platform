@@ -212,7 +212,7 @@ public class RunLineageService {
                 .scorecardId(scorecard.map(AgentOpsScorecard::getId).orElse(null))
                 .modelVersionId(scorecard.map(AgentOpsScorecard::getModelVersionId).orElse(null))
                 .projectId(scorecard.map(AgentOpsScorecard::getProjectId).orElse(null))
-                .status(runModel == null ? "unknown" : runModel.status())
+                .status(runModel == null ? null : runModel.status())
                 .startedAt(runModel == null ? null : runModel.startedAt())
                 .durationMs(runModel == null ? null : runModel.durationMs())
                 .agentName(firstNonBlank(scorecardModel == null ? null : scorecardModel.getAgentName(), runModel == null ? null : runModel.agentName()))
@@ -950,7 +950,7 @@ public class RunLineageService {
     }
 
     private String display(String value) {
-        return value == null || value.isBlank() ? "unknown" : value;
+        return value == null || value.isBlank() ? "-" : value;
     }
 
     private BigDecimal valueOrZero(BigDecimal value) {

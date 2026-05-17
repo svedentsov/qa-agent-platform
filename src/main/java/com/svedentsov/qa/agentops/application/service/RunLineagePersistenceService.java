@@ -100,7 +100,9 @@ public class RunLineagePersistenceService {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("metricScore", score);
         payload.put("provenance", provenancePayload);
-        payload.put("collectorType", provenance == null ? "unknown" : provenance.collectorType());
+        if (provenance != null && provenance.collectorType() != null && !provenance.collectorType().isBlank()) {
+            payload.put("collectorType", provenance.collectorType());
+        }
         payload.put("sourceConfidence", provenance == null ? null : provenance.sourceConfidence());
         payload.put("missingDataReason", provenance == null ? score.reason() : provenance.missingDataReason());
 
@@ -208,7 +210,7 @@ public class RunLineagePersistenceService {
     }
 
     private String safeCode(String code) {
-        return code == null || code.isBlank() ? "unknown" : code;
+        return code == null || code.isBlank() ? "metric" : code.trim();
     }
 
     private BigDecimal valueOrZero(BigDecimal value) {

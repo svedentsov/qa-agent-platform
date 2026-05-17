@@ -23,7 +23,6 @@ import java.util.UUID;
 public class RunInspectorRuntimePersistenceService {
 
     private static final String DEFAULT_SIGNAL_TYPE = "raw";
-    private static final String DEFAULT_SIGNAL_QUALITY = "unknown";
 
     private final AgentOpsRunSignalValueRepository signalValueRepository;
     private final AgentOpsRunTraceEventRepository traceEventRepository;
@@ -44,7 +43,7 @@ public class RunInspectorRuntimePersistenceService {
                     .numericValue(command.numericValue())
                     .unit(command.unit())
                     .source(command.source())
-                    .qualityStatus(firstNonBlank(command.qualityStatus(), DEFAULT_SIGNAL_QUALITY))
+                    .qualityStatus(firstNonBlank(command.qualityStatus()))
                     .usedMetricCodes(jsonService.toJson(normalizedCodes(command.usedMetricCodes())))
                     .formula(command.formula())
                     .provenance(jsonService.toJson(safeMap(command.provenance())))

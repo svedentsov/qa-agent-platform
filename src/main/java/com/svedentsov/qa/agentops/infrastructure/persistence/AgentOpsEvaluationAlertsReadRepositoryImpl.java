@@ -205,10 +205,36 @@ public class AgentOpsEvaluationAlertsReadRepositoryImpl implements AgentOpsEvalu
                         NULLIF(a.details->>'environment', ''),
                         NULLIF(a.details->>'env', '')
                     ) AS environment,
-                    pkg.code AS scenario_package_code,
-                    pkg.name AS scenario_package_name,
-                    COALESCE(domain_link.domain_code, pkg.domain_code, mg.code, 'general') AS domain_code,
-                    COALESCE(domain_link.domain_name, mg.name, pkg.domain_code, 'Общий') AS domain_name,
+                    COALESCE(
+                        pkg.code,
+                        NULLIF(a.details->>'scenarioPackageCode', ''),
+                        NULLIF(a.details->>'scenario_package_code', '')
+                    ) AS scenario_package_code,
+                    COALESCE(
+                        pkg.name,
+                        NULLIF(a.details->>'scenarioPackageName', ''),
+                        NULLIF(a.details->>'scenario_package_name', ''),
+                        NULLIF(a.details->>'scenarioName', ''),
+                        NULLIF(a.details->>'scenario_name', '')
+                    ) AS scenario_package_name,
+                    COALESCE(
+                        domain_link.domain_code,
+                        pkg.domain_code,
+                        NULLIF(a.details->>'domainCode', ''),
+                        NULLIF(a.details->>'domain_code', ''),
+                        NULLIF(a.details->>'domain', ''),
+                        mg.code
+                    ) AS domain_code,
+                    COALESCE(
+                        domain_link.domain_name,
+                        NULLIF(a.details->>'domainName', ''),
+                        NULLIF(a.details->>'domain_name', ''),
+                        mg.name,
+                        pkg.domain_code,
+                        NULLIF(a.details->>'domainCode', ''),
+                        NULLIF(a.details->>'domain_code', ''),
+                        NULLIF(a.details->>'domain', '')
+                    ) AS domain_name,
                     a.triggered_at,
                     a.acknowledged_at,
                     a.acknowledged_by,
@@ -271,10 +297,10 @@ public class AgentOpsEvaluationAlertsReadRepositoryImpl implements AgentOpsEvalu
                 WHERE (:projectId IS NULL OR COALESCE(a.project_id, sc.project_id, er.project_id) = :projectId)
                   AND (:modelVersionId IS NULL OR COALESCE(a.model_version_id, sc.model_version_id, er.model_version_id) = :modelVersionId)
                   AND (:severity IS NULL OR LOWER(COALESCE(a.severity, '')) = LOWER(:severity))
-                  AND (:domain IS NULL OR LOWER(COALESCE(domain_link.domain_code, pkg.domain_code, mg.code, 'general')) = LOWER(:domain))
+                  AND (:domain IS NULL OR LOWER(COALESCE(domain_link.domain_code, pkg.domain_code, a.details->>'domainCode', a.details->>'domain_code', a.details->>'domain', mg.code)) = LOWER(:domain))
                   AND (:agentName IS NULL OR LOWER(COALESCE(a.agent_name, sc.agent_name, er.agent_name, '')) LIKE LOWER(CONCAT('%', :agentName, '%')))
                   AND (:environment IS NULL OR LOWER(COALESCE(er.environment, a.details->>'environment', a.details->>'env', '')) = LOWER(:environment))
-                  AND (:scenarioPackageCode IS NULL OR LOWER(COALESCE(pkg.code, '')) = LOWER(:scenarioPackageCode))
+                  AND (:scenarioPackageCode IS NULL OR LOWER(COALESCE(pkg.code, a.details->>'scenarioPackageCode', a.details->>'scenario_package_code', '')) = LOWER(:scenarioPackageCode))
                   AND (:escalationStage IS NULL OR LOWER(CONCAT('l', CASE WHEN COALESCE(a.escalation_step_number, 0) <= 0 THEN 1 ELSE a.escalation_step_number END)) = LOWER(:escalationStage))
                   AND (:status IS NULL OR LOWER(COALESCE(a.status, '')) = LOWER(:status))
                   AND (:responsible IS NULL OR LOWER(COALESCE(a.assigned_to, a.owner_team, a.routing_target, '')) LIKE LOWER(CONCAT('%', :responsible, '%')))

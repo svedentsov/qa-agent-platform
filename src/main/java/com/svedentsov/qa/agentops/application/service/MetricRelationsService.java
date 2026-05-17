@@ -509,8 +509,14 @@ public class MetricRelationsService {
             BigDecimal targetDelta
     ) {
         List<String> parts = new ArrayList<>();
-        parts.add("тип связи: " + normalizeFilter(relation.getRelationType(), "unknown"));
-        parts.add("влияние: " + normalizeFilter(relation.getInfluenceType(), "unknown"));
+        String relationType = normalizeFilter(relation.getRelationType(), null);
+        if (relationType != null) {
+            parts.add("тип связи: " + relationType);
+        }
+        String influenceType = normalizeFilter(relation.getInfluenceType(), null);
+        if (influenceType != null) {
+            parts.add("влияние: " + influenceType);
+        }
         if (sourceDelta != null) {
             parts.add("дельта исходной метрики: " + signed(sourceDelta));
         }

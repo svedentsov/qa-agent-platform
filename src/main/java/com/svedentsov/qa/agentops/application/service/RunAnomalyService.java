@@ -114,7 +114,7 @@ public class RunAnomalyService {
 
     private String normalizedCode(String value) {
         String normalized = normalize(value).replaceAll("[^a-z0-9_]+", "_");
-        return normalized.isBlank() ? "unknown" : normalized;
+        return normalized.isBlank() ? "anomaly" : normalized;
     }
 
     private boolean hasText(String value) {

@@ -24,6 +24,7 @@ export { SupportQualityPage } from './pages/SupportQualityPage';
 export { RunLineagePage } from './pages/RunLineagePage';
 export { RunInspectorPage } from './pages/RunInspectorPage';
 export { RunReviewDetailsPage } from './pages/RunReviewDetailsPage';
+export { FailureDiagnosticsPage } from './pages/FailureDiagnosticsPage';
 export { MetricRiskDashboardPage } from './pages/MetricRiskDashboardPage';
 export { SignalAnomalyCenterPage } from './pages/SignalAnomalyCenterPage';
 export { TrendsDriftPage } from './pages/TrendsDriftPage';

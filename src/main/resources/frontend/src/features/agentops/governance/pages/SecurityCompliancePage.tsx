@@ -126,7 +126,7 @@ const internalPath = (path?: string | null): string | null => {
   return path;
 };
 
-const cellIcon = (status: string) => {
+const cellIcon = (status?: string | null) => {
   switch (normalize(status)) {
     case 'passed':
       return <CheckCircle2 size={16} />;
@@ -152,7 +152,7 @@ const kpiDeltaClass = (direction?: string | null): string => {
   return styles.deltaNeutral;
 };
 
-const complianceCellClass = (status: string): string => {
+const complianceCellClass = (status?: string | null): string => {
   const normalized = normalize(status);
   if (normalized === 'passed') {
     return styles.complianceCellPassed;
@@ -323,12 +323,12 @@ const PolicyMatrix: React.FC<{ data: SecurityComplianceDashboardResponse; onOpen
                     <td key={`${row.controlCode}-${agentType.code}`}>
                       <button
                         type="button"
-                        className={`${styles.complianceMatrixCell} ${complianceCellClass(cell?.status ?? 'unknown')}`}
+                        className={`${styles.complianceMatrixCell} ${complianceCellClass(cell?.status)}`}
                         onClick={path ? () => onOpen(path) : undefined}
                         disabled={!path}
                         title={statusLabel(cell?.status)}
                       >
-                        {cellIcon(cell?.status ?? 'unknown')}
+                        {cellIcon(cell?.status)}
                         <span>{statusLabel(cell?.status)}</span>
                       </button>
                     </td>

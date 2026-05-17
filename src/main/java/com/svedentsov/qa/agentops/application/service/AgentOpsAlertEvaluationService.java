@@ -15,6 +15,8 @@ import com.svedentsov.qa.agentops.domain.alerting.repository.AgentAlertRepositor
 import com.svedentsov.qa.agentops.domain.alerting.repository.AgentOpsAlertEventActionRepository;
 import com.svedentsov.qa.agentops.domain.alerting.repository.AgentOpsAlertRuleMetadataRepository;
 import com.svedentsov.qa.agentops.domain.alerting.repository.AgentOpsEscalationChainRepository;
+import com.svedentsov.qa.agentops.domain.metrics.readmodel.AgentRunReadModel;
+import com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsRunReadModelRepository;
 import com.svedentsov.qa.agentops.domain.scoring.entity.AgentOpsScorecard;
 import com.svedentsov.qa.agentops.domain.scoring.repository.AgentOpsScorecardRepository;
 import io.r2dbc.postgresql.codec.Json;
@@ -46,6 +48,15 @@ public class AgentOpsAlertEvaluationService {
     private static final String SOURCE_METRIC_RULE = "metric_rule";
     private static final String SOURCE_GROUP_RULE = "group_rule";
     private static final String ENGINE_ACTOR = "agentops-alert-engine";
+    private static final List<String> CANONICAL_CONTEXT_KEYS = List.of("environment", "scenarioPackageCode", "domainCode");
+    private static final Set<String> CONTEXT_DIAGNOSTIC_KEYS = Set.of("contextSources", "missingContextKeys", "contextComplete");
+    private static final Map<String, List<String>> CONTEXT_ALIASES = Map.of(
+            "environment", List.of("environment", "env", "stage", "profile", "runtimeEnvironment", "runtime_environment"),
+            "scenarioPackageCode", List.of("scenarioPackageCode", "scenario_package_code", "scenarioPackage", "scenario_package",
+                    "packageCode", "package_code", "scenarioProfile", "scenario_profile", "evaluationProfile", "evaluation_profile"),
+            "domainCode", List.of("domainCode", "domain_code", "domain", "businessDomain", "business_domain",
+                    "metricDomain", "metric_domain", "evaluationDomain", "evaluation_domain")
+    );
 
     private static final TypeReference<List<ScoringSimulationResponse.MetricScoreDto>> METRIC_SCORE_LIST =
             new TypeReference<>() {
@@ -63,6 +74,7 @@ public class AgentOpsAlertEvaluationService {
     private final AgentAlertRepository alertRepository;
     private final AgentOpsAlertEventActionRepository actionRepository;
     private final AgentOpsScorecardRepository scorecardRepository;
+    private final AgentOpsRunReadModelRepository runReadModelRepository;
     private final AgentOpsAlertNotificationService notificationService;
     private final AgentOpsJsonService jsonService;
     private final AgentOpsAuditService auditService;
@@ -71,11 +83,12 @@ public class AgentOpsAlertEvaluationService {
         if (scorecard == null || scorecard.id() == null || scorecard.modelVersionId() == null) {
             return Mono.just(0);
         }
-        return buildCandidates(scorecard)
-                .flatMap(candidates -> Flux.fromIterable(candidates)
-                        .concatMap(this::upsertAlert)
-                        .collectList()
-                        .flatMap(saved -> autoCloseRecovered(scorecard, candidates).thenReturn(saved.size())));
+        return enrichScorecard(scorecard)
+                .flatMap(enriched -> buildCandidates(enriched)
+                        .flatMap(candidates -> Flux.fromIterable(candidates)
+                                .concatMap(this::upsertAlert)
+                                .collectList()
+                                .flatMap(saved -> autoCloseRecovered(enriched, candidates).thenReturn(saved.size()))));
     }
 
     public Mono<AgentOpsAlertDryRunResponse> dryRun(AgentOpsAlertDryRunRequest request) {
@@ -85,6 +98,7 @@ public class AgentOpsAlertEvaluationService {
         return scorecardRepository.findById(request.scorecardId())
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Scorecard не найден: " + request.scorecardId())))
                 .map(this::mapScorecard)
+                .flatMap(this::enrichScorecard)
                 .flatMap(scorecard -> buildCandidates(scorecard)
                         .map(candidates -> AgentOpsAlertDryRunResponse.builder()
                                 .projectId(scorecard.projectId())
@@ -448,8 +462,90 @@ public class AgentOpsAlertEvaluationService {
                 .groupScores(jsonService.read(scorecard.getGroupScores(), GROUP_SCORE_MAP, Map.of()))
                 .metricScores(jsonService.read(scorecard.getMetricScores(), METRIC_SCORE_LIST, List.of()))
                 .hardGateResults(jsonService.read(scorecard.getHardGateResults(), HARD_GATE_LIST, List.of()))
+                .context(Map.of())
                 .calculatedAt(scorecard.getCalculatedAt())
                 .build();
+    }
+
+    private Mono<ScorecardResponse> enrichScorecard(ScorecardResponse scorecard) {
+        ScorecardResponse fallback = copyScorecardWithContext(
+                scorecard,
+                withContextDiagnostics(scorecard.context(), Map.of(), scorecard.context())
+        );
+        if (scorecard.runId() == null) {
+            return Mono.just(fallback);
+        }
+        return runReadModelRepository.findRunById(scorecard.runId(), scorecard.projectId())
+                .map(run -> copyScorecardWithContext(scorecard, mergeContexts(runContext(run), scorecard.context())))
+                .defaultIfEmpty(fallback);
+    }
+
+    private ScorecardResponse copyScorecardWithContext(ScorecardResponse scorecard, Map<String, Object> context) {
+        return ScorecardResponse.builder()
+                .id(scorecard.id())
+                .modelVersionId(scorecard.modelVersionId())
+                .projectId(scorecard.projectId())
+                .agentName(scorecard.agentName())
+                .agentLevel(scorecard.agentLevel())
+                .runId(scorecard.runId())
+                .periodStart(scorecard.periodStart())
+                .periodEnd(scorecard.periodEnd())
+                .totalScore(scorecard.totalScore())
+                .verdict(scorecard.verdict())
+                .groupScores(scorecard.groupScores())
+                .metricScores(scorecard.metricScores())
+                .hardGateResults(scorecard.hardGateResults())
+                .context(context == null ? Map.of() : context)
+                .calculatedAt(scorecard.calculatedAt())
+                .build();
+    }
+
+    private Map<String, Object> runContext(AgentRunReadModel run) {
+        if (run == null) {
+            return Map.of();
+        }
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.putAll(safeMap(run.inputPayload()));
+        payload.putAll(safeMap(run.outputResult()));
+
+        Map<String, Object> context = new LinkedHashMap<>(payload);
+        putContextValue(context, "environment", contextText(payload, "environment"));
+        putContextValue(context, "scenarioPackageCode", contextText(payload, "scenarioPackageCode"));
+        putContextValue(context, "domainCode", contextText(payload, "domainCode"));
+        putContextValue(context, "runStatus", run.status());
+        putContextValue(context, "runStartedAt", run.startedAt());
+        putContextValue(context, "modelName", run.modelName());
+        putContextValue(context, "verdict", run.verdict());
+        return ensureCanonicalContext(context);
+    }
+
+    private Map<String, Object> mergeContexts(Map<String, Object> runtimeContext, Map<String, Object> scorecardContext) {
+        Map<String, Object> merged = new LinkedHashMap<>();
+        Map<String, Object> runtimeCanonical = withoutContextDiagnostics(runtimeContext);
+        Map<String, Object> scorecardCanonical = withoutContextDiagnostics(scorecardContext);
+        if (runtimeCanonical != null) {
+            merged.putAll(runtimeCanonical);
+        }
+        if (scorecardCanonical != null) {
+            merged.putAll(scorecardCanonical);
+        }
+        return withContextDiagnostics(merged, runtimeCanonical, scorecardCanonical);
+    }
+
+    private Map<String, Object> ensureCanonicalContext(Map<String, Object> context) {
+        Map<String, Object> result = new LinkedHashMap<>(context == null ? Map.of() : context);
+        putContextValue(result, "environment", contextText(result, "environment"));
+        putContextValue(result, "scenarioPackageCode", contextText(result, "scenarioPackageCode"));
+        putContextValue(result, "domainCode", contextText(result, "domainCode"));
+        return result;
+    }
+
+    private Map<String, Object> safeMap(Json json) {
+        try {
+            return jsonService.toMap(json);
+        } catch (RuntimeException ignored) {
+            return Map.of();
+        }
     }
 
     private Map<String, AgentOpsAlertRuleMetadata> metadataBySource(List<AgentOpsAlertRuleMetadata> metadata) {
@@ -531,8 +627,8 @@ public class AgentOpsAlertEvaluationService {
                 String.valueOf(scorecard.projectId()),
                 String.valueOf(scorecard.modelVersionId()),
                 normalize(scorecard.agentName()),
-                normalize(contextValue(scorecard, "environment", "unknown")),
-                normalize(contextValue(scorecard, "scenarioPackageCode", "unknown")),
+                normalize(contextValue(scorecard, "environment")),
+                normalize(contextValue(scorecard, "scenarioPackageCode")),
                 normalize(sourceType),
                 sourceRuleId == null ? normalize(sourceCode) : sourceRuleId.toString());
     }
@@ -548,9 +644,12 @@ public class AgentOpsAlertEvaluationService {
         details.put("verdict", scorecard.verdict());
         details.put("totalScore", scorecard.totalScore());
         details.put("calculatedAt", scorecard.calculatedAt());
-        details.put("environment", contextValue(scorecard, "environment", "unknown"));
-        details.put("scenarioPackageCode", contextValue(scorecard, "scenarioPackageCode", "unknown"));
-        details.put("domainCode", contextValue(scorecard, "domainCode", "general"));
+        putIfPresent(details, "environment", contextValue(scorecard, "environment"));
+        putIfPresent(details, "scenarioPackageCode", contextValue(scorecard, "scenarioPackageCode"));
+        putIfPresent(details, "domainCode", contextValue(scorecard, "domainCode"));
+        details.put("contextSources", contextSources(scorecard.context()));
+        details.put("missingContextKeys", missingContextKeys(scorecard.context()));
+        details.put("contextComplete", contextComplete(scorecard.context()));
         return details;
     }
 
@@ -591,15 +690,192 @@ public class AgentOpsAlertEvaluationService {
         return 0;
     }
 
-    private String contextValue(ScorecardResponse scorecard, String key, String fallback) {
-        return fallback;
+    private void putContextValue(Map<String, Object> target, String key, Object value) {
+        String text = scalarText(value);
+        if (text == null) {
+            return;
+        }
+        if (scalarText(target.get(key)) == null) {
+            target.put(key, text);
+        }
+    }
+
+    private void putIfPresent(Map<String, Object> target, String key, Object value) {
+        String text = scalarText(value);
+        if (text != null) {
+            target.put(key, text);
+        }
+    }
+
+    private String contextValue(ScorecardResponse scorecard, String key) {
+        return scorecard == null ? null : contextText(scorecard.context(), key);
+    }
+
+    private Map<String, Object> withContextDiagnostics(
+            Map<String, Object> context,
+            Map<String, Object> runtimeContext,
+            Map<String, Object> scorecardContext
+    ) {
+        Map<String, Object> result = ensureCanonicalContext(withoutContextDiagnostics(context));
+        Map<String, Object> sources = new LinkedHashMap<>();
+        List<String> missing = new ArrayList<>();
+        for (String key : CANONICAL_CONTEXT_KEYS) {
+            String value = contextText(result, key);
+            if (value == null) {
+                sources.put(key, "missing");
+                missing.add(key);
+                continue;
+            }
+            String scorecardValue = contextText(scorecardContext, key);
+            String runtimeValue = contextText(runtimeContext, key);
+            if (equalsNormalized(value, scorecardValue)) {
+                sources.put(key, "scorecard_context");
+            } else if (equalsNormalized(value, runtimeValue)) {
+                sources.put(key, "agent_execution_history");
+            } else {
+                sources.put(key, "derived_context");
+            }
+        }
+        result.put("contextSources", sources);
+        result.put("missingContextKeys", missing);
+        result.put("contextComplete", missing.isEmpty());
+        return result;
+    }
+
+    private Map<String, Object> withoutContextDiagnostics(Map<String, Object> context) {
+        Map<String, Object> result = new LinkedHashMap<>(context == null ? Map.of() : context);
+        CONTEXT_DIAGNOSTIC_KEYS.forEach(result::remove);
+        return result;
+    }
+
+    private Map<String, Object> contextSources(Map<String, Object> context) {
+        Object value = context == null ? null : context.get("contextSources");
+        if (!(value instanceof Map<?, ?> map)) {
+            return Map.of();
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        for (String key : CANONICAL_CONTEXT_KEYS) {
+            Object source = map.get(key);
+            if (source != null) {
+                result.put(key, source.toString());
+            }
+        }
+        return result;
+    }
+
+    private List<String> missingContextKeys(Map<String, Object> context) {
+        Object value = context == null ? null : context.get("missingContextKeys");
+        if (value instanceof Iterable<?> iterable) {
+            List<String> result = new ArrayList<>();
+            for (Object item : iterable) {
+                if (item != null && CANONICAL_CONTEXT_KEYS.contains(item.toString())) {
+                    result.add(item.toString());
+                }
+            }
+            return result;
+        }
+        return CANONICAL_CONTEXT_KEYS.stream()
+                .filter(key -> contextText(context, key) == null)
+                .toList();
+    }
+
+    private boolean contextComplete(Map<String, Object> context) {
+        Object value = context == null ? null : context.get("contextComplete");
+        if (value instanceof Boolean bool) {
+            return bool;
+        }
+        return missingContextKeys(context).isEmpty();
+    }
+
+    private String contextText(Map<String, Object> context, String key) {
+        if (context == null || context.isEmpty()) {
+            return null;
+        }
+        Set<String> aliases = normalizedAliases(key);
+        Object value = deepContextValue(context, aliases, 4);
+        return scalarText(value);
+    }
+
+    private Object deepContextValue(Object source, Set<String> aliases, int depth) {
+        if (source instanceof Map<?, ?> map) {
+            Object direct = directContextValue(map, aliases);
+            if (direct != null) {
+                return direct;
+            }
+            if (depth <= 0) {
+                return null;
+            }
+            for (Map.Entry<?, ?> entry : map.entrySet()) {
+                if (isContextDiagnosticKey(entry.getKey())) {
+                    continue;
+                }
+                Object nested = deepContextValue(entry.getValue(), aliases, depth - 1);
+                if (nested != null) {
+                    return nested;
+                }
+            }
+        }
+        if (source instanceof Iterable<?> values && depth > 0) {
+            for (Object value : values) {
+                Object nested = deepContextValue(value, aliases, depth - 1);
+                if (nested != null) {
+                    return nested;
+                }
+            }
+        }
+        return null;
+    }
+
+    private boolean isContextDiagnosticKey(Object key) {
+        return key != null && CONTEXT_DIAGNOSTIC_KEYS.contains(key.toString());
+    }
+
+    private boolean equalsNormalized(String left, String right) {
+        return left != null && right != null && left.trim().equalsIgnoreCase(right.trim());
+    }
+
+    private Object directContextValue(Map<?, ?> values, Set<String> aliases) {
+        for (Map.Entry<?, ?> entry : values.entrySet()) {
+            if (entry.getKey() != null
+                    && aliases.contains(normalizeContextKey(entry.getKey().toString()))
+                    && scalarText(entry.getValue()) != null) {
+                return entry.getValue();
+            }
+        }
+        return null;
+    }
+
+    private Set<String> normalizedAliases(String key) {
+        List<String> aliases = CONTEXT_ALIASES.getOrDefault(key, List.of(key));
+        Set<String> result = new LinkedHashSet<>();
+        result.add(normalizeContextKey(key));
+        aliases.stream()
+                .filter(Objects::nonNull)
+                .map(this::normalizeContextKey)
+                .forEach(result::add);
+        return result;
+    }
+
+    private String normalizeContextKey(String key) {
+        return key == null ? "" : key.replaceAll("[^A-Za-z0-9]", "").toLowerCase(Locale.ROOT);
+    }
+
+    private String scalarText(Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof Map<?, ?> || value instanceof Iterable<?>) {
+            return null;
+        }
+        String text = value.toString();
+        return text.isBlank() ? null : text.trim();
     }
 
     private String statusCondition(ScoringSimulationResponse.MetricScoreDto score, BigDecimal threshold) {
         StringBuilder builder = new StringBuilder();
-        builder.append(firstNonBlank(score.metricCode(), "metric"));
+        builder.append(firstNonBlank(score.metricCode(), score.metricName(), "метрика"));
         builder.append(" имеет статус ");
-        builder.append(firstNonBlank(score.status(), "unknown"));
+        builder.append(firstNonBlank(score.status(), "не указан"));
         if (score.rawValue() != null) {
             builder.append(", значение ").append(score.rawValue());
         }

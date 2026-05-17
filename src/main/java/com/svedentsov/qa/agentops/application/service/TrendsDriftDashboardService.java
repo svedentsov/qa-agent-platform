@@ -2342,7 +2342,7 @@ public class TrendsDriftDashboardService {
                 .stream()
                 .max(Map.Entry.<String, Long>comparingByValue().thenComparing(Map.Entry.comparingByKey()))
                 .map(Map.Entry::getKey)
-                .orElse("unknown");
+                .orElse(null);
     }
 
     private String sourceTypeForMetric(String metricCode) {

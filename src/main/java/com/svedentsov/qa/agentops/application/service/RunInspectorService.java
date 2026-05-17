@@ -267,7 +267,7 @@ public class RunInspectorService {
                 .scorecardId(scorecard.map(AgentOpsScorecard::getId).orElse(null))
                 .modelVersionId(scorecard.map(AgentOpsScorecard::getModelVersionId).orElse(null))
                 .projectId(scorecard.map(AgentOpsScorecard::getProjectId).orElse(null))
-                .status(runModel == null ? "unknown" : runModel.status())
+                .status(runModel == null ? null : runModel.status())
                 .startedAt(runModel == null ? null : runModel.startedAt())
                 .durationMs(runModel == null ? null : runModel.durationMs())
                 .agentName(firstNonBlank(
@@ -321,7 +321,10 @@ public class RunInspectorService {
                 .orElse(Map.of());
         Map<String, MutableGroupScore> groups = new LinkedHashMap<>();
         for (RunInspectorResponse.MetricImpactDto metric : metricImpact == null ? List.<RunInspectorResponse.MetricImpactDto>of() : metricImpact) {
-            String code = firstNonBlank(metric.groupCode(), "unknown");
+            String code = firstNonBlank(metric.groupCode(), metric.metricCode());
+            if (code == null) {
+                continue;
+            }
             MutableGroupScore group = groups.computeIfAbsent(normalize(code), ignored -> new MutableGroupScore(code, firstNonBlank(metric.groupName(), code)));
             group.value = group.value.add(metric.contribution() == null ? BigDecimal.ZERO : metric.contribution());
             group.maxValue = group.maxValue.add(metric.weightPercent() == null ? BigDecimal.ZERO : metric.weightPercent());

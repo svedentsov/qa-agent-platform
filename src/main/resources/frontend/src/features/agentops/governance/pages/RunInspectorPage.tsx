@@ -695,7 +695,7 @@ const QualityBadge: React.FC<{ value?: number | null; status?: string | null }> 
   const percent = normalizeRatio(value);
   return (
     <span className={`${styles.inspectorQualityBadge} ${statusTone(status ?? (percent !== null && percent < 75 ? 'warning' : 'success'))}`}>
-      {percent === null ? labelForStatus(status ?? 'unknown') : `${formatNumber(percent, 0)}%`}
+      {percent === null ? labelForStatus(status) : `${formatNumber(percent, 0)}%`}
     </span>
   );
 };

@@ -2012,7 +2012,7 @@ public class AgentEvaluationPanelService {
 
     private String normalizeStatus(String status) {
         if (status == null) {
-            return "unknown";
+            return null;
         }
         String normalized = normalize(status);
         if (isFailure(normalized)) {

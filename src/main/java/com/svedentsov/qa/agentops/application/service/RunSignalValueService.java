@@ -88,7 +88,7 @@ public class RunSignalValueService {
                 .unit(firstNonBlank(signal.getUnit(), catalog == null ? null : catalog.getUnit()))
                 .source(firstNonBlank(signal.getSource(), catalog == null || catalog.getSourceId() == null ? null : catalog.getSourceId().toString()))
                 .observedAt(signal.getObservedAt())
-                .qualityStatus(firstNonBlank(signal.getQualityStatus(), catalog == null ? null : catalog.getQualityStatus(), "unknown"))
+                .qualityStatus(firstNonBlank(signal.getQualityStatus(), catalog == null ? null : catalog.getQualityStatus()))
                 .usedMetricCodes(metricCodes)
                 .formula(firstNonBlank(signal.getFormula(), catalog == null ? null : catalog.getFormula()))
                 .qualityThresholds(safeMap(catalog == null ? null : catalog.getQualityThresholds()))
@@ -292,7 +292,7 @@ public class RunSignalValueService {
                         MutableSignal signal = ensure(signals, raw.code(), "raw", catalog);
                         signal.displayName = firstNonBlank(raw.displayName(), signal.displayName);
                         signal.unit = firstNonBlank(raw.unit(), signal.unit);
-                        signal.qualityStatus = firstNonBlank(raw.status(), signal.qualityStatus, "unknown");
+                        signal.qualityStatus = firstNonBlank(raw.status(), signal.qualityStatus);
                         signal.addMetric(metricCode);
                     }
                 }
@@ -390,7 +390,7 @@ public class RunSignalValueService {
             signal.displayName = displayName(catalogSignal, code);
             signal.unit = catalogSignal == null ? null : catalogSignal.getUnit();
             signal.source = catalogSignal == null || catalogSignal.getSourceId() == null ? null : catalogSignal.getSourceId().toString();
-            signal.qualityStatus = catalogSignal == null ? "unknown" : firstNonBlank(catalogSignal.getQualityStatus(), "unknown");
+            signal.qualityStatus = catalogSignal == null ? null : firstNonBlank(catalogSignal.getQualityStatus());
             signal.formula = catalogSignal == null ? null : catalogSignal.getFormula();
             signal.qualityThresholds.putAll(safeMap(catalogSignal == null ? null : catalogSignal.getQualityThresholds()));
             return signal;
@@ -468,7 +468,7 @@ public class RunSignalValueService {
 
     private String bestQuality(String current, String candidate) {
         if (current == null || current.isBlank() || "unknown".equalsIgnoreCase(current)) {
-            return firstNonBlank(candidate, "unknown");
+            return firstNonBlank(candidate);
         }
         if ("high".equalsIgnoreCase(current) || "excellent".equalsIgnoreCase(current)) {
             return current;
@@ -490,7 +490,7 @@ public class RunSignalValueService {
         if (normalized.contains("no_data") || normalized.contains("missing")) {
             return "missing";
         }
-        return "unknown";
+        return null;
     }
 
     private Map<String, Object> safeMap(Json json) {
@@ -597,7 +597,7 @@ public class RunSignalValueService {
                     .unit(unit)
                     .source(source)
                     .observedAt(fallbackTime)
-                    .qualityStatus(firstNonBlank(qualityStatus, "unknown"))
+                    .qualityStatus(firstNonBlank(qualityStatus))
                     .usedMetricCodes(new ArrayList<>(metricCodes))
                     .formula(formula)
                     .qualityThresholds(new LinkedHashMap<>(qualityThresholds))

@@ -227,11 +227,11 @@ public class AgentOpsEvaluationAlertsDashboardService {
                 .thresholdLabel(thresholdLabel(row))
                 .observedValue(row.metricValue())
                 .thresholdValue(row.thresholdValue())
-                .domainCode(firstNonBlank(row.domainCode(), "general"))
-                .domainName(firstNonBlank(row.domainName(), row.domainCode(), "Общий"))
+                .domainCode(row.domainCode())
+                .domainName(firstNonBlank(row.domainName(), row.domainCode()))
                 .agentName(firstNonBlank(row.agentName(), "Неизвестный агент"))
                 .agentLevel(row.agentLevel())
-                .environment(firstNonBlank(row.environment(), "prod"))
+                .environment(row.environment())
                 .scenarioPackageCode(row.scenarioPackageCode())
                 .scenarioPackageName(row.scenarioPackageName())
                 .escalationStage(stage(row))
@@ -364,18 +364,18 @@ public class AgentOpsEvaluationAlertsDashboardService {
                 .totalObservations(totalObservations)
                 .topNoisyAgents(topDimensions(
                         rows,
-                        row -> firstNonBlank(row.agentName(), "unknown"),
-                        row -> firstNonBlank(row.agentName(), "Unknown agent")
+                        AlertDashboardRow::agentName,
+                        AlertDashboardRow::agentName
                 ))
                 .topNoisyDomains(topDimensions(
                         rows,
-                        row -> firstNonBlank(row.domainCode(), "general"),
-                        row -> firstNonBlank(row.domainName(), row.domainCode(), "General")
+                        AlertDashboardRow::domainCode,
+                        row -> firstNonBlank(row.domainName(), row.domainCode())
                 ))
                 .topNoisyMetrics(topDimensions(
                         rows,
-                        row -> firstNonBlank(row.metricCode(), row.sourceCode(), "unknown"),
-                        row -> firstNonBlank(row.metricName(), row.metricCode(), row.sourceCode(), "Metric")
+                        row -> firstNonBlank(row.metricCode(), row.sourceCode()),
+                        row -> firstNonBlank(row.metricName(), row.metricCode(), row.sourceCode())
                 ))
                 .build();
     }
@@ -405,7 +405,10 @@ public class AgentOpsEvaluationAlertsDashboardService {
         for (AlertDashboardRow row : rows) {
             Map<String, Object> details = jsonService.toMap(row.details());
             long weight = repeatCount(row, details);
-            String code = firstNonBlank(codeExtractor.apply(row), "unknown");
+            String code = blankToNull(codeExtractor.apply(row));
+            if (code == null) {
+                continue;
+            }
             String label = firstNonBlank(labelExtractor.apply(row), code);
             grouped.computeIfAbsent(code, key -> new TopDimensionAccumulator(code, label)).add(weight);
         }
@@ -462,11 +465,14 @@ public class AgentOpsEvaluationAlertsDashboardService {
     ) {
         Map<String, DomainAccumulator> grouped = new LinkedHashMap<>();
         for (AlertDashboardRow row : rows) {
-            String code = firstNonBlank(row.domainCode(), "general");
+            String code = blankToNull(row.domainCode());
+            if (code == null) {
+                continue;
+            }
             grouped.computeIfAbsent(code, key -> new DomainAccumulator(key, firstNonBlank(row.domainName(), key)))
                     .increment();
         }
-        long total = Math.max(1, rows.size());
+        long total = Math.max(1, grouped.values().stream().mapToLong(DomainAccumulator::count).sum());
         List<DomainAccumulator> sorted = grouped.values().stream()
                 .sorted(Comparator.comparingLong(DomainAccumulator::count).reversed().thenComparing(DomainAccumulator::domainName))
                 .toList();
@@ -488,9 +494,9 @@ public class AgentOpsEvaluationAlertsDashboardService {
         return AgentOpsEvaluationAlertsDashboardResponse.FiltersDto.builder()
                 .severities(facets(rows, row -> normalize(row.severity(), null), row -> normalize(row.severity(), null)))
                 .statuses(facets(rows, row -> normalize(row.status(), null), row -> normalize(row.status(), null)))
-                .domains(facets(rows, row -> firstNonBlank(row.domainCode(), "general"), row -> firstNonBlank(row.domainName(), row.domainCode(), "Общий")))
+                .domains(facets(rows, AlertDashboardRow::domainCode, row -> firstNonBlank(row.domainName(), row.domainCode())))
                 .agents(facets(rows, AlertDashboardRow::agentName, AlertDashboardRow::agentName))
-                .environments(facets(rows, row -> firstNonBlank(row.environment(), "prod"), row -> firstNonBlank(row.environment(), "prod")))
+                .environments(facets(rows, AlertDashboardRow::environment, AlertDashboardRow::environment))
                 .scenarioPackages(facets(rows, AlertDashboardRow::scenarioPackageCode, row -> firstNonBlank(row.scenarioPackageName(), row.scenarioPackageCode())))
                 .escalationStages(facets(rows, this::stage, this::stage))
                 .responsibles(facets(rows, this::responsible, this::responsible))
@@ -685,15 +691,6 @@ public class AgentOpsEvaluationAlertsDashboardService {
         return maxActiveStage > 0 && level < maxActiveStage ? "assigned" : "waiting";
     }
 
-    private List<RouteStepSeed> fallbackRouteSteps() {
-        return List.of(
-                new RouteStepSeed(1, "Первая линия (поддержка агентов)", "team", "agent-support", 15),
-                new RouteStepSeed(2, "Эксперт по домену", "team", "domain-experts", 30),
-                new RouteStepSeed(3, "Руководитель направления", "team", "direction-leads", 60),
-                new RouteStepSeed(4, "Операционный комитет", "committee", "ops-committee", 120)
-        );
-    }
-
     private PeriodWindow resolveWindow(String period, OffsetDateTime periodStart, OffsetDateTime periodEnd, OffsetDateTime now) {
         OffsetDateTime end = periodEnd == null ? now : periodEnd;
         OffsetDateTime start = periodStart == null ? end.minus(parsePeriod(period)) : periodStart;
@@ -812,9 +809,6 @@ public class AgentOpsEvaluationAlertsDashboardService {
     }
 
     private record PeriodWindow(OffsetDateTime start, OffsetDateTime end) {
-    }
-
-    private record RouteStepSeed(int level, String title, String targetType, String target, int waitMinutes) {
     }
 
     private static final class TrendAccumulator {

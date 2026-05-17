@@ -111,7 +111,7 @@ export const ModelComparisonTable: React.FC<ModelComparisonTableProps> = ({ rows
       </thead>
       <tbody>
         {sortedRows.map((row, index) => (
-          <tr key={`${row.modelName ?? 'unknown'}-${index}`}>
+          <tr key={`${row.modelName ?? ''}-${index}`}>
             <td>{formatModelName(row.modelName)}</td>
             <td>{formatNumber(row.executions)}</td>
             <td>{row.successRate === undefined || row.successRate === null ? '-' : `${row.successRate.toFixed(1)}%`}</td>

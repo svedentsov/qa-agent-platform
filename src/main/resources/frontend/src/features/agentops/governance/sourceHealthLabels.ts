@@ -79,6 +79,7 @@ const ENVIRONMENT_LABELS: Record<string, string> = {
   test: 'Тест',
   qa: 'QA',
   sandbox: 'Песочница',
+  unknown: 'Не задано',
 };
 
 const DOMAIN_LABELS: Record<string, string> = {

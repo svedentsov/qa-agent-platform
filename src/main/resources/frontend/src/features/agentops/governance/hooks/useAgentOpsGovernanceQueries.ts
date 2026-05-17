@@ -32,6 +32,8 @@ import {
   EvaluationProfileComparisonQuery,
   EvaluationProfileDraftSaveRequest,
   EvaluationProfileEditorWorkspaceQuery,
+  FailureDiagnosticsQuery,
+  FailureDiagnosticsRetryRequest,
   MetricDetailUpdatePayload,
   MetricCatalogQuery,
   MetricRelationsQuery,
@@ -517,7 +519,7 @@ export const useRunMetricDomainSimulation = () => {
   return useMutation({
     mutationFn: ({ domainCode, payload }: { domainCode: string; payload: ScoringSimulationRequest }) =>
       agentOpsGovernanceApi.simulateMetricDomain(domainCode, payload),
-    onSuccess: (_result, variables) => {
+    onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'metric-domains-overview'] });
     },
   });
@@ -807,6 +809,26 @@ export const useAgentEvaluationPanel = (runId?: string, query: AgentEvaluationPa
     queryFn: () => agentOpsGovernanceApi.getAgentEvaluationPanel(runId as string, query),
     enabled: Boolean(runId),
   });
+
+export const useFailureDiagnostics = (runId?: string, query: FailureDiagnosticsQuery = {}) =>
+  useQuery({
+    queryKey: ['agentops', 'governance', 'failure-diagnostics', runId, query],
+    queryFn: () => agentOpsGovernanceApi.getFailureDiagnostics(runId as string, query),
+    enabled: Boolean(runId),
+  });
+
+export const useRetryFailureDiagnosticsRun = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ runId, payload }: { runId: string; payload: FailureDiagnosticsRetryRequest }) =>
+      agentOpsGovernanceApi.retryFailureDiagnosticsRun(runId, payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'failure-diagnostics'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'support-quality'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'agent-evaluation-panel'] });
+    },
+  });
+};
 
 export const useMetricLibraryTemplates = () =>
   useQuery({

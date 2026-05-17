@@ -172,6 +172,7 @@ public class ScorecardService {
                 .groupScores(jsonService.read(scorecard.getGroupScores(), GROUP_SCORE_MAP, Map.of()))
                 .metricScores(jsonService.read(scorecard.getMetricScores(), METRIC_SCORE_LIST, List.of()))
                 .hardGateResults(jsonService.read(scorecard.getHardGateResults(), HARD_GATE_LIST, List.of()))
+                .context(Map.of())
                 .calculatedAt(scorecard.getCalculatedAt())
                 .build();
     }
@@ -191,8 +192,9 @@ public class ScorecardService {
 
     private Map<String, BigDecimal> buildGroupScores(List<ScoringSimulationResponse.MetricScoreDto> metricScores) {
         return metricScores.stream()
+                .filter(score -> score.groupCode() != null && !score.groupCode().isBlank())
                 .collect(Collectors.groupingBy(
-                        score -> score.groupCode() == null ? "unknown" : score.groupCode(),
+                        score -> score.groupCode().trim(),
                         LinkedHashMap::new,
                         Collectors.mapping(
                                 score -> score.contribution() == null ? BigDecimal.ZERO : score.contribution(),
@@ -247,7 +249,7 @@ public class ScorecardService {
                             .contribution(score.contribution())
                             .status(score.status())
                             .hardGate(score.hardGate())
-                            .collectorType(provenance == null ? "unknown" : provenance.collectorType())
+                            .collectorType(provenance == null ? null : provenance.collectorType())
                             .sourceConfidence(provenance == null ? null : provenance.sourceConfidence())
                             .missingDataReason(provenance == null ? score.reason() : provenance.missingDataReason())
                             .provenance(jsonService.toJson(provenancePayload(provenance)))

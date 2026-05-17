@@ -890,7 +890,7 @@ public class SignalAnomalyDashboardService {
 
     private String confidenceLevel(BigDecimal value) {
         if (value == null) {
-            return "unknown";
+            return null;
         }
         if (value.compareTo(new BigDecimal("70")) < 0) {
             return "low";
@@ -1143,7 +1143,7 @@ public class SignalAnomalyDashboardService {
     }
 
     private String timestampKey(OffsetDateTime timestamp) {
-        return timestamp == null ? "unknown" : String.valueOf(timestamp.toInstant().toEpochMilli());
+        return timestamp == null ? "latest" : String.valueOf(timestamp.toInstant().toEpochMilli());
     }
 
     private <T> T firstNonNull(T first, T second) {

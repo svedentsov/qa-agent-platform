@@ -66,10 +66,13 @@ const formatSigned = (value?: number | null): string => {
   return `${sign}${formatNumber(value, 3)}`;
 };
 
-const normalizeStatus = (value?: string | null): string => (value ?? 'unknown').toLowerCase().replace(/_/g, '-');
+const normalizeStatus = (value?: string | null): string => (value ?? '').toLowerCase().replace(/_/g, '-');
 
 const scoreToneClass = (verdict?: string | null): string => {
   const normalized = normalizeStatus(verdict);
+  if (!normalized) {
+    return '';
+  }
   if (normalized.includes('pass') && !normalized.includes('conditional')) {
     return styles.formulaLabScoreGood;
   }

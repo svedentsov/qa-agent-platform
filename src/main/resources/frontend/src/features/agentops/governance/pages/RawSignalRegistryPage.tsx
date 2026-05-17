@@ -344,10 +344,10 @@ const jsonObjectOrUndefined = (value: string, fieldName: string): Record<string,
 const formatJson = (value?: Record<string, unknown> | null): string =>
   value && Object.keys(value).length ? JSON.stringify(value, null, 2) : '';
 
-const defaultSignalForm = (sourceId: string): SignalFormState => ({
+const defaultSignalForm = (sourceId: string, category = ''): SignalFormState => ({
   code: '',
   displayName: '',
-  category: 'tokens',
+  category,
   signalType: 'raw',
   status: 'active',
   sourceId,
@@ -659,7 +659,8 @@ export const RawSignalRegistryPage: React.FC = () => {
   };
 
   const openCreateSignal = () => {
-    setSignalForm(defaultSignalForm(defaultSourceId));
+    const defaultCategory = facets?.categories?.find((facet) => Boolean(facet.value.trim()))?.value ?? '';
+    setSignalForm(defaultSignalForm(defaultSourceId, defaultCategory));
     setSignalModalMode('create');
   };
 
@@ -682,13 +683,13 @@ export const RawSignalRegistryPage: React.FC = () => {
   };
 
   const buildSignalPayload = (): SignalUpsertPayload => {
-    if (!signalForm.code.trim() || !signalForm.displayName.trim() || !signalForm.sourceId.trim()) {
-      throw new Error('Код, название и источник обязательны');
+    if (!signalForm.code.trim() || !signalForm.displayName.trim() || !signalForm.sourceId.trim() || !signalForm.category.trim()) {
+      throw new Error('Код, название, источник и категория обязательны');
     }
     return {
       code: signalForm.code.trim(),
       displayName: signalForm.displayName.trim(),
-      category: signalForm.category.trim() || 'general',
+      category: signalForm.category.trim(),
       signalType: signalForm.signalType || 'raw',
       status: signalForm.status || 'active',
       sourceId: signalForm.sourceId,
@@ -1301,7 +1302,7 @@ export const RawSignalRegistryPage: React.FC = () => {
                         <span className={styles.insightTitle}>
                           {displayEventTitle(event.title, event.eventType || 'Событие')}
                         </span>
-                        <StatusPill value={event.severity || 'unknown'} />
+                        <StatusPill value={event.severity} />
                       </div>
                       <div className={styles.insightDescription}>{displayEventDescription(event.description)}</div>
                       <div className={styles.kpiMeta}>
@@ -1380,11 +1381,15 @@ export const RawSignalRegistryPage: React.FC = () => {
               <label>
                 Категория
                 <select className={styles.select} value={signalForm.category} onChange={(event) => setSignalForm({ ...signalForm, category: event.target.value })}>
-                  {(facets?.categories ?? [{ value: signalForm.category, count: 1 }]).map((facet) => (
+                  <option value="">Выберите категорию</option>
+                  {(facets?.categories ?? []).map((facet) => (
                     <option key={facet.value} value={facet.value}>
                       {displayCategory(facet.value)}
                     </option>
                   ))}
+                  {signalForm.category && !(facets?.categories ?? []).some((facet) => facet.value === signalForm.category) ? (
+                    <option value={signalForm.category}>{displayCategory(signalForm.category)}</option>
+                  ) : null}
                 </select>
               </label>
               <label>

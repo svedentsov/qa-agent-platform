@@ -71,7 +71,7 @@ const statusTone = (status?: string | null): string => {
     case 'INHERITED':
       return 'success';
     default:
-      return 'unknown';
+      return '';
   }
 };
 

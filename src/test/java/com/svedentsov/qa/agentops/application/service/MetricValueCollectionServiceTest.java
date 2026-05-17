@@ -200,6 +200,8 @@ class MetricValueCollectionServiceTest {
         assertFalse(outcome.metricValues().containsKey("manual_quality_score"));
         assertEquals("configured", provenance.collectorType());
         assertTrue(provenance.missingDataReason().contains("persisted runtime value"));
+        assertFalse(provenance.provenance().containsKey("signalSource"));
+        assertFalse(provenance.provenance().containsValue("unknown"));
     }
 
     private Iterable<UUID> anyMetricIds() {

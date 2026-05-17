@@ -27,6 +27,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
   Table2,
   Terminal,
   TrendingDown,
@@ -177,7 +178,6 @@ export const RootSidebar: React.FC = () => {
       icon: <BarChart3 size={20} />,
       children: [
         { href: '/agentops/agents/evaluation', label: 'Метрики агентов', icon: <Bot size={18} /> },
-        { href: '/agentops/evaluation-panel', label: 'Панель оценки', icon: <Activity size={18} /> },
         { href: '/agentops/evaluation-models', label: 'Политики', icon: <ShieldCheck size={18} /> },
         { href: '/agentops/evaluation-profiles/new', label: 'Профили оценки', icon: <SlidersHorizontal size={18} /> },
         { href: '/agentops/formula-lab', label: 'Лаборатория формул', icon: <FlaskConical size={18} /> },
@@ -186,8 +186,6 @@ export const RootSidebar: React.FC = () => {
         { href: '/agentops/profile-comparison', label: 'Сравнение профилей', icon: <GitCompare size={18} /> },
         { href: '/agentops/metric-domains', label: 'Домены метрик', icon: <Table2 size={18} /> },
         { href: '/agentops/domain-management', label: 'Управление доменами', icon: <Table2 size={18} /> },
-        { href: '/agentops/observability', label: 'Стоимость и производительность', icon: <Activity size={18} /> },
-        { href: '/agentops/support-quality', label: 'Качество поддержки', icon: <ClipboardCheck size={18} /> },
         { href: '/agentops/metrics-hub', label: 'Центр метрик', icon: <BarChart3 size={18} /> },
         { href: '/agentops/trends-drift', label: 'Тренды и дрейф', icon: <TrendingDown size={18} /> },
         { href: '/agentops/metric-catalog', label: 'Каталог метрик', icon: <BarChart3 size={18} /> },
@@ -196,8 +194,6 @@ export const RootSidebar: React.FC = () => {
         { href: '/agentops/raw-signals', label: 'Каталог сигналов', icon: <DatabaseZap size={18} /> },
         { href: '/agentops/signal-anomalies', label: 'Аномалии сигналов', icon: <ShieldAlert size={18} /> },
         { href: '/agentops/metric-library', label: 'Библиотека метрик', icon: <Library size={18} /> },
-        { href: '/agentops/run-inspector', label: 'Инспектор запуска', icon: <Activity size={18} /> },
-        { href: '/agentops/run-lineage', label: 'Трассируемость запусков', icon: <GitBranch size={18} /> },
         { href: '/agentops/metric-relations', label: 'Связи метрик', icon: <GitBranch size={18} /> },
         { href: '/agentops/signal-metric-mappings', label: 'Маппинг сигналов', icon: <GitBranch size={18} /> },
         { href: '/agentops/signal-quality-rules', label: 'Правила качества сигналов', icon: <ShieldAlert size={18} /> },
@@ -209,6 +205,21 @@ export const RootSidebar: React.FC = () => {
     },
     { href: '/integrations', label: 'Интеграции', icon: <Plug size={20} /> },
     { href: '/agents', label: 'Агенты', icon: <Shapes size={20} /> },
+    {
+      id: 'ai-agent-testing',
+      label: 'Тестирование AI-агентов',
+      icon: <Sparkles size={20} />,
+      children: [
+        { href: '/ai-agent-testing', label: 'Обзор', icon: <Sparkles size={18} /> },
+        { href: '/ai-agent-testing/scenarios', label: 'Сценарии', icon: <ClipboardCheck size={18} /> },
+        { href: '/agentops/support-quality', label: 'Качество поддержки', icon: <ClipboardCheck size={18} /> },
+        { href: '/agentops/evaluation-panel', label: 'Панель оценки', icon: <Activity size={18} /> },
+        { href: '/agentops/run-inspector', label: 'Инспектор запуска', icon: <Activity size={18} /> },
+        { href: '/agentops/run-lineage', label: 'Трассируемость запусков', icon: <GitBranch size={18} /> },
+        { href: '/agentops/failure-diagnostics', label: 'Диагностика падений', icon: <AlertTriangle size={18} /> },
+        { href: '/agentops/observability', label: 'Наблюдаемость', icon: <BarChart3 size={18} /> },
+      ],
+    },
     { href: '/pipelines', label: 'Пайплайны', icon: <GitBranch size={20} /> },
     { href: '/agent-history', label: 'История запусков', icon: <History size={20} /> },
     { href: '/prompts', label: 'Промпты', icon: <Terminal size={20} /> },
@@ -224,6 +235,7 @@ export const RootSidebar: React.FC = () => {
     pathname === href
     || pathname.startsWith(`${href}/`)
     || (href.endsWith('/') && pathname.startsWith(href))
+    || (href === '/agentops/failure-diagnostics' && pathname.startsWith('/agentops/runs/') && pathname.endsWith('/failure-diagnostics'))
     || (pathname === '/' && href === '/chat')
   ), [pathname]);
 
@@ -311,7 +323,7 @@ export const RootSidebar: React.FC = () => {
       <nav className={styles.nav}>
         <ScrollOverlay className={styles.navScroll} hideVerticalScrollbar>
           <ul ref={navRef} className={styles.navList} onKeyDown={handleNavKeyDown}>
-            <div className={styles.highlight} style={highlightStyle} />
+            <li className={styles.highlight} style={highlightStyle} aria-hidden="true" />
             {navItems.map((item) => (
               isGroup(item) ? (
                 <NavGroupItem

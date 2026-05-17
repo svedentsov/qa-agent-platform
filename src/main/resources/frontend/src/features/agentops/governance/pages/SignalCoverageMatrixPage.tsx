@@ -29,14 +29,14 @@ const startOfDayIso = (value: string): string | undefined => (value ? `${value}T
 const endOfDayIso = (value: string): string | undefined => (value ? `${value}T23:59:59.999Z` : undefined);
 const normalizedOption = (value: string): string | undefined => (value && value !== 'all' ? value : undefined);
 
-const statusPillValue = (status?: string | null): string => {
+const statusPillValue = (status?: string | null): string | undefined => {
   if (status === 'good') {
     return 'success';
   }
   if (status === 'danger') {
     return 'critical';
   }
-  return status ?? 'unknown';
+  return status ?? undefined;
 };
 
 const formatNumber = (value?: number | null, digits = 0): string => {

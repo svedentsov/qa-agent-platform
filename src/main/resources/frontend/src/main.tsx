@@ -8,6 +8,12 @@ import { WelcomePage } from './pages/WelcomePage';
 import { AgentsPage } from './features/agents/AgentsPage';
 import { AgentHistoryPage } from './features/agents/AgentHistoryPage';
 import { AgentDraftTestbenchPage, AgentTestbenchPage } from './features/agents/testbench';
+import {
+    AIAgentTestingComparePage,
+    AIAgentTestingPage,
+    AIAgentTestingRunDetailPage,
+    AIAgentTestingScenariosPage,
+} from './features/ai-agent-testing';
 import { PipelinesPage } from './features/pipelines/PipelinesPage';
 import { DocsPage } from './pages/DocsPage';
 import { SettingsPage } from './features/settings/SettingsPage';
@@ -36,6 +42,7 @@ import {
     MetricRelationsPage,
     MetricsHubPage,
     RawSignalRegistryPage,
+    FailureDiagnosticsPage,
     RunInspectorPage,
     RunReviewDetailsPage,
     RunLineagePage,
@@ -68,7 +75,7 @@ const queryClient = new QueryClient({
     queries: {
       staleTime: 1000 * 60 * 5,
       refetchOnWindowFocus: false,
-      placeholderData: (previousData) => previousData,
+      placeholderData: (previousData: unknown) => previousData,
       gcTime: 1000 * 60 * 30,
     },
   },
@@ -76,6 +83,7 @@ const queryClient = new QueryClient({
 
 const routes = [
     { path: '/schedule', PageComponent: SchedulePage, ToolbarComponent: null },
+    { path: '/ai-agent-testing', PageComponent: AIAgentTestingPage, ToolbarComponent: null },
     { path: '/agents', PageComponent: AgentsPage, ToolbarComponent: null },
     { path: '/agent-history', PageComponent: AgentHistoryPage, ToolbarComponent: null },
     { path: '/pipelines', PageComponent: PipelinesPage, ToolbarComponent: null },
@@ -97,6 +105,7 @@ const routes = [
     { path: '/agentops/trends-drift', PageComponent: TrendsDriftPage, ToolbarComponent: null },
     { path: '/agentops/metric-catalog', PageComponent: MetricCatalogPage, ToolbarComponent: null },
     { path: '/agentops/metrics-hub', PageComponent: MetricsHubPage, ToolbarComponent: null },
+    { path: '/agentops/failure-diagnostics', PageComponent: FailureDiagnosticsPage, ToolbarComponent: null },
     { path: '/agentops/run-inspector', PageComponent: RunInspectorPage, ToolbarComponent: null },
     { path: '/agentops/run-lineage', PageComponent: RunLineagePage, ToolbarComponent: null },
     { path: '/agentops/metric-relations', PageComponent: MetricRelationsPage, ToolbarComponent: null },
@@ -143,8 +152,25 @@ const PageRouter = () => {
         return null;
     }
 
+    if (pathname.startsWith('/ai-agent-testing/runs/')) {
+        const runId = pathname.replace('/ai-agent-testing/runs/', '');
+        return <AIAgentTestingRunDetailPage runId={decodeURIComponent(runId)} />;
+    }
+
+    if (pathname.startsWith('/ai-agent-testing/compare')) {
+        return <AIAgentTestingComparePage />;
+    }
+
+    if (pathname === '/ai-agent-testing/scenarios') {
+        return <AIAgentTestingScenariosPage />;
+    }
+
     if (pathname.startsWith('/agentops/runs/') && pathname.endsWith('/review')) {
         return <RunReviewDetailsPage />;
+    }
+
+    if (pathname.startsWith('/agentops/runs/') && pathname.endsWith('/failure-diagnostics')) {
+        return <FailureDiagnosticsPage />;
     }
 
     if (pathname === '/agents/test-case-draft-generator/testbench') {

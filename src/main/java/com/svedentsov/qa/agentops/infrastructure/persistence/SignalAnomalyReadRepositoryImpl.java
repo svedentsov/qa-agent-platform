@@ -65,7 +65,7 @@ public class SignalAnomalyReadRepositoryImpl implements SignalAnomalyReadReposit
                     rsv.numeric_value,
                     COALESCE(rsv.unit, rs.unit) AS unit,
                     rsv.source,
-                    COALESCE(rsv.quality_status, rs.quality_status, 'unknown') AS quality_status,
+                    COALESCE(rsv.quality_status, rs.quality_status) AS quality_status,
                     rsv.used_metric_codes,
                     COALESCE(metric_links.metric_codes, '[]'::jsonb) AS catalog_metric_codes,
                     rsv.observed_at,

@@ -250,7 +250,7 @@ export const SourceHealthWorkspace: React.FC<SourceHealthWorkspaceProps> = ({
                         </div>
                       </td>
                       <td>
-                        <StatusPill value={source.riskLevel || 'unknown'} />
+                        <StatusPill value={source.riskLevel} />
                       </td>
                       <td>{formatDateTime(source.lastSyncAt)}</td>
                     </tr>
@@ -269,7 +269,7 @@ export const SourceHealthWorkspace: React.FC<SourceHealthWorkspaceProps> = ({
               <article className={styles.eventCard}>
                 <div className={styles.eventHeader}>
                   <span className={styles.insightTitle}>{formatPercent(confidenceImpact.currentConfidence, 1)}</span>
-                  <StatusPill value={confidenceImpact.confidenceLevel || 'unknown'} />
+                  <StatusPill value={confidenceImpact.confidenceLevel} />
                 </div>
                 <div className={styles.insightDescription}>
                   Здоровье источников: {formatScore(confidenceImpact.sourceHealthScore, 1)}
@@ -280,7 +280,7 @@ export const SourceHealthWorkspace: React.FC<SourceHealthWorkspaceProps> = ({
                 <article className={styles.eventCard} key={source.sourceId}>
                   <div className={styles.eventHeader}>
                     <span className={styles.insightTitle}>{formatSourceLabel(source.sourceCode ?? '', source.sourceName ?? source.sourceCode ?? '')}</span>
-                    <StatusPill value={source.riskLevel || 'unknown'} />
+                    <StatusPill value={source.riskLevel} />
                   </div>
                   <div className={styles.insightDescription}>
                     -{formatPercent(source.confidenceDropPercent, 1)} · {formatCompactNumber(source.affectedMetricsCount)} метрик
@@ -299,7 +299,7 @@ export const SourceHealthWorkspace: React.FC<SourceHealthWorkspaceProps> = ({
               <article className={styles.eventCard} key={metric.metricId ?? metric.metricCode}>
                 <div className={styles.eventHeader}>
                   <span className={styles.insightTitle}>{formatMetricLabel(metric.metricCode, metric.metricName)}</span>
-                  <StatusPill value={metric.riskLevel || 'unknown'} />
+                  <StatusPill value={metric.riskLevel} />
                 </div>
                 <div className={styles.insightDescription}>
                   {formatMetricGroupLabel(metric.groupCode, metric.groupName)} · {formatCompactNumber(metric.sourceCount)} источников
@@ -322,7 +322,7 @@ export const SourceHealthWorkspace: React.FC<SourceHealthWorkspaceProps> = ({
               <article className={styles.eventCard}>
                 <div className={styles.eventHeader}>
                   <span className={styles.insightTitle}>{formatSourceLabel(selectedImpact.sourceCode, selectedImpact.sourceName)}</span>
-                  <StatusPill value={selectedImpact.impactLevel || selectedImpact.riskLevel || 'unknown'} />
+                  <StatusPill value={selectedImpact.impactLevel || selectedImpact.riskLevel} />
                 </div>
                 <div className={styles.insightDescription}>
                   Достоверность: {formatPercent(selectedImpact.currentConfidence, 1)} → {formatPercent(selectedImpact.degradedConfidence, 1)}
@@ -350,7 +350,7 @@ export const SourceHealthWorkspace: React.FC<SourceHealthWorkspaceProps> = ({
               <article className={styles.eventCard} key={metric.metricId ?? metric.metricCode}>
                 <div className={styles.eventHeader}>
                   <span className={styles.insightTitle}>{formatMetricLabel(metric.metricCode, metric.metricName)}</span>
-                  <StatusPill value={metric.impactLevel || 'unknown'} />
+                  <StatusPill value={metric.impactLevel} />
                 </div>
                 <div className={styles.insightDescription}>
                   {formatMetricGroupLabel(metric.groupCode, metric.groupName)}: {formatPercent(metric.currentReliability, 1)} → {formatPercent(metric.degradedReliability, 1)}
@@ -367,7 +367,7 @@ export const SourceHealthWorkspace: React.FC<SourceHealthWorkspaceProps> = ({
               <article className={styles.eventCard} key={agent.agentName}>
                 <div className={styles.eventHeader}>
                   <span className={styles.insightTitle}>{agent.agentName}</span>
-                  <StatusPill value={agent.impactLevel || 'unknown'} />
+                  <StatusPill value={agent.impactLevel} />
                 </div>
                 <div className={styles.insightDescription}>{translateKnownText(agent.reason) || 'Зависимость рассчитана по связанным метрикам.'}</div>
               </article>
@@ -410,7 +410,7 @@ export const SourceHealthWorkspace: React.FC<SourceHealthWorkspaceProps> = ({
               >
                 <div className={styles.eventHeader}>
                   <span className={styles.insightTitle}>{formatProblemType(item.type)}</span>
-                  <StatusPill value={item.severity || 'unknown'} />
+                  <StatusPill value={item.severity} />
                 </div>
                 <div className={styles.insightDescription}>{formatCompactNumber(item.count)} открытых проявлений</div>
               </article>
@@ -428,7 +428,7 @@ export const SourceHealthWorkspace: React.FC<SourceHealthWorkspaceProps> = ({
                 <article className={styles.eventCard} key={event.id}>
                   <div className={styles.eventHeader}>
                     <span className={styles.insightTitle}>{translateKnownText(event.title) || formatProblemType(normalizeProblemType(event.eventType)) || 'Событие качества'}</span>
-                    <StatusPill value={event.severity || 'unknown'} />
+                    <StatusPill value={event.severity} />
                   </div>
                   <div className={styles.insightDescription}>{translateKnownText(event.description) || 'Описание события отсутствует.'}</div>
                   <div className={styles.kpiMeta}>
@@ -448,7 +448,7 @@ export const SourceHealthWorkspace: React.FC<SourceHealthWorkspaceProps> = ({
                 <article className={styles.eventCard} key={impact.sourceId}>
                   <div className={styles.eventHeader}>
                     <span className={styles.insightTitle}>{formatSourceLabel(impact.sourceCode, impact.sourceCode)}</span>
-                    <StatusPill value={impact.verdictImpact || impact.riskLevel || 'unknown'} />
+                    <StatusPill value={impact.verdictImpact || impact.riskLevel} />
                   </div>
                   <div className={styles.insightDescription}>
                     {topText(impact.affectedMetrics, 4, formatMetricText)} · доверие -{formatPercent(impact.confidenceDropPercent, 1)}

@@ -15,6 +15,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -181,9 +182,9 @@ public class ScoringSimulationResponseMapper {
     }
 
     private List<ScoringSimulationResponse.GroupBreakdownDto> groupBreakdown(List<MetricScore> metricScores) {
-        Map<String, List<MetricScore>> grouped = metricScores.stream()
+        Map<Optional<String>, List<MetricScore>> grouped = metricScores.stream()
                 .collect(Collectors.groupingBy(
-                        score -> score.groupCode() == null ? "unknown" : score.groupCode(),
+                        score -> Optional.ofNullable(blankToNull(score.groupCode())),
                         LinkedHashMap::new,
                         Collectors.toList()
                 ));
@@ -251,5 +252,9 @@ public class ScoringSimulationResponseMapper {
 
     private BigDecimal valueOrZero(BigDecimal value) {
         return value == null ? BigDecimal.ZERO : value;
+    }
+
+    private String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 }

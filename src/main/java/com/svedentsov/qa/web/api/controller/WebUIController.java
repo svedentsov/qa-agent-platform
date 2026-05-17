@@ -27,6 +27,7 @@ public class WebUIController {
             "/welcome",
             "/chat/**",
             "/files/**",
+            "/ai-agent-testing/**",
             "/agents/**",
             "/agent-history/**",
             "/models/**",

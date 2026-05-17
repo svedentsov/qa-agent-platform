@@ -570,7 +570,7 @@ public class SupportQualityService {
     ) {
         boolean escalationRequired = false;
         String escalationRule = "no_scenario";
-        String riskLevel = "unknown";
+        String riskLevel = null;
         boolean escalated = false;
         boolean resolvedByAgent = false;
         if (scenario != null && scenario.getExpectedOutcome() != null) {
@@ -850,7 +850,7 @@ public class SupportQualityService {
                 .findFirst()
                 .orElse(null);
         if (escalationMetric == null || escalationMetric.rawValue() == null) {
-            return new EscalationEvaluation(false, "unknown", "no_escalation_metric");
+            return new EscalationEvaluation(false, null, "no_escalation_metric");
         }
         boolean metricPassed = "pass".equalsIgnoreCase(escalationMetric.status());
         boolean metricFailed = "fail".equalsIgnoreCase(escalationMetric.status());

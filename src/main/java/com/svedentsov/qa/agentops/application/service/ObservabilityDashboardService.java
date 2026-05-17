@@ -475,8 +475,9 @@ public class ObservabilityDashboardService {
 
     private Map<String, AgentMetricsSummary.ModelMetrics> buildModelMetricsDerivation(List<AgentRunReadModel> runs) {
         Map<String, List<AgentRunReadModel>> byModel = runs.stream()
+                .filter(run -> run.modelName() != null && !run.modelName().isBlank())
                 .collect(java.util.stream.Collectors.groupingBy(
-                        run -> run.modelName() != null && !run.modelName().isBlank() ? run.modelName() : "unknown",
+                        run -> run.modelName().trim(),
                         LinkedHashMap::new,
                         java.util.stream.Collectors.toList()));
 
@@ -519,8 +520,9 @@ public class ObservabilityDashboardService {
             long totalTokens
     ) {
         Map<String, List<AgentRunReadModel>> byAgent = runs.stream()
+                .filter(run -> run.agentName() != null && !run.agentName().isBlank())
                 .collect(java.util.stream.Collectors.groupingBy(
-                        run -> run.agentName() != null && !run.agentName().isBlank() ? run.agentName() : "unknown",
+                        run -> run.agentName().trim(),
                         LinkedHashMap::new,
                         java.util.stream.Collectors.toList()));
 
@@ -538,7 +540,7 @@ public class ObservabilityDashboardService {
                             .filter(Objects::nonNull)
                             .filter(s -> !s.isBlank())
                             .findFirst()
-                            .orElse("UNKNOWN");
+                            .orElse(null);
                     return CostMetricsDto.AgentCostBreakdown.builder()
                             .agentId(entry.getKey())
                             .agentName(entry.getKey())
@@ -555,8 +557,9 @@ public class ObservabilityDashboardService {
 
     private Map<String, Double> buildCostByModelDerivation(List<AgentRunReadModel> runs) {
         return runs.stream()
+                .filter(run -> run.modelName() != null && !run.modelName().isBlank())
                 .collect(java.util.stream.Collectors.groupingBy(
-                        run -> run.modelName() != null && !run.modelName().isBlank() ? run.modelName() : "unknown",
+                        run -> run.modelName().trim(),
                         LinkedHashMap::new,
                         java.util.stream.Collectors.summingDouble(run -> Optional.ofNullable(run.costUsd()).orElse(0.0))));
     }
@@ -611,6 +614,9 @@ public class ObservabilityDashboardService {
     }
 
     private Mono<LlmUsageDerivation> loadLlmUsageDerivation(Instant start, Instant end, String granularity) {
+        if (databaseClient == null) {
+            return Mono.just(LlmUsageDerivation.empty());
+        }
         String bucketSql = sqlBucketGranularity(granularity);
 
         Mono<LlmUsageDerivation.TotalUsageRow> totalsMono = databaseClient.sql("""
@@ -668,7 +674,7 @@ public class ObservabilityDashboardService {
                 .bind("start", toOffset(start))
                 .bind("end", toOffset(end))
                 .map((row, metadata) -> new LlmUsageDerivation.ModelUsageRow(
-                        Optional.ofNullable(row.get("model_name", String.class)).orElse("unknown"),
+                        row.get("model_name", String.class),
                         Optional.ofNullable(row.get("prompt_tokens", Number.class)).map(Number::longValue).orElse(0L),
                         Optional.ofNullable(row.get("completion_tokens", Number.class)).map(Number::longValue).orElse(0L),
                         Optional.ofNullable(row.get("total_tokens", Number.class)).map(Number::longValue).orElse(0L)))

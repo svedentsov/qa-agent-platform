@@ -69,7 +69,7 @@ describe('SourceHealthPage', () => {
     vi.mocked(useSourceHealth).mockReturnValue({
       data: {
         filters: {
-          environments: ['all', 'prod'],
+          environments: ['all', 'prod', 'unknown'],
           domains: ['Security', 'Raw Only'],
           riskLevels: ['all', 'high'],
           sources: [{ sourceId: '50000000-0000-0000-0000-000000000001', code: 'security_events', name: 'Security Events' }],
@@ -102,6 +102,7 @@ describe('SourceHealthPage', () => {
 
     expect(screen.getAllByText('Security Label').length).toBeGreaterThan(0);
     expect(screen.getByRole('option', { name: 'Customer Support Label' })).toBeTruthy();
+    expect(screen.getByRole('option', { name: 'Не задано' })).toBeTruthy();
     expect(screen.queryByRole('option', { name: 'Raw Only' })).toBeNull();
     expect(screen.queryByText('Raw Only')).toBeNull();
 
@@ -112,7 +113,8 @@ describe('SourceHealthPage', () => {
     await user.click(screen.getByLabelText('Только с проблемами'));
 
     await waitFor(() => {
-      expect(vi.mocked(useSourceHealth).mock.calls.at(-1)?.[0]).toEqual(
+      const calls = vi.mocked(useSourceHealth).mock.calls;
+      expect(calls[calls.length - 1]?.[0]).toEqual(
         expect.objectContaining({
           sourceId: '50000000-0000-0000-0000-000000000001',
           environment: 'prod',
@@ -147,7 +149,8 @@ describe('SourceHealthPage', () => {
     await user.type(limitInput, '500');
 
     await waitFor(() => {
-      expect(vi.mocked(useSourceHealth).mock.calls.at(-1)?.[0]).toEqual(
+      const calls = vi.mocked(useSourceHealth).mock.calls;
+      expect(calls[calls.length - 1]?.[0]).toEqual(
         expect.objectContaining({
           limit: 100,
         })

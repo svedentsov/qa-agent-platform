@@ -530,7 +530,7 @@ app:
 
   agentops:
     source-health:
-      default-environment: "unknown"
+      default-environment: ""
 
 agentops:
   scoring:

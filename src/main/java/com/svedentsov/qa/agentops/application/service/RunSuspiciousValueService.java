@@ -180,7 +180,7 @@ public class RunSuspiciousValueService {
             }
             boolean high = thresholds.critical() != null && crosses(duration, thresholds.critical(), false);
             BigDecimal threshold = high ? thresholds.critical() : warningThreshold;
-            String code = "tool_call." + firstNonBlank(toolCall.name(), toolCall.id() == null ? "unknown" : toolCall.id().toString()) + ".duration_ms";
+            String code = "tool_call." + firstNonBlank(toolCall.name(), toolCall.id() == null ? null : toolCall.id().toString(), "duration") + ".duration_ms";
             result.putIfAbsent(normalize(code), RunInspectorResponse.SuspiciousValueDto.builder()
                     .signalCode(code)
                     .displayName(firstNonBlank(toolCall.name(), "Длительность вызова инструмента"))

@@ -222,7 +222,9 @@ public class SupportQualityScenarioExecutionService {
                         payload(
                                 "executionHistoryId", executionHistoryId,
                                 "scenarioCode", execution.scenario().getCode(),
-                                "errorMessage", error.getMessage()
+                                "errorType", error.getClass().getName(),
+                                "errorMessage", error.getMessage(),
+                                "stackTrace", stackFrames(error)
                         )
                 ))
                 .then()
@@ -461,7 +463,7 @@ public class SupportQualityScenarioExecutionService {
                 "NO_DATA",
                 Boolean.TRUE.equals(expectedOutcome.get("escalationRequired")),
                 false,
-                "unknown",
+                null,
                 Map.of(),
                 expectedOutcome,
                 riskTags,
@@ -754,6 +756,16 @@ public class SupportQualityScenarioExecutionService {
         return payload;
     }
 
+    private List<String> stackFrames(Throwable error) {
+        if (error == null || error.getStackTrace() == null) {
+            return List.of();
+        }
+        return java.util.Arrays.stream(error.getStackTrace())
+                .limit(30)
+                .map(StackTraceElement::toString)
+                .toList();
+    }
+
     public record ScenarioExecution(
             AgentOpsPackageScenario scenario,
             String status,
@@ -825,7 +837,7 @@ public class SupportQualityScenarioExecutionService {
                 return riskLevel.trim().toLowerCase(Locale.ROOT);
             }
             if (derivedScore == null) {
-                return "unknown";
+                return null;
             }
             if (derivedScore.compareTo(thresholds.warnThreshold()) < 0) {
                 return "high";

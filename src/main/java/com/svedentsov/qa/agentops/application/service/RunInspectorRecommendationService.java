@@ -145,7 +145,7 @@ public class RunInspectorRecommendationService {
 
     private String normalize(String value) {
         if (value == null || value.isBlank()) {
-            return "unknown";
+            return "recommendation";
         }
         return value.trim().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]+", "_");
     }

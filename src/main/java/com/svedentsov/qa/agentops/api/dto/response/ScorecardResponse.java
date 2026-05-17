@@ -23,6 +23,7 @@ public record ScorecardResponse(
         Map<String, BigDecimal> groupScores,
         List<ScoringSimulationResponse.MetricScoreDto> metricScores,
         List<ScoringSimulationResponse.HardGateResultDto> hardGateResults,
+        Map<String, Object> context,
         OffsetDateTime calculatedAt
 ) {
 }

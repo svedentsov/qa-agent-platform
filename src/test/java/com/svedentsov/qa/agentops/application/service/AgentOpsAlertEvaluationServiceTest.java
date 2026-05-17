@@ -12,8 +12,11 @@ import com.svedentsov.qa.agentops.domain.alerting.repository.AgentAlertRepositor
 import com.svedentsov.qa.agentops.domain.alerting.repository.AgentOpsAlertEventActionRepository;
 import com.svedentsov.qa.agentops.domain.alerting.repository.AgentOpsAlertRuleMetadataRepository;
 import com.svedentsov.qa.agentops.domain.alerting.repository.AgentOpsEscalationChainRepository;
+import com.svedentsov.qa.agentops.domain.metrics.readmodel.AgentRunReadModel;
+import com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsRunReadModelRepository;
 import com.svedentsov.qa.agentops.domain.scoring.entity.AgentOpsScorecard;
 import com.svedentsov.qa.agentops.domain.scoring.repository.AgentOpsScorecardRepository;
+import io.r2dbc.postgresql.codec.Json;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,6 +35,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -39,6 +43,7 @@ import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -73,6 +78,9 @@ class AgentOpsAlertEvaluationServiceTest {
     private AgentOpsScorecardRepository scorecardRepository;
 
     @Mock
+    private AgentOpsRunReadModelRepository runReadModelRepository;
+
+    @Mock
     private AgentOpsAlertNotificationService notificationService;
 
     @Mock
@@ -91,16 +99,19 @@ class AgentOpsAlertEvaluationServiceTest {
                 alertRepository,
                 actionRepository,
                 scorecardRepository,
+                runReadModelRepository,
                 notificationService,
                 jsonService,
                 auditService
         );
+        lenient().when(runReadModelRepository.findRunById(any(UUID.class), any(UUID.class))).thenReturn(Mono.empty());
     }
 
     @Test
     void shouldPersistMetricAlertFromFailedScorecardAndNotify() {
         AtomicReference<AgentAlert> savedAlert = new AtomicReference<>();
         stubRuleEngineInputs();
+        stubRunContext();
         when(alertRepository.findOpenByDedupeKey(anyString())).thenReturn(Mono.empty());
         when(alertRepository.findOpenEvaluationAlerts(PROJECT_ID, VERSION_ID, "Quality Agent", 200)).thenReturn(Flux.empty());
         when(alertRepository.save(any(AgentAlert.class))).thenAnswer(invocation -> {
@@ -132,10 +143,19 @@ class AgentOpsAlertEvaluationServiceTest {
         assertNotNull(alert.getNextEscalationAt());
         Map<String, Object> details = jsonService.toMap(alert.getDetails());
         assertEquals(1, ((Number) details.get("observedCount")).intValue());
-        assertEquals("unknown", details.get("environment"));
-        assertEquals("unknown", details.get("scenarioPackageCode"));
-        assertEquals("general", details.get("domainCode"));
-        assertTrue(alert.getDedupeKey().contains(":unknown:unknown:"));
+        assertEquals("staging", details.get("environment"));
+        assertEquals("refund_flow", details.get("scenarioPackageCode"));
+        assertEquals("customer_support", details.get("domainCode"));
+        assertEquals(Boolean.TRUE, details.get("contextComplete"));
+        @SuppressWarnings("unchecked")
+        Map<String, Object> contextSources = (Map<String, Object>) details.get("contextSources");
+        assertEquals("agent_execution_history", contextSources.get("environment"));
+        assertEquals("agent_execution_history", contextSources.get("scenarioPackageCode"));
+        assertEquals("agent_execution_history", contextSources.get("domainCode"));
+        @SuppressWarnings("unchecked")
+        List<String> missingContextKeys = (List<String>) details.get("missingContextKeys");
+        assertTrue(missingContextKeys.isEmpty());
+        assertTrue(alert.getDedupeKey().contains(":staging:refund-flow:"));
         verify(notificationService).notifyInitial(alert);
     }
 
@@ -164,6 +184,43 @@ class AgentOpsAlertEvaluationServiceTest {
         assertNotNull(alert);
         assertTrue(jsonService.toStringList(alert.getActionCodes()).isEmpty());
         assertTrue(jsonService.toStringList(alert.getNotificationChannels()).isEmpty());
+    }
+
+    @Test
+    void shouldKeepMissingRuntimeContextEmptyInsteadOfInventingUnknownValues() {
+        AtomicReference<AgentAlert> savedAlert = new AtomicReference<>();
+        stubRuleEngineInputs();
+        when(alertRepository.findOpenByDedupeKey(anyString())).thenReturn(Mono.empty());
+        when(alertRepository.findOpenEvaluationAlerts(PROJECT_ID, VERSION_ID, "Quality Agent", 200)).thenReturn(Flux.empty());
+        when(alertRepository.save(any(AgentAlert.class))).thenAnswer(invocation -> {
+            AgentAlert alert = invocation.getArgument(0);
+            alert.setId(UUID.randomUUID());
+            savedAlert.set(alert);
+            return Mono.just(alert);
+        });
+        when(actionRepository.save(any(AgentOpsAlertEventAction.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        when(notificationService.notifyInitial(any(AgentAlert.class))).thenReturn(Mono.empty());
+        when(auditService.record(eq(PROJECT_ID), eq("agent_alert"), any(UUID.class), eq("created"), eq("agentops-alert-engine"), anyMap()))
+                .thenReturn(Mono.empty());
+
+        StepVerifier.create(service.evaluateAndPersist(scorecardResponse()))
+                .expectNext(1)
+                .verifyComplete();
+
+        AgentAlert alert = savedAlert.get();
+        assertNotNull(alert);
+        Map<String, Object> details = jsonService.toMap(alert.getDetails());
+        assertFalse(details.containsKey("environment"));
+        assertFalse(details.containsKey("scenarioPackageCode"));
+        assertFalse(details.containsKey("domainCode"));
+        assertEquals(Boolean.FALSE, details.get("contextComplete"));
+        @SuppressWarnings("unchecked")
+        List<String> missingContextKeys = (List<String>) details.get("missingContextKeys");
+        assertTrue(missingContextKeys.contains("environment"));
+        assertTrue(missingContextKeys.contains("scenarioPackageCode"));
+        assertTrue(missingContextKeys.contains("domainCode"));
+        assertFalse(alert.getDedupeKey().contains("unknown"));
+        assertFalse(alert.getDedupeKey().contains("general"));
     }
 
     @Test
@@ -225,6 +282,25 @@ class AgentOpsAlertEvaluationServiceTest {
         when(evaluationModelQueryService.getGroupRules(VERSION_ID)).thenReturn(Flux.empty());
         when(metadataRepository.findForWorkspace(PROJECT_ID)).thenReturn(Flux.empty());
         when(chainRepository.findActiveForScope(PROJECT_ID, VERSION_ID)).thenReturn(Flux.just(primaryChain()));
+    }
+
+    private void stubRunContext() {
+        when(runReadModelRepository.findRunById(RUN_ID, PROJECT_ID)).thenReturn(Mono.just(AgentRunReadModel.builder()
+                .id(RUN_ID)
+                .status("failed")
+                .startedAt(NOW)
+                .modelName("gpt-4.1")
+                .inputPayload(Json.of("""
+                        {
+                          "env": "staging",
+                          "scenario_package_code": "refund_flow",
+                          "metadata": {
+                            "domain_code": "customer_support"
+                          }
+                        }
+                        """))
+                .outputResult(Json.of("{}"))
+                .build()));
     }
 
     private ScorecardResponse scorecardResponse() {

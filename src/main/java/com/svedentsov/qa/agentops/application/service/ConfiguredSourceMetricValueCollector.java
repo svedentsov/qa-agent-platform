@@ -45,21 +45,15 @@ abstract class ConfiguredSourceMetricValueCollector implements MetricValueCollec
                         metric.getCode(),
                         collectorType(),
                         "No persisted metric result found for source collector",
-                        Map.of(
-                                "sourceType", display(metric.getSourceType()),
-                                "signalSource", display(metric.getSignalSource()),
-                                "collectorTypes", List.of(collectorTypes())
-                        )
+                        missingSourceMetadata(metric)
                 )));
     }
 
     protected abstract List<String> supportedMarkers();
 
     private CollectedMetricValue mapResult(AgentOpsMetricDefinition metric, AgentOpsMetricResult result) {
-        Map<String, Object> provenance = new LinkedHashMap<>();
-        provenance.put("sourceType", display(metric.getSourceType()));
-        provenance.put("signalSource", display(metric.getSignalSource()));
-        provenance.put("sourceMetricResultId", result.getId() == null ? null : result.getId().toString());
+        Map<String, Object> provenance = sourceMetadata(metric);
+        putIfPresent(provenance, "sourceMetricResultId", result.getId() == null ? null : result.getId().toString());
         provenance.put("calculatedAt", result.getCalculatedAt());
         return new CollectedMetricValue(
                 metric.getCode(),
@@ -69,6 +63,19 @@ abstract class ConfiguredSourceMetricValueCollector implements MetricValueCollec
                 null,
                 provenance
         );
+    }
+
+    private Map<String, Object> missingSourceMetadata(AgentOpsMetricDefinition metric) {
+        Map<String, Object> provenance = sourceMetadata(metric);
+        provenance.put("collectorTypes", List.of(collectorTypes()));
+        return provenance;
+    }
+
+    private Map<String, Object> sourceMetadata(AgentOpsMetricDefinition metric) {
+        Map<String, Object> provenance = new LinkedHashMap<>();
+        putIfPresent(provenance, "sourceType", metric.getSourceType());
+        putIfPresent(provenance, "signalSource", metric.getSignalSource());
+        return provenance;
     }
 
     private String[] collectorTypes() {
@@ -82,8 +89,11 @@ abstract class ConfiguredSourceMetricValueCollector implements MetricValueCollec
         return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
     }
 
-    private String display(String value) {
-        return value == null || value.isBlank() ? "unknown" : value.trim();
+    private void putIfPresent(Map<String, Object> target, String key, String value) {
+        String text = blankToNull(value);
+        if (text != null) {
+            target.put(key, text);
+        }
     }
 
     private OffsetDateTime toOffset(java.time.Instant instant) {

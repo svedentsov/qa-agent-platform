@@ -2,7 +2,7 @@ import React from 'react';
 import styles from '../../styles/AgentOpsGovernance.module.css';
 
 interface StatusPillProps {
-  value: string;
+  value?: string | null;
 }
 
 const STATUS_LABELS: Record<string, string> = {
@@ -54,8 +54,8 @@ const STATUS_LABELS: Record<string, string> = {
   frontend: 'Клиентская часть',
 };
 
-const getToneClass = (value: string): string => {
-  const normalized = value.toLowerCase();
+const getToneClass = (value?: string | null): string => {
+  const normalized = (value ?? '').toLowerCase();
   if (normalized.includes('active') || normalized.includes('open') || normalized.includes('pass') || normalized.includes('success') || normalized.includes('accept') || normalized.includes('allowed') || normalized.includes('enabled') || normalized.includes('published') || normalized.includes('completed')) {
     return styles.statusSuccess;
   }
@@ -68,7 +68,11 @@ const getToneClass = (value: string): string => {
   return styles.statusNeutral;
 };
 
-const formatStatusLabel = (value: string): string => STATUS_LABELS[value.toLowerCase()] ?? value;
+const formatStatusLabel = (value?: string | null): string => {
+  const raw = (value ?? '').trim();
+  const normalized = raw.toLowerCase();
+  return normalized ? STATUS_LABELS[normalized] ?? raw : '-';
+};
 
 export const StatusPill: React.FC<StatusPillProps> = ({ value }) => (
   <span className={`${styles.statusPill} ${getToneClass(value)}`}>{formatStatusLabel(value)}</span>

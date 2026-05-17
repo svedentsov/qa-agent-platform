@@ -26,6 +26,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
@@ -162,7 +163,7 @@ class RunLineageServiceTest {
 
         assertNotNull(response);
         assertEquals(runId, response.runHeader().runId());
-        assertEquals("unknown", response.runHeader().status());
+        assertNull(response.runHeader().status());
         assertEquals(0, response.summary().runEvents());
         assertEquals("NO_DATA", response.selectedSignal().status());
     }

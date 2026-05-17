@@ -626,6 +626,9 @@ public class SignalCoverageMatrixService {
             }
             if (includeAgents) {
                 String agentName = normalizedAgentName(run.agentName());
+                if (!hasText(agentName)) {
+                    continue;
+                }
                 String agentRowId = "agent:" + normalizeKey(level + ":" + groupDisplay + ":" + agentName);
                 String parentId = createGroupRow ? groupRowId : includeLevels ? levelRowId : null;
                 int depth = createGroupRow ? 2 : includeLevels ? 1 : 0;
@@ -891,7 +894,7 @@ public class SignalCoverageMatrixService {
     }
 
     private String normalizedAgentName(String value) {
-        return firstNonBlank(value, "unknown-agent");
+        return trimToNull(value);
     }
 
     private String agentKey(String value) {

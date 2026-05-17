@@ -1535,7 +1535,11 @@ public class RawSignalRegistryService {
     }
 
     private String normalizeRunStatus(String status) {
-        String normalized = defaultString(status, "unknown").toLowerCase(Locale.ROOT);
+        String text = defaultString(status, null);
+        if (text == null) {
+            return null;
+        }
+        String normalized = text.toLowerCase(Locale.ROOT);
         return switch (normalized) {
             case "success", "succeeded", "passed", "pass", "completed" -> "success";
             case "failed", "fail", "error" -> "failed";
