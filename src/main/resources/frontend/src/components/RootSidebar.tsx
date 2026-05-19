@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, ReactNode } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -46,13 +47,13 @@ import styles from './RootSidebar.module.css';
 interface NavLeaf {
   href: string;
   label: string;
-  icon: React.ReactNode;
+  icon: ReactNode;
 }
 
 interface NavGroup {
   id: string;
   label: string;
-  icon: React.ReactNode;
+  icon: ReactNode;
   children: NavLeaf[];
 }
 
@@ -65,14 +66,14 @@ interface NavItemProps extends NavLeaf {
   isKeyboardHidden?: boolean;
 }
 
-const NavItem: React.FC<NavItemProps> = ({ href, label, icon, isActive, isKeyboardHidden }) => {
+const NavItem = ({ href, label, icon, isActive, isKeyboardHidden }: NavItemProps) => {
   const { navigate, pathname } = useRouter();
   const isTestCaseFormDirty = useTestCasesStore((state) => state.isTestCaseFormDirty);
 
   const isOnTestCaseEditPage =
     pathname.startsWith('/tms/') && (pathname.includes('/edit') || pathname.includes('/create') || pathname.includes('/new'));
 
-  const handleClick = (e: React.MouseEvent) => {
+  const handleClick = (e: ReactMouseEvent) => {
     if (e.ctrlKey || e.metaKey || e.button === 1) {
       e.preventDefault();
       window.open(href, '_blank');
@@ -94,7 +95,7 @@ const NavItem: React.FC<NavItemProps> = ({ href, label, icon, isActive, isKeyboa
     });
   };
 
-  const handleAuxClick = (e: React.MouseEvent) => {
+  const handleAuxClick = (e: ReactMouseEvent) => {
     if (e.button === 1) {
       e.preventDefault();
       window.open(href, '_blank');
@@ -125,7 +126,7 @@ interface NavGroupItemProps {
   onToggle: () => void;
 }
 
-const NavGroupItem: React.FC<NavGroupItemProps> = ({ group, isActive, isOpen, isCollapsed, activeNavId, onToggle }) => (
+const NavGroupItem = ({ group, isActive, isOpen, isCollapsed, activeNavId, onToggle }: NavGroupItemProps) => (
   <li className={styles.navGroup}>
     <button
       type="button"
@@ -149,7 +150,7 @@ const NavGroupItem: React.FC<NavGroupItemProps> = ({ group, isActive, isOpen, is
   </li>
 );
 
-export const RootSidebar: React.FC = () => {
+export const RootSidebar = () => {
   const { pathname } = useRouter();
   const isCollapsed = useSidebarStore((state) => state.isCollapsed);
   const navRef = useRef<HTMLUListElement>(null);
@@ -184,6 +185,7 @@ export const RootSidebar: React.FC = () => {
         { href: '/agentops/normalization', label: 'Нормализация', icon: <SlidersHorizontal size={18} /> },
         { href: '/agentops/domains-profiles', label: 'Домены и профили', icon: <Table2 size={18} /> },
         { href: '/agentops/profile-comparison', label: 'Сравнение профилей', icon: <GitCompare size={18} /> },
+        { href: '/agentops/ab-experiments', label: 'A/B-эксперименты', icon: <GitCompare size={18} /> },
         { href: '/agentops/metric-domains', label: 'Домены метрик', icon: <Table2 size={18} /> },
         { href: '/agentops/domain-management', label: 'Управление доменами', icon: <Table2 size={18} /> },
         { href: '/agentops/metrics-hub', label: 'Центр метрик', icon: <BarChart3 size={18} /> },
@@ -212,6 +214,7 @@ export const RootSidebar: React.FC = () => {
       children: [
         { href: '/ai-agent-testing', label: 'Обзор', icon: <Sparkles size={18} /> },
         { href: '/ai-agent-testing/scenarios', label: 'Сценарии', icon: <ClipboardCheck size={18} /> },
+        { href: '/agentops/scenarios/new', label: 'Новый сценарий', icon: <Sparkles size={18} /> },
         { href: '/agentops/support-quality', label: 'Качество поддержки', icon: <ClipboardCheck size={18} /> },
         { href: '/agentops/evaluation-panel', label: 'Панель оценки', icon: <Activity size={18} /> },
         { href: '/agentops/run-inspector', label: 'Инспектор запуска', icon: <Activity size={18} /> },
@@ -288,7 +291,7 @@ export const RootSidebar: React.FC = () => {
       .filter((button) => button.dataset.sidebarNavHidden !== 'true');
   }, []);
 
-  const handleNavKeyDown = useCallback((event: React.KeyboardEvent<HTMLUListElement>) => {
+  const handleNavKeyDown = useCallback((event: ReactKeyboardEvent<HTMLUListElement>) => {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
       return;
     }

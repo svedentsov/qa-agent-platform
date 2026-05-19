@@ -18,6 +18,8 @@ import com.svedentsov.qa.agentops.domain.runinspector.repository.AgentOpsRunSign
 import com.svedentsov.qa.agentops.domain.runinspector.repository.AgentOpsRunTraceEventRepository;
 import com.svedentsov.qa.agentops.domain.scoring.entity.AgentOpsScorecard;
 import com.svedentsov.qa.agentops.domain.scoring.repository.AgentOpsScorecardRepository;
+import com.svedentsov.qa.agentops.domain.supportquality.entity.AgentOpsEvaluationRun;
+import com.svedentsov.qa.agentops.domain.supportquality.repository.AgentOpsEvaluationRunRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -39,6 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.nullable;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -46,6 +49,8 @@ class RunInspectorServiceTest {
 
     @Mock
     private AgentOpsRunReadModelRepository runReadModelRepository;
+    @Mock
+    private AgentOpsEvaluationRunRepository evaluationRunRepository;
     @Mock
     private AgentOpsScorecardRepository scorecardRepository;
     @Mock
@@ -84,6 +89,7 @@ class RunInspectorServiceTest {
         );
         service = new RunInspectorService(
                 runReadModelRepository,
+                evaluationRunRepository,
                 scorecardRepository,
                 metricResultRepository,
                 lineageEventRepository,
@@ -101,12 +107,14 @@ class RunInspectorServiceTest {
                 jsonService,
                 signalQualityCheckService
         );
+        lenient().when(evaluationRunRepository.findById(any(UUID.class))).thenReturn(Mono.empty());
     }
 
     @Test
     void shouldBuildAggregatedInspectorResponse() {
         UUID runId = UUID.randomUUID();
         UUID scorecardId = UUID.randomUUID();
+        UUID scenarioBuilderDraftId = UUID.randomUUID();
         OffsetDateTime startedAt = OffsetDateTime.parse("2026-04-28T10:00:00Z");
 
         AgentRunReadModel run = AgentRunReadModel.builder()
@@ -168,6 +176,11 @@ class RunInspectorServiceTest {
                 .build();
 
         when(runReadModelRepository.findRunById(runId, null)).thenReturn(Mono.just(run));
+        when(evaluationRunRepository.findById(runId)).thenReturn(Mono.just(AgentOpsEvaluationRun.builder()
+                .id(runId)
+                .scenarioBuilderDraftId(scenarioBuilderDraftId)
+                .environment("stage")
+                .build()));
         when(scorecardRepository.findLatestByRunId(runId)).thenReturn(Mono.just(scorecard));
         when(metricResultRepository.findByScorecardId(scorecardId)).thenReturn(Flux.just(metricResult));
         when(lineageEventRepository.findByScorecardIdOrderByEventTimeAsc(scorecardId)).thenReturn(Flux.just(lineageEvent));
@@ -202,6 +215,8 @@ class RunInspectorServiceTest {
 
         assertNotNull(response);
         assertEquals(runId, response.runHeader().runId());
+        assertEquals(scenarioBuilderDraftId, response.runHeader().scenarioBuilderDraftId());
+        assertEquals("/agentops/scenarios/new?draftId=" + scenarioBuilderDraftId, response.runHeader().scenarioBuilderUrl());
         assertEquals("Возврат товара", response.runHeader().scenario());
         assertTrue(response.rawSignals().stream().anyMatch(signal -> "response_time".equals(signal.code())));
         assertTrue(response.derivedSignals().stream().anyMatch(signal -> "responsiveness_score".equals(signal.code())));

@@ -63,6 +63,9 @@ public class AgentOpsEvaluationRun {
     @Column("temperature")
     private BigDecimal temperature;
 
+    @Column("scenario_builder_draft_id")
+    private UUID scenarioBuilderDraftId;
+
     @Column("dialog_ref")
     private String dialogRef;
 

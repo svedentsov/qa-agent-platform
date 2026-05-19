@@ -113,7 +113,7 @@ public class SignalQualityCheckService {
     }
 
     public Mono<SignalQualityCheckResponse> checkBeforeMetricCalculation(UUID modelVersionId, ScorecardCalculationRequest request) {
-        if (request == null || request.runId() == null) {
+        if (request == null || request.runId() == null || usesProvidedMetricValuesOnly(request)) {
             return Mono.just(allowedTransient(modelVersionId, request));
         }
         SignalQualityCheckRequest checkRequest = SignalQualityCheckRequest.builder()
@@ -123,6 +123,12 @@ public class SignalQualityCheckService {
                 .agentLevel(request.agentLevel())
                 .build();
         return runCheck(request.runId(), checkRequest);
+    }
+
+    private boolean usesProvidedMetricValuesOnly(ScorecardCalculationRequest request) {
+        return request.metricValues() != null
+                && !request.metricValues().isEmpty()
+                && Boolean.FALSE.equals(request.collectMissingValues());
     }
 
     public boolean isBlocked(SignalQualityCheckResponse response) {

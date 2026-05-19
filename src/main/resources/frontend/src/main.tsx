@@ -26,6 +26,8 @@ import { PromptsPage } from './features/prompts';
 import { IssuesPage, IssueDetailPage } from './features/issues';
 import { SchedulePage } from './features/schedule';
 import { ObservabilityCostPerformancePage } from './features/agentops/observability';
+import { AbExperimentsPage } from './features/agentops/ab-experiments';
+import { ScenarioBuilderPage } from './features/agentops/scenario-builder';
 import {
     AgentEvaluationPage,
     AgentEvaluationPanelPage,
@@ -97,6 +99,8 @@ const routes = [
     { path: '/data-tools', PageComponent: DataToolsPage, ToolbarComponent: null },
     { path: '/issues', PageComponent: IssuesPage, ToolbarComponent: null },
     { path: '/agentops/observability', PageComponent: ObservabilityCostPerformancePage, ToolbarComponent: null },
+    { path: '/agentops/ab-experiments', PageComponent: AbExperimentsPage, ToolbarComponent: null },
+    { path: '/agentops/scenarios/new', PageComponent: ScenarioBuilderPage, ToolbarComponent: null },
     { path: '/agentops/support-quality', PageComponent: SupportQualityPage, ToolbarComponent: null },
     { path: '/agentops/signal-coverage-matrix', PageComponent: SignalCoverageMatrixPage, ToolbarComponent: null },
     { path: '/agentops/signal-domain-usage-matrix', PageComponent: SignalDomainUsageMatrixPage, ToolbarComponent: null },

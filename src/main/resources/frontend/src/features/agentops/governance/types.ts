@@ -5024,6 +5024,8 @@ export interface RunInspectorResponse {
     scenario?: string | null;
     modelName?: string | null;
     environment?: string | null;
+    scenarioBuilderDraftId?: string | null;
+    scenarioBuilderUrl?: string | null;
     costUsd?: number | null;
     totalTokens?: number | null;
     inputTokens?: number | null;

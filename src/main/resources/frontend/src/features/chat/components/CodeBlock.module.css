@@ -110,3 +110,24 @@
     overflow-wrap: normal !important;
     tab-size: 4;
 }
+
+.syntaxHighlighter :global(code) {
+    display: block;
+    padding: 0 !important;
+    margin: 0 !important;
+    color: inherit !important;
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    font-family: inherit !important;
+    font-size: inherit !important;
+    font-weight: 400 !important;
+    line-height: inherit !important;
+    white-space: pre !important;
+    word-break: normal !important;
+    overflow-wrap: normal !important;
+}
+
+.syntaxHighlighter :global(code span) {
+    background: transparent !important;
+}

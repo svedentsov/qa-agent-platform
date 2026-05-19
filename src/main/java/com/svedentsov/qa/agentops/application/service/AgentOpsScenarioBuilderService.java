@@ -1,0 +1,974 @@
+package com.svedentsov.qa.agentops.application.service;
+
+import com.svedentsov.qa.agent.registry.AgentRegistryService;
+import com.svedentsov.qa.agent.registry.model.AgentDefinition;
+import com.svedentsov.qa.agent.config.QuotaProperties;
+import com.svedentsov.qa.agentops.api.dto.request.ScenarioBuilderDraftRequest;
+import com.svedentsov.qa.agentops.api.dto.request.SupportQualityRunRequest;
+import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderDraftResponse;
+import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderEstimateResponse;
+import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderLaunchResponse;
+import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderPipelineStepResponse;
+import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderPreviewResponse;
+import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderWorkspaceResponse;
+import com.svedentsov.qa.agentops.domain.scenariobuilder.entity.AgentOpsScenarioDraft;
+import com.svedentsov.qa.agentops.domain.scenariobuilder.model.ScenarioBuilderDraftStatus;
+import com.svedentsov.qa.agentops.domain.scenariobuilder.model.ScenarioBuilderStepStatus;
+import com.svedentsov.qa.agentops.domain.scenariobuilder.repository.AgentOpsScenarioDraftRepository;
+import com.svedentsov.qa.agentops.domain.evaluation.entity.AgentOpsEvaluationModel;
+import com.svedentsov.qa.agentops.domain.evaluation.entity.AgentOpsEvaluationModelVersion;
+import com.svedentsov.qa.agentops.domain.evaluation.repository.AgentOpsEvaluationModelRepository;
+import com.svedentsov.qa.agentops.domain.evaluation.repository.AgentOpsEvaluationModelVersionRepository;
+import com.svedentsov.qa.agentops.domain.supportquality.entity.AgentOpsPackageScenario;
+import com.svedentsov.qa.agentops.domain.supportquality.entity.AgentOpsScenarioPackage;
+import com.svedentsov.qa.agentops.domain.supportquality.repository.AgentOpsPackageScenarioRepository;
+import com.svedentsov.qa.agentops.domain.supportquality.repository.AgentOpsScenarioPackageRepository;
+import com.svedentsov.qa.knowledge.domain.KnowledgePage;
+import com.svedentsov.qa.knowledge.repository.KnowledgePageRepository;
+import com.svedentsov.qa.shared.llm.LlmRouterService;
+import com.svedentsov.qa.shared.llm.OllamaManagementService;
+import com.svedentsov.qa.shared.tokenization.TokenizationService;
+import io.r2dbc.postgresql.codec.Json;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+public class AgentOpsScenarioBuilderService {
+
+    private static final BigDecimal DEFAULT_QUALITY_THRESHOLD = BigDecimal.valueOf(90);
+
+    private final AgentRegistryService agentRegistryService;
+    private final AgentOpsScenarioPackageRepository packageRepository;
+    private final AgentOpsPackageScenarioRepository scenarioRepository;
+    private final KnowledgePageRepository knowledgePageRepository;
+    private final AgentOpsScenarioDraftRepository draftRepository;
+    private final AgentOpsEvaluationModelRepository evaluationModelRepository;
+    private final AgentOpsEvaluationModelVersionRepository evaluationModelVersionRepository;
+    private final OllamaManagementService ollamaManagementService;
+    private final LlmRouterService.LlmProperties llmProperties;
+    private final QuotaProperties quotaProperties;
+    private final TokenizationService tokenizationService;
+    private final AgentOpsScenarioEstimateService estimateService;
+    private final AgentOpsScenarioPipelineService pipelineService;
+    private final AgentOpsJsonService jsonService;
+    private final SupportQualityService supportQualityService;
+
+    public Mono<ScenarioBuilderWorkspaceResponse> getWorkspace() {
+        Mono<List<ScenarioBuilderWorkspaceResponse.DatasetOptionDto>> datasetsMono = packageRepository
+                .findByActiveTrueOrderBySortOrderAsc()
+                .concatMap(this::datasetOptionWithCount)
+                .collectList();
+        Mono<List<ScenarioBuilderWorkspaceResponse.KnowledgeSourceOptionDto>> knowledgeSourcesMono = knowledgePageRepository
+                .findAllByOrderByUpdatedAtDesc()
+                .take(20)
+                .map(page -> ScenarioBuilderWorkspaceResponse.KnowledgeSourceOptionDto.builder()
+                        .id(page.getId())
+                        .name(page.getTitle())
+                        .status(page.getStatus())
+                        .description(page.getChangeDescription())
+                        .build())
+                .collectList()
+                .onErrorReturn(List.of());
+        Mono<List<ScenarioBuilderWorkspaceResponse.ModelOptionDto>> modelsMono = modelOptions();
+        Mono<List<ScenarioBuilderWorkspaceResponse.PromptVersionOptionDto>> promptVersionsMono = promptVersions(null);
+
+        return Mono.zip(datasetsMono, knowledgeSourcesMono, modelsMono, promptVersionsMono)
+                .map(tuple -> ScenarioBuilderWorkspaceResponse.builder()
+                        .agents(agentOptions())
+                        .agentLevels(agentLevels())
+                        .models(tuple.getT3())
+                        .promptVersions(tuple.getT4())
+                        .datasets(tuple.getT1())
+                        .knowledgeSources(tuple.getT2())
+                        .checkTypes(checkTypes())
+                        .qualityThresholdDefaults(thresholdDefaults())
+                        .defaultPipelineSteps(pipelineService.defaultPipeline(null, false, ScenarioBuilderStepStatus.PENDING))
+                        .limits(ScenarioBuilderWorkspaceResponse.LimitsDto.builder()
+                                .maxNameLength(255)
+                                .maxGoalLength(1_000)
+                                .maxSuccessCriteriaLength(2_000)
+                                .maxExamples(10_000)
+                                .maxParallelism(50)
+                                .build())
+                        .build());
+    }
+
+    public Mono<ScenarioBuilderDraftResponse> createDraft(ScenarioBuilderDraftRequest request) {
+        return Mono.defer(() -> {
+            ScenarioBuilderDraftRequest safeRequest = request == null ? ScenarioBuilderDraftRequest.builder().build() : request;
+            ScenarioBuilderDraftResponse.ValidationDto validation = validate(safeRequest, false);
+            OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+            AgentOpsScenarioDraft draft = toNewEntity(
+                    safeRequest,
+                    validation.valid() ? ScenarioBuilderDraftStatus.READY.name() : ScenarioBuilderDraftStatus.DRAFT.name(),
+                    now
+            );
+            return draftRepository.save(draft).flatMap(saved -> toDraftResponse(saved, validation));
+        });
+    }
+
+    public Mono<ScenarioBuilderDraftResponse> updateDraft(UUID draftId, ScenarioBuilderDraftRequest request) {
+        if (draftId == null) {
+            return Mono.error(new IllegalArgumentException("Не указан идентификатор черновика сценария."));
+        }
+        ScenarioBuilderDraftRequest safeRequest = request == null ? ScenarioBuilderDraftRequest.builder().build() : request;
+        ScenarioBuilderDraftResponse.ValidationDto validation = validate(safeRequest, false);
+        return draftRepository.findById(draftId)
+                .switchIfEmpty(Mono.error(new IllegalArgumentException("Черновик сценария не найден: " + draftId)))
+                .flatMap(existing -> {
+                    updateEntity(
+                            existing,
+                            safeRequest,
+                            validation.valid() ? ScenarioBuilderDraftStatus.READY.name() : ScenarioBuilderDraftStatus.DRAFT.name()
+                    );
+                    return draftRepository.save(existing);
+                })
+                .flatMap(saved -> toDraftResponse(saved, validation));
+    }
+
+    public Mono<ScenarioBuilderDraftResponse> getDraft(UUID draftId) {
+        if (draftId == null) {
+            return Mono.error(new IllegalArgumentException("Не указан идентификатор черновика сценария."));
+        }
+        return draftRepository.findById(draftId)
+                .switchIfEmpty(Mono.error(new IllegalArgumentException("Черновик сценария не найден: " + draftId)))
+                .flatMap(draft -> toDraftResponse(draft, validate(toRequest(draft), false)));
+    }
+
+    public Mono<ScenarioBuilderPreviewResponse> preview(ScenarioBuilderDraftRequest request) {
+        ScenarioBuilderDraftRequest safeRequest = request == null ? ScenarioBuilderDraftRequest.builder().build() : request;
+        Mono<Optional<ScenarioBuilderWorkspaceResponse.DatasetOptionDto>> datasetMono = datasetFor(safeRequest)
+                .map(Optional::of)
+                .defaultIfEmpty(Optional.empty());
+        Mono<Optional<KnowledgePage>> knowledgeMono = knowledgeFor(safeRequest)
+                .map(Optional::of)
+                .defaultIfEmpty(Optional.empty());
+        return Mono.zip(datasetMono, knowledgeMono)
+                .map(tuple -> buildPreview(safeRequest, tuple.getT1().orElse(null), tuple.getT2().orElse(null)));
+    }
+
+    public Mono<ScenarioBuilderEstimateResponse> estimate(ScenarioBuilderDraftRequest request) {
+        ScenarioBuilderDraftRequest safeRequest = request == null ? ScenarioBuilderDraftRequest.builder().build() : request;
+        Mono<Optional<ScenarioBuilderWorkspaceResponse.DatasetOptionDto>> datasetMono = datasetFor(safeRequest)
+                .map(Optional::of)
+                .defaultIfEmpty(Optional.empty());
+        return Mono.zip(datasetMono, modelPricingFor(safeRequest.modelId()), tokenEstimateFor(safeRequest))
+                .map(tuple -> {
+                    int fallbackSampleCount = tuple.getT1()
+                            .map(ScenarioBuilderWorkspaceResponse.DatasetOptionDto::sampleCount)
+                            .orElse(0);
+                    return estimateService.estimate(safeRequest, fallbackSampleCount, tuple.getT2(), tuple.getT3());
+                });
+    }
+
+    public Mono<ScenarioBuilderLaunchResponse> launch(ScenarioBuilderDraftRequest request) {
+        ScenarioBuilderDraftRequest safeRequest = request == null ? ScenarioBuilderDraftRequest.builder().build() : request;
+        ScenarioBuilderDraftResponse.ValidationDto validation = validate(safeRequest, true);
+        if (!validation.valid()) {
+            return Mono.error(new IllegalArgumentException(validation.errors().getFirst().message()));
+        }
+
+        return resolveLaunchReadiness(safeRequest)
+                .flatMap(readiness -> {
+                    Mono<ScenarioBuilderDraftResponse> draftMono = safeRequest.draftId() == null
+                            ? createDraft(safeRequest)
+                            : updateDraft(safeRequest.draftId(), safeRequest);
+                    return draftMono.flatMap(draft -> supportQualityService
+                            .startRun(toSupportQualityRequest(safeRequest, draft.draftId(), readiness.packageCode()))
+                            .flatMap(run -> pipelineService.saveCompletedSteps(
+                                    run.runId(),
+                                    Boolean.TRUE.equals(safeRequest.compareWithBaseline()),
+                                    !"failed".equalsIgnoreCase(run.status()),
+                                    readiness.pipelineContext()
+                            )
+                                    .map(steps -> ScenarioBuilderLaunchResponse.builder()
+                                            .draftId(draft.draftId())
+                                            .runId(run.runId())
+                                            .status(run.status())
+                                            .scorecardId(run.scorecardId())
+                                            .inspectorUrl("/agentops/run-inspector?runId=" + run.runId()
+                                                    + "&draftId=" + draft.draftId())
+                                            .dashboardUrl("/agentops/support-quality")
+                                            .steps(steps)
+                                            .build())));
+                });
+    }
+
+    public Mono<List<ScenarioBuilderPipelineStepResponse>> getRunSteps(UUID runId) {
+        if (runId == null) {
+            return Mono.error(new IllegalArgumentException("Не указан идентификатор запуска."));
+        }
+        return pipelineService.getRunSteps(runId);
+    }
+
+    private AgentOpsScenarioDraft toNewEntity(ScenarioBuilderDraftRequest request, String status, OffsetDateTime now) {
+        return AgentOpsScenarioDraft.builder()
+                .projectId(request.projectId())
+                .packageCode(blankToNull(request.packageCode()))
+                .name(trimOrEmpty(request.name()))
+                .goal(trimOrEmpty(request.goal()))
+                .agentId(trimOrEmpty(request.agentId()))
+                .agentLevel(blankToNull(request.agentLevel()))
+                .promptVersionId(blankToNull(request.promptVersionId()))
+                .modelId(trimOrEmpty(request.modelId()))
+                .datasetId(request.datasetId())
+                .knowledgeSourceId(request.knowledgeSourceId())
+                .checkType(trimOrEmpty(request.checkType()))
+                .qualityThreshold(defaultThreshold(request.qualityThreshold()))
+                .expectedJsonSchemaArtifactId(request.expectedJsonSchemaArtifactId())
+                .expectedJsonSchemaName(blankToNull(request.expectedJsonSchemaName()))
+                .successCriteria(blankToNull(request.successCriteria()))
+                .requireHumanApproval(Boolean.TRUE.equals(request.requireHumanApproval()))
+                .saveArtifacts(!Boolean.FALSE.equals(request.saveArtifacts()))
+                .compareWithBaseline(Boolean.TRUE.equals(request.compareWithBaseline()))
+                .baselineId(request.baselineId())
+                .testDataConfig(toJson(request.testDataConfig()))
+                .edgeCasesConfig(toJson(request.edgeCasesConfig()))
+                .negativeScenariosConfig(toJson(request.negativeScenariosConfig()))
+                .loadRunConfig(toJson(request.loadRunConfig()))
+                .traceCheckConfig(toJson(request.traceCheckConfig()))
+                .pipelineConfig(toJson(request.pipelineConfig()))
+                .status(status)
+                .createdBy(blankToNull(request.createdBy()))
+                .createdAt(now)
+                .updatedAt(now)
+                .build();
+    }
+
+    private void updateEntity(AgentOpsScenarioDraft draft, ScenarioBuilderDraftRequest request, String status) {
+        draft.setProjectId(request.projectId());
+        draft.setPackageCode(blankToNull(request.packageCode()));
+        draft.setName(trimOrEmpty(request.name()));
+        draft.setGoal(trimOrEmpty(request.goal()));
+        draft.setAgentId(trimOrEmpty(request.agentId()));
+        draft.setAgentLevel(blankToNull(request.agentLevel()));
+        draft.setPromptVersionId(blankToNull(request.promptVersionId()));
+        draft.setModelId(trimOrEmpty(request.modelId()));
+        draft.setDatasetId(request.datasetId());
+        draft.setKnowledgeSourceId(request.knowledgeSourceId());
+        draft.setCheckType(trimOrEmpty(request.checkType()));
+        draft.setQualityThreshold(defaultThreshold(request.qualityThreshold()));
+        draft.setExpectedJsonSchemaArtifactId(request.expectedJsonSchemaArtifactId());
+        draft.setExpectedJsonSchemaName(blankToNull(request.expectedJsonSchemaName()));
+        draft.setSuccessCriteria(blankToNull(request.successCriteria()));
+        draft.setRequireHumanApproval(Boolean.TRUE.equals(request.requireHumanApproval()));
+        draft.setSaveArtifacts(!Boolean.FALSE.equals(request.saveArtifacts()));
+        draft.setCompareWithBaseline(Boolean.TRUE.equals(request.compareWithBaseline()));
+        draft.setBaselineId(request.baselineId());
+        draft.setTestDataConfig(toJson(request.testDataConfig()));
+        draft.setEdgeCasesConfig(toJson(request.edgeCasesConfig()));
+        draft.setNegativeScenariosConfig(toJson(request.negativeScenariosConfig()));
+        draft.setLoadRunConfig(toJson(request.loadRunConfig()));
+        draft.setTraceCheckConfig(toJson(request.traceCheckConfig()));
+        draft.setPipelineConfig(toJson(request.pipelineConfig()));
+        draft.setStatus(status);
+        draft.setCreatedBy(blankToNull(request.createdBy()));
+        draft.setUpdatedAt(OffsetDateTime.now(ZoneOffset.UTC));
+    }
+
+    private Mono<ScenarioBuilderDraftResponse> toDraftResponse(
+            AgentOpsScenarioDraft draft,
+            ScenarioBuilderDraftResponse.ValidationDto validation
+    ) {
+        ScenarioBuilderDraftRequest request = toRequest(draft);
+        return Mono.zip(preview(request), estimate(request), pipelineContext(request))
+                .map(tuple -> ScenarioBuilderDraftResponse.builder()
+                        .draftId(draft.getId())
+                        .projectId(draft.getProjectId())
+                        .packageCode(draft.getPackageCode())
+                        .name(draft.getName())
+                        .goal(draft.getGoal())
+                        .agentId(draft.getAgentId())
+                        .agentLevel(draft.getAgentLevel())
+                        .promptVersionId(draft.getPromptVersionId())
+                        .modelId(draft.getModelId())
+                        .datasetId(draft.getDatasetId())
+                        .knowledgeSourceId(draft.getKnowledgeSourceId())
+                        .checkType(draft.getCheckType())
+                        .qualityThreshold(draft.getQualityThreshold())
+                        .expectedJsonSchemaArtifactId(draft.getExpectedJsonSchemaArtifactId())
+                        .expectedJsonSchemaName(draft.getExpectedJsonSchemaName())
+                        .successCriteria(draft.getSuccessCriteria())
+                        .requireHumanApproval(draft.isRequireHumanApproval())
+                        .saveArtifacts(draft.isSaveArtifacts())
+                        .compareWithBaseline(draft.isCompareWithBaseline())
+                        .baselineId(draft.getBaselineId())
+                        .testDataConfig(jsonService.toMap(draft.getTestDataConfig()))
+                        .edgeCasesConfig(jsonService.toMap(draft.getEdgeCasesConfig()))
+                        .negativeScenariosConfig(jsonService.toMap(draft.getNegativeScenariosConfig()))
+                        .loadRunConfig(jsonService.toMap(draft.getLoadRunConfig()))
+                        .traceCheckConfig(jsonService.toMap(draft.getTraceCheckConfig()))
+                        .pipelineConfig(jsonService.toMap(draft.getPipelineConfig()))
+                        .status(draft.getStatus())
+                        .createdBy(draft.getCreatedBy())
+                        .createdAt(draft.getCreatedAt())
+                        .updatedAt(draft.getUpdatedAt())
+                        .validation(validation)
+                        .preview(tuple.getT1())
+                        .estimate(tuple.getT2())
+                        .pipeline(pipelineService.defaultPipeline(null, draft.isCompareWithBaseline(), ScenarioBuilderStepStatus.PENDING, tuple.getT3()))
+                        .build());
+    }
+
+    private ScenarioBuilderDraftRequest toRequest(AgentOpsScenarioDraft draft) {
+        return ScenarioBuilderDraftRequest.builder()
+                .draftId(draft.getId())
+                .projectId(draft.getProjectId())
+                .packageCode(draft.getPackageCode())
+                .name(draft.getName())
+                .goal(draft.getGoal())
+                .agentId(draft.getAgentId())
+                .agentLevel(draft.getAgentLevel())
+                .promptVersionId(draft.getPromptVersionId())
+                .modelId(draft.getModelId())
+                .datasetId(draft.getDatasetId())
+                .knowledgeSourceId(draft.getKnowledgeSourceId())
+                .checkType(draft.getCheckType())
+                .qualityThreshold(draft.getQualityThreshold())
+                .expectedJsonSchemaArtifactId(draft.getExpectedJsonSchemaArtifactId())
+                .expectedJsonSchemaName(draft.getExpectedJsonSchemaName())
+                .successCriteria(draft.getSuccessCriteria())
+                .requireHumanApproval(draft.isRequireHumanApproval())
+                .saveArtifacts(draft.isSaveArtifacts())
+                .compareWithBaseline(draft.isCompareWithBaseline())
+                .baselineId(draft.getBaselineId())
+                .testDataConfig(jsonService.toMap(draft.getTestDataConfig()))
+                .edgeCasesConfig(jsonService.toMap(draft.getEdgeCasesConfig()))
+                .negativeScenariosConfig(jsonService.toMap(draft.getNegativeScenariosConfig()))
+                .loadRunConfig(jsonService.toMap(draft.getLoadRunConfig()))
+                .traceCheckConfig(jsonService.toMap(draft.getTraceCheckConfig()))
+                .pipelineConfig(jsonService.toMap(draft.getPipelineConfig()))
+                .createdBy(draft.getCreatedBy())
+                .build();
+    }
+
+    private ScenarioBuilderPreviewResponse buildPreview(
+            ScenarioBuilderDraftRequest request,
+            ScenarioBuilderWorkspaceResponse.DatasetOptionDto dataset,
+            KnowledgePage knowledgePage
+    ) {
+        int sampleCount = number(request.testDataConfig(), "exampleCount", dataset == null ? 0 : dataset.sampleCount());
+        int parallelism = Math.max(1, number(request.loadRunConfig(), "parallelism", 1));
+        List<String> warnings = new ArrayList<>();
+        if (request.datasetId() == null && isBlank(request.packageCode())) {
+            warnings.add("Датасет не выбран: запуск невозможен без активного пакета support-quality.");
+        }
+        if (Boolean.TRUE.equals(request.compareWithBaseline()) && request.baselineId() == null) {
+            warnings.add("Сравнение с эталоном включено, но эталон не выбран.");
+        }
+        if (request.qualityThreshold() != null && request.qualityThreshold().compareTo(BigDecimal.valueOf(95)) >= 0) {
+            warnings.add("Высокий порог качества может увеличить число ручных проверок.");
+        }
+        return ScenarioBuilderPreviewResponse.builder()
+                .agentName(firstNonBlank(request.agentId(), "Не выбран"))
+                .agentLevel(blankToNull(request.agentLevel()))
+                .modelName(firstNonBlank(request.modelId(), "Не выбрана"))
+                .datasetId(dataset == null ? request.datasetId() : dataset.id())
+                .datasetName(dataset == null ? "Не выбран" : dataset.name())
+                .datasetSampleCount(sampleCount)
+                .knowledgeSourceName(knowledgePage == null ? "Не выбран" : knowledgePage.getTitle())
+                .checkType(trimOrEmpty(request.checkType()))
+                .checkTypeLabel(checkTypeLabel(request.checkType()))
+                .qualityThresholdLabel(defaultThreshold(request.qualityThreshold()).stripTrailingZeros().toPlainString() + "%")
+                .expectedJsonSchemaName(firstNonBlank(request.expectedJsonSchemaName(), "Не выбрана"))
+                .baselineLabel(Boolean.TRUE.equals(request.compareWithBaseline()) ? "Включено" : "Выключено")
+                .effectiveParallelism(parallelism)
+                .artifactRetentionPolicy(Boolean.FALSE.equals(request.saveArtifacts()) ? "Артефакты не сохраняются" : "Ответы, трассировки и логи запуска")
+                .warnings(warnings)
+                .build();
+    }
+
+    private SupportQualityRunRequest toSupportQualityRequest(
+            ScenarioBuilderDraftRequest request,
+            UUID draftId,
+            String packageCode
+    ) {
+        return SupportQualityRunRequest.builder()
+                .projectId(request.projectId())
+                .packageCode(blankToNull(packageCode))
+                .modelVersionId(parseUuid(request.promptVersionId()))
+                .environment(textFromMap(request.pipelineConfig(), "environment"))
+                .agentName(trimOrEmpty(request.agentId()))
+                .agentLevel(blankToNull(request.agentLevel()))
+                .language(textFromMap(request.pipelineConfig(), "language"))
+                .modelName(trimOrEmpty(request.modelId()))
+                .temperature(decimalFromMap(request.pipelineConfig(), "temperature"))
+                .scenarioBuilderDraftId(draftId)
+                .createdBy(blankToNull(request.createdBy()))
+                .build();
+    }
+
+    private Mono<LaunchReadiness> resolveLaunchReadiness(ScenarioBuilderDraftRequest request) {
+        return activePackageFor(request)
+                .switchIfEmpty(Mono.error(new IllegalArgumentException(
+                        "Выбранный датасет support-quality не найден или отключен."
+                )))
+                .flatMap(scenarioPackage -> scenarioRepository
+                        .findByPackageIdAndActiveTrueOrderBySortOrderAsc(scenarioPackage.getId())
+                        .collectList()
+                        .filter(scenarios -> !scenarios.isEmpty())
+                        .switchIfEmpty(Mono.error(new IllegalArgumentException(
+                                "В выбранном датасете нет активных сценариев для запуска."
+                        )))
+                        .flatMap(scenarios -> Mono.zip(
+                                        ensureModelAvailable(request.modelId()).thenReturn(true),
+                                        ensurePromptVersionExists(request.promptVersionId()).thenReturn(true),
+                                        ensureKnowledgeSourceExists(request.knowledgeSourceId()).thenReturn(true),
+                                        pipelineContext(request)
+                                )
+                                .map(tuple -> new LaunchReadiness(scenarioPackage.getCode(), tuple.getT4()))));
+    }
+
+    private Mono<AgentOpsScenarioPackage> activePackageFor(ScenarioBuilderDraftRequest request) {
+        if (request.datasetId() != null) {
+            return packageRepository.findById(request.datasetId())
+                    .filter(AgentOpsScenarioPackage::isActive);
+        }
+        if (!isBlank(request.packageCode())) {
+            return packageRepository.findByCode(request.packageCode())
+                    .filter(AgentOpsScenarioPackage::isActive);
+        }
+        return Mono.empty();
+    }
+
+    private Mono<Void> ensureModelAvailable(String modelId) {
+        if (isBlank(modelId)) {
+            return Mono.error(new IllegalArgumentException("Выберите модель для запуска."));
+        }
+        String normalizedModel = modelId.trim();
+        return modelOptions()
+                .flatMap(models -> models.stream()
+                        .filter(model -> model.id().equalsIgnoreCase(normalizedModel))
+                        .findFirst()
+                        .map(model -> Boolean.TRUE.equals(model.available())
+                                ? Mono.<Void>empty()
+                                : Mono.<Void>error(new IllegalArgumentException(
+                                        "Выбранная модель недоступна в текущем runtime: " + normalizedModel
+                                )))
+                        .orElseGet(() -> Mono.error(new IllegalArgumentException(
+                                "Выбранная модель не найдена в рабочей области: " + normalizedModel
+                        ))));
+    }
+
+    private Mono<Void> ensurePromptVersionExists(String promptVersionId) {
+        if (isBlank(promptVersionId)) {
+            return Mono.empty();
+        }
+        UUID versionId = parseUuid(promptVersionId);
+        if (versionId == null) {
+            return Mono.error(new IllegalArgumentException("Версия профиля оценки должна быть UUID."));
+        }
+        return evaluationModelVersionRepository.findById(versionId)
+                .switchIfEmpty(Mono.error(new IllegalArgumentException(
+                        "Выбранная версия профиля оценки не найдена: " + promptVersionId.trim()
+                )))
+                .then();
+    }
+
+    private Mono<Void> ensureKnowledgeSourceExists(UUID knowledgeSourceId) {
+        if (knowledgeSourceId == null) {
+            return Mono.empty();
+        }
+        return knowledgePageRepository.findById(knowledgeSourceId)
+                .switchIfEmpty(Mono.error(new IllegalArgumentException(
+                        "Выбранный источник знаний не найден: " + knowledgeSourceId
+                )))
+                .then();
+    }
+
+    private ScenarioBuilderDraftResponse.ValidationDto validate(ScenarioBuilderDraftRequest request, boolean launchMode) {
+        List<ScenarioBuilderDraftResponse.FieldErrorDto> errors = new ArrayList<>();
+        List<String> warnings = new ArrayList<>();
+        requireLength(errors, "name", request.name(), 3, 255, "Название сценария должно быть от 3 до 255 символов.");
+        requireLength(errors, "goal", request.goal(), 20, 1_000, "Цель проверки должна быть от 20 до 1000 символов.");
+        requireText(errors, "agentId", request.agentId(), "Выберите агента.");
+        requireText(errors, "modelId", request.modelId(), "Выберите модель.");
+        requireText(errors, "checkType", request.checkType(), "Выберите тип проверки.");
+        if (!isBlank(request.agentId()) && agentRegistryService.getAgent(request.agentId()).isEmpty()) {
+            errors.add(fieldError("agentId", "Выбранный агент не зарегистрирован в runtime."));
+        }
+        if (!isBlank(request.checkType()) && checkTypes().stream().noneMatch(type -> type.value().equalsIgnoreCase(request.checkType().trim()))) {
+            errors.add(fieldError("checkType", "Выбранный тип проверки не поддерживается."));
+        }
+        BigDecimal threshold = defaultThreshold(request.qualityThreshold());
+        if (threshold.compareTo(BigDecimal.ZERO) < 0 || threshold.compareTo(BigDecimal.valueOf(100)) > 0) {
+            errors.add(fieldError("qualityThreshold", "Порог качества должен быть от 0 до 100."));
+        }
+        if (Boolean.TRUE.equals(request.compareWithBaseline()) && request.baselineId() == null) {
+            warnings.add("Сравнение с эталоном включено, но эталон не выбран.");
+        }
+        if (launchMode) {
+            if (request.datasetId() == null && isBlank(request.packageCode())) {
+                errors.add(fieldError("datasetId", "Выберите датасет support-quality для запуска."));
+            }
+            requireLength(errors, "successCriteria", request.successCriteria(), 20, 2_000,
+                    "Критерии успеха обязательны для запуска и должны быть от 20 до 2000 символов.");
+        }
+        return ScenarioBuilderDraftResponse.ValidationDto.builder()
+                .valid(errors.isEmpty())
+                .errors(errors)
+                .warnings(warnings)
+                .build();
+    }
+
+    private record LaunchReadiness(
+            String packageCode,
+            AgentOpsScenarioPipelineService.PipelineStepContext pipelineContext
+    ) {
+    }
+
+    private void requireText(List<ScenarioBuilderDraftResponse.FieldErrorDto> errors, String field, String value, String message) {
+        if (isBlank(value)) {
+            errors.add(fieldError(field, message));
+        }
+    }
+
+    private void requireLength(
+            List<ScenarioBuilderDraftResponse.FieldErrorDto> errors,
+            String field,
+            String value,
+            int min,
+            int max,
+            String message
+    ) {
+        if (value == null || value.trim().length() < min || value.trim().length() > max) {
+            errors.add(fieldError(field, message));
+        }
+    }
+
+    private ScenarioBuilderDraftResponse.FieldErrorDto fieldError(String field, String message) {
+        return ScenarioBuilderDraftResponse.FieldErrorDto.builder()
+                .field(field)
+                .message(message)
+                .build();
+    }
+
+    private Mono<ScenarioBuilderWorkspaceResponse.DatasetOptionDto> datasetFor(ScenarioBuilderDraftRequest request) {
+        if (request.datasetId() != null) {
+            return packageRepository.findById(request.datasetId()).flatMap(this::datasetOptionWithCount);
+        }
+        if (!isBlank(request.packageCode())) {
+            return packageRepository.findByCode(request.packageCode()).flatMap(this::datasetOptionWithCount);
+        }
+        return Mono.empty();
+    }
+
+    private Mono<ScenarioBuilderWorkspaceResponse.DatasetOptionDto> datasetOptionWithCount(AgentOpsScenarioPackage scenarioPackage) {
+        return scenarioRepository.findByPackageIdAndActiveTrueOrderBySortOrderAsc(scenarioPackage.getId())
+                .count()
+                .map(activeScenarioCount -> datasetOption(scenarioPackage, activeScenarioCount));
+    }
+
+    private ScenarioBuilderWorkspaceResponse.DatasetOptionDto datasetOption(
+            AgentOpsScenarioPackage scenarioPackage,
+            long activeScenarioCount
+    ) {
+        int sampleCount = activeScenarioCount > 0
+                ? Math.toIntExact(activeScenarioCount)
+                : Math.max(0, scenarioPackage.getScenarioCountCache());
+        return ScenarioBuilderWorkspaceResponse.DatasetOptionDto.builder()
+                .id(scenarioPackage.getId())
+                .packageCode(scenarioPackage.getCode())
+                .name(scenarioPackage.getName())
+                .description(scenarioPackage.getDescription())
+                .sampleCount(sampleCount)
+                .build();
+    }
+
+    private List<ScenarioBuilderWorkspaceResponse.AgentOptionDto> agentOptions() {
+        List<ScenarioBuilderWorkspaceResponse.AgentOptionDto> agents = agentRegistryService.getAllAgents().stream()
+                .sorted(Comparator.comparing(AgentDefinition::name))
+                .map(definition -> ScenarioBuilderWorkspaceResponse.AgentOptionDto.builder()
+                        .id(definition.name())
+                        .name(definition.name())
+                        .description(definition.description())
+                        .level(definition.level() == null ? "L2" : definition.level().name())
+                        .category(definition.category() == null ? null : definition.category().name())
+                        .tags(definition.tags() == null ? List.of() : definition.tags())
+                        .build())
+                .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+        return agents;
+    }
+
+    private List<ScenarioBuilderWorkspaceResponse.OptionDto> agentLevels() {
+        return List.of(
+                option("L2", "L2 Инструмент", "Атомарный инструмент"),
+                option("L3", "L3 Специалист", "Специалист по домену"),
+                option("L4", "L4 Оркестратор", "Оркестратор сложной задачи"),
+                option("L5", "L5 Управляющий агент", "Стратегический управляющий агент"),
+                option("L6", "L6 Ядро", "Мета-когнитивный слой")
+        );
+    }
+
+    private Mono<List<ScenarioBuilderWorkspaceResponse.ModelOptionDto>> modelOptions() {
+        return ollamaManagementService.listModels()
+                .map(models -> models == null ? List.<OllamaManagementService.ModelInfo>of() : models)
+                .map(models -> models.stream()
+                        .map(model -> model(
+                                firstNonBlank(model.model(), model.name()),
+                                firstNonBlank(model.name(), model.model()),
+                                model.details() == null ? "Ollama" : firstNonBlank(model.details().family(), "Ollama"),
+                                true,
+                                inputRatePerMillion(),
+                                outputRatePerMillion()
+                        ))
+                        .filter(model -> !isBlank(model.id()))
+                        .toList())
+                .flatMap(models -> models.isEmpty() ? configuredModelOptions(false) : Mono.just(models))
+                .onErrorResume(error -> configuredModelOptions(false));
+    }
+
+    private ScenarioBuilderWorkspaceResponse.ModelOptionDto model(
+            String id,
+            String name,
+            String provider,
+            boolean available,
+            BigDecimal inputRate,
+            BigDecimal outputRate
+    ) {
+        return ScenarioBuilderWorkspaceResponse.ModelOptionDto.builder()
+                .id(id)
+                .name(name)
+                .provider(provider)
+                .available(available)
+                .inputUsdPerMillionTokens(inputRate)
+                .outputUsdPerMillionTokens(outputRate)
+                .build();
+    }
+
+    private Mono<List<ScenarioBuilderWorkspaceResponse.ModelOptionDto>> configuredModelOptions(boolean available) {
+        Set<String> configuredModels = new LinkedHashSet<>();
+        if (llmProperties.getModels() != null) {
+            configuredModels.addAll(llmProperties.getModels().values());
+        }
+        if (!isBlank(llmProperties.getFallbackModel())) {
+            configuredModels.add(llmProperties.getFallbackModel());
+        }
+        return Mono.just(configuredModels.stream()
+                .filter(value -> !isBlank(value))
+                .map(modelName -> model(
+                        modelName,
+                        modelName,
+                        "Ollama",
+                        available,
+                        inputRatePerMillion(),
+                        outputRatePerMillion()
+                ))
+                .toList());
+    }
+
+    private Mono<List<ScenarioBuilderWorkspaceResponse.PromptVersionOptionDto>> promptVersions(UUID projectId) {
+        return evaluationModelRepository.findAvailableForProject(projectId)
+                .collectList()
+                .flatMap(models -> {
+                    if (models.isEmpty()) {
+                        return Mono.just(List.of());
+                    }
+                    return Flux.fromIterable(models)
+                            .concatMap(model -> evaluationModelVersionRepository
+                                    .findByModelIdOrderByCreatedAtDesc(model.getId())
+                                    .take(3)
+                                    .map(version -> promptVersionOption(model, version)))
+                            .collectList();
+                });
+    }
+
+    private ScenarioBuilderWorkspaceResponse.PromptVersionOptionDto promptVersionOption(
+            AgentOpsEvaluationModel model,
+            AgentOpsEvaluationModelVersion version
+    ) {
+        boolean active = version.getId() != null && version.getId().equals(model.getPublishedVersionId());
+        String status = statusLabel(version.getStatus(), active);
+        String label = firstNonBlank(model.getName(), "Профиль оценки")
+                + " · "
+                + firstNonBlank(version.getVersion(), version.getId() == null ? "" : version.getId().toString())
+                + (active ? " (активная)" : "");
+        return ScenarioBuilderWorkspaceResponse.PromptVersionOptionDto.builder()
+                .id(version.getId() == null ? "" : version.getId().toString())
+                .label(label)
+                .active(active)
+                .status(status)
+                .build();
+    }
+
+    private List<ScenarioBuilderWorkspaceResponse.OptionDto> checkTypes() {
+        return List.of(
+                option("functional", "Функциональная", "Проверка корректности ответа"),
+                option("regression", "Регрессионная", "Сравнение с предыдущей версией"),
+                option("security", "Безопасность", "Проверка policy и небезопасных ответов"),
+                option("performance", "Производительность", "Оценка скорости и стоимости"),
+                option("rag", "RAG", "Проверка качества ответа с базой знаний"),
+                option("contract", "Контрактная", "Проверка структурированного JSON-ответа")
+        );
+    }
+
+    private ScenarioBuilderWorkspaceResponse.OptionDto option(String value, String label, String description) {
+        return ScenarioBuilderWorkspaceResponse.OptionDto.builder()
+                .value(value)
+                .label(label)
+                .description(description)
+                .build();
+    }
+
+    private ScenarioBuilderWorkspaceResponse.QualityThresholdDefaultsDto thresholdDefaults() {
+        return ScenarioBuilderWorkspaceResponse.QualityThresholdDefaultsDto.builder()
+                .functional(BigDecimal.valueOf(90))
+                .regression(BigDecimal.valueOf(92))
+                .security(BigDecimal.valueOf(95))
+                .performance(BigDecimal.valueOf(85))
+                .rag(BigDecimal.valueOf(88))
+                .contract(BigDecimal.valueOf(90))
+                .build();
+    }
+
+    private Mono<KnowledgePage> knowledgeFor(ScenarioBuilderDraftRequest request) {
+        if (request.knowledgeSourceId() == null) {
+            return Mono.empty();
+        }
+        return knowledgePageRepository.findById(request.knowledgeSourceId());
+    }
+
+    private Mono<AgentOpsScenarioEstimateService.ModelPricing> modelPricingFor(String modelId) {
+        if (isBlank(modelId)) {
+            return Mono.just(AgentOpsScenarioEstimateService.ModelPricing.zero());
+        }
+        return modelOptions()
+                .map(models -> models.stream()
+                        .filter(model -> model.id().equalsIgnoreCase(modelId.trim()))
+                        .findFirst()
+                        .map(model -> new AgentOpsScenarioEstimateService.ModelPricing(
+                                model.inputUsdPerMillionTokens(),
+                                model.outputUsdPerMillionTokens()
+                        ))
+                        .orElseGet(AgentOpsScenarioEstimateService.ModelPricing::zero));
+    }
+
+    private Mono<AgentOpsScenarioEstimateService.TokenEstimate> tokenEstimateFor(ScenarioBuilderDraftRequest request) {
+        return packageFor(request)
+                .flatMap(scenarioPackage -> scenarioRepository
+                        .findByPackageIdAndActiveTrueOrderBySortOrderAsc(scenarioPackage.getId())
+                        .collectList()
+                        .map(this::tokenEstimateFromScenarios))
+                .defaultIfEmpty(AgentOpsScenarioEstimateService.TokenEstimate.empty());
+    }
+
+    private Mono<AgentOpsScenarioPackage> packageFor(ScenarioBuilderDraftRequest request) {
+        if (request.datasetId() != null) {
+            return packageRepository.findById(request.datasetId());
+        }
+        if (!isBlank(request.packageCode())) {
+            return packageRepository.findByCode(request.packageCode());
+        }
+        return Mono.empty();
+    }
+
+    private AgentOpsScenarioEstimateService.TokenEstimate tokenEstimateFromScenarios(List<AgentOpsPackageScenario> scenarios) {
+        if (scenarios == null || scenarios.isEmpty()) {
+            return AgentOpsScenarioEstimateService.TokenEstimate.empty();
+        }
+        long inputTokens = 0;
+        long outputTokens = 0;
+        for (AgentOpsPackageScenario scenario : scenarios) {
+            inputTokens += countTokens(scenario.getInputPayload());
+            outputTokens += countTokens(scenario.getExpectedOutcome());
+        }
+        long scenarioCount = scenarios.size();
+        return new AgentOpsScenarioEstimateService.TokenEstimate(
+                divideRoundedUp(inputTokens, scenarioCount),
+                divideRoundedUp(outputTokens, scenarioCount)
+        );
+    }
+
+    private long countTokens(Json json) {
+        return json == null ? 0 : tokenizationService.countTokens(json.asString());
+    }
+
+    private long divideRoundedUp(long value, long divisor) {
+        if (value <= 0 || divisor <= 0) {
+            return 0;
+        }
+        return (long) Math.ceil(value / (double) divisor);
+    }
+
+    private Mono<AgentOpsScenarioPipelineService.PipelineStepContext> pipelineContext(ScenarioBuilderDraftRequest request) {
+        Mono<Optional<ScenarioBuilderWorkspaceResponse.DatasetOptionDto>> datasetMono = datasetFor(request)
+                .map(Optional::of)
+                .defaultIfEmpty(Optional.empty());
+        Mono<Optional<String>> profileMono = promptVersionLabel(request.promptVersionId())
+                .map(Optional::of)
+                .defaultIfEmpty(Optional.empty());
+        return Mono.zip(datasetMono, profileMono)
+                .map(tuple -> {
+                    int sampleCount = number(
+                            request.testDataConfig(),
+                            "exampleCount",
+                            tuple.getT1().map(ScenarioBuilderWorkspaceResponse.DatasetOptionDto::sampleCount).orElse(0)
+                    );
+                    int parallelism = Math.max(1, number(request.loadRunConfig(), "parallelism", 1));
+                    return new AgentOpsScenarioPipelineService.PipelineStepContext(
+                            sampleCount,
+                            parallelism,
+                            blankToNull(request.expectedJsonSchemaName()),
+                            tuple.getT2().orElse(null),
+                            defaultThreshold(request.qualityThreshold()).stripTrailingZeros().toPlainString() + "%"
+                    );
+                });
+    }
+
+    private Mono<String> promptVersionLabel(String promptVersionId) {
+        if (isBlank(promptVersionId)) {
+            return Mono.empty();
+        }
+        return promptVersions(null)
+                .map(versions -> versions.stream()
+                        .filter(version -> version.id().equalsIgnoreCase(promptVersionId.trim()))
+                        .findFirst()
+                        .map(ScenarioBuilderWorkspaceResponse.PromptVersionOptionDto::label)
+                        .orElse(promptVersionId.trim()));
+    }
+
+    private Json toJson(Map<String, Object> value) {
+        return jsonService.toJson(value == null ? Map.of() : value);
+    }
+
+    private String checkTypeLabel(String checkType) {
+        if (isBlank(checkType)) {
+            return "Не выбран";
+        }
+        String normalized = checkType.trim();
+        return checkTypes().stream()
+                .filter(type -> type.value().equalsIgnoreCase(normalized))
+                .findFirst()
+                .map(ScenarioBuilderWorkspaceResponse.OptionDto::label)
+                .orElse(normalized);
+    }
+
+    private BigDecimal defaultThreshold(BigDecimal threshold) {
+        return threshold == null ? DEFAULT_QUALITY_THRESHOLD : threshold;
+    }
+
+    private BigDecimal inputRatePerMillion() {
+        return BigDecimal.valueOf(quotaProperties.costs().input())
+                .multiply(BigDecimal.valueOf(1_000))
+                .setScale(4, RoundingMode.HALF_UP);
+    }
+
+    private BigDecimal outputRatePerMillion() {
+        return BigDecimal.valueOf(quotaProperties.costs().output())
+                .multiply(BigDecimal.valueOf(1_000))
+                .setScale(4, RoundingMode.HALF_UP);
+    }
+
+    private String statusLabel(String status, boolean active) {
+        if (active) {
+            return "Активная";
+        }
+        if (status == null || status.isBlank()) {
+            return "Без статуса";
+        }
+        return switch (status.trim().toLowerCase(java.util.Locale.ROOT)) {
+            case "published" -> "Опубликована";
+            case "draft" -> "Черновик";
+            case "archived" -> "Архив";
+            default -> status.trim();
+        };
+    }
+
+    private int number(Map<String, Object> source, String key, int fallback) {
+        if (source == null || !source.containsKey(key)) {
+            return fallback;
+        }
+        Object value = source.get(key);
+        if (value instanceof Number number) {
+            return number.intValue();
+        }
+        if (value instanceof String text) {
+            try {
+                return Integer.parseInt(text.trim());
+            } catch (NumberFormatException ignored) {
+                return fallback;
+            }
+        }
+        return fallback;
+    }
+
+    private String textFromMap(Map<String, Object> source, String key) {
+        if (source == null || !source.containsKey(key)) {
+            return null;
+        }
+        Object value = source.get(key);
+        return value instanceof String text && !text.isBlank() ? text.trim() : null;
+    }
+
+    private BigDecimal decimalFromMap(Map<String, Object> source, String key) {
+        if (source == null || !source.containsKey(key)) {
+            return null;
+        }
+        Object value = source.get(key);
+        if (value instanceof BigDecimal decimal) {
+            return decimal;
+        }
+        if (value instanceof Number number) {
+            return BigDecimal.valueOf(number.doubleValue());
+        }
+        if (value instanceof String text && !text.isBlank()) {
+            try {
+                return new BigDecimal(text.trim());
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private UUID parseUuid(String value) {
+        if (isBlank(value)) {
+            return null;
+        }
+        try {
+            return UUID.fromString(value.trim());
+        } catch (IllegalArgumentException ignored) {
+            return null;
+        }
+    }
+
+    private String firstNonBlank(String... values) {
+        return Optional.ofNullable(values)
+                .stream()
+                .flatMap(java.util.Arrays::stream)
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(value -> !value.isEmpty())
+                .findFirst()
+                .orElse(null);
+    }
+
+    private String blankToNull(String value) {
+        return isBlank(value) ? null : value.trim();
+    }
+
+    private String trimOrEmpty(String value) {
+        return value == null ? "" : value.trim();
+    }
+
+    private boolean isBlank(String value) {
+        return value == null || value.trim().isEmpty();
+    }
+}

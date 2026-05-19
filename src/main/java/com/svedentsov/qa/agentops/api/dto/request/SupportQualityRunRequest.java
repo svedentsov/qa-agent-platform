@@ -18,6 +18,7 @@ public record SupportQualityRunRequest(
         String language,
         String modelName,
         BigDecimal temperature,
+        UUID scenarioBuilderDraftId,
         Instant periodStart,
         Instant periodEnd,
         Map<String, BigDecimal> metricValues,

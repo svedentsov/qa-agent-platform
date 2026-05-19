@@ -45,6 +45,8 @@ public record RunInspectorResponse(
             String scenario,
             String modelName,
             String environment,
+            UUID scenarioBuilderDraftId,
+            String scenarioBuilderUrl,
             BigDecimal costUsd,
             Integer totalTokens,
             Integer inputTokens,

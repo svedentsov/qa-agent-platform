@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Bot, Play, Search, ShieldCheck, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, Bot, Play, Plus, Search, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { useRouter } from '../../hooks/useRouter';
 import { getAIAgentTestingScenarios } from './api';
 import { ScenarioSummaryDto } from './types';
@@ -109,6 +109,12 @@ export const AIAgentTestingScenariosPage: React.FC = () => {
             <div className={styles.subtitle}>
               <span>Пакеты сценариев, покрытие оракула, эталоны и последние результаты.</span>
             </div>
+          </div>
+          <div className={styles.headerActions}>
+            <button type="button" className={styles.primaryButton} onClick={() => navigate('/agentops/scenarios/new')}>
+              <Plus size={15} />
+              Новый сценарий
+            </button>
           </div>
         </header>
 

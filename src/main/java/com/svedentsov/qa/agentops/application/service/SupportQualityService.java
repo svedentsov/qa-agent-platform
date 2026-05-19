@@ -153,6 +153,7 @@ public class SupportQualityService {
                                     .language(blankToDefault(request.language(), primaryScenario.getLocale()))
                                     .modelName(modelName)
                                     .temperature(request.temperature())
+                                    .scenarioBuilderDraftId(request.scenarioBuilderDraftId())
                                     .createdBy(blankToNull(request.createdBy()))
                                     .startedAt(now)
                                     .createdAt(now)
@@ -416,7 +417,7 @@ public class SupportQualityService {
                 .periodStart(start)
                 .periodEnd(end)
                 .metricValues(metricValues == null ? Map.of() : metricValues)
-                .collectMissingValues(true)
+                .collectMissingValues(false)
                 .build();
         return scorecardService.calculateAndSave(modelVersionId, scorecardRequest);
     }

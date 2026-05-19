@@ -1,24 +1,29 @@
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vitest/config'
+import type { Connect, Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
+import type { ServerResponse } from 'node:http'
 import { fileURLToPath } from 'url'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const apiTarget = 'http://127.0.0.1:8080'
+const apiTarget = process.env.VITE_API_PROXY_TARGET || process.env.API_PROXY_TARGET || 'http://127.0.0.1:8080'
 const mutatingMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
-const readRequestBody = (request) => new Promise((resolve, reject) => {
-  const chunks = []
-  request.on('data', (chunk) => chunks.push(Buffer.from(chunk)))
+const readRequestBody = (request: Connect.IncomingMessage): Promise<Buffer> => new Promise((resolve, reject) => {
+  const chunks: Buffer[] = []
+  request.on('data', (chunk: Buffer | string) => chunks.push(Buffer.from(chunk)))
   request.on('end', () => resolve(Buffer.concat(chunks)))
   request.on('error', reject)
 })
 
-const devApiMutationProxy = () => ({
+const devApiMutationProxy = (): Plugin => ({
   name: 'dev-api-mutation-proxy',
   configureServer(server) {
-    server.middlewares.use(async (request, response, next) => {
-      if (!request.url?.startsWith('/api/') || !mutatingMethods.has(request.method ?? '')) {
+    server.middlewares.use(async (request: Connect.IncomingMessage, response: ServerResponse, next: Connect.NextFunction) => {
+      const requestUrl = request.url ?? ''
+      const method = request.method ?? ''
+
+      if (!requestUrl.startsWith('/api/') || !mutatingMethods.has(method)) {
         next()
         return
       }
@@ -48,8 +53,8 @@ const devApiMutationProxy = () => ({
           }
         })
 
-        const upstream = await fetch(`${apiTarget}${request.url}`, {
-          method: request.method,
+        const upstream = await fetch(`${apiTarget}${requestUrl}`, {
+          method,
           headers,
           body: body.length > 0 ? body : undefined,
         })
@@ -101,12 +106,12 @@ export default defineConfig({
         changeOrigin: true,
         rewrite: (path) => path,
         configure: (proxy) => {
-          proxy.on('proxyReq', (proxyReq, req) => {
+          proxy.on('proxyReq', (proxyReq) => {
             // Set SSE specific headers
-            proxyReq.setHeader('Accept', 'text/event-stream');
-            proxyReq.setHeader('Cache-Control', 'no-cache');
-            proxyReq.setHeader('Connection', 'keep-alive');
-          });
+            proxyReq.setHeader('Accept', 'text/event-stream')
+            proxyReq.setHeader('Cache-Control', 'no-cache')
+            proxyReq.setHeader('Connection', 'keep-alive')
+          })
         },
       },
     },
@@ -124,20 +129,20 @@ export default defineConfig({
         entryFileNames: `[name].js`,
         chunkFileNames: `[name].js`,
         assetFileNames: `[name].[ext]`,
-        manualChunks(id) {
+        manualChunks(id: string) {
           if (!id.includes('node_modules')) {
-            return undefined;
+            return undefined
           }
           if (id.includes('react') || id.includes('@tanstack')) {
-            return 'vendor-react';
+            return 'vendor-react'
           }
           if (id.includes('recharts') || id.includes('d3-') || id.includes('victory-vendor')) {
-            return 'vendor-charts';
+            return 'vendor-charts'
           }
           if (id.includes('lucide-react') || id.includes('react-icons')) {
-            return 'vendor-icons';
+            return 'vendor-icons'
           }
-          return undefined;
+          return undefined
         }
       }
     },

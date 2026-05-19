@@ -8,6 +8,7 @@ import {
   Copy,
   Database,
   ExternalLink,
+  FilePenLine,
   Filter,
   GitBranch,
   Search,
@@ -453,6 +454,13 @@ export const RunInspectorPage: React.FC = () => {
     })}`);
   };
 
+  const openScenarioDraft = () => {
+    const draftUrl = inspector?.runHeader?.scenarioBuilderUrl;
+    if (draftUrl) {
+      navigate(draftUrl);
+    }
+  };
+
   return (
     <AgentOpsGovernanceTemplate title="" subtitle="" hideHeader>
       <div className={styles.inspectorPage}>
@@ -484,6 +492,15 @@ export const RunInspectorPage: React.FC = () => {
             <button type="button" className={styles.secondaryButton} onClick={openLineage} disabled={!appliedRunId && !runIdInput.trim()}>
               <ExternalLink size={16} />
               Открыть трассировку
+            </button>
+            <button
+              type="button"
+              className={styles.secondaryButton}
+              onClick={openScenarioDraft}
+              disabled={!inspector?.runHeader?.scenarioBuilderUrl}
+            >
+              <FilePenLine size={16} />
+              Открыть сценарий
             </button>
             <button
               type="button"

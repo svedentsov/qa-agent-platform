@@ -13,6 +13,8 @@ import com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsMetricResult
 import com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsRunReadModelRepository;
 import com.svedentsov.qa.agentops.domain.scoring.entity.AgentOpsScorecard;
 import com.svedentsov.qa.agentops.domain.scoring.repository.AgentOpsScorecardRepository;
+import com.svedentsov.qa.agentops.domain.supportquality.entity.AgentOpsEvaluationRun;
+import com.svedentsov.qa.agentops.domain.supportquality.repository.AgentOpsEvaluationRunRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
@@ -39,6 +41,7 @@ import java.util.stream.Collectors;
 public class RunInspectorService {
 
     private final AgentOpsRunReadModelRepository runReadModelRepository;
+    private final AgentOpsEvaluationRunRepository evaluationRunRepository;
     private final AgentOpsScorecardRepository scorecardRepository;
     private final AgentOpsMetricResultRepository metricResultRepository;
     private final AgentOpsRunLineageEventRepository lineageEventRepository;
@@ -71,16 +74,20 @@ public class RunInspectorService {
         Mono<Optional<AgentRunReadModel>> runMono = runReadModelRepository.findRunById(runId, projectId)
                 .map(Optional::of)
                 .defaultIfEmpty(Optional.empty());
+        Mono<Optional<AgentOpsEvaluationRun>> evaluationRunMono = evaluationRunRepository.findById(runId)
+                .map(Optional::of)
+                .defaultIfEmpty(Optional.empty());
         Mono<Optional<AgentOpsScorecard>> scorecardMono = scorecardRepository.findLatestByRunId(runId)
                 .filter(scorecard -> modelVersionId == null || modelVersionId.equals(scorecard.getModelVersionId()))
                 .filter(scorecard -> projectId == null || projectId.equals(scorecard.getProjectId()))
                 .map(Optional::of)
                 .defaultIfEmpty(Optional.empty());
 
-        return Mono.zip(runMono, scorecardMono)
+        return Mono.zip(runMono, evaluationRunMono, scorecardMono)
                 .flatMap(tuple -> {
                     Optional<AgentRunReadModel> run = tuple.getT1();
-                    Optional<AgentOpsScorecard> scorecard = tuple.getT2();
+                    Optional<AgentOpsEvaluationRun> evaluationRun = tuple.getT2();
+                    Optional<AgentOpsScorecard> scorecard = tuple.getT3();
                     UUID scorecardId = scorecard.map(AgentOpsScorecard::getId).orElse(null);
                     UUID resolvedModelVersionId = modelVersionId != null
                             ? modelVersionId
@@ -118,6 +125,7 @@ public class RunInspectorService {
                             .flatMap(data -> buildResponse(
                                     runId,
                                     run,
+                                    evaluationRun,
                                     scorecard,
                                     data.getT1(),
                                     data.getT2(),
@@ -133,6 +141,7 @@ public class RunInspectorService {
     private Mono<RunInspectorResponse> buildResponse(
             UUID runId,
             Optional<AgentRunReadModel> run,
+            Optional<AgentOpsEvaluationRun> evaluationRun,
             Optional<AgentOpsScorecard> scorecard,
             List<AgentOpsMetricResult> metricResults,
             List<AgentOpsRunLineageEvent> lineageEvents,
@@ -203,6 +212,7 @@ public class RunInspectorService {
                                 RunInspectorResponse.RunHeaderDto header = buildHeader(
                                         runId,
                                         run,
+                                        evaluationRun,
                                         scorecard,
                                         scoreImpact,
                                         confidenceImpact,
@@ -250,12 +260,14 @@ public class RunInspectorService {
     private RunInspectorResponse.RunHeaderDto buildHeader(
             UUID runId,
             Optional<AgentRunReadModel> run,
+            Optional<AgentOpsEvaluationRun> evaluationRun,
             Optional<AgentOpsScorecard> scorecard,
             RunInspectorResponse.ScoreImpactDto scoreImpact,
             RunInspectorResponse.ConfidenceImpactDto confidenceImpact,
             String operationalStatus
     ) {
         AgentRunReadModel runModel = run.orElse(null);
+        AgentOpsEvaluationRun evaluationRunModel = evaluationRun.orElse(null);
         AgentOpsScorecard scorecardModel = scorecard.orElse(null);
         Map<String, Object> payload = new LinkedHashMap<>();
         if (runModel != null) {
@@ -280,7 +292,12 @@ public class RunInspectorService {
                 ))
                 .scenario(firstText(payload, "scenario", "scenarioName", "scenario_name", "scenarioCode", "scenario_code", null))
                 .modelName(runModel == null ? null : runModel.modelName())
-                .environment(firstText(payload, "environment", "env", "stage", "profile", "runtimeEnvironment", null))
+                .environment(firstNonBlank(
+                        evaluationRunModel == null ? null : evaluationRunModel.getEnvironment(),
+                        firstText(payload, "environment", "env", "stage", "profile", "runtimeEnvironment", null)
+                ))
+                .scenarioBuilderDraftId(evaluationRunModel == null ? null : evaluationRunModel.getScenarioBuilderDraftId())
+                .scenarioBuilderUrl(scenarioBuilderUrl(evaluationRunModel))
                 .costUsd(runModel == null || runModel.costUsd() == null ? null : BigDecimal.valueOf(runModel.costUsd()))
                 .totalTokens(runModel == null ? null : runModel.totalTokens())
                 .inputTokens(runModel == null ? null : runModel.inputTokens())
@@ -292,6 +309,13 @@ public class RunInspectorService {
                 .operationalStatus(operationalStatus)
                 .calculatedAt(scorecard.map(AgentOpsScorecard::getCalculatedAt).orElse(null))
                 .build();
+    }
+
+    private String scenarioBuilderUrl(AgentOpsEvaluationRun run) {
+        if (run == null || run.getScenarioBuilderDraftId() == null) {
+            return null;
+        }
+        return "/agentops/scenarios/new?draftId=" + run.getScenarioBuilderDraftId();
     }
 
     private RunInspectorResponse.ScoreSummaryDto buildScoreSummary(
