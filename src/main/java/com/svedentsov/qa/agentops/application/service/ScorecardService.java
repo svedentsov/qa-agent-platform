@@ -120,6 +120,7 @@ public class ScorecardService {
                                             collection.provenanceByMetric()
                                     ))
                                     .then(persistRuntimeSignals(saved))
+                                    .then(recordScorecardCalculatedEvent(saved, simulation))
                                     .then(alertEvaluationService.evaluateAndPersist(mapScorecard(saved)))
                                     .thenReturn(saved))
                             .map(this::mapScorecard);
@@ -322,6 +323,40 @@ public class ScorecardService {
                 .provenance(provenance)
                 .observedAt(signal.observedAt())
                 .build();
+    }
+
+    private Mono<Void> recordScorecardCalculatedEvent(
+            AgentOpsScorecard scorecard,
+            ScoringSimulationResponse simulation
+    ) {
+        if (scorecard == null || scorecard.getRunId() == null) {
+            return Mono.empty();
+        }
+        OffsetDateTime calculatedAt = scorecard.getCalculatedAt() == null
+                ? OffsetDateTime.now(ZoneOffset.UTC)
+                : scorecard.getCalculatedAt();
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("source", "scorecard_service");
+        payload.put("scorecardId", scorecard.getId());
+        payload.put("modelVersionId", scorecard.getModelVersionId());
+        payload.put("projectId", scorecard.getProjectId());
+        payload.put("totalScore", scorecard.getTotalScore());
+        payload.put("verdict", scorecard.getVerdict());
+        payload.put("metricCount", simulation == null || simulation.metricScores() == null ? 0 : simulation.metricScores().size());
+        payload.put("hardGateCount", simulation == null || simulation.hardGateResults() == null ? 0 : simulation.hardGateResults().size());
+        return runtimePersistenceService.recordTraceEvent(RunInspectorRuntimePersistenceService.TraceEventCommand.builder()
+                        .runId(scorecard.getRunId())
+                        .eventType("scorecard_calculated")
+                        .name(scorecard.getId() == null ? "scorecard" : scorecard.getId().toString())
+                        .status("success")
+                        .startedAt(calculatedAt)
+                        .completedAt(calculatedAt)
+                        .offsetMs(null)
+                        .durationMs(0L)
+                        .payload(payload)
+                        .build())
+                .then()
+                .onErrorResume(ignored -> Mono.empty());
     }
 
     public record MetricsHubMetricRow(

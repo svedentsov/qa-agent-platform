@@ -6066,3 +6066,579 @@ export interface NormalizationMetricSimulation {
   reason?: string | null;
   hardGate: boolean;
 }
+
+export interface EvidenceTraceQuery {
+  modelVersionId?: string;
+  projectId?: string;
+  selectedMetricCode?: string;
+  selectedEvidenceId?: string;
+  relationStatus?: string;
+  objectType?: string;
+  query?: string;
+  offset?: number;
+  limit?: number;
+}
+
+export interface EvidenceTraceHeader {
+  runId?: string | null;
+  displayEvaluationId?: string | null;
+  displayRunId?: string | null;
+  scorecardId?: string | null;
+  modelVersionId?: string | null;
+  projectId?: string | null;
+  agentName?: string | null;
+  agentLevel?: string | null;
+  scenario?: string | null;
+  scenarioVersion?: string | null;
+  modelName?: string | null;
+  environment?: string | null;
+  status?: string | null;
+  verdict?: string | null;
+  score?: number | null;
+  scorePercent?: number | null;
+  confidence?: number | null;
+  startedAt?: string | null;
+  calculatedAt?: string | null;
+  durationMs?: number | null;
+  initiator?: string | null;
+}
+
+export interface EvidenceTraceNavigationTab {
+  code: string;
+  label: string;
+  count: number;
+  active: boolean;
+}
+
+export interface EvidenceTraceGraphStage {
+  code: string;
+  label: string;
+  description?: string | null;
+  count: number;
+  tone?: string | null;
+  icon?: string | null;
+  filterRelationStatus?: string | null;
+  filterObjectType?: string | null;
+  examples: string[];
+}
+
+export interface EvidenceTraceGraphEdge {
+  from: string;
+  to: string;
+  label?: string | null;
+  count: number;
+}
+
+export interface EvidenceTraceGraph {
+  stages: EvidenceTraceGraphStage[];
+  edges: EvidenceTraceGraphEdge[];
+  detailLevel?: string | null;
+  linkedOnly: boolean;
+}
+
+export interface EvidenceTraceObjectGraphColumn {
+  code: string;
+  label: string;
+  count: number;
+  visibleCount: number;
+}
+
+export interface EvidenceTraceObjectGraphNode {
+  id: string;
+  objectRef?: string | null;
+  objectType?: string | null;
+  label?: string | null;
+  subtitle?: string | null;
+  column: string;
+  status?: string | null;
+  coveragePercent?: number | null;
+  confidence?: number | null;
+  synthetic: boolean;
+  metadata?: Record<string, unknown> | null;
+}
+
+export interface EvidenceTraceObjectGraphEdge {
+  id: string;
+  sourceNodeId: string;
+  targetNodeId: string;
+  linkId?: string | null;
+  relationType?: string | null;
+  relationStatus?: string | null;
+  label?: string | null;
+  coveragePercent?: number | null;
+  required: boolean;
+  verified: boolean;
+  impact?: string | null;
+  metadata?: Record<string, unknown> | null;
+}
+
+export interface EvidenceTraceObjectGraphViewport {
+  layout?: string | null;
+  maxVisiblePerColumn: number;
+  truncated: boolean;
+}
+
+export interface EvidenceTraceObjectGraph {
+  columns: EvidenceTraceObjectGraphColumn[];
+  nodes: EvidenceTraceObjectGraphNode[];
+  edges: EvidenceTraceObjectGraphEdge[];
+  selectedPathNodeIds?: string[];
+  selectedPathEdgeIds?: string[];
+  viewport: EvidenceTraceObjectGraphViewport;
+}
+
+export interface EvidenceTraceFormulaBreakdown {
+  expression?: string | null;
+  numerator?: number | null;
+  denominator?: number | null;
+  resultPercent?: number | null;
+  explanation?: string | null;
+  source?: string | null;
+  sourceLabel?: string | null;
+}
+
+export interface EvidenceTraceCalculationSource {
+  code: string;
+  label: string;
+  source?: string | null;
+  sourceLabel?: string | null;
+  value?: string | null;
+  confidence?: string | null;
+}
+
+export interface EvidenceTraceRelationCoverage {
+  relationType: string;
+  label: string;
+  total: number;
+  supports: number;
+  partial: number;
+  missing: number;
+  coveragePercent?: number | null;
+  status?: string | null;
+}
+
+export interface EvidenceTraceProblemLink {
+  linkId?: string | null;
+  sourceRef?: string | null;
+  targetRef?: string | null;
+  relationType?: string | null;
+  relationStatus?: string | null;
+  impact?: string | null;
+  coveragePercent?: number | null;
+  reason?: string | null;
+  suggestedAction?: string | null;
+}
+
+export interface EvidenceTraceSummary {
+  linkId?: string | null;
+  objectId?: string | null;
+  label?: string | null;
+  subtitle?: string | null;
+  objectType?: string | null;
+  relationStatus?: string | null;
+  relationLabel?: string | null;
+  coveragePercent?: number | null;
+  verified: boolean;
+  metricCode?: string | null;
+  lastUpdated?: string | null;
+}
+
+export interface EvidenceTraceSelectedMetric {
+  metricCode?: string | null;
+  metricName?: string | null;
+  description?: string | null;
+  groupCode?: string | null;
+  groupName?: string | null;
+  rawValue?: number | null;
+  normalizedScore?: number | null;
+  scorePercent?: number | null;
+  weightPercent?: number | null;
+  contribution?: number | null;
+  confidence?: number | null;
+  status?: string | null;
+  statusLabel?: string | null;
+  formula?: string | null;
+  formulaBreakdown?: EvidenceTraceFormulaBreakdown | null;
+  calculationSources: EvidenceTraceCalculationSource[];
+  relationCoverage: EvidenceTraceRelationCoverage[];
+  problemLinks: EvidenceTraceProblemLink[];
+  supportedCount: number;
+  requiredCount: number;
+  missingCount: number;
+  ambiguousCount: number;
+  supportedEvidence: EvidenceTraceSummary[];
+  missingLinks: EvidenceTraceSummary[];
+  ambiguities: EvidenceTraceSummary[];
+}
+
+export interface EvidenceTraceRelatedObject {
+  linkId?: string | null;
+  objectId?: string | null;
+  objectLabel?: string | null;
+  objectSubtitle?: string | null;
+  objectType?: string | null;
+  source?: string | null;
+  metricCode?: string | null;
+  metricName?: string | null;
+  signalCode?: string | null;
+  relationType?: string | null;
+  relationStatus?: string | null;
+  relationLabel?: string | null;
+  evidenceSource?: string | null;
+  evidenceSourceLabel?: string | null;
+  coveragePercent?: number | null;
+  required: boolean;
+  verified: boolean;
+  reviewerId?: string | null;
+  reviewerNote?: string | null;
+  reviewerReason?: string | null;
+  owner?: string | null;
+  lastUpdated?: string | null;
+  metadata?: Record<string, unknown> | null;
+}
+
+export interface EvidenceTraceAction {
+  code: string;
+  label: string;
+  tone?: string | null;
+  enabled: boolean;
+}
+
+export interface EvidenceTraceInspectorPanel {
+  selectedTab?: string | null;
+  evidence: EvidenceTraceSummary[];
+  missing: EvidenceTraceSummary[];
+  ambiguous: EvidenceTraceSummary[];
+  actions: EvidenceTraceAction[];
+}
+
+export interface EvidenceTraceAuditStatus {
+  status?: string | null;
+  label?: string | null;
+  lastReviewedAt?: string | null;
+  reviewerId?: string | null;
+  reviewerName?: string | null;
+  comment?: string | null;
+  reviewCoveragePercent?: number | null;
+  reviewerInputAvailable: boolean;
+}
+
+export interface EvidenceTraceQualityMetrics {
+  totalLinks: number;
+  storedLinkCount: number;
+  computedLinkCount: number;
+  issueCount: number;
+  unresolvedIssueCount: number;
+  verifiedCount: number;
+  reviewCoveragePercent?: number | null;
+  averageCoveragePercent?: number | null;
+  missingRatePercent?: number | null;
+  lastReviewedAt?: string | null;
+}
+
+export interface EvidenceTraceReviewHistory {
+  eventId?: string | null;
+  linkId?: string | null;
+  objectRef?: string | null;
+  metricCode?: string | null;
+  previousStatus?: string | null;
+  newStatus?: string | null;
+  previousReviewerNote?: string | null;
+  newReviewerNote?: string | null;
+  actor?: string | null;
+  reason?: string | null;
+  createdAt?: string | null;
+}
+
+export interface EvidenceTraceDeepLink {
+  code: string;
+  label: string;
+  path: string;
+  description?: string | null;
+}
+
+export interface EvidenceTraceDataHealthIssue {
+  code: string;
+  label: string;
+  severity?: string | null;
+  count: number;
+  suggestedAction?: string | null;
+}
+
+export interface EvidenceTraceDataHealth {
+  status?: string | null;
+  label?: string | null;
+  totalLinks: number;
+  storedLinks: number;
+  graphNodeCount: number;
+  graphEdgeCount: number;
+  orphanLinkCount: number;
+  linksWithoutMetricCount: number;
+  linksWithoutObjectRefCount: number;
+  linksWithoutSourceRefCount: number;
+  linksWithoutTargetRefCount: number;
+  staleLinkCount: number;
+  issues: EvidenceTraceDataHealthIssue[];
+}
+
+export interface EvidenceTracePageMeta {
+  generatedAt?: string | null;
+  selectedMetricCode?: string | null;
+  selectedEvidenceId?: string | null;
+  relationStatus?: string | null;
+  objectType?: string | null;
+  query?: string | null;
+  offset: number;
+  limit: number;
+  returned: number;
+  total: number;
+  supportedCount: number;
+  partialCount: number;
+  missingCount: number;
+  ambiguousCount: number;
+  unverifiedCount: number;
+  artifactCount: number;
+  metricCount: number;
+  traceEventCount: number;
+  storedLinkCount?: number;
+  computedLinkCount?: number;
+  issueCount?: number;
+  unresolvedIssueCount?: number;
+  reviewCoveragePercent?: number | null;
+  averageCoveragePercent?: number | null;
+  serverFiltered?: boolean;
+}
+
+export interface EvidenceTraceResponse {
+  header: EvidenceTraceHeader;
+  tabs: EvidenceTraceNavigationTab[];
+  graph: EvidenceTraceGraph;
+  objectGraph?: EvidenceTraceObjectGraph | null;
+  selectedMetric?: EvidenceTraceSelectedMetric | null;
+  relatedObjects: EvidenceTraceRelatedObject[];
+  inspector: EvidenceTraceInspectorPanel;
+  auditStatus: EvidenceTraceAuditStatus;
+  qualityMetrics?: EvidenceTraceQualityMetrics | null;
+  reviewHistory: EvidenceTraceReviewHistory[];
+  deepLinks: EvidenceTraceDeepLink[];
+  dataHealth?: EvidenceTraceDataHealth | null;
+  pageMeta: EvidenceTracePageMeta;
+}
+
+export interface EvidenceLinkReviewPayload {
+  relationStatus?: string;
+  verified?: boolean;
+  coveragePercent?: number | null;
+  reviewerId?: string;
+  reviewerNote?: string;
+  reviewerReason?: string;
+  owner?: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface EvidenceLinkBulkReviewPayload extends EvidenceLinkReviewPayload {
+  linkIds: string[];
+}
+
+export interface SignalContractQuery {
+  query?: string;
+  sourceId?: string;
+  status?: string;
+  validationStatus?: string;
+  showDeprecated?: boolean;
+  offset?: number;
+  limit?: number;
+  sort?: string;
+}
+
+export interface SignalContractSourceDto {
+  id: string;
+  code?: string | null;
+  name?: string | null;
+  sourceType?: string | null;
+  owner?: string | null;
+  schemaVersion?: string | null;
+}
+
+export interface SignalContractSourceFacetDto {
+  id: string;
+  code: string;
+  name?: string | null;
+  sourceType?: string | null;
+  contractCount: number;
+}
+
+export interface SignalContractSummaryDto {
+  id: string;
+  code: string;
+  displayName?: string | null;
+  description?: string | null;
+  status?: string | null;
+  domain?: string | null;
+  currentVersionId?: string | null;
+  version?: string | null;
+  lifecycleStatus?: string | null;
+  fieldCount: number;
+  requiredFieldCount: number;
+  compatibleMetricCount: number;
+  breakingChangeCount: number;
+  compatibilityStatus?: string | null;
+  validationStatus?: string | null;
+  source?: SignalContractSourceDto | null;
+  owner?: string | null;
+  changedBy?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface SignalContractVersionDto {
+  id: string;
+  version: string;
+  versionOrder: number;
+  lifecycleStatus?: string | null;
+  compatibilityStatus?: string | null;
+  validationStatus?: string | null;
+  fieldCount: number;
+  requiredCount: number;
+  breakingChangeCount: number;
+  previousVersionId?: string | null;
+  changeSummary?: Record<string, unknown> | null;
+  publishedAt?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface SignalContractFieldDto {
+  id: string;
+  versionId: string;
+  fieldPath: string;
+  fieldName?: string | null;
+  parentPath?: string | null;
+  jsonType: string;
+  format?: string | null;
+  required: boolean;
+  nullable: boolean;
+  enumValues: string[];
+  description?: string | null;
+  sourceSignalId?: string | null;
+  sourceSignalCode?: string | null;
+  sortOrder: number;
+}
+
+export interface SignalContractConsumerDto {
+  id: string;
+  consumerType: string;
+  consumerId?: string | null;
+  consumerCode: string;
+  consumerName?: string | null;
+  relationRole?: string | null;
+  impactLevel?: string | null;
+  requiresUpdate: boolean;
+  details?: Record<string, unknown> | null;
+}
+
+export interface SignalContractValidationResultDto {
+  id: string;
+  severity: string;
+  fieldPath?: string | null;
+  message: string;
+  expectedValue?: unknown;
+  actualValue?: unknown;
+  sampleRef?: string | null;
+}
+
+export interface SignalContractValidationRunDto {
+  id: string;
+  runScope?: string | null;
+  status: string;
+  errorCount: number;
+  warningCount: number;
+  sampleSize: number;
+  completedAt?: string | null;
+  context?: Record<string, unknown> | null;
+  results: SignalContractValidationResultDto[];
+}
+
+export interface SignalContractFieldChangeDto {
+  fieldPath: string;
+  changeType: 'added' | 'changed' | 'removed' | string;
+  fromType?: string | null;
+  toType?: string | null;
+  fromRequired?: boolean | null;
+  toRequired?: boolean | null;
+  compatibility?: string | null;
+  breaking: boolean;
+  description?: string | null;
+}
+
+export interface SignalContractDiffSummaryDto {
+  added: number;
+  changed: number;
+  removed: number;
+  compatible: number;
+  warnings: number;
+  breaking: number;
+}
+
+export interface SignalContractImpactBucketDto {
+  total: number;
+  requireUpdate: number;
+  compatible: number;
+}
+
+export interface SignalContractImpactDto {
+  totalConsumers: number;
+  metrics: SignalContractImpactBucketDto;
+  profiles: SignalContractImpactBucketDto;
+  checks: SignalContractImpactBucketDto;
+  impactedConsumers: SignalContractConsumerDto[];
+}
+
+export interface SignalContractCompareResponse {
+  fromVersion?: SignalContractVersionDto | null;
+  toVersion?: SignalContractVersionDto | null;
+  summary: SignalContractDiffSummaryDto;
+  changes: SignalContractFieldChangeDto[];
+  impact: SignalContractImpactDto;
+}
+
+export interface SignalContractDetailResponse {
+  contract: SignalContractSummaryDto;
+  fields: SignalContractFieldDto[];
+  jsonSchema: Record<string, unknown>;
+  latestValidation?: SignalContractValidationRunDto | null;
+  consumers: SignalContractConsumerDto[];
+  impact: SignalContractImpactDto;
+  versions: SignalContractVersionDto[];
+  compare?: SignalContractCompareResponse | null;
+}
+
+export interface SignalContractResponse {
+  items: SignalContractSummaryDto[];
+  sources: SignalContractSourceFacetDto[];
+  counts: {
+    all: number;
+    current: number;
+    deprecated: number;
+    withWarnings: number;
+    withErrors: number;
+  };
+  facets: {
+    statuses: Array<{ value: string; count: number }>;
+    sources: Array<{ value: string; count: number }>;
+    domains: Array<{ value: string; count: number }>;
+    owners: Array<{ value: string; count: number }>;
+    validationStatuses: Array<{ value: string; count: number }>;
+  };
+  pageMeta: {
+    offset: number;
+    limit: number;
+    returned: number;
+    total: number;
+    hasMore: boolean;
+  };
+}
+
+export interface SignalContractValidationPayload {
+  payload?: Record<string, unknown>;
+  context?: Record<string, unknown>;
+  createdBy?: string;
+}

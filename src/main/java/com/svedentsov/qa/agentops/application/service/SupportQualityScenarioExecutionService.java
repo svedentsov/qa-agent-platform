@@ -210,7 +210,25 @@ public class SupportQualityScenarioExecutionService {
 
     private Mono<Void> recordScenarioFailure(UUID runId, UUID executionHistoryId, ScenarioExecution execution, Throwable error) {
         OffsetDateTime failedAt = execution.completedAt() == null ? OffsetDateTime.now(ZoneOffset.UTC) : execution.completedAt();
-        return runtimePersistenceService.recordTraceEvent(traceCommand(
+        return runtimePersistenceService.recordRuntime(List.of(), List.of(
+                        traceCommand(
+                                runId,
+                                "agent_output",
+                                execution.scenario().getCode(),
+                                "failed",
+                                failedAt,
+                                failedAt,
+                                execution.durationMs(),
+                                0L,
+                                payload(
+                                        "executionHistoryId", executionHistoryId,
+                                        "scenarioCode", execution.scenario().getCode(),
+                                        "missingReason", "Ответ агента не получен из-за ошибки исполнения.",
+                                        "errorType", error.getClass().getName(),
+                                        "errorMessage", error.getMessage()
+                                )
+                        ),
+                        traceCommand(
                         runId,
                         "error",
                         execution.scenario().getCode(),
@@ -226,7 +244,7 @@ public class SupportQualityScenarioExecutionService {
                                 "errorMessage", error.getMessage(),
                                 "stackTrace", stackFrames(error)
                         )
-                ))
+                )))
                 .then()
                 .onErrorResume(ignored -> Mono.empty());
     }

@@ -110,7 +110,8 @@ class SecurityComplianceDashboardServiceTest {
                     assertEquals(2, response.checkStatus().total());
                     assertEquals(1, response.recommendations().size());
                     assertEquals(1, response.auditEvidence().size());
-                    assertEquals("/agentops/run-lineage?runId=" + runId, response.auditEvidence().getFirst().drillDownPath());
+                    assertTrue(response.auditEvidence().getFirst().drillDownPath()
+                            .startsWith("/agentops/evidence-trace?runId=" + runId + "&selectedEvidenceId="));
                 })
                 .verifyComplete();
     }

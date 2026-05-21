@@ -32,6 +32,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -380,7 +381,7 @@ public class AgentOpsAbExperimentCommandService {
             summary.put("decision", scoreDelta != null && scoreDelta.compareTo(BigDecimal.ZERO) > 0 ? "promote_variant" : "keep_baseline");
             experiment.setConfidence(scoreToConfidence(variantScore));
             experiment.setProblemCases(jsonService.toJson(problemCasesFromScorecards(baselineScorecard, variantScorecard)));
-            experiment.setRecommendations(jsonService.toJson(recommendationsFromScores(baselineScore, variantScore)));
+            experiment.setRecommendations(jsonService.toJson(recommendationsFromScorecards(baselineScorecard, variantScorecard)));
         }
         summary.put("supportQuality", supportQuality);
         experiment.setSummary(jsonService.toJson(summary));
@@ -673,21 +674,98 @@ public class AgentOpsAbExperimentCommandService {
         return cases;
     }
 
-    private List<Map<String, Object>> recommendationsFromScores(BigDecimal baselineScore, BigDecimal variantScore) {
+    private List<Map<String, Object>> recommendationsFromScorecards(
+            AgentOpsScorecard baselineScorecard,
+            AgentOpsScorecard variantScorecard
+    ) {
+        BigDecimal baselineScore = baselineScorecard.getTotalScore();
+        BigDecimal variantScore = variantScorecard.getTotalScore();
         BigDecimal scoreDelta = delta(baselineScore, variantScore);
         boolean improved = scoreDelta != null && scoreDelta.compareTo(BigDecimal.ZERO) > 0;
         List<Map<String, Object>> recommendations = new ArrayList<>();
-        recommendations.add(Map.of(
-                "text", improved
-                        ? "Вариант показывает улучшение итоговой оценки support-quality."
-                        : "Базовая версия остается предпочтительной по итоговой оценке support-quality.",
-                "tone", improved ? "positive" : "warning"
-        ));
-        recommendations.add(Map.of(
-                "text", "Метрики пересчитаны через реальные карточки оценки базовой версии и варианта.",
-                "tone", "info"
-        ));
+
+        Map<String, Object> decision = new LinkedHashMap<>();
+        decision.put("text", improved
+                ? "Вариант улучшил итоговую оценку: " + scoreText(baselineScore) + " -> " + scoreText(variantScore) + "."
+                : "Вариант не улучшил итоговую оценку: " + scoreText(baselineScore) + " -> " + scoreText(variantScore) + ".");
+        decision.put("tone", improved ? "positive" : "warning");
+        decision.put("baselineScore", baselineScore);
+        decision.put("variantScore", variantScore);
+        decision.put("scoreDelta", scoreDelta);
+        recommendations.add(decision);
+
+        List<MetricDelta> metricDeltas = metricDeltas(baselineScorecard, variantScorecard);
+        metricDeltas.stream()
+                .filter(MetricDelta::degraded)
+                .limit(3)
+                .map(delta -> metricRecommendation(delta, "warning"))
+                .forEach(recommendations::add);
+
+        if (recommendations.size() == 1) {
+            metricDeltas.stream()
+                    .filter(delta -> delta.delta() != null && !delta.degraded())
+                    .limit(3)
+                    .map(delta -> metricRecommendation(delta, "info"))
+                    .forEach(recommendations::add);
+        }
+        if (recommendations.size() == 1) {
+            Map<String, Object> coverage = new LinkedHashMap<>();
+            coverage.put("text", "В scorecard нет сопоставимых метрик для детальной рекомендации.");
+            coverage.put("tone", "info");
+            coverage.put("baselineMetricCount", scoreByCode(baselineScorecard).size());
+            coverage.put("variantMetricCount", scoreByCode(variantScorecard).size());
+            recommendations.add(coverage);
+        }
         return recommendations;
+    }
+
+    private List<MetricDelta> metricDeltas(AgentOpsScorecard baselineScorecard, AgentOpsScorecard variantScorecard) {
+        Map<String, ScoringSimulationResponse.MetricScoreDto> baselineScores = scoreByCode(baselineScorecard);
+        Map<String, ScoringSimulationResponse.MetricScoreDto> variantScores = scoreByCode(variantScorecard);
+        List<String> metricCodes = new ArrayList<>();
+        baselineScores.keySet().forEach(code -> addUnique(metricCodes, code));
+        variantScores.keySet().forEach(code -> addUnique(metricCodes, code));
+        List<MetricDelta> deltas = new ArrayList<>();
+        for (String metricCode : metricCodes) {
+            ScoringSimulationResponse.MetricScoreDto baseline = baselineScores.get(metricCode);
+            ScoringSimulationResponse.MetricScoreDto variant = variantScores.get(metricCode);
+            BigDecimal baselineValue = metricValue(baseline);
+            BigDecimal variantValue = metricValue(variant);
+            BigDecimal valueDelta = delta(baselineValue, variantValue);
+            deltas.add(new MetricDelta(
+                    metricCode,
+                    metricName(metricCode, baseline, variant),
+                    baselineValue,
+                    variantValue,
+                    valueDelta,
+                    valueDelta == null ? null : valueDelta.abs(),
+                    metricDegraded(metricCode, valueDelta),
+                    thresholdProblem(variant),
+                    variant == null ? null : variant.status()
+            ));
+        }
+        deltas.sort(Comparator.comparing(
+                (MetricDelta item) -> item.absoluteDelta() == null ? BigDecimal.ZERO : item.absoluteDelta()
+        ).reversed());
+        return deltas;
+    }
+
+    private Map<String, Object> metricRecommendation(MetricDelta delta, String tone) {
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("text", delta.degraded()
+                ? "Проверить деградацию метрики \"" + delta.metricName() + "\": " + scoreText(delta.baselineValue()) + " -> " + scoreText(delta.variantValue()) + "."
+                : "Учесть изменение метрики \"" + delta.metricName() + "\": " + scoreText(delta.baselineValue()) + " -> " + scoreText(delta.variantValue()) + ".");
+        row.put("tone", delta.thresholdProblem() ? "warning" : tone);
+        row.put("metricCode", delta.metricCode());
+        row.put("baselineValue", delta.baselineValue());
+        row.put("variantValue", delta.variantValue());
+        row.put("delta", delta.delta());
+        row.put("status", delta.variantStatus());
+        return row;
+    }
+
+    private String scoreText(BigDecimal value) {
+        return value == null ? "нет данных" : value.stripTrailingZeros().toPlainString();
     }
 
     private BigDecimal metricValue(ScoringSimulationResponse.MetricScoreDto score) {
@@ -891,6 +969,19 @@ public class AgentOpsAbExperimentCommandService {
     private record SupportQualityPairScorecards(
             Optional<AgentOpsScorecard> baseline,
             Optional<AgentOpsScorecard> variant
+    ) {
+    }
+
+    private record MetricDelta(
+            String metricCode,
+            String metricName,
+            BigDecimal baselineValue,
+            BigDecimal variantValue,
+            BigDecimal delta,
+            BigDecimal absoluteDelta,
+            boolean degraded,
+            boolean thresholdProblem,
+            String variantStatus
     ) {
     }
 }

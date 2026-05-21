@@ -318,6 +318,10 @@ export const RunReviewDetailsPage: React.FC = () => {
                 <GitBranch size={15} />
                 Трассировка
               </button>
+              <button type="button" onClick={() => openLinked(`/agentops/evidence-trace${buildSearch({ ...query, runId })}`)}>
+                <FileText size={15} />
+                Доказательства
+              </button>
               <button type="button" onClick={() => openLinked(data.linkedContext.evaluationPanelPath)}>
                 <Activity size={15} />
                 Панель оценки

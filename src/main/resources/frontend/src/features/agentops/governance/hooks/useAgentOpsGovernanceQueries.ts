@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { agentOpsGovernanceApi } from '../api/agentOpsGovernanceApi';
-import {
+import type {
   AgentEvaluationQuery,
   AgentEvaluationPanelQuery,
   AlertsEscalationsAlertActionPayload,
@@ -14,6 +14,9 @@ import {
   AgentMetricsDashboardQuery,
   TrendsDriftDashboardQuery,
   DomainManagementDomainRequest,
+  EvidenceLinkBulkReviewPayload,
+  EvidenceLinkReviewPayload,
+  EvidenceTraceQuery,
   DomainManagementFormulaSettingsRequest,
   DomainManagementGroupRulesUpdateRequest,
   DomainManagementMatrixQuery,
@@ -49,6 +52,8 @@ import {
   ScoringSimulationRequest,
   SignalCoverageMatrixQuery,
   SecurityComplianceDashboardQuery,
+  SignalContractQuery,
+  SignalContractValidationPayload,
   SignalDomainUsageMatrixQuery,
   SignalDomainUsageUpdateRequest,
   SignalMetricMappingQuery,
@@ -101,6 +106,39 @@ export const useUpdateMetricDetail = () => {
       queryClient.setQueryData(['agentops', 'governance', 'metric-detail', variables.metricId], detail);
       void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'metric-catalog-search'] });
       void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'metric-catalog'] });
+    },
+  });
+};
+
+export const useSignalContracts = (query: SignalContractQuery = {}) =>
+  useQuery({
+    queryKey: ['agentops', 'governance', 'signal-contracts', query],
+    queryFn: () => agentOpsGovernanceApi.getSignalContracts(query),
+  });
+
+export const useSignalContractDetail = (contractId?: string) =>
+  useQuery({
+    queryKey: ['agentops', 'governance', 'signal-contract-detail', contractId],
+    queryFn: () => agentOpsGovernanceApi.getSignalContractDetail(contractId as string),
+    enabled: Boolean(contractId),
+  });
+
+export const useSignalContractCompare = (contractId?: string, fromVersionId?: string | null, toVersionId?: string | null) =>
+  useQuery({
+    queryKey: ['agentops', 'governance', 'signal-contract-compare', contractId, fromVersionId, toVersionId],
+    queryFn: () => agentOpsGovernanceApi.compareSignalContractVersions(contractId as string, fromVersionId, toVersionId),
+    enabled: Boolean(contractId),
+  });
+
+export const useValidateSignalContractPayload = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ versionId, payload }: { versionId: string; payload: SignalContractValidationPayload }) =>
+      agentOpsGovernanceApi.validateSignalContractPayload(versionId, payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'signal-contract-detail'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'signal-contracts'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'signal-contract-compare'] });
     },
   });
 };
@@ -802,6 +840,39 @@ export const useRunReviewDetails = (runId?: string, query: RunReviewDetailsQuery
     queryFn: () => agentOpsGovernanceApi.getRunReviewDetails(runId as string, query),
     enabled: Boolean(runId),
   });
+
+export const useEvidenceTrace = (runId?: string, query: EvidenceTraceQuery = {}) =>
+  useQuery({
+    queryKey: ['agentops', 'governance', 'evidence-trace', runId, query],
+    queryFn: () => agentOpsGovernanceApi.getEvidenceTrace(runId as string, query),
+    enabled: Boolean(runId),
+  });
+
+export const useUpdateEvidenceLinkReview = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ runId, linkId, payload }: { runId: string; linkId: string; payload: EvidenceLinkReviewPayload }) =>
+      agentOpsGovernanceApi.updateEvidenceLinkReview(runId, linkId, payload),
+    onSuccess: (_result, variables) => {
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'evidence-trace', variables.runId] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'run-review-details', variables.runId] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'run-lineage', variables.runId] });
+    },
+  });
+};
+
+export const useBulkUpdateEvidenceLinkReview = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ runId, payload }: { runId: string; payload: EvidenceLinkBulkReviewPayload }) =>
+      agentOpsGovernanceApi.bulkUpdateEvidenceLinkReview(runId, payload),
+    onSuccess: (_result, variables) => {
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'evidence-trace', variables.runId] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'run-review-details', variables.runId] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'run-lineage', variables.runId] });
+    },
+  });
+};
 
 export const useAgentEvaluationPanel = (runId?: string, query: AgentEvaluationPanelQuery = {}) =>
   useQuery({

@@ -6,6 +6,11 @@ import {
   AgentMetricsEvaluationRunResponse,
   AgentEvaluationPanelQuery,
   AgentEvaluationPanelResponse,
+  EvidenceLinkBulkReviewPayload,
+  EvidenceLinkReviewPayload,
+  EvidenceTraceQuery,
+  EvidenceTraceRelatedObject,
+  EvidenceTraceResponse,
   AlertsEscalationsAlertActionPayload,
   AlertsEscalationsChainDto,
   AlertsEscalationsChainPayload,
@@ -104,6 +109,12 @@ import {
   ScoringSimulationResponse,
   SecurityComplianceDashboardQuery,
   SecurityComplianceDashboardResponse,
+  SignalContractCompareResponse,
+  SignalContractDetailResponse,
+  SignalContractQuery,
+  SignalContractResponse,
+  SignalContractValidationPayload,
+  SignalContractValidationRunDto,
   SignalMetricLinksUpdatePayload,
   SignalMetricMappingExplainPayload,
   SignalMetricMappingQuery,
@@ -510,6 +521,30 @@ export const agentOpsGovernanceApi = {
     return response.data;
   },
 
+  async getEvidenceTrace(runId: string, query: EvidenceTraceQuery = {}): Promise<EvidenceTraceResponse> {
+    const response = await api.get<EvidenceTraceResponse>(`/agentops/runs/${runId}/evidence-trace`, {
+      params: stripEmpty(query),
+    });
+    return response.data;
+  },
+
+  async updateEvidenceLinkReview(
+    runId: string,
+    linkId: string,
+    payload: EvidenceLinkReviewPayload
+  ): Promise<EvidenceTraceRelatedObject> {
+    const response = await api.patch<EvidenceTraceRelatedObject>(`/agentops/runs/${runId}/evidence-links/${linkId}`, payload);
+    return response.data;
+  },
+
+  async bulkUpdateEvidenceLinkReview(
+    runId: string,
+    payload: EvidenceLinkBulkReviewPayload
+  ): Promise<EvidenceTraceRelatedObject[]> {
+    const response = await api.patch<EvidenceTraceRelatedObject[]>(`/agentops/runs/${runId}/evidence-links`, payload);
+    return response.data;
+  },
+
   async getAgentEvaluationPanel(runId: string, query: AgentEvaluationPanelQuery = {}): Promise<AgentEvaluationPanelResponse> {
     const response = await api.get<AgentEvaluationPanelResponse>(`/agentops/runs/${runId}/evaluation-panel`, {
       params: stripEmpty(query),
@@ -567,6 +602,37 @@ export const agentOpsGovernanceApi = {
       metric: payload.metric ? withCanonicalDomainPayload(payload.metric) : payload.metric,
       domains: payload.domains?.map((domain) => withCanonicalDomainPayload(domain)),
     });
+    return response.data;
+  },
+
+  async getSignalContracts(query: SignalContractQuery = {}): Promise<SignalContractResponse> {
+    const response = await api.get<SignalContractResponse>('/agentops/signal-contracts', {
+      params: stripEmpty(query),
+    });
+    return response.data;
+  },
+
+  async getSignalContractDetail(contractId: string): Promise<SignalContractDetailResponse> {
+    const response = await api.get<SignalContractDetailResponse>(`/agentops/signal-contracts/${contractId}`);
+    return response.data;
+  },
+
+  async compareSignalContractVersions(
+    contractId: string,
+    fromVersionId?: string | null,
+    toVersionId?: string | null
+  ): Promise<SignalContractCompareResponse> {
+    const response = await api.get<SignalContractCompareResponse>(`/agentops/signal-contracts/${contractId}/versions/compare`, {
+      params: stripEmpty({ fromVersionId, toVersionId }),
+    });
+    return response.data;
+  },
+
+  async validateSignalContractPayload(
+    versionId: string,
+    payload: SignalContractValidationPayload = {}
+  ): Promise<SignalContractValidationRunDto> {
+    const response = await api.post<SignalContractValidationRunDto>(`/agentops/signal-contracts/versions/${versionId}/validate`, payload);
     return response.data;
   },
 

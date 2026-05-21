@@ -23,6 +23,16 @@ public interface AgentOpsAuditEventRepository extends ReactiveCrudRepository<Age
     @Query("""
             SELECT *
             FROM agentops_audit_events
+            WHERE entity_type = 'evidence_link'
+              AND (:runId IS NULL OR details ->> 'runId' = CAST(:runId AS TEXT))
+            ORDER BY created_at DESC
+            LIMIT :limit
+            """)
+    Flux<AgentOpsAuditEvent> findEvidenceLinkReviewEvents(UUID runId, int limit);
+
+    @Query("""
+            SELECT *
+            FROM agentops_audit_events
             WHERE (:projectId IS NULL OR project_id = :projectId OR project_id IS NULL)
               AND (
                     (:domainId IS NOT NULL AND entity_type = 'evaluation_domain' AND entity_id = :domainId)

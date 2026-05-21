@@ -92,6 +92,7 @@ describe('RootSidebar keyboard navigation', () => {
     expect(within(aiTestingItems as HTMLElement).getByText('Обзор')).toBeTruthy();
     expect(within(aiTestingItems as HTMLElement).getByText('Сценарии')).toBeTruthy();
     expect(within(aiTestingItems as HTMLElement).getByText('Качество поддержки')).toBeTruthy();
+    expect(within(aiTestingItems as HTMLElement).getByText('Доказательства')).toBeTruthy();
     expect(within(aiTestingItems as HTMLElement).getByText('Инспектор запуска')).toBeTruthy();
     expect(within(aiTestingItems as HTMLElement).getByText('Трассируемость запусков')).toBeTruthy();
     expect(within(aiTestingItems as HTMLElement).getByText('Диагностика падений')).toBeTruthy();
@@ -99,6 +100,7 @@ describe('RootSidebar keyboard navigation', () => {
 
     expect(within(metricsItems as HTMLElement).queryByText('Качество поддержки')).toBeNull();
     expect(within(metricsItems as HTMLElement).queryByText('Панель оценки')).toBeNull();
+    expect(within(metricsItems as HTMLElement).queryByText('Доказательства')).toBeNull();
     expect(within(metricsItems as HTMLElement).queryByText('Инспектор запуска')).toBeNull();
     expect(within(metricsItems as HTMLElement).queryByText('Трассируемость запусков')).toBeNull();
     expect(within(metricsItems as HTMLElement).queryByText('Диагностика падений')).toBeNull();

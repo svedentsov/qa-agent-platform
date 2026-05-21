@@ -17,6 +17,7 @@ public record ScenarioBuilderWorkspaceResponse(
         List<OptionDto> checkTypes,
         QualityThresholdDefaultsDto qualityThresholdDefaults,
         List<ScenarioBuilderPipelineStepResponse> defaultPipelineSteps,
+        ScenarioBuilderRuntimeContractResponse runtimeContract,
         LimitsDto limits
 ) {
 

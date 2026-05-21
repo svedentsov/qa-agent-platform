@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Circle,
+  FileText,
   GitBranch,
   Search,
   ShieldCheck,
@@ -377,6 +378,20 @@ export const RunLineagePage: React.FC = () => {
         >
           <Search size={16} />
           Инспектор
+        </button>
+        <button
+          type="button"
+          className={styles.secondaryButton}
+          onClick={() => navigate(`/agentops/evidence-trace${buildSearch({
+            runId: appliedRunId || runIdInput,
+            modelVersionId: appliedModelVersionId || modelVersionIdInput,
+            projectId: appliedProjectId || projectIdInput,
+            selectedMetricCode: appliedSelectedMetricCode || selectedMetricInput,
+          })}`)}
+          disabled={!appliedRunId && !runIdInput.trim()}
+        >
+          <FileText size={16} />
+          Доказательства
         </button>
       </FilterBar>
 

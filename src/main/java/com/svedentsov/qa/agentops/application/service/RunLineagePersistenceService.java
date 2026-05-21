@@ -2,8 +2,10 @@ package com.svedentsov.qa.agentops.application.service;
 
 import com.svedentsov.qa.agentops.api.dto.response.ScoringSimulationResponse;
 import com.svedentsov.qa.agentops.domain.lineage.entity.AgentOpsEvidenceArtifact;
+import com.svedentsov.qa.agentops.domain.lineage.entity.AgentOpsEvidenceLink;
 import com.svedentsov.qa.agentops.domain.lineage.entity.AgentOpsRunLineageEvent;
 import com.svedentsov.qa.agentops.domain.lineage.repository.AgentOpsEvidenceArtifactRepository;
+import com.svedentsov.qa.agentops.domain.lineage.repository.AgentOpsEvidenceLinkRepository;
 import com.svedentsov.qa.agentops.domain.lineage.repository.AgentOpsRunLineageEventRepository;
 import com.svedentsov.qa.agentops.domain.scoring.entity.AgentOpsScorecard;
 import lombok.RequiredArgsConstructor;
@@ -27,6 +29,7 @@ public class RunLineagePersistenceService {
 
     private final AgentOpsRunLineageEventRepository lineageEventRepository;
     private final AgentOpsEvidenceArtifactRepository evidenceArtifactRepository;
+    private final AgentOpsEvidenceLinkRepository evidenceLinkRepository;
     private final AgentOpsJsonService jsonService;
 
     public Mono<Void> persistScorecardLineage(
@@ -58,8 +61,86 @@ public class RunLineagePersistenceService {
             OffsetDateTime eventTime
     ) {
         return persistEvidenceArtifact(scorecard, score, provenance)
-                .map(artifact -> buildEvent(scorecard, score, provenance, eventTime, artifact.map(AgentOpsEvidenceArtifact::getId).orElse(null)))
-                .flatMap(lineageEventRepository::save);
+                .flatMap(artifact -> {
+                    AgentOpsRunLineageEvent event = buildEvent(scorecard, score, provenance, eventTime, artifact.map(AgentOpsEvidenceArtifact::getId).orElse(null));
+                    Mono<Void> linkPersistence = artifact
+                            .map(savedArtifact -> upsertEvidenceLink(scorecard, score, provenance, savedArtifact).then())
+                            .orElseGet(Mono::empty);
+                    return lineageEventRepository.save(event)
+                            .delayUntil(ignored -> linkPersistence);
+                });
+    }
+
+    private Mono<AgentOpsEvidenceLink> upsertEvidenceLink(
+            AgentOpsScorecard scorecard,
+            ScoringSimulationResponse.MetricScoreDto score,
+            CollectedMetricValue provenance,
+            AgentOpsEvidenceArtifact artifact
+    ) {
+        Map<String, Object> metadata = provenance == null || provenance.provenance() == null
+                ? new LinkedHashMap<>()
+                : new LinkedHashMap<>(provenance.provenance());
+        String objectRef = firstText(metadata, "targetRef", "objectRef", "sourceObjectId", "objectId", null, artifact.getUri());
+        String objectType = firstText(metadata, "targetType", "objectType", "sourceObjectType", "artifactType", "sourceType", artifact.getArtifactType());
+        String relationType = firstText(metadata, "relationType", "linkType", "evidenceRelation", "supports");
+        String signalCode = firstText(metadata, "signalCode", "rawSignalCode", "derivedSignalCode", null);
+        BigDecimal coverage = coveragePercent(metadata, score);
+        String relationStatus = relationStatus(metadata, score, coverage);
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        metadata.putIfAbsent("sourceRef", firstNonBlank(artifact.getUri(), artifact.getName(), artifact.getId() == null ? null : artifact.getId().toString()));
+        metadata.putIfAbsent("sourceType", artifact.getArtifactType());
+        metadata.putIfAbsent("targetRef", objectRef);
+        metadata.putIfAbsent("targetType", objectType);
+        metadata.putIfAbsent("metricName", score.metricName());
+        metadata.putIfAbsent("groupCode", score.groupCode());
+        metadata.putIfAbsent("persistenceSource", "run_lineage_persistence");
+
+        return evidenceLinkRepository.findByRunIdAndMetricCodeAndObjectRef(scorecard.getRunId(), score.metricCode(), objectRef)
+                .next()
+                .switchIfEmpty(Mono.fromSupplier(() -> AgentOpsEvidenceLink.builder()
+                        .runId(scorecard.getRunId())
+                        .scorecardId(scorecard.getId())
+                        .metricCode(score.metricCode())
+                        .objectRef(objectRef)
+                        .createdAt(now)
+                        .build()))
+                .map(existing -> mergeEvidenceLink(existing, scorecard, score, artifact, metadata, objectType, relationType, relationStatus, signalCode, coverage, now))
+                .flatMap(evidenceLinkRepository::save);
+    }
+
+    private AgentOpsEvidenceLink mergeEvidenceLink(
+            AgentOpsEvidenceLink link,
+            AgentOpsScorecard scorecard,
+            ScoringSimulationResponse.MetricScoreDto score,
+            AgentOpsEvidenceArtifact artifact,
+            Map<String, Object> metadata,
+            String objectType,
+            String relationType,
+            String relationStatus,
+            String signalCode,
+            BigDecimal coverage,
+            OffsetDateTime now
+    ) {
+        boolean reviewed = link.isVerified() || hasText(link.getReviewerId()) || hasText(link.getReviewerNote());
+        link.setRunId(scorecard.getRunId());
+        link.setScorecardId(scorecard.getId());
+        link.setEvidenceArtifactId(artifact.getId());
+        link.setMetricCode(score.metricCode());
+        link.setSignalCode(signalCode);
+        link.setObjectType(objectType);
+        link.setRelationType(relationType);
+        if (!reviewed) {
+            link.setRelationStatus(relationStatus);
+            link.setCoveragePercent(coverage);
+            link.setVerified(false);
+        }
+        link.setRequired(true);
+        link.setMetadata(jsonService.toJson(metadata));
+        if (link.getCreatedAt() == null) {
+            link.setCreatedAt(firstNonNull(scorecard.getCalculatedAt(), now));
+        }
+        link.setUpdatedAt(now);
+        return link;
     }
 
     private Mono<Optional<AgentOpsEvidenceArtifact>> persistEvidenceArtifact(
@@ -157,6 +238,105 @@ public class RunLineagePersistenceService {
         return payload;
     }
 
+    private BigDecimal coveragePercent(Map<String, Object> metadata, ScoringSimulationResponse.MetricScoreDto score) {
+        BigDecimal explicit = decimal(firstObject(metadata, "coveragePercent", "coverage_percent", "evidenceCoverage", "coverage"));
+        if (explicit != null) {
+            BigDecimal normalized = explicit.compareTo(BigDecimal.ONE) <= 0
+                    ? explicit.multiply(BigDecimal.valueOf(100))
+                    : explicit;
+            return clampPercent(normalized);
+        }
+        BigDecimal scorePercent = score == null ? null : firstNonNull(score.normalizedScore(), score.rawValue());
+        if (scorePercent != null) {
+            BigDecimal normalized = scorePercent.compareTo(BigDecimal.ONE) <= 0
+                    ? scorePercent.multiply(BigDecimal.valueOf(100))
+                    : scorePercent;
+            return clampPercent(normalized);
+        }
+        String status = normalizedStatus(score == null ? null : score.status());
+        if (status.contains("pass") || status.contains("success")) {
+            return BigDecimal.valueOf(100).setScale(2, RoundingMode.HALF_UP);
+        }
+        if (status.contains("warn") || status.contains("partial")) {
+            return BigDecimal.valueOf(60).setScale(2, RoundingMode.HALF_UP);
+        }
+        if (status.contains("fail") || status.contains("missing") || status.contains("no_data")) {
+            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        }
+        return BigDecimal.valueOf(50).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private String relationStatus(Map<String, Object> metadata, ScoringSimulationResponse.MetricScoreDto score, BigDecimal coverage) {
+        String explicit = firstText(metadata, "relationStatus", "linkStatus", "evidenceStatus", null);
+        if (hasText(explicit)) {
+            return normalizeRelationStatus(explicit);
+        }
+        if (coverage != null && coverage.compareTo(BigDecimal.ZERO) <= 0) {
+            return "missing";
+        }
+        if (coverage != null && coverage.compareTo(BigDecimal.valueOf(100)) < 0) {
+            return "partial";
+        }
+        String status = normalizedStatus(score == null ? null : score.status());
+        if (status.contains("fail") || status.contains("missing") || status.contains("no_data")) {
+            return "missing";
+        }
+        if (status.contains("warn") || status.contains("partial")) {
+            return "partial";
+        }
+        return "supports";
+    }
+
+    private String normalizeRelationStatus(String status) {
+        String normalized = normalizedStatus(status);
+        if (normalized.contains("support") || normalized.contains("pass") || normalized.contains("success") || normalized.contains("verified")) {
+            return "supports";
+        }
+        if (normalized.contains("partial")) {
+            return "partial";
+        }
+        if (normalized.contains("missing") || normalized.contains("absent") || normalized.contains("no_data")) {
+            return "missing";
+        }
+        if (normalized.contains("ambiguous") || normalized.contains("unclear")) {
+            return "ambiguous";
+        }
+        if (normalized.contains("irrelevant") || normalized.contains("exclude")) {
+            return "irrelevant";
+        }
+        return "unverified";
+    }
+
+    private BigDecimal clampPercent(BigDecimal value) {
+        if (value == null) {
+            return null;
+        }
+        if (value.compareTo(BigDecimal.ZERO) < 0) {
+            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        }
+        if (value.compareTo(BigDecimal.valueOf(100)) > 0) {
+            return BigDecimal.valueOf(100).setScale(2, RoundingMode.HALF_UP);
+        }
+        return value.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private BigDecimal decimal(Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof BigDecimal decimal) {
+            return decimal;
+        }
+        if (value instanceof Number number) {
+            return BigDecimal.valueOf(number.doubleValue());
+        }
+        try {
+            return new BigDecimal(String.valueOf(value).trim());
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
     private String evidenceUri(ScoringSimulationResponse.MetricScoreDto score, Map<String, Object> metadata) {
         String explicit = firstText(metadata, "uri", "artifactUri", "sourceUri", null);
         if (explicit != null) {
@@ -211,6 +391,35 @@ public class RunLineagePersistenceService {
 
     private String safeCode(String code) {
         return code == null || code.isBlank() ? "metric" : code.trim();
+    }
+
+    private boolean hasText(String value) {
+        return value != null && !value.trim().isEmpty();
+    }
+
+    private String firstNonBlank(String... values) {
+        if (values == null) {
+            return null;
+        }
+        for (String value : values) {
+            if (hasText(value)) {
+                return value.trim();
+            }
+        }
+        return null;
+    }
+
+    @SafeVarargs
+    private <T> T firstNonNull(T... values) {
+        if (values == null) {
+            return null;
+        }
+        for (T value : values) {
+            if (value != null) {
+                return value;
+            }
+        }
+        return null;
     }
 
     private BigDecimal valueOrZero(BigDecimal value) {

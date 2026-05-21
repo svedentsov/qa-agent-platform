@@ -25,6 +25,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import reactor.test.StepVerifier;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -72,6 +73,8 @@ class SupportQualityServiceTest {
     private AgentOpsAuditService auditService;
     @Mock
     private SupportQualityScenarioExecutionService scenarioExecutionService;
+    @Mock
+    private AgentOpsScenarioEvidenceService scenarioEvidenceService;
 
     private SupportQualityService service;
 
@@ -90,12 +93,14 @@ class SupportQualityServiceTest {
                 jsonService,
                 modelVersionResolver,
                 auditService,
-                scenarioExecutionService
+                scenarioExecutionService,
+                scenarioEvidenceService
         );
         lenient().when(jsonService.toMap(any())).thenReturn(java.util.Map.of());
         lenient().when(jsonService.toStringList(any())).thenReturn(java.util.List.of());
         lenient().when(jsonService.toJson(any())).thenReturn(Json.of("{}"));
         lenient().when(auditService.record(any(), any(), any(), any(), any(), any())).thenReturn(Mono.empty());
+        lenient().when(scenarioEvidenceService.ensureScenarioEvidence(any(), any(), any())).thenReturn(Mono.empty());
     }
 
     @Test
@@ -143,6 +148,46 @@ class SupportQualityServiceTest {
         assertEquals("accuracy", response.metrics().getFirst().metricCode());
         assertEquals("no_data", response.metrics().getFirst().status());
         assertNull(response.runPreview());
+    }
+
+    @Test
+    void shouldNotBuildPagePreviewFromPackageScenarioWhenRunScenarioIsMissing() {
+        UUID packageId = UUID.randomUUID();
+        UUID runId = UUID.randomUUID();
+        AgentOpsScenarioPackage scenarioPackage = AgentOpsScenarioPackage.builder()
+                .id(packageId)
+                .code("refund")
+                .name("Refund")
+                .scenarioCountCache(1)
+                .active(true)
+                .build();
+        AgentOpsEvaluationRun run = AgentOpsEvaluationRun.builder()
+                .id(runId)
+                .packageId(packageId)
+                .modelVersionId(SUPPORT_MODEL_VERSION_ID)
+                .environment("prod")
+                .status("completed")
+                .dialogRef("dialog://" + runId)
+                .build();
+        when(packageRepository.findByActiveTrueOrderBySortOrderAsc()).thenReturn(Flux.just(scenarioPackage));
+        when(modelVersionResolver.resolveSupportQuality(null, null)).thenReturn(Mono.just(AgentOpsEvaluationModelVersion.builder()
+                .id(SUPPORT_MODEL_VERSION_ID)
+                .build()));
+        when(metricDefinitionRepository.findByActiveTrueOrderByCodeAsc()).thenReturn(Flux.empty());
+        when(runRepository.findLatest(eq(packageId), eq(SUPPORT_MODEL_VERSION_ID), any(), eq("prod")))
+                .thenReturn(Mono.just(run));
+        when(scorecardRepository.findLatest(eq(SUPPORT_MODEL_VERSION_ID), any(), any(), any(), any()))
+                .thenReturn(Mono.empty());
+        when(scoringRuleResolver.resolve(SUPPORT_MODEL_VERSION_ID)).thenReturn(Mono.just(List.of()));
+        when(recommendationService.getRecommendations(any(), any(), eq("open"), eq(5))).thenReturn(Flux.empty());
+        when(runScenarioRepository.findByRunId(runId)).thenReturn(Flux.empty());
+
+        var response = service.getPage(null, "refund", null, "prod", null, null, null, null, null).block();
+
+        assertEquals("refund", response.activePackageCode());
+        assertNull(response.runPreview());
+        org.mockito.Mockito.verify(scenarioRepository, org.mockito.Mockito.never())
+                .findFirstByPackageIdAndActiveTrueOrderBySortOrderAsc(packageId);
     }
 
     @Test
@@ -237,35 +282,44 @@ class SupportQualityServiceTest {
     }
 
     @Test
-    void shouldBuildDialogFromPackageScenarioWhenRunScenarioIsMissing() {
+    void shouldRejectDialogWhenRunScenarioIsMissing() {
         UUID runId = UUID.randomUUID();
         UUID packageId = UUID.randomUUID();
-        Json inputPayload = Json.of("{\"message\":\"Где мой заказ?\"}");
         AgentOpsEvaluationRun run = AgentOpsEvaluationRun.builder()
                 .id(runId)
                 .packageId(packageId)
                 .dialogRef("dialog://" + runId)
                 .build();
-        AgentOpsPackageScenario scenario = AgentOpsPackageScenario.builder()
-                .id(UUID.randomUUID())
-                .packageId(packageId)
-                .code("order_status")
-                .name("Статус заказа")
-                .inputPayload(inputPayload)
-                .build();
         when(runRepository.findById(runId)).thenReturn(Mono.just(run));
         when(runScenarioRepository.findByRunId(runId)).thenReturn(Flux.empty());
-        when(scenarioRepository.findFirstByPackageIdAndActiveTrueOrderBySortOrderAsc(packageId)).thenReturn(Mono.just(scenario));
-        when(jsonService.toMap(inputPayload)).thenReturn(Map.of("message", "Где мой заказ?", "channel", "chat"));
 
-        var response = service.getDialog(runId).block();
+        StepVerifier.create(service.getDialog(runId))
+                .expectErrorMatches(error -> error instanceof IllegalArgumentException
+                        && error.getMessage().equals("Dialog scenario not found for evaluation run: " + runId))
+                .verify();
+    }
 
-        assertEquals(runId, response.runId());
-        assertEquals("dialog://" + runId, response.dialogRef());
-        assertEquals(1, response.messages().size());
-        assertEquals("user", response.messages().getFirst().get("role"));
-        assertEquals("Где мой заказ?", response.messages().getFirst().get("text"));
-        assertEquals("chat", response.messages().getFirst().get("channel"));
+    @Test
+    void shouldRejectRunPreviewWhenRunScenarioIsMissing() {
+        UUID runId = UUID.randomUUID();
+        UUID packageId = UUID.randomUUID();
+        AgentOpsEvaluationRun run = AgentOpsEvaluationRun.builder()
+                .id(runId)
+                .packageId(packageId)
+                .dialogRef("dialog://" + runId)
+                .build();
+        when(runRepository.findById(runId)).thenReturn(Mono.just(run));
+        when(packageRepository.findById(packageId)).thenReturn(Mono.just(AgentOpsScenarioPackage.builder()
+                .id(packageId)
+                .code("refund")
+                .name("Refund")
+                .build()));
+        when(runScenarioRepository.findByRunId(runId)).thenReturn(Flux.empty());
+
+        StepVerifier.create(service.getRunPreview(runId))
+                .expectErrorMatches(error -> error instanceof IllegalStateException
+                        && error.getMessage().equals("Evaluation run has no persisted scenario result: " + runId))
+                .verify();
     }
 
     private ScoringMetricRule rule(UUID metricId, UUID groupId) {

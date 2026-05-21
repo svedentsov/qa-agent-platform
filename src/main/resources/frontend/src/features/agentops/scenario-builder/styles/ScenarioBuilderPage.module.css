@@ -622,6 +622,341 @@
   color: #10b981;
 }
 
+.emptyState {
+  border: 1px dashed #cbd5e1;
+  border-radius: 8px;
+  background: #f8fafc;
+  padding: 14px;
+  color: #475569;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.pipelineCompare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px 16px 0;
+}
+
+.pipelineCompareBlock {
+  min-width: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #fbfdff;
+  padding: 10px;
+}
+
+.pipelineCompareBlock strong,
+.compareLabel {
+  display: block;
+}
+
+.compareLabel {
+  margin-bottom: 3px;
+  color: #64748b;
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.pipelineCompareBlock strong {
+  color: #0f172a;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.compareStepGrid {
+  display: grid;
+  gap: 5px;
+  margin-top: 8px;
+}
+
+.compareStep,
+.compareStepMuted {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #475569;
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.compareStepMuted {
+  color: #94a3b8;
+}
+
+.diagnosticsCard {
+  padding: 14px;
+}
+
+.diagnosticsHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.gatePassed,
+.gateWarning,
+.gateFailed,
+.gateUnknown {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  border-radius: 6px;
+  padding: 0 9px;
+  font-size: 11px;
+  font-weight: 760;
+  white-space: nowrap;
+}
+
+.gatePassed {
+  background: #dcfce7;
+  color: #059669;
+}
+
+.gateWarning {
+  background: #fef3c7;
+  color: #d97706;
+}
+
+.gateFailed {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.gateUnknown {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.diagnosticsMetrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.diagnosticsMetric {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 9px;
+}
+
+.diagnosticsMetric span {
+  color: #64748b;
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.diagnosticsMetric strong {
+  color: #0f172a;
+  font-size: 17px;
+  line-height: 22px;
+}
+
+.diagnosticsMessage {
+  margin: 10px 0 0;
+  color: #475569;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.issueList {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.issueItem {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  border-top: 1px solid #e2e8f0;
+  padding-top: 8px;
+}
+
+.issueItem span:last-child {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.issueItem strong {
+  color: #0f172a;
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.issueItem small {
+  color: #64748b;
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.inlineAction {
+  justify-self: start;
+  min-height: 24px;
+  border: 1px solid #bfdbfe;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #2563eb;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 720;
+  cursor: pointer;
+}
+
+.inlineAction:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.eventChips,
+.eventChipsCompact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+}
+
+.eventChipsCompact {
+  grid-column: 2 / -1;
+  margin-top: 2px;
+}
+
+.expectedChip,
+.actualChip,
+.missingChip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  border-radius: 6px;
+  padding: 0 7px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.expectedChip {
+  background: #e0ecff;
+  color: #2563eb;
+}
+
+.actualChip {
+  background: #dcfce7;
+  color: #059669;
+}
+
+.missingChip {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.auditCard {
+  padding: 14px;
+}
+
+.auditToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.auditToggle input {
+  width: 15px;
+  height: 15px;
+  accent-color: #2563eb;
+}
+
+.auditSummary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.auditSummary span {
+  min-width: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  padding: 7px;
+  color: #64748b;
+  font-size: 11px;
+  line-height: 15px;
+}
+
+.auditSummary strong {
+  display: block;
+  color: #0f172a;
+  font-size: 14px;
+}
+
+.auditTrend {
+  display: flex;
+  align-items: end;
+  gap: 5px;
+  height: 58px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 8px;
+  background: #fbfdff;
+}
+
+.auditTrend span {
+  flex: 1;
+  min-width: 6px;
+  border-radius: 5px 5px 0 0;
+  background: #2563eb;
+}
+
+.auditTrend small {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.auditRuns {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.auditRun {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  min-height: 32px;
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #0f172a;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.auditRun:hover {
+  border-color: #bfdbfe;
+  color: #2563eb;
+}
+
+.auditRun em {
+  color: #64748b;
+  font-style: normal;
+}
+
 .railCard {
   padding: 16px;
 }
@@ -740,6 +1075,30 @@
   font-size: 13px;
 }
 
+.bannerText {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.bannerText strong,
+.bannerText small {
+  overflow-wrap: anywhere;
+}
+
+.bannerText small {
+  color: #475569;
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.bannerActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 .errorBanner {
   align-items: flex-start;
   justify-content: flex-start;
@@ -802,7 +1161,10 @@
   .layout,
   .formGrid,
   .checkboxRow,
-  .dataConfig {
+  .dataConfig,
+  .pipelineCompare,
+  .diagnosticsMetrics,
+  .auditSummary {
     grid-template-columns: 1fr;
   }
 
@@ -829,5 +1191,19 @@
 
   .flowColumn {
     grid-column: auto;
+  }
+
+  .banner {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .bannerActions {
+    justify-content: stretch;
+    width: 100%;
+  }
+
+  .bannerActions .ghostButton {
+    flex: 1;
   }
 }

@@ -13,6 +13,9 @@ public record ScenarioBuilderLaunchResponse(
         UUID scorecardId,
         String inspectorUrl,
         String dashboardUrl,
-        List<ScenarioBuilderPipelineStepResponse> steps
+        List<ScenarioBuilderPipelineStepResponse> steps,
+        List<ScenarioBuilderPipelineStepResponse> plannedSteps,
+        ScenarioBuilderRunDiagnosticsResponse.QualityGateDto qualityGate,
+        ScenarioBuilderRunDiagnosticsResponse diagnostics
 ) {
 }

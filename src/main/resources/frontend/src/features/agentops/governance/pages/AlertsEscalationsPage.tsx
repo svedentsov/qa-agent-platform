@@ -1349,7 +1349,7 @@ const AlertDetailsModal: React.FC<{
                 <span className={styles.smallText}>{compactDate(action.createdAt)}</span>
               </div>
               <strong>{actionLabel(action.actionType)}</strong>
-              <p className={styles.insightDescription}>{action.actor || 'система'} {action.comment ? `· ${action.comment}` : ''}</p>
+              <p className={styles.insightDescription}>{action.actor || 'исполнитель не указан'} {action.comment ? `· ${action.comment}` : ''}</p>
             </article>
           ))}
         </div>

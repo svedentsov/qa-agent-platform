@@ -58,7 +58,103 @@ export interface ScenarioBuilderPipelineStep {
   finishedAt?: string | null;
   durationMs?: number | null;
   metrics?: Record<string, unknown>;
+  expectedEventTypes?: string[];
+  actualEventTypes?: string[];
+  missingEventTypes?: string[];
+  required?: boolean;
+  missingReason?: string | null;
   errorMessage?: string | null;
+}
+
+export interface ScenarioBuilderRuntimeEventType {
+  code: string;
+  label: string;
+  description: string;
+  terminal: boolean;
+  failure: boolean;
+}
+
+export interface ScenarioBuilderPipelineMapping {
+  stepKey: string;
+  order: number;
+  title: string;
+  expectedEventTypes: string[];
+  optionalEventTypes: string[];
+  required: boolean;
+  missingStatus: string;
+  missingReason: string;
+}
+
+export interface ScenarioBuilderRuntimeContract {
+  version?: string | null;
+  eventTypes: ScenarioBuilderRuntimeEventType[];
+  pipelineMapping: ScenarioBuilderPipelineMapping[];
+}
+
+export interface ScenarioBuilderQualityGate {
+  status: 'PASSED' | 'WARNING' | 'FAILED' | string;
+  completedRequirements: number;
+  totalRequirements: number;
+  missingRequirements: number;
+  missingEventTypes: string[];
+  message: string;
+}
+
+export interface ScenarioBuilderRuntimeCompleteness {
+  traceEventCount: number;
+  knownEventCount: number;
+  unknownEventCount: number;
+  persistedStepCount: number;
+  failedStepCount: number;
+  skippedStepCount: number;
+  runScenarioCount: number;
+  evidenceLinkCount: number;
+  traceCompletenessPercent: number;
+  evidenceCoveragePercent: number;
+}
+
+export interface ScenarioBuilderDiagnosticIssue {
+  code: string;
+  severity: 'LOW' | 'MEDIUM' | 'HIGH' | string;
+  priority?: string | null;
+  owner?: string | null;
+  message: string;
+  action: string;
+  relatedObject: string;
+  actionCode?: string | null;
+  actionUrl?: string | null;
+}
+
+export interface ScenarioBuilderRuntimeEvent {
+  eventType: string;
+  canonicalEventType: string;
+  name?: string | null;
+  status?: string | null;
+  startedAt?: string | null;
+  offsetMs?: number | null;
+  durationMs?: number | null;
+}
+
+export interface ScenarioBuilderRunDiagnosticsResponse {
+  runId: string;
+  qualityGate: ScenarioBuilderQualityGate;
+  completeness: ScenarioBuilderRuntimeCompleteness;
+  issues: ScenarioBuilderDiagnosticIssue[];
+  expectedSteps: ScenarioBuilderPipelineStep[];
+  actualSteps: ScenarioBuilderPipelineStep[];
+  events: ScenarioBuilderRuntimeEvent[];
+}
+
+export interface ScenarioBuilderRuntimeIntegrityAuditResponse {
+  projectId?: string | null;
+  requestedLimit: number;
+  runCount: number;
+  passedCount: number;
+  warningCount: number;
+  failedCount: number;
+  averageTraceCompletenessPercent: number;
+  diagnosticSql: string;
+  runs: ScenarioBuilderRunDiagnosticsResponse[];
 }
 
 export interface ScenarioBuilderWorkspaceResponse {
@@ -78,6 +174,7 @@ export interface ScenarioBuilderWorkspaceResponse {
     contract: number;
   };
   defaultPipelineSteps: ScenarioBuilderPipelineStep[];
+  runtimeContract: ScenarioBuilderRuntimeContract;
   limits: {
     maxNameLength: number;
     maxGoalLength: number;
@@ -183,4 +280,7 @@ export interface ScenarioBuilderLaunchResponse {
   inspectorUrl: string;
   dashboardUrl: string;
   steps: ScenarioBuilderPipelineStep[];
+  plannedSteps?: ScenarioBuilderPipelineStep[];
+  qualityGate?: ScenarioBuilderQualityGate;
+  diagnostics?: ScenarioBuilderRunDiagnosticsResponse;
 }

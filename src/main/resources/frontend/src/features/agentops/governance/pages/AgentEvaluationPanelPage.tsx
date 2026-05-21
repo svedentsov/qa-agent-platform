@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   BarChart3,
+  FileText,
   GitBranch,
   RefreshCw,
   Workflow,
@@ -55,7 +56,8 @@ const RunCommandBar: React.FC<{
   onRefresh: () => void;
   onOpenInspector: () => void;
   onOpenLineage: () => void;
-}> = ({ data, refreshing, onRefresh, onOpenInspector, onOpenLineage }) => {
+  onOpenEvidence: () => void;
+}> = ({ data, refreshing, onRefresh, onOpenInspector, onOpenLineage, onOpenEvidence }) => {
   const runId = data.header.runId;
   const score = overallScoreValue(data);
   const status = panelStatusValue(data);
@@ -103,6 +105,10 @@ const RunCommandBar: React.FC<{
         <button type="button" onClick={onOpenLineage}>
           <GitBranch size={15} />
           <span>Трасса</span>
+        </button>
+        <button type="button" onClick={onOpenEvidence}>
+          <FileText size={15} />
+          <span>Доказательства</span>
         </button>
       </div>
     </header>
@@ -212,6 +218,7 @@ export const AgentEvaluationPanelPage: React.FC = () => {
   const paramsSnapshot = Object.fromEntries(params.entries());
   const openInspector = () => navigate(`/agentops/run-inspector${buildSearch({ runId })}`);
   const openLineage = () => navigate(`/agentops/run-lineage${buildSearch({ runId })}`);
+  const openEvidence = () => navigate(`/agentops/evidence-trace${buildSearch({ runId, selectedMetricCode: query.selectedMetricCode })}`);
   const updatePanelSelection = (updates: Record<string, string | undefined>) => {
     navigate(`/agentops/evaluation-panel${buildSearch({ ...paramsSnapshot, ...updates })}`);
   };
@@ -280,6 +287,7 @@ export const AgentEvaluationPanelPage: React.FC = () => {
           onRefresh={() => panel.refetch()}
           onOpenInspector={openInspector}
           onOpenLineage={openLineage}
+          onOpenEvidence={openEvidence}
         />
 
         <div className={styles.evaluationPanelLayout}>

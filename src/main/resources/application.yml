@@ -538,6 +538,12 @@ agentops:
     default-pass-threshold: 80
     default-warn-threshold: 60
     default-fail-threshold: 40
+  evidence-trace:
+    traceability:
+      supports-weight: 1.00
+      partial-weight: 0.50
+      ambiguous-weight: 0.25
+      unverified-weight: 0.25
   support-quality:
     default-metric-profile: "support-eval"
 

@@ -3,8 +3,10 @@ package com.svedentsov.qa.agentops.application.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agentops.api.dto.response.ScoringSimulationResponse;
 import com.svedentsov.qa.agentops.domain.lineage.entity.AgentOpsEvidenceArtifact;
+import com.svedentsov.qa.agentops.domain.lineage.entity.AgentOpsEvidenceLink;
 import com.svedentsov.qa.agentops.domain.lineage.entity.AgentOpsRunLineageEvent;
 import com.svedentsov.qa.agentops.domain.lineage.repository.AgentOpsEvidenceArtifactRepository;
+import com.svedentsov.qa.agentops.domain.lineage.repository.AgentOpsEvidenceLinkRepository;
 import com.svedentsov.qa.agentops.domain.lineage.repository.AgentOpsRunLineageEventRepository;
 import com.svedentsov.qa.agentops.domain.scoring.entity.AgentOpsScorecard;
 import org.junit.jupiter.api.BeforeEach;
@@ -13,6 +15,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.math.BigDecimal;
@@ -36,13 +39,16 @@ class RunLineagePersistenceServiceTest {
     @Mock
     private AgentOpsEvidenceArtifactRepository evidenceArtifactRepository;
 
+    @Mock
+    private AgentOpsEvidenceLinkRepository evidenceLinkRepository;
+
     private AgentOpsJsonService jsonService;
     private RunLineagePersistenceService service;
 
     @BeforeEach
     void setUp() {
         jsonService = new AgentOpsJsonService(new ObjectMapper().findAndRegisterModules());
-        service = new RunLineagePersistenceService(lineageEventRepository, evidenceArtifactRepository, jsonService);
+        service = new RunLineagePersistenceService(lineageEventRepository, evidenceArtifactRepository, evidenceLinkRepository, jsonService);
     }
 
     @Test
@@ -88,6 +94,9 @@ class RunLineagePersistenceServiceTest {
             return Mono.just(artifact);
         });
         when(lineageEventRepository.save(any())).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        when(evidenceLinkRepository.findByRunIdAndMetricCodeAndObjectRef(runId, "trace_coverage", "obj_123"))
+                .thenReturn(Flux.empty());
+        when(evidenceLinkRepository.save(any())).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
 
         service.persistScorecardLineage(scorecard, List.of(score), Map.of("trace_coverage", provenance)).block();
 
@@ -109,5 +118,18 @@ class RunLineagePersistenceServiceTest {
         assertEquals("trace_coverage", event.getDerivedSignalCode());
         assertEquals("trace_coverage", event.getMetricCode());
         assertNotNull(event.getPayload());
+
+        ArgumentCaptor<AgentOpsEvidenceLink> linkCaptor = ArgumentCaptor.forClass(AgentOpsEvidenceLink.class);
+        verify(evidenceLinkRepository).save(linkCaptor.capture());
+        AgentOpsEvidenceLink link = linkCaptor.getValue();
+        assertEquals(runId, link.getRunId());
+        assertEquals(scorecardId, link.getScorecardId());
+        assertEquals(artifactId, link.getEvidenceArtifactId());
+        assertEquals("trace_coverage", link.getMetricCode());
+        assertEquals("trace_links", link.getSignalCode());
+        assertEquals("trace", link.getObjectType());
+        assertEquals("obj_123", link.getObjectRef());
+        assertEquals("partial", link.getRelationStatus());
+        assertEquals(new BigDecimal("70.00"), link.getCoveragePercent());
     }
 }

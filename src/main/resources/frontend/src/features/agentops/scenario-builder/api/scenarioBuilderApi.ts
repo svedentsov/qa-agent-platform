@@ -6,6 +6,8 @@ import {
   ScenarioBuilderLaunchResponse,
   ScenarioBuilderPipelineStep,
   ScenarioBuilderPreviewResponse,
+  ScenarioBuilderRunDiagnosticsResponse,
+  ScenarioBuilderRuntimeIntegrityAuditResponse,
   ScenarioBuilderWorkspaceResponse,
 } from '../types';
 
@@ -47,6 +49,26 @@ export const scenarioBuilderApi = {
 
   async getRunSteps(runId: string): Promise<ScenarioBuilderPipelineStep[]> {
     const response = await api.get<ScenarioBuilderPipelineStep[]>(`/agentops/scenario-builder/runs/${runId}/steps`);
+    return response.data;
+  },
+
+  async getRunDiagnostics(runId: string): Promise<ScenarioBuilderRunDiagnosticsResponse> {
+    const response = await api.get<ScenarioBuilderRunDiagnosticsResponse>(`/agentops/scenario-builder/runs/${runId}/diagnostics`);
+    return response.data;
+  },
+
+  async rebuildRunSteps(runId: string): Promise<ScenarioBuilderRunDiagnosticsResponse> {
+    const response = await api.post<ScenarioBuilderRunDiagnosticsResponse>(`/agentops/scenario-builder/runs/${runId}/steps/rebuild`);
+    return response.data;
+  },
+
+  async auditRuntimeIntegrity(params?: { projectId?: string | null; limit?: number }): Promise<ScenarioBuilderRuntimeIntegrityAuditResponse> {
+    const response = await api.get<ScenarioBuilderRuntimeIntegrityAuditResponse>('/agentops/scenario-builder/audit/runtime-integrity', {
+      params: {
+        projectId: params?.projectId,
+        limit: params?.limit,
+      },
+    });
     return response.data;
   },
 };

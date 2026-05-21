@@ -10,6 +10,8 @@ import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderEstimateRespon
 import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderLaunchResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderPipelineStepResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderPreviewResponse;
+import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderRunDiagnosticsResponse;
+import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderRuntimeIntegrityAuditResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderWorkspaceResponse;
 import com.svedentsov.qa.agentops.domain.scenariobuilder.entity.AgentOpsScenarioDraft;
 import com.svedentsov.qa.agentops.domain.scenariobuilder.model.ScenarioBuilderDraftStatus;
@@ -36,6 +38,7 @@ import reactor.core.publisher.Mono;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -67,8 +70,10 @@ public class AgentOpsScenarioBuilderService {
     private final TokenizationService tokenizationService;
     private final AgentOpsScenarioEstimateService estimateService;
     private final AgentOpsScenarioPipelineService pipelineService;
+    private final AgentOpsScenarioRunDiagnosticsService diagnosticsService;
     private final AgentOpsJsonService jsonService;
     private final SupportQualityService supportQualityService;
+    private final RunInspectorRuntimePersistenceService runtimePersistenceService;
 
     public Mono<ScenarioBuilderWorkspaceResponse> getWorkspace() {
         Mono<List<ScenarioBuilderWorkspaceResponse.DatasetOptionDto>> datasetsMono = packageRepository
@@ -84,8 +89,7 @@ public class AgentOpsScenarioBuilderService {
                         .status(page.getStatus())
                         .description(page.getChangeDescription())
                         .build())
-                .collectList()
-                .onErrorReturn(List.of());
+                .collectList();
         Mono<List<ScenarioBuilderWorkspaceResponse.ModelOptionDto>> modelsMono = modelOptions();
         Mono<List<ScenarioBuilderWorkspaceResponse.PromptVersionOptionDto>> promptVersionsMono = promptVersions(null);
 
@@ -100,6 +104,7 @@ public class AgentOpsScenarioBuilderService {
                         .checkTypes(checkTypes())
                         .qualityThresholdDefaults(thresholdDefaults())
                         .defaultPipelineSteps(pipelineService.defaultPipeline(null, false, ScenarioBuilderStepStatus.PENDING))
+                        .runtimeContract(pipelineService.runtimeContract(false))
                         .limits(ScenarioBuilderWorkspaceResponse.LimitsDto.builder()
                                 .maxNameLength(255)
                                 .maxGoalLength(1_000)
@@ -192,22 +197,35 @@ public class AgentOpsScenarioBuilderService {
                             : updateDraft(safeRequest.draftId(), safeRequest);
                     return draftMono.flatMap(draft -> supportQualityService
                             .startRun(toSupportQualityRequest(safeRequest, draft.draftId(), readiness.packageCode()))
-                            .flatMap(run -> pipelineService.saveCompletedSteps(
-                                    run.runId(),
-                                    Boolean.TRUE.equals(safeRequest.compareWithBaseline()),
-                                    !"failed".equalsIgnoreCase(run.status()),
-                                    readiness.pipelineContext()
-                            )
-                                    .map(steps -> ScenarioBuilderLaunchResponse.builder()
-                                            .draftId(draft.draftId())
-                                            .runId(run.runId())
-                                            .status(run.status())
-                                            .scorecardId(run.scorecardId())
-                                            .inspectorUrl("/agentops/run-inspector?runId=" + run.runId()
-                                                    + "&draftId=" + draft.draftId())
-                                            .dashboardUrl("/agentops/support-quality")
-                                            .steps(steps)
-                                            .build())));
+                            .flatMap(run -> {
+                                boolean compareWithBaseline = Boolean.TRUE.equals(safeRequest.compareWithBaseline());
+                                return recordBaselineComparisonEvent(run, safeRequest, compareWithBaseline)
+                                        .then(pipelineService.saveCompletedSteps(
+                                                run.runId(),
+                                                compareWithBaseline,
+                                                !"failed".equalsIgnoreCase(run.status()),
+                                                readiness.pipelineContext()
+                                        ))
+                                        .flatMap(steps -> diagnosticsService.diagnoseRun(run.runId())
+                                                .map(diagnostics -> ScenarioBuilderLaunchResponse.builder()
+                                                        .draftId(draft.draftId())
+                                                        .runId(run.runId())
+                                                        .status(run.status())
+                                                        .scorecardId(run.scorecardId())
+                                                        .inspectorUrl("/agentops/run-inspector?runId=" + run.runId()
+                                                                + "&draftId=" + draft.draftId())
+                                                        .dashboardUrl("/agentops/support-quality")
+                                                        .steps(steps)
+                                                        .plannedSteps(pipelineService.defaultPipeline(
+                                                                run.runId(),
+                                                                compareWithBaseline,
+                                                                ScenarioBuilderStepStatus.PENDING,
+                                                                readiness.pipelineContext()
+                                                        ))
+                                                        .qualityGate(diagnostics.qualityGate())
+                                                        .diagnostics(diagnostics)
+                                                        .build()));
+                            }));
                 });
     }
 
@@ -216,6 +234,76 @@ public class AgentOpsScenarioBuilderService {
             return Mono.error(new IllegalArgumentException("Не указан идентификатор запуска."));
         }
         return pipelineService.getRunSteps(runId);
+    }
+
+    public Mono<ScenarioBuilderRunDiagnosticsResponse> getRunDiagnostics(UUID runId) {
+        if (runId == null) {
+            return Mono.error(new IllegalArgumentException("Не указан идентификатор запуска."));
+        }
+        return diagnosticsService.diagnoseRun(runId);
+    }
+
+    public Mono<ScenarioBuilderRuntimeIntegrityAuditResponse> auditRuntimeIntegrity(UUID projectId, int limit) {
+        return diagnosticsService.auditRuntimeIntegrity(projectId, limit);
+    }
+
+    public Mono<ScenarioBuilderRunDiagnosticsResponse> rebuildRunSteps(UUID runId) {
+        if (runId == null) {
+            return Mono.error(new IllegalArgumentException("Не указан идентификатор запуска."));
+        }
+        return diagnosticsService.rebuildPipeline(runId);
+    }
+
+    public Flux<List<ScenarioBuilderPipelineStepResponse>> streamRunSteps(UUID runId) {
+        if (runId == null) {
+            return Flux.error(new IllegalArgumentException("Не указан идентификатор запуска."));
+        }
+        return Flux.interval(Duration.ZERO, Duration.ofSeconds(2))
+                .flatMap(tick -> getRunSteps(runId))
+                .takeUntil(this::terminalPipeline)
+                .take(150);
+    }
+
+    private boolean terminalPipeline(List<ScenarioBuilderPipelineStepResponse> steps) {
+        return steps != null
+                && !steps.isEmpty()
+                && steps.stream().noneMatch(step ->
+                ScenarioBuilderStepStatus.RUNNING.name().equalsIgnoreCase(step.status())
+                        || ScenarioBuilderStepStatus.PENDING.name().equalsIgnoreCase(step.status()));
+    }
+
+    private Mono<Void> recordBaselineComparisonEvent(
+            com.svedentsov.qa.agentops.api.dto.response.SupportQualityRunStartResponse run,
+            ScenarioBuilderDraftRequest request,
+            boolean compareWithBaseline
+    ) {
+        if (!compareWithBaseline || run == null || run.runId() == null) {
+            return Mono.empty();
+        }
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        boolean baselineSelected = request.baselineId() != null;
+        Map<String, Object> payload = new java.util.LinkedHashMap<>();
+        payload.put("source", "scenario_builder_launch");
+        payload.put("compareWithBaseline", true);
+        payload.put("baselineId", request.baselineId());
+        payload.put("scorecardId", run.scorecardId());
+        payload.put("runStatus", run.status());
+        if (!baselineSelected) {
+            payload.put("missingReason", "Сравнение с эталоном включено, но baselineId не выбран.");
+        }
+        return runtimePersistenceService.recordTraceEvent(RunInspectorRuntimePersistenceService.TraceEventCommand.builder()
+                        .runId(run.runId())
+                        .eventType("baseline_comparison")
+                        .name(baselineSelected ? "baseline " + request.baselineId() : "baseline not selected")
+                        .status(baselineSelected ? "success" : "skipped")
+                        .startedAt(now)
+                        .completedAt(now)
+                        .offsetMs(null)
+                        .durationMs(0L)
+                        .payload(payload)
+                        .build())
+                .then()
+                .onErrorResume(ignored -> Mono.empty());
     }
 
     private AgentOpsScenarioDraft toNewEntity(ScenarioBuilderDraftRequest request, String status, OffsetDateTime now) {

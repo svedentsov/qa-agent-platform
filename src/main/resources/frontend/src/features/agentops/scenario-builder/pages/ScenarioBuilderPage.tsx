@@ -24,11 +24,15 @@ import { useRouter } from '../../../../hooks/useRouter';
 import {
   useCreateScenarioDraft,
   useLaunchScenario,
+  useRebuildScenarioRunSteps,
   useScenarioBuilderDraft,
   useScenarioBuilderWorkspace,
   useScenarioEstimate,
   useScenarioPreview,
+  useScenarioRuntimeAudit,
+  useScenarioRunDiagnostics,
   useScenarioRunSteps,
+  useScenarioRunStepStream,
   useUpdateScenarioDraft,
 } from '../hooks/useScenarioBuilderQueries';
 import {
@@ -36,6 +40,8 @@ import {
   ScenarioBuilderEstimateResponse,
   ScenarioBuilderPipelineStep,
   ScenarioBuilderPreviewResponse,
+  ScenarioBuilderRunDiagnosticsResponse,
+  ScenarioBuilderRuntimeIntegrityAuditResponse,
   ScenarioBuilderWorkspaceResponse,
 } from '../types';
 import styles from '../styles/ScenarioBuilderPage.module.css';
@@ -114,6 +120,38 @@ const severityLabel = (severity: string): string => {
   return 'Низкий';
 };
 
+const gateLabel = (status?: string | null): string => {
+  if (status === 'PASSED') return 'Пройден';
+  if (status === 'WARNING') return 'Есть предупреждения';
+  if (status === 'FAILED') return 'Не пройден';
+  return 'Нет данных';
+};
+
+const gateClass = (status?: string | null): string => {
+  if (status === 'PASSED') return styles.gatePassed;
+  if (status === 'WARNING') return styles.gateWarning;
+  if (status === 'FAILED') return styles.gateFailed;
+  return styles.gateUnknown;
+};
+
+const percentLabel = (value?: number | null): string => `${Math.round(value ?? 0)}%`;
+
+const streamStatusLabel = (status?: string | null): string => {
+  if (status === 'live') return 'live';
+  if (status === 'reconnect') return 'reconnect';
+  if (status === 'fallback') return 'fallback';
+  return 'idle';
+};
+
+const formatTime = (value?: string | null): string => {
+  if (!value) return 'нет обновлений';
+  return new Intl.DateTimeFormat('ru-RU', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).format(new Date(value));
+};
+
 export const ScenarioBuilderPage = () => {
   const { navigate, search } = useRouter();
   const draftIdFromUrl = new URLSearchParams(search).get('draftId');
@@ -124,6 +162,7 @@ export const ScenarioBuilderPage = () => {
   const previewMutation = useScenarioPreview();
   const estimateMutation = useScenarioEstimate();
   const launchMutation = useLaunchScenario();
+  const rebuildMutation = useRebuildScenarioRunSteps();
   const [form, setForm] = useState<ScenarioBuilderDraftRequest>(() => defaultForm());
   const [hydrated, setHydrated] = useState(false);
   const [currentDraftId, setCurrentDraftId] = useState<string | null>(draftIdFromUrl);
@@ -131,7 +170,10 @@ export const ScenarioBuilderPage = () => {
   const [launchedRunId, setLaunchedRunId] = useState<string | null>(null);
   const [launchedInspectorUrl, setLaunchedInspectorUrl] = useState<string | null>(null);
   const [showClientErrors, setShowClientErrors] = useState(false);
-  const runStepsQuery = useScenarioRunSteps(launchedRunId);
+  const stepStream = useScenarioRunStepStream(launchedRunId);
+  const runStepsQuery = useScenarioRunSteps(launchedRunId, stepStream.connected);
+  const diagnosticsQuery = useScenarioRunDiagnostics(launchedRunId);
+  const auditQuery = useScenarioRuntimeAudit({ projectId: form.projectId ?? null, limit: 10 }, Boolean(workspaceQuery.data));
 
   useEffect(() => {
     if (draftQuery.data) {
@@ -163,7 +205,14 @@ export const ScenarioBuilderPage = () => {
   const workspace = workspaceQuery.data;
   const preview = previewMutation.data ?? draftQuery.data?.preview;
   const estimate = estimateMutation.data ?? draftQuery.data?.estimate;
-  const pipeline = runStepsQuery.data ?? (launchedRunId ? undefined : workspace?.defaultPipelineSteps);
+  const actualPipeline = runStepsQuery.data ?? launchMutation.data?.steps ?? (launchedRunId ? [] : workspace?.defaultPipelineSteps ?? []);
+  const expectedPipeline = launchedRunId
+    ? diagnosticsQuery.data?.expectedSteps ?? launchMutation.data?.plannedSteps ?? workspace?.defaultPipelineSteps ?? []
+    : workspace?.defaultPipelineSteps ?? [];
+  const diagnostics = diagnosticsQuery.data ?? launchMutation.data?.diagnostics;
+  const runtimeReason = diagnostics?.qualityGate?.message ?? (
+    launchedRunId ? `Статус потока: ${streamStatusLabel(stepStream.status)}, последнее обновление: ${formatTime(stepStream.lastUpdatedAt)}.` : null
+  );
   const clientErrors = useMemo(() => {
     const errors: string[] = [];
     if (!form.name || form.name.trim().length < 3) errors.push('Укажите название сценария.');
@@ -283,10 +332,27 @@ export const ScenarioBuilderPage = () => {
 
       {launchedRunId ? (
         <div className={styles.banner}>
-          <span>Проверка запущена: {launchedRunId}. Статусы шагов обновляются периодическим опросом сервера.</span>
-          <button type="button" className={styles.ghostButton} onClick={() => navigate(launchedInspectorUrl ?? `/agentops/run-inspector?runId=${launchedRunId}`)}>
-            Открыть инспектор
-          </button>
+          <span className={styles.bannerText}>
+            <strong>Проверка запущена: {launchedRunId}</strong>
+            <small>
+              {runtimeReason} Поток: {streamStatusLabel(stepStream.status)}
+              {stepStream.reconnectAttempt > 0 ? `, попытка ${stepStream.reconnectAttempt}` : ''}; последнее обновление: {formatTime(stepStream.lastUpdatedAt)}.
+            </small>
+          </span>
+          <div className={styles.bannerActions}>
+            <button type="button" className={styles.ghostButton} onClick={() => navigate(launchedInspectorUrl ?? `/agentops/run-inspector?runId=${launchedRunId}`)}>
+              Открыть инспектор
+            </button>
+            <button
+              type="button"
+              className={styles.ghostButton}
+              onClick={() => void rebuildMutation.mutateAsync(launchedRunId).then(() => toast.success('Pipeline перестроен из runtime-событий')).catch(() => toast.error('Не удалось перестроить pipeline'))}
+              disabled={rebuildMutation.isPending}
+            >
+              {rebuildMutation.isPending ? <RefreshCw size={15} className={styles.spinner} /> : <RefreshCw size={15} />}
+              Перестроить pipeline
+            </button>
+          </div>
         </div>
       ) : null}
 
@@ -532,7 +598,23 @@ export const ScenarioBuilderPage = () => {
           </div>
         </section>
 
-        <ScenarioFlow steps={pipeline ?? []} compareWithBaseline={Boolean(form.compareWithBaseline)} />
+        <ScenarioFlow
+          steps={actualPipeline}
+          expectedSteps={expectedPipeline}
+          compareWithBaseline={Boolean(form.compareWithBaseline)}
+          runtimeMode={Boolean(launchedRunId)}
+          loading={runStepsQuery.isFetching}
+          liveConnected={stepStream.connected}
+          streamStatus={stepStream.status}
+          lastUpdatedAt={stepStream.lastUpdatedAt}
+          reconnectAttempt={stepStream.reconnectAttempt}
+          diagnostics={diagnostics}
+          audit={auditQuery.data}
+          auditLoading={auditQuery.isLoading}
+          onNavigate={navigate}
+          onRebuild={launchedRunId ? () => void rebuildMutation.mutateAsync(launchedRunId).then(() => toast.success('Pipeline перестроен из runtime-событий')).catch(() => toast.error('Не удалось перестроить pipeline')) : undefined}
+          rebuildPending={rebuildMutation.isPending}
+        />
         <PreviewRail preview={preview} estimate={estimate} onOpenRiskMatrix={() => navigate('/agentops/metrics/')} />
       </div>
     </main>
@@ -591,9 +673,43 @@ const DataBlock = ({
   </>
 );
 
-const ScenarioFlow = ({ steps, compareWithBaseline }: { steps: ScenarioBuilderPipelineStep[]; compareWithBaseline: boolean }) => {
+const ScenarioFlow = ({
+  steps,
+  expectedSteps,
+  compareWithBaseline,
+  runtimeMode,
+  loading,
+  liveConnected,
+  streamStatus,
+  lastUpdatedAt,
+  reconnectAttempt,
+  diagnostics,
+  audit,
+  auditLoading,
+  onNavigate,
+  onRebuild,
+  rebuildPending,
+}: {
+  steps: ScenarioBuilderPipelineStep[];
+  expectedSteps: ScenarioBuilderPipelineStep[];
+  compareWithBaseline: boolean;
+  runtimeMode: boolean;
+  loading: boolean;
+  liveConnected: boolean;
+  streamStatus: 'idle' | 'live' | 'reconnect' | 'fallback';
+  lastUpdatedAt?: string | null;
+  reconnectAttempt: number;
+  diagnostics?: ScenarioBuilderRunDiagnosticsResponse;
+  audit?: ScenarioBuilderRuntimeIntegrityAuditResponse;
+  auditLoading: boolean;
+  onNavigate: (path: string) => void;
+  onRebuild?: () => void;
+  rebuildPending: boolean;
+}) => {
   const [flowView, setFlowView] = useState<'flow' | 'list'>('flow');
   const displaySteps = steps.length > 0 ? steps : [];
+  const plannedSteps = expectedSteps.length > 0 ? expectedSteps : displaySteps;
+  const emptyRuntime = runtimeMode && !loading && displaySteps.length === 0;
   return (
     <section className={styles.flowColumn}>
       <div className={styles.card}>
@@ -621,8 +737,38 @@ const ScenarioFlow = ({ steps, compareWithBaseline }: { steps: ScenarioBuilderPi
             </button>
           </div>
         </div>
+        {runtimeMode ? (
+          <div className={styles.pipelineCompare}>
+            <div className={styles.pipelineCompareBlock}>
+              <span className={styles.compareLabel}>Плановый контракт</span>
+              <strong>{plannedSteps.length} шагов</strong>
+              <div className={styles.compareStepGrid}>
+                {plannedSteps.map((step) => (
+                  <span key={step.stepKey} className={styles.compareStep}>
+                    {step.order}. {step.title}
+                  </span>
+                ))}
+              </div>
+            </div>
+            <div className={styles.pipelineCompareBlock}>
+              <span className={styles.compareLabel}>Фактический runtime</span>
+              <strong>{displaySteps.length} шагов</strong>
+              <div className={styles.compareStepGrid}>
+                {displaySteps.length > 0 ? displaySteps.map((step) => (
+                  <span key={step.stepKey} className={styles.compareStep}>
+                    {step.order}. {step.title} · {step.status}
+                  </span>
+                )) : <span className={styles.compareStepMuted}>Runtime-шаги еще не сохранены</span>}
+              </div>
+            </div>
+          </div>
+        ) : null}
         <div className={styles.flowBody}>
-          {flowView === 'list' ? (
+          {emptyRuntime ? (
+            <div className={styles.emptyState}>
+              Для этого запуска еще нет сохраненных runtime-шагов. Проверьте трассировку запуска или журнал ошибок.
+            </div>
+          ) : flowView === 'list' ? (
             <ol className={styles.stepList}>
               {displaySteps.map((step) => (
                 <li key={step.stepKey} className={styles.stepListItem}>
@@ -632,6 +778,7 @@ const ScenarioFlow = ({ steps, compareWithBaseline }: { steps: ScenarioBuilderPi
                     <span>{step.description}</span>
                   </span>
                   <span className={styles.stepListStatus}>{statusIcon(step.status)}</span>
+                  <EventChips step={step} compact />
                 </li>
               ))}
             </ol>
@@ -644,6 +791,7 @@ const ScenarioFlow = ({ steps, compareWithBaseline }: { steps: ScenarioBuilderPi
                     <h3>{step.title}</h3>
                     <p>{step.description}</p>
                     <span className={styles.stepBadge}>{step.badge}</span>
+                    <EventChips step={step} />
                   </div>
                   <span className={styles.stepStatus}>{statusIcon(step.status)}</span>
                 </div>
@@ -651,10 +799,177 @@ const ScenarioFlow = ({ steps, compareWithBaseline }: { steps: ScenarioBuilderPi
               </Fragment>
             ))
           )}
-          <p className={styles.flowFooter}>{displaySteps.length || 6} шагов в потоке{compareWithBaseline ? '' : ', эталон пропускается'}</p>
+          <p className={styles.flowFooter}>
+            {displaySteps.length} шагов в потоке{compareWithBaseline ? '' : ', эталон пропускается'} · {liveConnected ? 'live' : streamStatusLabel(streamStatus)}
+            {reconnectAttempt > 0 ? ` · reconnect ${reconnectAttempt}` : ''} · обновлено: {formatTime(lastUpdatedAt)}
+          </p>
         </div>
       </div>
+      <RuntimeDiagnosticsPanel
+        diagnostics={diagnostics}
+        runtimeMode={runtimeMode}
+        loading={loading}
+        onNavigate={onNavigate}
+        onRebuild={onRebuild}
+        rebuildPending={rebuildPending}
+      />
+      <RuntimeAuditPanel audit={audit} loading={auditLoading} onNavigate={onNavigate} />
     </section>
+  );
+};
+
+const EventChips = ({ step, compact = false }: { step: ScenarioBuilderPipelineStep; compact?: boolean }) => {
+  const expected = step.expectedEventTypes ?? [];
+  const actual = step.actualEventTypes ?? [];
+  const missing = step.missingEventTypes ?? expected.filter((eventType) => !actual.includes(eventType));
+  if (expected.length === 0 && actual.length === 0 && missing.length === 0) {
+    return null;
+  }
+  return (
+    <div className={compact ? styles.eventChipsCompact : styles.eventChips}>
+      {expected.slice(0, compact ? 2 : 4).map((eventType) => (
+        <span key={`expected-${step.stepKey}-${eventType}`} className={styles.expectedChip}>ожид.: {eventType}</span>
+      ))}
+      {actual.slice(0, compact ? 2 : 4).map((eventType) => (
+        <span key={`actual-${step.stepKey}-${eventType}`} className={styles.actualChip}>факт: {eventType}</span>
+      ))}
+      {missing.slice(0, compact ? 2 : 4).map((eventType) => (
+        <span key={`missing-${step.stepKey}-${eventType}`} className={styles.missingChip}>нет: {eventType}</span>
+      ))}
+    </div>
+  );
+};
+
+const RuntimeDiagnosticsPanel = ({
+  diagnostics,
+  runtimeMode,
+  loading,
+  onNavigate,
+  onRebuild,
+  rebuildPending,
+}: {
+  diagnostics?: ScenarioBuilderRunDiagnosticsResponse;
+  runtimeMode: boolean;
+  loading: boolean;
+  onNavigate: (path: string) => void;
+  onRebuild?: () => void;
+  rebuildPending: boolean;
+}) => {
+  if (!runtimeMode) {
+    return null;
+  }
+  const gate = diagnostics?.qualityGate;
+  const completeness = diagnostics?.completeness;
+  const issues = diagnostics?.issues ?? [];
+  return (
+    <div className={`${styles.card} ${styles.diagnosticsCard}`}>
+      <div className={styles.diagnosticsHeader}>
+        <h2 className={styles.cardTitle}>Диагностика runtime-данных</h2>
+        <span className={gateClass(gate?.status)}>{loading && !diagnostics ? 'Загрузка' : gateLabel(gate?.status)}</span>
+      </div>
+      <div className={styles.diagnosticsMetrics}>
+        <div className={styles.diagnosticsMetric}>
+          <span>Полнота трассировки</span>
+          <strong>{percentLabel(completeness?.traceCompletenessPercent)}</strong>
+        </div>
+        <div className={styles.diagnosticsMetric}>
+          <span>Runtime-события</span>
+          <strong>{completeness?.traceEventCount ?? 0}</strong>
+        </div>
+        <div className={styles.diagnosticsMetric}>
+          <span>Evidence-связи</span>
+          <strong>{completeness?.evidenceLinkCount ?? 0}</strong>
+        </div>
+        <div className={styles.diagnosticsMetric}>
+          <span>Вне контракта</span>
+          <strong>{completeness?.unknownEventCount ?? 0}</strong>
+        </div>
+      </div>
+      <p className={styles.diagnosticsMessage}>{gate?.message ?? 'Диагностика появится после получения runtime-данных запуска.'}</p>
+      {issues.length > 0 ? (
+        <div className={styles.issueList}>
+          {issues.slice(0, 4).map((issue) => (
+            <div key={`${issue.code}-${issue.relatedObject}`} className={styles.issueItem}>
+              <span className={severityClass(issue.severity)}>{severityLabel(issue.severity)}</span>
+              <span>
+                <strong>{issue.message}</strong>
+                <small>
+                  {issue.owner ? `${issue.owner} · ` : ''}{issue.priority ? `${issue.priority} · ` : ''}{issue.action}
+                </small>
+                {issue.actionCode || issue.actionUrl ? (
+                  <button
+                    type="button"
+                    className={styles.inlineAction}
+                    onClick={() => {
+                      if (issue.actionCode === 'REBUILD_PIPELINE' && onRebuild) {
+                        onRebuild();
+                        return;
+                      }
+                      if (issue.actionUrl && !issue.actionUrl.startsWith('/api/')) {
+                        onNavigate(issue.actionUrl);
+                      }
+                    }}
+                    disabled={issue.actionCode === 'REBUILD_PIPELINE' && rebuildPending}
+                  >
+                    {issue.actionCode === 'REBUILD_PIPELINE' && rebuildPending ? <RefreshCw size={13} className={styles.spinner} /> : null}
+                    {issue.actionCode === 'REBUILD_PIPELINE' ? 'Перестроить' : 'Открыть'}
+                  </button>
+                ) : null}
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+};
+
+const RuntimeAuditPanel = ({
+  audit,
+  loading,
+  onNavigate,
+}: {
+  audit?: ScenarioBuilderRuntimeIntegrityAuditResponse;
+  loading: boolean;
+  onNavigate: (path: string) => void;
+}) => {
+  const [failedOnly, setFailedOnly] = useState(false);
+  const runs = (audit?.runs ?? []).filter((run) => !failedOnly || run.qualityGate?.status === 'FAILED');
+  const trend = (audit?.runs ?? []).slice(0, 8).reverse();
+  return (
+    <div className={`${styles.card} ${styles.auditCard}`}>
+      <div className={styles.diagnosticsHeader}>
+        <h2 className={styles.cardTitle}>Аудит runtime integrity</h2>
+        <label className={styles.auditToggle}>
+          <input type="checkbox" checked={failedOnly} onChange={(event) => setFailedOnly(event.target.checked)} />
+          Только failed
+        </label>
+      </div>
+      <div className={styles.auditSummary}>
+        <span>Всего: <strong>{audit?.runCount ?? 0}</strong></span>
+        <span>Passed: <strong>{audit?.passedCount ?? 0}</strong></span>
+        <span>Warning: <strong>{audit?.warningCount ?? 0}</strong></span>
+        <span>Failed: <strong>{audit?.failedCount ?? 0}</strong></span>
+      </div>
+      <div className={styles.auditTrend} aria-label="Тренд полноты runtime">
+        {trend.length > 0 ? trend.map((run) => (
+          <span
+            key={run.runId}
+            title={`${run.runId}: ${percentLabel(run.completeness?.traceCompletenessPercent)}`}
+            style={{ height: `${Math.max(8, Math.round(run.completeness?.traceCompletenessPercent ?? 0))}%` }}
+          />
+        )) : <small>{loading ? 'Загрузка аудита...' : 'Нет запусков для аудита'}</small>}
+      </div>
+      <div className={styles.auditRuns}>
+        {runs.slice(0, 5).map((run) => (
+          <button key={run.runId} type="button" className={styles.auditRun} onClick={() => onNavigate(`/agentops/run-inspector?runId=${run.runId}`)}>
+            <span>{run.runId.slice(0, 8)}</span>
+            <strong>{gateLabel(run.qualityGate?.status)}</strong>
+            <em>{percentLabel(run.completeness?.traceCompletenessPercent)}</em>
+          </button>
+        ))}
+      </div>
+    </div>
   );
 };
 

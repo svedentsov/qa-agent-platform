@@ -47,6 +47,11 @@ public class AgentOpsAuditService {
                 .map(this::mapEvent);
     }
 
+    public Flux<AgentOpsAuditEventResponse> getEvidenceLinkReviewEvents(UUID runId, int limit) {
+        return auditEventRepository.findEvidenceLinkReviewEvents(runId, Math.max(limit, 1))
+                .map(this::mapEvent);
+    }
+
     public Flux<AgentOpsAuditEventResponse> getRecentProjectEvents(
             UUID projectId,
             OffsetDateTime periodStart,

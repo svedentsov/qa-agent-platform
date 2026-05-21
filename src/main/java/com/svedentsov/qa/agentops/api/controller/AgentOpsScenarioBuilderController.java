@@ -6,20 +6,26 @@ import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderEstimateRespon
 import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderLaunchResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderPipelineStepResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderPreviewResponse;
+import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderRunDiagnosticsResponse;
+import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderRuntimeIntegrityAuditResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderWorkspaceResponse;
 import com.svedentsov.qa.agentops.application.service.AgentOpsPermissionService;
 import com.svedentsov.qa.agentops.application.service.AgentOpsScenarioBuilderService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.util.List;
@@ -114,5 +120,44 @@ public class AgentOpsScenarioBuilderController {
                 .then(scenarioBuilderService.getRunSteps(runId))
                 .map(ResponseEntity::ok)
                 .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.notFound().build()));
+    }
+
+    @GetMapping(value = "/runs/{runId}/steps/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    @Operation(summary = "Stream scenario run pipeline steps")
+    public Flux<ServerSentEvent<List<ScenarioBuilderPipelineStepResponse>>> streamRunSteps(@PathVariable UUID runId) {
+        return permissionService.require("AGENTOPS_VIEW")
+                .thenMany(scenarioBuilderService.streamRunSteps(runId))
+                .map(steps -> ServerSentEvent.builder(steps)
+                        .event("pipeline-steps")
+                        .build());
+    }
+
+    @PostMapping("/runs/{runId}/steps/rebuild")
+    @Operation(summary = "Rebuild scenario run pipeline steps from runtime trace events")
+    public Mono<ResponseEntity<ScenarioBuilderRunDiagnosticsResponse>> rebuildRunSteps(@PathVariable UUID runId) {
+        return permissionService.require("AGENTOPS_MODEL_EDIT")
+                .then(scenarioBuilderService.rebuildRunSteps(runId))
+                .map(ResponseEntity::ok)
+                .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.notFound().build()));
+    }
+
+    @GetMapping("/runs/{runId}/diagnostics")
+    @Operation(summary = "Get scenario run runtime diagnostics")
+    public Mono<ResponseEntity<ScenarioBuilderRunDiagnosticsResponse>> getRunDiagnostics(@PathVariable UUID runId) {
+        return permissionService.require("AGENTOPS_VIEW")
+                .then(scenarioBuilderService.getRunDiagnostics(runId))
+                .map(ResponseEntity::ok)
+                .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.notFound().build()));
+    }
+
+    @GetMapping("/audit/runtime-integrity")
+    @Operation(summary = "Audit runtime integrity for recent scenario runs")
+    public Mono<ResponseEntity<ScenarioBuilderRuntimeIntegrityAuditResponse>> auditRuntimeIntegrity(
+            @RequestParam(required = false) UUID projectId,
+            @RequestParam(defaultValue = "20") int limit
+    ) {
+        return permissionService.require("AGENTOPS_VIEW")
+                .then(scenarioBuilderService.auditRuntimeIntegrity(projectId, limit))
+                .map(ResponseEntity::ok);
     }
 }

@@ -639,7 +639,7 @@ public class SecurityComplianceDashboardService {
                     boolean verified = hasText(row.contentHash()) || hasText(row.uri());
                     return SecurityComplianceDashboardResponse.AuditEvidenceDto.builder()
                             .id(row.id())
-                            .evidenceId(row.id() == null ? null : "EV-" + row.id().toString().substring(0, 8))
+                            .evidenceId(row.id() == null ? null : row.id().toString())
                             .controlCode(control == null ? null : control.code())
                             .controlName(control == null ? row.artifactType() : control.name())
                             .frameworkCode(framework == null ? null : framework.code())
@@ -649,9 +649,11 @@ public class SecurityComplianceDashboardService {
                             .verified(verified)
                             .status(verified ? "verified" : "needs_review")
                             .uri(row.uri())
-                            .drillDownPath(row.runId() == null ? "/agentops/run-lineage" : "/agentops/run-lineage?runId=" + row.runId())
-                            .build();
-                })
+                .drillDownPath(row.runId() == null
+                        ? "/agentops/run-lineage"
+                        : "/agentops/evidence-trace?runId=" + row.runId() + "&selectedEvidenceId=" + row.id())
+                .build();
+    })
                 .toList();
     }
 

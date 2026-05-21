@@ -56,6 +56,7 @@ public class SupportQualityService {
     private final EvaluationModelVersionResolver modelVersionResolver;
     private final AgentOpsAuditService auditService;
     private final SupportQualityScenarioExecutionService scenarioExecutionService;
+    private final AgentOpsScenarioEvidenceService scenarioEvidenceService;
 
     public Mono<SupportQualityPageResponse> getPage(
             UUID projectId,
@@ -177,20 +178,18 @@ public class SupportQualityService {
                                                                 metricRules,
                                                                 definitionsById,
                                                                 request
-                                                        )))
-                                                .flatMap(executions -> {
-                                                    if (!hasCompletedScenario(executions) && isEmpty(request.metricValues())) {
-                                                        return failRun(savedRun, executions, new IllegalStateException(
-                                                                "No support-quality scenario completed successfully"
-                                                        ));
-                                                    }
+                                                        )
+                                                                .map(executions -> Map.entry(metricRules, executions))))
+                                                .flatMap(entry -> {
+                                                    List<ScoringMetricRule> metricRules = entry.getKey();
+                                                    List<SupportQualityScenarioExecutionService.ScenarioExecution> executions = entry.getValue();
                                                     return calculateScorecard(
                                                             modelVersionId,
                                                             request,
                                                             savedRun.getId(),
                                                             savedRun.getAgentName(),
                                                             savedRun.getAgentLevel(),
-                                                            metricValuesFromExecutions(request.metricValues(), executions)
+                                                            metricValuesFromExecutions(request.metricValues(), executions, metricRules)
                                                     )
                                                             .flatMap(scorecard -> completeRun(savedRun, executions, scorecard))
                                                             .onErrorResume(error -> failRun(savedRun, executions, error));
@@ -210,8 +209,9 @@ public class SupportQualityService {
                                 .next()
                                 .flatMap(runScenario -> scenarioRepository.findById(runScenario.getScenarioId())
                                         .map(scenario -> buildPreview(run, scenarioPackage, scenario, runScenario)))
-                                .switchIfEmpty(scenarioRepository.findFirstByPackageIdAndActiveTrueOrderBySortOrderAsc(run.getPackageId())
-                                        .map(scenario -> buildPreview(run, scenarioPackage, scenario, null)))));
+                                .switchIfEmpty(Mono.error(new IllegalStateException(
+                                        "Evaluation run has no persisted scenario result: " + runId
+                                )))));
     }
 
     public Mono<SupportQualityPageResponse.DialogPayloadDto> getDialog(UUID runId) {
@@ -221,8 +221,6 @@ public class SupportQualityService {
                         .next()
                         .flatMap(runScenario -> scenarioRepository.findById(runScenario.getScenarioId())
                                 .map(scenario -> dialogFromScenario(run, scenario, runScenario)))
-                        .switchIfEmpty(scenarioRepository.findFirstByPackageIdAndActiveTrueOrderBySortOrderAsc(run.getPackageId())
-                                .map(scenario -> dialogFromScenario(run, scenario, null)))
                         .switchIfEmpty(Mono.error(new IllegalArgumentException("Dialog scenario not found for evaluation run: " + runId))));
     }
 
@@ -260,6 +258,9 @@ public class SupportQualityService {
                         .map(Optional::of)
                         .defaultIfEmpty(Optional.empty());
             }
+            if (run != null) {
+                return Mono.just(Optional.empty());
+            }
             if (activePackage == null) {
                 return Mono.just(Optional.empty());
             }
@@ -289,7 +290,7 @@ public class SupportQualityService {
                             .scenarioPackages(packages.stream().map(pkg -> mapPackage(pkg, activePackage)).toList())
                             .activePackageCode(activePackage == null ? null : activePackage.getCode())
                             .metrics(metricRows)
-                            .runPreview(run == null ? null : buildPreview(run, activePackage, scenario, runScenario))
+                            .runPreview(run == null || runScenario == null ? null : buildPreview(run, activePackage, scenario, runScenario))
                             .contributionBreakdown(buildContributionBreakdown(metricRows))
                             .recommendations(recommendations)
                             .build();
@@ -313,7 +314,9 @@ public class SupportQualityService {
         return runRepository.save(run)
                 .thenMany(Flux.fromIterable(executions)
                         .concatMap(execution -> runScenarioRepository.save(runScenario(run, execution, scorecard.id(), completedAt))))
-                .then(Mono.just(runStartResponse(run, scorecard)));
+                .collectList()
+                .flatMap(savedScenarios -> scenarioEvidenceService.ensureScenarioEvidence(run.getId(), scorecard, savedScenarios)
+                        .thenReturn(runStartResponse(run, scorecard)));
     }
 
     private AgentOpsEvaluationRunScenario runScenario(
@@ -424,7 +427,8 @@ public class SupportQualityService {
 
     private Map<String, BigDecimal> metricValuesFromExecutions(
             Map<String, BigDecimal> requestMetricValues,
-            List<SupportQualityScenarioExecutionService.ScenarioExecution> executions
+            List<SupportQualityScenarioExecutionService.ScenarioExecution> executions,
+            List<ScoringMetricRule> metricRules
     ) {
         Map<String, List<BigDecimal>> valuesByMetric = new LinkedHashMap<>();
         executions.forEach(execution -> execution.metricValues().forEach((metricCode, value) -> {
@@ -436,6 +440,13 @@ public class SupportQualityService {
         valuesByMetric.forEach((metricCode, values) -> metricValues.put(metricCode, average(values)));
         if (requestMetricValues != null) {
             metricValues.putAll(requestMetricValues);
+        }
+        if (metricValues.isEmpty() && executions != null && !executions.isEmpty() && metricRules != null) {
+            metricRules.stream()
+                    .map(ScoringMetricRule::metricCode)
+                    .filter(this::hasText)
+                    .distinct()
+                    .forEach(metricCode -> metricValues.put(metricCode, BigDecimal.ZERO));
         }
         return metricValues;
     }
@@ -843,6 +854,10 @@ public class SupportQualityService {
             }
         });
         return event;
+    }
+
+    private boolean hasText(String value) {
+        return value != null && !value.trim().isEmpty();
     }
 
     private EscalationEvaluation evaluateEscalation(boolean escalationRequired, ScorecardResponse scorecard) {
