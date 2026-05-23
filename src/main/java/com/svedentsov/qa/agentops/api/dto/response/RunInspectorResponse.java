@@ -92,6 +92,13 @@ public record RunInspectorResponse(
     public record TraceEventDto(
             UUID id,
             UUID parentEventId,
+            String traceId,
+            String spanId,
+            String parentSpanId,
+            String spanKind,
+            UUID scorecardId,
+            UUID scenarioId,
+            UUID modelVersionId,
             String eventType,
             String name,
             String status,
@@ -99,6 +106,17 @@ public record RunInspectorResponse(
             OffsetDateTime completedAt,
             Long offsetMs,
             Long durationMs,
+            String agentName,
+            String provider,
+            String modelName,
+            String promptVersionId,
+            String toolName,
+            Integer inputTokens,
+            Integer outputTokens,
+            BigDecimal costUsd,
+            String errorType,
+            String decisionReason,
+            Map<String, Object> stateDelta,
             Map<String, Object> payload
     ) {
     }

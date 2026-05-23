@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { agentOpsGovernanceApi } from '../api/agentOpsGovernanceApi';
 import type {
@@ -13,6 +14,7 @@ import type {
   AgentMetricsEvaluationRunRequest,
   AgentMetricsDashboardQuery,
   TrendsDriftDashboardQuery,
+  CitationAuditQuery,
   DomainManagementDomainRequest,
   EvidenceLinkBulkReviewPayload,
   EvidenceLinkReviewPayload,
@@ -39,14 +41,23 @@ import type {
   FailureDiagnosticsRetryRequest,
   MetricDetailUpdatePayload,
   MetricCatalogQuery,
+  MetricNoteQuery,
+  MetricNoteRequest,
   MetricRelationsQuery,
   MetricsHubQuery,
   PolicyPreviewQuery,
   RecommendationQuery,
   RecommendationRequest,
   RawSignalRegistryQuery,
+  RagEvaluationDashboardQuery,
   ReviewerInputRequest,
+  RunMonitoringActionRequest,
   RunInspectorQuery,
+  RunMonitoringDecisionRequest,
+  RunMonitoringRecentRunsQuery,
+  RunMonitoringQuery,
+  RunMonitoringResponse,
+  RunToScenarioDraftRequest,
   RunReviewDetailsQuery,
   RunLineageQuery,
   ScoringSimulationRequest,
@@ -820,6 +831,21 @@ export const useSupportQuality = (query: SupportQualityQuery) =>
     queryFn: () => agentOpsGovernanceApi.getSupportQuality(query),
   });
 
+export const useRagEvaluationDashboard = (query: RagEvaluationDashboardQuery = {}) =>
+  useQuery({
+    queryKey: ['agentops', 'governance', 'rag-evaluation', query],
+    queryFn: () => agentOpsGovernanceApi.getRagEvaluationDashboard(query),
+  });
+
+export const citationAuditQueryKey = (query: CitationAuditQuery = {}) =>
+  ['agentops', 'governance', 'citation-audit', query] as const;
+
+export const useCitationAudit = (query: CitationAuditQuery = {}) =>
+  useQuery({
+    queryKey: citationAuditQueryKey(query),
+    queryFn: () => agentOpsGovernanceApi.getCitationAudit(query),
+  });
+
 export const useRunLineage = (runId?: string, query: RunLineageQuery = {}) =>
   useQuery({
     queryKey: ['agentops', 'governance', 'run-lineage', runId, query],
@@ -833,6 +859,153 @@ export const useRunInspector = (runId?: string, query: RunInspectorQuery = {}) =
     queryFn: () => agentOpsGovernanceApi.getRunInspector(runId as string, query),
     enabled: Boolean(runId),
   });
+
+export const runMonitoringQueryKey = (runId?: string, query: RunMonitoringQuery = {}) =>
+  ['agentops', 'governance', 'run-monitoring', runId, query] as const;
+
+export const recentRunMonitoringRunsQueryKey = (query: RunMonitoringRecentRunsQuery = {}) =>
+  ['agentops', 'governance', 'run-monitoring', 'recent', query] as const;
+
+export const useRecentRunMonitoringRuns = (query: RunMonitoringRecentRunsQuery = {}, enabled = true) =>
+  useQuery({
+    queryKey: recentRunMonitoringRunsQueryKey(query),
+    queryFn: () => agentOpsGovernanceApi.getRecentRunMonitoringRuns(query),
+    enabled,
+    staleTime: 15000,
+  });
+
+export const useRunMonitoring = (runId?: string, query: RunMonitoringQuery = {}) =>
+  useQuery({
+    queryKey: runMonitoringQueryKey(runId, query),
+    queryFn: () => agentOpsGovernanceApi.getRunMonitoring(runId as string, query),
+    enabled: Boolean(runId),
+    refetchInterval: (queryState) => {
+      const data = queryState.state.data as RunMonitoringResponse | undefined;
+      return data?.pageState?.streamRecommended ? 2000 : false;
+    },
+  });
+
+export const useRunMonitoringStream = (runId?: string, query: RunMonitoringQuery = {}, enabled = true) => {
+  const queryClient = useQueryClient();
+  const [connected, setConnected] = useState(false);
+  const [status, setStatus] = useState<'idle' | 'live' | 'reconnect' | 'fallback'>('idle');
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!runId || !enabled || typeof EventSource === 'undefined') {
+      setConnected(false);
+      setStatus(runId && enabled ? 'fallback' : 'idle');
+      return undefined;
+    }
+
+    let source: EventSource | null = null;
+    let retryTimer: number | null = null;
+    let cancelled = false;
+    let retryAttempt = 0;
+
+    const params = new URLSearchParams();
+    if (query.modelVersionId) {
+      params.set('modelVersionId', query.modelVersionId);
+    }
+    if (query.projectId) {
+      params.set('projectId', query.projectId);
+    }
+    const suffix = params.toString() ? `?${params.toString()}` : '';
+
+    const applySnapshot = (event: MessageEvent) => {
+      try {
+        const snapshot = JSON.parse(String(event.data ?? '{}')) as RunMonitoringResponse;
+        queryClient.setQueryData(runMonitoringQueryKey(runId, query), snapshot);
+        setLastUpdatedAt(new Date().toISOString());
+        if (!snapshot.pageState?.streamRecommended || snapshot.pageState?.terminal) {
+          source?.close();
+          setConnected(false);
+          setStatus('fallback');
+        }
+      } catch {
+        setConnected(false);
+        setStatus('fallback');
+      }
+    };
+
+    const connect = () => {
+      if (cancelled) {
+        return;
+      }
+      source = new EventSource(`/api/v1/agentops/runs/${encodeURIComponent(runId)}/monitoring/stream${suffix}`);
+      setStatus(retryAttempt > 0 ? 'reconnect' : 'fallback');
+      source.onopen = () => {
+        retryAttempt = 0;
+        setConnected(true);
+        setStatus('live');
+      };
+      source.onerror = () => {
+        source?.close();
+        setConnected(false);
+        retryAttempt += 1;
+        setStatus('reconnect');
+        void queryClient.invalidateQueries({ queryKey: runMonitoringQueryKey(runId, query) });
+        const delayMs = Math.min(30000, 1000 * 2 ** Math.max(0, retryAttempt - 1));
+        retryTimer = window.setTimeout(connect, delayMs);
+      };
+      source.onmessage = applySnapshot;
+      source.addEventListener('run-monitoring', applySnapshot as EventListener);
+    };
+
+    connect();
+
+    return () => {
+      cancelled = true;
+      if (retryTimer) {
+        window.clearTimeout(retryTimer);
+      }
+      source?.close();
+      setConnected(false);
+      setStatus('idle');
+    };
+  }, [enabled, query, queryClient, runId]);
+
+  return { connected, status, lastUpdatedAt };
+};
+
+export const useRunMonitoringDecision = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ runId, payload }: { runId: string; payload: RunMonitoringDecisionRequest }) =>
+      agentOpsGovernanceApi.submitRunMonitoringDecision(runId, payload),
+    onSuccess: (_result, variables) => {
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'run-monitoring', variables.runId] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'run-inspector', variables.runId] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'agent-evaluation-panel', variables.runId] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'signal-coverage-matrix'] });
+    },
+  });
+};
+
+export const useRunMonitoringAction = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ runId, payload }: { runId: string; payload: RunMonitoringActionRequest }) =>
+      agentOpsGovernanceApi.submitRunMonitoringAction(runId, payload),
+    onSuccess: (_result, variables) => {
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'run-monitoring', variables.runId] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'run-inspector', variables.runId] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'support-quality'] });
+    },
+  });
+};
+
+export const useCreateRunScenarioDraft = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ runId, payload }: { runId: string; payload: RunToScenarioDraftRequest }) =>
+      agentOpsGovernanceApi.createRunScenarioDraft(runId, payload),
+    onSuccess: (_result, variables) => {
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'run-monitoring', variables.runId] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'scenario-builder'] });
+    },
+  });
+};
 
 export const useRunReviewDetails = (runId?: string, query: RunReviewDetailsQuery = {}) =>
   useQuery({
@@ -857,6 +1030,20 @@ export const useUpdateEvidenceLinkReview = () => {
       void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'evidence-trace', variables.runId] });
       void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'run-review-details', variables.runId] });
       void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'run-lineage', variables.runId] });
+    },
+  });
+};
+
+export const useReviewCitationClaim = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ linkId, payload }: { linkId: string; payload: EvidenceLinkReviewPayload }) =>
+      agentOpsGovernanceApi.reviewCitationClaim(linkId, payload),
+    onSuccess: (result) => {
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'citation-audit'] });
+      if (result?.objectId) {
+        void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'evidence-trace'] });
+      }
     },
   });
 };
@@ -1005,6 +1192,60 @@ export const useCreateAgentOpsRecommendation = () => {
       if (recommendation.metricId) {
         void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'metric-risk-dashboard'] });
       }
+    },
+  });
+};
+
+export const useUpdateAgentOpsRecommendationStatus = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: {
+      recommendationId: string;
+      status: 'open' | 'in_progress' | 'done' | 'dismissed';
+      assignedTo?: string;
+      dueAt?: string;
+      actualImpact?: Record<string, unknown>;
+      comment?: string;
+      updatedBy?: string;
+    }) => agentOpsGovernanceApi.updateRecommendationStatus(payload.recommendationId, {
+      status: payload.status,
+      assignedTo: payload.assignedTo,
+      dueAt: payload.dueAt,
+      actualImpact: payload.actualImpact,
+      comment: payload.comment,
+      updatedBy: payload.updatedBy,
+    }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'recommendations'] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'metric-risk-dashboard'] });
+    },
+  });
+};
+
+export const useMetricNotes = (query: MetricNoteQuery = {}, enabled = true) =>
+  useQuery({
+    queryKey: ['agentops', 'governance', 'metric-notes', query],
+    queryFn: () => agentOpsGovernanceApi.getMetricNotes(query),
+    enabled,
+  });
+
+export const useCreateMetricNote = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: MetricNoteRequest) => agentOpsGovernanceApi.createMetricNote(payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'metric-notes'] });
+    },
+  });
+};
+
+export const useUpdateMetricNoteStatus = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { noteId: string; status: 'open' | 'resolved' | 'archived'; updatedBy?: string }) =>
+      agentOpsGovernanceApi.updateMetricNoteStatus(payload.noteId, { status: payload.status, updatedBy: payload.updatedBy }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'metric-notes'] });
     },
   });
 };

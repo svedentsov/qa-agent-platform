@@ -24,6 +24,7 @@ public class FailureDiagnosticsRetryService {
 
     private final FailureDiagnosticsReadRepository readRepository;
     private final SupportQualityService supportQualityService;
+    private final AgentOpsActorResolver actorResolver;
 
     public Mono<FailureDiagnosticsRetryResponse> retry(UUID sourceRunId, FailureDiagnosticsRetryRequest request) {
         if (sourceRunId == null) {
@@ -35,19 +36,20 @@ public class FailureDiagnosticsRetryService {
         validateMode(mode);
         return readRepository.findScenarioForRun(sourceRunId)
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Support-quality прогон не найден: " + sourceRunId)))
-                .flatMap(source -> supportQualityService.startRun(buildRequest(source, mode, request))
-                        .map(response -> FailureDiagnosticsRetryResponse.builder()
-                                .runId(response.runId())
-                                .status(response.status())
-                                .scorecardId(response.scorecardId())
-                                .diagnosticsPath("/agentops/failure-diagnostics?runId=" + response.runId())
-                                .build()));
+                .flatMap(source -> actorResolver.resolve(request == null ? null : request.createdBy())
+                        .flatMap(actor -> supportQualityService.startRun(buildRequest(source, mode, actor))
+                                .map(response -> FailureDiagnosticsRetryResponse.builder()
+                                        .runId(response.runId())
+                                        .status(response.status())
+                                        .scorecardId(response.scorecardId())
+                                        .diagnosticsPath("/agentops/failure-diagnostics?runId=" + response.runId())
+                                        .build())));
     }
 
     private SupportQualityRunRequest buildRequest(
             ScenarioDetailsRow source,
             String mode,
-            FailureDiagnosticsRetryRequest request
+            String actor
     ) {
         UUID modelVersionId = MODE_LATEST_MODEL_VERSION.equals(mode) ? null : source.modelVersionId();
         return SupportQualityRunRequest.builder()
@@ -60,7 +62,7 @@ public class FailureDiagnosticsRetryService {
                 .language(source.language())
                 .modelName(source.modelName())
                 .temperature(source.temperature())
-                .createdBy(firstNonBlank(request == null ? null : request.createdBy(), "failure-diagnostics"))
+                .createdBy(actor)
                 .build();
     }
 
@@ -87,12 +89,4 @@ public class FailureDiagnosticsRetryService {
         return value == null || value.isBlank() ? fallback : value.trim().toLowerCase(Locale.ROOT);
     }
 
-    private String firstNonBlank(String... values) {
-        for (String value : values) {
-            if (value != null && !value.isBlank()) {
-                return value.trim();
-            }
-        }
-        return null;
-    }
 }

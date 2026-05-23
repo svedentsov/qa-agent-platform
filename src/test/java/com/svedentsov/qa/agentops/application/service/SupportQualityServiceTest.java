@@ -75,6 +75,8 @@ class SupportQualityServiceTest {
     private SupportQualityScenarioExecutionService scenarioExecutionService;
     @Mock
     private AgentOpsScenarioEvidenceService scenarioEvidenceService;
+    @Mock
+    private AgentOpsActorResolver actorResolver;
 
     private SupportQualityService service;
 
@@ -94,13 +96,15 @@ class SupportQualityServiceTest {
                 modelVersionResolver,
                 auditService,
                 scenarioExecutionService,
-                scenarioEvidenceService
+                scenarioEvidenceService,
+                actorResolver
         );
         lenient().when(jsonService.toMap(any())).thenReturn(java.util.Map.of());
         lenient().when(jsonService.toStringList(any())).thenReturn(java.util.List.of());
         lenient().when(jsonService.toJson(any())).thenReturn(Json.of("{}"));
         lenient().when(auditService.record(any(), any(), any(), any(), any(), any())).thenReturn(Mono.empty());
         lenient().when(scenarioEvidenceService.ensureScenarioEvidence(any(), any(), any())).thenReturn(Mono.empty());
+        lenient().when(actorResolver.resolve(any())).thenReturn(Mono.just("security-user"));
     }
 
     @Test
@@ -233,6 +237,10 @@ class SupportQualityServiceTest {
                     }
                     return Mono.just(run);
                 });
+        when(runRepository.findById(any(UUID.class))).thenAnswer(invocation -> Mono.just(AgentOpsEvaluationRun.builder()
+                .id(invocation.getArgument(0))
+                .status("running")
+                .build()));
         when(scoringRuleResolver.resolve(SUPPORT_MODEL_VERSION_ID))
                 .thenReturn(Mono.just(List.of(rule(metricId, groupId))));
         when(metricDefinitionRepository.findAllById(any(Iterable.class)))

@@ -323,7 +323,6 @@ export const FailureDiagnosticsPage: React.FC = () => {
         payload: {
           retryFrom,
           mode: retryMode,
-          createdBy: 'failure-diagnostics-ui',
         },
       });
       toast.success(`Повторный прогон запущен: ${compactId(response.runId)}`);

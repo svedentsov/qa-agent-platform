@@ -165,5 +165,5 @@ export interface DataTableProps<T = unknown> {
   processingIds?: Set<string>;
 }
 
-// Ширина столбца с чекбоксом (18px чекбокс + 16px отступы с каждой стороны = 50px)
-export const CHECKBOX_COLUMN_WIDTH = '50px';
+// Square checkbox cell: 18px checkbox + 9px inset on each side.
+export const CHECKBOX_COLUMN_WIDTH = '36px';

@@ -13,6 +13,7 @@ import com.svedentsov.qa.agentops.domain.scoring.model.ScoreVerdictThresholds;
 import com.svedentsov.qa.agentops.domain.scoring.model.ScoringMetricRule;
 import com.svedentsov.qa.agentops.domain.supportquality.entity.AgentOpsEvaluationRun;
 import com.svedentsov.qa.agentops.domain.supportquality.entity.AgentOpsPackageScenario;
+import com.svedentsov.qa.agentops.domain.supportquality.repository.AgentOpsEvaluationRunRepository;
 import com.svedentsov.qa.shared.llm.LlmClient;
 import com.svedentsov.qa.shared.llm.LlmGateway;
 import com.svedentsov.qa.shared.llm.ModelCapability;
@@ -55,6 +56,7 @@ public class SupportQualityScenarioExecutionService {
     private final ObjectMapper objectMapper;
     private final ScoreVerdictThresholdService verdictThresholdService;
     private final RunInspectorRuntimePersistenceService runtimePersistenceService;
+    private final AgentOpsEvaluationRunRepository runRepository;
 
     public Mono<List<ScenarioExecution>> runScenarios(
             AgentOpsEvaluationRun run,
@@ -64,9 +66,214 @@ public class SupportQualityScenarioExecutionService {
             SupportQualityRunRequest request
     ) {
         List<MetricSpec> metrics = judgeableMetrics(metricRules, definitionsById);
-        return Flux.fromIterable(scenarios)
-                .concatMap(scenario -> runScenario(run, scenario, metrics, request))
-                .collectList();
+        int totalItems = scenarios == null ? 0 : scenarios.size();
+        return recordProgressSignals(run, 0, totalItems)
+                .thenMany(Flux.fromIterable(scenarios == null ? List.<AgentOpsPackageScenario>of() : scenarios)
+                        .index()
+                        .concatMap(indexed -> canContinue(run)
+                                .flatMap(continueRun -> {
+                                    if (!continueRun) {
+                                        return Mono.empty();
+                                    }
+                                    return runScenario(run, indexed.getT2(), metrics, request)
+                                            .flatMap(execution -> recordProgressSignals(run, indexed.getT1().intValue() + 1, totalItems)
+                                                    .thenReturn(execution));
+                                })))
+                .collectList()
+                .flatMap(executions -> recordAggregateQualitySignals(run, executions, request)
+                        .then(recordProgressSignals(run, executions.size(), totalItems))
+                        .thenReturn(executions));
+    }
+
+    private Mono<Boolean> canContinue(AgentOpsEvaluationRun run) {
+        if (run == null || run.getId() == null) {
+            return Mono.just(true);
+        }
+        return runRepository.findById(run.getId())
+                .map(currentRun -> !"paused".equalsIgnoreCase(firstNonBlank(currentRun.getStatus(), "")))
+                .defaultIfEmpty(true);
+    }
+
+    private Mono<Void> recordProgressSignals(AgentOpsEvaluationRun run, int processedItems, int totalItems) {
+        if (run == null || run.getId() == null || totalItems < 1) {
+            return Mono.empty();
+        }
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        int safeProcessed = Math.max(0, Math.min(processedItems, totalItems));
+        int percent = BigDecimal.valueOf(safeProcessed)
+                .multiply(ONE_HUNDRED)
+                .divide(BigDecimal.valueOf(totalItems), 0, RoundingMode.HALF_UP)
+                .intValue();
+        Long estimatedRemainingMs = estimatedRemainingMs(run, safeProcessed, totalItems, now);
+        List<String> metricCodes = List.of("scenario_progress", "run_monitoring");
+        Map<String, Object> provenance = payload(
+                "source", "support_quality_runtime",
+                "agentName", run.getAgentName(),
+                "agentLevel", run.getAgentLevel(),
+                "modelName", run.getModelName()
+        );
+        List<RunInspectorRuntimePersistenceService.SignalValueCommand> signals = List.of(
+                progressSignal(run.getId(), RunMonitoringSignalCodes.PROCESSED_ITEMS, safeProcessed, "count", metricCodes, provenance, now),
+                progressSignal(run.getId(), RunMonitoringSignalCodes.TOTAL_ITEMS, totalItems, "count", metricCodes, provenance, now),
+                progressSignal(run.getId(), RunMonitoringSignalCodes.CURRENT_BATCH_INDEX, safeProcessed, "count", metricCodes, provenance, now),
+                progressSignal(run.getId(), RunMonitoringSignalCodes.TOTAL_BATCHES, totalItems, "count", metricCodes, provenance, now),
+                progressSignal(run.getId(), RunMonitoringSignalCodes.CURRENT_STEP_PERCENT, percent, "percent", metricCodes, provenance, now),
+                progressSignal(run.getId(), RunMonitoringSignalCodes.ESTIMATED_REMAINING_MS, estimatedRemainingMs, "ms", metricCodes, provenance, now)
+        );
+        List<RunInspectorRuntimePersistenceService.TraceEventCommand> events = List.of(traceCommand(
+                run.getId(),
+                "progress_update",
+                "scenario batch progress",
+                safeProcessed >= totalItems ? "completed" : "running",
+                now,
+                now,
+                null,
+                0L,
+                payload(
+                        "processedItems", safeProcessed,
+                        "totalItems", totalItems,
+                        "percent", percent,
+                        "estimatedRemainingMs", estimatedRemainingMs
+                )
+        ));
+        return runtimePersistenceService.recordRuntime(signals, events)
+                .onErrorResume(ignored -> Mono.empty());
+    }
+
+    private Mono<Void> recordAggregateQualitySignals(
+            AgentOpsEvaluationRun run,
+            List<ScenarioExecution> executions,
+            SupportQualityRunRequest request
+    ) {
+        if (run == null || run.getId() == null || executions == null || executions.isEmpty()) {
+            return Mono.empty();
+        }
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        List<String> metricCodes = List.of("support_quality", "run_monitoring");
+        Map<String, Object> provenance = payload(
+                "source", "support_quality_runtime",
+                "aggregation", "scenario_executions",
+                "scenarioCount", executions.size()
+        );
+        long formatErrors = executions.stream().filter(this::formatError).count();
+        long formatWarnings = executions.stream().filter(this::formatWarning).count();
+        BigDecimal matchingQualityScore = averageScore(executions);
+        BigDecimal matchingQualityDelta = metricValue(request, RunMonitoringSignalCodes.MATCHING_QUALITY_DELTA_PERCENT,
+                "quality_delta_percent", "baseline_delta_percent");
+
+        List<RunInspectorRuntimePersistenceService.SignalValueCommand> signals = new java.util.ArrayList<>();
+        signals.add(progressSignal(run.getId(), RunMonitoringSignalCodes.FORMAT_ERROR_COUNT, formatErrors, "count", metricCodes, provenance, now));
+        signals.add(progressSignal(run.getId(), RunMonitoringSignalCodes.FORMAT_WARNING_COUNT, formatWarnings, "count", metricCodes, provenance, now));
+        if (matchingQualityScore != null) {
+            signals.add(progressSignal(run.getId(), RunMonitoringSignalCodes.MATCHING_QUALITY_SCORE, matchingQualityScore, "ratio", metricCodes, provenance, now));
+        }
+        if (matchingQualityDelta != null) {
+            signals.add(progressSignal(run.getId(), RunMonitoringSignalCodes.MATCHING_QUALITY_DELTA_PERCENT, matchingQualityDelta, "percent", metricCodes, provenance, now));
+        }
+        return runtimePersistenceService.recordRuntime(signals, List.of(traceCommand(
+                        run.getId(),
+                        "quality_signals_aggregated",
+                        "support-quality aggregate",
+                        "completed",
+                        now,
+                        now,
+                        null,
+                        0L,
+                        payload(
+                                "formatErrors", formatErrors,
+                                "formatWarnings", formatWarnings,
+                                "matchingQualityScore", matchingQualityScore,
+                                "matchingQualityDeltaPercent", matchingQualityDelta
+                        )
+                )))
+                .onErrorResume(ignored -> Mono.empty());
+    }
+
+    private boolean formatError(ScenarioExecution execution) {
+        if (execution == null || !"failed".equalsIgnoreCase(execution.status())) {
+            return false;
+        }
+        String message = firstNonBlank(execution.errorMessage(), "");
+        String normalized = message.toLowerCase(Locale.ROOT);
+        return normalized.contains("json") || normalized.contains("format") || normalized.contains("формат");
+    }
+
+    private boolean formatWarning(ScenarioExecution execution) {
+        return execution != null && "WARN".equalsIgnoreCase(execution.verdict());
+    }
+
+    private BigDecimal averageScore(List<ScenarioExecution> executions) {
+        List<BigDecimal> scores = executions.stream()
+                .map(ScenarioExecution::score)
+                .filter(score -> score != null)
+                .map(this::scoreRatio)
+                .toList();
+        if (scores.isEmpty()) {
+            return null;
+        }
+        BigDecimal sum = scores.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+        return sum.divide(BigDecimal.valueOf(scores.size()), 4, RoundingMode.HALF_UP).stripTrailingZeros();
+    }
+
+    private BigDecimal scoreRatio(BigDecimal score) {
+        if (score.compareTo(BigDecimal.ONE) <= 0) {
+            return score.setScale(4, RoundingMode.HALF_UP).stripTrailingZeros();
+        }
+        return score.divide(ONE_HUNDRED, 4, RoundingMode.HALF_UP).stripTrailingZeros();
+    }
+
+    private BigDecimal metricValue(SupportQualityRunRequest request, String... keys) {
+        if (request == null || request.metricValues() == null || request.metricValues().isEmpty()) {
+            return null;
+        }
+        for (String key : keys) {
+            BigDecimal value = request.metricValues().get(key);
+            if (value != null) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    private RunInspectorRuntimePersistenceService.SignalValueCommand progressSignal(
+            UUID runId,
+            String signalCode,
+            Object value,
+            String unit,
+            List<String> usedMetricCodes,
+            Map<String, Object> provenance,
+            OffsetDateTime observedAt
+    ) {
+        return RunInspectorRuntimePersistenceService.SignalValueCommand.builder()
+                .runId(runId)
+                .signalCode(signalCode)
+                .signalType("raw")
+                .value(value)
+                .numericValue(number(value))
+                .unit(unit)
+                .source("support_quality_runtime")
+                .qualityStatus("high")
+                .usedMetricCodes(usedMetricCodes)
+                .provenance(provenance)
+                .observedAt(observedAt)
+                .build();
+    }
+
+    private Long estimatedRemainingMs(
+            AgentOpsEvaluationRun run,
+            int processedItems,
+            int totalItems,
+            OffsetDateTime observedAt
+    ) {
+        if (run.getStartedAt() == null || processedItems <= 0 || processedItems >= totalItems) {
+            return null;
+        }
+        long elapsedMs = Math.max(0, Duration.between(run.getStartedAt(), observedAt).toMillis());
+        if (elapsedMs == 0) {
+            return null;
+        }
+        long averageMs = elapsedMs / processedItems;
+        return averageMs * (long) (totalItems - processedItems);
     }
 
     private Mono<ScenarioExecution> runScenario(

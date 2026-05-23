@@ -282,7 +282,6 @@ describe('DomainProfilesPage', () => {
         domainCode: 'rag',
         inheritsFromModelId: 'profile-rag',
         supportedAgentTypes: ['rag-test-data-generator'],
-        createdBy: 'ui',
       },
       expect.objectContaining({
         onSuccess: expect.any(Function),
@@ -304,7 +303,6 @@ describe('DomainProfilesPage', () => {
         modelId: 'profile-rag',
         payload: {
           agentTypes: ['rag-test-data-generator', 'incident-commander'],
-          updatedBy: 'ui',
         },
       },
       expect.objectContaining({
@@ -321,7 +319,6 @@ describe('DomainProfilesPage', () => {
           environment: 'Prod',
           warnThreshold: 0.91,
           failThreshold: 0.65,
-          updatedBy: 'ui',
         }),
       },
       expect.objectContaining({

@@ -83,31 +83,6 @@ const consumerTypeLabel = (value?: string | null): string => {
 const fieldTypeLabel = (field: SignalContractFieldDto): string =>
   field.format ? `${field.jsonType} (${field.format})` : field.jsonType;
 
-const buildSamplePayload = (fields: SignalContractFieldDto[]): Record<string, unknown> => {
-  const payload: Record<string, unknown> = {};
-  fields
-    .filter((field) => field.required)
-    .slice(0, 12)
-    .forEach((field) => {
-      if (field.jsonType === 'integer') {
-        payload[field.fieldPath] = 1;
-      } else if (field.jsonType === 'number') {
-        payload[field.fieldPath] = 1.25;
-      } else if (field.jsonType === 'boolean') {
-        payload[field.fieldPath] = true;
-      } else if (field.jsonType === 'array') {
-        payload[field.fieldPath] = [];
-      } else if (field.jsonType === 'object') {
-        payload[field.fieldPath] = {};
-      } else if (field.format === 'date-time') {
-        payload[field.fieldPath] = new Date().toISOString();
-      } else {
-        payload[field.fieldPath] = `${field.fieldPath}_sample`;
-      }
-    });
-  return payload;
-};
-
 const emptyImpact = {
   total: 0,
   requireUpdate: 0,
@@ -122,6 +97,7 @@ export const SignalContractsPage: React.FC = () => {
   const [showDeprecated, setShowDeprecated] = useState(false);
   const [selectedId, setSelectedId] = useState<string | undefined>();
   const [activeTab, setActiveTab] = useState<InspectorTab>('schema');
+  const [validationPayload, setValidationPayload] = useState('');
 
   const query: SignalContractQuery = useMemo(
     () => ({
@@ -152,6 +128,10 @@ export const SignalContractsPage: React.FC = () => {
     }
   }, [contracts, selectedId]);
 
+  useEffect(() => {
+    setValidationPayload('');
+  }, [selectedId]);
+
   const jsonSchema = useMemo(() => JSON.stringify(detail?.jsonSchema ?? {}, null, 2), [detail?.jsonSchema]);
   const compare = detail?.compare;
   const latestValidation = detail?.latestValidation;
@@ -159,16 +139,36 @@ export const SignalContractsPage: React.FC = () => {
 
   const runValidation = () => {
     const versionId = detail?.contract.currentVersionId;
-    if (!versionId || !detail?.fields.length) {
+    if (!versionId) {
+      return;
+    }
+    const payloadText = validationPayload.trim();
+    if (!payloadText) {
+      toast.error('Вставьте JSON события для проверки');
+      return;
+    }
+    let payload: Record<string, unknown>;
+    try {
+      const parsed = JSON.parse(payloadText) as unknown;
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        toast.error('JSON события должен быть объектом');
+        return;
+      }
+      payload = parsed as Record<string, unknown>;
+    } catch {
+      toast.error('JSON события содержит ошибку');
       return;
     }
     validateMutation.mutate(
       {
         versionId,
         payload: {
-          payload: buildSamplePayload(detail.fields),
-          context: { source: 'signal-contracts-ui' },
-          createdBy: 'frontend',
+          payload,
+          context: {
+            source: 'signal-contracts-ui',
+            contractCode: detail?.contract.code,
+            version: detail?.contract.version,
+          },
         },
       },
       {
@@ -305,6 +305,8 @@ export const SignalContractsPage: React.FC = () => {
                     validation={latestValidation}
                     onRunValidation={runValidation}
                     running={validateMutation.isPending}
+                    payloadText={validationPayload}
+                    onPayloadTextChange={setValidationPayload}
                   />
                 ) : null}
                 {activeTab === 'consumers' ? <ConsumersTab consumers={detail.consumers} /> : null}
@@ -412,10 +414,21 @@ interface ChecksTabProps {
   } | null;
   running: boolean;
   onRunValidation: () => void;
+  payloadText: string;
+  onPayloadTextChange: (value: string) => void;
 }
 
-const ChecksTab: React.FC<ChecksTabProps> = ({ validation, running, onRunValidation }) => (
+const ChecksTab: React.FC<ChecksTabProps> = ({ validation, running, onRunValidation, payloadText, onPayloadTextChange }) => (
   <div className={styles.signalContractChecks}>
+    <label className={styles.signalContractPayloadEditor}>
+      <span>JSON события</span>
+      <textarea
+        className={styles.textarea}
+        rows={7}
+        value={payloadText}
+        onChange={(event) => onPayloadTextChange(event.target.value)}
+      />
+    </label>
     <div className={styles.signalContractValidationSummary}>
       <span className={`${styles.signalContractBadge} ${statusTone(validation?.status)}`}>
         {statusLabel(validation?.status)}
@@ -424,7 +437,7 @@ const ChecksTab: React.FC<ChecksTabProps> = ({ validation, running, onRunValidat
       <span>{validation?.warningCount ?? 0} предупреждений</span>
       <button type="button" className={styles.signalContractMiniButton} onClick={onRunValidation} disabled={running}>
         <ShieldCheck size={14} />
-        Проверить пример
+        Проверить событие
       </button>
     </div>
     <div className={styles.signalContractValidationList}>

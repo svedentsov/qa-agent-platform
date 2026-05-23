@@ -1,5 +1,5 @@
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MetricsHubResponse } from '../../types';
 import { MetricsHubDashboard } from './MetricsHubDashboard';
 
@@ -17,9 +17,9 @@ const dashboard: MetricsHubResponse = {
   metrics: [
     {
       metricCode: 'accuracy',
-      metricName: 'Accuracy',
+      metricName: 'Точность',
       groupCode: 'quality',
-      groupName: 'Quality',
+      groupName: 'Качество',
       rawValue: 86.3,
       normalizedScore: 86.3,
       weightPercent: 20,
@@ -29,9 +29,9 @@ const dashboard: MetricsHubResponse = {
     },
     {
       metricCode: 'drift',
-      metricName: 'Drift Score',
+      metricName: 'Оценка дрейфа',
       groupCode: 'reliability',
-      groupName: 'Reliability',
+      groupName: 'Надежность',
       rawValue: 41.7,
       normalizedScore: 41.7,
       weightPercent: 10,
@@ -43,7 +43,7 @@ const dashboard: MetricsHubResponse = {
   hardGateResults: [
     {
       metricCode: 'drift',
-      metricName: 'Drift Score',
+      metricName: 'Оценка дрейфа',
       rawValue: 41.7,
       failThreshold: 60,
       passed: false,
@@ -53,7 +53,7 @@ const dashboard: MetricsHubResponse = {
   topContributors: [
     {
       metricCode: 'accuracy',
-      metricName: 'Accuracy',
+      metricName: 'Точность',
       contribution: 17.26,
     },
   ],
@@ -62,7 +62,7 @@ const dashboard: MetricsHubResponse = {
       id: 'r1',
       priority: 'HIGH',
       title: 'Снизить дрейф',
-      description: 'Обновить baseline на свежих продуктивных данных.',
+      description: 'Обновить базовую линию на свежих продуктивных данных.',
       status: 'open',
       createdAt: '2026-04-24T10:00:00.000Z',
       updatedAt: '2026-04-24T10:00:00.000Z',
@@ -75,22 +75,26 @@ describe('MetricsHubDashboard', () => {
     cleanup();
   });
 
-  it('renders score summary, metric rows and recommendations', () => {
-    render(<MetricsHubDashboard dashboard={dashboard} />);
+  it('отображает итоговую оценку, строки метрик и рекомендации', () => {
+    const onOpenMetricRiskDashboard = vi.fn();
+    render(<MetricsHubDashboard dashboard={dashboard} onOpenMetricRiskDashboard={onOpenMetricRiskDashboard} />);
 
     expect(screen.getAllByText('82.4 /100')[0]).toBeTruthy();
-    expect(screen.getAllByText('Accuracy')[0]).toBeTruthy();
-    expect(screen.getAllByText('Drift Score')[0]).toBeTruthy();
+    expect(screen.getAllByText('Точность')[0]).toBeTruthy();
+    expect(screen.getAllByText('Оценка дрейфа')[0]).toBeTruthy();
     expect(screen.getByText('Снизить дрейф')).toBeTruthy();
+
+    fireEvent.click(screen.getByTitle('Открыть панель риска для accuracy'));
+    expect(onOpenMetricRiskDashboard).toHaveBeenCalledWith('accuracy');
   });
 
-  it('renders error state', () => {
-    render(<MetricsHubDashboard errorMessage="backend unavailable" />);
+  it('отображает состояние ошибки', () => {
+    render(<MetricsHubDashboard errorMessage="сервер недоступен" />);
 
-    expect(screen.getByText(/backend unavailable/)).toBeTruthy();
+    expect(screen.getByText(/сервер недоступен/)).toBeTruthy();
   });
 
-  it('renders partial dashboard response without crashing', () => {
+  it('отображает частичный ответ панели без падения', () => {
     const partialDashboard = {
       headerMeta: {
         generatedAt: '2026-04-24T10:00:00.000Z',

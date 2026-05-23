@@ -86,6 +86,9 @@ class AgentOpsAlertsWorkspaceServiceTest {
     @Mock
     private AgentOpsAuditService auditService;
 
+    @Mock
+    private AgentOpsActorResolver actorResolver;
+
     private AgentOpsAlertsWorkspaceService service;
     private AgentOpsJsonService jsonService;
 
@@ -102,8 +105,15 @@ class AgentOpsAlertsWorkspaceServiceTest {
                 notificationRepository,
                 actionRepository,
                 jsonService,
-                auditService
+                auditService,
+                actorResolver
         );
+        org.mockito.Mockito.lenient()
+                .when(actorResolver.resolve(nullable(String.class)))
+                .thenAnswer(invocation -> {
+                    String actor = invocation.getArgument(0);
+                    return Mono.just(actor == null ? "security-user" : actor);
+                });
     }
 
     @Test

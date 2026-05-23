@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useRouter } from '../../../../hooks/useRouter';
@@ -232,9 +232,13 @@ describe('ScenarioBuilderPage runtime diagnostics', () => {
 
     render(<ScenarioBuilderPage />);
 
-    await user.type(screen.getByLabelText(/Название сценария/), 'Checkout runtime');
-    await user.type(screen.getByLabelText(/Цель проверки/), 'Проверить полный runtime pipeline агента после запуска.');
-    await user.type(screen.getByLabelText(/Критерии успеха/), 'Все обязательные события runtime должны быть сохранены и связаны с метриками.');
+    fireEvent.change(screen.getByLabelText(/Название сценария/), { target: { value: 'Checkout runtime' } });
+    fireEvent.change(screen.getByLabelText(/Цель проверки/), {
+      target: { value: 'Проверить полный runtime pipeline агента после запуска.' },
+    });
+    fireEvent.change(screen.getByLabelText(/Критерии успеха/), {
+      target: { value: 'Все обязательные события runtime должны быть сохранены и связаны с метриками.' },
+    });
     await user.click(screen.getByRole('button', { name: /Сохранить и запустить/ }));
 
     await waitFor(() => {

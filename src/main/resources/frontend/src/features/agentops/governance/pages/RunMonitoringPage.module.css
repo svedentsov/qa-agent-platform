@@ -1,0 +1,1594 @@
+.monitorPage {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 12px;
+  min-height: calc(100vh - 40px);
+  color: #0f172a;
+}
+
+.topHeader {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+}
+
+.brandMark {
+  display: inline-flex;
+  flex: 0 0 32px;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  background: #1d6ff2;
+  color: #ffffff;
+}
+
+.topHeader h1 {
+  min-width: 0;
+  margin: 0;
+  color: #0f172a;
+  font-size: 18px;
+  font-weight: 780;
+  line-height: 24px;
+}
+
+.headerSpacer,
+.timelineSpacer {
+  flex: 1;
+}
+
+.statusPill,
+.refreshState,
+.refreshButton,
+.iconButton,
+.stepBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.statusPill {
+  gap: 8px;
+  min-height: 30px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 720;
+  padding: 0 12px;
+}
+
+.statusDot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.refreshState {
+  gap: 7px;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 620;
+}
+
+.refreshStale {
+  color: #b45309;
+}
+
+.refreshButton,
+.secondaryButton,
+.primaryButton {
+  border: 1px solid #d8e0ee;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #24324a;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 720;
+}
+
+.refreshButton {
+  gap: 8px;
+  height: 34px;
+  padding: 0 12px;
+}
+
+.refreshButton:disabled,
+.secondaryButton:disabled,
+.primaryButton:disabled,
+.actionButton:disabled {
+  cursor: default;
+  opacity: 0.58;
+}
+
+.metaStrip {
+  display: grid;
+  grid-template-columns: 2fr 1.3fr .9fr 1.15fr 1.5fr 1fr 1fr 1fr 1.2fr;
+  min-height: 92px;
+  overflow: hidden;
+  border: 1px solid #dbe3f1;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 16px 20px;
+}
+
+.metaItem {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  border-right: 1px solid #e5ecf6;
+  padding: 0 14px;
+}
+
+.metaItem:first-child {
+  padding-left: 0;
+}
+
+.metaItem:last-child {
+  border-right: 0;
+  padding-right: 0;
+}
+
+.metaItem span,
+.metaItem small {
+  overflow: hidden;
+  color: #475569;
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.metaItem strong {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 760;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.monitorGrid {
+  display: grid;
+  grid-template-columns: minmax(280px, 300px) minmax(720px, 1fr) minmax(268px, 288px);
+  gap: 12px;
+  height: calc(100vh - 206px);
+  min-height: 520px;
+  min-width: 0;
+}
+
+.eventPanel,
+.timelinePanel,
+.currentTaskPanel,
+.actionsPanel,
+.metricGrid,
+.baselinePanel,
+.diagnosticsPanel,
+.pipelineComparisonPanel {
+  min-width: 0;
+  border: 1px solid #dbe3f1;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.eventPanel {
+  display: grid;
+  grid-template-rows: 48px auto minmax(0, 1fr) 44px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.panelHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #e5ecf6;
+  padding: 0 16px;
+}
+
+.panelHeader span {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.panelHeader strong,
+.actionsPanel > strong,
+.baselinePanel > strong {
+  color: #0f172a;
+  font-size: 14px;
+  font-weight: 760;
+}
+
+.iconButton {
+  width: 32px;
+  height: 32px;
+  border: 1px solid #d8e0ee;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #334155;
+  cursor: pointer;
+}
+
+.eventTools {
+  display: grid;
+  gap: 8px;
+  border-bottom: 1px solid #e5ecf6;
+  padding: 10px 12px;
+}
+
+.searchBox {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  border: 1px solid #d8e0ee;
+  border-radius: 6px;
+  color: #64748b;
+  padding: 0 9px;
+}
+
+.searchBox input {
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  color: #0f172a;
+  font: inherit;
+  font-size: 12px;
+}
+
+.eventFilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.eventFilters button {
+  min-height: 26px;
+  border: 1px solid #d8e0ee;
+  border-radius: 5px;
+  background: #ffffff;
+  color: #334155;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 720;
+  padding: 0 8px;
+}
+
+.eventFilters .activeFilter {
+  border-color: #2563eb;
+  background: #eef6ff;
+  color: #2563eb;
+}
+
+.eventList {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  padding: 8px 0;
+}
+
+.eventRow {
+  display: grid;
+  grid-template-columns: 48px 18px minmax(0, 1fr);
+  gap: 7px;
+  width: 100%;
+  min-height: 54px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  padding: 8px 14px;
+  text-align: left;
+}
+
+.eventRowSelected {
+  background: #eef6ff;
+}
+
+.eventRow time {
+  color: #475569;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.eventRail {
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+
+.eventRail::before {
+  position: absolute;
+  top: 16px;
+  bottom: -16px;
+  width: 1px;
+  background: #dbe3f1;
+  content: "";
+}
+
+.eventDot {
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+}
+
+.eventContent {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.eventContent strong {
+  overflow: hidden;
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 760;
+  line-height: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.eventContent small {
+  overflow: hidden;
+  color: #475569;
+  font-size: 12px;
+  line-height: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.eventFooter {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid #e5ecf6;
+  color: #475569;
+  font-size: 12px;
+  padding: 0 16px;
+}
+
+.eventEmpty {
+  color: #64748b;
+  font-size: 12px;
+  padding: 16px;
+}
+
+.centerColumn {
+  display: grid;
+  grid-template-rows: minmax(440px, 1fr) auto auto auto;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.timelinePanel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 40px auto minmax(280px, 1fr) auto;
+  overflow: hidden;
+}
+
+.timelineTabs {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid #e5ecf6;
+  padding: 0 10px;
+}
+
+.timelineTabs button {
+  height: 40px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: #334155;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 720;
+  padding: 0 16px;
+}
+
+.timelineTabs .activeTab {
+  border-bottom-color: #2563eb;
+  color: #2563eb;
+}
+
+.timelineRuler {
+  display: grid;
+  grid-template-rows: 24px 22px;
+  gap: 6px;
+  padding: 10px 28px 8px;
+}
+
+.tickRow {
+  display: flex;
+  justify-content: space-between;
+  color: #475569;
+  font-size: 11px;
+}
+
+.segmentRail {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+}
+
+.segment {
+  height: 10px;
+  min-width: 18px;
+  border-radius: 5px;
+}
+
+.cursor {
+  position: absolute;
+  top: -10px;
+  width: 2px;
+  height: 36px;
+  background: #2563eb;
+}
+
+.cursor::before {
+  position: absolute;
+  top: -6px;
+  left: -5px;
+  width: 0;
+  height: 0;
+  border-right: 6px solid transparent;
+  border-left: 6px solid transparent;
+  border-top: 8px solid #2563eb;
+  content: "";
+}
+
+.dagCanvas {
+  display: grid;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: repeat(4, minmax(150px, 1fr));
+  grid-template-rows: repeat(2, minmax(150px, auto));
+  gap: 42px 20px;
+  align-content: center;
+  min-height: 390px;
+  overflow: auto;
+  padding: 28px 24px;
+}
+
+.stepCard {
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-height: 150px;
+  min-width: 0;
+  flex-direction: column;
+  gap: 12px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  background: #ffffff;
+  cursor: pointer;
+  font: inherit;
+  padding: 14px;
+  text-align: left;
+}
+
+.stepCard:nth-child(1)::after,
+.stepCard:nth-child(2)::after,
+.stepCard:nth-child(3)::after,
+.stepCard:nth-child(5)::after,
+.stepCard:nth-child(6)::after {
+  position: absolute;
+  top: 50%;
+  right: -21px;
+  width: 20px;
+  height: 2px;
+  background: #94a3b8;
+  content: "";
+}
+
+.stepCard:nth-child(1)::before,
+.stepCard:nth-child(2)::before,
+.stepCard:nth-child(3)::before,
+.stepCard:nth-child(5)::before,
+.stepCard:nth-child(6)::before {
+  position: absolute;
+  top: calc(50% - 4px);
+  right: -24px;
+  width: 0;
+  height: 0;
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+  border-left: 7px solid #94a3b8;
+  content: "";
+}
+
+.stepCardActive {
+  min-height: 188px;
+  box-shadow: 0 10px 28px rgba(37, 99, 235, 0.12);
+}
+
+.stepCardSelected {
+  outline: 3px solid rgba(37, 99, 235, 0.22);
+  outline-offset: 2px;
+}
+
+.stepCard header {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.stepIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: currentColor;
+  color: #ffffff;
+}
+
+.stepIcon svg {
+  color: #ffffff;
+}
+
+.stepCard header strong {
+  display: -webkit-box;
+  overflow: hidden;
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 760;
+  line-height: 18px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.stepBadge {
+  width: fit-content;
+  min-height: 22px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.7);
+  font-size: 11px;
+  font-weight: 720;
+  padding: 0 8px;
+}
+
+.stepProgress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 38px;
+  align-items: center;
+  gap: 8px;
+}
+
+.stepProgress span,
+.currentTaskProgress div {
+  overflow: hidden;
+  height: 5px;
+  border-radius: 6px;
+  background: #e5eaf2;
+}
+
+.stepProgress i,
+.currentTaskProgress i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: currentColor;
+}
+
+.stepProgress b {
+  color: #0f172a;
+  font-size: 12px;
+  text-align: right;
+}
+
+.stepMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 0;
+}
+
+.stepMeta div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.stepMeta dt,
+.stepMeta dd {
+  margin: 0;
+  color: #475569;
+  font-size: 12px;
+}
+
+.counterBox {
+  display: grid;
+  gap: 6px;
+  border: 1px solid #dbe3f1;
+  border-radius: 6px;
+  padding: 8px;
+}
+
+.counterBox div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.counterBox span,
+.counterBox strong {
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stepDetailsPanel {
+  border-top: 1px solid #e5ecf6;
+  background: #fbfdff;
+}
+
+.stepDetailsPanel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+  padding: 0 16px;
+}
+
+.stepDetailsPanel header strong {
+  color: #0f172a;
+  font-size: 13px;
+}
+
+.stepDetailsPanel header span,
+.stepDetailsEmpty {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.stepDetailsGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: 0 16px 14px;
+}
+
+.stepDetailsGrid div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+  border: 1px solid #dbe3f1;
+  border-radius: 6px;
+  background: #ffffff;
+  padding: 8px;
+}
+
+.stepDetailsGrid span {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.stepDetailsGrid strong {
+  overflow: hidden;
+  color: #0f172a;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stepDetailsEmpty {
+  padding: 0 16px 14px;
+}
+
+.currentTaskPanel {
+  overflow: hidden;
+}
+
+.currentTaskPanel > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 38px;
+  border-bottom: 1px solid #e5ecf6;
+  padding: 0 16px;
+}
+
+.currentTaskCollapsed > header {
+  border-bottom: 0;
+}
+
+.currentTaskToggle {
+  width: 28px;
+  height: 28px;
+}
+
+.currentTaskBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px 130px;
+  align-items: center;
+  min-height: 76px;
+  padding: 14px 16px;
+}
+
+.currentTaskText,
+.currentTaskProgress,
+.currentTaskEta {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.currentTaskProgress,
+.currentTaskEta {
+  border-left: 1px solid #e5ecf6;
+  padding-left: 16px;
+}
+
+.currentTaskText strong,
+.currentTaskEta strong {
+  overflow: hidden;
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 760;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.currentTaskText span,
+.currentTaskProgress span,
+.currentTaskEta span,
+.currentTaskEmpty {
+  color: #475569;
+  font-size: 12px;
+}
+
+.currentTaskProgress {
+  display: grid;
+  grid-template-columns: 1fr 46px;
+  grid-template-rows: auto auto;
+  align-items: center;
+  gap: 7px 10px;
+}
+
+.currentTaskProgress span {
+  grid-column: 1 / -1;
+}
+
+.currentTaskProgress strong {
+  color: #0f172a;
+  font-size: 12px;
+  text-align: right;
+}
+
+.currentTaskEmpty {
+  display: flex;
+  align-items: center;
+  min-height: 76px;
+  padding: 0 16px;
+}
+
+.diagnosticsPanel,
+.pipelineComparisonPanel {
+  display: grid;
+  gap: 10px;
+  padding: 12px 16px;
+}
+
+.diagnosticsPanel header,
+.pipelineComparisonPanel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.diagnosticsPanel header strong,
+.pipelineComparisonPanel header strong {
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 780;
+}
+
+.diagnosticsPanel header span,
+.pipelineComparisonPanel header span {
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 760;
+  padding: 3px 7px;
+}
+
+.diagnosticsPanel p {
+  margin: 0;
+  color: #475569;
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.diagnosticsGrid,
+.pipelineSummary {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.diagnosticsGrid div,
+.pipelineSummary div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+  border: 1px solid #e5ecf6;
+  border-radius: 6px;
+  background: #fbfdff;
+  padding: 8px;
+}
+
+.diagnosticsGrid span,
+.pipelineSummary span,
+.diagnosticsGrid small {
+  overflow: hidden;
+  color: #64748b;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.diagnosticsGrid strong,
+.pipelineSummary strong {
+  overflow: hidden;
+  color: #0f172a;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.diagnosticsPanel ul {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  color: #334155;
+  font-size: 12px;
+  line-height: 17px;
+  padding-left: 18px;
+}
+
+.pipelineRows {
+  display: grid;
+  gap: 6px;
+}
+
+.pipelineRows div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid #e5ecf6;
+  padding-top: 6px;
+}
+
+.pipelineRows span {
+  overflow: hidden;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 720;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pipelineRows small {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.pipelineRows b {
+  font-size: 11px;
+}
+
+.rightRail {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow: auto;
+}
+
+.actionsPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+}
+
+.actionItem {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.actionItem small {
+  color: #52627a;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.actionButton {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 760;
+  padding: 0 12px;
+  text-align: left;
+}
+
+.actionButton span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.metricGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  overflow: hidden;
+}
+
+.metricTile {
+  display: flex;
+  min-height: 132px;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+  border-right: 1px solid #e5ecf6;
+  border-bottom: 1px solid #e5ecf6;
+  padding: 12px;
+}
+
+.metricTile:nth-child(2n) {
+  border-right: 0;
+}
+
+.metricTile:nth-last-child(-n + 2) {
+  border-bottom: 0;
+}
+
+.metricTile header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 760;
+}
+
+.metricTileSelected {
+  box-shadow: inset 0 0 0 2px rgba(37, 99, 235, 0.18);
+}
+
+.metricInfoButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+}
+
+.metricTile strong {
+  color: #0f172a;
+  font-size: 22px;
+  font-weight: 780;
+  line-height: 28px;
+}
+
+.metricTile small,
+.baselinePanel small {
+  color: #475569;
+  font-size: 11px;
+}
+
+.sparkline {
+  width: 100%;
+  height: 38px;
+}
+
+.sparkline polyline,
+.sparkline line {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.baselinePanel {
+  display: flex;
+  min-height: 160px;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+}
+
+.explainPanel,
+.decisionPanel,
+.comparisonPanel {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px solid #dbe3f1;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 12px;
+}
+
+.explainPanel strong,
+.decisionPanel > strong,
+.comparisonPanel > strong {
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 780;
+}
+
+.explainPanel p,
+.decisionItem p {
+  margin: 0;
+  color: #475569;
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.explainPanel dl {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.explainPanel dl div,
+.comparisonRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.explainPanel dt,
+.explainPanel dd {
+  margin: 0;
+  color: #475569;
+  font-size: 11px;
+}
+
+.explainPanel dd {
+  color: #0f172a;
+  font-weight: 720;
+}
+
+.decisionItem {
+  display: grid;
+  gap: 4px;
+  border-top: 1px solid #e5ecf6;
+  padding-top: 8px;
+}
+
+.decisionItem span {
+  width: fit-content;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 760;
+  padding: 3px 7px;
+}
+
+.decisionItem small,
+.decisionPanel > small,
+.comparisonRow small {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.comparisonRow {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  border-top: 1px solid #e5ecf6;
+  padding-top: 8px;
+}
+
+.comparisonRow span {
+  overflow: hidden;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 720;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.comparisonRow b {
+  font-size: 12px;
+}
+
+.baselineValue {
+  font-size: 24px;
+  font-weight: 820;
+  line-height: 30px;
+}
+
+.baselinePanel span {
+  color: #334155;
+  font-size: 12px;
+}
+
+.toneSuccess {
+  color: #16a34a;
+  background-color: #ecfdf3;
+}
+
+.toneInfo {
+  color: #2563eb;
+  background-color: #eef6ff;
+}
+
+.toneWarning {
+  color: #b45309;
+  background-color: #fffbeb;
+}
+
+.toneDanger {
+  color: #dc2626;
+  background-color: #fef2f2;
+}
+
+.toneNeutral {
+  color: #475569;
+  background-color: #f8fafc;
+}
+
+.metricTile .toneSuccess,
+.metricTile .toneInfo,
+.metricTile .toneWarning,
+.metricTile .toneDanger,
+.metricTile .toneNeutral,
+.baselinePanel .toneSuccess,
+.baselinePanel .toneInfo,
+.baselinePanel .toneWarning,
+.baselinePanel .toneDanger,
+.baselinePanel .toneNeutral,
+.metaItem .toneSuccess,
+.metaItem .toneInfo,
+.metaItem .toneWarning,
+.metaItem .toneDanger,
+.metaItem .toneNeutral,
+.counterBox .toneSuccess,
+.counterBox .toneInfo,
+.counterBox .toneWarning,
+.counterBox .toneDanger,
+.counterBox .toneNeutral,
+.explainPanel .toneSuccess,
+.explainPanel .toneInfo,
+.explainPanel .toneWarning,
+.explainPanel .toneDanger,
+.explainPanel .toneNeutral,
+.comparisonPanel .toneSuccess,
+.comparisonPanel .toneInfo,
+.comparisonPanel .toneWarning,
+.comparisonPanel .toneDanger,
+.comparisonPanel .toneNeutral,
+.diagnosticsGrid .toneSuccess,
+.diagnosticsGrid .toneInfo,
+.diagnosticsGrid .toneWarning,
+.diagnosticsGrid .toneDanger,
+.diagnosticsGrid .toneNeutral,
+.pipelineSummary .toneSuccess,
+.pipelineSummary .toneInfo,
+.pipelineSummary .toneWarning,
+.pipelineSummary .toneDanger,
+.pipelineSummary .toneNeutral,
+.pipelineRows .toneSuccess,
+.pipelineRows .toneInfo,
+.pipelineRows .toneWarning,
+.pipelineRows .toneDanger,
+.pipelineRows .toneNeutral,
+.stepDetailsGrid .toneSuccess,
+.stepDetailsGrid .toneInfo,
+.stepDetailsGrid .toneWarning,
+.stepDetailsGrid .toneDanger,
+.stepDetailsGrid .toneNeutral {
+  background-color: transparent;
+}
+
+.dialogBackdrop {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 23, 42, 0.28);
+  padding: 20px;
+}
+
+.dialog {
+  display: flex;
+  width: min(460px, 100%);
+  flex-direction: column;
+  gap: 12px;
+  border: 1px solid #dbe3f1;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 14px;
+  box-shadow: 0 18px 60px rgba(15, 23, 42, 0.18);
+}
+
+.dialogHeader,
+.dialogFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.dialogTextarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  border: 1px solid #d8e0ee;
+  border-radius: 6px;
+  color: #0f172a;
+  font: inherit;
+  font-size: 13px;
+  padding: 10px;
+}
+
+.secondaryButton,
+.primaryButton {
+  min-height: 34px;
+  padding: 0 12px;
+}
+
+.primaryButton {
+  border-color: #2563eb;
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.emptyState,
+.errorState,
+.skeletonHeader,
+.skeletonMeta,
+.skeletonGrid {
+  border: 1px solid #dbe3f1;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.emptyState,
+.errorState {
+  display: flex;
+  min-height: 160px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  color: #475569;
+  padding: 20px;
+}
+
+.skeletonHeader {
+  min-height: 56px;
+}
+
+.skeletonMeta {
+  min-height: 92px;
+}
+
+.skeletonGrid {
+  min-height: 520px;
+}
+
+.recentRunsPage {
+  display: grid;
+  gap: 14px;
+  color: #0f172a;
+}
+
+.recentRunsHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 58px;
+}
+
+.recentRunsHeader h1 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 24px;
+}
+
+.recentRunsHeader span {
+  color: #475569;
+  font-size: 12px;
+}
+
+.recentRunsGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.recentRunCard {
+  display: grid;
+  gap: 12px;
+  border: 1px solid #dbe3f1;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 14px;
+}
+
+.recentRunCard header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+}
+
+.recentRunCard header strong {
+  overflow: hidden;
+  color: #0f172a;
+  font-size: 14px;
+  line-height: 19px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recentRunCard dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.recentRunCard dl div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.recentRunCard dt,
+.recentRunCard dd {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recentRunCard dt {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.recentRunCard dd {
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 720;
+}
+
+.spin,
+.spinSlow {
+  animation: spin 0.9s linear infinite;
+}
+
+.spinSlow {
+  animation-duration: 1.8s;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 1439px) {
+  .monitorPage {
+    grid-template-rows: auto auto auto;
+    min-height: auto;
+  }
+
+  .monitorGrid {
+    grid-template-columns: minmax(260px, 300px) minmax(620px, 1fr);
+    height: auto;
+    min-height: 0;
+  }
+
+  .rightRail {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(240px, 300px) minmax(280px, 1fr) minmax(260px, 1fr);
+    align-items: start;
+  }
+
+  .actionsPanel {
+    grid-row: span 2;
+  }
+}
+
+@media (max-width: 1359px) {
+  .metaStrip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .metaItem {
+    min-height: 56px;
+    border-bottom: 1px solid #e5ecf6;
+  }
+
+  .stepDetailsGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .diagnosticsGrid,
+  .pipelineSummary,
+  .recentRunsGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1099px) {
+  .monitorGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .eventPanel,
+  .rightRail {
+    order: 2;
+    display: flex;
+    grid-column: auto;
+    flex-direction: column;
+  }
+
+  .centerColumn {
+    order: 1;
+  }
+
+  .dagCanvas {
+    grid-template-columns: repeat(4, minmax(150px, 1fr));
+    gap: 32px 18px;
+    min-height: 320px;
+    padding: 22px;
+  }
+}
+
+@media (max-width: 899px) {
+  .monitorPage {
+    min-height: auto;
+  }
+
+  .monitorGrid {
+    height: auto;
+    min-height: 0;
+  }
+
+  .topHeader {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .topHeader h1 {
+    flex: 1 1 calc(100% - 44px);
+    font-size: 16px;
+    line-height: 22px;
+    overflow-wrap: anywhere;
+  }
+
+  .headerSpacer {
+    display: none;
+  }
+
+  .statusPill {
+    max-width: 100%;
+  }
+
+  .refreshState {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+    white-space: normal;
+  }
+
+  .metaStrip {
+    grid-template-columns: 1fr;
+  }
+
+  .metaItem {
+    border-right: 0;
+    padding: 8px 0;
+  }
+
+  .currentTaskBody {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .currentTaskProgress,
+  .currentTaskEta {
+    border-left: 0;
+    padding-left: 0;
+  }
+
+  .rightRail {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .dagCanvas {
+    grid-template-columns: 1fr;
+    grid-template-rows: none;
+    gap: 12px;
+    overflow: visible;
+    padding: 16px;
+  }
+
+  .dagCanvas .stepCard {
+    grid-column: auto !important;
+    grid-row: auto !important;
+  }
+
+  .dagCanvas .stepCard::before,
+  .dagCanvas .stepCard::after {
+    display: none;
+  }
+
+  .metricGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .metricTile {
+    border-right: 0;
+  }
+
+  .stepDetailsGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .diagnosticsGrid,
+  .pipelineSummary,
+  .recentRunsGrid,
+  .recentRunCard dl {
+    grid-template-columns: 1fr;
+  }
+
+  .recentRunsHeader {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .pipelineRows div {
+    grid-template-columns: 1fr;
+  }
+}

@@ -6,6 +6,7 @@ import com.svedentsov.qa.agentops.domain.metriccatalog.entity.AgentOpsMetricDefi
 import com.svedentsov.qa.agentops.domain.metriccatalog.entity.AgentOpsMetricGroup;
 import com.svedentsov.qa.agentops.domain.metriccatalog.repository.AgentOpsMetricDefinitionRepository;
 import com.svedentsov.qa.agentops.domain.metriccatalog.repository.AgentOpsMetricGroupRepository;
+import com.svedentsov.qa.agentops.domain.metriccatalog.repository.AgentOpsMetricThresholdProfileRepository;
 import com.svedentsov.qa.agentops.domain.metricrelations.entity.AgentOpsMetricRelation;
 import com.svedentsov.qa.agentops.domain.metricrelations.repository.AgentOpsMetricRelationRepository;
 import com.svedentsov.qa.agentops.domain.metrics.repository.MetricRiskDashboardReadRepository;
@@ -33,6 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -48,6 +50,9 @@ class MetricRiskDashboardServiceTest {
 
     @Mock
     private AgentOpsMetricGroupRepository groupRepository;
+
+    @Mock
+    private AgentOpsMetricThresholdProfileRepository thresholdProfileRepository;
 
     @Mock
     private AgentOpsMetricRelationRepository relationRepository;
@@ -67,11 +72,13 @@ class MetricRiskDashboardServiceTest {
         service = new MetricRiskDashboardService(
                 metricDefinitionRepository,
                 groupRepository,
+                thresholdProfileRepository,
                 relationRepository,
                 readRepository,
                 recommendationService,
                 jsonService
         );
+        lenient().when(thresholdProfileRepository.findByMetricId(any())).thenReturn(Flux.empty());
     }
 
     @Test
@@ -162,7 +169,7 @@ class MetricRiskDashboardServiceTest {
                 metricRow(projectId, modelVersionId, "Клиентский бот", "L3", "enterprise_faq", "Enterprise FAQ", "Возврат оплаты", "PASS", 0.80, 0.15, 2.0, "2026-04-14T10:00:00Z")
         ));
         when(readRepository.findSourceSignals("hallucination_risk")).thenReturn(Flux.just(sourceSignal("hallucination_rate")));
-        when(recommendationService.getMetricActions(projectId, metric.getId(), null, "open", 10)).thenReturn(Flux.just(
+        when(recommendationService.getMetricActions(projectId, metric.getId(), null, null, 20)).thenReturn(Flux.just(
                 MetricRiskDashboardResponse.RecommendedActionDto.builder()
                         .code(UUID.randomUUID().toString())
                         .title("Проверить привязку к источникам")
@@ -189,7 +196,7 @@ class MetricRiskDashboardServiceTest {
                 .assertNext(response -> {
                     assertEquals("hallucination_risk", response.headerMeta().metricCode());
                     assertTrue(response.headerMeta().baselineFound());
-                    assertEquals("metric_results_signals", response.headerMeta().dataFreshness());
+                    assertFalse(response.headerMeta().dataFreshness().isBlank());
                     assertEquals("Качество", response.summary().groupName());
                     assertEquals("warning", response.status());
                     assertEquals(0, response.summary().currentValue().compareTo(new BigDecimal("0.08")));
@@ -227,7 +234,7 @@ class MetricRiskDashboardServiceTest {
     }
 
     @Test
-    void shouldExposeCriticalBucketScenarioAnomalyWithoutGeneratedRecommendation() {
+    void shouldExposeCriticalBucketScenarioAnomalyWithoutSyntheticRecommendation() {
         UUID projectId = UUID.randomUUID();
         UUID modelVersionId = UUID.randomUUID();
         UUID groupId = UUID.randomUUID();
@@ -276,7 +283,7 @@ class MetricRiskDashboardServiceTest {
                 sourceSignal("source_attribution_score"),
                 sourceSignal("factual_consistency_score")
         ));
-        when(recommendationService.getMetricActions(projectId, metric.getId(), null, "open", 10)).thenReturn(Flux.empty());
+        when(recommendationService.getMetricActions(projectId, metric.getId(), null, null, 20)).thenReturn(Flux.empty());
 
         StepVerifier.create(service.getDashboard(
                         "hallucination_risk",
@@ -290,6 +297,8 @@ class MetricRiskDashboardServiceTest {
                         null,
                         null,
                         null,
+                        null,
+                        "5m",
                         20
                 ))
                 .assertNext(response -> {
@@ -305,12 +314,13 @@ class MetricRiskDashboardServiceTest {
                     assertTrue(response.anomalies().stream()
                             .anyMatch(anomaly -> "critical_tail_runs".equals(anomaly.code())));
                     assertTrue(response.recommendedActions().isEmpty());
+                    assertTrue(response.analysisPanel().recommendedActions().isEmpty());
                 })
                 .verifyComplete();
     }
 
     @Test
-    void shouldUseP95AggregationAndBuildLatencySpecificBlocksWithoutGeneratedRecommendations() {
+    void shouldUseP95AggregationAndBuildLatencySpecificBlocksWithoutSyntheticRecommendations() {
         UUID projectId = UUID.randomUUID();
         UUID modelVersionId = UUID.randomUUID();
         UUID groupId = UUID.randomUUID();
@@ -360,7 +370,7 @@ class MetricRiskDashboardServiceTest {
                 latencyRow(projectId, modelVersionId, "DataAnalystAgent", "gpt-4o", 2.5, 1300, "2026-04-14T11:00:00Z")
         ));
         when(readRepository.findSourceSignals("p95_latency_sec")).thenReturn(Flux.empty());
-        when(recommendationService.getMetricActions(projectId, metric.getId(), null, "open", 10)).thenReturn(Flux.empty());
+        when(recommendationService.getMetricActions(projectId, metric.getId(), null, null, 20)).thenReturn(Flux.empty());
 
         StepVerifier.create(service.getDashboard(
                         "p95_latency_sec",
@@ -374,6 +384,8 @@ class MetricRiskDashboardServiceTest {
                         null,
                         null,
                         null,
+                        null,
+                        "5m",
                         20
                 ))
                 .assertNext(response -> {
@@ -389,10 +401,90 @@ class MetricRiskDashboardServiceTest {
                     assertTrue(response.tokenCorrelation().sufficientData());
                     assertEquals("spearman", response.tokenCorrelation().coefficientType());
                     assertFalse(response.analysisPanel().possibleCauses().isEmpty());
+                    assertEquals("5m", response.headerMeta().granularity());
+                    assertFalse(response.trend().isEmpty());
+                    assertTrue(response.trend().stream().allMatch(point -> point.sampleCount() > 0));
                     assertTrue(response.recommendedActions().isEmpty());
                     assertTrue(response.analysisPanel().recommendedActions().isEmpty());
                     assertEquals("gpt-4o", response.latestRuns().getFirst().modelName());
                     assertEquals(5200, response.latestRuns().getFirst().totalTokens());
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldFilterDashboardRowsByModelName() {
+        UUID projectId = UUID.randomUUID();
+        UUID modelVersionId = UUID.randomUUID();
+        UUID groupId = UUID.randomUUID();
+        AgentOpsMetricDefinition metric = latencyMetric(groupId);
+        AgentOpsMetricGroup group = AgentOpsMetricGroup.builder()
+                .id(groupId)
+                .code("performance")
+                .name("Performance")
+                .displayNameRu("Производительность")
+                .build();
+
+        when(metricDefinitionRepository.findByCode("p95_latency_sec")).thenReturn(Mono.just(metric));
+        when(metricDefinitionRepository.findByActiveTrueOrderByCodeAsc()).thenReturn(Flux.just(metric));
+        when(groupRepository.findAllByOrderBySortOrderAsc()).thenReturn(Flux.just(group));
+        when(relationRepository.findActiveOrdered()).thenReturn(Flux.empty());
+        when(readRepository.findMetricResults(
+                eq("p95_latency_sec"),
+                eq(projectId),
+                eq(modelVersionId),
+                any(),
+                any(),
+                any(),
+                any(),
+                eq(OffsetDateTime.parse("2026-04-15T00:00:00Z")),
+                eq(OffsetDateTime.parse("2026-04-22T00:00:00Z")),
+                eq(10_000)
+        )).thenReturn(Flux.just(
+                latencyRow(projectId, modelVersionId, "ResearchAgent", "gpt-4o", 4.2, 4200, "2026-04-21T10:00:00Z"),
+                latencyRow(projectId, modelVersionId, "SupportAgent", "gpt-4o", 5.1, 5100, "2026-04-21T11:00:00Z"),
+                latencyRow(projectId, modelVersionId, "DataAnalystAgent", "claude-3-5-sonnet", 6.8, 6800, "2026-04-21T12:00:00Z")
+        ));
+        when(readRepository.findMetricResults(
+                eq("p95_latency_sec"),
+                eq(projectId),
+                eq(modelVersionId),
+                any(),
+                any(),
+                any(),
+                any(),
+                eq(OffsetDateTime.parse("2026-04-08T00:00:00Z")),
+                eq(OffsetDateTime.parse("2026-04-15T00:00:00Z")),
+                eq(10_000)
+        )).thenReturn(Flux.just(
+                latencyRow(projectId, modelVersionId, "ResearchAgent", "gpt-4o", 3.2, 3200, "2026-04-14T10:00:00Z"),
+                latencyRow(projectId, modelVersionId, "DataAnalystAgent", "claude-3-5-sonnet", 3.7, 3700, "2026-04-14T11:00:00Z")
+        ));
+        when(readRepository.findSourceSignals("p95_latency_sec")).thenReturn(Flux.empty());
+        when(recommendationService.getMetricActions(projectId, metric.getId(), null, null, 20)).thenReturn(Flux.empty());
+
+        StepVerifier.create(service.getDashboard(
+                        "p95_latency_sec",
+                        projectId,
+                        modelVersionId,
+                        START,
+                        END,
+                        COMPARE_START,
+                        COMPARE_END,
+                        null,
+                        null,
+                        null,
+                        null,
+                        "gpt-4o",
+                        20
+                ))
+                .assertNext(response -> {
+                    assertEquals(0, response.summary().currentValue().compareTo(new BigDecimal("5.1")));
+                    assertEquals(2, response.pageMeta().totalMetricResults());
+                    assertEquals(1, response.modelBreakdown().size());
+                    assertEquals("gpt-4o", response.modelBreakdown().getFirst().name());
+                    assertTrue(response.latestRuns().stream().allMatch(run -> "gpt-4o".equals(run.modelName())));
+                    assertTrue(response.tokenCorrelation().points().stream().allMatch(point -> "gpt-4o".equals(point.modelName())));
                 })
                 .verifyComplete();
     }
@@ -455,7 +547,7 @@ class MetricRiskDashboardServiceTest {
         when(readRepository.findMetricResults(any(), any(), any(), any(), any(), any(), any(), any(), any(), eq(10_000)))
                 .thenReturn(Flux.empty());
         when(readRepository.findSourceSignals("hallucination_risk")).thenReturn(Flux.empty());
-        when(recommendationService.getMetricActions(any(), any(), any(), eq("open"), eq(10))).thenReturn(Flux.empty());
+        when(recommendationService.getMetricActions(any(), any(), any(), eq(null), eq(20))).thenReturn(Flux.empty());
 
         StepVerifier.create(service.getDashboard(
                         "hallucination_risk",
@@ -475,7 +567,7 @@ class MetricRiskDashboardServiceTest {
                     assertFalse(response.headerMeta().baselineFound());
                     assertEquals(COMPARE_START, response.headerMeta().compareStart());
                     assertEquals(START, response.headerMeta().compareEnd());
-                    assertEquals("empty", response.headerMeta().dataFreshness());
+                    assertEquals("нет данных", response.headerMeta().dataFreshness());
                     assertEquals("no_data", response.status());
                     assertTrue(response.latestRuns().isEmpty());
                     assertEquals(0, response.pageMeta().totalMetricResults());

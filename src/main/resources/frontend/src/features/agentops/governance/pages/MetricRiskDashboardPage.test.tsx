@@ -2,7 +2,14 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useRouter } from '../../../../hooks/useRouter';
-import { useMetricRiskDashboard, useMetricRiskDashboardRuns } from '../hooks/useAgentOpsGovernanceQueries';
+import {
+  useCreateMetricNote,
+  useMetricNotes,
+  useMetricRiskDashboard,
+  useMetricRiskDashboardRuns,
+  useUpdateAgentOpsRecommendationStatus,
+  useUpdateMetricNoteStatus,
+} from '../hooks/useAgentOpsGovernanceQueries';
 import { MetricRiskDashboardResponse } from '../types';
 import { MetricRiskDashboardPage } from './MetricRiskDashboardPage';
 
@@ -11,8 +18,12 @@ vi.mock('../../../../hooks/useRouter', () => ({
 }));
 
 vi.mock('../hooks/useAgentOpsGovernanceQueries', () => ({
+  useCreateMetricNote: vi.fn(),
+  useMetricNotes: vi.fn(),
   useMetricRiskDashboard: vi.fn(),
   useMetricRiskDashboardRuns: vi.fn(),
+  useUpdateAgentOpsRecommendationStatus: vi.fn(),
+  useUpdateMetricNoteStatus: vi.fn(),
 }));
 
 vi.mock('recharts', async () => {
@@ -171,7 +182,7 @@ const dashboard: MetricRiskDashboardResponse = {
       { code: 'improve_grounding', title: 'Усилить привязку к базе знаний', description: 'Проверьте извлеченный контекст.', priority: 'high', metricCode: 'hallucination_risk', segmentType: 'bucket', segmentName: 'above_critical', sourceAnomalyCode: 'critical_tail_runs', expectedImpact: { risk_reduction_pp: '2-5' } },
     ],
     relatedLinks: [
-      { code: 'observability_cost_performance', title: 'Дашборд производительности', type: 'dashboard', path: '/agentops/observability/cost-performance' },
+      { code: 'metric_citation_coverage', title: 'Покрытие цитатами', type: 'metric', path: '/agentops/metrics/citation_coverage/risk-dashboard' },
     ],
   },
   recommendedActions: [
@@ -180,10 +191,10 @@ const dashboard: MetricRiskDashboardResponse = {
   pageMeta: { limit: 20, returnedLatestRuns: 1, totalMetricResults: 5, totalBaselineResults: 5 },
 };
 
-const renderDashboard = () => {
+const renderDashboard = (pathname = '/agentops/metrics/hallucination_risk/risk-dashboard') => {
   const navigate = vi.fn();
   vi.mocked(useRouter).mockReturnValue({
-    pathname: '/agentops/metrics/hallucination_risk/risk-dashboard',
+    pathname,
     search: '',
     sessionId: null,
     navigate,
@@ -202,20 +213,53 @@ const renderDashboard = () => {
     error: null,
     refetch: vi.fn(),
   } as unknown as ReturnType<typeof useMetricRiskDashboardRuns>);
+  vi.mocked(useMetricNotes).mockReturnValue({
+    data: [
+      {
+        id: 'note-1',
+        metricCode: 'hallucination_risk',
+        body: 'Проверить последние изменения промпта',
+        status: 'open',
+        createdBy: 'qa-lead',
+        updatedAt: '2026-05-07T10:00:00Z',
+      },
+    ],
+    isLoading: false,
+    isFetching: false,
+    error: null,
+    refetch: vi.fn(),
+  } as unknown as ReturnType<typeof useMetricNotes>);
+  vi.mocked(useCreateMetricNote).mockReturnValue({
+    mutate: vi.fn(),
+    isPending: false,
+  } as unknown as ReturnType<typeof useCreateMetricNote>);
+  vi.mocked(useUpdateMetricNoteStatus).mockReturnValue({
+    mutate: vi.fn(),
+    isPending: false,
+  } as unknown as ReturnType<typeof useUpdateMetricNoteStatus>);
+  vi.mocked(useUpdateAgentOpsRecommendationStatus).mockReturnValue({
+    mutate: vi.fn(),
+    isPending: false,
+  } as unknown as ReturnType<typeof useUpdateAgentOpsRecommendationStatus>);
 
   return { navigate, view: render(<MetricRiskDashboardPage />) };
 };
 
-describe('Страница дашборда риска метрики', () => {
+describe('Страница панели риска метрики', () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
   });
 
-  it('отображает секции дашборда и открывает инспектор из последнего запуска', () => {
+  it('отображает секции панели и открывает инспектор из последнего запуска', () => {
     const { navigate } = renderDashboard();
 
     expect(screen.getAllByText('12%').length).toBeGreaterThan(0);
+    expect(screen.getByText('Метрики')).toBeTruthy();
+    expect(screen.getAllByText('Детали метрики').length).toBeGreaterThan(0);
+    expect(screen.getByText('Текущее значение')).toBeTruthy();
+    expect(screen.getByText('Базовый период')).toBeTruthy();
+    expect(screen.getAllByText('Статус').length).toBeGreaterThan(0);
     expect(screen.getByText('Распределение')).toBeTruthy();
     expect(screen.getByText('Исходные сигналы')).toBeTruthy();
     expect(screen.getByText('Корреляция с токенами')).toBeTruthy();
@@ -229,6 +273,30 @@ describe('Страница дашборда риска метрики', () => {
 
     fireEvent.click(screen.getAllByTitle('Инспектор запуска')[0]);
     expect(navigate).toHaveBeenCalledWith('/agentops/run-inspector?runId=run-1&selectedMetricCode=hallucination_risk');
+  });
+
+  it('перенаправляет резервный маршрут без metricCode в каталог метрик', () => {
+    const { navigate } = renderDashboard('/agentops/metrics/');
+
+    expect(navigate).toHaveBeenCalledWith('/agentops/metric-catalog');
+  });
+
+  it('перенаправляет маршрут метрик без завершающего слэша', () => {
+    const { navigate } = renderDashboard('/agentops/metrics');
+
+    expect(navigate).toHaveBeenCalledWith('/agentops/metric-catalog');
+  });
+
+  it('передает выбранный шаг тренда в запрос панели метрики', () => {
+    renderDashboard();
+
+    fireEvent.change(screen.getByLabelText('Шаг'), { target: { value: '15m' } });
+
+    expect(vi.mocked(useMetricRiskDashboard)).toHaveBeenLastCalledWith(
+      'hallucination_risk',
+      expect.objectContaining({ granularity: '15m' })
+    );
+    expect(screen.getByLabelText('Пороги')).toBeTruthy();
   });
 
   it('выбирает диапазон распределения и передает параметры детализации в запрос запусков', () => {

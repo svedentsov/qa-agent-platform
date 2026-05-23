@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertCircle, CheckCircle2, ShieldAlert } from 'lucide-react';
+import { AlertCircle, ArrowUpRight, CheckCircle2, ShieldAlert } from 'lucide-react';
 import { MetricsHubResponse } from '../../types';
 import { formatDateTime, formatPercent, formatScore } from '../../utils';
 import { ProgressLine } from '../atoms/ProgressLine';
@@ -15,9 +15,39 @@ interface MetricsHubDashboardProps {
   dashboard?: MetricsHubResponse;
   isLoading?: boolean;
   errorMessage?: string | null;
+  onOpenMetricRiskDashboard?: (metricCode: string) => void;
 }
 
-export const MetricsHubDashboard: React.FC<MetricsHubDashboardProps> = ({ dashboard, isLoading = false, errorMessage }) => {
+const verdictLabel = (value?: string | null): string => {
+  const raw = (value ?? '').trim();
+  const normalized = raw.toLowerCase();
+  const labels: Record<string, string> = {
+    pass: 'Пройдено',
+    passed: 'Пройдено',
+    warn: 'Предупреждение',
+    warning: 'Предупреждение',
+    critical: 'Критично',
+    fail: 'Провалено',
+    failed: 'Провалено',
+    no_data: 'Нет данных',
+  };
+  return normalized ? labels[normalized] ?? raw : '-';
+};
+
+const compareModeLabel = (value?: string | null): string => {
+  const raw = (value ?? '').trim();
+  const normalized = raw.toLowerCase();
+  const labels: Record<string, string> = {
+    period: 'Период',
+    model: 'Версия модели',
+    none: 'Без сравнения',
+    current_vs_baseline: 'Текущий период к базовой линии',
+    current_vs_previous: 'Текущий период к предыдущему',
+  };
+  return normalized ? labels[normalized] ?? raw : '-';
+};
+
+export const MetricsHubDashboard: React.FC<MetricsHubDashboardProps> = ({ dashboard, isLoading = false, errorMessage, onOpenMetricRiskDashboard }) => {
   if (isLoading && !dashboard) {
     return <div className={styles.loadingState}>Загружаем метрики и итоговые оценки...</div>;
   }
@@ -55,7 +85,7 @@ export const MetricsHubDashboard: React.FC<MetricsHubDashboardProps> = ({ dashbo
           />
           <KpiTile
             title="Вердикт"
-            value={verdict}
+            value={verdictLabel(verdict)}
             meta={generatedAt ? `Обновлено ${formatDateTime(generatedAt)}` : 'Дата обновления недоступна'}
           />
           <KpiTile
@@ -71,11 +101,11 @@ export const MetricsHubDashboard: React.FC<MetricsHubDashboardProps> = ({ dashbo
         </div>
 
         {compareSummary ? (
-          <SectionPanel title="Сравнение" subtitle={compareSummary.mode}>
+          <SectionPanel title="Сравнение" subtitle={compareModeLabel(compareSummary.mode)}>
             <div className={styles.cardMeta}>
               <span className={styles.groupPill}>Текущий: {formatScore(compareSummary.currentScore, 1)}</span>
               <span className={styles.groupPill}>
-                Бейзлайн: {compareSummary.baselineFound ? formatScore(compareSummary.baselineScore, 1) : 'нет данных'}
+                Базовая линия: {compareSummary.baselineFound ? formatScore(compareSummary.baselineScore, 1) : 'нет данных'}
               </span>
               <span className={compareDelta && compareDelta < 0 ? styles.priorityPill : styles.groupPill}>
                 Δ {formatScore(compareDelta, 1)}
@@ -101,12 +131,13 @@ export const MetricsHubDashboard: React.FC<MetricsHubDashboardProps> = ({ dashbo
                   <th>Δ</th>
                   <th>Статус</th>
                   <th>Правило</th>
+                  <th>Детали</th>
                 </tr>
               </thead>
               <tbody>
                 {metrics.length === 0 ? (
                   <tr>
-                    <td colSpan={9}>
+                    <td colSpan={10}>
                       <div className={styles.emptyState}>Нет метрик для выбранных фильтров.</div>
                     </td>
                   </tr>
@@ -136,6 +167,18 @@ export const MetricsHubDashboard: React.FC<MetricsHubDashboardProps> = ({ dashbo
                       <StatusPill value={metric.status} />
                     </td>
                     <td>{metric.hardGate ? <ShieldAlert size={16} color="#f59e0b" /> : '-'}</td>
+                    <td>
+                      {onOpenMetricRiskDashboard ? (
+                        <button
+                          className={styles.iconButton}
+                          type="button"
+                          title={`Открыть панель риска для ${metric.metricCode}`}
+                          onClick={() => onOpenMetricRiskDashboard(metric.metricCode)}
+                        >
+                          <ArrowUpRight size={16} />
+                        </button>
+                      ) : '-'}
+                    </td>
                   </tr>
                 ))}
               </tbody>

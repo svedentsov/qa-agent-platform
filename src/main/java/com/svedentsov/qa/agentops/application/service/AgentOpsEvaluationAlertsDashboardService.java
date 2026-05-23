@@ -334,7 +334,7 @@ public class AgentOpsEvaluationAlertsDashboardService {
                 .limit(5)
                 .map(row -> AgentOpsEvaluationAlertsDashboardResponse.AcknowledgementDto.builder()
                         .alertId(row.id())
-                        .actor(firstNonBlank(row.acknowledgedBy(), "system"))
+                        .actor(row.acknowledgedBy())
                         .agentName(row.agentName())
                         .metricName(firstNonBlank(row.metricName(), row.metricCode(), row.sourceCode()))
                         .title(firstNonBlank(row.title(), row.message()))

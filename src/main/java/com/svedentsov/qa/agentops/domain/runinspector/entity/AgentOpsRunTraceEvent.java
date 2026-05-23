@@ -11,6 +11,7 @@ import org.springframework.data.domain.Persistable;
 import org.springframework.data.relational.core.mapping.Column;
 import org.springframework.data.relational.core.mapping.Table;
 
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
@@ -29,6 +30,27 @@ public class AgentOpsRunTraceEvent implements Persistable<UUID> {
 
     @Column("parent_event_id")
     private UUID parentEventId;
+
+    @Column("trace_id")
+    private String traceId;
+
+    @Column("span_id")
+    private String spanId;
+
+    @Column("parent_span_id")
+    private String parentSpanId;
+
+    @Column("span_kind")
+    private String spanKind;
+
+    @Column("scorecard_id")
+    private UUID scorecardId;
+
+    @Column("scenario_id")
+    private UUID scenarioId;
+
+    @Column("model_version_id")
+    private UUID modelVersionId;
 
     @Column("event_type")
     private String eventType;
@@ -50,6 +72,39 @@ public class AgentOpsRunTraceEvent implements Persistable<UUID> {
 
     @Column("duration_ms")
     private Long durationMs;
+
+    @Column("agent_name")
+    private String agentName;
+
+    @Column("provider")
+    private String provider;
+
+    @Column("model_name")
+    private String modelName;
+
+    @Column("prompt_version_id")
+    private String promptVersionId;
+
+    @Column("tool_name")
+    private String toolName;
+
+    @Column("input_tokens")
+    private Integer inputTokens;
+
+    @Column("output_tokens")
+    private Integer outputTokens;
+
+    @Column("cost_usd")
+    private BigDecimal costUsd;
+
+    @Column("error_type")
+    private String errorType;
+
+    @Column("decision_reason")
+    private String decisionReason;
+
+    @Column("state_delta")
+    private Json stateDelta;
 
     @Column("payload")
     private Json payload;

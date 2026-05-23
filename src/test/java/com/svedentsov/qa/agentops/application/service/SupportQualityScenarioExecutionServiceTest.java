@@ -13,6 +13,7 @@ import com.svedentsov.qa.agentops.domain.scoring.model.MetricDirection;
 import com.svedentsov.qa.agentops.domain.scoring.model.ScoringMetricRule;
 import com.svedentsov.qa.agentops.domain.supportquality.entity.AgentOpsEvaluationRun;
 import com.svedentsov.qa.agentops.domain.supportquality.entity.AgentOpsPackageScenario;
+import com.svedentsov.qa.agentops.domain.supportquality.repository.AgentOpsEvaluationRunRepository;
 import com.svedentsov.qa.shared.llm.LlmClient;
 import com.svedentsov.qa.shared.llm.LlmGateway;
 import com.svedentsov.qa.shared.llm.ModelCapability;
@@ -55,6 +56,8 @@ class SupportQualityScenarioExecutionServiceTest {
     private LlmClient llmClient;
     @Mock
     private RunInspectorRuntimePersistenceService runtimePersistenceService;
+    @Mock
+    private AgentOpsEvaluationRunRepository runRepository;
 
     private AgentRegistryService agentRegistryService;
     private SupportQualityScenarioExecutionService service;
@@ -77,9 +80,11 @@ class SupportQualityScenarioExecutionServiceTest {
                         BigDecimal.valueOf(60),
                         BigDecimal.valueOf(40)
                 ),
-                runtimePersistenceService
+                runtimePersistenceService,
+                runRepository
         );
         when(runtimePersistenceService.recordRuntime(any(), any())).thenReturn(Mono.empty());
+        when(runRepository.findById(any(UUID.class))).thenReturn(Mono.empty());
     }
 
     @Test
@@ -186,15 +191,36 @@ class SupportQualityScenarioExecutionServiceTest {
         assertEquals(0, BigDecimal.valueOf(0.91).compareTo(execution.metricValues().get("resolution_completeness")));
         assertEquals(historyId, execution.executionHistoryId());
         @SuppressWarnings({"rawtypes", "unchecked"})
+        ArgumentCaptor<List<RunInspectorRuntimePersistenceService.SignalValueCommand>> signalCaptor =
+                ArgumentCaptor.forClass((Class) List.class);
+        @SuppressWarnings({"rawtypes", "unchecked"})
         ArgumentCaptor<List<RunInspectorRuntimePersistenceService.TraceEventCommand>> traceCaptor =
                 ArgumentCaptor.forClass((Class) List.class);
-        verify(runtimePersistenceService, atLeast(2)).recordRuntime(any(), traceCaptor.capture());
+        verify(runtimePersistenceService, atLeast(2)).recordRuntime(signalCaptor.capture(), traceCaptor.capture());
+        List<RunInspectorRuntimePersistenceService.SignalValueCommand> signals = signalCaptor.getAllValues().stream()
+                .flatMap(List::stream)
+                .toList();
         List<RunInspectorRuntimePersistenceService.TraceEventCommand> traceEvents = traceCaptor.getAllValues().stream()
                 .flatMap(List::stream)
                 .toList();
+        List<String> scenarioEventTypes = traceEvents.stream()
+                .map(RunInspectorRuntimePersistenceService.TraceEventCommand::eventType)
+                .filter(eventType -> !"progress_update".equals(eventType))
+                .filter(eventType -> !"quality_signals_aggregated".equals(eventType))
+                .toList();
         assertEquals(List.of("user_input", "agent_start", "tool_call", "agent_output", "scorecard_calculated"),
-                traceEvents.stream().map(RunInspectorRuntimePersistenceService.TraceEventCommand::eventType).toList());
+                scenarioEventTypes);
         assertTrue(traceEvents.stream().allMatch(event -> runId.equals(event.runId())));
+        assertTrue(traceEvents.stream().anyMatch(event -> "progress_update".equals(event.eventType())
+                && "completed".equals(event.status())));
+        assertTrue(signals.stream().anyMatch(signal -> "processed_items".equals(signal.signalCode())
+                && BigDecimal.ONE.compareTo(signal.numericValue()) == 0));
+        assertTrue(signals.stream().anyMatch(signal -> "total_items".equals(signal.signalCode())
+                && BigDecimal.ONE.compareTo(signal.numericValue()) == 0));
+        assertTrue(signals.stream().anyMatch(signal -> "current_step_percent".equals(signal.signalCode())
+                && BigDecimal.valueOf(100).compareTo(signal.numericValue()) == 0));
+        assertTrue(signals.stream().anyMatch(signal -> "matching_quality_score".equals(signal.signalCode())
+                && BigDecimal.valueOf(0.91).compareTo(signal.numericValue()) == 0));
         RunInspectorRuntimePersistenceService.TraceEventCommand toolCall = traceEvents.stream()
                 .filter(event -> "tool_call".equals(event.eventType()))
                 .findFirst()

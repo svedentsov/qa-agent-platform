@@ -48,6 +48,7 @@ import {
     FailureDiagnosticsPage,
     EvidenceTracePage,
     RunInspectorPage,
+    RunMonitoringPage,
     RunReviewDetailsPage,
     RunLineagePage,
     SignalMetricMappingPage,
@@ -58,6 +59,8 @@ import {
     EvaluationAlertsDashboardPage,
     SourceHealthPage,
     SupportQualityPage,
+    RagEvaluationDashboardPage,
+    CitationAuditPage,
     MetricRiskDashboardPage,
     SignalAnomalyCenterPage,
     TrendsDriftPage,
@@ -104,6 +107,8 @@ const routes = [
     { path: '/agentops/ab-experiments', PageComponent: AbExperimentsPage, ToolbarComponent: null },
     { path: '/agentops/scenarios/new', PageComponent: ScenarioBuilderPage, ToolbarComponent: null },
     { path: '/agentops/support-quality', PageComponent: SupportQualityPage, ToolbarComponent: null },
+    { path: '/agentops/rag-evaluation', PageComponent: RagEvaluationDashboardPage, ToolbarComponent: null },
+    { path: '/agentops/citation-audit', PageComponent: CitationAuditPage, ToolbarComponent: null },
     { path: '/agentops/signal-coverage-matrix', PageComponent: SignalCoverageMatrixPage, ToolbarComponent: null },
     { path: '/agentops/signal-domain-usage-matrix', PageComponent: SignalDomainUsageMatrixPage, ToolbarComponent: null },
     { path: '/agentops/raw-signals', PageComponent: RawSignalRegistryPage, ToolbarComponent: null },
@@ -112,8 +117,10 @@ const routes = [
     { path: '/agentops/trends-drift', PageComponent: TrendsDriftPage, ToolbarComponent: null },
     { path: '/agentops/metric-catalog', PageComponent: MetricCatalogPage, ToolbarComponent: null },
     { path: '/agentops/metrics-hub', PageComponent: MetricsHubPage, ToolbarComponent: null },
+    { path: '/agentops/metrics', PageComponent: MetricRiskDashboardPage, ToolbarComponent: null },
     { path: '/agentops/failure-diagnostics', PageComponent: FailureDiagnosticsPage, ToolbarComponent: null },
     { path: '/agentops/evidence-trace', PageComponent: EvidenceTracePage, ToolbarComponent: null },
+    { path: '/agentops/run-monitoring', PageComponent: RunMonitoringPage, ToolbarComponent: null },
     { path: '/agentops/run-inspector', PageComponent: RunInspectorPage, ToolbarComponent: null },
     { path: '/agentops/run-lineage', PageComponent: RunLineagePage, ToolbarComponent: null },
     { path: '/agentops/metric-relations', PageComponent: MetricRelationsPage, ToolbarComponent: null },
@@ -175,6 +182,10 @@ const PageRouter = () => {
 
     if (pathname.startsWith('/agentops/runs/') && pathname.endsWith('/review')) {
         return <RunReviewDetailsPage />;
+    }
+
+    if (pathname.startsWith('/agentops/runs/') && pathname.endsWith('/monitoring')) {
+        return <RunMonitoringPage />;
     }
 
     if (pathname.startsWith('/agentops/runs/') && pathname.endsWith('/failure-diagnostics')) {

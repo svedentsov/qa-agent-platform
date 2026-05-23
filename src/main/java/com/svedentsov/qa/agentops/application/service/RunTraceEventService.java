@@ -59,6 +59,13 @@ public class RunTraceEventService {
         return RunInspectorResponse.TraceEventDto.builder()
                 .id(event.getId())
                 .parentEventId(event.getParentEventId())
+                .traceId(event.getTraceId())
+                .spanId(event.getSpanId())
+                .parentSpanId(event.getParentSpanId())
+                .spanKind(event.getSpanKind())
+                .scorecardId(event.getScorecardId())
+                .scenarioId(event.getScenarioId())
+                .modelVersionId(event.getModelVersionId())
                 .eventType(event.getEventType())
                 .name(event.getName())
                 .status(event.getStatus())
@@ -66,6 +73,17 @@ public class RunTraceEventService {
                 .completedAt(event.getCompletedAt())
                 .offsetMs(resolveOffset(event.getOffsetMs(), run, event.getStartedAt()))
                 .durationMs(resolveDuration(event.getDurationMs(), event.getStartedAt(), event.getCompletedAt()))
+                .agentName(event.getAgentName())
+                .provider(event.getProvider())
+                .modelName(event.getModelName())
+                .promptVersionId(event.getPromptVersionId())
+                .toolName(event.getToolName())
+                .inputTokens(event.getInputTokens())
+                .outputTokens(event.getOutputTokens())
+                .costUsd(event.getCostUsd())
+                .errorType(event.getErrorType())
+                .decisionReason(event.getDecisionReason())
+                .stateDelta(includeTracePayload ? safeMap(event.getStateDelta()) : Map.of())
                 .payload(payload)
                 .build();
     }
@@ -101,6 +119,10 @@ public class RunTraceEventService {
         OffsetDateTime startedAt = event.getEventTime();
         return RunInspectorResponse.TraceEventDto.builder()
                 .id(event.getId())
+                .traceId(firstText(payload, "traceId", "trace_id", null, null))
+                .spanId(firstText(payload, "spanId", "span_id", null, null))
+                .parentSpanId(firstText(payload, "parentSpanId", "parent_span_id", null, null))
+                .spanKind(canonicalSpanKind(firstText(payload, "spanKind", "span_kind", null, null), eventType))
                 .eventType(eventType)
                 .name(name)
                 .status(firstNonBlank(event.getEventStatus(), "success"))
@@ -108,6 +130,17 @@ public class RunTraceEventService {
                 .completedAt(durationMs == null || startedAt == null ? null : startedAt.plus(Duration.ofMillis(durationMs)))
                 .offsetMs(resolveOffset(null, run, startedAt))
                 .durationMs(durationMs)
+                .agentName(firstText(payload, "agentName", "agent_name", null, null))
+                .provider(firstText(payload, "provider", null, null, null))
+                .modelName(firstText(payload, "modelName", "model_name", "model", null))
+                .promptVersionId(firstText(payload, "promptVersionId", "prompt_version_id", null, null))
+                .toolName(firstText(payload, "toolName", "tool_name", "tool", null))
+                .inputTokens(numberAsInteger(firstObject(payload, "inputTokens", "input_tokens", "promptTokens", "prompt_tokens")))
+                .outputTokens(numberAsInteger(firstObject(payload, "outputTokens", "output_tokens", "completionTokens", "completion_tokens")))
+                .costUsd(numberAsBigDecimal(firstObject(payload, "costUsd", "cost_usd", "totalCostUsd", "total_cost_usd")))
+                .errorType(firstText(payload, "errorType", "error_type", null, null))
+                .decisionReason(firstText(payload, "decisionReason", "decision_reason", null, null))
+                .stateDelta(includeTracePayload ? nestedMap(payload, "stateDelta", "state_delta") : Map.of())
                 .payload(includeTracePayload ? payload : compactPayload(payload))
                 .build();
     }
@@ -117,6 +150,7 @@ public class RunTraceEventService {
         return RunInspectorResponse.ToolCallDto.builder()
                 .id(event.id())
                 .name(firstNonBlank(
+                        event.toolName(),
                         firstText(payload, "toolName", "tool", "name", null),
                         event.name()
                 ))
@@ -177,7 +211,7 @@ public class RunTraceEventService {
             return null;
         }
         for (String key : keys) {
-            if (payload.containsKey(key) && payload.get(key) != null) {
+            if (key != null && payload.containsKey(key) && payload.get(key) != null) {
                 return payload.get(key);
             }
         }
@@ -201,6 +235,76 @@ public class RunTraceEventService {
             }
         }
         return null;
+    }
+
+    private Integer numberAsInteger(Object value) {
+        if (value instanceof Number number) {
+            return number.intValue();
+        }
+        if (value != null) {
+            try {
+                return Integer.parseInt(value.toString());
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private java.math.BigDecimal numberAsBigDecimal(Object value) {
+        if (value instanceof java.math.BigDecimal bigDecimal) {
+            return bigDecimal;
+        }
+        if (value instanceof Number number) {
+            return java.math.BigDecimal.valueOf(number.doubleValue());
+        }
+        if (value != null) {
+            try {
+                return new java.math.BigDecimal(value.toString());
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> nestedMap(Map<String, Object> payload, String... keys) {
+        Object value = firstObject(payload, keys);
+        if (value instanceof Map<?, ?> map) {
+            Map<String, Object> normalized = new LinkedHashMap<>();
+            map.forEach((key, item) -> {
+                if (key != null) {
+                    normalized.put(key.toString(), item);
+                }
+            });
+            return normalized;
+        }
+        return Map.of();
+    }
+
+    private String canonicalSpanKind(String explicitKind, String eventType) {
+        String value = firstNonBlank(explicitKind);
+        if (value != null) {
+            return value.trim().toUpperCase(Locale.ROOT);
+        }
+        String normalizedType = normalize(eventType);
+        if (normalizedType.contains("tool")) {
+            return "TOOL";
+        }
+        if (normalizedType.contains("score") || normalizedType.contains("eval")) {
+            return "EVALUATOR";
+        }
+        if (normalizedType.contains("agent")) {
+            return "AGENT";
+        }
+        if (normalizedType.contains("retrieval") || normalizedType.contains("knowledge")) {
+            return "RETRIEVAL";
+        }
+        if (normalizedType.contains("guard") || normalizedType.contains("policy")) {
+            return "GUARDRAIL";
+        }
+        return "TASK";
     }
 
     private String firstNonBlank(String... values) {

@@ -2168,6 +2168,11 @@ export interface RecommendationResponse {
   expectedImpact?: Record<string, unknown> | null;
   status: AgentOpsStatus;
   assignedTo?: string | null;
+  dueAt?: string | null;
+  lastComment?: string | null;
+  lastStatusChangedAt?: string | null;
+  completedAt?: string | null;
+  actualImpact?: Record<string, unknown> | null;
   closedAt?: string | null;
   createdAt: string;
   updatedAt: string;
@@ -2183,7 +2188,46 @@ export interface RecommendationRequest {
   title: string;
   description: string;
   expectedImpact?: Record<string, unknown> | null;
+  assignedTo?: string | null;
+  dueAt?: string | null;
+  lastComment?: string | null;
+  actualImpact?: Record<string, unknown> | null;
   status?: string | null;
+}
+
+export interface MetricNoteQuery {
+  projectId?: string;
+  metricCode?: string;
+  runId?: string;
+  status?: string;
+  limit?: number;
+}
+
+export interface MetricNoteRequest {
+  projectId?: string | null;
+  metricCode: string;
+  runId?: string | null;
+  scorecardId?: string | null;
+  noteType?: string | null;
+  body: string;
+  status?: string | null;
+  createdBy?: string | null;
+  updatedBy?: string | null;
+}
+
+export interface MetricNoteResponse {
+  id: string;
+  projectId?: string | null;
+  metricCode?: string | null;
+  runId?: string | null;
+  scorecardId?: string | null;
+  noteType?: string | null;
+  body: string;
+  status: string;
+  createdBy?: string | null;
+  updatedBy?: string | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
 }
 
 export interface HardGateResultDto {
@@ -3537,6 +3581,7 @@ export interface MetricRiskDashboardQuery {
   scenarioPackageCode?: string;
   environment?: string;
   modelName?: string;
+  granularity?: string;
   limit?: number;
 }
 
@@ -3560,6 +3605,7 @@ export interface MetricRiskDashboardResponse {
     compareEnd?: string | null;
     baselineFound?: boolean;
     dataFreshness?: string | null;
+    granularity?: string | null;
   };
   summary?: {
     metricCode?: string | null;
@@ -3587,6 +3633,20 @@ export interface MetricRiskDashboardResponse {
     unit?: string | null;
     direction?: string | null;
   } | null;
+  thresholdProfile?: {
+    profileId?: string | null;
+    profileCode?: string | null;
+    profileLabel?: string | null;
+    target?: number | null;
+    warning?: number | null;
+    critical?: number | null;
+    formattedTarget?: string | null;
+    formattedWarning?: string | null;
+    formattedCritical?: string | null;
+    hardGate?: boolean;
+    normalization?: string | null;
+    source?: string | null;
+  } | null;
   trend: Array<{
     timestamp?: string | null;
     value?: number | null;
@@ -3594,6 +3654,8 @@ export interface MetricRiskDashboardResponse {
     movingAverageValue?: number | null;
     formattedMovingAverageValue?: string | null;
     status?: string | null;
+    sampleCount?: number | null;
+    drillDownParams?: Record<string, string> | null;
   }>;
   distribution?: {
     buckets: Array<{
@@ -3715,6 +3777,22 @@ export interface MetricRiskDashboardResponse {
     comment?: string | null;
     inspectorPath?: string | null;
   }>;
+  versionComparison?: Array<{
+    modelVersionId?: string | null;
+    versionLabel?: string | null;
+    currentValue?: number | null;
+    formattedCurrentValue?: string | null;
+    baselineValue?: number | null;
+    formattedBaselineValue?: string | null;
+    delta?: number | null;
+    formattedDelta?: string | null;
+    deltaPercent?: number | null;
+    formattedDeltaPercent?: string | null;
+    deltaDirection?: string | null;
+    status?: string | null;
+    runCount?: number | null;
+    drillDownParams?: Record<string, string> | null;
+  }>;
   metricDetails?: {
     formula?: string | null;
     formulaConfig?: Record<string, unknown> | null;
@@ -3743,6 +3821,17 @@ export interface MetricRiskDashboardResponse {
     lastSeenAt?: string | null;
     drillDownParams?: Record<string, string> | null;
   }>;
+  dataQuality?: {
+    status?: string | null;
+    currentSamples?: number | null;
+    baselineSamples?: number | null;
+    sourceSignalCount?: number | null;
+    staleSignalCount?: number | null;
+    missingSignalCount?: number | null;
+    latestMetricAt?: string | null;
+    latestSignalAt?: string | null;
+    warnings?: string[];
+  } | null;
   affectedProfiles: string[];
   scoreContribution?: {
     weightPercent?: number | null;
@@ -3790,6 +3879,7 @@ export interface MetricRiskDashboardResponse {
     thresholdValue?: number | null;
     formattedThresholdValue?: string | null;
     explanation?: string | null;
+    drillDownParams?: Record<string, string> | null;
   }>;
   tokenCorrelation?: {
     coefficientType?: string | null;
@@ -3865,6 +3955,14 @@ export interface MetricRiskDashboardResponse {
       segmentName?: string | null;
       sourceAnomalyCode?: string | null;
       expectedImpact?: Record<string, unknown> | null;
+      status?: string | null;
+      assignedTo?: string | null;
+      dueAt?: string | null;
+      lastComment?: string | null;
+      lastStatusChangedAt?: string | null;
+      completedAt?: string | null;
+      closedAt?: string | null;
+      actualImpact?: Record<string, unknown> | null;
     }>;
     relatedLinks: Array<{
       code?: string | null;
@@ -3883,6 +3981,14 @@ export interface MetricRiskDashboardResponse {
     segmentName?: string | null;
     sourceAnomalyCode?: string | null;
     expectedImpact?: Record<string, unknown> | null;
+    status?: string | null;
+    assignedTo?: string | null;
+    dueAt?: string | null;
+    lastComment?: string | null;
+    lastStatusChangedAt?: string | null;
+    completedAt?: string | null;
+    closedAt?: string | null;
+    actualImpact?: Record<string, unknown> | null;
   }>;
   pageMeta?: {
     limit?: number | null;
@@ -4646,6 +4752,211 @@ export interface SupportQualityPageResponse {
     }>;
   } | null;
   recommendations: RecommendationResponse[];
+}
+
+export interface RagEvaluationDashboardQuery {
+  projectId?: string;
+  agentName?: string;
+  modelVersionId?: string;
+  environment?: string;
+  scenarioPackageCode?: string;
+  segment?: string;
+  start?: string;
+  end?: string;
+  compareStart?: string;
+  compareEnd?: string;
+  selectedRunId?: string;
+  selectedMetricCode?: string;
+  selectedScenarioCode?: string;
+}
+
+export interface RagEvaluationFilterOption {
+  value: string;
+  label: string;
+}
+
+export interface RagEvaluationDashboardResponse {
+  header: {
+    title: string;
+    subtitle?: string | null;
+    periodLabel?: string | null;
+    comparePeriodLabel?: string | null;
+    updatedAt?: string | null;
+    dataFreshnessStatus?: string | null;
+  };
+  filters: {
+    agents: RagEvaluationFilterOption[];
+    versions: RagEvaluationFilterOption[];
+    scenarioPackages: RagEvaluationFilterOption[];
+    segments: RagEvaluationFilterOption[];
+    environments: RagEvaluationFilterOption[];
+    selected: {
+      projectId?: string | null;
+      agentName?: string | null;
+      modelVersionId?: string | null;
+      environment?: string | null;
+      scenarioPackageCode?: string | null;
+      segment?: string | null;
+      start?: string | null;
+      end?: string | null;
+      compareStart?: string | null;
+      compareEnd?: string | null;
+      selectedRunId?: string | null;
+      selectedMetricCode?: string | null;
+      selectedScenarioCode?: string | null;
+    };
+  };
+  scenarioPackages: Array<{
+    code: string;
+    title: string;
+    questionCount: number;
+    score?: number | null;
+    delta?: number | null;
+    trend?: string | null;
+    status?: string | null;
+    iconKey?: string | null;
+  }>;
+  metrics: {
+    groups: Array<{
+      code: string;
+      title: string;
+      weight?: number | null;
+      colorToken?: string | null;
+      iconKey?: string | null;
+    }>;
+    rows: Array<{
+      groupCode: string;
+      metricCode: string;
+      metricName: string;
+      formulaLabel?: string | null;
+      sourceLabel?: string | null;
+      sourceSignalCode?: string | null;
+      type?: string | null;
+      targetLabel?: string | null;
+      value?: number | null;
+      delta?: number | null;
+      direction?: string | null;
+      quality?: string | null;
+      status?: string | null;
+      selected: boolean;
+    }>;
+    legend: Array<{
+      code: string;
+      label: string;
+      colorToken?: string | null;
+    }>;
+  };
+  answerPanel: {
+    tabs: Array<{
+      code: string;
+      label: string;
+      count: number;
+      status?: string | null;
+    }>;
+    activeTab?: string | null;
+    request?: string | null;
+    scenario?: string | null;
+    runId?: string | null;
+    answer?: string | null;
+    citations: Array<{
+      rank: number;
+      title?: string | null;
+      sourceType?: string | null;
+      version?: string | null;
+      date?: string | null;
+      page?: string | null;
+      supportStatus?: string | null;
+      snippet?: string | null;
+    }>;
+    trace: Array<{
+      id?: string | null;
+      eventType?: string | null;
+      name?: string | null;
+      status?: string | null;
+      startedAt?: string | null;
+      offsetMs?: number | null;
+      durationMs?: number | null;
+      toolName?: string | null;
+      summary?: string | null;
+    }>;
+    signals: Array<{
+      id?: string | null;
+      code: string;
+      signalType?: string | null;
+      value?: unknown;
+      numericValue?: number | null;
+      unit?: string | null;
+      source?: string | null;
+      observedAt?: string | null;
+      qualityStatus?: string | null;
+    }>;
+    evidenceSummary?: {
+      citationCount?: number | null;
+      artifactCount?: number | null;
+      evidenceLinkCount?: number | null;
+      traceEventCount?: number | null;
+      signalCount?: number | null;
+      inspectorPath?: string | null;
+      evidenceTracePath?: string | null;
+    } | null;
+    jsonPreview?: Record<string, unknown> | null;
+  };
+  scoreSummary: {
+    weightedScore?: number | null;
+    grade?: string | null;
+    gradeLabel?: string | null;
+    scoreDelta?: number | null;
+    mainReasons: string[];
+  };
+  metricContributions: Array<{
+    groupCode: string;
+    groupName: string;
+    weight?: number | null;
+    score?: number | null;
+    contribution?: number | null;
+    delta?: number | null;
+  }>;
+  checks: Array<{
+    checkCode: string;
+    title: string;
+    status?: string | null;
+    value?: number | null;
+    details?: string | null;
+    severity?: string | null;
+  }>;
+  metricDrilldown?: {
+    metricCode?: string | null;
+    metricName?: string | null;
+    worstRuns: Array<{
+      runId?: string | null;
+      agentName?: string | null;
+      scenarioCode?: string | null;
+      scenarioName?: string | null;
+      environment?: string | null;
+      startedAt?: string | null;
+      value?: number | null;
+      status?: string | null;
+      details?: string | null;
+      inspectorPath?: string | null;
+      evidenceTracePath?: string | null;
+    }>;
+    insights: string[];
+  } | null;
+  versionComparison: Array<{
+    modelVersionId?: string | null;
+    versionLabel?: string | null;
+    score?: number | null;
+    delta?: number | null;
+    runCount: number;
+    status?: string | null;
+  }>;
+  pageMeta: {
+    hasBaseline: boolean;
+    hasSampleRun: boolean;
+    partialData: boolean;
+    warnings: string[];
+    emptyReasons: string[];
+  };
 }
 
 export interface RunLineageQuery {
@@ -6641,4 +6952,623 @@ export interface SignalContractValidationPayload {
   payload?: Record<string, unknown>;
   context?: Record<string, unknown>;
   createdBy?: string;
+}
+
+export type RunMonitoringTone = 'neutral' | 'success' | 'info' | 'warning' | 'danger' | string;
+
+export interface RunMonitoringQuery {
+  modelVersionId?: string;
+  projectId?: string;
+}
+
+export interface RunMonitoringRecentRunsQuery {
+  projectId?: string;
+  limit?: number;
+}
+
+export interface RunMonitoringRecentRun {
+  runId: string;
+  title: string;
+  agentName?: string | null;
+  modelName?: string | null;
+  status: string;
+  statusLabel: string;
+  tone: RunMonitoringTone;
+  active: boolean;
+  startedAt?: string | null;
+  durationMs?: number | null;
+  verdict?: string | null;
+  costUsd?: number | null;
+  totalTokens?: number | null;
+  monitoringPath?: string | null;
+}
+
+export interface RunMonitoringRecentRunsResponse {
+  runs: RunMonitoringRecentRun[];
+  generatedAt?: string | null;
+  emptyReason?: string | null;
+}
+
+export interface RunMonitoringHeader {
+  runId: string;
+  title: string;
+  status: string;
+  statusLabel: string;
+  tone: RunMonitoringTone;
+  active: boolean;
+  startedAt?: string | null;
+  updatedAt?: string | null;
+  refreshIntervalSeconds?: number | null;
+  stale: boolean;
+}
+
+export interface RunMonitoringMetaItem {
+  key: string;
+  label: string;
+  value: string;
+  secondary?: string | null;
+  tone: RunMonitoringTone;
+}
+
+export interface RunMonitoringEventItem {
+  id: string;
+  timestamp?: string | null;
+  timeLabel: string;
+  severity: string;
+  category?: string | null;
+  title: string;
+  details: string[];
+  icon: string;
+  tone: RunMonitoringTone;
+}
+
+export interface RunMonitoringTimelineSegment {
+  id: string;
+  stepId: string;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+  tone: RunMonitoringTone;
+  progressPercent?: number | null;
+}
+
+export interface RunMonitoringTimelineTick {
+  timestamp?: string | null;
+  label: string;
+}
+
+export interface RunMonitoringCounter {
+  key: string;
+  label: string;
+  value: string;
+  tone: RunMonitoringTone;
+}
+
+export interface RunMonitoringStepDetail {
+  label: string;
+  value: string;
+  tone: RunMonitoringTone;
+}
+
+export interface RunMonitoringPipelineStep {
+  id: string;
+  order: number;
+  title: string;
+  description?: string | null;
+  status: string;
+  statusLabel: string;
+  tone: RunMonitoringTone;
+  details?: RunMonitoringStepDetail[];
+  progressPercent?: number | null;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+  durationMs?: number | null;
+  counters: RunMonitoringCounter[];
+  active: boolean;
+  blocked: boolean;
+}
+
+export interface RunMonitoringPipelineEdge {
+  id: string;
+  sourceStepId: string;
+  targetStepId: string;
+  tone: RunMonitoringTone;
+}
+
+export interface RunMonitoringTimeline {
+  segments: RunMonitoringTimelineSegment[];
+  ticks: RunMonitoringTimelineTick[];
+  cursorTime?: string | null;
+  steps: RunMonitoringPipelineStep[];
+  edges: RunMonitoringPipelineEdge[];
+  activeView: 'timeline' | 'dag' | string;
+  overallProgressPercent?: number | null;
+}
+
+export interface RunMonitoringCurrentTask {
+  stepId?: string | null;
+  title?: string | null;
+  description?: string | null;
+  progressPercent?: number | null;
+  processedItems?: number | null;
+  totalItems?: number | null;
+  estimatedRemainingMs?: number | null;
+  visible: boolean;
+}
+
+export interface RunMonitoringMetricTile {
+  key: string;
+  title: string;
+  value: string;
+  unit?: string | null;
+  delta?: string | null;
+  deltaLabel?: string | null;
+  tone: RunMonitoringTone;
+  description?: string | null;
+  sourceLabel?: string | null;
+  sourceObservedAt?: string | null;
+  missingReason?: string | null;
+  directionLabel?: string | null;
+  sparkline: number[];
+}
+
+export interface RunMonitoringBaselineComparison {
+  title: string;
+  value: string;
+  label: string;
+  delta?: string | null;
+  tone: RunMonitoringTone;
+  sparkline: number[];
+  footer?: string | null;
+  explanation?: string | null;
+}
+
+export interface RunMonitoringRunComparison {
+  key: string;
+  label: string;
+  currentValue?: string | null;
+  baselineValue?: string | null;
+  delta?: string | null;
+  tone: RunMonitoringTone;
+  sourceLabel?: string | null;
+}
+
+export interface RunMonitoringDiagnosticItem {
+  key: string;
+  label: string;
+  value: string;
+  tone: RunMonitoringTone;
+  sourceLabel?: string | null;
+}
+
+export interface RunMonitoringDiagnostics {
+  status: string;
+  title: string;
+  summary: string;
+  tone: RunMonitoringTone;
+  findings: RunMonitoringDiagnosticItem[];
+  recommendedActions: string[];
+}
+
+export interface RunMonitoringPipelineComparisonItem {
+  key: string;
+  label: string;
+  plannedStatus?: string | null;
+  actualStatus?: string | null;
+  deltaLabel?: string | null;
+  tone: RunMonitoringTone;
+}
+
+export interface RunMonitoringPipelineComparison {
+  plannedSteps: number;
+  observedSteps: number;
+  completedSteps: number;
+  activeSteps: number;
+  blockedSteps: number;
+  missingSteps: number;
+  unexpectedSteps: number;
+  completenessPercent: number;
+  tone: RunMonitoringTone;
+  items: RunMonitoringPipelineComparisonItem[];
+}
+
+export interface RunMonitoringMetricRail {
+  tiles: RunMonitoringMetricTile[];
+  baselineComparison: RunMonitoringBaselineComparison;
+  blockers: string[];
+}
+
+export interface RunMonitoringActionButton {
+  key: string;
+  label: string;
+  icon: string;
+  visible: boolean;
+  enabled: boolean;
+  disabledReason?: string | null;
+  tone: RunMonitoringTone;
+  requiresComment?: boolean;
+  confirmationLabel?: string | null;
+}
+
+export interface RunMonitoringActionPanel {
+  pause: RunMonitoringActionButton;
+  resume?: RunMonitoringActionButton | null;
+  cancel?: RunMonitoringActionButton | null;
+  retry: RunMonitoringActionButton;
+  approve: RunMonitoringActionButton;
+  reject: RunMonitoringActionButton;
+  scenarioDraft?: RunMonitoringActionButton | null;
+  artifacts: RunMonitoringActionButton;
+}
+
+export interface RunMonitoringArtifactLink {
+  id: string;
+  name: string;
+  artifactType?: string | null;
+  uri?: string | null;
+  source?: string | null;
+  createdAt?: string | null;
+}
+
+export interface RunMonitoringDecisionHistoryItem {
+  decision: string;
+  decisionLabel: string;
+  reviewerId?: string | null;
+  reviewedAt?: string | null;
+  comment?: string | null;
+  score?: number | null;
+  tone: RunMonitoringTone;
+}
+
+export interface RunMonitoringPageState {
+  generatedAt?: string | null;
+  terminal: boolean;
+  streamRecommended: boolean;
+  freshnessSeconds?: number | null;
+  streamMode?: string | null;
+  emptyReason?: string | null;
+  warnings: string[];
+}
+
+export interface RunMonitoringResponse {
+  header: RunMonitoringHeader;
+  metadata: RunMonitoringMetaItem[];
+  eventLog: RunMonitoringEventItem[];
+  timeline: RunMonitoringTimeline;
+  currentTask: RunMonitoringCurrentTask;
+  metricRail: RunMonitoringMetricRail;
+  actions: RunMonitoringActionPanel;
+  artifacts: RunMonitoringArtifactLink[];
+  decisionHistory?: RunMonitoringDecisionHistoryItem[];
+  runComparison?: RunMonitoringRunComparison[];
+  diagnostics?: RunMonitoringDiagnostics | null;
+  pipelineComparison?: RunMonitoringPipelineComparison | null;
+  pageState: RunMonitoringPageState;
+}
+
+export interface RunMonitoringDecisionRequest {
+  projectId?: string;
+  decision: 'accepted' | 'rejected' | 'needs_changes' | 'overridden' | string;
+  comment?: string;
+  score?: number;
+  reviewerId?: string;
+  reviewedAt?: string;
+  qualityStatus?: string;
+  usedMetricCodes?: string[];
+  provenance?: Record<string, unknown>;
+  createdBy?: string;
+}
+
+export interface RunMonitoringDecisionResponse {
+  runId: string;
+  decision: string;
+  score?: number | null;
+  reviewerId?: string | null;
+  reviewedAt?: string | null;
+  qualityStatus?: string | null;
+  recordedSignals: string[];
+  recordedAt?: string | null;
+  status: string;
+}
+
+export interface RunMonitoringActionRequest {
+  projectId?: string;
+  action: 'pause' | 'resume' | 'cancel' | 'retry' | 'approve' | 'reject' | string;
+  comment?: string;
+  actorId?: string;
+  provenance?: Record<string, unknown>;
+  createdBy?: string;
+}
+
+export interface RunMonitoringActionResponse {
+  runId: string;
+  action: string;
+  status: string;
+  statusLabel: string;
+  message?: string | null;
+  recordedAt?: string | null;
+}
+
+export interface RunToScenarioDraftRequest {
+  projectId?: string;
+  packageCode?: string;
+  name?: string;
+  goal?: string;
+  checkType?: string;
+  qualityThreshold?: number;
+  promptVersionId?: string;
+  modelId?: string;
+  requireHumanApproval?: boolean;
+  compareWithBaseline?: boolean;
+  baselineId?: string;
+  labels?: Record<string, unknown>;
+  createdBy?: string;
+}
+
+export interface RunToScenarioDraftResponse {
+  sourceRunId: string;
+  scorecardId?: string | null;
+  draft: {
+    draftId: string;
+    status?: string | null;
+    validation?: {
+      valid: boolean;
+      errors?: Array<{ field: string; message: string }>;
+      warnings?: string[];
+    } | null;
+  };
+  sourceRun?: Record<string, unknown> | null;
+  failedMetrics: Array<{
+    code: string;
+    status?: string | null;
+    score?: number | null;
+    hardGate: boolean;
+    reason?: string | null;
+  }>;
+  traceEventCount: number;
+  promotionContext: Record<string, unknown>;
+  createdAt?: string | null;
+}
+
+export interface CitationAuditQuery {
+  projectId?: string;
+  agentName?: string;
+  modelVersionId?: string;
+  environment?: string;
+  scenarioPackageCode?: string;
+  status?: string;
+  reviewerId?: string;
+  start?: string;
+  end?: string;
+  selectedClaimId?: string;
+  query?: string;
+  offset?: number;
+  limit?: number;
+  sort?: string;
+}
+
+export interface CitationAuditFilterOption {
+  value: string;
+  label: string;
+  count: number;
+}
+
+export interface CitationAuditScenarioTab {
+  code: string;
+  label: string;
+  answerCount: number;
+  claimCount: number;
+  status?: string | null;
+  active: boolean;
+  iconKey?: string | null;
+}
+
+export interface CitationAuditKpi {
+  code: string;
+  label: string;
+  value?: number | null;
+  unit?: string | null;
+  delta?: number | null;
+  deltaLabel?: string | null;
+  direction?: string | null;
+  quality?: string | null;
+  tooltip?: string | null;
+}
+
+export interface CitationAuditClaimRow {
+  index: number;
+  linkId?: string | null;
+  runId?: string | null;
+  claimText: string;
+  sourceDocument?: string | null;
+  sourceType?: string | null;
+  sourcePage?: string | null;
+  citationSpan?: string | null;
+  citationCoverage?: number | null;
+  supportStrength?: string | null;
+  conflictRisk?: string | null;
+  freshnessLabel?: string | null;
+  freshnessDays?: number | null;
+  reviewerDecision?: string | null;
+  decisionReason?: string | null;
+  confidencePercent?: number | null;
+  hallucinationRiskPercent?: number | null;
+  riskLevel?: string | null;
+  suggestedAction?: string | null;
+  selected: boolean;
+  tone?: string | null;
+}
+
+export interface CitationAuditSourceDiagnostic {
+  sourcePath?: string | null;
+  authorityLevel?: string | null;
+  version?: string | null;
+  freshnessStatus?: string | null;
+  conflictReason?: string | null;
+}
+
+export interface CitationAuditCitationFragment {
+  documentTitle?: string | null;
+  documentType?: string | null;
+  page?: string | null;
+  section?: string | null;
+  text?: string | null;
+  coveragePercent?: number | null;
+  sourceRole?: string | null;
+  sourceUri?: string | null;
+  documentDate?: string | null;
+  diagnostics?: CitationAuditSourceDiagnostic | null;
+  highlightTerms: string[];
+  primary: boolean;
+}
+
+export interface CitationAuditRelatedDocument {
+  title?: string | null;
+  documentType?: string | null;
+  page?: string | null;
+  date?: string | null;
+  relevance?: number | null;
+  authorityLevel?: string | null;
+  version?: string | null;
+  conflictRisk?: string | null;
+  sourceUri?: string | null;
+}
+
+export interface CitationAuditUnsupportedPart {
+  text: string;
+  reason?: string | null;
+  severity?: string | null;
+  suggestedAction?: string | null;
+}
+
+export interface CitationAuditQualityImpact {
+  coverageContribution?: number | null;
+  supportContribution?: number | null;
+  conflictContribution?: number | null;
+  freshnessContribution?: number | null;
+  totalContribution?: number | null;
+}
+
+export interface CitationAuditClaimAssessment {
+  decisionCode?: string | null;
+  decisionLabel?: string | null;
+  confidencePercent?: number | null;
+  hallucinationRiskPercent?: number | null;
+  riskLevel?: string | null;
+  coverageReason?: string | null;
+  supportReason?: string | null;
+  conflictReason?: string | null;
+  freshnessReason?: string | null;
+  suggestedAction?: string | null;
+  gateStatus?: string | null;
+}
+
+export interface CitationAuditReviewerQuickAction {
+  code: string;
+  label: string;
+  relationStatus?: string | null;
+  verified?: boolean | null;
+  reasonTemplate?: string | null;
+}
+
+export interface CitationAuditReviewer {
+  decision?: string | null;
+  reviewerId?: string | null;
+  reviewerName?: string | null;
+  reviewedAt?: string | null;
+  note?: string | null;
+  reason?: string | null;
+  history: Array<{
+    decision?: string | null;
+    reviewerId?: string | null;
+    reviewedAt?: string | null;
+    note?: string | null;
+    reason?: string | null;
+  }>;
+}
+
+export interface CitationAuditProblemBucket {
+  code: string;
+  label: string;
+  count: number;
+  tone?: string | null;
+}
+
+export interface CitationAuditResponse {
+  header: {
+    title: string;
+    subtitle?: string | null;
+    periodLabel?: string | null;
+    updatedAt?: string | null;
+    dataFreshnessStatus?: string | null;
+    totalAnswers: number;
+    totalClaims: number;
+    modelName?: string | null;
+    environment?: string | null;
+  };
+  filters: {
+    answerOptions: CitationAuditFilterOption[];
+    statusOptions: CitationAuditFilterOption[];
+    reviewerOptions: CitationAuditFilterOption[];
+    environmentOptions: CitationAuditFilterOption[];
+    modelOptions: CitationAuditFilterOption[];
+    selected: CitationAuditQuery;
+  };
+  scenarioTabs: CitationAuditScenarioTab[];
+  kpis: CitationAuditKpi[];
+  claimTable: {
+    columns: Array<{ key: string; label: string; width?: string | null }>;
+    rows: CitationAuditClaimRow[];
+    pagination: {
+      offset: number;
+      limit: number;
+      returned: number;
+      total: number;
+      hasMore: boolean;
+    };
+    legend: Array<{ code: string; label: string; tone?: string | null }>;
+  };
+  selectedClaim?: {
+    positionLabel?: string | null;
+    claim?: CitationAuditClaimRow | null;
+    answerFragment?: string | null;
+    primaryCitation?: CitationAuditCitationFragment | null;
+    additionalSources: CitationAuditCitationFragment[];
+    relatedDocuments: CitationAuditRelatedDocument[];
+    unsupportedParts: CitationAuditUnsupportedPart[];
+    qualityImpact?: CitationAuditQualityImpact | null;
+    reviewer?: CitationAuditReviewer | null;
+    assessment?: CitationAuditClaimAssessment | null;
+    quickActions: CitationAuditReviewerQuickAction[];
+    conflictSources: CitationAuditCitationFragment[];
+  } | null;
+  scoreSummary: {
+    score?: number | null;
+    label?: string | null;
+    quality?: string | null;
+    maxScore?: number | null;
+    qualityGateStatus?: string | null;
+    qualityGateReason?: string | null;
+    contributions: Array<{
+      code: string;
+      label: string;
+      value?: number | null;
+      unit?: string | null;
+      tone?: string | null;
+    }>;
+  };
+  pageMeta: {
+    generatedAt?: string | null;
+    selectedClaimId?: string | null;
+    supportedCount: number;
+    partialCount: number;
+    unsupportedCount: number;
+    contradictedCount: number;
+    unverifiedCount: number;
+    problemCount: number;
+    waitingReviewCount: number;
+    staleSourceCount: number;
+    warnings: string[];
+    topProblemSources: CitationAuditProblemBucket[];
+    debug?: Record<string, unknown> | null;
+  };
 }

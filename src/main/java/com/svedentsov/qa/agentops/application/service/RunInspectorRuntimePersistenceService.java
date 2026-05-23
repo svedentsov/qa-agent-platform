@@ -58,11 +58,22 @@ public class RunInspectorRuntimePersistenceService {
         return Mono.defer(() -> {
             validateTraceEvent(command);
             OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+            UUID eventId = UUID.randomUUID();
+            Map<String, Object> payload = safeMap(command.payload());
             AgentOpsRunTraceEvent traceEvent = AgentOpsRunTraceEvent.builder()
-                    .id(UUID.randomUUID())
+                    .id(eventId)
                     .newEntity(true)
                     .runId(command.runId())
                     .parentEventId(command.parentEventId())
+                    .traceId(firstNonBlank(command.traceId(), text(payload, "traceId", "trace_id"), command.runId().toString()))
+                    .spanId(firstNonBlank(command.spanId(), text(payload, "spanId", "span_id"), eventId.toString()))
+                    .parentSpanId(firstNonBlank(command.parentSpanId(), text(payload, "parentSpanId", "parent_span_id"),
+                            command.parentEventId() == null ? null : command.parentEventId().toString()))
+                    .spanKind(canonicalSpanKind(firstNonBlank(command.spanKind(), text(payload, "spanKind", "span_kind")),
+                            command.eventType()))
+                    .scorecardId(command.scorecardId())
+                    .scenarioId(command.scenarioId())
+                    .modelVersionId(command.modelVersionId())
                     .eventType(command.eventType().trim())
                     .name(firstNonBlank(command.name(), command.eventType()))
                     .status(command.status().trim())
@@ -70,7 +81,18 @@ public class RunInspectorRuntimePersistenceService {
                     .completedAt(command.completedAt())
                     .offsetMs(command.offsetMs())
                     .durationMs(command.durationMs())
-                    .payload(jsonService.toJson(safeMap(command.payload())))
+                    .agentName(firstNonBlank(command.agentName(), text(payload, "agentName", "agent_name")))
+                    .provider(firstNonBlank(command.provider(), text(payload, "provider")))
+                    .modelName(firstNonBlank(command.modelName(), text(payload, "modelName", "model_name", "model")))
+                    .promptVersionId(firstNonBlank(command.promptVersionId(), text(payload, "promptVersionId", "prompt_version_id")))
+                    .toolName(firstNonBlank(command.toolName(), text(payload, "toolName", "tool_name", "tool")))
+                    .inputTokens(firstNonNull(command.inputTokens(), numberAsInteger(firstObject(payload, "inputTokens", "input_tokens", "promptTokens", "prompt_tokens"))))
+                    .outputTokens(firstNonNull(command.outputTokens(), numberAsInteger(firstObject(payload, "outputTokens", "output_tokens", "completionTokens", "completion_tokens"))))
+                    .costUsd(firstNonNull(command.costUsd(), numberAsBigDecimal(firstObject(payload, "costUsd", "cost_usd", "totalCostUsd", "total_cost_usd"))))
+                    .errorType(firstNonBlank(command.errorType(), text(payload, "errorType", "error_type")))
+                    .decisionReason(firstNonBlank(command.decisionReason(), text(payload, "decisionReason", "decision_reason")))
+                    .stateDelta(jsonService.toJson(safeMap(command.stateDelta())))
+                    .payload(jsonService.toJson(payload))
                     .createdAt(now)
                     .build();
             return traceEventRepository.save(traceEvent);
@@ -106,6 +128,13 @@ public class RunInspectorRuntimePersistenceService {
     public record TraceEventCommand(
             UUID runId,
             UUID parentEventId,
+            String traceId,
+            String spanId,
+            String parentSpanId,
+            String spanKind,
+            UUID scorecardId,
+            UUID scenarioId,
+            UUID modelVersionId,
             String eventType,
             String name,
             String status,
@@ -113,34 +142,45 @@ public class RunInspectorRuntimePersistenceService {
             OffsetDateTime completedAt,
             Long offsetMs,
             Long durationMs,
+            String agentName,
+            String provider,
+            String modelName,
+            String promptVersionId,
+            String toolName,
+            Integer inputTokens,
+            Integer outputTokens,
+            BigDecimal costUsd,
+            String errorType,
+            String decisionReason,
+            Map<String, Object> stateDelta,
             Map<String, Object> payload
     ) {
     }
 
     private void validateSignalValue(SignalValueCommand command) {
         if (command == null) {
-            throw new IllegalArgumentException("Signal value command is required");
+            throw new IllegalArgumentException("Команда сохранения значения сигнала обязательна");
         }
         if (command.runId() == null) {
-            throw new IllegalArgumentException("Signal value runId is required");
+            throw new IllegalArgumentException("Для значения сигнала обязателен runId");
         }
         if (!hasText(command.signalCode())) {
-            throw new IllegalArgumentException("Signal value signalCode is required");
+            throw new IllegalArgumentException("Для значения сигнала обязателен signalCode");
         }
     }
 
     private void validateTraceEvent(TraceEventCommand command) {
         if (command == null) {
-            throw new IllegalArgumentException("Trace event command is required");
+            throw new IllegalArgumentException("Команда сохранения события трассы обязательна");
         }
         if (command.runId() == null) {
-            throw new IllegalArgumentException("Trace event runId is required");
+            throw new IllegalArgumentException("Для события трассы обязателен runId");
         }
         if (!hasText(command.eventType())) {
-            throw new IllegalArgumentException("Trace event eventType is required");
+            throw new IllegalArgumentException("Для события трассы обязателен eventType");
         }
         if (!hasText(command.status())) {
-            throw new IllegalArgumentException("Trace event status is required");
+            throw new IllegalArgumentException("Для события трассы обязателен status");
         }
     }
 
@@ -175,6 +215,83 @@ public class RunInspectorRuntimePersistenceService {
                 .map(String::trim)
                 .distinct()
                 .toList();
+    }
+
+    private Object firstObject(Map<String, Object> payload, String... keys) {
+        if (payload == null || payload.isEmpty()) {
+            return null;
+        }
+        for (String key : keys) {
+            Object value = payload.get(key);
+            if (value != null) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    private String text(Map<String, Object> payload, String... keys) {
+        Object value = firstObject(payload, keys);
+        return value == null || value.toString().isBlank() ? null : value.toString();
+    }
+
+    private Integer numberAsInteger(Object value) {
+        if (value instanceof Number number) {
+            return number.intValue();
+        }
+        if (value != null) {
+            try {
+                return Integer.parseInt(value.toString());
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private BigDecimal numberAsBigDecimal(Object value) {
+        if (value instanceof BigDecimal bigDecimal) {
+            return bigDecimal;
+        }
+        if (value instanceof Number number) {
+            return BigDecimal.valueOf(number.doubleValue());
+        }
+        if (value != null) {
+            try {
+                return new BigDecimal(value.toString());
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private <T> T firstNonNull(T first, T second) {
+        return first == null ? second : first;
+    }
+
+    private String canonicalSpanKind(String explicitKind, String eventType) {
+        String value = firstNonBlank(explicitKind);
+        if (value != null) {
+            return value.trim().toUpperCase(java.util.Locale.ROOT);
+        }
+        String normalizedType = eventType == null ? "" : eventType.trim().toLowerCase(java.util.Locale.ROOT);
+        if (normalizedType.contains("tool")) {
+            return "TOOL";
+        }
+        if (normalizedType.contains("score") || normalizedType.contains("eval")) {
+            return "EVALUATOR";
+        }
+        if (normalizedType.contains("agent")) {
+            return "AGENT";
+        }
+        if (normalizedType.contains("retrieval") || normalizedType.contains("knowledge")) {
+            return "RETRIEVAL";
+        }
+        if (normalizedType.contains("guard") || normalizedType.contains("policy")) {
+            return "GUARDRAIL";
+        }
+        return "TASK";
     }
 
     private <T> List<T> safeList(List<T> values) {

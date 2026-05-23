@@ -6,6 +6,8 @@ import {
   AgentMetricsEvaluationRunResponse,
   AgentEvaluationPanelQuery,
   AgentEvaluationPanelResponse,
+  CitationAuditQuery,
+  CitationAuditResponse,
   EvidenceLinkBulkReviewPayload,
   EvidenceLinkReviewPayload,
   EvidenceTraceQuery,
@@ -75,6 +77,9 @@ import {
   NormalizationWorkbenchSimulationResponse,
   MetricRelationsQuery,
   MetricRelationsResponse,
+  MetricNoteQuery,
+  MetricNoteRequest,
+  MetricNoteResponse,
   MetricRiskDashboardQuery,
   MetricRiskDashboardResponse,
   MetricRiskDashboardRunsQuery,
@@ -93,6 +98,18 @@ import {
   RecommendationResponse,
   ReviewerInputRequest,
   ReviewerInputResponse,
+  RagEvaluationDashboardQuery,
+  RagEvaluationDashboardResponse,
+  RunMonitoringDecisionRequest,
+  RunMonitoringDecisionResponse,
+  RunMonitoringActionRequest,
+  RunMonitoringActionResponse,
+  RunMonitoringRecentRunsQuery,
+  RunMonitoringRecentRunsResponse,
+  RunMonitoringQuery,
+  RunMonitoringResponse,
+  RunToScenarioDraftRequest,
+  RunToScenarioDraftResponse,
   RawSignalDetailResponse,
   RawSignalFiltersResponse,
   RawSignalHistoryEventDto,
@@ -500,6 +517,20 @@ export const agentOpsGovernanceApi = {
     return response.data;
   },
 
+  async getRagEvaluationDashboard(query: RagEvaluationDashboardQuery = {}): Promise<RagEvaluationDashboardResponse> {
+    const response = await api.get<RagEvaluationDashboardResponse>('/agentops/rag-evaluation', {
+      params: stripEmpty(query),
+    });
+    return response.data;
+  },
+
+  async getCitationAudit(query: CitationAuditQuery = {}): Promise<CitationAuditResponse> {
+    const response = await api.get<CitationAuditResponse>('/agentops/citation-audit', {
+      params: stripEmpty(query),
+    });
+    return response.data;
+  },
+
   async getRunLineage(runId: string, query: RunLineageQuery = {}): Promise<RunLineageResponse> {
     const response = await api.get<RunLineageResponse>(`/agentops/runs/${runId}/lineage`, {
       params: stripEmpty(query),
@@ -511,6 +542,44 @@ export const agentOpsGovernanceApi = {
     const response = await api.get<RunInspectorResponse>(`/agentops/runs/${runId}/inspector`, {
       params: stripEmpty(query),
     });
+    return response.data;
+  },
+
+  async getRunMonitoring(runId: string, query: RunMonitoringQuery = {}): Promise<RunMonitoringResponse> {
+    const response = await api.get<RunMonitoringResponse>(`/agentops/runs/${runId}/monitoring`, {
+      params: stripEmpty(query),
+    });
+    return response.data;
+  },
+
+  async getRecentRunMonitoringRuns(query: RunMonitoringRecentRunsQuery = {}): Promise<RunMonitoringRecentRunsResponse> {
+    const response = await api.get<RunMonitoringRecentRunsResponse>('/agentops/runs/monitoring/recent', {
+      params: stripEmpty(query),
+    });
+    return response.data;
+  },
+
+  async submitRunMonitoringDecision(
+    runId: string,
+    payload: RunMonitoringDecisionRequest
+  ): Promise<RunMonitoringDecisionResponse> {
+    const response = await api.post<RunMonitoringDecisionResponse>(`/agentops/runs/${runId}/monitoring/decision`, payload);
+    return response.data;
+  },
+
+  async submitRunMonitoringAction(
+    runId: string,
+    payload: RunMonitoringActionRequest
+  ): Promise<RunMonitoringActionResponse> {
+    const response = await api.post<RunMonitoringActionResponse>(`/agentops/runs/${runId}/monitoring/actions`, payload);
+    return response.data;
+  },
+
+  async createRunScenarioDraft(
+    runId: string,
+    payload: RunToScenarioDraftRequest
+  ): Promise<RunToScenarioDraftResponse> {
+    const response = await api.post<RunToScenarioDraftResponse>(`/agentops/runs/${runId}/scenario-drafts`, payload);
     return response.data;
   },
 
@@ -534,6 +603,14 @@ export const agentOpsGovernanceApi = {
     payload: EvidenceLinkReviewPayload
   ): Promise<EvidenceTraceRelatedObject> {
     const response = await api.patch<EvidenceTraceRelatedObject>(`/agentops/runs/${runId}/evidence-links/${linkId}`, payload);
+    return response.data;
+  },
+
+  async reviewCitationClaim(
+    linkId: string,
+    payload: EvidenceLinkReviewPayload
+  ): Promise<EvidenceTraceRelatedObject> {
+    const response = await api.patch<EvidenceTraceRelatedObject>(`/agentops/citation-audit/claims/${linkId}/review`, payload);
     return response.data;
   },
 
@@ -1448,9 +1525,33 @@ export const agentOpsGovernanceApi = {
 
   async updateRecommendationStatus(
     recommendationId: string,
-    payload: { status: 'open' | 'in_progress' | 'done' | 'dismissed'; assignedTo?: string; comment?: string; updatedBy?: string }
+    payload: {
+      status: 'open' | 'in_progress' | 'done' | 'dismissed';
+      assignedTo?: string;
+      dueAt?: string;
+      actualImpact?: Record<string, unknown>;
+      comment?: string;
+      updatedBy?: string;
+    }
   ): Promise<RecommendationResponse> {
     const response = await api.patch<RecommendationResponse>(`/agentops/recommendations/${recommendationId}/status`, payload);
+    return response.data;
+  },
+
+  async getMetricNotes(query: MetricNoteQuery = {}): Promise<MetricNoteResponse[]> {
+    const response = await api.get<MetricNoteResponse[]>('/agentops/metric-notes', {
+      params: stripEmpty(query),
+    });
+    return response.data;
+  },
+
+  async createMetricNote(payload: MetricNoteRequest): Promise<MetricNoteResponse> {
+    const response = await api.post<MetricNoteResponse>('/agentops/metric-notes', payload);
+    return response.data;
+  },
+
+  async updateMetricNoteStatus(noteId: string, payload: { status: 'open' | 'resolved' | 'archived'; updatedBy?: string }): Promise<MetricNoteResponse> {
+    const response = await api.patch<MetricNoteResponse>(`/agentops/metric-notes/${noteId}/status`, payload);
     return response.data;
   },
 

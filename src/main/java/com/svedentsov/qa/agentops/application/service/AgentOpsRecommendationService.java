@@ -23,6 +23,7 @@ public class AgentOpsRecommendationService {
     private final AgentOpsRecommendationRepository recommendationRepository;
     private final AgentOpsJsonService jsonService;
     private final AgentOpsAuditService auditService;
+    private final AgentOpsActorResolver actorResolver;
 
     public Flux<RecommendationResponse> getRecommendations(UUID projectId, String agentName, String status, int limit) {
         return recommendationRepository.findRecommendations(projectId, agentName, status, Math.max(limit, 1))
@@ -48,29 +49,37 @@ public class AgentOpsRecommendationService {
             return Mono.error(new IllegalArgumentException("Recommendation description is required"));
         }
 
-        AgentOpsRecommendation recommendation = AgentOpsRecommendation.builder()
-                .projectId(request.projectId())
-                .agentName(request.agentName())
-                .sourceId(request.sourceId())
-                .metricId(request.metricId())
-                .scorecardId(request.scorecardId())
-                .priority(defaultValue(request.priority(), "medium"))
-                .title(request.title().trim())
-                .description(request.description().trim())
-                .expectedImpact(jsonService.toJson(request.expectedImpact() == null ? Map.of() : request.expectedImpact()))
-                .status(defaultValue(request.status(), "open"))
-                .build();
+        return actorResolver.resolve(null)
+                .flatMap(actor -> {
+                    AgentOpsRecommendation recommendation = AgentOpsRecommendation.builder()
+                            .projectId(request.projectId())
+                            .agentName(request.agentName())
+                            .sourceId(request.sourceId())
+                            .metricId(request.metricId())
+                            .scorecardId(request.scorecardId())
+                            .priority(defaultValue(request.priority(), "medium"))
+                            .title(request.title().trim())
+                            .description(request.description().trim())
+                            .expectedImpact(jsonService.toJson(request.expectedImpact() == null ? Map.of() : request.expectedImpact()))
+                            .actualImpact(jsonService.toJson(request.actualImpact() == null ? Map.of() : request.actualImpact()))
+                            .status(normalizeStatus(defaultValue(request.status(), "open")))
+                            .assignedTo(blankToNull(request.assignedTo()))
+                            .dueAt(request.dueAt())
+                            .lastComment(blankToNull(request.lastComment()))
+                            .lastStatusChangedAt(OffsetDateTime.now(ZoneOffset.UTC))
+                            .build();
 
-        return recommendationRepository.save(recommendation)
-                .flatMap(saved -> auditService.record(
-                                saved.getProjectId(),
-                                "recommendation",
-                                saved.getId(),
-                                "create",
-                                null,
-                                Map.of("status", saved.getStatus(), "priority", saved.getPriority())
-                        )
-                        .thenReturn(saved))
+                    return recommendationRepository.save(recommendation)
+                            .flatMap(saved -> auditService.record(
+                                            saved.getProjectId(),
+                                            "recommendation",
+                                            saved.getId(),
+                                            "create",
+                                            actor,
+                                            Map.of("status", saved.getStatus(), "priority", saved.getPriority())
+                                    )
+                                    .thenReturn(saved));
+                })
                 .map(this::mapRecommendation);
     }
 
@@ -79,30 +88,46 @@ public class AgentOpsRecommendationService {
             return Mono.error(new IllegalArgumentException("status is required"));
         }
         String status = normalizeStatus(request.status());
-        return recommendationRepository.findById(recommendationId)
-                .switchIfEmpty(Mono.error(new IllegalArgumentException("Recommendation not found: " + recommendationId)))
-                .flatMap(recommendation -> {
-                    recommendation.setStatus(status);
-                    recommendation.setAssignedTo(blankToNull(request.assignedTo()));
-                    if (isClosed(status)) {
-                        recommendation.setClosedAt(OffsetDateTime.now(ZoneOffset.UTC));
-                    } else {
-                        recommendation.setClosedAt(null);
-                    }
-                    return recommendationRepository.save(recommendation)
-                            .flatMap(saved -> auditService.record(
-                                            saved.getProjectId(),
-                                            "recommendation",
-                                            saved.getId(),
-                                            "status_change",
-                                            request.updatedBy(),
-                                            Map.of(
-                                                    "status", status,
-                                                    "comment", request.comment() == null ? "" : request.comment()
+        return actorResolver.resolve(request.updatedBy())
+                .flatMap(actor -> recommendationRepository.findById(recommendationId)
+                        .switchIfEmpty(Mono.error(new IllegalArgumentException("Recommendation not found: " + recommendationId)))
+                        .flatMap(recommendation -> {
+                            OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+                            recommendation.setStatus(status);
+                            if (request.assignedTo() != null) {
+                                recommendation.setAssignedTo(blankToNull(request.assignedTo()));
+                            }
+                            if (request.dueAt() != null) {
+                                recommendation.setDueAt(request.dueAt());
+                            }
+                            if (request.comment() != null) {
+                                recommendation.setLastComment(blankToNull(request.comment()));
+                            }
+                            if (request.actualImpact() != null) {
+                                recommendation.setActualImpact(jsonService.toJson(request.actualImpact()));
+                            }
+                            recommendation.setLastStatusChangedAt(now);
+                            if (isClosed(status)) {
+                                recommendation.setClosedAt(now);
+                                recommendation.setCompletedAt(now);
+                            } else {
+                                recommendation.setClosedAt(null);
+                                recommendation.setCompletedAt(null);
+                            }
+                            return recommendationRepository.save(recommendation)
+                                    .flatMap(saved -> auditService.record(
+                                                    saved.getProjectId(),
+                                                    "recommendation",
+                                                    saved.getId(),
+                                                    "status_change",
+                                                    actor,
+                                                    Map.of(
+                                                            "status", status,
+                                                            "comment", request.comment() == null ? "" : request.comment()
+                                                    )
                                             )
-                                    )
-                                    .thenReturn(saved));
-                })
+                                            .thenReturn(saved));
+                        }))
                 .map(this::mapRecommendation);
     }
 
@@ -120,6 +145,11 @@ public class AgentOpsRecommendationService {
                 .expectedImpact(jsonService.toMap(recommendation.getExpectedImpact()))
                 .status(recommendation.getStatus())
                 .assignedTo(recommendation.getAssignedTo())
+                .dueAt(recommendation.getDueAt())
+                .lastComment(recommendation.getLastComment())
+                .lastStatusChangedAt(recommendation.getLastStatusChangedAt())
+                .completedAt(recommendation.getCompletedAt())
+                .actualImpact(jsonService.toMap(recommendation.getActualImpact()))
                 .closedAt(recommendation.getClosedAt())
                 .createdAt(recommendation.getCreatedAt())
                 .updatedAt(recommendation.getUpdatedAt())
@@ -137,6 +167,15 @@ public class AgentOpsRecommendationService {
                 .segmentType(stringValue(impact.get("segmentType")))
                 .segmentName(stringValue(impact.get("segmentName")))
                 .sourceAnomalyCode(stringValue(impact.get("sourceAnomalyCode")))
+                .expectedImpact(impact)
+                .status(recommendation.getStatus())
+                .assignedTo(recommendation.getAssignedTo())
+                .dueAt(recommendation.getDueAt())
+                .lastComment(recommendation.getLastComment())
+                .lastStatusChangedAt(recommendation.getLastStatusChangedAt())
+                .completedAt(recommendation.getCompletedAt())
+                .closedAt(recommendation.getClosedAt())
+                .actualImpact(jsonService.toMap(recommendation.getActualImpact()))
                 .build();
     }
 

@@ -275,7 +275,6 @@ export const DomainProfilesPage: React.FC = () => {
         domainCode: canonicalDomainCode(workspace?.selectedDomainCode ?? domainCode) || 'universal',
         inheritsFromModelId: selectedProfile?.id ?? null,
         supportedAgentTypes: selectedProfile?.supportedAgentTypes ?? [],
-        createdBy: 'ui',
       },
       {
         onSuccess: (nextWorkspace) => {
@@ -301,7 +300,7 @@ export const DomainProfilesPage: React.FC = () => {
     updateAgentTypesMutation.mutate(
       {
         modelId: selectedProfile.id,
-        payload: { agentTypes: Array.from(current), updatedBy: 'ui' },
+        payload: { agentTypes: Array.from(current) },
       },
       {
         onSuccess: (nextWorkspace) => {
@@ -340,7 +339,6 @@ export const DomainProfilesPage: React.FC = () => {
           environment,
           warnThreshold,
           failThreshold: row.environmentOverride?.failThreshold ?? row.rule.failThreshold,
-          updatedBy: 'ui',
         },
       },
       {

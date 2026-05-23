@@ -1,6 +1,7 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { RouterProvider } from '../../../../hooks/useRouter';
 import { useEvaluationModels, useMetricsHub } from '../hooks/useAgentOpsGovernanceQueries';
 import { MetricsHubPage } from './MetricsHubPage';
 
@@ -26,7 +27,11 @@ describe('MetricsHubPage', () => {
       refetch: vi.fn(),
     } as unknown as ReturnType<typeof useMetricsHub>);
 
-    const { container } = render(<MetricsHubPage />);
+    const { container } = render(
+      <RouterProvider>
+        <MetricsHubPage />
+      </RouterProvider>
+    );
     const dateInputs = Array.from(container.querySelectorAll<HTMLInputElement>('input[type="date"]'));
 
     await user.clear(dateInputs[0]);

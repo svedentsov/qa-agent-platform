@@ -226,7 +226,6 @@ export const RunReviewDetailsPage: React.FC = () => {
         qualityStatus: reviewDecision === 'accepted' ? 'high' : 'needs_review',
         usedMetricCodes: data.metrics.map((metric) => metric.metricCode).filter(Boolean) as string[],
         provenance: { source: 'run_review_details' },
-        createdBy: reviewerId.trim() || 'run-review-details',
       },
     });
     toast.success('Решение ревьюера сохранено');

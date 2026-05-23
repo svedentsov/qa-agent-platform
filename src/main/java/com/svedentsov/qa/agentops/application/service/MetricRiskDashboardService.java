@@ -3,8 +3,10 @@ package com.svedentsov.qa.agentops.application.service;
 import com.svedentsov.qa.agentops.api.dto.response.MetricRiskDashboardResponse;
 import com.svedentsov.qa.agentops.domain.metriccatalog.entity.AgentOpsMetricDefinition;
 import com.svedentsov.qa.agentops.domain.metriccatalog.entity.AgentOpsMetricGroup;
+import com.svedentsov.qa.agentops.domain.metriccatalog.entity.AgentOpsMetricThresholdProfile;
 import com.svedentsov.qa.agentops.domain.metriccatalog.repository.AgentOpsMetricDefinitionRepository;
 import com.svedentsov.qa.agentops.domain.metriccatalog.repository.AgentOpsMetricGroupRepository;
+import com.svedentsov.qa.agentops.domain.metriccatalog.repository.AgentOpsMetricThresholdProfileRepository;
 import com.svedentsov.qa.agentops.domain.metricrelations.entity.AgentOpsMetricRelation;
 import com.svedentsov.qa.agentops.domain.metricrelations.repository.AgentOpsMetricRelationRepository;
 import com.svedentsov.qa.agentops.domain.metrics.repository.MetricRiskDashboardReadRepository;
@@ -44,6 +46,7 @@ public class MetricRiskDashboardService {
 
     private final AgentOpsMetricDefinitionRepository metricDefinitionRepository;
     private final AgentOpsMetricGroupRepository groupRepository;
+    private final AgentOpsMetricThresholdProfileRepository thresholdProfileRepository;
     private final AgentOpsMetricRelationRepository relationRepository;
     private final MetricRiskDashboardReadRepository readRepository;
     private final AgentOpsRecommendationService recommendationService;
@@ -76,6 +79,7 @@ public class MetricRiskDashboardService {
                 scenarioPackageCode,
                 environment,
                 null,
+                null,
                 limit
         );
     }
@@ -95,11 +99,46 @@ public class MetricRiskDashboardService {
             String modelName,
             int limit
     ) {
+        return getDashboard(
+                metricCode,
+                projectId,
+                modelVersionId,
+                start,
+                end,
+                compareStart,
+                compareEnd,
+                agentName,
+                agentLevel,
+                scenarioPackageCode,
+                environment,
+                modelName,
+                null,
+                limit
+        );
+    }
+
+    public Mono<MetricRiskDashboardResponse> getDashboard(
+            String metricCode,
+            UUID projectId,
+            UUID modelVersionId,
+            Instant start,
+            Instant end,
+            Instant compareStart,
+            Instant compareEnd,
+            String agentName,
+            String agentLevel,
+            String scenarioPackageCode,
+            String environment,
+            String modelName,
+            String granularity,
+            int limit
+    ) {
         if (metricCode == null || metricCode.isBlank()) {
             return Mono.error(new IllegalArgumentException("Код метрики обязателен"));
         }
         String normalizedMetricCode = normalizeCode(metricCode);
         Periods periods = resolvePeriods(start, end, compareStart, compareEnd);
+        Granularity resolvedGranularity = resolveGranularity(granularity, periods);
         int resolvedLimit = Math.max(limit, 1);
 
         Mono<AgentOpsMetricDefinition> metricMono = metricDefinitionRepository.findByCode(normalizedMetricCode)
@@ -162,9 +201,12 @@ public class MetricRiskDashboardService {
                             periods.compareEnd()
                     );
                     Mono<List<MetricRiskDashboardResponse.RecommendedActionDto>> actionsMono = recommendationService
-                            .getMetricActions(projectId, metric.getId(), null, "open", 10)
+                            .getMetricActions(projectId, metric.getId(), null, null, 20)
                             .collectList();
-                    return Mono.zip(currentRowsMono, baselineRowsMono, sourceSignalsMono, currentRelatedRowsMono, baselineRelatedRowsMono, actionsMono)
+                    Mono<List<AgentOpsMetricThresholdProfile>> thresholdProfilesMono = thresholdProfileRepository
+                            .findByMetricId(metric.getId())
+                            .collectList();
+                    return Mono.zip(currentRowsMono, baselineRowsMono, sourceSignalsMono, currentRelatedRowsMono, baselineRelatedRowsMono, actionsMono, thresholdProfilesMono)
                             .map(data -> buildResponse(
                                     metric,
                                     meta.getT2(),
@@ -176,10 +218,13 @@ public class MetricRiskDashboardService {
                                     data.getT4(),
                                     data.getT5(),
                                     data.getT6(),
+                                    data.getT7(),
                                     projectId,
                                     modelVersionId,
                                     periods,
+                                    environment,
                                     modelName,
+                                    resolvedGranularity,
                                     resolvedLimit
                             ));
                 });
@@ -283,13 +328,18 @@ public class MetricRiskDashboardService {
             Map<String, List<MetricResultRow>> currentRelatedRows,
             Map<String, List<MetricResultRow>> baselineRelatedRows,
             List<MetricRiskDashboardResponse.RecommendedActionDto> recommendedActions,
+            List<AgentOpsMetricThresholdProfile> thresholdProfiles,
             UUID projectId,
             UUID modelVersionId,
             Periods periods,
+            String environment,
             String modelName,
+            Granularity granularity,
             int limit
     ) {
         AgentOpsMetricGroup group = groups.get(metric.getGroupId());
+        AgentOpsMetricThresholdProfile selectedThresholdProfile = selectThresholdProfile(thresholdProfiles, environment);
+        applyThresholdProfile(metric, selectedThresholdProfile);
         List<MetricResultRow> safeCurrent = filterRowsByModel(currentRows == null ? List.of() : currentRows, modelName);
         List<MetricResultRow> safeBaseline = filterRowsByModel(baselineRows == null ? List.of() : baselineRows, modelName);
         Map<String, List<MetricResultRow>> filteredCurrentRelatedRows = filterRowsByModel(currentRelatedRows, modelName);
@@ -344,6 +394,7 @@ public class MetricRiskDashboardService {
         );
         MetricRiskDashboardResponse.TokenCorrelationDto tokenCorrelation = buildTokenCorrelation(metric, safeCurrent);
         List<MetricRiskDashboardResponse.RecommendedActionDto> actionDtos = recommendedActions(recommendedActions);
+        MetricRiskDashboardResponse.DataQualityDto dataQuality = dataQuality(safeCurrent, safeBaseline, sourceSignals);
         MetricRiskDashboardResponse.AnalysisPanelDto analysisPanel = buildAnalysisPanel(
                 metric,
                 anomalies,
@@ -366,6 +417,7 @@ public class MetricRiskDashboardService {
                         .compareEnd(periods.compareEnd())
                         .baselineFound(baselineFound)
                         .dataFreshness(dataFreshness(safeCurrent, sourceSignals))
+                        .granularity(granularity.code())
                         .build())
                 .summary(MetricRiskDashboardResponse.MetricSummaryDto.builder()
                         .metricCode(metric.getCode())
@@ -384,18 +436,21 @@ public class MetricRiskDashboardService {
                         .statusReasons(statusReasons)
                         .build())
                 .thresholds(thresholds(metric))
+                .thresholdProfile(thresholdProfile(metric, selectedThresholdProfile))
                 .owner(owner(metric.getOwner()))
                 .status(status)
                 .hardGate(hardGate(metric, currentValue))
-                .trend(buildTrend(metric, safeCurrent))
+                .trend(buildTrend(metric, safeCurrent, granularity))
                 .distribution(distribution)
                 .agentBreakdown(agentBreakdown)
                 .modelBreakdown(modelBreakdown)
                 .scenarioPackageBreakdown(scenarioPackageBreakdown)
                 .baselineComparison(buildBaselineComparison(metric, currentValue, baselineValue, delta, status, relatedMetricDtos))
                 .latestRuns(buildLatestRuns(metric, safeCurrent, limit))
+                .versionComparison(buildVersionComparison(metric, safeCurrent, safeBaseline))
                 .metricDetails(metricDetails(metric))
                 .sourceSignals(sourceSignalDtos)
+                .dataQuality(dataQuality)
                 .affectedProfiles(jsonService.toStringList(metric.getProfiles()))
                 .scoreContribution(scoreContribution(metric, safeCurrent))
                 .relatedMetrics(relatedMetricDtos)
@@ -548,32 +603,62 @@ public class MetricRiskDashboardService {
 
     private List<MetricRiskDashboardResponse.TrendPointDto> buildTrend(
             AgentOpsMetricDefinition metric,
-            List<MetricResultRow> rows
+            List<MetricResultRow> rows,
+            Granularity granularity
     ) {
-        Map<OffsetDateTime, List<MetricResultRow>> rowsByDay = rows.stream()
+        Map<OffsetDateTime, List<MetricResultRow>> rowsByBucket = rows.stream()
                 .filter(row -> timestamp(row) != null)
+                .sorted(Comparator.comparing(this::timestamp))
                 .collect(Collectors.groupingBy(
-                        row -> timestamp(row).truncatedTo(ChronoUnit.DAYS),
+                        row -> bucketStart(timestamp(row), granularity),
                         LinkedHashMap::new,
                         Collectors.toList()
                 ));
-        List<OffsetDateTime> days = rowsByDay.keySet().stream().sorted().toList();
+        List<OffsetDateTime> buckets = rowsByBucket.keySet().stream().sorted().toList();
         List<BigDecimal> values = new ArrayList<>();
         List<MetricRiskDashboardResponse.TrendPointDto> result = new ArrayList<>();
-        for (OffsetDateTime day : days) {
-            BigDecimal value = aggregate(metric, rowsByDay.get(day));
+        for (OffsetDateTime bucket : buckets) {
+            List<MetricResultRow> bucketRows = rowsByBucket.get(bucket);
+            BigDecimal value = aggregate(metric, bucketRows);
             values.add(value);
             BigDecimal movingAverage = movingAverage(values, 7);
             result.add(MetricRiskDashboardResponse.TrendPointDto.builder()
-                    .timestamp(day)
+                    .timestamp(bucket)
                     .value(scale(value, 6))
                     .formattedValue(formatMetricValue(value, metric))
                     .movingAverageValue(scale(movingAverage, 6))
                     .formattedMovingAverageValue(formatMetricValue(movingAverage, metric))
                     .status(status(metric, value))
+                    .sampleCount(bucketRows == null ? 0 : bucketRows.size())
+                    .drillDownParams(trendDrillDownParams(metric, bucket, granularity))
                     .build());
         }
         return result;
+    }
+
+    private Map<String, String> trendDrillDownParams(
+            AgentOpsMetricDefinition metric,
+            OffsetDateTime bucket,
+            Granularity granularity
+    ) {
+        Map<String, String> params = new LinkedHashMap<>();
+        params.put("metricCode", metric.getCode());
+        params.put("start", bucket.toInstant().toString());
+        params.put("end", bucket.plusMinutes(granularity.minutes()).toInstant().toString());
+        params.put("granularity", granularity.code());
+        return params;
+    }
+
+    private OffsetDateTime bucketStart(OffsetDateTime timestamp, Granularity granularity) {
+        OffsetDateTime utc = timestamp.withOffsetSameInstant(ZoneOffset.UTC);
+        if ("1d".equals(granularity.code())) {
+            return utc.truncatedTo(ChronoUnit.DAYS);
+        }
+        if ("1h".equals(granularity.code())) {
+            return utc.truncatedTo(ChronoUnit.HOURS);
+        }
+        int minute = (utc.getMinute() / granularity.minutes()) * granularity.minutes();
+        return utc.withMinute(minute).withSecond(0).withNano(0);
     }
 
     private MetricRiskDashboardResponse.DistributionDto buildDistribution(
@@ -1091,7 +1176,7 @@ public class MetricRiskDashboardService {
                 .affectedModels(affectedEntities("model", modelBreakdown))
                 .possibleCauses(possibleCauses(metric, agentBreakdown, modelBreakdown, tokenCorrelation))
                 .recommendedActions(actions == null ? List.of() : actions)
-                .relatedLinks(relatedLinks(metric, relatedMetrics))
+                .relatedLinks(relatedLinks(relatedMetrics))
                 .build();
     }
 
@@ -1198,22 +1283,9 @@ public class MetricRiskDashboardService {
     }
 
     private List<MetricRiskDashboardResponse.RelatedLinkDto> relatedLinks(
-            AgentOpsMetricDefinition metric,
             List<MetricRiskDashboardResponse.RelatedMetricDto> relatedMetrics
     ) {
         List<MetricRiskDashboardResponse.RelatedLinkDto> links = new ArrayList<>();
-        links.add(MetricRiskDashboardResponse.RelatedLinkDto.builder()
-                .code("observability_cost_performance")
-                .title("Дашборд производительности")
-                .type("dashboard")
-                .path("/agentops/observability/cost-performance")
-                .build());
-        links.add(MetricRiskDashboardResponse.RelatedLinkDto.builder()
-                .code("slow_runs")
-                .title("Трейсы с высокой задержкой")
-                .type("trace")
-                .path("/agentops/metrics/" + urlEncode(metric.getCode()) + "/risk-dashboard?criticalOnly=true")
-                .build());
         for (MetricRiskDashboardResponse.RelatedMetricDto relatedMetric : relatedMetrics == null ? List.<MetricRiskDashboardResponse.RelatedMetricDto>of() : relatedMetrics) {
             if (relatedMetric.metricCode() != null) {
                 links.add(MetricRiskDashboardResponse.RelatedLinkDto.builder()
@@ -1427,7 +1499,32 @@ public class MetricRiskDashboardService {
                 .thresholdValue(threshold)
                 .formattedThresholdValue(formatMetricValue(threshold, metric))
                 .explanation(explanation)
+                .drillDownParams(anomalyDrillDownParams(metric, code, segmentType, segmentName))
                 .build();
+    }
+
+    private Map<String, String> anomalyDrillDownParams(
+            AgentOpsMetricDefinition metric,
+            String code,
+            String segmentType,
+            String segmentName
+    ) {
+        Map<String, String> params = new LinkedHashMap<>();
+        params.put("metricCode", metric.getCode());
+        params.put("anomalyCode", code);
+        if ("agent".equals(segmentType) && segmentName != null) {
+            params.put("agentName", segmentName);
+        } else if ("model".equals(segmentType) && segmentName != null) {
+            params.put("modelName", segmentName);
+        } else if ("scenario_package".equals(segmentType) && segmentName != null) {
+            params.put("scenarioPackageCode", segmentName);
+        } else if ("bucket".equals(segmentType) && segmentName != null) {
+            params.put("bucketCode", segmentName);
+        }
+        if ("critical_tail_runs".equals(code) || normalizeCode(segmentName).contains("critical")) {
+            params.put("criticalOnly", "true");
+        }
+        return params;
     }
 
     private MetricRiskDashboardResponse.MetricThresholdsDto thresholds(AgentOpsMetricDefinition metric) {
@@ -1440,6 +1537,196 @@ public class MetricRiskDashboardService {
                 .formattedCritical(formatMetricValue(metric.getFailThreshold(), metric))
                 .unit(metric.getUnit())
                 .direction(metric.getDirection())
+                .build();
+    }
+
+    private AgentOpsMetricThresholdProfile selectThresholdProfile(
+            List<AgentOpsMetricThresholdProfile> profiles,
+            String environment
+    ) {
+        List<AgentOpsMetricThresholdProfile> safeProfiles = profiles == null ? List.of() : profiles;
+        if (safeProfiles.isEmpty()) {
+            return null;
+        }
+        String requested = normalizeCode(environment);
+        if (!requested.isBlank()) {
+            Optional<AgentOpsMetricThresholdProfile> exact = safeProfiles.stream()
+                    .filter(profile -> requested.equals(normalizeCode(profile.getProfileCode())))
+                    .findFirst();
+            if (exact.isPresent()) {
+                return exact.get();
+            }
+        }
+        return safeProfiles.stream()
+                .filter(profile -> "production".equals(normalizeCode(profile.getProfileCode())))
+                .findFirst()
+                .orElseGet(() -> safeProfiles.stream()
+                        .sorted(Comparator.comparing(AgentOpsMetricThresholdProfile::getProfileCode, Comparator.nullsLast(String::compareToIgnoreCase)))
+                        .findFirst()
+                        .orElse(null));
+    }
+
+    private void applyThresholdProfile(AgentOpsMetricDefinition metric, AgentOpsMetricThresholdProfile profile) {
+        if (metric == null || profile == null) {
+            return;
+        }
+        if (profile.getPassThreshold() != null) {
+            metric.setPassThreshold(profile.getPassThreshold());
+        }
+        if (profile.getWarnThreshold() != null) {
+            metric.setWarnThreshold(profile.getWarnThreshold());
+        }
+        if (profile.getFailThreshold() != null) {
+            metric.setFailThreshold(profile.getFailThreshold());
+        }
+        metric.setDefaultHardGate(profile.isHardGate());
+        if (profile.getNormalization() != null && !profile.getNormalization().isBlank()) {
+            metric.setNormalization(profile.getNormalization());
+        }
+    }
+
+    private MetricRiskDashboardResponse.ThresholdProfileDto thresholdProfile(
+            AgentOpsMetricDefinition metric,
+            AgentOpsMetricThresholdProfile profile
+    ) {
+        return MetricRiskDashboardResponse.ThresholdProfileDto.builder()
+                .profileId(profile == null ? null : profile.getId())
+                .profileCode(profile == null ? "default" : profile.getProfileCode())
+                .profileLabel(profile == null ? "Базовые пороги метрики" : readableCode(profile.getProfileCode()))
+                .target(metric.getPassThreshold())
+                .warning(metric.getWarnThreshold())
+                .critical(metric.getFailThreshold())
+                .formattedTarget(formatMetricValue(metric.getPassThreshold(), metric))
+                .formattedWarning(formatMetricValue(metric.getWarnThreshold(), metric))
+                .formattedCritical(formatMetricValue(metric.getFailThreshold(), metric))
+                .hardGate(metric.isDefaultHardGate())
+                .normalization(metric.getNormalization())
+                .source(profile == null ? "metric_definition" : "threshold_profile")
+                .build();
+    }
+
+    private List<MetricRiskDashboardResponse.VersionComparisonDto> buildVersionComparison(
+            AgentOpsMetricDefinition metric,
+            List<MetricResultRow> currentRows,
+            List<MetricResultRow> baselineRows
+    ) {
+        Map<String, List<MetricResultRow>> currentByVersion = groupByVersion(currentRows);
+        Map<String, List<MetricResultRow>> baselineByVersion = groupByVersion(baselineRows);
+        Comparator<BigDecimal> valueComparator = lowerIsBetter(metric)
+                ? Comparator.reverseOrder()
+                : Comparator.naturalOrder();
+        return currentByVersion.entrySet().stream()
+                .map(entry -> {
+                    List<MetricResultRow> rows = entry.getValue();
+                    BigDecimal current = aggregate(metric, rows);
+                    BigDecimal baseline = aggregate(metric, baselineByVersion.getOrDefault(entry.getKey(), List.of()));
+                    BigDecimal delta = delta(current, baseline);
+                    BigDecimal deltaPercent = deltaPercent(current, baseline);
+                    MetricResultRow first = rows.stream().findFirst().orElse(null);
+                    UUID versionId = first == null ? null : first.modelVersionId();
+                    String versionLabel = first == null ? entry.getKey() : defaultString(first.modelName(), versionId == null ? "Без версии" : versionId.toString());
+                    Map<String, String> drillDown = new LinkedHashMap<>();
+                    drillDown.put("metricCode", metric.getCode());
+                    if (versionId != null) {
+                        drillDown.put("modelVersionId", versionId.toString());
+                    } else if (versionLabel != null) {
+                        drillDown.put("modelName", versionLabel);
+                    }
+                    return MetricRiskDashboardResponse.VersionComparisonDto.builder()
+                            .modelVersionId(versionId)
+                            .versionLabel(versionLabel)
+                            .currentValue(scale(current, 6))
+                            .formattedCurrentValue(formatMetricValue(current, metric))
+                            .baselineValue(scale(baseline, 6))
+                            .formattedBaselineValue(formatMetricValue(baseline, metric))
+                            .delta(scale(delta, 6))
+                            .formattedDelta(formatDelta(delta, metric))
+                            .deltaPercent(scale(deltaPercent, 2))
+                            .formattedDeltaPercent(formatSignedPercent(deltaPercent))
+                            .deltaDirection(deltaDirection(delta, lowerIsBetter(metric)))
+                            .status(status(metric, current))
+                            .runCount(rows.size())
+                            .drillDownParams(drillDown)
+                            .build();
+                })
+                .sorted(Comparator
+                        .comparing(MetricRiskDashboardResponse.VersionComparisonDto::currentValue, Comparator.nullsLast(valueComparator))
+                        .thenComparing(MetricRiskDashboardResponse.VersionComparisonDto::versionLabel, Comparator.nullsLast(String::compareToIgnoreCase)))
+                .limit(10)
+                .toList();
+    }
+
+    private Map<String, List<MetricResultRow>> groupByVersion(List<MetricResultRow> rows) {
+        return (rows == null ? List.<MetricResultRow>of() : rows).stream()
+                .collect(Collectors.groupingBy(
+                        row -> row.modelVersionId() == null ? "model:" + defaultString(modelName(row), "unknown") : row.modelVersionId().toString(),
+                        LinkedHashMap::new,
+                        Collectors.toList()
+                ));
+    }
+
+    private MetricRiskDashboardResponse.DataQualityDto dataQuality(
+            List<MetricResultRow> currentRows,
+            List<MetricResultRow> baselineRows,
+            List<SourceSignalRow> signals
+    ) {
+        List<MetricResultRow> safeCurrent = currentRows == null ? List.of() : currentRows;
+        List<MetricResultRow> safeBaseline = baselineRows == null ? List.of() : baselineRows;
+        List<SourceSignalRow> safeSignals = signals == null ? List.of() : signals;
+        Optional<OffsetDateTime> latestMetricAt = safeCurrent.stream()
+                .map(this::timestamp)
+                .filter(Objects::nonNull)
+                .max(Comparator.naturalOrder());
+        Optional<OffsetDateTime> latestSignalAt = safeSignals.stream()
+                .map(SourceSignalRow::lastSeenAt)
+                .filter(Objects::nonNull)
+                .max(Comparator.naturalOrder());
+        long staleSignals = safeSignals.stream()
+                .filter(signal -> signal.freshnessSeconds() != null && signal.freshnessSeconds() > Duration.ofDays(1).toSeconds()
+                        || signal.lastSeenAt() != null && Duration.between(signal.lastSeenAt().toInstant(), Instant.now()).compareTo(Duration.ofDays(1)) > 0)
+                .count();
+        long missingSignals = safeSignals.stream()
+                .filter(signal -> signal.missingRate() != null && signal.missingRate().compareTo(new BigDecimal("0.05")) > 0
+                        || normalizeCode(signal.qualityStatus()).contains("missing")
+                        || normalizeCode(signal.qualityStatus()).contains("insufficient")
+                        || normalizeCode(signal.qualityStatus()).contains("unhealthy"))
+                .count();
+        List<String> warnings = new ArrayList<>();
+        if (safeCurrent.isEmpty()) {
+            warnings.add("Нет результатов метрики за выбранный период.");
+        }
+        if (safeBaseline.isEmpty()) {
+            warnings.add("Нет базовой линии для сравнения.");
+        }
+        if (safeSignals.isEmpty()) {
+            warnings.add("Нет связанных исходных сигналов.");
+        }
+        if (staleSignals > 0) {
+            warnings.add("Есть устаревшие исходные сигналы: " + staleSignals + ".");
+        }
+        if (missingSignals > 0) {
+            warnings.add("Есть сигналы с пропусками или низким качеством: " + missingSignals + ".");
+        }
+        String status;
+        if (safeCurrent.isEmpty()) {
+            status = "no_data";
+        } else if (staleSignals > 0) {
+            status = "stale_data";
+        } else if (safeBaseline.isEmpty() || safeSignals.isEmpty() || missingSignals > 0 || safeCurrent.size() < 5) {
+            status = "partial_data";
+        } else {
+            status = "full_data";
+        }
+        return MetricRiskDashboardResponse.DataQualityDto.builder()
+                .status(status)
+                .currentSamples(safeCurrent.size())
+                .baselineSamples(safeBaseline.size())
+                .sourceSignalCount(safeSignals.size())
+                .staleSignalCount((int) staleSignals)
+                .missingSignalCount((int) missingSignals)
+                .latestMetricAt(latestMetricAt.orElse(null))
+                .latestSignalAt(latestSignalAt.orElse(null))
+                .warnings(warnings)
                 .build();
     }
 
@@ -1670,7 +1957,7 @@ public class MetricRiskDashboardService {
             return scale(percent, 1).toPlainString() + "%";
         }
         if ("sec".equals(unit) || "s".equals(unit)) {
-            return scale(value, 2).toPlainString() + " с";
+            return scale(value, 2).toPlainString() + " s";
         }
         if ("usd".equals(unit)) {
             return "$" + scale(value, 4).toPlainString();
@@ -2044,6 +2331,21 @@ public class MetricRiskDashboardService {
         return value == null || value.isBlank() ? fallback : value.trim();
     }
 
+    private String readableCode(String value) {
+        String text = defaultString(value, null);
+        if (text == null) {
+            return null;
+        }
+        String[] parts = text.replace('-', '_').split("_+");
+        List<String> words = new ArrayList<>();
+        for (String part : parts) {
+            if (!part.isBlank()) {
+                words.add(part.substring(0, 1).toUpperCase(Locale.ROOT) + part.substring(1).toLowerCase(Locale.ROOT));
+            }
+        }
+        return words.isEmpty() ? text : String.join(" ", words);
+    }
+
     private String displayGroupName(AgentOpsMetricGroup group) {
         if (group == null) {
             return null;
@@ -2065,13 +2367,31 @@ public class MetricRiskDashboardService {
     }
 
     private String dataFreshness(List<MetricResultRow> rows, List<SourceSignalRow> signals) {
-        if (!rows.isEmpty() && signals != null && !signals.isEmpty()) {
-            return "metric_results_signals";
+        Optional<OffsetDateTime> latestMetricTimestamp = (rows == null ? List.<MetricResultRow>of() : rows).stream()
+                .map(this::timestamp)
+                .filter(Objects::nonNull)
+                .max(Comparator.naturalOrder());
+        Optional<OffsetDateTime> latestSignalTimestamp = (signals == null ? List.<SourceSignalRow>of() : signals).stream()
+                .map(SourceSignalRow::lastSeenAt)
+                .filter(Objects::nonNull)
+                .max(Comparator.naturalOrder());
+        Optional<OffsetDateTime> latestTimestamp = List.of(latestMetricTimestamp, latestSignalTimestamp).stream()
+                .flatMap(Optional::stream)
+                .max(Comparator.naturalOrder());
+        if (latestTimestamp.isEmpty()) {
+            return "нет данных";
         }
-        if (!rows.isEmpty()) {
-            return "metric_results";
+        Duration age = Duration.between(latestTimestamp.get().toInstant(), Instant.now());
+        if (age.isNegative() || age.compareTo(Duration.ofMinutes(1)) < 0) {
+            return "обновлено только что";
         }
-        return "empty";
+        if (age.compareTo(Duration.ofHours(1)) < 0) {
+            return "обновлено " + age.toMinutes() + " мин. назад";
+        }
+        if (age.compareTo(Duration.ofDays(1)) < 0) {
+            return "обновлено " + age.toHours() + " ч назад";
+        }
+        return "обновлено " + age.toDays() + " дн. назад";
     }
 
     private String normalizedSegment(String value) {
@@ -2112,8 +2432,38 @@ public class MetricRiskDashboardService {
         return new Periods(resolvedStart, resolvedEnd, resolvedCompareStart, resolvedCompareEnd);
     }
 
+    private Granularity resolveGranularity(String requested, Periods periods) {
+        String normalized = normalizeCode(requested).replace("_", "");
+        if ("5m".equals(normalized) || "5min".equals(normalized) || "5minute".equals(normalized) || "5minutes".equals(normalized)) {
+            return new Granularity("5m", 5);
+        }
+        if ("15m".equals(normalized) || "15min".equals(normalized) || "15minute".equals(normalized) || "15minutes".equals(normalized)) {
+            return new Granularity("15m", 15);
+        }
+        if ("1h".equals(normalized) || "hour".equals(normalized) || "1hour".equals(normalized)) {
+            return new Granularity("1h", 60);
+        }
+        if ("1d".equals(normalized) || "day".equals(normalized) || "1day".equals(normalized) || "daily".equals(normalized)) {
+            return new Granularity("1d", 1_440);
+        }
+        Duration duration = Duration.between(periods.start(), periods.end());
+        if (duration.compareTo(Duration.ofHours(48)) <= 0) {
+            return new Granularity("5m", 5);
+        }
+        if (duration.compareTo(Duration.ofDays(7)) <= 0) {
+            return new Granularity("1h", 60);
+        }
+        return new Granularity("1d", 1_440);
+    }
+
     private OffsetDateTime toOffset(Instant instant) {
         return instant == null ? null : OffsetDateTime.ofInstant(instant, ZoneOffset.UTC);
+    }
+
+    private record Granularity(
+            String code,
+            int minutes
+    ) {
     }
 
     private record Periods(

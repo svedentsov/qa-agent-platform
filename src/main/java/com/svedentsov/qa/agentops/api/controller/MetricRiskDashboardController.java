@@ -23,16 +23,16 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/agentops/metrics")
 @RequiredArgsConstructor
-@Tag(name = "AgentOps Metric Risk Dashboard", description = "Operational metric drill-down dashboards")
+@Tag(name = "Панель риска метрики AgentOps", description = "Операционные панели детализации метрик")
 public class MetricRiskDashboardController {
 
     private final MetricRiskDashboardService dashboardService;
     private final AgentOpsPermissionService permissionService;
 
     @GetMapping("/{metricCode}/risk-dashboard")
-    @Operation(summary = "Get operational risk dashboard for a metric")
+    @Operation(summary = "Получить операционную панель риска для метрики")
     public Mono<MetricRiskDashboardResponse> getRiskDashboard(
-            @Parameter(description = "Metric code, for example hallucination_risk")
+            @Parameter(description = "Код метрики, например hallucination_risk")
             @PathVariable String metricCode,
             @RequestParam(required = false) UUID projectId,
             @RequestParam(required = false) UUID modelVersionId,
@@ -45,6 +45,7 @@ public class MetricRiskDashboardController {
             @RequestParam(required = false) String scenarioPackageCode,
             @RequestParam(required = false) String environment,
             @RequestParam(required = false) String modelName,
+            @RequestParam(required = false) String granularity,
             @RequestParam(defaultValue = "20") int limit
     ) {
         return permissionService.require("AGENTOPS_VIEW")
@@ -61,14 +62,15 @@ public class MetricRiskDashboardController {
                         scenarioPackageCode,
                         environment,
                         modelName,
+                        granularity,
                         limit
                 ));
     }
 
     @GetMapping("/{metricCode}/risk-dashboard/runs")
-    @Operation(summary = "Get metric risk dashboard runs for drill-down")
+    @Operation(summary = "Получить запуски панели риска метрики для детализации")
     public Mono<List<MetricRiskDashboardResponse.LatestRunDto>> getRiskDashboardRuns(
-            @Parameter(description = "Metric code, for example hallucination_risk")
+            @Parameter(description = "Код метрики, например hallucination_risk")
             @PathVariable String metricCode,
             @RequestParam(required = false) UUID projectId,
             @RequestParam(required = false) UUID modelVersionId,

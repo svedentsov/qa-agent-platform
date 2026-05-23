@@ -99,6 +99,16 @@ class RunInspectorRuntimePersistenceServiceTest {
         AgentOpsRunTraceEvent saved = service.recordTraceEvent(RunInspectorRuntimePersistenceService.TraceEventCommand.builder()
                 .runId(runId)
                 .parentEventId(parentEventId)
+                .traceId("trace-1")
+                .spanKind("tool")
+                .agentName("support-agent")
+                .provider("openai")
+                .modelName("gpt-4.1")
+                .promptVersionId("support-v3")
+                .inputTokens(120)
+                .outputTokens(45)
+                .costUsd(BigDecimal.valueOf(0.0123))
+                .stateDelta(Map.of("step", "tool-call"))
                 .eventType(" tool_call ")
                 .name("Search knowledge base")
                 .status("success")
@@ -117,6 +127,10 @@ class RunInspectorRuntimePersistenceServiceTest {
         assertNotNull(entity.getId());
         assertEquals(runId, entity.getRunId());
         assertEquals(parentEventId, entity.getParentEventId());
+        assertEquals("trace-1", entity.getTraceId());
+        assertNotNull(entity.getSpanId());
+        assertEquals(parentEventId.toString(), entity.getParentSpanId());
+        assertEquals("TOOL", entity.getSpanKind());
         assertEquals("tool_call", entity.getEventType());
         assertEquals("Search knowledge base", entity.getName());
         assertEquals("success", entity.getStatus());
@@ -124,6 +138,15 @@ class RunInspectorRuntimePersistenceServiceTest {
         assertEquals(completedAt, entity.getCompletedAt());
         assertEquals(500L, entity.getOffsetMs());
         assertEquals(1000L, entity.getDurationMs());
+        assertEquals("support-agent", entity.getAgentName());
+        assertEquals("openai", entity.getProvider());
+        assertEquals("gpt-4.1", entity.getModelName());
+        assertEquals("support-v3", entity.getPromptVersionId());
+        assertEquals("search_knowledge_base", entity.getToolName());
+        assertEquals(120, entity.getInputTokens());
+        assertEquals(45, entity.getOutputTokens());
+        assertEquals(BigDecimal.valueOf(0.0123), entity.getCostUsd());
+        assertEquals(Map.of("step", "tool-call"), jsonService.toMap(entity.getStateDelta()));
         assertEquals(Map.of("toolName", "search_knowledge_base", "resultCount", 5), jsonService.toMap(entity.getPayload()));
         assertNotNull(entity.getCreatedAt());
     }

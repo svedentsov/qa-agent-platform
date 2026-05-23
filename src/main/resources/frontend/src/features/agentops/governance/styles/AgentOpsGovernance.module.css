@@ -439,6 +439,22 @@
   padding: 12px;
 }
 
+.signalContractPayloadEditor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.signalContractPayloadEditor textarea {
+  min-height: 160px;
+  font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .signalContractValidationSummary {
   display: flex;
   align-items: center;
@@ -5320,7 +5336,7 @@
 
 .pageFlush {
   gap: 0;
-  overflow: hidden;
+  overflow: auto;
   padding: 0;
 }
 
@@ -12528,6 +12544,107 @@ button.kpiTile {
   gap: 14px;
 }
 
+.metricRiskTopbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: start;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 16px;
+  margin-bottom: 12px;
+}
+
+.metricRiskTitleBlock {
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.metricRiskBreadcrumb,
+.metricRiskHeaderMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.metricRiskHeaderMeta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.metricRiskTitleLine {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.metricRiskTitleLine h1 {
+  margin: 0;
+  color: #0f172a;
+  font-size: 22px;
+  line-height: 1.2;
+  letter-spacing: 0;
+}
+
+.metricRiskTitleLine svg {
+  color: #64748b;
+}
+
+.metricRiskMetricChip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #f8fafc;
+  color: #334155;
+  padding: 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.metricRiskHeaderControls {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.metricRiskEnvironment {
+  display: grid;
+  gap: 4px;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.metricRiskOwner {
+  width: 38px;
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 999px;
+  background: #1d4ed8;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.metricRiskOwner svg {
+  display: none;
+}
+
 .metricRiskHero {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(260px, 0.34fr);
@@ -12614,6 +12731,59 @@ button.kpiTile {
   line-height: 1.4;
 }
 
+.metricRiskKpiStrip {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.kpiCard {
+  min-width: 0;
+  min-height: 104px;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 12px;
+}
+
+.kpiCard h3 {
+  margin: 0;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.kpiCard strong {
+  min-width: 0;
+  color: #0f172a;
+  font-size: 20px;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.kpiCard span {
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.metricRiskValueDefault {
+  color: #0f172a !important;
+}
+
+.metricRiskValueWarning {
+  color: #d97706 !important;
+}
+
+.metricRiskValueCritical {
+  color: #e11d48 !important;
+}
+
 .metricRiskGrid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(300px, 0.34fr);
@@ -12628,6 +12798,14 @@ button.kpiTile {
   gap: 14px;
 }
 
+.metricRiskMain > .panel,
+.metricRiskRail > .panel {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
 .metricRiskRail {
   position: sticky;
   top: 12px;
@@ -12636,6 +12814,39 @@ button.kpiTile {
 .metricRiskChart {
   height: 280px;
   min-width: 0;
+}
+
+.metricRiskTrendControls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.metricRiskTrendControls label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.metricRiskTrendControls select {
+  width: 86px;
+}
+
+.metricRiskThresholdToggle {
+  min-height: 32px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #ffffff;
+  padding: 0 8px;
+}
+
+.metricRiskThresholdToggle input {
+  accent-color: #2563eb;
 }
 
 .metricRiskScatter {
@@ -12906,6 +13117,46 @@ button.kpiTile {
   color: #475569;
   font-size: 13px;
   line-height: 1.4;
+}
+
+.metricRiskList article[role="button"] {
+  cursor: pointer;
+}
+
+.metricRiskList article[role="button"]:hover {
+  border-color: #2563eb;
+  background: #f8fbff;
+}
+
+.metricRiskActionBadges,
+.metricRiskActionButtons {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.metricRiskActionButtons {
+  margin-top: 2px;
+}
+
+.metricRiskActionButtons .secondaryButton,
+.metricRiskActionButtons .ghostButton {
+  min-height: 30px;
+  border-radius: 6px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.metricRiskNoteForm {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.metricRiskNoteForm textarea {
+  min-height: 72px;
+  resize: vertical;
 }
 
 .signalAnomalyKpiGrid {
@@ -13646,6 +13897,10 @@ button.kpiTile {
     position: static;
   }
 
+  .metricRiskKpiStrip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
   .scenarioPackageGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -13701,6 +13956,7 @@ button.kpiTile {
 
 @media (max-width: 980px) {
   .kpiGrid,
+  .metricRiskTopbar,
   .agentLevelGrid,
   .modelGrid,
   .templateGrid,
@@ -13727,6 +13983,15 @@ button.kpiTile {
   .modelRuleActions {
     justify-content: flex-start;
     margin-left: 0;
+  }
+
+  .metricRiskHeaderControls,
+  .metricRiskTrendControls {
+    justify-content: flex-start;
+  }
+
+  .metricRiskKpiStrip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .parameterGrid {
@@ -13767,8 +14032,17 @@ button.kpiTile {
   .scenarioPackageGrid,
   .supportGroupGrid,
   .supportActions,
+  .metricRiskKpiStrip,
   .metricRiskHistogram {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .metricRiskTopbar {
+    padding: 12px;
+  }
+
+  .metricRiskTitleLine h1 {
+    font-size: 19px;
   }
 
   .trendControlDeck {
@@ -14735,8 +15009,10 @@ button.kpiTile {
   border-color: hsl(var(--border));
 }
 
+:global(html[data-color-mode="dark"]) .metricRiskTopbar,
 :global(html[data-color-mode="dark"]) .metricRiskHeroMain,
 :global(html[data-color-mode="dark"]) .metricRiskGate,
+:global(html[data-color-mode="dark"]) .kpiCard,
 :global(html[data-color-mode="dark"]) .histogramBucket,
 :global(html[data-color-mode="dark"]) .metricRiskDetailList div,
 :global(html[data-color-mode="dark"]) .metricRiskRelatedList div,
@@ -14758,8 +15034,10 @@ button.kpiTile {
   color: hsl(var(--foreground));
 }
 
+:global(html[data-color-mode="dark"]) .metricRiskTitleLine h1,
 :global(html[data-color-mode="dark"]) .metricRiskHeroMain strong,
 :global(html[data-color-mode="dark"]) .metricRiskGate strong,
+:global(html[data-color-mode="dark"]) .kpiCard strong,
 :global(html[data-color-mode="dark"]) .histogramBucket strong,
 :global(html[data-color-mode="dark"]) .metricRiskDetailList strong,
 :global(html[data-color-mode="dark"]) .metricRiskRelatedList strong,
@@ -14793,9 +15071,15 @@ button.kpiTile {
 }
 
 :global(html[data-color-mode="dark"]) .metricRiskStatusLine,
+:global(html[data-color-mode="dark"]) .metricRiskBreadcrumb,
+:global(html[data-color-mode="dark"]) .metricRiskHeaderMeta,
+:global(html[data-color-mode="dark"]) .metricRiskEnvironment,
 :global(html[data-color-mode="dark"]) .metricRiskDelta,
 :global(html[data-color-mode="dark"]) .metricRiskReasons,
 :global(html[data-color-mode="dark"]) .metricRiskGate,
+:global(html[data-color-mode="dark"]) .kpiCard h3,
+:global(html[data-color-mode="dark"]) .kpiCard span,
+:global(html[data-color-mode="dark"]) .metricRiskTrendControls label,
 :global(html[data-color-mode="dark"]) .metricRiskAnalysisHeader,
 :global(html[data-color-mode="dark"]) .metricRiskNote,
 :global(html[data-color-mode="dark"]) .metricRiskDetailList span,

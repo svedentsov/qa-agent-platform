@@ -1,15 +1,23 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowUpRight,
   BarChart3,
   BrainCircuit,
+  CalendarDays,
+  Check,
   CheckCircle2,
   Gauge,
+  Info,
   Link2,
+  MessageSquare,
+  RefreshCw,
   Search,
+  Send,
   ShieldAlert,
   ShieldCheck,
+  XCircle,
+  UserCircle,
 } from 'lucide-react';
 import {
   CartesianGrid,
@@ -27,7 +35,14 @@ import { AgentOpsGovernanceTemplate } from '../templates/AgentOpsGovernanceTempl
 import { FilterBar } from '../components/molecules/FilterBar';
 import { SectionPanel } from '../components/molecules/SectionPanel';
 import { StatusPill } from '../components/atoms/StatusPill';
-import { useMetricRiskDashboard, useMetricRiskDashboardRuns } from '../hooks/useAgentOpsGovernanceQueries';
+import {
+  useCreateMetricNote,
+  useMetricNotes,
+  useMetricRiskDashboard,
+  useMetricRiskDashboardRuns,
+  useUpdateAgentOpsRecommendationStatus,
+  useUpdateMetricNoteStatus,
+} from '../hooks/useAgentOpsGovernanceQueries';
 import { MetricRiskDashboardResponse } from '../types';
 import { useRouter } from '../../../../hooks/useRouter';
 import styles from '../styles/AgentOpsGovernance.module.css';
@@ -37,6 +52,7 @@ type BreakdownRow = MetricRiskDashboardResponse['agentBreakdown'][number];
 type LatestRun = MetricRiskDashboardResponse['latestRuns'][number];
 type SourceSignal = MetricRiskDashboardResponse['sourceSignals'][number];
 type AnalysisEntity = NonNullable<MetricRiskDashboardResponse['analysisPanel']>['affectedAgents'][number];
+type RecommendedAction = MetricRiskDashboardResponse['recommendedActions'][number];
 
 const metricCodeFromPath = (pathname: string): string | undefined => {
   const match = pathname.match(/\/agentops\/metrics\/([^/]+)\/risk-dashboard/);
@@ -77,6 +93,13 @@ const statusLabel = (value?: string | number | null): string => labelFromMap(val
   healthy: 'Норма',
   open: 'Открыто',
   in_progress: 'В работе',
+  done: 'Готово',
+  dismissed: 'Отклонено',
+  resolved: 'Решено',
+  archived: 'Архив',
+  full_data: 'Полные данные',
+  partial_data: 'Частичные данные',
+  stale_data: 'Устаревшие данные',
 });
 
 const deltaDirectionLabel = (value?: string | number | null): string => labelFromMap(value, {
@@ -111,7 +134,7 @@ const segmentLabel = (value?: string | number | null): string => labelFromMap(va
   scenario_package: 'Пакет сценариев',
   source_signal: 'Исходный сигнал',
   policy: 'Политика',
-  dashboard: 'Дашборд',
+  dashboard: 'Панель',
   trace: 'Трейсы',
   metric: 'Метрика',
   token_correlation: 'Корреляция токенов',
@@ -212,13 +235,38 @@ const formatDateTime = (value?: string | null): string => {
   }).format(new Date(value));
 };
 
+const formatDateLabel = (value?: string | null): string => {
+  if (!value) {
+    return '-';
+  }
+  return new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: 'short' }).format(new Date(`${value}T00:00:00`));
+};
+
+const formatTrendLabel = (value?: string | null, granularity?: string | null): string => {
+  if (!value) {
+    return '-';
+  }
+  const normalizedGranularity = normalizeKey(granularity);
+  const options: Intl.DateTimeFormatOptions = normalizedGranularity === '1d'
+    ? { day: '2-digit', month: '2-digit' }
+    : { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' };
+  return new Intl.DateTimeFormat('ru-RU', options).format(new Date(value));
+};
+
 const localizedMetricName = (name?: string | null, code?: string | null): string => {
   const normalizedCode = normalizeKey(code);
   const normalizedName = normalizeKey(name);
   if (normalizedCode === 'p95_latency_sec' || normalizedName === 'p95_latency') {
     return 'p95-задержка ответа';
   }
-  return readLabel(name, 'Дашборд риска');
+  return readLabel(name, 'Панель риска');
+};
+
+const ownerInitials = (value?: string | null): string => {
+  const label = readLabel(value, 'A');
+  const parts = label.split(/[\s.@_-]+/).filter(Boolean);
+  const initials = parts.slice(0, 2).map((part) => part[0]?.toUpperCase()).join('');
+  return initials || 'A';
 };
 
 const buildSearch = (params: Record<string, string | undefined | null>): string => {
@@ -320,7 +368,10 @@ export const MetricRiskDashboardPage: React.FC = () => {
   const [scenarioPackageCode, setScenarioPackageCode] = useState('');
   const [environment, setEnvironment] = useState('');
   const [modelName, setModelName] = useState('');
+  const [granularity, setGranularity] = useState('5m');
+  const [showThresholds, setShowThresholds] = useState(true);
   const [selectedBucket, setSelectedBucket] = useState<DistributionBucket | null>(null);
+  const [noteBody, setNoteBody] = useState('');
   const [startDate, setStartDate] = useState(() => {
     const date = new Date();
     date.setDate(date.getDate() - 7);
@@ -341,9 +392,10 @@ export const MetricRiskDashboardPage: React.FC = () => {
       scenarioPackageCode,
       environment,
       modelName,
+      granularity,
       limit: 20,
     };
-  }, [agentLevel, agentName, dateRangeValid, endDate, environment, modelName, scenarioPackageCode, startDate]);
+  }, [agentLevel, agentName, dateRangeValid, endDate, environment, granularity, modelName, scenarioPackageCode, startDate]);
 
   const runsQueryParams = useMemo(() => {
     const params = selectedBucket?.drillDownParams ?? {};
@@ -367,26 +419,56 @@ export const MetricRiskDashboardPage: React.FC = () => {
   const dashboardQuery = useMetricRiskDashboard(metricCode, query);
   const bucketRunsQuery = useMetricRiskDashboardRuns(metricCode, runsQueryParams, Boolean(selectedBucket));
   const data = dashboardQuery.data;
+  const notesQuery = useMetricNotes({
+    metricCode,
+    projectId: data?.headerMeta?.projectId ?? undefined,
+    status: 'open',
+    limit: 10,
+  }, Boolean(metricCode));
+  const createNote = useCreateMetricNote();
+  const updateNoteStatus = useUpdateMetricNoteStatus();
+  const updateRecommendationStatus = useUpdateAgentOpsRecommendationStatus();
+  const metricNotes = notesQuery.data ?? [];
   const bucketRuns = selectedBucket ? bucketRunsQuery.data ?? [] : [];
   const dateRangeError = 'Дата окончания не может быть раньше даты начала';
 
+  useEffect(() => {
+    if (!metricCode) {
+      navigate('/agentops/metric-catalog');
+    }
+  }, [metricCode, navigate]);
+
   const chartUnit = chartUnitLabel(data?.thresholds?.unit);
   const metricName = localizedMetricName(data?.summary?.metricName, metricCode);
+  const dashboardStatus = data?.status ?? data?.summary?.status;
+  const compareRange = dateRangeValid ? previousRange(startDate, endDate) : {};
+  const periodLabel = `${formatDateLabel(startDate)} - ${formatDateLabel(endDate)}`;
+  const compareLabel = compareRange.compareStart && compareRange.compareEnd
+    ? `${formatDateTime(compareRange.compareStart)} - ${formatDateTime(compareRange.compareEnd)}`
+    : '-';
+  const ownerLabel = readLabel(data?.owner?.name ?? data?.owner?.email ?? data?.owner?.raw, 'AgentOps');
+  const currentValueTone = normalizeKey(dashboardStatus) === 'critical'
+    ? styles.metricRiskValueCritical
+    : normalizeKey(dashboardStatus) === 'warning'
+    ? styles.metricRiskValueWarning
+    : styles.metricRiskValueDefault;
 
   const trendData = useMemo(
     () => (data?.trend ?? []).map((point) => ({
-      label: point.timestamp ? new Date(point.timestamp).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }) : '-',
+      label: formatTrendLabel(point.timestamp, data?.headerMeta?.granularity ?? granularity),
       value: toChartValue(point.value, data?.thresholds?.unit),
       movingAverage: toChartValue(point.movingAverageValue, data?.thresholds?.unit),
       formattedValue: point.formattedValue,
       formattedMovingAverageValue: point.formattedMovingAverageValue,
       status: point.status,
+      sampleCount: point.sampleCount,
+      timestamp: point.timestamp,
+      drillDownParams: point.drillDownParams,
     })),
-    [data?.thresholds?.unit, data?.trend]
+    [data?.headerMeta?.granularity, data?.thresholds?.unit, data?.trend, granularity]
   );
 
   const maxBucketCount = Math.max(1, ...(data?.distribution?.buckets ?? []).map((bucket) => bucket.count));
-  const dashboardStatus = data?.status ?? data?.summary?.status;
   const tokenCorrelationPoints = useMemo(
     () => (data?.tokenCorrelation?.points ?? [])
       .filter((point) => point.totalTokens !== null && point.totalTokens !== undefined && point.latencyValue !== null && point.latencyValue !== undefined)
@@ -419,6 +501,33 @@ export const MetricRiskDashboardPage: React.FC = () => {
     }
   };
 
+  const applyDrillDownParams = (params?: Record<string, string> | null) => {
+    if (!params) {
+      return;
+    }
+    if (params.agentName) {
+      setAgentName(params.agentName);
+    }
+    if (params.modelName) {
+      setModelName(params.modelName);
+    }
+    if (params.scenarioPackageCode) {
+      setScenarioPackageCode(params.scenarioPackageCode);
+    }
+    if (params.start) {
+      setStartDate(toDateInput(new Date(params.start)));
+    }
+    if (params.end) {
+      setEndDate(toDateInput(new Date(params.end)));
+    }
+    const matchingBucket = (data?.distribution?.buckets ?? []).find((bucket) =>
+      bucket.code === params.bucketCode || (params.criticalOnly === 'true' && normalizeKey(bucket.status) === 'critical')
+    );
+    if (matchingBucket) {
+      setSelectedBucket(matchingBucket);
+    }
+  };
+
   const openInspector = (run: LatestRun, signalCode?: string | null) => {
     const path = runInspectorPath(run, metricCode, signalCode);
     if (path) {
@@ -433,11 +542,78 @@ export const MetricRiskDashboardPage: React.FC = () => {
     }
   };
 
+  const addMetricNote = () => {
+    const body = noteBody.trim();
+    if (!body || !metricCode) {
+      return;
+    }
+    createNote.mutate({
+      metricCode,
+      projectId: data?.headerMeta?.projectId ?? null,
+      noteType: 'operator_note',
+      body,
+      status: 'open',
+    }, {
+      onSuccess: () => setNoteBody(''),
+    });
+  };
+
+  const changeRecommendationStatus = (action: RecommendedAction, status: 'in_progress' | 'done' | 'dismissed') => {
+    if (!action.code) {
+      return;
+    }
+    updateRecommendationStatus.mutate({
+      recommendationId: action.code,
+      status,
+      comment: status === 'in_progress' ? 'Взято в работу из панели риска метрики' : 'Статус обновлен из панели риска метрики',
+    });
+  };
+
+  if (!metricCode) {
+    return null;
+  }
+
   return (
     <AgentOpsGovernanceTemplate
       title={`${metricName}: ${metricCode ?? '-'}`}
       subtitle="Операционный разбор текущего риска, базовой линии, запусков, сигналов и действий."
+      hideHeader
     >
+      <header className={styles.metricRiskTopbar}>
+        <div className={styles.metricRiskTitleBlock}>
+          <nav className={styles.metricRiskBreadcrumb} aria-label="Навигация">
+            <span>Метрики</span>
+            <span>/</span>
+            <span>Детали метрики</span>
+          </nav>
+          <div className={styles.metricRiskTitleLine}>
+            <h1>{metricName}</h1>
+            <Info size={17} aria-hidden="true" />
+            <span className={styles.metricRiskMetricChip}>{readLabel(metricCode)}</span>
+          </div>
+          <div className={styles.metricRiskHeaderMeta}>
+            <span><CalendarDays size={14} />{periodLabel}</span>
+            <span>Базовая линия: {compareLabel}</span>
+            <span><RefreshCw size={14} />{freshnessLabel(data?.headerMeta?.dataFreshness)}</span>
+          </div>
+        </div>
+        <div className={styles.metricRiskHeaderControls}>
+          <label className={styles.metricRiskEnvironment}>
+            Среда
+            <select className={styles.select} value={environment} onChange={(event) => setEnvironment(event.target.value)}>
+              <option value="">Все</option>
+              <option value="production">Продакшен</option>
+              <option value="staging">Тестовый стенд</option>
+              <option value="development">Разработка</option>
+            </select>
+          </label>
+          <div className={styles.metricRiskOwner} title={ownerLabel}>
+            <UserCircle size={18} />
+            <span>{ownerInitials(ownerLabel)}</span>
+          </div>
+        </div>
+      </header>
+
       <FilterBar isRefreshing={dashboardQuery.isFetching} onRefresh={() => void dashboardQuery.refetch()}>
         <label className={styles.filterControl}>
           Начало
@@ -480,16 +656,12 @@ export const MetricRiskDashboardPage: React.FC = () => {
           <input className={styles.input} value={scenarioPackageCode} onChange={(event) => setScenarioPackageCode(event.target.value)} placeholder="enterprise_faq" />
         </label>
         <label className={styles.filterControl}>
-          Среда
-          <input className={styles.input} value={environment} onChange={(event) => setEnvironment(event.target.value)} placeholder="любое" />
-        </label>
-        <label className={styles.filterControl}>
           Модель
           <input className={styles.input} value={modelName} onChange={(event) => setModelName(event.target.value)} placeholder="gpt-4o" />
         </label>
       </FilterBar>
 
-      {dashboardQuery.isLoading && !data ? <div className={styles.loadingState}>Загружаем дашборд...</div> : null}
+      {dashboardQuery.isLoading && !data ? <div className={styles.loadingState}>Загружаем панель метрики...</div> : null}
       {dashboardQuery.error instanceof Error || !dateRangeValid ? (
         <div className={styles.errorState}>{!dateRangeValid ? dateRangeError : dashboardQuery.error instanceof Error ? dashboardQuery.error.message : null}</div>
       ) : null}
@@ -521,39 +693,86 @@ export const MetricRiskDashboardPage: React.FC = () => {
             </div>
           </section>
 
-          <div className={styles.kpiGrid}>
+          <div className={styles.metricRiskKpiStrip}>
+            <article className={styles.kpiCard}>
+              <h3>Текущее значение</h3>
+              <strong className={currentValueTone}>{readLabel(data.summary?.formattedValue)}</strong>
+              <span>{readLabel(data.summary?.formattedDeltaPercent ?? data.summary?.formattedDelta, '0%')} к базовой линии</span>
+            </article>
+            <article className={styles.kpiCard}>
+              <h3>Базовый период</h3>
+              <strong>{data.headerMeta?.baselineFound ? formatChartValue(data.summary?.baselineValue, data.thresholds?.unit) : '-'}</strong>
+              <span>{data.headerMeta?.baselineFound ? compareLabel : 'нет базовой линии'}</span>
+            </article>
             <article className={styles.kpiCard}>
               <h3>Цель</h3>
               <strong>{readLabel(data.thresholds?.formattedTarget)}</strong>
+              <span>целевое значение</span>
             </article>
             <article className={styles.kpiCard}>
               <h3>Предупреждение</h3>
               <strong>{readLabel(data.thresholds?.formattedWarning)}</strong>
+              <span>порог предупреждения</span>
             </article>
             <article className={styles.kpiCard}>
               <h3>Критично</h3>
               <strong>{readLabel(data.thresholds?.formattedCritical)}</strong>
+              <span>критический порог</span>
             </article>
             <article className={styles.kpiCard}>
-              <h3>Ответственный</h3>
-              <strong>{readLabel(data.owner?.raw ?? data.owner?.email ?? data.owner?.name)}</strong>
+              <h3>Статус</h3>
+              <strong><StatusPill value={dashboardStatus} /></strong>
+              <span>состояние метрики</span>
             </article>
           </div>
 
           <div className={styles.metricRiskGrid}>
             <main className={styles.metricRiskMain}>
-              <SectionPanel title="Тренд" subtitle={`${readLabel(data.headerMeta.periodStart)} - ${readLabel(data.headerMeta.periodEnd)}`}>
+              <SectionPanel
+                title="Тренд"
+                subtitle={`${readLabel(data.headerMeta.periodStart)} - ${readLabel(data.headerMeta.periodEnd)}`}
+                actions={(
+                  <div className={styles.metricRiskTrendControls}>
+                    <label>
+                      <span>Шаг</span>
+                      <select className={styles.select} value={granularity} onChange={(event) => setGranularity(event.target.value)}>
+                        <option value="5m">5 мин.</option>
+                        <option value="15m">15 мин.</option>
+                        <option value="1h">1 час</option>
+                        <option value="1d">1 день</option>
+                      </select>
+                    </label>
+                    <label className={styles.metricRiskThresholdToggle}>
+                      <input type="checkbox" checked={showThresholds} onChange={(event) => setShowThresholds(event.target.checked)} />
+                      <span>Пороги</span>
+                    </label>
+                  </div>
+                )}
+              >
                 {trendData.length ? (
                   <div className={styles.metricRiskChart}>
                     <ResponsiveContainer width="100%" height="100%">
-                      <LineChart data={trendData} margin={{ top: 12, right: 16, bottom: 0, left: 0 }}>
+                      <LineChart
+                        data={trendData}
+                        margin={{ top: 12, right: 16, bottom: 0, left: 8 }}
+                        onClick={(state) => {
+                          const payload = state?.activePayload?.[0]?.payload as typeof trendData[number] | undefined;
+                          applyDrillDownParams(payload?.drillDownParams ?? null);
+                        }}
+                      >
                         <CartesianGrid strokeDasharray="3 3" vertical={false} />
                         <XAxis dataKey="label" tickLine={false} axisLine={false} />
-                        <YAxis tickLine={false} axisLine={false} width={42} unit={chartUnit} />
+                        <YAxis
+                          tickLine={false}
+                          axisLine={false}
+                          width={64}
+                          tickMargin={8}
+                          tickFormatter={(value) => formatChartValue(Number(value), data.thresholds?.unit)}
+                        />
                         <Tooltip formatter={(value) => [formatChartValue(Number(value), data.thresholds?.unit), '']} />
-                        {toChartValue(data.thresholds?.target, data.thresholds?.unit) !== null ? <ReferenceLine y={toChartValue(data.thresholds?.target, data.thresholds?.unit) ?? 0} stroke="#16a34a" strokeDasharray="4 4" /> : null}
-                        {toChartValue(data.thresholds?.warning, data.thresholds?.unit) !== null ? <ReferenceLine y={toChartValue(data.thresholds?.warning, data.thresholds?.unit) ?? 0} stroke="#d97706" strokeDasharray="4 4" /> : null}
-                        {toChartValue(data.thresholds?.critical, data.thresholds?.unit) !== null ? <ReferenceLine y={toChartValue(data.thresholds?.critical, data.thresholds?.unit) ?? 0} stroke="#dc2626" strokeDasharray="4 4" /> : null}
+                        {showThresholds && toChartValue(data.thresholds?.target, data.thresholds?.unit) !== null ? <ReferenceLine y={toChartValue(data.thresholds?.target, data.thresholds?.unit) ?? 0} stroke="#16a34a" strokeDasharray="4 4" /> : null}
+                        {showThresholds && toChartValue(data.thresholds?.warning, data.thresholds?.unit) !== null ? <ReferenceLine y={toChartValue(data.thresholds?.warning, data.thresholds?.unit) ?? 0} stroke="#d97706" strokeDasharray="4 4" /> : null}
+                        {showThresholds && toChartValue(data.thresholds?.critical, data.thresholds?.unit) !== null ? <ReferenceLine y={toChartValue(data.thresholds?.critical, data.thresholds?.unit) ?? 0} stroke="#dc2626" strokeDasharray="4 4" /> : null}
                         <Line type="monotone" dataKey="value" stroke="#2563eb" strokeWidth={2} dot={{ r: 3 }} name="Значение" connectNulls />
                         <Line type="monotone" dataKey="movingAverage" stroke="#0f766e" strokeWidth={2} dot={false} name="Скользящее среднее" connectNulls />
                       </LineChart>
@@ -674,7 +893,15 @@ export const MetricRiskDashboardPage: React.FC = () => {
                             return point ? `${readLabel(point.agentName)} · ${readLabel(point.modelName)}` : '';
                           }}
                         />
-                        <Scatter data={tokenCorrelationPoints} fill="#2563eb" />
+                        <Scatter
+                          data={tokenCorrelationPoints}
+                          fill="#2563eb"
+                          onClick={(point) => {
+                            if (point?.inspectorPath) {
+                              navigate(point.inspectorPath);
+                            }
+                          }}
+                        />
                       </ScatterChart>
                     </ResponsiveContainer>
                   </div>
@@ -717,6 +944,45 @@ export const MetricRiskDashboardPage: React.FC = () => {
                     </tbody>
                   </table>
                 </div>
+              </SectionPanel>
+
+              <SectionPanel title="Сравнение версий" subtitle="Текущая метрика по версиям модели и профиля">
+                {(data.versionComparison ?? []).length ? (
+                  <div className={styles.tableWrap}>
+                    <table className={styles.dataTable}>
+                      <thead>
+                        <tr>
+                          <th>Версия</th>
+                          <th>Текущее</th>
+                          <th>Базовая линия</th>
+                          <th>Изменение</th>
+                          <th>Запуски</th>
+                          <th>Статус</th>
+                          <th />
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(data.versionComparison ?? []).map((version) => (
+                          <tr key={version.modelVersionId ?? version.versionLabel}>
+                            <td>{readLabel(version.versionLabel ?? version.modelVersionId)}</td>
+                            <td>{readLabel(version.formattedCurrentValue)}</td>
+                            <td>{readLabel(version.formattedBaselineValue)}</td>
+                            <td>{readLabel(version.formattedDeltaPercent ?? version.formattedDelta)}</td>
+                            <td>{version.runCount ?? 0}</td>
+                            <td>{version.status ? <StatusPill value={version.status} /> : '-'}</td>
+                            <td>
+                              <button className={styles.iconButton} type="button" onClick={() => applyDrillDownParams(version.drillDownParams)} title="Фильтр по версии">
+                                <Search size={16} />
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <div className={styles.emptyState}>Нет данных по версиям за выбранный период</div>
+                )}
               </SectionPanel>
 
               <SectionPanel title="Последние запуски">
@@ -776,6 +1042,49 @@ export const MetricRiskDashboardPage: React.FC = () => {
                     </article>
                   ))}
                   {!(data.analysisPanel?.possibleCauses ?? []).length ? <div className={styles.emptyState}>Причины не определены</div> : null}
+                </div>
+              </SectionPanel>
+
+              <SectionPanel title="Качество данных">
+                <div className={styles.metricRiskDetailList}>
+                  <div>
+                    <span>Статус</span>
+                    <strong><StatusPill value={data.dataQuality?.status ?? 'no_data'} /></strong>
+                  </div>
+                  <div>
+                    <span>Выборка</span>
+                    <strong>{data.dataQuality?.currentSamples ?? 0} сейчас · {data.dataQuality?.baselineSamples ?? 0} база</strong>
+                  </div>
+                  <div>
+                    <span>Сигналы</span>
+                    <strong>{data.dataQuality?.sourceSignalCount ?? 0} всего · {data.dataQuality?.missingSignalCount ?? 0} с пропусками · {data.dataQuality?.staleSignalCount ?? 0} устарели</strong>
+                  </div>
+                </div>
+                {(data.dataQuality?.warnings ?? []).length ? (
+                  <div className={styles.metricRiskList}>
+                    {(data.dataQuality?.warnings ?? []).map((warning) => (
+                      <article key={warning}>
+                        <p>{warning}</p>
+                      </article>
+                    ))}
+                  </div>
+                ) : null}
+              </SectionPanel>
+
+              <SectionPanel title="Профиль порогов">
+                <div className={styles.metricRiskDetailList}>
+                  <div>
+                    <span>Профиль</span>
+                    <strong>{readLabel(data.thresholdProfile?.profileLabel ?? data.thresholdProfile?.profileCode)}</strong>
+                  </div>
+                  <div>
+                    <span>Источник</span>
+                    <strong>{data.thresholdProfile?.source === 'threshold_profile' ? 'Профиль порогов' : 'Каталог метрики'}</strong>
+                  </div>
+                  <div>
+                    <span>Hard gate</span>
+                    <strong>{data.thresholdProfile?.hardGate ? 'Включен' : 'Выключен'}</strong>
+                  </div>
                 </div>
               </SectionPanel>
 
@@ -874,7 +1183,17 @@ export const MetricRiskDashboardPage: React.FC = () => {
               <SectionPanel title="Аномалии">
                 <div className={styles.metricRiskList}>
                   {data.anomalies.map((anomaly) => (
-                    <article key={anomaly.code ?? anomaly.title}>
+                    <article
+                      key={anomaly.code ?? anomaly.title}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => applyDrillDownParams(anomaly.drillDownParams)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          applyDrillDownParams(anomaly.drillDownParams);
+                        }
+                      }}
+                    >
                       <div>
                         <strong>{readLabel(anomaly.title)}</strong>
                         {anomaly.severity ? <StatusPill value={anomaly.severity} /> : null}
@@ -893,13 +1212,102 @@ export const MetricRiskDashboardPage: React.FC = () => {
                     <article key={action.code ?? action.title}>
                       <div>
                         <strong>{readLabel(action.title)}</strong>
-                        {action.priority ? <StatusPill value={action.priority} /> : null}
+                        <span className={styles.metricRiskActionBadges}>
+                          {action.priority ? <StatusPill value={action.priority} /> : null}
+                          {action.status ? <StatusPill value={action.status} /> : null}
+                        </span>
                       </div>
                       <p>{readLabel(action.description)}</p>
+                      {action.assignedTo || action.dueAt || action.lastComment ? (
+                        <small>
+                          {action.assignedTo ? `Ответственный: ${action.assignedTo}` : ''}
+                          {action.assignedTo && action.dueAt ? ' · ' : ''}
+                          {action.dueAt ? `SLA: ${formatDateTime(action.dueAt)}` : ''}
+                          {action.lastComment ? ` · ${action.lastComment}` : ''}
+                        </small>
+                      ) : null}
                       <small>{segmentLabel(action.segmentType)} · {segmentLabel(action.segmentName)}</small>
+                      <div className={styles.metricRiskActionButtons}>
+                        <button
+                          className={styles.secondaryButton}
+                          type="button"
+                          onClick={() => changeRecommendationStatus(action, 'in_progress')}
+                          disabled={!action.code || updateRecommendationStatus.isPending || normalizeKey(action.status) === 'in_progress'}
+                        >
+                          <MessageSquare size={14} />
+                          В работу
+                        </button>
+                        <button
+                          className={styles.secondaryButton}
+                          type="button"
+                          onClick={() => changeRecommendationStatus(action, 'done')}
+                          disabled={!action.code || updateRecommendationStatus.isPending || normalizeKey(action.status) === 'done'}
+                        >
+                          <Check size={14} />
+                          Готово
+                        </button>
+                        <button
+                          className={styles.ghostButton}
+                          type="button"
+                          onClick={() => changeRecommendationStatus(action, 'dismissed')}
+                          disabled={!action.code || updateRecommendationStatus.isPending || normalizeKey(action.status) === 'dismissed'}
+                        >
+                          <XCircle size={14} />
+                          Отклонить
+                        </button>
+                      </div>
                     </article>
                   ))}
                   {!data.recommendedActions.length ? <div className={styles.emptyState}>Нет открытых действий</div> : null}
+                </div>
+              </SectionPanel>
+
+              <SectionPanel title="Заметки и решения">
+                <div className={styles.metricRiskNoteForm}>
+                  <textarea
+                    className={styles.textarea}
+                    value={noteBody}
+                    onChange={(event) => setNoteBody(event.target.value)}
+                    placeholder="Добавить заметку..."
+                    rows={3}
+                  />
+                  <button className={styles.primaryButton} type="button" onClick={addMetricNote} disabled={createNote.isPending || !noteBody.trim()}>
+                    <Send size={14} />
+                    Добавить
+                  </button>
+                </div>
+                <div className={styles.metricRiskList}>
+                  {metricNotes.map((note) => (
+                    <article key={note.id}>
+                      <div>
+                        <strong>{readLabel(note.createdBy, 'AgentOps')}</strong>
+                        <StatusPill value={note.status} />
+                      </div>
+                      <p>{note.body}</p>
+                      <small>{formatDateTime(note.updatedAt ?? note.createdAt)}</small>
+                      <div className={styles.metricRiskActionButtons}>
+                        <button
+                          className={styles.secondaryButton}
+                          type="button"
+                          onClick={() => updateNoteStatus.mutate({ noteId: note.id, status: 'resolved' })}
+                          disabled={updateNoteStatus.isPending}
+                        >
+                          <Check size={14} />
+                          Решено
+                        </button>
+                        <button
+                          className={styles.ghostButton}
+                          type="button"
+                          onClick={() => updateNoteStatus.mutate({ noteId: note.id, status: 'archived' })}
+                          disabled={updateNoteStatus.isPending}
+                        >
+                          <XCircle size={14} />
+                          Архив
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                  {!metricNotes.length ? <div className={styles.emptyState}>{notesQuery.isFetching ? 'Загружаем заметки...' : 'Нет открытых заметок'}</div> : null}
                 </div>
               </SectionPanel>
             </aside>

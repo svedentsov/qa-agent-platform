@@ -1,5 +1,6 @@
 package com.svedentsov.qa.rag.pipeline.steps;
 
+import com.svedentsov.qa.agentops.application.service.RagAgentOpsRuntimeRecorder;
 import com.svedentsov.qa.monitoring.AuditLoggingService.AuditLoggingService;
 import com.svedentsov.qa.orchestration.dto.UniversalResponse;
 import com.svedentsov.qa.rag.api.dto.StreamingResponsePart;
@@ -37,6 +38,7 @@ public class RagPipelineOrchestrator {
     private final TaskLifecycleService taskLifecycleService;
     private final MetricService metricService;
     private final RagResponseProcessor responseProcessor;
+    private final RagAgentOpsRuntimeRecorder agentOpsRuntimeRecorder;
 
     private final List<RagPipelineStep> preGenerationSteps;
     private final GenerationStep generationStep;
@@ -59,13 +61,15 @@ public class RagPipelineOrchestrator {
             AuditLoggingService auditLoggingService,
             TaskLifecycleService taskLifecycleService,
             MetricService metricService,
-            RagResponseProcessor responseProcessor) {
+            RagResponseProcessor responseProcessor,
+            RagAgentOpsRuntimeRecorder agentOpsRuntimeRecorder) {
 
         this.postProcessingOrchestrator = postProcessingOrchestrator;
         this.auditLoggingService = auditLoggingService;
         this.taskLifecycleService = taskLifecycleService;
         this.metricService = metricService;
         this.responseProcessor = responseProcessor;
+        this.agentOpsRuntimeRecorder = agentOpsRuntimeRecorder;
 
         List<RagPipelineStep> sortedSteps = new ArrayList<>(allPipelineSteps);
         AnnotationAwareOrderComparator.sort(sortedSteps);
@@ -184,6 +188,36 @@ public class RagPipelineOrchestrator {
 
         postProcessingOrchestrator.process(new RagProcessingContext(requestId, query, documents,
                 new org.springframework.ai.chat.prompt.Prompt(promptContent), answer, sessionId));
+
+        UUID runId = resolveAgentOpsRunId(taskId, sessionId, requestId);
+        agentOpsRuntimeRecorder.recordCompletedRun(RagAgentOpsRuntimeRecorder.RagRuntimeCommand.builder()
+                        .runId(runId)
+                        .agentName("rag")
+                        .modelName(answer.modelName())
+                        .query(query)
+                        .answer(answer)
+                        .retrievedDocuments(documents)
+                        .rerankedDocuments(documents)
+                        .finalPrompt(promptContent)
+                        .completedAt(java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC))
+                        .durationMs(answer.durationMs())
+                        .build())
+                .subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic())
+                .subscribe();
+    }
+
+    private UUID resolveAgentOpsRunId(UUID taskId, UUID sessionId, String requestId) {
+        if (taskId != null) {
+            return taskId;
+        }
+        if (sessionId != null) {
+            return sessionId;
+        }
+        try {
+            return UUID.fromString(requestId);
+        } catch (RuntimeException ignored) {
+            return UUID.nameUUIDFromBytes(requestId.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
     }
 
     private List<QueryFormationStep> extractQueryHistory(RagFlowContext context) {

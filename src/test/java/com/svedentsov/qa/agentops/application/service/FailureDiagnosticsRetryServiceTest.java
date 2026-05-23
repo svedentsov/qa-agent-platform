@@ -31,12 +31,14 @@ class FailureDiagnosticsRetryServiceTest {
     private FailureDiagnosticsReadRepository readRepository;
     @Mock
     private SupportQualityService supportQualityService;
+    @Mock
+    private AgentOpsActorResolver actorResolver;
 
     private FailureDiagnosticsRetryService service;
 
     @BeforeEach
     void setUp() {
-        service = new FailureDiagnosticsRetryService(readRepository, supportQualityService);
+        service = new FailureDiagnosticsRetryService(readRepository, supportQualityService, actorResolver);
     }
 
     @Test
@@ -53,6 +55,7 @@ class FailureDiagnosticsRetryServiceTest {
                         .scorecardId(scorecardId)
                         .status("queued")
                         .build()));
+        when(actorResolver.resolve("qa-engineer")).thenReturn(Mono.just("qa-engineer"));
 
         var response = service.retry(
                 sourceRunId,
@@ -84,6 +87,7 @@ class FailureDiagnosticsRetryServiceTest {
                         .runId(retryRunId)
                         .status("queued")
                         .build()));
+        when(actorResolver.resolve(null)).thenReturn(Mono.just("identity-user"));
 
         service.retry(
                 sourceRunId,
@@ -93,7 +97,7 @@ class FailureDiagnosticsRetryServiceTest {
         ArgumentCaptor<SupportQualityRunRequest> requestCaptor = ArgumentCaptor.forClass(SupportQualityRunRequest.class);
         verify(supportQualityService).startRun(requestCaptor.capture());
         assertNull(requestCaptor.getValue().modelVersionId());
-        assertEquals("failure-diagnostics", requestCaptor.getValue().createdBy());
+        assertEquals("identity-user", requestCaptor.getValue().createdBy());
     }
 
     @Test

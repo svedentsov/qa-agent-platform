@@ -20,6 +20,11 @@ public record RecommendationResponse(
         Map<String, Object> expectedImpact,
         String status,
         String assignedTo,
+        OffsetDateTime dueAt,
+        String lastComment,
+        OffsetDateTime lastStatusChangedAt,
+        OffsetDateTime completedAt,
+        Map<String, Object> actualImpact,
         OffsetDateTime closedAt,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt

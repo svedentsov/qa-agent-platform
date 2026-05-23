@@ -33,6 +33,9 @@ class AgentOpsRecommendationServiceTest {
     @Mock
     private AgentOpsAuditService auditService;
 
+    @Mock
+    private AgentOpsActorResolver actorResolver;
+
     private AgentOpsRecommendationService service;
 
     @BeforeEach
@@ -40,7 +43,8 @@ class AgentOpsRecommendationServiceTest {
         service = new AgentOpsRecommendationService(
                 recommendationRepository,
                 new AgentOpsJsonService(new ObjectMapper().findAndRegisterModules()),
-                auditService
+                auditService,
+                actorResolver
         );
     }
 
@@ -60,6 +64,7 @@ class AgentOpsRecommendationServiceTest {
             return Mono.just(recommendation);
         });
         when(auditService.record(any(), any(), any(), any(), any(), any())).thenReturn(Mono.empty());
+        when(actorResolver.resolve(null)).thenReturn(Mono.just("security-user"));
 
         StepVerifier.create(service.createRecommendation(request))
                 .assertNext(response -> {

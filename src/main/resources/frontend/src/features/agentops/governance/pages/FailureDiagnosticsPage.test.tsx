@@ -306,7 +306,6 @@ describe('FailureDiagnosticsPage', () => {
       payload: {
         retryFrom: 'failed_scenario',
         mode: 'same_configuration',
-        createdBy: 'failure-diagnostics-ui',
       },
     });
     await waitFor(() => {

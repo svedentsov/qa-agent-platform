@@ -169,7 +169,6 @@ export const FormulaLabPage: React.FC = () => {
           metricSensitivityPercent: DEFAULT_SENSITIVITY_PERCENT,
           includeFormulaExplanation: true,
           collectMissingValues: Boolean(activeRunId),
-          createdBy: 'formula-lab',
         },
       },
       {
@@ -221,9 +220,7 @@ export const FormulaLabPage: React.FC = () => {
             metricValues,
             includeSensitivity: false,
             scenarioName: name,
-            createdBy: 'formula-lab',
           },
-          createdBy: 'formula-lab',
         },
       },
       {

@@ -3,6 +3,7 @@ import { FilterBar } from '../components/molecules/FilterBar';
 import { MetricsHubDashboard } from '../components/organisms/MetricsHubDashboard';
 import { AgentOpsGovernanceTemplate } from '../templates/AgentOpsGovernanceTemplate';
 import { useEvaluationModels, useMetricsHub } from '../hooks/useAgentOpsGovernanceQueries';
+import { useRouter } from '../../../../hooks/useRouter';
 import styles from '../styles/AgentOpsGovernance.module.css';
 
 const toDateInput = (date: Date): string => date.toISOString().slice(0, 10);
@@ -22,6 +23,7 @@ const previousRange = (startDate: string, endDate: string): { compareStart?: str
 };
 
 export const MetricsHubPage: React.FC = () => {
+  const { navigate } = useRouter();
   const [agentName, setAgentName] = useState('');
   const [modelVersionId, setModelVersionId] = useState('');
   const [compareMode, setCompareMode] = useState<'period' | 'model' | 'none'>('period');
@@ -136,6 +138,7 @@ export const MetricsHubPage: React.FC = () => {
         dashboard={dashboardQuery.data}
         isLoading={dashboardQuery.isLoading}
         errorMessage={!dateRangeValid ? 'Дата окончания должна быть не раньше даты начала' : dashboardQuery.error instanceof Error ? dashboardQuery.error.message : null}
+        onOpenMetricRiskDashboard={(metricCode) => navigate(`/agentops/metrics/${encodeURIComponent(metricCode)}/risk-dashboard`)}
       />
     </AgentOpsGovernanceTemplate>
   );

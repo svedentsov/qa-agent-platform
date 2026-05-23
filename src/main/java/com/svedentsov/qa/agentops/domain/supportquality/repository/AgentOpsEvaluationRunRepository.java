@@ -44,6 +44,30 @@ public interface AgentOpsEvaluationRunRepository extends ReactiveCrudRepository<
     @Query("""
             SELECT *
             FROM agentops_evaluation_runs
+            WHERE (:packageId IS NULL OR package_id = :packageId)
+              AND (:modelVersionId IS NULL OR model_version_id = :modelVersionId)
+              AND (:projectId IS NULL OR project_id = :projectId)
+              AND (:environment IS NULL OR environment = :environment)
+              AND (:agentName IS NULL OR LOWER(agent_name) LIKE LOWER(CONCAT('%', :agentName, '%')))
+              AND (:periodStart IS NULL OR started_at >= :periodStart)
+              AND (:periodEnd IS NULL OR started_at <= :periodEnd)
+            ORDER BY started_at DESC
+            LIMIT :limit
+            """)
+    Flux<AgentOpsEvaluationRun> findForRagEvaluation(
+            UUID packageId,
+            UUID modelVersionId,
+            UUID projectId,
+            String environment,
+            String agentName,
+            OffsetDateTime periodStart,
+            OffsetDateTime periodEnd,
+            int limit
+    );
+
+    @Query("""
+            SELECT *
+            FROM agentops_evaluation_runs
             WHERE (:projectId IS NULL OR project_id = :projectId)
               AND (:modelVersionId IS NULL OR model_version_id = :modelVersionId)
               AND (:environment IS NULL OR environment = :environment)

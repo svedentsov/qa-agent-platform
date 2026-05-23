@@ -57,6 +57,7 @@ public class SupportQualityService {
     private final AgentOpsAuditService auditService;
     private final SupportQualityScenarioExecutionService scenarioExecutionService;
     private final AgentOpsScenarioEvidenceService scenarioEvidenceService;
+    private final AgentOpsActorResolver actorResolver;
 
     public Mono<SupportQualityPageResponse> getPage(
             UUID projectId,
@@ -140,7 +141,7 @@ public class SupportQualityService {
                         .collectList()
                         .filter(scenarios -> !scenarios.isEmpty())
                         .switchIfEmpty(Mono.error(new IllegalArgumentException("Scenario package has no active scenarios: " + activePackage.getCode())))
-                        .flatMap(scenarios -> {
+                        .flatMap(scenarios -> actorResolver.resolve(request.createdBy()).flatMap(actor -> {
                             AgentOpsPackageScenario primaryScenario = scenarios.getFirst();
                             UUID modelVersionId = resolvedVersion.getId();
                             AgentOpsEvaluationRun run = AgentOpsEvaluationRun.builder()
@@ -155,7 +156,7 @@ public class SupportQualityService {
                                     .modelName(modelName)
                                     .temperature(request.temperature())
                                     .scenarioBuilderDraftId(request.scenarioBuilderDraftId())
-                                    .createdBy(blankToNull(request.createdBy()))
+                                    .createdBy(actor)
                                     .startedAt(now)
                                     .createdAt(now)
                                     .updatedAt(now)
@@ -183,22 +184,29 @@ public class SupportQualityService {
                                                 .flatMap(entry -> {
                                                     List<ScoringMetricRule> metricRules = entry.getKey();
                                                     List<SupportQualityScenarioExecutionService.ScenarioExecution> executions = entry.getValue();
-                                                    return calculateScorecard(
-                                                            modelVersionId,
-                                                            request,
-                                                            savedRun.getId(),
-                                                            savedRun.getAgentName(),
-                                                            savedRun.getAgentLevel(),
-                                                            metricValuesFromExecutions(request.metricValues(), executions, metricRules)
-                                                    )
-                                                            .flatMap(scorecard -> completeRun(savedRun, executions, scorecard))
+                                                    return runRepository.findById(savedRun.getId())
+                                                            .defaultIfEmpty(savedRun)
+                                                            .flatMap(currentRun -> {
+                                                                if (isPaused(currentRun)) {
+                                                                    return pauseRun(currentRun, executions);
+                                                                }
+                                                                return calculateScorecard(
+                                                                        modelVersionId,
+                                                                        request,
+                                                                        savedRun.getId(),
+                                                                        savedRun.getAgentName(),
+                                                                        savedRun.getAgentLevel(),
+                                                                        metricValuesFromExecutions(request.metricValues(), executions, metricRules)
+                                                                )
+                                                                        .flatMap(scorecard -> completeRun(savedRun, executions, scorecard));
+                                                            })
                                                             .onErrorResume(error -> failRun(savedRun, executions, error));
                                                 })
                                                 .onErrorResume(error -> failRun(savedRun, List.of(), error))
-                                                .flatMap(response -> recordRunStartedAudit(savedRun, activePackage, scenarios, request, response)
+                                                .flatMap(response -> recordRunStartedAudit(savedRun, activePackage, scenarios, request, response, actor)
                                                         .thenReturn(response));
                                     });
-                        })));
+                        }))));
     }
 
     public Mono<SupportQualityPageResponse.RunPreviewDto> getRunPreview(UUID runId) {
@@ -319,6 +327,23 @@ public class SupportQualityService {
                         .thenReturn(runStartResponse(run, scorecard)));
     }
 
+    private Mono<SupportQualityRunStartResponse> pauseRun(
+            AgentOpsEvaluationRun run,
+            List<SupportQualityScenarioExecutionService.ScenarioExecution> executions
+    ) {
+        OffsetDateTime pausedAt = OffsetDateTime.now(ZoneOffset.UTC);
+        run.setStatus("paused");
+        run.setUpdatedAt(pausedAt);
+        return runRepository.save(run)
+                .thenMany(Flux.fromIterable(executions == null ? List.<SupportQualityScenarioExecutionService.ScenarioExecution>of() : executions)
+                        .concatMap(execution -> runScenarioRepository.save(runScenario(run, execution, null, pausedAt))))
+                .then(Mono.just(SupportQualityRunStartResponse.builder()
+                        .runId(run.getId())
+                        .status(run.getStatus())
+                        .scorecardId(null)
+                        .build()));
+    }
+
     private AgentOpsEvaluationRunScenario runScenario(
             AgentOpsEvaluationRun run,
             SupportQualityScenarioExecutionService.ScenarioExecution execution,
@@ -376,7 +401,8 @@ public class SupportQualityService {
             AgentOpsScenarioPackage scenarioPackage,
             List<AgentOpsPackageScenario> scenarios,
             SupportQualityRunRequest request,
-            SupportQualityRunStartResponse response
+            SupportQualityRunStartResponse response,
+            String actor
     ) {
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("status", response.status());
@@ -397,7 +423,7 @@ public class SupportQualityService {
                 "evaluation_run",
                 run.getId(),
                 "start",
-                request.createdBy(),
+                actor,
                 details
         );
     }
@@ -687,6 +713,10 @@ public class SupportQualityService {
 
     private String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    private boolean isPaused(AgentOpsEvaluationRun run) {
+        return run != null && run.getStatus() != null && "paused".equalsIgnoreCase(run.getStatus().trim());
     }
 
     private BigDecimal defaultZero(BigDecimal value) {

@@ -55,6 +55,21 @@ public class AgentOpsRecommendation {
     @Column("assigned_to")
     private String assignedTo;
 
+    @Column("due_at")
+    private OffsetDateTime dueAt;
+
+    @Column("last_comment")
+    private String lastComment;
+
+    @Column("last_status_changed_at")
+    private OffsetDateTime lastStatusChangedAt;
+
+    @Column("completed_at")
+    private OffsetDateTime completedAt;
+
+    @Column("actual_impact")
+    private Json actualImpact;
+
     @Column("closed_at")
     private OffsetDateTime closedAt;
 

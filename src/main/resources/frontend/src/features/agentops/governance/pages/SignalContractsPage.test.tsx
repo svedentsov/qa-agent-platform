@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SignalContractsPage } from './SignalContractsPage';
 
@@ -101,5 +101,10 @@ describe('SignalContractsPage', () => {
     expect(screen.getByText('event_id')).toBeTruthy();
     expect(screen.queryByText(/импорт/i)).toBeNull();
     expect(screen.queryByText(/экспорт/i)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Проверки' }));
+    expect(screen.getByText('JSON события')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /проверить событие/i })).toBeTruthy();
+    expect(screen.queryByText(/проверить пример/i)).toBeNull();
   });
 });

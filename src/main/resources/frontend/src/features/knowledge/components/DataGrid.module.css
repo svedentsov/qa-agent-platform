@@ -59,6 +59,7 @@
 .checkbox {
     appearance: none;
     -webkit-appearance: none;
+    margin: 0;
     width: 18px;
     height: 18px;
     cursor: pointer;
@@ -67,6 +68,7 @@
     background-color: hsl(var(--background));
     transition: all 0.15s ease;
     position: relative;
+    top: 0.5px;
     flex-shrink: 0;
 }
 

@@ -14,6 +14,7 @@ public record MetricRiskDashboardResponse(
         HeaderMetaDto headerMeta,
         MetricSummaryDto summary,
         MetricThresholdsDto thresholds,
+        ThresholdProfileDto thresholdProfile,
         MetricOwnerDto owner,
         String status,
         HardGateDto hardGate,
@@ -24,8 +25,10 @@ public record MetricRiskDashboardResponse(
         List<BreakdownRowDto> scenarioPackageBreakdown,
         List<BaselineComparisonRowDto> baselineComparison,
         List<LatestRunDto> latestRuns,
+        List<VersionComparisonDto> versionComparison,
         MetricDetailsDto metricDetails,
         List<SourceSignalDto> sourceSignals,
+        DataQualityDto dataQuality,
         List<String> affectedProfiles,
         ScoreContributionDto scoreContribution,
         List<RelatedMetricDto> relatedMetrics,
@@ -47,7 +50,8 @@ public record MetricRiskDashboardResponse(
             Instant compareStart,
             Instant compareEnd,
             boolean baselineFound,
-            String dataFreshness
+            String dataFreshness,
+            String granularity
     ) {
     }
 
@@ -108,7 +112,9 @@ public record MetricRiskDashboardResponse(
             String formattedValue,
             BigDecimal movingAverageValue,
             String formattedMovingAverageValue,
-            String status
+            String status,
+            long sampleCount,
+            Map<String, String> drillDownParams
     ) {
     }
 
@@ -205,6 +211,25 @@ public record MetricRiskDashboardResponse(
     }
 
     @Builder
+    public record VersionComparisonDto(
+            UUID modelVersionId,
+            String versionLabel,
+            BigDecimal currentValue,
+            String formattedCurrentValue,
+            BigDecimal baselineValue,
+            String formattedBaselineValue,
+            BigDecimal delta,
+            String formattedDelta,
+            BigDecimal deltaPercent,
+            String formattedDeltaPercent,
+            String deltaDirection,
+            String status,
+            long runCount,
+            Map<String, String> drillDownParams
+    ) {
+    }
+
+    @Builder
     public record MetricDetailsDto(
             String formula,
             Map<String, Object> formulaConfig,
@@ -277,7 +302,8 @@ public record MetricRiskDashboardResponse(
             String formattedBaselineValue,
             BigDecimal thresholdValue,
             String formattedThresholdValue,
-            String explanation
+            String explanation,
+            Map<String, String> drillDownParams
     ) {
     }
 
@@ -366,7 +392,46 @@ public record MetricRiskDashboardResponse(
             String segmentType,
             String segmentName,
             String sourceAnomalyCode,
-            Map<String, Object> expectedImpact
+            Map<String, Object> expectedImpact,
+            String status,
+            String assignedTo,
+            OffsetDateTime dueAt,
+            String lastComment,
+            OffsetDateTime lastStatusChangedAt,
+            OffsetDateTime completedAt,
+            OffsetDateTime closedAt,
+            Map<String, Object> actualImpact
+    ) {
+    }
+
+    @Builder
+    public record ThresholdProfileDto(
+            UUID profileId,
+            String profileCode,
+            String profileLabel,
+            BigDecimal target,
+            BigDecimal warning,
+            BigDecimal critical,
+            String formattedTarget,
+            String formattedWarning,
+            String formattedCritical,
+            boolean hardGate,
+            String normalization,
+            String source
+    ) {
+    }
+
+    @Builder
+    public record DataQualityDto(
+            String status,
+            int currentSamples,
+            int baselineSamples,
+            int sourceSignalCount,
+            int staleSignalCount,
+            int missingSignalCount,
+            OffsetDateTime latestMetricAt,
+            OffsetDateTime latestSignalAt,
+            List<String> warnings
     ) {
     }
 

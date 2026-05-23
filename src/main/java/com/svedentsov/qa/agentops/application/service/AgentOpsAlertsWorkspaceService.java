@@ -62,6 +62,7 @@ public class AgentOpsAlertsWorkspaceService {
     private final AgentOpsAlertEventActionRepository actionRepository;
     private final AgentOpsJsonService jsonService;
     private final AgentOpsAuditService auditService;
+    private final AgentOpsActorResolver actorResolver;
 
     public Mono<AgentOpsAlertsWorkspaceResponse> getWorkspace(
             UUID projectId,
@@ -143,20 +144,43 @@ public class AgentOpsAlertsWorkspaceService {
     }
 
     public Mono<AgentOpsAlertsWorkspaceResponse.AlertRuleRowDto> createRule(AgentOpsAlertRuleUpsertRequest request) {
-        AgentOpsAlertRuleMetadata metadata = new AgentOpsAlertRuleMetadata();
-        return saveMetadata(metadata, request)
-                .flatMap(saved -> auditService.record(
-                                request.projectId(),
-                                "agentops_alert_rule_metadata",
-                                saved.getId(),
-                                "created",
-                                request.actor(),
-                                Map.of("sourceType", saved.getSourceType())
-                        )
-                        .thenReturn(toCustomRule(saved, saved.getEscalationChainId())));
+        return actorResolver.resolve(request == null ? null : request.actor())
+                .flatMap(actor -> {
+                    AgentOpsAlertRuleUpsertRequest actorRequest = withActor(request, actor);
+                    AgentOpsAlertRuleMetadata metadata = new AgentOpsAlertRuleMetadata();
+                    return saveMetadata(metadata, actorRequest)
+                            .flatMap(saved -> auditService.record(
+                                            actorRequest.projectId(),
+                                            "agentops_alert_rule_metadata",
+                                            saved.getId(),
+                                            "created",
+                                            actor,
+                                            Map.of("sourceType", saved.getSourceType())
+                                    )
+                                    .thenReturn(toCustomRule(saved, saved.getEscalationChainId())));
+                });
     }
 
     public Mono<AgentOpsAlertsWorkspaceResponse.AlertRuleRowDto> updateRule(UUID ruleId, AgentOpsAlertRuleUpsertRequest request) {
+        if (actorResolver != null) {
+            return actorResolver.resolve(request == null ? null : request.actor())
+                    .flatMap(actor -> {
+                        AgentOpsAlertRuleUpsertRequest actorRequest = withActor(request, actor);
+                        return metadataRepository.findById(ruleId)
+                                .switchIfEmpty(findMetadataBySource(actorRequest)
+                                        .switchIfEmpty(Mono.error(new IllegalArgumentException("РњРµС‚Р°РґР°РЅРЅС‹Рµ РїСЂР°РІРёР»Р° Р°Р»РµСЂС‚Р° РЅРµ РЅР°Р№РґРµРЅС‹"))))
+                                .flatMap(metadata -> saveMetadata(metadata, actorRequest))
+                                .flatMap(saved -> auditService.record(
+                                                actorRequest.projectId(),
+                                                "agentops_alert_rule_metadata",
+                                                saved.getId(),
+                                                "updated",
+                                                actor,
+                                                Map.of("sourceType", saved.getSourceType())
+                                        )
+                                        .thenReturn(toCustomRule(saved, saved.getEscalationChainId())));
+                    });
+        }
         return metadataRepository.findById(ruleId)
                 .switchIfEmpty(findMetadataBySource(request)
                         .switchIfEmpty(Mono.error(new IllegalArgumentException("Метаданные правила алерта не найдены"))))
@@ -176,6 +200,10 @@ public class AgentOpsAlertsWorkspaceService {
             UUID ruleId,
             AgentOpsAlertRuleEnabledRequest request
     ) {
+        if (actorResolver != null) {
+            return actorResolver.resolve(request == null ? null : request.actor())
+                    .flatMap(actor -> updateRuleEnabledResolved(ruleId, withActor(request, actor), actor));
+        }
         Mono<AgentOpsAlertRuleMetadata> metadataMono = metadataRepository.findById(ruleId)
                 .switchIfEmpty(findMetadataBySource(request)
                         .switchIfEmpty(Mono.defer(() -> {
@@ -189,7 +217,7 @@ public class AgentOpsAlertsWorkspaceService {
                             created.setEscalationDelayMinutes(30);
                             created.setNotificationChannels(jsonService.toJson(List.of()));
                             created.setActionCodes(jsonService.toJson(List.of()));
-                            created.setCreatedBy(defaultString(request.actor(), "system"));
+                            created.setCreatedBy(request.actor());
                             created.setCreatedAt(now());
                             return Mono.just(created);
                         })));
@@ -197,7 +225,7 @@ public class AgentOpsAlertsWorkspaceService {
         return metadataMono
                 .flatMap(metadata -> {
                     metadata.setActive(request.active());
-                    metadata.setUpdatedBy(defaultString(request.actor(), "system"));
+                    metadata.setUpdatedBy(request.actor());
                     metadata.setUpdatedAt(now());
                     return metadataRepository.save(metadata);
                 })
@@ -207,6 +235,47 @@ public class AgentOpsAlertsWorkspaceService {
                                 saved.getId(),
                                 request.active() ? "enabled" : "disabled",
                                 request.actor(),
+                                Map.of("sourceType", saved.getSourceType())
+                        )
+                        .thenReturn(toCustomRule(saved, saved.getEscalationChainId())));
+    }
+
+    private Mono<AgentOpsAlertsWorkspaceResponse.AlertRuleRowDto> updateRuleEnabledResolved(
+            UUID ruleId,
+            AgentOpsAlertRuleEnabledRequest request,
+            String actor
+    ) {
+        Mono<AgentOpsAlertRuleMetadata> metadataMono = metadataRepository.findById(ruleId)
+                .switchIfEmpty(findMetadataBySource(request)
+                        .switchIfEmpty(Mono.defer(() -> {
+                            AgentOpsAlertRuleMetadata created = new AgentOpsAlertRuleMetadata();
+                            created.setProjectId(request.projectId());
+                            created.setSourceType(normalizeSourceType(request.sourceType()));
+                            created.setSourceRuleId(request.sourceRuleId() == null ? ruleId : request.sourceRuleId());
+                            created.setSourceCode(blankToNull(request.sourceCode()));
+                            created.setDisplayName(defaultString(request.displayName(), "РџСЂР°РІРёР»Рѕ Р°Р»РµСЂС‚Р°"));
+                            created.setSeverity("warning");
+                            created.setEscalationDelayMinutes(30);
+                            created.setNotificationChannels(jsonService.toJson(List.of()));
+                            created.setActionCodes(jsonService.toJson(List.of()));
+                            created.setCreatedBy(actor);
+                            created.setCreatedAt(now());
+                            return Mono.just(created);
+                        })));
+
+        return metadataMono
+                .flatMap(metadata -> {
+                    metadata.setActive(request.active());
+                    metadata.setUpdatedBy(actor);
+                    metadata.setUpdatedAt(now());
+                    return metadataRepository.save(metadata);
+                })
+                .flatMap(saved -> auditService.record(
+                                request.projectId(),
+                                "agentops_alert_rule_metadata",
+                                saved.getId(),
+                                request.active() ? "enabled" : "disabled",
+                                actor,
                                 Map.of("sourceType", saved.getSourceType())
                         )
                         .thenReturn(toCustomRule(saved, saved.getEscalationChainId())));
@@ -292,6 +361,10 @@ public class AgentOpsAlertsWorkspaceService {
     public Mono<AgentOpsAlertsWorkspaceResponse.EscalationChainDto> createChain(
             AgentOpsEscalationChainUpsertRequest request
     ) {
+        if (actorResolver != null) {
+            return actorResolver.resolve(request == null ? null : request.actor())
+                    .flatMap(actor -> createChainResolved(withActor(request, actor), actor));
+        }
         return Mono.defer(() -> {
                     validateChainRequest(request, true);
                     String code = normalizeCode(request.code());
@@ -301,7 +374,7 @@ public class AgentOpsAlertsWorkspaceService {
                                 OffsetDateTime timestamp = now();
                                 AgentOpsEscalationChain chain = AgentOpsEscalationChain.builder()
                                         .code(code)
-                                        .createdBy(defaultString(request.actor(), "system"))
+                                        .createdBy(request.actor())
                                         .createdAt(timestamp)
                                         .build();
                                 return saveChain(chain, request, true);
@@ -314,6 +387,10 @@ public class AgentOpsAlertsWorkspaceService {
             UUID chainId,
             AgentOpsEscalationChainUpsertRequest request
     ) {
+        if (actorResolver != null) {
+            return actorResolver.resolve(request == null ? null : request.actor())
+                    .flatMap(actor -> updateChainResolved(chainId, withActor(request, actor)));
+        }
         return Mono.defer(() -> {
                     validateChainRequest(request, false);
                     return chainRepository.findById(chainId)
@@ -333,6 +410,51 @@ public class AgentOpsAlertsWorkspaceService {
                 .flatMap(saved -> afterChainSaved(saved, request, "updated"));
     }
 
+    private Mono<AgentOpsAlertsWorkspaceResponse.EscalationChainDto> createChainResolved(
+            AgentOpsEscalationChainUpsertRequest request,
+            String actor
+    ) {
+        return Mono.defer(() -> {
+                    validateChainRequest(request, true);
+                    String code = normalizeCode(request.code());
+                    return chainRepository.findByCode(code)
+                            .flatMap(existing -> Mono.<AgentOpsEscalationChain>error(new IllegalArgumentException("РљРѕРґ СЌСЃРєР°Р»Р°С†РёРѕРЅРЅРѕР№ С†РµРїРѕС‡РєРё СѓР¶Рµ СЃСѓС‰РµСЃС‚РІСѓРµС‚: " + code)))
+                            .switchIfEmpty(Mono.defer(() -> {
+                                OffsetDateTime timestamp = now();
+                                AgentOpsEscalationChain chain = AgentOpsEscalationChain.builder()
+                                        .code(code)
+                                        .createdBy(actor)
+                                        .createdAt(timestamp)
+                                        .build();
+                                return saveChain(chain, request, true);
+                            }));
+                })
+                .flatMap(saved -> afterChainSaved(saved, request, "created"));
+    }
+
+    private Mono<AgentOpsAlertsWorkspaceResponse.EscalationChainDto> updateChainResolved(
+            UUID chainId,
+            AgentOpsEscalationChainUpsertRequest request
+    ) {
+        return Mono.defer(() -> {
+                    validateChainRequest(request, false);
+                    return chainRepository.findById(chainId)
+                            .switchIfEmpty(Mono.error(new IllegalArgumentException("Р­СЃРєР°Р»Р°С†РёРѕРЅРЅР°СЏ С†РµРїРѕС‡РєР° РЅРµ РЅР°Р№РґРµРЅР°")))
+                            .flatMap(chain -> {
+                                String requestedCode = normalizeCode(request.code());
+                                Mono<Void> codeAvailable = requestedCode == null || requestedCode.equals(chain.getCode())
+                                        ? Mono.empty()
+                                        : chainRepository.findByCode(requestedCode)
+                                        .flatMap(existing -> existing.getId().equals(chain.getId())
+                                                ? Mono.<Void>empty()
+                                                : Mono.error(new IllegalArgumentException("РљРѕРґ СЌСЃРєР°Р»Р°С†РёРѕРЅРЅРѕР№ С†РµРїРѕС‡РєРё СѓР¶Рµ СЃСѓС‰РµСЃС‚РІСѓРµС‚: " + requestedCode)))
+                                        .then();
+                                return codeAvailable.then(saveChain(chain, request, false));
+                            });
+                })
+                .flatMap(saved -> afterChainSaved(saved, request, "updated"));
+    }
+
     private Mono<AgentOpsAlertsWorkspaceResponse.RecentAlertDto> updateAlertStatus(
             UUID alertId,
             AgentOpsAlertActionRequest request,
@@ -340,6 +462,10 @@ public class AgentOpsAlertsWorkspaceService {
             String actionType
     ) {
         AgentOpsAlertActionRequest safeRequest = safeRequest(request);
+        if (actorResolver != null) {
+            return actorResolver.resolve(safeRequest.actor())
+                    .flatMap(actor -> updateAlertStatusResolved(alertId, withActor(safeRequest, actor), status, actionType, actor));
+        }
         return alertRepository.findById(alertId)
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Алерт не найден")))
                 .flatMap(alert -> {
@@ -348,11 +474,48 @@ public class AgentOpsAlertsWorkspaceService {
                     alert.setUpdatedAt(timestamp);
                     if ("ACKNOWLEDGED".equals(status)) {
                         alert.setAcknowledgedAt(timestamp);
-                        alert.setAcknowledgedBy(defaultString(safeRequest.actor(), "system"));
+                        alert.setAcknowledgedBy(safeRequest.actor());
                     }
                     if ("RESOLVED".equals(status)) {
                         alert.setResolvedAt(timestamp);
-                        alert.setResolvedBy(defaultString(safeRequest.actor(), "system"));
+                        alert.setResolvedBy(safeRequest.actor());
+                        alert.setEscalationCompleted(true);
+                        alert.setNextEscalationAt(null);
+                    }
+                    if ("ACKNOWLEDGED".equals(status) && safeRequest.assignee() != null) {
+                        alert.setAssignedTo(blankToNull(safeRequest.assignee()));
+                    }
+                    alert.setSnoozedUntil(null);
+                    return alertRepository.save(alert);
+                })
+                .flatMap(saved -> recordAlertAction(
+                        saved,
+                        safeRequest,
+                        actionType,
+                        mapOfNonNull("status", status, "assignedTo", saved.getAssignedTo())
+                ));
+    }
+
+    private Mono<AgentOpsAlertsWorkspaceResponse.RecentAlertDto> updateAlertStatusResolved(
+            UUID alertId,
+            AgentOpsAlertActionRequest safeRequest,
+            String status,
+            String actionType,
+            String actor
+    ) {
+        return alertRepository.findById(alertId)
+                .switchIfEmpty(Mono.error(new IllegalArgumentException("РђР»РµСЂС‚ РЅРµ РЅР°Р№РґРµРЅ")))
+                .flatMap(alert -> {
+                    OffsetDateTime timestamp = now();
+                    alert.setStatus(status);
+                    alert.setUpdatedAt(timestamp);
+                    if ("ACKNOWLEDGED".equals(status)) {
+                        alert.setAcknowledgedAt(timestamp);
+                        alert.setAcknowledgedBy(actor);
+                    }
+                    if ("RESOLVED".equals(status)) {
+                        alert.setResolvedAt(timestamp);
+                        alert.setResolvedBy(actor);
                         alert.setEscalationCompleted(true);
                         alert.setNextEscalationAt(null);
                     }
@@ -389,7 +552,7 @@ public class AgentOpsAlertsWorkspaceService {
         boolean requestedPrimary = request.primary() == null ? !isNew && chain.isPrimary() : request.primary();
         chain.setPrimary(requestedPrimary);
         chain.setActive(request.active() == null ? isNew || chain.isActive() : request.active());
-        chain.setUpdatedBy(defaultString(request.actor(), "system"));
+        chain.setUpdatedBy(request.actor());
         chain.setUpdatedAt(timestamp);
 
         Mono<Void> primaryPreparation = chain.isPrimary()
@@ -482,24 +645,25 @@ public class AgentOpsAlertsWorkspaceService {
     ) {
         AgentOpsAlertActionRequest safeRequest = safeRequest(request);
         Map<String, Object> safeDetails = details == null ? Map.of() : details;
-        return actionRepository.save(AgentOpsAlertEventAction.builder()
-                        .alertId(alert.getId())
-                        .actionType(actionType)
-                        .actionStatus("completed")
-                        .actor(defaultString(safeRequest.actor(), "system"))
-                        .comment(blankToNull(safeRequest.comment()))
-                        .details(jsonService.toJson(safeDetails))
-                        .createdAt(now())
-                        .build())
-                .then(auditService.record(
-                        safeRequest.projectId() == null ? alert.getProjectId() : safeRequest.projectId(),
-                        "agent_alert",
-                        alert.getId(),
-                        actionType,
-                        safeRequest.actor(),
-                        safeDetails
-                ))
-                .then(loadRecentAlert(alert));
+        return actorResolver.resolve(safeRequest.actor())
+                .flatMap(actor -> actionRepository.save(AgentOpsAlertEventAction.builder()
+                                .alertId(alert.getId())
+                                .actionType(actionType)
+                                .actionStatus("completed")
+                                .actor(actor)
+                                .comment(blankToNull(safeRequest.comment()))
+                                .details(jsonService.toJson(safeDetails))
+                                .createdAt(now())
+                                .build())
+                        .then(auditService.record(
+                                safeRequest.projectId() == null ? alert.getProjectId() : safeRequest.projectId(),
+                                "agent_alert",
+                                alert.getId(),
+                                actionType,
+                                actor,
+                                safeDetails
+                        ))
+                        .then(loadRecentAlert(alert)));
     }
 
     private Mono<Void> saveRequestedSteps(
@@ -545,7 +709,7 @@ public class AgentOpsAlertsWorkspaceService {
             boolean isNew = metadata.getId() == null;
             if (isNew) {
                 metadata.setCreatedAt(timestamp);
-                metadata.setCreatedBy(defaultString(request.actor(), "system"));
+                metadata.setCreatedBy(request.actor());
             }
             metadata.setProjectId(request.projectId());
             metadata.setSourceType(normalizeSourceType(request.sourceType()));
@@ -563,7 +727,7 @@ public class AgentOpsAlertsWorkspaceService {
             metadata.setNotificationChannels(jsonService.toJson(nonBlankList(request.notificationChannels())));
             metadata.setActionCodes(jsonService.toJson(nonBlankList(request.actionCodes())));
             metadata.setActive(request.active() == null || request.active());
-            metadata.setUpdatedBy(defaultString(request.actor(), "system"));
+            metadata.setUpdatedBy(request.actor());
             metadata.setUpdatedAt(timestamp);
             return metadataRepository.save(metadata);
         });
@@ -1249,6 +1413,76 @@ public class AgentOpsAlertsWorkspaceService {
 
     private AgentOpsAlertActionRequest safeRequest(AgentOpsAlertActionRequest request) {
         return request == null ? AgentOpsAlertActionRequest.builder().build() : request;
+    }
+
+    private AgentOpsAlertRuleUpsertRequest withActor(AgentOpsAlertRuleUpsertRequest request, String actor) {
+        if (request == null) {
+            return null;
+        }
+        return AgentOpsAlertRuleUpsertRequest.builder()
+                .projectId(request.projectId())
+                .sourceType(request.sourceType())
+                .sourceRuleId(request.sourceRuleId())
+                .sourceCode(request.sourceCode())
+                .displayName(request.displayName())
+                .description(request.description())
+                .conditionLabel(request.conditionLabel())
+                .severity(request.severity())
+                .routingTarget(request.routingTarget())
+                .confirmationRequired(request.confirmationRequired())
+                .escalationDelayMinutes(request.escalationDelayMinutes())
+                .escalationChainId(request.escalationChainId())
+                .ownerTeam(request.ownerTeam())
+                .notificationChannels(request.notificationChannels())
+                .actionCodes(request.actionCodes())
+                .active(request.active())
+                .actor(actor)
+                .build();
+    }
+
+    private AgentOpsAlertRuleEnabledRequest withActor(AgentOpsAlertRuleEnabledRequest request, String actor) {
+        if (request == null) {
+            return null;
+        }
+        return AgentOpsAlertRuleEnabledRequest.builder()
+                .active(request.active())
+                .projectId(request.projectId())
+                .sourceType(request.sourceType())
+                .sourceRuleId(request.sourceRuleId())
+                .sourceCode(request.sourceCode())
+                .displayName(request.displayName())
+                .actor(actor)
+                .build();
+    }
+
+    private AgentOpsEscalationChainUpsertRequest withActor(AgentOpsEscalationChainUpsertRequest request, String actor) {
+        if (request == null) {
+            return null;
+        }
+        return AgentOpsEscalationChainUpsertRequest.builder()
+                .projectId(request.projectId())
+                .modelVersionId(request.modelVersionId())
+                .code(request.code())
+                .name(request.name())
+                .description(request.description())
+                .ownerTeam(request.ownerTeam())
+                .primaryChannel(request.primaryChannel())
+                .primary(request.primary())
+                .active(request.active())
+                .steps(request.steps())
+                .actor(actor)
+                .build();
+    }
+
+    private AgentOpsAlertActionRequest withActor(AgentOpsAlertActionRequest request, String actor) {
+        AgentOpsAlertActionRequest safeRequest = safeRequest(request);
+        return AgentOpsAlertActionRequest.builder()
+                .projectId(safeRequest.projectId())
+                .actor(actor)
+                .comment(safeRequest.comment())
+                .assignee(safeRequest.assignee())
+                .snoozeUntil(safeRequest.snoozeUntil())
+                .build();
     }
 
     private Map<String, Object> mapOfNonNull(Object... keysAndValues) {
