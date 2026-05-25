@@ -30,6 +30,7 @@ public record ChatMessageDto(
         OffsetDateTime createdAt,
 
         UUID taskId,
+        String requestId,
         List<SourceCitation> sourceCitations,
         List<QueryFormationStep> queryFormationHistory,
         String finalPrompt,
@@ -49,12 +50,13 @@ public record ChatMessageDto(
     }
 
     public static ChatMessageDto fromEntity(ChatMessage entity) {
-        return createDto(entity, null, null, null, null, null);
+        return createDto(entity, null, null, null, null, null, null);
     }
 
     public static ChatMessageDto fromEntityWithAudit(ChatMessage message, RagAuditLog auditLog) {
         return createDto(
                 message,
+                auditLog.getRequestId(),
                 auditLog.getSourceCitations(),
                 auditLog.getQueryFormationHistory(),
                 auditLog.getFinalPrompt(),
@@ -65,6 +67,7 @@ public record ChatMessageDto(
 
     private static ChatMessageDto createDto(
             ChatMessage entity,
+            String requestId,
             List<SourceCitation> citations,
             List<QueryFormationStep> history,
             String auditPrompt,
@@ -89,6 +92,7 @@ public record ChatMessageDto(
                 entity.getContent(),
                 entity.getCreatedAt(),
                 entity.getTaskId(),
+                requestId,
                 citations,
                 history,
                 finalPromptToUse,

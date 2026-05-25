@@ -10,10 +10,45 @@ interface RouterContextType {
 
 const RouterContext = createContext<RouterContextType | null>(null);
 
+const normalizeBasePath = (baseUrl: string) => {
+    const trimmed = baseUrl.replace(/^\/+|\/+$/g, '');
+    return trimmed ? `/${trimmed}` : '';
+};
+
+const DEV_BASE_PATH = import.meta.env.DEV && import.meta.env.MODE !== 'test'
+    ? normalizeBasePath(import.meta.env.BASE_URL ?? '/')
+    : '';
+
+const toAppPathname = (pathname: string) => {
+    const normalizedPathname = pathname === '/' ? '/chat' : pathname;
+    if (!DEV_BASE_PATH) {
+        return normalizedPathname;
+    }
+    if (normalizedPathname === DEV_BASE_PATH) {
+        return '/chat';
+    }
+    if (normalizedPathname.startsWith(`${DEV_BASE_PATH}/`)) {
+        const stripped = normalizedPathname.slice(DEV_BASE_PATH.length);
+        return stripped === '/' ? '/chat' : stripped;
+    }
+    return normalizedPathname;
+};
+
+const toBrowserPath = (fullPath: string) => {
+    if (!DEV_BASE_PATH) {
+        return fullPath;
+    }
+    const url = new URL(fullPath, window.location.origin);
+    if (url.pathname === DEV_BASE_PATH || url.pathname.startsWith(`${DEV_BASE_PATH}/`)) {
+        return `${url.pathname}${url.search}${url.hash}`;
+    }
+    return `${DEV_BASE_PATH}${url.pathname}${url.search}${url.hash}`;
+};
+
 const useLocationState = () => {
     const [state, setState] = useState(() => {
         const params = new URLSearchParams(window.location.search);
-        const pathname = window.location.pathname === '/' ? '/chat' : window.location.pathname;
+        const pathname = toAppPathname(window.location.pathname);
         return {
             pathname,
             search: window.location.search,
@@ -24,7 +59,7 @@ const useLocationState = () => {
     useEffect(() => {
         const handlePopState = () => {
             const params = new URLSearchParams(window.location.search);
-            const pathname = window.location.pathname === '/' ? '/chat' : window.location.pathname;
+            const pathname = toAppPathname(window.location.pathname);
             setState({
                 pathname,
                 search: window.location.search,
@@ -36,13 +71,15 @@ const useLocationState = () => {
     }, []);
 
     const setLocation = useCallback((fullPath: string) => {
-        const currentUrl = window.location.pathname + window.location.search;
-        if (fullPath !== currentUrl) {
+        const browserPath = toBrowserPath(fullPath);
+        const currentUrl = window.location.pathname + window.location.search + window.location.hash;
+        if (browserPath !== currentUrl) {
             const url = new URL(fullPath, window.location.origin);
             const params = new URLSearchParams(url.search);
-            window.history.pushState({ pathname: url.pathname, search: url.search }, '', fullPath);
+            const appPathname = toAppPathname(url.pathname);
+            window.history.pushState({ pathname: appPathname, search: url.search }, '', browserPath);
             setState({ 
-                pathname: url.pathname, 
+                pathname: appPathname, 
                 search: url.search, 
                 sessionId: params.get('sessionId') 
             });

@@ -4,14 +4,19 @@ import com.svedentsov.qa.agentops.api.dto.request.ScenarioBuilderDraftRequest;
 import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderDraftResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderEstimateResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderLaunchResponse;
+import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderOverviewResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderPipelineStepResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderPreviewResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderRunDiagnosticsResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderRuntimeIntegrityAuditResponse;
+import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderSimulationResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderWorkspaceResponse;
 import com.svedentsov.qa.agentops.application.service.AgentOpsPermissionService;
 import com.svedentsov.qa.agentops.application.service.AgentOpsScenarioBuilderService;
+import com.svedentsov.qa.agentops.application.service.AgentOpsScenarioOverviewService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
@@ -38,6 +43,7 @@ import java.util.UUID;
 public class AgentOpsScenarioBuilderController {
 
     private final AgentOpsScenarioBuilderService scenarioBuilderService;
+    private final AgentOpsScenarioOverviewService scenarioOverviewService;
     private final AgentOpsPermissionService permissionService;
 
     @GetMapping("/workspace")
@@ -80,6 +86,15 @@ public class AgentOpsScenarioBuilderController {
                 .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.notFound().build()));
     }
 
+    @GetMapping("/drafts/{draftId}/overview")
+    @Operation(summary = "Get scenario builder right-panel overview by draft")
+    public Mono<ResponseEntity<ScenarioBuilderOverviewResponse>> getDraftOverview(@PathVariable UUID draftId) {
+        return permissionService.require("AGENTOPS_VIEW")
+                .then(scenarioOverviewService.getDraftOverview(draftId))
+                .map(ResponseEntity::ok)
+                .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.notFound().build()));
+    }
+
     @PostMapping("/preview")
     @Operation(summary = "Preview normalized scenario builder parameters")
     public Mono<ResponseEntity<ScenarioBuilderPreviewResponse>> preview(
@@ -92,7 +107,14 @@ public class AgentOpsScenarioBuilderController {
     }
 
     @PostMapping("/estimate")
-    @Operation(summary = "Estimate scenario run cost, duration and risks")
+    @Operation(
+            summary = "Estimate scenario run cost, duration and risks",
+            description = "Calculates expected token usage, storage cost, duration and launch risks from the current draft without starting a run."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Estimate was calculated"),
+            @ApiResponse(responseCode = "400", description = "Draft payload is invalid")
+    })
     public Mono<ResponseEntity<ScenarioBuilderEstimateResponse>> estimate(
             @RequestBody(required = false) ScenarioBuilderDraftRequest request
     ) {
@@ -102,8 +124,29 @@ public class AgentOpsScenarioBuilderController {
                 .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.badRequest().build()));
     }
 
+    @PostMapping("/simulate")
+    @Operation(
+            summary = "Simulate scenario launch readiness",
+            description = "Runs a preflight simulation for the draft: validates required fields, builds planned pipeline steps, previews runtime settings and returns launch blockers without executing the agent."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Simulation was completed"),
+            @ApiResponse(responseCode = "400", description = "Draft payload cannot be simulated")
+    })
+    public Mono<ResponseEntity<ScenarioBuilderSimulationResponse>> simulate(
+            @RequestBody(required = false) ScenarioBuilderDraftRequest request
+    ) {
+        return permissionService.require("AGENTOPS_VIEW")
+                .then(Mono.defer(() -> scenarioBuilderService.simulate(request)))
+                .map(ResponseEntity::ok)
+                .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.badRequest().build()));
+    }
+
     @PostMapping("/launch")
-    @Operation(summary = "Save and launch scenario builder run")
+    @Operation(
+            summary = "Save and launch scenario builder run",
+            description = "Persists the draft, starts a real support-quality evaluation run and stores observable pipeline steps and runtime diagnostics."
+    )
     public Mono<ResponseEntity<ScenarioBuilderLaunchResponse>> launch(
             @RequestBody(required = false) ScenarioBuilderDraftRequest request
     ) {
@@ -118,6 +161,15 @@ public class AgentOpsScenarioBuilderController {
     public Mono<ResponseEntity<List<ScenarioBuilderPipelineStepResponse>>> getRunSteps(@PathVariable UUID runId) {
         return permissionService.require("AGENTOPS_VIEW")
                 .then(scenarioBuilderService.getRunSteps(runId))
+                .map(ResponseEntity::ok)
+                .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.notFound().build()));
+    }
+
+    @GetMapping("/runs/{runId}/overview")
+    @Operation(summary = "Get scenario builder right-panel overview by run")
+    public Mono<ResponseEntity<ScenarioBuilderOverviewResponse>> getRunOverview(@PathVariable UUID runId) {
+        return permissionService.require("AGENTOPS_VIEW")
+                .then(scenarioOverviewService.getRunOverview(runId))
                 .map(ResponseEntity::ok)
                 .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.notFound().build()));
     }

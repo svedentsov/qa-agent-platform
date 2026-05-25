@@ -1,4 +1,4 @@
-import React, { FC } from 'react';
+import { FC } from 'react';
 import { MessageSquarePlus, UploadCloud } from 'lucide-react';
 import { useChatController } from './hooks/useChatController';
 import { useChatSidebarStore } from '../../state/useChatSidebarStore';
@@ -7,6 +7,7 @@ import { useDebounce } from '../../hooks/useDebounce';
 import { ChatMessage } from './components/ChatMessage';
 import { ChatInput } from './components/ChatInput';
 import { ScrollOverlay } from '../../components/scroll/organisms/ScrollOverlay';
+import { useChatTurnMarkers } from './hooks/useChatTurnMarkers';
 import styles from './App.module.css';
 
 interface AppProps {
@@ -19,6 +20,7 @@ export const App: FC<AppProps> = ({ sessionId }) => {
   const searchTerm = useChatSidebarStore(s => s.searchTerm);
   const contentLayout = useThemeStore(s => s.contentLayout);
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
+  const turnNavigation = useChatTurnMarkers(state.messages, refs.containerRef);
 
   const isLastMessage = (msgId: string) =>
       state.messages.length > 0 && state.messages[state.messages.length - 1].id === msgId;
@@ -45,6 +47,8 @@ export const App: FC<AppProps> = ({ sessionId }) => {
         ref={refs.containerRef}
         hideHorizontalScrollbar
         verticalOverlayScope="parent"
+        verticalMarkers={turnNavigation.markers}
+        onVerticalMarkerClick={turnNavigation.scrollToTurnMarker}
       >
         <div className={messagesWrapperClass}>
           {state.isLoading && (
@@ -72,26 +76,33 @@ export const App: FC<AppProps> = ({ sessionId }) => {
           )}
 
           {!state.isLoading && state.messages.map((msg) => (
-            <ChatMessage
+            <div
               key={msg.id}
-              sessionId={sessionId}
-              message={msg}
-              isLastInTurn={isLastMessage(msg.id)}
-              branchInfo={state.messageBranchInfo.get(msg.id)}
-              isEditing={state.editingMessageId === msg.id}
-              highlightTerm={debouncedSearchTerm}
-              actions={{
-                  onStartEdit: () => actions.setEditingMessageId(msg.id),
-                  onCancelEdit: () => actions.setEditingMessageId(null),
-                  onRegenerate: () => actions.regenerate(msg),
-                  onUpdateContent: actions.updateMessage,
-                  onDelete: () => actions.deleteMessage(msg.id),
-                  onStop: () => actions.stopStream(msg.id),
-                  onSelectBranch: (childId) => actions.selectBranch(msg.parentId!, childId),
-                  onSendFeedback: (isHelpful) => msg.taskId && actions.sendFeedback({ taskId: msg.taskId, isHelpful })
-              }}
-              isFeedbackSending={state.isFeedbackSending}
-            />
+              ref={node => turnNavigation.registerMessageNode(msg.id, node)}
+              className={styles.messageAnchor}
+              data-chat-message-id={msg.id}
+              data-chat-message-type={msg.type}
+            >
+              <ChatMessage
+                sessionId={sessionId}
+                message={msg}
+                isLastInTurn={isLastMessage(msg.id)}
+                branchInfo={state.messageBranchInfo.get(msg.id)}
+                isEditing={state.editingMessageId === msg.id}
+                highlightTerm={debouncedSearchTerm}
+                actions={{
+                    onStartEdit: () => actions.setEditingMessageId(msg.id),
+                    onCancelEdit: () => actions.setEditingMessageId(null),
+                    onRegenerate: () => actions.regenerate(msg),
+                    onUpdateContent: actions.updateMessage,
+                    onDelete: () => actions.deleteMessage(msg.id),
+                    onStop: () => actions.stopStream(msg.id),
+                    onSelectBranch: (childId) => actions.selectBranch(msg.parentId!, childId),
+                    onSendFeedback: (isHelpful) => msg.requestId && actions.sendFeedback({ requestId: msg.requestId, isHelpful })
+                }}
+                isFeedbackSending={state.isFeedbackSending}
+              />
+            </div>
           ))}
 
           {state.isStreaming && !state.messages.some(m => m.isStreaming) && (

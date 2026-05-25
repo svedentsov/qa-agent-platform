@@ -29,6 +29,18 @@ export interface ScenarioBuilderPromptVersionOption {
   status: string;
 }
 
+export interface ScenarioBuilderBaselineOption {
+  id: string;
+  runId?: string | null;
+  label: string;
+  score?: number | null;
+  verdict?: string | null;
+  agentName?: string | null;
+  modelVersionId?: string | null;
+  projectId?: string | null;
+  calculatedAt?: string | null;
+}
+
 export interface ScenarioBuilderDatasetOption {
   id: string;
   packageCode: string;
@@ -162,6 +174,7 @@ export interface ScenarioBuilderWorkspaceResponse {
   agentLevels: ScenarioBuilderOption[];
   models: ScenarioBuilderModelOption[];
   promptVersions: ScenarioBuilderPromptVersionOption[];
+  baselineOptions: ScenarioBuilderBaselineOption[];
   datasets: ScenarioBuilderDatasetOption[];
   knowledgeSources: ScenarioBuilderKnowledgeSourceOption[];
   checkTypes: ScenarioBuilderOption[];
@@ -201,6 +214,7 @@ export interface ScenarioBuilderDraftRequest {
   expectedJsonSchemaArtifactId?: string | null;
   expectedJsonSchemaName?: string;
   successCriteria?: string;
+  criteria?: ScenarioBuilderCriterion[];
   requireHumanApproval?: boolean;
   saveArtifacts?: boolean;
   compareWithBaseline?: boolean;
@@ -212,6 +226,17 @@ export interface ScenarioBuilderDraftRequest {
   traceCheckConfig?: Record<string, unknown>;
   pipelineConfig?: Record<string, unknown>;
   createdBy?: string;
+}
+
+export interface ScenarioBuilderCriterion {
+  code?: string | null;
+  name?: string | null;
+  description?: string | null;
+  metricCode?: string | null;
+  weight?: number | null;
+  threshold?: number | null;
+  required?: boolean | null;
+  statusRule?: string | null;
 }
 
 export interface ScenarioBuilderPreviewResponse {
@@ -257,6 +282,127 @@ export interface ScenarioBuilderEstimateResponse {
   risks: ScenarioBuilderRisk[];
 }
 
+export interface ScenarioBuilderScoreSummary {
+  score?: number | null;
+  maxScore?: number | null;
+  threshold?: number | null;
+  thresholdPercent?: number | null;
+  status?: string | null;
+  passedCount?: number | null;
+  totalCount?: number | null;
+  failedCount?: number | null;
+  passRate?: number | null;
+}
+
+export interface ScenarioBuilderRunUsage {
+  inputTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+  costUsd?: number | null;
+}
+
+export interface ScenarioBuilderRunTiming {
+  averageDurationSeconds?: number | null;
+  totalDurationSeconds?: number | null;
+  startedAt?: string | null;
+  completedAt?: string | null;
+}
+
+export interface ScenarioBuilderMetricDelta {
+  metricCode: string;
+  metricName: string;
+  currentScore?: number | null;
+  baselineScore?: number | null;
+  delta?: number | null;
+  status?: string | null;
+}
+
+export interface ScenarioBuilderSeriesPoint {
+  label: string;
+  current?: number | null;
+  baseline?: number | null;
+}
+
+export interface ScenarioBuilderBaselineComparison {
+  enabled: boolean;
+  baselineFound: boolean;
+  baselineId?: string | null;
+  baselineLabel?: string | null;
+  currentScore?: number | null;
+  baselineScore?: number | null;
+  deltaPercent?: number | null;
+  status?: string | null;
+  metricDeltas: ScenarioBuilderMetricDelta[];
+  series: ScenarioBuilderSeriesPoint[];
+}
+
+export interface ScenarioBuilderCriteriaScore {
+  code: string;
+  name: string;
+  description?: string | null;
+  metricCode?: string | null;
+  weight?: number | null;
+  threshold?: number | null;
+  score?: number | null;
+  status?: string | null;
+  required?: boolean | null;
+  explanation?: string | null;
+}
+
+export interface ScenarioBuilderQualityGateExplanation {
+  status: string;
+  title: string;
+  summary: string;
+  reasons: string[];
+  nextActions: string[];
+}
+
+export interface ScenarioBuilderOverviewRisk extends ScenarioBuilderRisk {
+  actionCode?: string | null;
+  actionUrl?: string | null;
+}
+
+export interface ScenarioBuilderReadinessCheck {
+  code: string;
+  label: string;
+  status: string;
+  message?: string | null;
+}
+
+export interface ScenarioBuilderReadiness {
+  status: string;
+  launchEnabled: boolean;
+  checks: ScenarioBuilderReadinessCheck[];
+  blockingReasons: string[];
+  warningReasons: string[];
+}
+
+export interface ScenarioBuilderRunHistoryItem {
+  runId: string;
+  status?: string | null;
+  verdict?: string | null;
+  score?: number | null;
+  startedAt?: string | null;
+  completedAt?: string | null;
+  durationSeconds?: number | null;
+  label?: string | null;
+}
+
+export interface ScenarioBuilderOverviewResponse {
+  draftId?: string | null;
+  runId?: string | null;
+  scoreSummary?: ScenarioBuilderScoreSummary | null;
+  usage?: ScenarioBuilderRunUsage | null;
+  timing?: ScenarioBuilderRunTiming | null;
+  baselineComparison?: ScenarioBuilderBaselineComparison | null;
+  criteria: ScenarioBuilderCriteriaScore[];
+  qualityGate?: ScenarioBuilderQualityGateExplanation | null;
+  risks: ScenarioBuilderOverviewRisk[];
+  readiness?: ScenarioBuilderReadiness | null;
+  runHistory?: ScenarioBuilderRunHistoryItem[];
+  generatedAt?: string | null;
+}
+
 export interface ScenarioBuilderDraftResponse extends ScenarioBuilderDraftRequest {
   draftId: string;
   status: string;
@@ -283,4 +429,14 @@ export interface ScenarioBuilderLaunchResponse {
   plannedSteps?: ScenarioBuilderPipelineStep[];
   qualityGate?: ScenarioBuilderQualityGate;
   diagnostics?: ScenarioBuilderRunDiagnosticsResponse;
+}
+
+export interface ScenarioBuilderSimulationResponse {
+  validation: ScenarioBuilderDraftResponse['validation'];
+  preview: ScenarioBuilderPreviewResponse;
+  estimate: ScenarioBuilderEstimateResponse;
+  plannedSteps: ScenarioBuilderPipelineStep[];
+  blockingReasons: string[];
+  warnings: string[];
+  launchReady: boolean;
 }

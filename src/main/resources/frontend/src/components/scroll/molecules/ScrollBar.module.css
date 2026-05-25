@@ -4,6 +4,7 @@
   z-index: 10;
   display: flex;
   align-items: center;
+  position: relative;
 }
 
 .scrollBar:hover {
@@ -24,4 +25,58 @@
   height: 10px;
   min-width: 100%;
   flex-direction: row;
+}
+
+.marker {
+  position: absolute;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+  cursor: pointer;
+}
+
+.marker::before {
+  content: "";
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.72;
+  transition: opacity 0.15s ease, background-color 0.15s ease;
+}
+
+.marker:hover::before,
+.marker:focus-visible::before {
+  opacity: 0.72;
+}
+
+.marker:focus-visible {
+  outline: none;
+  border-radius: 999px;
+}
+
+.markerActive {
+  color: hsl(var(--muted-foreground));
+}
+
+.markerActive::before {
+  opacity: 0.72;
+}
+
+.markerVertical {
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.markerHorizontal {
+  top: 50%;
+  transform: translate(-50%, -50%);
 }

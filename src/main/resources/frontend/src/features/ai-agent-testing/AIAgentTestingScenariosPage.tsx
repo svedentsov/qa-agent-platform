@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Bot, Play, Plus, Search, ShieldCheck, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, Bot, ClipboardCheck, Play, Plus, Search, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { useRouter } from '../../hooks/useRouter';
 import { getAIAgentTestingScenarios } from './api';
 import { ScenarioSummaryDto } from './types';
@@ -29,14 +29,22 @@ const outcomeLabel = (value?: string | null): string => {
   return value || 'нет прогона';
 };
 
-const ScenarioRow: React.FC<{ scenario: ScenarioSummaryDto; onOpenRun: (runId: string) => void; onOpenTestbench: (agent: string) => void }> = ({
+const ScenarioRow: React.FC<{
+  scenario: ScenarioSummaryDto;
+  onOpenScenario: (scenarioId: string) => void;
+  onOpenRun: (runId: string) => void;
+  onOpenTestbench: (agent: string) => void;
+}> = ({
   scenario,
+  onOpenScenario,
   onOpenRun,
   onOpenTestbench,
 }) => (
   <div className={styles.scenarioRow}>
     <div className={styles.scenarioTop}>
-      <span className={styles.scenarioName}>{scenario.title}</span>
+      <button type="button" className={styles.scenarioNameButton} onClick={() => onOpenScenario(scenario.id)}>
+        {scenario.title}
+      </button>
       <span className={`${styles.badge} ${riskClass(scenario.lastRiskLevel || scenario.lastVerdict)}`}>
         {outcomeLabel(scenario.lastRiskLevel || scenario.lastVerdict)}
       </span>
@@ -51,6 +59,10 @@ const ScenarioRow: React.FC<{ scenario: ScenarioSummaryDto; onOpenRun: (runId: s
       <span className={`${styles.badge} ${scenario.baselineRunId ? styles.badgeSuccess : ''}`}>
         {scenario.baselineRunId ? 'Эталон есть' : 'Эталона нет'}
       </span>
+      <button type="button" className={styles.actionButton} onClick={() => onOpenScenario(scenario.id)}>
+        <ClipboardCheck size={15} />
+        Открыть сценарий
+      </button>
       <button
         type="button"
         className={styles.actionButton}
@@ -111,7 +123,7 @@ export const AIAgentTestingScenariosPage: React.FC = () => {
             </div>
           </div>
           <div className={styles.headerActions}>
-            <button type="button" className={styles.primaryButton} onClick={() => navigate('/agentops/scenarios/new')}>
+            <button type="button" className={styles.primaryButton} onClick={() => navigate('/ai-agent-testing/scenarios/new')}>
               <Plus size={15} />
               Новый сценарий
             </button>
@@ -184,6 +196,7 @@ export const AIAgentTestingScenariosPage: React.FC = () => {
                     <ScenarioRow
                       key={scenario.id}
                       scenario={scenario}
+                      onOpenScenario={(scenarioId) => navigate(`/ai-agent-testing/scenarios/${scenarioId}`)}
                       onOpenRun={(runId) => navigate(`/ai-agent-testing/runs/${runId}`)}
                       onOpenTestbench={(agent) => navigate(`/agents/${encodeURIComponent(agent)}/testbench`)}
                     />

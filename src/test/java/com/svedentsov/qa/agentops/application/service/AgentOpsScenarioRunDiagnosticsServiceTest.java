@@ -65,7 +65,7 @@ class AgentOpsScenarioRunDiagnosticsServiceTest {
         StepVerifier.create(service.diagnoseRun(runId))
                 .assertNext(diagnostics -> {
                     assertThat(diagnostics.qualityGate().status()).isEqualTo("FAILED");
-                    assertThat(diagnostics.qualityGate().missingEventTypes()).contains("user_input", "agent_start", "agent_output", "scorecard_calculated");
+                    assertThat(diagnostics.qualityGate().missingEventTypes()).contains("user_input", "agent_start", "response_validation", "scorecard_calculated");
                     assertThat(diagnostics.completeness().traceEventCount()).isZero();
                     assertThat(diagnostics.issues()).extracting("code")
                             .contains("TRACE_EVENTS_MISSING", "PIPELINE_STEPS_MISSING", "RUN_SCENARIO_MISSING", "SCORECARD_MISSING");

@@ -8,12 +8,15 @@ import {
   useRebuildScenarioRunSteps,
   useScenarioBuilderDraft,
   useScenarioBuilderWorkspace,
+  useScenarioDraftOverview,
   useScenarioEstimate,
   useScenarioPreview,
   useScenarioRuntimeAudit,
   useScenarioRunDiagnostics,
+  useScenarioRunOverview,
   useScenarioRunSteps,
   useScenarioRunStepStream,
+  useScenarioSimulation,
   useUpdateScenarioDraft,
 } from '../hooks/useScenarioBuilderQueries';
 import { ScenarioBuilderPage } from './ScenarioBuilderPage';
@@ -35,12 +38,15 @@ vi.mock('../hooks/useScenarioBuilderQueries', () => ({
   useRebuildScenarioRunSteps: vi.fn(),
   useScenarioBuilderDraft: vi.fn(),
   useScenarioBuilderWorkspace: vi.fn(),
+  useScenarioDraftOverview: vi.fn(),
   useScenarioEstimate: vi.fn(),
   useScenarioPreview: vi.fn(),
   useScenarioRuntimeAudit: vi.fn(),
   useScenarioRunDiagnostics: vi.fn(),
+  useScenarioRunOverview: vi.fn(),
   useScenarioRunSteps: vi.fn(),
   useScenarioRunStepStream: vi.fn(),
+  useScenarioSimulation: vi.fn(),
   useUpdateScenarioDraft: vi.fn(),
 }));
 
@@ -87,6 +93,7 @@ const workspace = {
   agentLevels: [{ value: 'L3', label: 'L3', description: 'Специалист' }],
   models: [{ id: 'model-1', name: 'gpt-test', provider: 'OpenAI', available: true, inputUsdPerMillionTokens: 1, outputUsdPerMillionTokens: 2 }],
   promptVersions: [{ id: 'prompt-1', label: 'Основной профиль', active: true, status: 'active' }],
+  baselineOptions: [{ id: 'scorecard-1', runId: 'run-1', label: 'Эталон 0,91', score: 0.91, verdict: 'PASS' }],
   datasets: [{ id: 'dataset-1', packageCode: 'pkg-1', name: 'Checkout dataset', sampleCount: 10 }],
   knowledgeSources: [],
   checkTypes: [{ value: 'functional', label: 'Функциональная', description: 'Функциональная проверка' }],
@@ -150,10 +157,24 @@ describe('ScenarioBuilderPage runtime diagnostics', () => {
     vi.mocked(useRouter).mockReturnValue({ navigate: vi.fn(), search: '' });
     vi.mocked(useScenarioBuilderWorkspace).mockReturnValue({ data: workspace, isLoading: false } as unknown as ReturnType<typeof useScenarioBuilderWorkspace>);
     vi.mocked(useScenarioBuilderDraft).mockReturnValue({ data: undefined } as unknown as ReturnType<typeof useScenarioBuilderDraft>);
+    vi.mocked(useScenarioDraftOverview).mockReturnValue({ data: undefined, isLoading: false } as unknown as ReturnType<typeof useScenarioDraftOverview>);
+    vi.mocked(useScenarioRunOverview).mockReturnValue({ data: undefined, isLoading: false } as unknown as ReturnType<typeof useScenarioRunOverview>);
     vi.mocked(useCreateScenarioDraft).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as unknown as ReturnType<typeof useCreateScenarioDraft>);
     vi.mocked(useUpdateScenarioDraft).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as unknown as ReturnType<typeof useUpdateScenarioDraft>);
     vi.mocked(useScenarioPreview).mockReturnValue({ data: preview, mutate: vi.fn() } as unknown as ReturnType<typeof useScenarioPreview>);
     vi.mocked(useScenarioEstimate).mockReturnValue({ data: estimate, mutate: vi.fn() } as unknown as ReturnType<typeof useScenarioEstimate>);
+    vi.mocked(useScenarioSimulation).mockReturnValue({
+      data: {
+        validation: { valid: true, errors: [], warnings: [] },
+        preview,
+        estimate,
+        plannedSteps,
+        blockingReasons: [],
+        warnings: [],
+        launchReady: true,
+      },
+      mutate: vi.fn(),
+    } as unknown as ReturnType<typeof useScenarioSimulation>);
     vi.mocked(useScenarioRunStepStream).mockReturnValue({ connected: true, status: 'live', reconnectAttempt: 0, lastUpdatedAt: '2026-05-21T10:00:00Z' });
     vi.mocked(useRebuildScenarioRunSteps).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as unknown as ReturnType<typeof useRebuildScenarioRunSteps>);
     vi.mocked(useScenarioRuntimeAudit).mockReturnValue({
@@ -243,11 +264,60 @@ describe('ScenarioBuilderPage runtime diagnostics', () => {
 
     await waitFor(() => {
       expect(screen.queryByText('Плановый контракт')).not.toBeNull();
-      expect(screen.queryByText('Фактический runtime')).not.toBeNull();
-      expect(screen.queryByText('Диагностика runtime-данных')).not.toBeNull();
+      expect(screen.queryByText('Фактическое выполнение')).not.toBeNull();
+      expect(screen.queryByText('Диагностика данных выполнения')).not.toBeNull();
       expect(screen.queryByText('Не пройден')).not.toBeNull();
       expect(screen.queryByText('75%')).not.toBeNull();
       expect(screen.queryByText('Для запуска нет сохраненного scorecard.')).not.toBeNull();
     });
+  });
+
+  it('keeps saved draft page alive when workspace has no baseline options yet', () => {
+    const { baselineOptions: _baselineOptions, ...legacyWorkspace } = workspace;
+    vi.mocked(useRouter).mockReturnValue({ navigate: vi.fn(), search: '?draftId=draft-1' });
+    vi.mocked(useScenarioBuilderWorkspace).mockReturnValue({ data: legacyWorkspace, isLoading: false } as unknown as ReturnType<typeof useScenarioBuilderWorkspace>);
+    vi.mocked(useScenarioBuilderDraft).mockReturnValue({
+      data: {
+        draftId: 'draft-1',
+        status: 'DRAFT',
+        createdAt: '2026-05-23T20:00:00Z',
+        updatedAt: '2026-05-23T20:00:00Z',
+        projectId: null,
+        packageCode: 'pkg-1',
+        name: 'Saved scenario',
+        goal: 'Проверить сохраненный сценарий после загрузки черновика.',
+        agentId: 'agent-1',
+        agentLevel: 'L3',
+        promptVersionId: 'prompt-1',
+        modelId: 'model-1',
+        datasetId: 'dataset-1',
+        knowledgeSourceId: null,
+        checkType: 'functional',
+        qualityThreshold: 90,
+        expectedJsonSchemaArtifactId: null,
+        expectedJsonSchemaName: '',
+        successCriteria: 'Сценарий должен оставаться доступным после сохранения черновика.',
+        requireHumanApproval: false,
+        saveArtifacts: true,
+        compareWithBaseline: true,
+        baselineId: null,
+        testDataConfig: { exampleCount: 10 },
+        edgeCasesConfig: { enabled: false, exampleCount: 0 },
+        negativeScenariosConfig: { enabled: false, exampleCount: 0 },
+        loadRunConfig: { enabled: false, runMode: 'parallel', maxTokens: 2048, retryCount: 0, parallelism: 1, timeoutSeconds: 120, stopOnCriticalFailure: false },
+        traceCheckConfig: { enabled: false },
+        pipelineConfig: {},
+        validation: { valid: true, errors: [], warnings: [] },
+        preview,
+        estimate,
+        pipeline: plannedSteps,
+      },
+    } as unknown as ReturnType<typeof useScenarioBuilderDraft>);
+
+    render(<ScenarioBuilderPage />);
+
+    expect(screen.queryByText('Эталонный запуск')).not.toBeNull();
+    expect(screen.queryByText('В истории AgentOps пока нет завершенных scorecard с runId для эталона.')).not.toBeNull();
+    expect(screen.queryByText('Параметры сценария')).not.toBeNull();
   });
 });

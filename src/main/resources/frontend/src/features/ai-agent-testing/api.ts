@@ -4,6 +4,11 @@ import {
   AIAgentTestingRunCompare,
   AIAgentTestingRunDetail,
   AIAgentTestingScenarioCatalog,
+  AIAgentTestingScenarioDetail,
+  RuntimeDiagnosticsQuery,
+  RuntimeDiagnosticsResponse,
+  ScenarioApprovalChecklistDto,
+  ScenarioRunLaunchResponse,
   TestbenchBaselineDto,
   TestbenchRunDto,
 } from './types';
@@ -17,6 +22,31 @@ export async function getAIAgentTestingOverview(limit = 12): Promise<AIAgentTest
 
 export async function getAIAgentTestingRunDetail(runId: string): Promise<AIAgentTestingRunDetail> {
   const response = await api.get<AIAgentTestingRunDetail>(`/ai-agent-testing/runs/${runId}`);
+  return response.data;
+}
+
+export async function getRuntimeDiagnostics(
+  runId: string,
+  query: RuntimeDiagnosticsQuery = {}
+): Promise<RuntimeDiagnosticsResponse> {
+  const response = await api.get<RuntimeDiagnosticsResponse>(
+    `/agentops/runs/${encodeURIComponent(runId)}/runtime-diagnostics`,
+    {
+      params: {
+        modelVersionId: query.modelVersionId,
+        projectId: query.projectId,
+        baselineRunId: query.baselineRunId,
+        includeTracePayload: query.includeTracePayload,
+        eventSource: query.eventSource,
+        eventType: query.eventType,
+        eventStatus: query.eventStatus,
+        search: query.search,
+        page: query.page,
+        size: query.size,
+        sort: query.sort,
+      },
+    }
+  );
   return response.data;
 }
 
@@ -34,6 +64,28 @@ export async function getAIAgentTestingScenarios(agentName?: string | null): Pro
   const response = await api.get<AIAgentTestingScenarioCatalog>('/ai-agent-testing/scenarios', {
     params: { agentName: agentName || undefined },
   });
+  return response.data;
+}
+
+export async function getAIAgentTestingScenarioDetail(scenarioId: string): Promise<AIAgentTestingScenarioDetail> {
+  const response = await api.get<AIAgentTestingScenarioDetail>(`/ai-agent-testing/scenarios/${scenarioId}/detail`);
+  return response.data;
+}
+
+export async function launchAIAgentTestingScenario(scenarioId: string): Promise<ScenarioRunLaunchResponse> {
+  const response = await api.post<ScenarioRunLaunchResponse>(`/ai-agent-testing/scenarios/${scenarioId}/runs`);
+  return response.data;
+}
+
+export async function updateAIAgentTestingScenarioChecklistItem(
+  scenarioId: string,
+  itemCode: string,
+  checked: boolean
+): Promise<ScenarioApprovalChecklistDto> {
+  const response = await api.patch<ScenarioApprovalChecklistDto>(
+    `/ai-agent-testing/scenarios/${scenarioId}/approval-checklist/${encodeURIComponent(itemCode)}`,
+    { checked }
+  );
   return response.data;
 }
 

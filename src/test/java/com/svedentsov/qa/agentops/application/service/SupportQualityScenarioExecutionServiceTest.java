@@ -9,6 +9,7 @@ import com.svedentsov.qa.agent.history.AgentExecutionHistoryService;
 import com.svedentsov.qa.agent.registry.AgentRegistryService;
 import com.svedentsov.qa.agentops.api.dto.request.SupportQualityRunRequest;
 import com.svedentsov.qa.agentops.domain.metriccatalog.entity.AgentOpsMetricDefinition;
+import com.svedentsov.qa.agentops.domain.lineage.repository.AgentOpsEvidenceArtifactRepository;
 import com.svedentsov.qa.agentops.domain.scoring.model.MetricDirection;
 import com.svedentsov.qa.agentops.domain.scoring.model.ScoringMetricRule;
 import com.svedentsov.qa.agentops.domain.supportquality.entity.AgentOpsEvaluationRun;
@@ -58,6 +59,8 @@ class SupportQualityScenarioExecutionServiceTest {
     private RunInspectorRuntimePersistenceService runtimePersistenceService;
     @Mock
     private AgentOpsEvaluationRunRepository runRepository;
+    @Mock
+    private AgentOpsEvidenceArtifactRepository evidenceArtifactRepository;
 
     private AgentRegistryService agentRegistryService;
     private SupportQualityScenarioExecutionService service;
@@ -81,7 +84,9 @@ class SupportQualityScenarioExecutionServiceTest {
                         BigDecimal.valueOf(40)
                 ),
                 runtimePersistenceService,
-                runRepository
+                runRepository,
+                new AgentOpsScenarioSchemaResolver(evidenceArtifactRepository, jsonService, new ObjectMapper()),
+                new AgentOpsJsonSchemaValidationService(new ObjectMapper())
         );
         when(runtimePersistenceService.recordRuntime(any(), any())).thenReturn(Mono.empty());
         when(runRepository.findById(any(UUID.class))).thenReturn(Mono.empty());

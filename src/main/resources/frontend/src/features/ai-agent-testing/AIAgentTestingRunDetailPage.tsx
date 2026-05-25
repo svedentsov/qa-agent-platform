@@ -562,6 +562,10 @@ export const AIAgentTestingRunDetailPage: React.FC<Props> = ({ runId }) => {
               <GitCompare size={16} />
               Сравнить
             </button>
+            <button type="button" className={styles.actionButton} onClick={() => navigate(`/ai-agent-testing/runs/${encodeURIComponent(detail.run.id)}/diagnostics`)}>
+              <Activity size={16} />
+              Диагностика
+            </button>
             <button
               type="button"
               className={styles.actionButton}

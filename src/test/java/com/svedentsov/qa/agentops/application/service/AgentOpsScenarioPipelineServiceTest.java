@@ -94,6 +94,45 @@ class AgentOpsScenarioPipelineServiceTest {
     }
 
     @Test
+    void shouldKeepBaselineStepSkippedWhenRuntimeEventIsSkipped() {
+        UUID runId = UUID.randomUUID();
+        OffsetDateTime startedAt = OffsetDateTime.parse("2026-05-21T10:00:00Z");
+        List<AgentOpsEvaluationRunStep> savedSteps = new ArrayList<>();
+        AgentOpsEvaluationRunStepRepository repository = mock(AgentOpsEvaluationRunStepRepository.class);
+        AgentOpsRunTraceEventRepository traceEventRepository = mock(AgentOpsRunTraceEventRepository.class);
+        AgentOpsScenarioPipelineService service = new AgentOpsScenarioPipelineService(
+                repository,
+                traceEventRepository,
+                new AgentOpsScenarioPipelineMappingService(),
+                new AgentOpsJsonService(new ObjectMapper())
+        );
+
+        when(traceEventRepository.findByRunIdOrderByOffsetMsAscStartedAtAsc(runId)).thenReturn(Flux.just(
+                trace(runId, "baseline_comparison", "Эталон не выбран", "skipped", startedAt, 0, 0,
+                        "{\"missingReason\":\"Эталон не выбран\"}")
+        ));
+        when(repository.deleteByRunId(runId)).thenReturn(Mono.just(0));
+        when(repository.save(any(AgentOpsEvaluationRunStep.class))).thenAnswer(invocation -> {
+            AgentOpsEvaluationRunStep step = invocation.getArgument(0);
+            savedSteps.add(step);
+            return Mono.just(step);
+        });
+        when(repository.findByRunIdOrderByStepOrderAsc(runId)).thenReturn(Flux.defer(() -> Flux.fromIterable(
+                savedSteps.stream()
+                        .sorted(Comparator.comparingInt(AgentOpsEvaluationRunStep::getStepOrder))
+                        .toList()
+        )));
+
+        StepVerifier.create(service.saveCompletedSteps(runId, true, true))
+                .assertNext(steps -> {
+                    assertThat(steps).hasSize(6);
+                    assertThat(steps.get(4).stepKey()).isEqualTo("baseline_comparison");
+                    assertThat(steps.get(4).status()).isEqualTo(ScenarioBuilderStepStatus.SKIPPED.name());
+                })
+                .verifyComplete();
+    }
+
+    @Test
     void shouldNotReturnTemplateStepsForRunWithoutPersistedRuntimeSteps() {
         UUID runId = UUID.randomUUID();
         AgentOpsEvaluationRunStepRepository repository = mock(AgentOpsEvaluationRunStepRepository.class);

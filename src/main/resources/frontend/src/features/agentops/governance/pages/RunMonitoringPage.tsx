@@ -451,7 +451,7 @@ export const RunMonitoringPage: React.FC = () => {
       if (typeof path === 'string' && path.trim()) {
         navigate(path);
       } else if (response.draft?.draftId) {
-        navigate(`/agentops/scenarios/new?draftId=${encodeURIComponent(response.draft.draftId)}&sourceRunId=${encodeURIComponent(runId)}`);
+        navigate(`/ai-agent-testing/scenarios/new?draftId=${encodeURIComponent(response.draft.draftId)}&sourceRunId=${encodeURIComponent(runId)}`);
       }
     } catch {
       toast.error('Не удалось создать сценарий');

@@ -373,7 +373,8 @@ class SupportQualityServiceTest {
                 "llm_model",
                 120,
                 now,
-                now
+                now,
+                AgentOpsJsonSchemaValidationService.ValidationResult.skipped()
         );
     }
 }

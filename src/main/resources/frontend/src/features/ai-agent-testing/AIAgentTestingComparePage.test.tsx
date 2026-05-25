@@ -67,6 +67,15 @@ const comparison: AIAgentTestingRunCompare = {
       severity: 'positive',
       explanation: 'Задержка ниже',
     },
+    {
+      group: 'assertions',
+      label: 'Проверка: traceability',
+      leftValue: 'Трассировка отсутствует',
+      rightValue: 'PASS',
+      direction: 'improved',
+      severity: 'positive',
+      explanation: 'Проверка исправлена относительно baseline',
+    },
   ],
   summary: {
     verdict: 'IMPROVED',
@@ -110,6 +119,8 @@ describe('AIAgentTestingComparePage', () => {
     expect(await screen.findByText('Текущий ответ')).toBeTruthy();
     expect(await screen.findByText(/Оценка выросла на 6 пунктов/)).toBeTruthy();
     expect(await screen.findByText(/Задержка ниже/)).toBeTruthy();
+    expect(await screen.findByText(/Проверка исправлена относительно baseline/)).toBeTruthy();
+    expect(screen.getAllByText('Стоимость').length).toBeGreaterThan(0);
     expect(screen.queryByText(/Импорт|Экспорт|Export|Import|Download|Upload/i)).toBeNull();
   });
 

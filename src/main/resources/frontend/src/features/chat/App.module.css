@@ -67,6 +67,12 @@
     max-width: 100%;
 }
 
+.messageAnchor {
+    display: flow-root;
+    width: 100%;
+    min-width: 0;
+}
+
 .emptyState {
     flex-grow: 1;
     display: flex;

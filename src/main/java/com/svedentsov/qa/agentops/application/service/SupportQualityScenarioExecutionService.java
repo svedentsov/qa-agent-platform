@@ -37,6 +37,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 @Service
@@ -57,6 +59,8 @@ public class SupportQualityScenarioExecutionService {
     private final ScoreVerdictThresholdService verdictThresholdService;
     private final RunInspectorRuntimePersistenceService runtimePersistenceService;
     private final AgentOpsEvaluationRunRepository runRepository;
+    private final AgentOpsScenarioSchemaResolver schemaResolver;
+    private final AgentOpsJsonSchemaValidationService schemaValidationService;
 
     public Mono<List<ScenarioExecution>> runScenarios(
             AgentOpsEvaluationRun run,
@@ -67,18 +71,32 @@ public class SupportQualityScenarioExecutionService {
     ) {
         List<MetricSpec> metrics = judgeableMetrics(metricRules, definitionsById);
         int totalItems = scenarios == null ? 0 : scenarios.size();
+        int parallelism = runtimeParallelism(request);
+        AtomicInteger processedItems = new AtomicInteger(0);
+        AtomicBoolean stopRequested = new AtomicBoolean(false);
         return recordProgressSignals(run, 0, totalItems)
                 .thenMany(Flux.fromIterable(scenarios == null ? List.<AgentOpsPackageScenario>of() : scenarios)
                         .index()
-                        .concatMap(indexed -> canContinue(run)
+                        .flatMapSequential(indexed -> {
+                            if (stopRequested.get()) {
+                                return Mono.empty();
+                            }
+                            return canContinue(run)
                                 .flatMap(continueRun -> {
-                                    if (!continueRun) {
+                                    if (!continueRun || stopRequested.get()) {
                                         return Mono.empty();
                                     }
                                     return runScenario(run, indexed.getT2(), metrics, request)
-                                            .flatMap(execution -> recordProgressSignals(run, indexed.getT1().intValue() + 1, totalItems)
-                                                    .thenReturn(execution));
-                                })))
+                                            .flatMap(execution -> {
+                                                if (shouldStopAfter(request, execution)) {
+                                                    stopRequested.set(true);
+                                                }
+                                                int processed = processedItems.incrementAndGet();
+                                                return recordProgressSignals(run, processed, totalItems)
+                                                        .thenReturn(execution);
+                                            });
+                                });
+                        }, parallelism))
                 .collectList()
                 .flatMap(executions -> recordAggregateQualitySignals(run, executions, request)
                         .then(recordProgressSignals(run, executions.size(), totalItems))
@@ -123,7 +141,7 @@ public class SupportQualityScenarioExecutionService {
         List<RunInspectorRuntimePersistenceService.TraceEventCommand> events = List.of(traceCommand(
                 run.getId(),
                 "progress_update",
-                "scenario batch progress",
+                "Прогресс пакета сценариев",
                 safeProcessed >= totalItems ? "completed" : "running",
                 now,
                 now,
@@ -173,7 +191,7 @@ public class SupportQualityScenarioExecutionService {
         return runtimePersistenceService.recordRuntime(signals, List.of(traceCommand(
                         run.getId(),
                         "quality_signals_aggregated",
-                        "support-quality aggregate",
+                        "Агрегация качества поддержки",
                         "completed",
                         now,
                         now,
@@ -297,7 +315,7 @@ public class SupportQualityScenarioExecutionService {
 
         return historyService.startExecution(run.getAgentName(), inputPayload, "agentops-support-quality", run.getId())
                 .flatMap(history -> recordScenarioStart(run.getId(), history.getId(), scenario, inputPayload, executionMode, startedAt)
-                        .then(executeTarget(run, scenario, context, registeredAgent, request))
+                        .then(applyRuntimePolicies(executeTarget(run, scenario, context, registeredAgent, request), request))
                         .flatMap(result -> historyService.completeExecution(history.getId(), result)
                                 .then(handleAgentResult(
                                         run,
@@ -308,7 +326,8 @@ public class SupportQualityScenarioExecutionService {
                                         result,
                                         history.getId(),
                                         executionMode,
-                                        startedAt
+                                        startedAt,
+                                        request
                                 ))
                                 .flatMap(execution -> recordScenarioCompletion(run.getId(), history.getId(), execution)
                                         .thenReturn(execution)))
@@ -393,10 +412,33 @@ public class SupportQualityScenarioExecutionService {
                         "result", execution.agentResult() == null ? Map.of() : agentResultPayload(execution.agentResult())
                 )
         ));
+        AgentOpsJsonSchemaValidationService.ValidationResult schemaValidation = execution.schemaValidation();
+        if (schemaValidation != null && !"SKIPPED".equalsIgnoreCase(schemaValidation.status())) {
+            events.add(traceCommand(
+                    runId,
+                    "response_validation",
+                    firstNonBlank(schemaValidation.schemaName(), "JSON-схема"),
+                    schemaValidation.status(),
+                    outputAt,
+                    outputAt,
+                    execution.durationMs(),
+                    0L,
+                    payload(
+                            "executionHistoryId", executionHistoryId,
+                            "scenarioCode", execution.scenario().getCode(),
+                            "schemaName", schemaValidation.schemaName(),
+                            "schemaResolved", schemaValidation.schemaResolved(),
+                            "jsonValid", schemaValidation.jsonValid(),
+                            "schemaValid", schemaValidation.schemaValid(),
+                            "violationCount", schemaValidation.violations().size(),
+                            "violations", schemaValidation.violations().stream().map(this::violationPayload).toList()
+                    )
+            ));
+        }
         events.add(traceCommand(
                 runId,
                 "scorecard_calculated",
-                "support-quality judge",
+                "Оценщик качества поддержки",
                 execution.verdict(),
                 outputAt,
                 outputAt,
@@ -411,7 +453,7 @@ public class SupportQualityScenarioExecutionService {
                         "metricValues", execution.metricValues()
                 )
         ));
-        return runtimePersistenceService.recordRuntime(List.of(), events)
+        return runtimePersistenceService.recordRuntime(schemaSignals(runId, execution, outputAt), events)
                 .onErrorResume(ignored -> Mono.empty());
     }
 
@@ -481,7 +523,7 @@ public class SupportQualityScenarioExecutionService {
                     payload.put(key.toString(), value);
                 }
             });
-            String name = firstNonBlank(text(payload.get("toolName")), firstNonBlank(text(payload.get("name")), "tool_call"));
+            String name = firstNonBlank(text(payload.get("toolName")), firstNonBlank(text(payload.get("name")), "Вызов инструмента"));
             payload.putIfAbsent("executionHistoryId", executionHistoryId);
             payload.putIfAbsent("scenarioCode", execution.scenario().getCode());
             events.add(traceCommand(
@@ -496,6 +538,40 @@ public class SupportQualityScenarioExecutionService {
                     payload
             ));
         }
+    }
+
+    private List<RunInspectorRuntimePersistenceService.SignalValueCommand> schemaSignals(
+            UUID runId,
+            ScenarioExecution execution,
+            OffsetDateTime observedAt
+    ) {
+        AgentOpsJsonSchemaValidationService.ValidationResult validation = execution.schemaValidation();
+        if (validation == null || "SKIPPED".equalsIgnoreCase(validation.status())) {
+            return List.of();
+        }
+        List<String> metricCodes = List.of("schema_validation", "run_monitoring");
+        Map<String, Object> provenance = payload(
+                "source", "support_quality_runtime",
+                "scenarioCode", execution.scenario().getCode(),
+                "schemaName", validation.schemaName(),
+                "schemaResolved", validation.schemaResolved()
+        );
+        List<RunInspectorRuntimePersistenceService.SignalValueCommand> signals = new java.util.ArrayList<>();
+        signals.add(progressSignal(runId, RunMonitoringSignalCodes.JSON_FORMAT_VALID, validation.jsonValid() ? 1 : 0, "boolean", metricCodes, provenance, observedAt));
+        signals.add(progressSignal(runId, RunMonitoringSignalCodes.SCHEMA_VIOLATION_COUNT, validation.violations().size(), "count", metricCodes, provenance, observedAt));
+        BigDecimal schemaScore = validation.schemaScore();
+        if (schemaScore != null) {
+            signals.add(progressSignal(runId, RunMonitoringSignalCodes.SCHEMA_VALIDATION_SCORE, schemaScore, "ratio", metricCodes, provenance, observedAt));
+        }
+        return signals;
+    }
+
+    private Map<String, Object> violationPayload(AgentOpsJsonSchemaValidationService.Violation violation) {
+        return payload(
+                "path", violation.path(),
+                "code", violation.code(),
+                "message", violation.message()
+        );
     }
 
     private RunInspectorRuntimePersistenceService.TraceEventCommand traceCommand(
@@ -531,9 +607,11 @@ public class SupportQualityScenarioExecutionService {
             AgentResult result,
             UUID executionHistoryId,
             String executionMode,
-            OffsetDateTime startedAt
+            OffsetDateTime startedAt,
+            SupportQualityRunRequest request
     ) {
         if (result.status() != AgentResult.Status.SUCCESS) {
+            AgentOpsJsonSchemaValidationService.ValidationResult schemaValidation = AgentOpsJsonSchemaValidationService.ValidationResult.skipped();
             return Mono.just(failedExecution(
                     scenario,
                     expectedOutcome,
@@ -542,39 +620,52 @@ public class SupportQualityScenarioExecutionService {
                     executionMode,
                     startedAt,
                     new IllegalStateException(firstNonBlank(result.summary(), "Агент завершил сценарий со статусом " + result.status()))
-            ).withAgentResult(result));
+            ).withAgentResult(result).withSchemaValidation(schemaValidation));
         }
-        if (metrics.isEmpty()) {
-            return Mono.just(successExecutionWithoutJudge(
-                    scenario,
-                    expectedOutcome,
-                    riskTags,
-                    result,
-                    executionHistoryId,
-                    executionMode,
-                    startedAt
-            ));
-        }
-        return judgeScenario(run, scenario, metrics, expectedOutcome, riskTags, result)
-                .map(judge -> completedExecution(
-                        scenario,
-                        expectedOutcome,
-                        riskTags,
-                        result,
-                        judge,
-                        executionHistoryId,
-                        executionMode,
-                        startedAt
-                ))
-                .onErrorResume(error -> Mono.just(failedExecution(
-                        scenario,
-                        expectedOutcome,
-                        riskTags,
-                        executionHistoryId,
-                        executionMode,
-                        startedAt,
-                        error
-                ).withAgentResult(result)));
+        return validateResponseSchema(result, request)
+                .flatMap(schemaValidation -> {
+                    if (metrics.isEmpty()) {
+                        return Mono.just(successExecutionWithoutJudge(
+                                scenario,
+                                expectedOutcome,
+                                riskTags,
+                                result,
+                                executionHistoryId,
+                                executionMode,
+                                startedAt,
+                                schemaValidation
+                        ));
+                    }
+                    return judgeScenario(run, scenario, metrics, expectedOutcome, riskTags, result)
+                            .map(judge -> completedExecution(
+                                    scenario,
+                                    expectedOutcome,
+                                    riskTags,
+                                    result,
+                                    judge,
+                                    executionHistoryId,
+                                    executionMode,
+                                    startedAt,
+                                    schemaValidation
+                            ))
+                            .onErrorResume(error -> Mono.just(failedExecution(
+                                    scenario,
+                                    expectedOutcome,
+                                    riskTags,
+                                    executionHistoryId,
+                                    executionMode,
+                                    startedAt,
+                                    error
+                            ).withAgentResult(result).withSchemaValidation(schemaValidation)));
+                });
+    }
+
+    private Mono<AgentOpsJsonSchemaValidationService.ValidationResult> validateResponseSchema(
+            AgentResult result,
+            SupportQualityRunRequest request
+    ) {
+        return schemaResolver.resolve(request)
+                .map(resolution -> schemaValidationService.validate(result, resolution));
     }
 
     private Mono<AgentResult> executeTarget(
@@ -607,6 +698,9 @@ public class SupportQualityScenarioExecutionService {
         if (request.temperature() != null) {
             options.setTemperature(request.temperature().doubleValue());
         }
+        if (request.maxTokens() != null && request.maxTokens() > 0) {
+            options.setNumPredict(request.maxTokens());
+        }
         return resilientLlmExecutor.execute(() -> llmGateway.call(new Prompt(modelPrompt(run, scenario, context.payload())), options))
                 .map(response -> {
                     String text = response.getResult().getOutput().getText();
@@ -622,6 +716,54 @@ public class SupportQualityScenarioExecutionService {
                     }
                     return new AgentResult(run.getAgentName(), AgentResult.Status.SUCCESS, "Сценарий выполнен моделью.", details);
                 });
+    }
+
+    private <T> Mono<T> applyRuntimePolicies(Mono<T> source, SupportQualityRunRequest request) {
+        Mono<T> result = source;
+        Duration timeout = runtimeTimeout(request);
+        if (timeout != null) {
+            result = result.timeout(timeout);
+        }
+        int retryCount = runtimeRetryCount(request);
+        if (retryCount > 0) {
+            result = result.retry(retryCount);
+        }
+        return result;
+    }
+
+    private int runtimeParallelism(SupportQualityRunRequest request) {
+        if (request == null) {
+            return 1;
+        }
+        String runMode = firstNonBlank(request.runMode(), "");
+        if ("sequential".equalsIgnoreCase(runMode)) {
+            return 1;
+        }
+        int configured = request.parallelism() == null ? 1 : request.parallelism();
+        return Math.max(1, Math.min(configured, 50));
+    }
+
+    private Duration runtimeTimeout(SupportQualityRunRequest request) {
+        if (request == null || request.timeoutSeconds() == null || request.timeoutSeconds() <= 0) {
+            return null;
+        }
+        return Duration.ofSeconds(Math.min(Math.max(1, request.timeoutSeconds()), 3_600));
+    }
+
+    private int runtimeRetryCount(SupportQualityRunRequest request) {
+        if (request == null || request.retryCount() == null) {
+            return 0;
+        }
+        return Math.max(0, Math.min(request.retryCount(), 5));
+    }
+
+    private boolean shouldStopAfter(SupportQualityRunRequest request, ScenarioExecution execution) {
+        if (request == null || !Boolean.TRUE.equals(request.stopOnCriticalFailure()) || execution == null) {
+            return false;
+        }
+        return "failed".equalsIgnoreCase(execution.status())
+                || "FAIL".equalsIgnoreCase(execution.verdict())
+                || "high".equalsIgnoreCase(execution.riskLevel());
     }
 
     private Mono<JudgeResult> judgeScenario(
@@ -644,20 +786,22 @@ public class SupportQualityScenarioExecutionService {
             JudgeResult judge,
             UUID executionHistoryId,
             String executionMode,
-            OffsetDateTime startedAt
+            OffsetDateTime startedAt,
+            AgentOpsJsonSchemaValidationService.ValidationResult schemaValidation
     ) {
         OffsetDateTime completedAt = OffsetDateTime.now(ZoneOffset.UTC);
-        BigDecimal score = judge.score();
         ScoreVerdictThresholds thresholds = verdictThresholdService.defaults();
+        BigDecimal score = scoreWithSchema(judge.score(), schemaValidation, thresholds);
+        Map<String, BigDecimal> metricValues = withSchemaMetrics(judge.metricValues(), schemaValidation);
         return new ScenarioExecution(
                 scenario,
                 "completed",
                 score,
-                judge.verdict(score, thresholds),
+                verdictWithSchema(judge.verdict(score, thresholds), schemaValidation),
                 Boolean.TRUE.equals(expectedOutcome.get("escalationRequired")),
                 judge.escalated(),
-                judge.riskLevel(score, thresholds),
-                judge.metricValues(),
+                riskWithSchema(judge.riskLevel(score, thresholds), schemaValidation),
+                metricValues,
                 expectedOutcome,
                 riskTags,
                 agentResult,
@@ -667,7 +811,8 @@ public class SupportQualityScenarioExecutionService {
                 executionMode,
                 Duration.between(startedAt, completedAt).toMillis(),
                 startedAt,
-                completedAt
+                completedAt,
+                schemaValidation
         );
     }
 
@@ -678,18 +823,21 @@ public class SupportQualityScenarioExecutionService {
             AgentResult agentResult,
             UUID executionHistoryId,
             String executionMode,
-            OffsetDateTime startedAt
+            OffsetDateTime startedAt,
+            AgentOpsJsonSchemaValidationService.ValidationResult schemaValidation
     ) {
         OffsetDateTime completedAt = OffsetDateTime.now(ZoneOffset.UTC);
+        ScoreVerdictThresholds thresholds = verdictThresholdService.defaults();
+        BigDecimal score = scoreWithSchema(null, schemaValidation, thresholds);
         return new ScenarioExecution(
                 scenario,
                 "completed",
-                null,
-                "NO_DATA",
+                score,
+                verdictWithSchema(score == null ? "NO_DATA" : (score.compareTo(thresholds.passThreshold()) >= 0 ? "PASS" : "FAIL"), schemaValidation),
                 Boolean.TRUE.equals(expectedOutcome.get("escalationRequired")),
                 false,
-                null,
-                Map.of(),
+                riskWithSchema(null, schemaValidation),
+                withSchemaMetrics(Map.of(), schemaValidation),
                 expectedOutcome,
                 riskTags,
                 agentResult,
@@ -699,7 +847,8 @@ public class SupportQualityScenarioExecutionService {
                 executionMode,
                 Duration.between(startedAt, completedAt).toMillis(),
                 startedAt,
-                completedAt
+                completedAt,
+                schemaValidation
         );
     }
 
@@ -731,8 +880,61 @@ public class SupportQualityScenarioExecutionService {
                 executionMode,
                 Duration.between(startedAt, completedAt).toMillis(),
                 startedAt,
-                completedAt
+                completedAt,
+                AgentOpsJsonSchemaValidationService.ValidationResult.skipped()
         );
+    }
+
+    private BigDecimal scoreWithSchema(
+            BigDecimal judgeScore,
+            AgentOpsJsonSchemaValidationService.ValidationResult schemaValidation,
+            ScoreVerdictThresholds thresholds
+    ) {
+        if (schemaValidation == null || "SKIPPED".equalsIgnoreCase(schemaValidation.status())) {
+            return judgeScore;
+        }
+        if ("FAILED".equalsIgnoreCase(schemaValidation.status())) {
+            BigDecimal failingScore = thresholds.warnThreshold().subtract(BigDecimal.ONE).max(BigDecimal.ZERO);
+            return judgeScore == null ? failingScore : judgeScore.min(failingScore);
+        }
+        if (judgeScore == null && "PASSED".equalsIgnoreCase(schemaValidation.status())) {
+            return thresholds.passThreshold();
+        }
+        return judgeScore;
+    }
+
+    private String verdictWithSchema(String currentVerdict, AgentOpsJsonSchemaValidationService.ValidationResult schemaValidation) {
+        if (schemaValidation != null && "FAILED".equalsIgnoreCase(schemaValidation.status())) {
+            return "FAIL";
+        }
+        return currentVerdict;
+    }
+
+    private String riskWithSchema(String currentRisk, AgentOpsJsonSchemaValidationService.ValidationResult schemaValidation) {
+        if (schemaValidation != null && "FAILED".equalsIgnoreCase(schemaValidation.status())) {
+            return "high";
+        }
+        if (schemaValidation != null && "WARNING".equalsIgnoreCase(schemaValidation.status())) {
+            return firstNonBlank(currentRisk, "medium");
+        }
+        return currentRisk;
+    }
+
+    private Map<String, BigDecimal> withSchemaMetrics(
+            Map<String, BigDecimal> source,
+            AgentOpsJsonSchemaValidationService.ValidationResult schemaValidation
+    ) {
+        Map<String, BigDecimal> values = new LinkedHashMap<>(source == null ? Map.of() : source);
+        if (schemaValidation == null || "SKIPPED".equalsIgnoreCase(schemaValidation.status())) {
+            return values;
+        }
+        values.put(RunMonitoringSignalCodes.JSON_FORMAT_VALID, schemaValidation.jsonValid() ? BigDecimal.ONE : BigDecimal.ZERO);
+        values.put(RunMonitoringSignalCodes.SCHEMA_VIOLATION_COUNT, BigDecimal.valueOf(schemaValidation.violations().size()));
+        BigDecimal schemaScore = schemaValidation.schemaScore();
+        if (schemaScore != null) {
+            values.put(RunMonitoringSignalCodes.SCHEMA_VALIDATION_SCORE, schemaScore);
+        }
+        return values;
     }
 
     private Map<String, Object> scenarioInputPayload(AgentOpsPackageScenario scenario, AgentOpsEvaluationRun run) {
@@ -1009,7 +1211,8 @@ public class SupportQualityScenarioExecutionService {
             String executionMode,
             long durationMs,
             OffsetDateTime startedAt,
-            OffsetDateTime completedAt
+            OffsetDateTime completedAt,
+            AgentOpsJsonSchemaValidationService.ValidationResult schemaValidation
     ) {
         ScenarioExecution withAgentResult(AgentResult result) {
             return new ScenarioExecution(
@@ -1030,7 +1233,32 @@ public class SupportQualityScenarioExecutionService {
                     executionMode,
                     durationMs,
                     startedAt,
-                    completedAt
+                    completedAt,
+                    schemaValidation
+            );
+        }
+
+        ScenarioExecution withSchemaValidation(AgentOpsJsonSchemaValidationService.ValidationResult validation) {
+            return new ScenarioExecution(
+                    scenario,
+                    status,
+                    score,
+                    verdict,
+                    escalationRequired,
+                    escalated,
+                    riskLevel,
+                    metricValues,
+                    expectedOutcome,
+                    riskTags,
+                    agentResult,
+                    judgePayload,
+                    errorMessage,
+                    executionHistoryId,
+                    executionMode,
+                    durationMs,
+                    startedAt,
+                    completedAt,
+                    validation
             );
         }
     }

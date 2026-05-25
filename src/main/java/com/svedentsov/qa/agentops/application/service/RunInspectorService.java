@@ -315,7 +315,7 @@ public class RunInspectorService {
         if (run == null || run.getScenarioBuilderDraftId() == null) {
             return null;
         }
-        return "/agentops/scenarios/new?draftId=" + run.getScenarioBuilderDraftId();
+        return "/ai-agent-testing/scenarios/new?draftId=" + run.getScenarioBuilderDraftId();
     }
 
     private RunInspectorResponse.ScoreSummaryDto buildScoreSummary(

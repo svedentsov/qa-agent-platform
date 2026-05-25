@@ -14,7 +14,7 @@ class ResizeObserverMock {
   disconnect() {}
 }
 
-describe('RootSidebar keyboard navigation', () => {
+describe('Клавиатурная навигация RootSidebar', () => {
   const originalResizeObserver = globalThis.ResizeObserver;
   const originalScrollIntoView = HTMLElement.prototype.scrollIntoView;
 
@@ -35,7 +35,7 @@ describe('RootSidebar keyboard navigation', () => {
     HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
   });
 
-  it('keeps focus in the main sidebar after click and moves it with vertical arrows', async () => {
+  it('сохраняет фокус в основном боковом меню после клика и перемещает его вертикальными стрелками', async () => {
     const user = userEvent.setup();
 
     render(
@@ -60,7 +60,7 @@ describe('RootSidebar keyboard navigation', () => {
     expect(document.activeElement).toBe(navButtons[0]);
   });
 
-  it('shows the default local user profile in the sidebar footer', () => {
+  it('показывает локальный профиль пользователя по умолчанию в нижней части бокового меню', () => {
     render(
       <RouterProvider>
         <RootSidebar />
@@ -71,7 +71,7 @@ describe('RootSidebar keyboard navigation', () => {
     expect(screen.queryByText('svedentsov@gmail.com')).not.toBeNull();
   });
 
-  it('keeps AI-agent testing pages in their own sidebar group', async () => {
+  it('оставляет страницы тестирования AI-агентов в отдельной группе бокового меню', async () => {
     const user = userEvent.setup();
 
     render(
@@ -90,7 +90,9 @@ describe('RootSidebar keyboard navigation', () => {
     expect(aiTestingItems).not.toBeNull();
 
     expect(within(aiTestingItems as HTMLElement).getByText('Обзор')).toBeTruthy();
+    expect(within(aiTestingItems as HTMLElement).getByText('Матрица покрытия')).toBeTruthy();
     expect(within(aiTestingItems as HTMLElement).getByText('Сценарии')).toBeTruthy();
+    expect(within(aiTestingItems as HTMLElement).getByText('Библиотека сценариев')).toBeTruthy();
     expect(within(aiTestingItems as HTMLElement).getByText('Качество поддержки')).toBeTruthy();
     expect(within(aiTestingItems as HTMLElement).getByText('Доказательства')).toBeTruthy();
     expect(within(aiTestingItems as HTMLElement).getByText('Инспектор запуска')).toBeTruthy();
@@ -107,7 +109,52 @@ describe('RootSidebar keyboard navigation', () => {
     expect(within(metricsItems as HTMLElement).queryByText('Стоимость и производительность')).toBeNull();
   });
 
-  it('opens AI-agent testing group for run failure diagnostics routes', () => {
+  it('помечает сгенерированные сценарии как активную страницу тестирования AI-агентов', () => {
+    window.history.pushState({}, '', '/ai-agent-testing/scenarios');
+
+    render(
+      <RouterProvider>
+        <RootSidebar />
+      </RouterProvider>
+    );
+
+    const aiTestingItems = document.getElementById('ai-agent-testing-items');
+
+    expect(aiTestingItems).not.toBeNull();
+    expect(within(aiTestingItems as HTMLElement).getByRole('button', { name: 'Сценарии' }).getAttribute('aria-current')).toBe('page');
+  });
+
+  it('помечает библиотеку сценариев как активную страницу тестирования AI-агентов', () => {
+    window.history.pushState({}, '', '/ai-agent-testing/scenario-library');
+
+    render(
+      <RouterProvider>
+        <RootSidebar />
+      </RouterProvider>
+    );
+
+    const aiTestingItems = document.getElementById('ai-agent-testing-items');
+
+    expect(aiTestingItems).not.toBeNull();
+    expect(within(aiTestingItems as HTMLElement).getByRole('button', { name: 'Библиотека сценариев' }).getAttribute('aria-current')).toBe('page');
+  });
+
+  it('помечает матрицу покрытия как активную страницу тестирования AI-агентов', () => {
+    window.history.pushState({}, '', '/ai-agent-testing/scenario-coverage-matrix');
+
+    render(
+      <RouterProvider>
+        <RootSidebar />
+      </RouterProvider>
+    );
+
+    const aiTestingItems = document.getElementById('ai-agent-testing-items');
+
+    expect(aiTestingItems).not.toBeNull();
+    expect(within(aiTestingItems as HTMLElement).getByRole('button', { name: 'Матрица покрытия' }).getAttribute('aria-current')).toBe('page');
+  });
+
+  it('открывает группу тестирования AI-агентов для маршрутов диагностики падений', () => {
     window.history.pushState({}, '', '/agentops/runs/run-2/failure-diagnostics');
 
     render(

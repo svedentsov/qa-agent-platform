@@ -324,7 +324,7 @@ const mockPage = () => {
     draft: { draftId: 'draft-1' },
     failedMetrics: [],
     traceEventCount: 2,
-    promotionContext: { scenarioBuilderPath: '/agentops/scenarios/new?draftId=draft-1&sourceRunId=run-1' },
+    promotionContext: { scenarioBuilderPath: '/ai-agent-testing/scenarios/new?draftId=draft-1&sourceRunId=run-1' },
   });
 
   vi.mocked(useRouter).mockReturnValue({
@@ -611,6 +611,6 @@ describe('RunMonitoringPage', () => {
         labels: { source: 'run_monitoring_page' },
       }),
     });
-    expect(navigate).toHaveBeenCalledWith('/agentops/scenarios/new?draftId=draft-1&sourceRunId=run-1');
+    expect(navigate).toHaveBeenCalledWith('/ai-agent-testing/scenarios/new?draftId=draft-1&sourceRunId=run-1');
   });
 });

@@ -399,9 +399,49 @@ public class AiAgentTestingRunDetailService {
         deltas.add(textDelta("risk", "Уровень риска", left.risk().level(), right.risk().level(), "Изменение уровня риска"));
         deltas.add(numericDelta("performance", "Задержка", toDouble(left.metrics().durationMs()), toDouble(right.metrics().durationMs()), false, "Меньшая задержка лучше"));
         deltas.add(numericDelta("cost", "Всего токенов", toDouble(left.metrics().totalTokens()), toDouble(right.metrics().totalTokens()), false, "Меньший расход токенов лучше"));
+        deltas.add(numericDelta("cost", "Стоимость", left.metrics().estimatedCostUsd(), right.metrics().estimatedCostUsd(), false, "Меньшая расчетная стоимость лучше"));
         deltas.add(numericDelta("quality", "Проваленные проверки", toDouble(left.metrics().checksFailed()), toDouble(right.metrics().checksFailed()), false, "Меньше проваленных проверок лучше"));
+        deltas.add(numericDelta("quality", "Блокирующие проверки", toDouble(left.metrics().blockingFailures()), toDouble(right.metrics().blockingFailures()), false, "Меньше блокирующих проверок лучше"));
         deltas.add(numericDelta("trace", "События трассировки", toDouble(left.metrics().traceEvents()), toDouble(right.metrics().traceEvents()), true, "Больше событий трассировки улучшает аудит"));
+        qualityCheckDiffs(left, right).forEach(deltas::add);
         return deltas;
+    }
+
+    private List<RunComparisonDeltaDto> qualityCheckDiffs(RunDetailDto left, RunDetailDto right) {
+        Map<String, String> leftFailed = failedCheckMap(left);
+        Map<String, String> rightFailed = failedCheckMap(right);
+        List<String> codes = new ArrayList<>();
+        leftFailed.keySet().stream().filter(code -> !rightFailed.containsKey(code)).forEach(codes::add);
+        rightFailed.keySet().stream().filter(code -> !leftFailed.containsKey(code)).forEach(codes::add);
+        return codes.stream()
+                .distinct()
+                .sorted()
+                .limit(8)
+                .map(code -> {
+                    boolean fixed = leftFailed.containsKey(code) && !rightFailed.containsKey(code);
+                    boolean newFailure = !leftFailed.containsKey(code) && rightFailed.containsKey(code);
+                    return new RunComparisonDeltaDto(
+                            "assertions",
+                            "Проверка: " + code,
+                            leftFailed.getOrDefault(code, "PASS"),
+                            rightFailed.getOrDefault(code, "PASS"),
+                            fixed ? "improved" : newFailure ? "degraded" : "changed",
+                            fixed ? "positive" : newFailure ? "negative" : "attention",
+                            fixed ? "Проверка исправлена относительно baseline" : "Появилась новая проблема относительно baseline"
+                    );
+                })
+                .toList();
+    }
+
+    private Map<String, String> failedCheckMap(RunDetailDto detail) {
+        return detail.qualityChecks().stream()
+                .filter(check -> !"PASS".equals(normalize(check.status())))
+                .collect(Collectors.toMap(
+                        QualityCheckDetailDto::code,
+                        check -> firstNonBlank(check.summary(), check.title(), check.status()),
+                        (left, right) -> left,
+                        LinkedHashMap::new
+                ));
     }
 
     private RunComparisonDeltaDto numericDelta(

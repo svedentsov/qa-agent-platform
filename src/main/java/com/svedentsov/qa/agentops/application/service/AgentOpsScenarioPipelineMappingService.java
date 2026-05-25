@@ -67,11 +67,11 @@ public class AgentOpsScenarioPipelineMappingService {
                         "Валидация ответа",
                         "Проверка JSON, обязательных полей и схемы",
                         "purple",
+                        List.of(AgentOpsRunTraceEventType.RESPONSE_VALIDATION),
                         List.of(AgentOpsRunTraceEventType.AGENT_OUTPUT),
-                        List.of(),
                         true,
                         ScenarioBuilderStepStatus.FAILED,
-                        "Нет runtime-события ответа агента."
+                        "Нет runtime-события проверки ответа."
                 ),
                 new StepDefinition(
                         "confidence_scoring",

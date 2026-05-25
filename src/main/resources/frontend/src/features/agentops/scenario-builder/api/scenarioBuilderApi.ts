@@ -4,10 +4,12 @@ import {
   ScenarioBuilderDraftResponse,
   ScenarioBuilderEstimateResponse,
   ScenarioBuilderLaunchResponse,
+  ScenarioBuilderOverviewResponse,
   ScenarioBuilderPipelineStep,
   ScenarioBuilderPreviewResponse,
   ScenarioBuilderRunDiagnosticsResponse,
   ScenarioBuilderRuntimeIntegrityAuditResponse,
+  ScenarioBuilderSimulationResponse,
   ScenarioBuilderWorkspaceResponse,
 } from '../types';
 
@@ -19,6 +21,11 @@ export const scenarioBuilderApi = {
 
   async getDraft(draftId: string): Promise<ScenarioBuilderDraftResponse> {
     const response = await api.get<ScenarioBuilderDraftResponse>(`/agentops/scenario-builder/drafts/${draftId}`);
+    return response.data;
+  },
+
+  async getDraftOverview(draftId: string): Promise<ScenarioBuilderOverviewResponse> {
+    const response = await api.get<ScenarioBuilderOverviewResponse>(`/agentops/scenario-builder/drafts/${draftId}/overview`);
     return response.data;
   },
 
@@ -42,6 +49,11 @@ export const scenarioBuilderApi = {
     return response.data;
   },
 
+  async simulate(payload: ScenarioBuilderDraftRequest): Promise<ScenarioBuilderSimulationResponse> {
+    const response = await api.post<ScenarioBuilderSimulationResponse>('/agentops/scenario-builder/simulate', payload);
+    return response.data;
+  },
+
   async launch(payload: ScenarioBuilderDraftRequest): Promise<ScenarioBuilderLaunchResponse> {
     const response = await api.post<ScenarioBuilderLaunchResponse>('/agentops/scenario-builder/launch', payload);
     return response.data;
@@ -49,6 +61,11 @@ export const scenarioBuilderApi = {
 
   async getRunSteps(runId: string): Promise<ScenarioBuilderPipelineStep[]> {
     const response = await api.get<ScenarioBuilderPipelineStep[]>(`/agentops/scenario-builder/runs/${runId}/steps`);
+    return response.data;
+  },
+
+  async getRunOverview(runId: string): Promise<ScenarioBuilderOverviewResponse> {
+    const response = await api.get<ScenarioBuilderOverviewResponse>(`/agentops/scenario-builder/runs/${runId}/overview`);
     return response.data;
   },
 

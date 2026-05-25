@@ -16,12 +16,20 @@ export const useScenarioBuilderDraft = (draftId?: string | null) =>
     enabled: Boolean(draftId),
   });
 
+export const useScenarioDraftOverview = (draftId?: string | null) =>
+  useQuery({
+    queryKey: ['agentops', 'scenario-builder', 'overview', 'draft', draftId],
+    queryFn: () => scenarioBuilderApi.getDraftOverview(draftId as string),
+    enabled: Boolean(draftId),
+  });
+
 export const useCreateScenarioDraft = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (payload: ScenarioBuilderDraftRequest) => scenarioBuilderApi.createDraft(payload),
     onSuccess: (draft) => {
       void queryClient.invalidateQueries({ queryKey: ['agentops', 'scenario-builder', 'draft', draft.draftId] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'scenario-builder', 'overview', 'draft', draft.draftId] });
     },
   });
 };
@@ -33,6 +41,7 @@ export const useUpdateScenarioDraft = () => {
       scenarioBuilderApi.updateDraft(draftId, payload),
     onSuccess: (draft) => {
       void queryClient.invalidateQueries({ queryKey: ['agentops', 'scenario-builder', 'draft', draft.draftId] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'scenario-builder', 'overview', 'draft', draft.draftId] });
     },
   });
 };
@@ -47,12 +56,19 @@ export const useScenarioEstimate = () =>
     mutationFn: (payload: ScenarioBuilderDraftRequest) => scenarioBuilderApi.estimate(payload),
   });
 
+export const useScenarioSimulation = () =>
+  useMutation({
+    mutationFn: (payload: ScenarioBuilderDraftRequest) => scenarioBuilderApi.simulate(payload),
+  });
+
 export const useLaunchScenario = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (payload: ScenarioBuilderDraftRequest) => scenarioBuilderApi.launch(payload),
     onSuccess: (response) => {
       void queryClient.invalidateQueries({ queryKey: ['agentops', 'scenario-builder', 'draft', response.draftId] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'scenario-builder', 'overview', 'draft', response.draftId] });
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'scenario-builder', 'overview', 'run', response.runId] });
       void queryClient.invalidateQueries({ queryKey: ['agentops', 'scenario-builder', 'run-steps', response.runId] });
       void queryClient.invalidateQueries({ queryKey: ['agentops', 'scenario-builder', 'run-diagnostics', response.runId] });
       void queryClient.invalidateQueries({ queryKey: ['agentops', 'governance', 'support-quality'] });
@@ -74,6 +90,20 @@ export const useScenarioRunSteps = (runId?: string | null, liveConnected = false
         return 3000;
       }
       return steps.some((step) => step.status === 'RUNNING' || step.status === 'PENDING') ? 3000 : false;
+    },
+  });
+
+export const useScenarioRunOverview = (runId?: string | null) =>
+  useQuery({
+    queryKey: ['agentops', 'scenario-builder', 'overview', 'run', runId],
+    queryFn: () => scenarioBuilderApi.getRunOverview(runId as string),
+    enabled: Boolean(runId),
+    refetchInterval: (query) => {
+      const status = query.state.data?.scoreSummary?.status?.toUpperCase();
+      if (!query.state.data || status === 'RUNNING' || status === 'PENDING') {
+        return 3000;
+      }
+      return false;
     },
   });
 
@@ -106,6 +136,7 @@ export const useRebuildScenarioRunSteps = () => {
     onSuccess: (diagnostics) => {
       queryClient.setQueryData(['agentops', 'scenario-builder', 'run-diagnostics', diagnostics.runId], diagnostics);
       queryClient.setQueryData(['agentops', 'scenario-builder', 'run-steps', diagnostics.runId], diagnostics.actualSteps);
+      void queryClient.invalidateQueries({ queryKey: ['agentops', 'scenario-builder', 'overview', 'run', diagnostics.runId] });
       void queryClient.invalidateQueries({ queryKey: ['agentops', 'scenario-builder', 'runtime-integrity-audit'] });
     },
   });
@@ -140,6 +171,7 @@ export const useScenarioRunStepStream = (runId?: string | null) => {
           source?.close();
           setConnected(false);
           setStatus('fallback');
+          void queryClient.invalidateQueries({ queryKey: ['agentops', 'scenario-builder', 'overview', 'run', runId] });
           void queryClient.invalidateQueries({ queryKey: ['agentops', 'scenario-builder', 'run-diagnostics', runId] });
         }
       } catch {

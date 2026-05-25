@@ -26,6 +26,7 @@ public record ScenarioBuilderDraftResponse(
         UUID expectedJsonSchemaArtifactId,
         String expectedJsonSchemaName,
         String successCriteria,
+        List<ScenarioBuilderCriterionDto> criteria,
         boolean requireHumanApproval,
         boolean saveArtifacts,
         boolean compareWithBaseline,
@@ -45,6 +46,19 @@ public record ScenarioBuilderDraftResponse(
         ScenarioBuilderEstimateResponse estimate,
         List<ScenarioBuilderPipelineStepResponse> pipeline
 ) {
+
+    @Builder
+    public record ScenarioBuilderCriterionDto(
+            String code,
+            String name,
+            String description,
+            String metricCode,
+            BigDecimal weight,
+            BigDecimal threshold,
+            Boolean required,
+            String statusRule
+    ) {
+    }
 
     @Builder
     public record ValidationDto(

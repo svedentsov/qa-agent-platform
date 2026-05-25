@@ -3,6 +3,7 @@ package com.svedentsov.qa.agentops.api.dto.response;
 import lombok.Builder;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -12,6 +13,7 @@ public record ScenarioBuilderWorkspaceResponse(
         List<OptionDto> agentLevels,
         List<ModelOptionDto> models,
         List<PromptVersionOptionDto> promptVersions,
+        List<BaselineOptionDto> baselineOptions,
         List<DatasetOptionDto> datasets,
         List<KnowledgeSourceOptionDto> knowledgeSources,
         List<OptionDto> checkTypes,
@@ -57,6 +59,20 @@ public record ScenarioBuilderWorkspaceResponse(
             String label,
             boolean active,
             String status
+    ) {
+    }
+
+    @Builder
+    public record BaselineOptionDto(
+            UUID id,
+            UUID runId,
+            String label,
+            BigDecimal score,
+            String verdict,
+            String agentName,
+            String modelVersionId,
+            UUID projectId,
+            OffsetDateTime calculatedAt
     ) {
     }
 

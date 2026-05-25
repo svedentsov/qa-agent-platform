@@ -12,7 +12,7 @@ import {
     AIAgentTestingComparePage,
     AIAgentTestingPage,
     AIAgentTestingRunDetailPage,
-    AIAgentTestingScenariosPage,
+    AIAgentTestingScenarioDetailPage,
 } from './features/ai-agent-testing';
 import { PipelinesPage } from './features/pipelines/PipelinesPage';
 import { DocsPage } from './pages/DocsPage';
@@ -27,7 +27,6 @@ import { IssuesPage, IssueDetailPage } from './features/issues';
 import { SchedulePage } from './features/schedule';
 import { ObservabilityCostPerformancePage } from './features/agentops/observability';
 import { AbExperimentsPage } from './features/agentops/ab-experiments';
-import { ScenarioBuilderPage } from './features/agentops/scenario-builder';
 import {
     AgentEvaluationPage,
     AgentEvaluationPanelPage,
@@ -88,6 +87,21 @@ const queryClient = new QueryClient({
   },
 });
 
+const AIAgentTestingRuntimeDiagnosticsPage = React.lazy(() => import('./features/ai-agent-testing/AIAgentTestingRuntimeDiagnosticsPage')
+    .then((module) => ({ default: module.AIAgentTestingRuntimeDiagnosticsPage })));
+
+const ScenarioBuilderPage = React.lazy(() => import('./features/agentops/scenario-builder')
+    .then((module) => ({ default: module.ScenarioBuilderPage })));
+
+const ScenarioGeneratorPage = React.lazy(() => import('./features/agentops/scenario-generator')
+    .then((module) => ({ default: module.ScenarioGeneratorPage })));
+
+const ScenarioLibraryPage = React.lazy(() => import('./features/agentops/scenario-library')
+    .then((module) => ({ default: module.ScenarioLibraryPage })));
+
+const ScenarioCoverageMatrixPage = React.lazy(() => import('./features/agentops/scenario-coverage-matrix')
+    .then((module) => ({ default: module.ScenarioCoverageMatrixPage })));
+
 const routes = [
     { path: '/schedule', PageComponent: SchedulePage, ToolbarComponent: null },
     { path: '/ai-agent-testing', PageComponent: AIAgentTestingPage, ToolbarComponent: null },
@@ -105,7 +119,13 @@ const routes = [
     { path: '/issues', PageComponent: IssuesPage, ToolbarComponent: null },
     { path: '/agentops/observability', PageComponent: ObservabilityCostPerformancePage, ToolbarComponent: null },
     { path: '/agentops/ab-experiments', PageComponent: AbExperimentsPage, ToolbarComponent: null },
+    { path: '/ai-agent-testing/scenarios/new', PageComponent: ScenarioBuilderPage, ToolbarComponent: null },
+    { path: '/ai-agent-testing/scenario-coverage-matrix', PageComponent: ScenarioCoverageMatrixPage, ToolbarComponent: null },
+    { path: '/ai-agent-testing/scenarios', PageComponent: ScenarioGeneratorPage, ToolbarComponent: null },
+    { path: '/ai-agent-testing/scenario-library', PageComponent: ScenarioLibraryPage, ToolbarComponent: null },
     { path: '/agentops/scenarios/new', PageComponent: ScenarioBuilderPage, ToolbarComponent: null },
+    { path: '/agentops/scenario-coverage-matrix', PageComponent: ScenarioCoverageMatrixPage, ToolbarComponent: null },
+    { path: '/agentops/scenario-library', PageComponent: ScenarioLibraryPage, ToolbarComponent: null },
     { path: '/agentops/support-quality', PageComponent: SupportQualityPage, ToolbarComponent: null },
     { path: '/agentops/rag-evaluation', PageComponent: RagEvaluationDashboardPage, ToolbarComponent: null },
     { path: '/agentops/citation-audit', PageComponent: CitationAuditPage, ToolbarComponent: null },
@@ -144,6 +164,19 @@ const routes = [
     { path: '/agentops/metrics/', PageComponent: MetricRiskDashboardPage, ToolbarComponent: null },
 ];
 
+const normalizeRoutePath = (path: string) => (path.endsWith('/') ? path.slice(0, -1) : path);
+
+const routeMatches = (pathname: string, routePath: string) => {
+    const normalizedRoutePath = normalizeRoutePath(routePath);
+    return pathname === normalizedRoutePath || pathname.startsWith(`${normalizedRoutePath}/`);
+};
+
+const PageSuspense: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+    <React.Suspense fallback={<div className="page-loading">Загружаем страницу...</div>}>
+        {children}
+    </React.Suspense>
+);
+
 const PageRouter = () => {
     const { pathname, navigate } = useRouter();
 
@@ -167,6 +200,15 @@ const PageRouter = () => {
         return null;
     }
 
+    if (pathname.startsWith('/ai-agent-testing/runs/') && pathname.endsWith('/diagnostics')) {
+        const runId = pathname.replace('/ai-agent-testing/runs/', '').replace('/diagnostics', '');
+        return (
+            <React.Suspense fallback={<div className="page-loading">Загружаем диагностику выполнения...</div>}>
+                <AIAgentTestingRuntimeDiagnosticsPage runId={decodeURIComponent(runId)} />
+            </React.Suspense>
+        );
+    }
+
     if (pathname.startsWith('/ai-agent-testing/runs/')) {
         const runId = pathname.replace('/ai-agent-testing/runs/', '');
         return <AIAgentTestingRunDetailPage runId={decodeURIComponent(runId)} />;
@@ -177,7 +219,17 @@ const PageRouter = () => {
     }
 
     if (pathname === '/ai-agent-testing/scenarios') {
-        return <AIAgentTestingScenariosPage />;
+        return <PageSuspense><ScenarioGeneratorPage /></PageSuspense>;
+    }
+
+    if (pathname.startsWith('/ai-agent-testing/scenarios/') && pathname !== '/ai-agent-testing/scenarios/new') {
+        const scenarioId = pathname.replace('/ai-agent-testing/scenarios/', '');
+        return <AIAgentTestingScenarioDetailPage scenarioId={decodeURIComponent(scenarioId)} />;
+    }
+
+    if (pathname === '/agentops/scenario-generator') {
+        navigate('/ai-agent-testing/scenarios');
+        return null;
     }
 
     if (pathname.startsWith('/agentops/runs/') && pathname.endsWith('/review')) {
@@ -266,10 +318,16 @@ const PageRouter = () => {
         return <IssueDetailPage />;
     }
 
-    const route = routes.find(r => pathname.startsWith(r.path));
+    const route = [...routes]
+        .sort((left, right) => normalizeRoutePath(right.path).length - normalizeRoutePath(left.path).length)
+        .find(r => routeMatches(pathname, r.path));
 
     if (route && route.PageComponent) {
-        return <route.PageComponent />;
+        return (
+            <PageSuspense>
+                <route.PageComponent />
+            </PageSuspense>
+        );
     }
 
     return <WelcomePage />;

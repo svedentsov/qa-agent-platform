@@ -16,6 +16,10 @@ const formatNumber = (value?: number | null): string => (
   value == null || Number.isNaN(value) ? 'нет данных' : value.toLocaleString('ru-RU', { maximumFractionDigits: 2 })
 );
 
+const formatMoney = (value?: number | null): string => (
+  value == null || Number.isNaN(value) ? 'нет данных' : `$${value.toFixed(4)}`
+);
+
 const toneClass = (value?: string | null): string => {
   const normalized = (value || '').toUpperCase();
   if (['PASS', 'PASSED', 'LOW', 'COMPLETED'].includes(normalized)) return styles.badgeSuccess;
@@ -80,6 +84,10 @@ const SidePanel: React.FC<{ side: RunComparisonSideDto; label: string }> = ({ si
           <div className={styles.metricBox}>
             <span>Токены</span>
             <strong>{formatNumber(side.totalTokens)}</strong>
+          </div>
+          <div className={styles.metricBox}>
+            <span>Стоимость</span>
+            <strong>{formatMoney(side.estimatedCostUsd)}</strong>
           </div>
         </div>
       </div>

@@ -35,10 +35,17 @@ public enum AgentOpsRunTraceEventType {
             true,
             false
     ),
+    RESPONSE_VALIDATION(
+            "response_validation",
+            "Валидация ответа",
+            "Фиксирует результат проверки фактического ответа на валидный JSON и соответствие JSON-схеме.",
+            true,
+            false
+    ),
     SCORECARD_CALCULATED(
             "scorecard_calculated",
-            "Scorecard рассчитан",
-            "Фиксирует завершение расчета метрик качества и итогового scorecard.",
+            "Оценочная карта рассчитана",
+            "Фиксирует завершение расчета метрик качества и итоговой оценочной карты.",
             true,
             false
     ),

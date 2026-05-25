@@ -85,6 +85,9 @@ describe('AIAgentTestingScenariosPage', () => {
     expect(await screen.findByText(/refund-valid-order/)).toBeTruthy();
     expect(screen.queryByText(/Импорт|Экспорт|Export|Import|Download|Upload/i)).toBeNull();
 
+    fireEvent.click(screen.getByRole('button', { name: /Открыть сценарий/i }));
+    expect(routerState.navigate).toHaveBeenCalledWith('/ai-agent-testing/scenarios/scenario-1');
+
     fireEvent.click(screen.getByRole('button', { name: /Открыть прогон/i }));
     expect(routerState.navigate).toHaveBeenCalledWith('/ai-agent-testing/runs/run-1');
 

@@ -1,5 +1,5 @@
 import React, { useState, useRef, useCallback, useEffect, forwardRef, useImperativeHandle, HTMLAttributes } from 'react';
-import { ScrollBar } from '../molecules/ScrollBar';
+import { ScrollBar, ScrollMarker } from '../molecules/ScrollBar';
 import styles from './ScrollOverlay.module.css';
 
 const SCROLLBAR_SIZE = 10;
@@ -15,6 +15,8 @@ interface ScrollOverlayProps extends HTMLAttributes<HTMLDivElement> {
   routeVerticalWheelToAncestor?: boolean;
   scrollRight?: boolean;
   verticalOverlayScope?: 'self' | 'parent';
+  verticalMarkers?: ScrollMarker[];
+  onVerticalMarkerClick?: (marker: ScrollMarker) => void;
 }
 
 interface ScrollState {
@@ -86,6 +88,8 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
   routeVerticalWheelToAncestor = false,
   scrollRight = true,
   verticalOverlayScope = 'self',
+  verticalMarkers = [],
+  onVerticalMarkerClick,
   onWheel,
   ...props
 }, forwardedRef) => {
@@ -314,6 +318,16 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
     }
   }, [updateScrollState]);
 
+  const handleVerticalMarkerClick = useCallback((marker: ScrollMarker) => {
+    if (onVerticalMarkerClick) {
+      onVerticalMarkerClick(marker);
+      scheduleScrollStateUpdate();
+      return;
+    }
+
+    handleScroll(marker.scrollTop);
+  }, [handleScroll, onVerticalMarkerClick, scheduleScrollStateUpdate]);
+
   const handleHorizontalScroll = useCallback((scrollLeft: number) => {
     const horizontalHost = getHorizontalScrollHost();
     if (horizontalHost) {
@@ -468,8 +482,10 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
             scrollHeight={scrollState.scrollHeight}
             containerHeight={scrollState.clientHeight}
             trackSize={verticalOverlayRect.height}
+            markers={verticalMarkers}
             onScroll={handleScroll}
             onDragChange={setIsScrollbarDragging}
+            onMarkerClick={handleVerticalMarkerClick}
           />
         </div>
       )}

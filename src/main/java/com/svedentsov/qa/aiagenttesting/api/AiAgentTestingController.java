@@ -4,8 +4,13 @@ import com.svedentsov.qa.aiagenttesting.api.dto.AiAgentTestingOverviewDtos.Overv
 import com.svedentsov.qa.aiagenttesting.api.dto.AiAgentTestingRunDtos.RunCompareDto;
 import com.svedentsov.qa.aiagenttesting.api.dto.AiAgentTestingRunDtos.RunDetailDto;
 import com.svedentsov.qa.aiagenttesting.api.dto.AiAgentTestingRunDtos.ScenarioCatalogDto;
+import com.svedentsov.qa.aiagenttesting.api.dto.AiAgentTestingScenarioDetailDtos.ScenarioApprovalChecklistDto;
+import com.svedentsov.qa.aiagenttesting.api.dto.AiAgentTestingScenarioDetailDtos.ScenarioApprovalChecklistUpdateRequest;
+import com.svedentsov.qa.aiagenttesting.api.dto.AiAgentTestingScenarioDetailDtos.ScenarioDetailDto;
+import com.svedentsov.qa.aiagenttesting.api.dto.AiAgentTestingScenarioDetailDtos.ScenarioRunLaunchResponse;
 import com.svedentsov.qa.aiagenttesting.application.AiAgentTestingOverviewService;
 import com.svedentsov.qa.aiagenttesting.application.AiAgentTestingRunDetailService;
+import com.svedentsov.qa.aiagenttesting.application.AiAgentTestingScenarioDetailService;
 import com.svedentsov.qa.agenttestbench.api.dto.AgentTestbenchDtos.BaselineDto;
 import com.svedentsov.qa.agenttestbench.api.dto.AgentTestbenchDtos.TestbenchRunDto;
 import io.swagger.v3.oas.annotations.Operation;
@@ -14,7 +19,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -31,6 +38,7 @@ public class AiAgentTestingController {
 
     private final AiAgentTestingOverviewService overviewService;
     private final AiAgentTestingRunDetailService runDetailService;
+    private final AiAgentTestingScenarioDetailService scenarioDetailService;
 
     @GetMapping("/overview")
     @Operation(summary = "Получить данные обзорной страницы AI Agent Testing")
@@ -61,6 +69,39 @@ public class AiAgentTestingController {
     @Operation(summary = "Получить каталог сценариев тестирования AI-агентов")
     public Mono<ScenarioCatalogDto> getScenarioCatalog(@RequestParam(required = false) String agentName) {
         return runDetailService.getScenarioCatalog(agentName);
+    }
+
+    @GetMapping("/scenarios/{scenarioId}/detail")
+    @Operation(summary = "Получить детальную страницу сценария AI-агента")
+    public Mono<ResponseEntity<ScenarioDetailDto>> getScenarioDetail(@PathVariable UUID scenarioId) {
+        return scenarioDetailService.getScenarioDetail(scenarioId)
+                .map(ResponseEntity::ok)
+                .defaultIfEmpty(ResponseEntity.notFound().build());
+    }
+
+    @PostMapping("/scenarios/{scenarioId}/runs")
+    @Operation(summary = "Запустить сценарий AI-агента")
+    public Mono<ResponseEntity<ScenarioRunLaunchResponse>> launchScenario(
+            @PathVariable UUID scenarioId,
+            @RequestHeader(value = "X-User-Id", defaultValue = "system") String userId
+    ) {
+        return scenarioDetailService.launchScenario(scenarioId, userId)
+                .map(run -> ResponseEntity.accepted().body(run))
+                .defaultIfEmpty(ResponseEntity.notFound().build());
+    }
+
+    @PatchMapping("/scenarios/{scenarioId}/approval-checklist/{itemCode}")
+    @Operation(summary = "Обновить пункт чек-листа утверждения сценария")
+    public Mono<ResponseEntity<ScenarioApprovalChecklistDto>> updateScenarioChecklistItem(
+            @PathVariable UUID scenarioId,
+            @PathVariable String itemCode,
+            @RequestBody(required = false) ScenarioApprovalChecklistUpdateRequest request,
+            @RequestHeader(value = "X-User-Id", defaultValue = "system") String userId
+    ) {
+        boolean checked = request != null && Boolean.TRUE.equals(request.checked());
+        return scenarioDetailService.updateChecklistItem(scenarioId, itemCode, checked, userId)
+                .map(ResponseEntity::ok)
+                .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.badRequest().build()));
     }
 
     @PostMapping("/runs/{runId}/rerun")

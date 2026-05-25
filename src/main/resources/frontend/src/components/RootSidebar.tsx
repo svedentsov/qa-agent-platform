@@ -215,8 +215,10 @@ export const RootSidebar = () => {
       icon: <Sparkles size={20} />,
       children: [
         { href: '/ai-agent-testing', label: 'Обзор', icon: <Sparkles size={18} /> },
+        { href: '/ai-agent-testing/scenario-coverage-matrix', label: 'Матрица покрытия', icon: <Table2 size={18} /> },
         { href: '/ai-agent-testing/scenarios', label: 'Сценарии', icon: <ClipboardCheck size={18} /> },
-        { href: '/agentops/scenarios/new', label: 'Новый сценарий', icon: <Sparkles size={18} /> },
+        { href: '/ai-agent-testing/scenario-library', label: 'Библиотека сценариев', icon: <Library size={18} /> },
+        { href: '/ai-agent-testing/scenarios/new', label: 'Новый сценарий', icon: <Sparkles size={18} /> },
         { href: '/agentops/support-quality', label: 'Качество поддержки', icon: <ClipboardCheck size={18} /> },
         { href: '/agentops/rag-evaluation', label: 'RAG Оценка', icon: <DatabaseZap size={18} /> },
         { href: '/agentops/citation-audit', label: 'Аудит цитирований', icon: <FileSearch size={18} /> },

@@ -22,10 +22,10 @@ export const useMessageActions = (message: Message, config: MessageActionsConfig
     }, [message.parentId, config]);
 
     const handleFeedback = useCallback((isHelpful: boolean) => {
-        if (message.taskId) {
+        if (message.requestId) {
             config.onSendFeedback(isHelpful);
         }
-    }, [message.taskId, config]);
+    }, [message.requestId, config]);
 
     const handleSaveContent = useCallback((newContent: string) => {
         config.onUpdateContent(message.id, newContent);

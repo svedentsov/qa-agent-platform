@@ -90,7 +90,7 @@ export const MessageActions: FC<MessageActionsProps> = ({
         </ActionButton>
       )}
 
-      {!isUser && message.taskId && (
+      {!isUser && message.requestId && (
         <>
           <ActionButton onClick={() => onSendFeedback(true)} disabled={isFeedbackSending} tooltip="Хороший ответ" aria-label="Хороший ответ">
             <ThumbsUp size={18} />

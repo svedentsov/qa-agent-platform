@@ -82,4 +82,22 @@ public interface AgentOpsEvaluationRunRepository extends ReactiveCrudRepository<
             String environment,
             String agentName
     );
+
+    @Query("""
+            SELECT *
+            FROM agentops_evaluation_runs
+            WHERE scenario_builder_draft_id = :draftId
+            ORDER BY created_at DESC
+            LIMIT 1
+            """)
+    Mono<AgentOpsEvaluationRun> findLatestByScenarioBuilderDraftId(UUID draftId);
+
+    @Query("""
+            SELECT *
+            FROM agentops_evaluation_runs
+            WHERE scenario_builder_draft_id = :draftId
+            ORDER BY created_at DESC
+            LIMIT :limit
+            """)
+    Flux<AgentOpsEvaluationRun> findRecentByScenarioBuilderDraftId(UUID draftId, int limit);
 }

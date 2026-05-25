@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 const transformMessageDtoToModel = (dto: ServerMessageDto): Message => ({
   id: dto.id,
   taskId: dto.taskId,
+  requestId: dto.requestId,
   parentId: dto.parentId ?? undefined,
   type: dto.role === 'USER' ? 'user' : 'assistant',
   text: dto.content,

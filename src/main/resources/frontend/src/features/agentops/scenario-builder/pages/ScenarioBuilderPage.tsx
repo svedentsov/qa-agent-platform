@@ -24,29 +24,40 @@ import { useRouter } from '../../../../hooks/useRouter';
 import {
   useCreateScenarioDraft,
   useLaunchScenario,
+  useScenarioDraftOverview,
   useRebuildScenarioRunSteps,
   useScenarioBuilderDraft,
   useScenarioBuilderWorkspace,
   useScenarioEstimate,
   useScenarioPreview,
+  useScenarioRunOverview,
   useScenarioRuntimeAudit,
   useScenarioRunDiagnostics,
   useScenarioRunSteps,
   useScenarioRunStepStream,
+  useScenarioSimulation,
   useUpdateScenarioDraft,
 } from '../hooks/useScenarioBuilderQueries';
 import {
   ScenarioBuilderDraftRequest,
   ScenarioBuilderEstimateResponse,
+  ScenarioBuilderOverviewResponse,
   ScenarioBuilderPipelineStep,
   ScenarioBuilderPreviewResponse,
   ScenarioBuilderRunDiagnosticsResponse,
   ScenarioBuilderRuntimeIntegrityAuditResponse,
+  ScenarioBuilderSimulationResponse,
   ScenarioBuilderWorkspaceResponse,
 } from '../types';
+import {
+  ScenarioBuilderQualityGateCard,
+  ScenarioBuilderRunHistoryCard,
+  ScenarioBuilderSimulationCard,
+} from '../components/ScenarioBuilderInsightCards';
 import styles from '../styles/ScenarioBuilderPage.module.css';
 
 type DataBlockKey = 'testDataConfig' | 'edgeCasesConfig' | 'negativeScenariosConfig' | 'loadRunConfig' | 'traceCheckConfig';
+type ScenarioCriterionForm = NonNullable<ScenarioBuilderDraftRequest['criteria']>[number];
 
 const qualityDefaultFor = (workspace: ScenarioBuilderWorkspaceResponse | undefined, checkType: string): number => {
   const defaults = workspace?.qualityThresholdDefaults;
@@ -54,33 +65,81 @@ const qualityDefaultFor = (workspace: ScenarioBuilderWorkspaceResponse | undefin
   return defaults[checkType as keyof typeof defaults] ?? defaults.functional ?? 90;
 };
 
+const asArray = <T,>(value?: T[] | null): T[] => Array.isArray(value) ? value : [];
+
+const defaultCriteria = (threshold: number): ScenarioCriterionForm[] => [
+  {
+    code: 'accuracy',
+    name: 'Точность',
+    description: 'Корректность результата относительно ожидаемого ответа.',
+    metricCode: 'accuracy',
+    weight: 0.4,
+    threshold,
+    required: true,
+  },
+  {
+    code: 'completeness',
+    name: 'Полнота',
+    description: 'Покрытие обязательных фактов, шагов и ограничений.',
+    metricCode: 'completeness',
+    weight: 0.35,
+    threshold,
+    required: true,
+  },
+  {
+    code: 'resolution_completeness',
+    name: 'Полнота решения',
+    description: 'Закрывает ли ответ проблему пользователя и следующие шаги.',
+    metricCode: 'resolution_completeness',
+    weight: 0.25,
+    threshold,
+    required: false,
+  },
+];
+
 const defaultForm = (workspace?: ScenarioBuilderWorkspaceResponse): ScenarioBuilderDraftRequest => {
-  const dataset = workspace?.datasets[0];
-  const agent = workspace?.agents[0];
-  const model = workspace?.models.find((item) => item.available);
-  const promptVersion = workspace?.promptVersions.find((item) => item.active) ?? workspace?.promptVersions[0];
-  const checkType = workspace?.checkTypes[0]?.value ?? 'functional';
+  const datasets = asArray(workspace?.datasets);
+  const agents = asArray(workspace?.agents);
+  const agentLevels = asArray(workspace?.agentLevels);
+  const models = asArray(workspace?.models);
+  const promptVersions = asArray(workspace?.promptVersions);
+  const checkTypes = asArray(workspace?.checkTypes);
+  const dataset = datasets[0];
+  const agent = agents[0];
+  const model = models.find((item) => item.available);
+  const promptVersion = promptVersions.find((item) => item.active) ?? promptVersions[0];
+  const checkType = checkTypes[0]?.value ?? 'functional';
+  const qualityThreshold = qualityDefaultFor(workspace, checkType);
   return {
     packageCode: dataset?.packageCode,
     name: '',
     goal: '',
     agentId: agent?.id ?? '',
-    agentLevel: agent?.level ?? workspace?.agentLevels[0]?.value ?? '',
+    agentLevel: agent?.level ?? agentLevels[0]?.value ?? '',
     promptVersionId: promptVersion?.id ?? '',
     modelId: model?.id ?? '',
     datasetId: dataset?.id ?? null,
     knowledgeSourceId: null,
     checkType,
-    qualityThreshold: qualityDefaultFor(workspace, checkType),
+    qualityThreshold,
     expectedJsonSchemaName: '',
     successCriteria: '',
+    criteria: defaultCriteria(qualityThreshold),
     requireHumanApproval: false,
     saveArtifacts: true,
     compareWithBaseline: false,
     testDataConfig: { exampleCount: dataset?.sampleCount ?? 0 },
     edgeCasesConfig: { enabled: false, exampleCount: 0 },
     negativeScenariosConfig: { enabled: false, exampleCount: 0 },
-    loadRunConfig: { enabled: false, parallelism: 1 },
+    loadRunConfig: {
+      enabled: false,
+      parallelism: 1,
+      runMode: 'parallel',
+      timeoutSeconds: 120,
+      retryCount: 0,
+      maxTokens: 2048,
+      stopOnCriticalFailure: false,
+    },
     traceCheckConfig: { enabled: false },
     pipelineConfig: {},
   };
@@ -137,10 +196,20 @@ const gateClass = (status?: string | null): string => {
 const percentLabel = (value?: number | null): string => `${Math.round(value ?? 0)}%`;
 
 const streamStatusLabel = (status?: string | null): string => {
-  if (status === 'live') return 'live';
-  if (status === 'reconnect') return 'reconnect';
-  if (status === 'fallback') return 'fallback';
-  return 'idle';
+  if (status === 'live') return 'онлайн';
+  if (status === 'reconnect') return 'переподключение';
+  if (status === 'fallback') return 'резервный опрос';
+  return 'ожидание';
+};
+
+const pipelineStatusLabel = (status?: string | null): string => {
+  const normalized = status?.toUpperCase();
+  if (normalized === 'DONE' || normalized === 'COMPLETED' || normalized === 'SUCCESS') return 'готово';
+  if (normalized === 'RUNNING') return 'выполняется';
+  if (normalized === 'FAILED') return 'ошибка';
+  if (normalized === 'SKIPPED') return 'пропущено';
+  if (normalized === 'WARNING') return 'предупреждение';
+  return 'ожидание';
 };
 
 const formatTime = (value?: string | null): string => {
@@ -152,6 +221,47 @@ const formatTime = (value?: string | null): string => {
   }).format(new Date(value));
 };
 
+const formatNumber = (value?: number | null, digits = 2): string => {
+  if (value === null || value === undefined || Number.isNaN(value)) return '-';
+  return value.toFixed(digits).replace('.', ',');
+};
+
+const formatScoreFraction = (overview?: ScenarioBuilderOverviewResponse): string => {
+  const summary = overview?.scoreSummary;
+  if (!summary) return '-';
+  const maxScore = summary.maxScore ?? 1;
+  return `${formatNumber(summary.score, maxScore > 10 ? 1 : 2)} / ${formatNumber(maxScore, maxScore > 10 ? 0 : 2)}`;
+};
+
+const formatPercent = (value?: number | null): string => {
+  if (value === null || value === undefined || Number.isNaN(value)) return '-';
+  const percent = Math.abs(value) <= 1 ? value * 100 : value;
+  return `${formatNumber(percent, 1)}%`;
+};
+
+const formatSignedPercent = (value?: number | null): string => {
+  if (value === null || value === undefined || Number.isNaN(value)) return '-';
+  const percent = Math.abs(value) <= 1 ? value * 100 : value;
+  const sign = percent > 0 ? '+' : '';
+  return `${sign}${formatNumber(percent, 1)}%`;
+};
+
+const formatSeconds = (value?: number | null): string => {
+  if (value === null || value === undefined || Number.isNaN(value)) return '-';
+  if (value >= 60) return `${formatNumber(value / 60, 1)} мин`;
+  return `${formatNumber(value, 1)} с`;
+};
+
+const overviewStatusLabel = (status?: string | null): string => {
+  const normalized = status?.toUpperCase();
+  if (normalized === 'PASSED' || normalized === 'READY' || normalized === 'STABLE' || normalized === 'IMPROVED') return 'Готово';
+  if (normalized === 'FAILED' || normalized === 'BLOCKED' || normalized === 'MISSING' || normalized === 'DEGRADED') return 'Нужно внимание';
+  if (normalized === 'WARNING' || normalized === 'READY_WITH_WARNINGS') return 'Предупреждения';
+  if (normalized === 'RUNNING' || normalized === 'PENDING') return 'Выполняется';
+  if (normalized === 'DISABLED') return 'Не включено';
+  return 'Черновик';
+};
+
 export const ScenarioBuilderPage = () => {
   const { navigate, search } = useRouter();
   const draftIdFromUrl = new URLSearchParams(search).get('draftId');
@@ -161,6 +271,7 @@ export const ScenarioBuilderPage = () => {
   const updateDraftMutation = useUpdateScenarioDraft();
   const previewMutation = useScenarioPreview();
   const estimateMutation = useScenarioEstimate();
+  const simulationMutation = useScenarioSimulation();
   const launchMutation = useLaunchScenario();
   const rebuildMutation = useRebuildScenarioRunSteps();
   const [form, setForm] = useState<ScenarioBuilderDraftRequest>(() => defaultForm());
@@ -172,6 +283,8 @@ export const ScenarioBuilderPage = () => {
   const [showClientErrors, setShowClientErrors] = useState(false);
   const stepStream = useScenarioRunStepStream(launchedRunId);
   const runStepsQuery = useScenarioRunSteps(launchedRunId, stepStream.connected);
+  const draftOverviewQuery = useScenarioDraftOverview(currentDraftId);
+  const runOverviewQuery = useScenarioRunOverview(launchedRunId);
   const diagnosticsQuery = useScenarioRunDiagnostics(launchedRunId);
   const auditQuery = useScenarioRuntimeAudit({ projectId: form.projectId ?? null, limit: 10 }, Boolean(workspaceQuery.data));
 
@@ -198,17 +311,34 @@ export const ScenarioBuilderPage = () => {
     const timer = window.setTimeout(() => {
       previewMutation.mutate(payload);
       estimateMutation.mutate(payload);
+      simulationMutation.mutate(payload);
     }, 350);
     return () => window.clearTimeout(timer);
   }, [hydrated, payloadKey, workspaceQuery.data]);
 
   const workspace = workspaceQuery.data;
+  const workspaceAgents = asArray(workspace?.agents);
+  const workspaceAgentLevels = asArray(workspace?.agentLevels);
+  const workspaceModels = asArray(workspace?.models);
+  const workspacePromptVersions = asArray(workspace?.promptVersions);
+  const workspaceDatasets = asArray(workspace?.datasets);
+  const workspaceKnowledgeSources = asArray(workspace?.knowledgeSources);
+  const workspaceCheckTypes = asArray(workspace?.checkTypes);
+  const workspaceBaselineOptions = asArray(workspace?.baselineOptions);
+  const defaultPipelineSteps = asArray(workspace?.defaultPipelineSteps);
   const preview = previewMutation.data ?? draftQuery.data?.preview;
   const estimate = estimateMutation.data ?? draftQuery.data?.estimate;
-  const actualPipeline = runStepsQuery.data ?? launchMutation.data?.steps ?? (launchedRunId ? [] : workspace?.defaultPipelineSteps ?? []);
+  const simulation = simulationMutation.data;
+  const overview = runOverviewQuery.data ?? draftOverviewQuery.data;
+  const overviewLoading = launchedRunId ? runOverviewQuery.isLoading : draftOverviewQuery.isLoading;
+  const runSteps = Array.isArray(runStepsQuery.data) ? runStepsQuery.data : undefined;
+  const launchSteps = asArray(launchMutation.data?.steps);
+  const launchPlannedSteps = asArray(launchMutation.data?.plannedSteps);
+  const diagnosticsExpectedSteps = asArray(diagnosticsQuery.data?.expectedSteps);
+  const actualPipeline = runSteps ?? (launchSteps.length > 0 ? launchSteps : (launchedRunId ? [] : defaultPipelineSteps));
   const expectedPipeline = launchedRunId
-    ? diagnosticsQuery.data?.expectedSteps ?? launchMutation.data?.plannedSteps ?? workspace?.defaultPipelineSteps ?? []
-    : workspace?.defaultPipelineSteps ?? [];
+    ? (diagnosticsExpectedSteps.length > 0 ? diagnosticsExpectedSteps : (launchPlannedSteps.length > 0 ? launchPlannedSteps : defaultPipelineSteps))
+    : defaultPipelineSteps;
   const diagnostics = diagnosticsQuery.data ?? launchMutation.data?.diagnostics;
   const runtimeReason = diagnostics?.qualityGate?.message ?? (
     launchedRunId ? `Статус потока: ${streamStatusLabel(stepStream.status)}, последнее обновление: ${formatTime(stepStream.lastUpdatedAt)}.` : null
@@ -238,8 +368,40 @@ export const ScenarioBuilderPage = () => {
     }));
   };
 
+  const updateCriterion = (index: number, patch: Partial<ScenarioCriterionForm>) => {
+    setForm((current) => {
+      const criteria = [...(current.criteria ?? [])];
+      criteria[index] = { ...criteria[index], ...patch };
+      return { ...current, criteria };
+    });
+  };
+
+  const addCriterion = () => {
+    setForm((current) => ({
+      ...current,
+      criteria: [
+        ...(current.criteria ?? []),
+        {
+          code: `criterion_${(current.criteria?.length ?? 0) + 1}`,
+          name: 'Новый критерий',
+          metricCode: 'accuracy',
+          weight: 0.1,
+          threshold: current.qualityThreshold ?? 90,
+          required: false,
+        },
+      ],
+    }));
+  };
+
+  const removeCriterion = (index: number) => {
+    setForm((current) => ({
+      ...current,
+      criteria: (current.criteria ?? []).filter((_, itemIndex) => itemIndex !== index),
+    }));
+  };
+
   const selectDataset = (datasetId: string) => {
-    const dataset = workspace?.datasets.find((item) => item.id === datasetId);
+    const dataset = workspaceDatasets.find((item) => item.id === datasetId);
     setForm((current) => ({
       ...current,
       datasetId: dataset?.id ?? null,
@@ -258,7 +420,7 @@ export const ScenarioBuilderPage = () => {
         : await createDraftMutation.mutateAsync(payload);
       setCurrentDraftId(saved.draftId);
       toast.success('Черновик сценария сохранен');
-      navigate(`/agentops/scenarios/new?draftId=${encodeURIComponent(saved.draftId)}`);
+      navigate(`/ai-agent-testing/scenarios/new?draftId=${encodeURIComponent(saved.draftId)}`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Не удалось сохранить черновик');
     }
@@ -304,7 +466,7 @@ export const ScenarioBuilderPage = () => {
             <ChevronRight size={15} className={styles.breadcrumbSeparator} />
             <span>Новый сценарий</span>
           </nav>
-          <h1 className={styles.title}>Новый сценарий проверки AI-агента</h1>
+          <h1 className={styles.title}>Новый сценарий проверки ИИ-агента</h1>
           <p className={styles.subtitle}>
             Настройте сценарий тестирования, выберите данные и параметры проверки. Сохраните и запустите проверку.
           </p>
@@ -346,11 +508,11 @@ export const ScenarioBuilderPage = () => {
             <button
               type="button"
               className={styles.ghostButton}
-              onClick={() => void rebuildMutation.mutateAsync(launchedRunId).then(() => toast.success('Pipeline перестроен из runtime-событий')).catch(() => toast.error('Не удалось перестроить pipeline'))}
+              onClick={() => void rebuildMutation.mutateAsync(launchedRunId).then(() => toast.success('Поток перестроен из событий выполнения')).catch(() => toast.error('Не удалось перестроить поток'))}
               disabled={rebuildMutation.isPending}
             >
               {rebuildMutation.isPending ? <RefreshCw size={15} className={styles.spinner} /> : <RefreshCw size={15} />}
-              Перестроить pipeline
+              Перестроить поток
             </button>
           </div>
         </div>
@@ -375,7 +537,7 @@ export const ScenarioBuilderPage = () => {
                 <label htmlFor="scenario-name">Название сценария <span className={styles.required}>*</span></label>
                 <input id="scenario-name" className={styles.input} value={form.name ?? ''} onChange={(event) => updateField('name', event.target.value)} />
               </div>
-              <div className={styles.wideField} style={{ gridColumn: 'span 2' }}>
+              <div className={styles.wideField}>
                 <label htmlFor="scenario-goal">Цель проверки <span className={styles.required}>*</span></label>
                 <textarea
                   id="scenario-goal"
@@ -383,27 +545,27 @@ export const ScenarioBuilderPage = () => {
                   value={form.goal ?? ''}
                   onChange={(event) => updateField('goal', event.target.value)}
                 />
-                <span className={styles.counter}>{(form.goal ?? '').length} / {workspace?.limits.maxGoalLength ?? 1000}</span>
+                <span className={styles.counter}>{(form.goal ?? '').length} / {workspace?.limits?.maxGoalLength ?? 1000}</span>
               </div>
 
               <div className={styles.field}>
                 <label htmlFor="scenario-agent">Выбрать агента <span className={styles.required}>*</span></label>
                 <select id="scenario-agent" className={styles.select} value={form.agentId ?? ''} onChange={(event) => updateField('agentId', event.target.value)}>
                   <option value="">Не выбран</option>
-                  {workspace?.agents.map((agent) => <option key={agent.id} value={agent.id}>{agent.name}</option>)}
+                  {workspaceAgents.map((agent) => <option key={agent.id} value={agent.id}>{agent.name}</option>)}
                 </select>
               </div>
               <div className={styles.field}>
                 <label htmlFor="scenario-level">Уровень агента</label>
                 <select id="scenario-level" className={styles.select} value={form.agentLevel ?? 'L3'} onChange={(event) => updateField('agentLevel', event.target.value)}>
-                  {workspace?.agentLevels.map((level) => <option key={level.value} value={level.value}>{level.label}</option>)}
+                  {workspaceAgentLevels.map((level) => <option key={level.value} value={level.value}>{level.label}</option>)}
                 </select>
               </div>
               <div className={styles.field}>
                 <label htmlFor="scenario-prompt">Профиль оценки</label>
                 <select id="scenario-prompt" className={styles.select} value={form.promptVersionId ?? ''} onChange={(event) => updateField('promptVersionId', event.target.value)}>
                   <option value="">Профиль по умолчанию</option>
-                  {workspace?.promptVersions.map((version) => <option key={version.id} value={version.id}>{version.label}</option>)}
+                  {workspacePromptVersions.map((version) => <option key={version.id} value={version.id}>{version.label}</option>)}
                 </select>
               </div>
 
@@ -411,14 +573,14 @@ export const ScenarioBuilderPage = () => {
                 <label htmlFor="scenario-model">Модель <span className={styles.required}>*</span></label>
                 <select id="scenario-model" className={styles.select} value={form.modelId ?? ''} onChange={(event) => updateField('modelId', event.target.value)}>
                   <option value="">Не выбрана</option>
-                  {workspace?.models.map((model) => <option key={model.id} value={model.id} disabled={!model.available}>{model.available ? model.name : `${model.name} (недоступна)`}</option>)}
+                  {workspaceModels.map((model) => <option key={model.id} value={model.id} disabled={!model.available}>{model.available ? model.name : `${model.name} (недоступна)`}</option>)}
                 </select>
               </div>
               <div className={styles.field}>
                 <label htmlFor="scenario-dataset">Датасет <span className={styles.required}>*</span></label>
                 <select id="scenario-dataset" className={styles.select} value={form.datasetId ?? ''} onChange={(event) => selectDataset(event.target.value)}>
                   <option value="">Не выбран</option>
-                  {workspace?.datasets.map((dataset) => <option key={dataset.id} value={dataset.id}>{dataset.name} · {dataset.sampleCount}</option>)}
+                  {workspaceDatasets.map((dataset) => <option key={dataset.id} value={dataset.id}>{dataset.name} · {dataset.sampleCount}</option>)}
                 </select>
               </div>
               <div className={styles.field}>
@@ -430,14 +592,14 @@ export const ScenarioBuilderPage = () => {
                   onChange={(event) => updateField('knowledgeSourceId', event.target.value || null)}
                 >
                   <option value="">Не выбран</option>
-                  {workspace?.knowledgeSources.map((source) => <option key={source.id} value={source.id}>{source.name}</option>)}
+                  {workspaceKnowledgeSources.map((source) => <option key={source.id} value={source.id}>{source.name}</option>)}
                 </select>
               </div>
 
               <div className={styles.field}>
                 <label htmlFor="scenario-check-type">Тип проверки <span className={styles.required}>*</span></label>
                 <select id="scenario-check-type" className={styles.select} value={form.checkType ?? 'functional'} onChange={(event) => updateField('checkType', event.target.value)}>
-                  {workspace?.checkTypes.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
+                  {workspaceCheckTypes.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
                 </select>
               </div>
               <div className={styles.field}>
@@ -473,7 +635,71 @@ export const ScenarioBuilderPage = () => {
                   value={form.successCriteria ?? ''}
                   onChange={(event) => updateField('successCriteria', event.target.value)}
                 />
-                <span className={styles.counter}>{(form.successCriteria ?? '').length} / {workspace?.limits.maxSuccessCriteriaLength ?? 2000}</span>
+                <span className={styles.counter}>{(form.successCriteria ?? '').length} / {workspace?.limits?.maxSuccessCriteriaLength ?? 2000}</span>
+              </div>
+
+              <div className={styles.wideField}>
+                <div className={styles.sectionHeaderInline}>
+                  <span className={styles.fieldLabel}>Структурные критерии quality gate</span>
+                  <button type="button" className={styles.ghostButton} onClick={addCriterion}>Добавить критерий</button>
+                </div>
+                <div className={styles.criteriaEditor} aria-label="Структурные критерии quality gate">
+                  {(form.criteria ?? []).map((criterion, index) => (
+                    <div key={`${criterion.code ?? 'criterion'}-${index}`} className={styles.criteriaEditorRow}>
+                      <input
+                        className={styles.input}
+                        aria-label={`Название критерия ${index + 1}`}
+                        value={criterion.name ?? ''}
+                        onChange={(event) => updateCriterion(index, { name: event.target.value })}
+                      />
+                      <input
+                        className={styles.input}
+                        aria-label={`Код метрики критерия ${index + 1}`}
+                        value={criterion.metricCode ?? ''}
+                        onChange={(event) => updateCriterion(index, {
+                          metricCode: event.target.value,
+                          code: criterion.code || event.target.value,
+                        })}
+                      />
+                      <input
+                        className={styles.input}
+                        type="number"
+                        min={0}
+                        max={1}
+                        step={0.01}
+                        aria-label={`Вес критерия ${index + 1}`}
+                        value={criterion.weight ?? 0}
+                        onChange={(event) => updateCriterion(index, { weight: Number.isFinite(event.target.valueAsNumber) ? event.target.valueAsNumber : 0 })}
+                      />
+                      <input
+                        className={styles.input}
+                        type="number"
+                        min={0}
+                        max={100}
+                        aria-label={`Порог критерия ${index + 1}`}
+                        value={criterion.threshold ?? form.qualityThreshold ?? 90}
+                        onChange={(event) => updateCriterion(index, { threshold: clampNumber(event.target.valueAsNumber, 0, 100) })}
+                      />
+                      <label className={styles.inlineCheck}>
+                        <input
+                          type="checkbox"
+                          checked={Boolean(criterion.required)}
+                          onChange={(event) => updateCriterion(index, { required: event.target.checked })}
+                        />
+                        Обяз.
+                      </label>
+                      <button
+                        type="button"
+                        className={styles.iconButton}
+                        aria-label={`Удалить критерий ${index + 1}`}
+                        onClick={() => removeCriterion(index)}
+                        disabled={(form.criteria ?? []).length <= 1}
+                      >
+                        <X size={15} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
               </div>
 
               <div className={styles.checkboxRow}>
@@ -488,11 +714,43 @@ export const ScenarioBuilderPage = () => {
                   <span>Сохранять ответы, трассировки и логи запуска</span>
                 </label>
                 <label className={styles.checkOption}>
-                  <input type="checkbox" checked={Boolean(form.compareWithBaseline)} onChange={(event) => updateField('compareWithBaseline', event.target.checked)} />
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.compareWithBaseline)}
+                    onChange={(event) => {
+                      updateField('compareWithBaseline', event.target.checked);
+                      if (!event.target.checked) {
+                        updateField('baselineId', null);
+                      }
+                    }}
+                  />
                   <strong>Сравнить с базовой версией</strong>
                   <span>Сравнить результаты с выбранным эталонным сценарием</span>
                 </label>
               </div>
+              {form.compareWithBaseline ? (
+                <div className={styles.wideField}>
+                  <label htmlFor="scenario-baseline">Эталонный запуск <span className={styles.required}>*</span></label>
+                  <select
+                    id="scenario-baseline"
+                    className={styles.input}
+                    value={form.baselineId ?? ''}
+                    onChange={(event) => updateField('baselineId', event.target.value || null)}
+                  >
+                    <option value="">Выберите реальный scorecard из истории запусков</option>
+                    {workspaceBaselineOptions.map((baseline) => (
+                      <option key={baseline.id} value={baseline.id}>
+                        {baseline.label}
+                      </option>
+                    ))}
+                  </select>
+                  <span className={styles.fieldHint}>
+                    {workspaceBaselineOptions.length
+                      ? 'Сравнение будет рассчитано по фактическим scorecard и metric_results.'
+                      : 'В истории AgentOps пока нет завершенных scorecard с runId для эталона.'}
+                  </span>
+                </div>
+              ) : null}
             </div>
           </div>
 
@@ -509,7 +767,7 @@ export const ScenarioBuilderPage = () => {
               <NumberField
                 label="Количество примеров"
                 value={Number(form.testDataConfig?.exampleCount ?? 0)}
-                max={workspace?.limits.maxExamples}
+                max={workspace?.limits?.maxExamples}
                 onChange={(value) => updateConfig('testDataConfig', 'exampleCount', value)}
               />
             </DataBlock>
@@ -531,7 +789,7 @@ export const ScenarioBuilderPage = () => {
               <NumberField
                 label="Количество примеров"
                 value={Number(form.edgeCasesConfig?.exampleCount ?? 0)}
-                max={workspace?.limits.maxExamples}
+                max={workspace?.limits?.maxExamples}
                 onChange={(value) => updateConfig('edgeCasesConfig', 'exampleCount', value)}
               />
             </DataBlock>
@@ -553,7 +811,7 @@ export const ScenarioBuilderPage = () => {
               <NumberField
                 label="Количество примеров"
                 value={Number(form.negativeScenariosConfig?.exampleCount ?? 0)}
-                max={workspace?.limits.maxExamples}
+                max={workspace?.limits?.maxExamples}
                 onChange={(value) => updateConfig('negativeScenariosConfig', 'exampleCount', value)}
               />
             </DataBlock>
@@ -576,8 +834,46 @@ export const ScenarioBuilderPage = () => {
                 label="Параллельность"
                 value={Number(form.loadRunConfig?.parallelism ?? 1)}
                 min={1}
-                max={workspace?.limits.maxParallelism}
+                max={workspace?.limits?.maxParallelism}
                 onChange={(value) => updateConfig('loadRunConfig', 'parallelism', value)}
+              />
+              <label className={styles.field}>
+                Режим запуска
+                <select
+                  className={styles.select}
+                  value={String(form.loadRunConfig?.runMode ?? 'parallel')}
+                  onChange={(event) => updateConfig('loadRunConfig', 'runMode', event.target.value)}
+                >
+                  <option value="parallel">Параллельный</option>
+                  <option value="sequential">Последовательный</option>
+                </select>
+              </label>
+              <NumberField
+                label="Таймаут ответа, сек."
+                value={Number(form.loadRunConfig?.timeoutSeconds ?? 120)}
+                min={1}
+                max={3600}
+                onChange={(value) => updateConfig('loadRunConfig', 'timeoutSeconds', value)}
+              />
+              <NumberField
+                label="Повторы при ошибке"
+                value={Number(form.loadRunConfig?.retryCount ?? 0)}
+                min={0}
+                max={5}
+                onChange={(value) => updateConfig('loadRunConfig', 'retryCount', value)}
+              />
+              <NumberField
+                label="Макс. токены"
+                value={Number(form.loadRunConfig?.maxTokens ?? 2048)}
+                min={1}
+                max={32768}
+                onChange={(value) => updateConfig('loadRunConfig', 'maxTokens', value)}
+              />
+              <BlockToggle
+                checked={Boolean(form.loadRunConfig?.stopOnCriticalFailure)}
+                label="Останавливать при критическом сбое"
+                description="Прервать оставшиеся сценарии после ошибки, отрицательного вердикта или высокого риска"
+                onChange={(checked) => updateConfig('loadRunConfig', 'stopOnCriticalFailure', checked)}
               />
             </DataBlock>
             <DataBlock
@@ -612,10 +908,17 @@ export const ScenarioBuilderPage = () => {
           audit={auditQuery.data}
           auditLoading={auditQuery.isLoading}
           onNavigate={navigate}
-          onRebuild={launchedRunId ? () => void rebuildMutation.mutateAsync(launchedRunId).then(() => toast.success('Pipeline перестроен из runtime-событий')).catch(() => toast.error('Не удалось перестроить pipeline')) : undefined}
+          onRebuild={launchedRunId ? () => void rebuildMutation.mutateAsync(launchedRunId).then(() => toast.success('Поток перестроен из событий выполнения')).catch(() => toast.error('Не удалось перестроить поток')) : undefined}
           rebuildPending={rebuildMutation.isPending}
         />
-        <PreviewRail preview={preview} estimate={estimate} onOpenRiskMatrix={() => navigate('/agentops/metrics/')} />
+        <PreviewRail
+          preview={preview}
+          estimate={estimate}
+          simulation={simulation}
+          overview={overview}
+          loading={overviewLoading}
+          onOpenRiskMatrix={() => navigate('/agentops/metrics/')}
+        />
       </div>
     </main>
   );
@@ -751,14 +1054,14 @@ const ScenarioFlow = ({
               </div>
             </div>
             <div className={styles.pipelineCompareBlock}>
-              <span className={styles.compareLabel}>Фактический runtime</span>
+              <span className={styles.compareLabel}>Фактическое выполнение</span>
               <strong>{displaySteps.length} шагов</strong>
               <div className={styles.compareStepGrid}>
                 {displaySteps.length > 0 ? displaySteps.map((step) => (
                   <span key={step.stepKey} className={styles.compareStep}>
-                    {step.order}. {step.title} · {step.status}
+                    {step.order}. {step.title} · {pipelineStatusLabel(step.status)}
                   </span>
-                )) : <span className={styles.compareStepMuted}>Runtime-шаги еще не сохранены</span>}
+                )) : <span className={styles.compareStepMuted}>Шаги выполнения еще не сохранены</span>}
               </div>
             </div>
           </div>
@@ -766,7 +1069,7 @@ const ScenarioFlow = ({
         <div className={styles.flowBody}>
           {emptyRuntime ? (
             <div className={styles.emptyState}>
-              Для этого запуска еще нет сохраненных runtime-шагов. Проверьте трассировку запуска или журнал ошибок.
+              Для этого запуска еще нет сохраненных шагов выполнения. Проверьте трассировку запуска или журнал ошибок.
             </div>
           ) : flowView === 'list' ? (
             <ol className={styles.stepList}>
@@ -800,8 +1103,8 @@ const ScenarioFlow = ({
             ))
           )}
           <p className={styles.flowFooter}>
-            {displaySteps.length} шагов в потоке{compareWithBaseline ? '' : ', эталон пропускается'} · {liveConnected ? 'live' : streamStatusLabel(streamStatus)}
-            {reconnectAttempt > 0 ? ` · reconnect ${reconnectAttempt}` : ''} · обновлено: {formatTime(lastUpdatedAt)}
+            {displaySteps.length} шагов в потоке{compareWithBaseline ? '' : ', эталон пропускается'} · {liveConnected ? 'онлайн' : streamStatusLabel(streamStatus)}
+            {reconnectAttempt > 0 ? ` · переподключение ${reconnectAttempt}` : ''} · обновлено: {formatTime(lastUpdatedAt)}
           </p>
         </div>
       </div>
@@ -864,7 +1167,7 @@ const RuntimeDiagnosticsPanel = ({
   return (
     <div className={`${styles.card} ${styles.diagnosticsCard}`}>
       <div className={styles.diagnosticsHeader}>
-        <h2 className={styles.cardTitle}>Диагностика runtime-данных</h2>
+        <h2 className={styles.cardTitle}>Диагностика данных выполнения</h2>
         <span className={gateClass(gate?.status)}>{loading && !diagnostics ? 'Загрузка' : gateLabel(gate?.status)}</span>
       </div>
       <div className={styles.diagnosticsMetrics}>
@@ -873,7 +1176,7 @@ const RuntimeDiagnosticsPanel = ({
           <strong>{percentLabel(completeness?.traceCompletenessPercent)}</strong>
         </div>
         <div className={styles.diagnosticsMetric}>
-          <span>Runtime-события</span>
+          <span>События выполнения</span>
           <strong>{completeness?.traceEventCount ?? 0}</strong>
         </div>
         <div className={styles.diagnosticsMetric}>
@@ -885,7 +1188,7 @@ const RuntimeDiagnosticsPanel = ({
           <strong>{completeness?.unknownEventCount ?? 0}</strong>
         </div>
       </div>
-      <p className={styles.diagnosticsMessage}>{gate?.message ?? 'Диагностика появится после получения runtime-данных запуска.'}</p>
+      <p className={styles.diagnosticsMessage}>{gate?.message ?? 'Диагностика появится после получения данных выполнения запуска.'}</p>
       {issues.length > 0 ? (
         <div className={styles.issueList}>
           {issues.slice(0, 4).map((issue) => (
@@ -939,19 +1242,19 @@ const RuntimeAuditPanel = ({
   return (
     <div className={`${styles.card} ${styles.auditCard}`}>
       <div className={styles.diagnosticsHeader}>
-        <h2 className={styles.cardTitle}>Аудит runtime integrity</h2>
+        <h2 className={styles.cardTitle}>Аудит целостности выполнения</h2>
         <label className={styles.auditToggle}>
           <input type="checkbox" checked={failedOnly} onChange={(event) => setFailedOnly(event.target.checked)} />
-          Только failed
+          Только с ошибками
         </label>
       </div>
       <div className={styles.auditSummary}>
         <span>Всего: <strong>{audit?.runCount ?? 0}</strong></span>
-        <span>Passed: <strong>{audit?.passedCount ?? 0}</strong></span>
-        <span>Warning: <strong>{audit?.warningCount ?? 0}</strong></span>
-        <span>Failed: <strong>{audit?.failedCount ?? 0}</strong></span>
+        <span>Пройдено: <strong>{audit?.passedCount ?? 0}</strong></span>
+        <span>Предупреждения: <strong>{audit?.warningCount ?? 0}</strong></span>
+        <span>Ошибки: <strong>{audit?.failedCount ?? 0}</strong></span>
       </div>
-      <div className={styles.auditTrend} aria-label="Тренд полноты runtime">
+      <div className={styles.auditTrend} aria-label="Тренд полноты данных выполнения">
         {trend.length > 0 ? trend.map((run) => (
           <span
             key={run.runId}
@@ -973,84 +1276,213 @@ const RuntimeAuditPanel = ({
   );
 };
 
-const PreviewRail = ({ preview, estimate, onOpenRiskMatrix }: { preview?: ScenarioBuilderPreviewResponse; estimate?: ScenarioBuilderEstimateResponse; onOpenRiskMatrix: () => void }) => (
-  <aside className={styles.rightColumn}>
-    <div className={`${styles.card} ${styles.railCard}`}>
-      <div className={styles.railHeader}>
-        <h2>Предпросмотр параметров</h2>
-        <Bot size={17} />
-      </div>
-      <div className={styles.previewRows}>
-        <PreviewRow label="Агент" value={preview?.agentName ?? '-'} />
-        <PreviewRow label="Модель" value={preview?.modelName ?? '-'} />
-        <PreviewRow label="Датасет" value={preview?.datasetName ?? '-'} />
-        <PreviewRow label="Количество примеров" value={`${preview?.datasetSampleCount ?? '-'}`} />
-        <PreviewRow label="Тип проверки" value={preview?.checkTypeLabel ?? '-'} />
-        <PreviewRow label="Порог качества" value={preview?.qualityThresholdLabel ?? '-'} />
-        <PreviewRow label="Ожидаемый ответ" value={preview?.expectedJsonSchemaName ?? '-'} />
-        <PreviewRow label="Сравнение с эталоном" value={preview?.baselineLabel ?? '-'} />
-      </div>
-    </div>
+const PreviewRail = ({
+  preview,
+  estimate,
+  simulation,
+  overview,
+  loading,
+  onOpenRiskMatrix,
+}: {
+  preview?: ScenarioBuilderPreviewResponse;
+  estimate?: ScenarioBuilderEstimateResponse;
+  simulation?: ScenarioBuilderSimulationResponse;
+  overview?: ScenarioBuilderOverviewResponse;
+  loading: boolean;
+  onOpenRiskMatrix: () => void;
+}) => {
+  const summary = overview?.scoreSummary;
+  const usage = overview?.usage;
+  const timing = overview?.timing;
+  const baseline = overview?.baselineComparison;
+  const criteria = overview?.criteria ?? [];
+  const readiness = overview?.readiness;
+  const qualityGate = overview?.qualityGate;
+  const runHistory = overview?.runHistory ?? [];
+  const overviewRisks = overview?.risks ?? [];
+  const risks = overviewRisks.length > 0 ? overviewRisks : estimate?.risks ?? [];
+  const thresholdLabel = summary?.thresholdPercent !== undefined && summary?.thresholdPercent !== null
+    ? formatPercent(summary.thresholdPercent)
+    : preview?.qualityThresholdLabel ?? '-';
+  const passLabel = summary?.totalCount ? `${summary.passedCount ?? 0} / ${summary.totalCount}` : '-';
+  const failedLabel = summary?.failedCount !== undefined && summary?.failedCount !== null ? `${summary.failedCount}` : '-';
 
-    <div className={`${styles.card} ${styles.railCard}`}>
-      <div className={styles.railHeader}>
-        <h2>Оценка стоимости</h2>
-        <strong className={styles.metricValue}>{formatMoney(estimate?.estimatedCostUsd)}</strong>
-      </div>
-      <div className={styles.previewRows}>
-        <CostRow label="Входные токены" value={formatCompact(estimate?.inputTokens)} subValue={`${(estimate?.inputTokensCostUsd ?? 0).toFixed(2).replace('.', ',')} долл.`} />
-        <CostRow label="Выходные токены" value={formatCompact(estimate?.outputTokens)} subValue={`${(estimate?.outputTokensCostUsd ?? 0).toFixed(2).replace('.', ',')} долл.`} />
-        <CostRow label="Хранение артефактов" value={`~ ${estimate?.artifactStorageMb ?? 0} МБ`} subValue={`${(estimate?.artifactStorageCostUsd ?? 0).toFixed(2).replace('.', ',')} долл.`} />
-        <CostRow label="Прочие операции" value="-" subValue={`${(estimate?.otherOperationsCostUsd ?? 0).toFixed(2).replace('.', ',')} долл.`} />
-        <div className={styles.divider} />
-        <CostRow label="Итого" value={formatMoney(estimate?.estimatedCostUsd)} total />
-      </div>
-    </div>
-
-    <div className={`${styles.card} ${styles.railCard}`}>
-      <div className={styles.railHeader}>
-        <h2>Ожидаемое время</h2>
-        <strong className={styles.metricValue}>~ {estimate?.totalDurationMinutes ?? 0} мин</strong>
-      </div>
-      <div className={styles.previewRows}>
-        <CostRow label="Подготовка данных" value={`~ ${estimate?.dataPreparationMinutes ?? 0} мин`} />
-        <CostRow label="Запуск агента" value={`~ ${estimate?.agentExecutionMinutes ?? 0} мин`} />
-        <CostRow label="Валидация и оценка" value={`~ ${estimate?.validationMinutes ?? 0} мин`} />
-        <CostRow label="Прочие операции" value={`~ ${estimate?.otherOperationsMinutes ?? 0} мин`} />
-      </div>
-    </div>
-
-    <div className={`${styles.card} ${styles.railCard}`}>
-      <div className={styles.railHeader}>
-        <h2>Риски</h2>
-        <span className={styles.muted}>{estimate?.risks.length ?? 0} обнаружено</span>
-      </div>
-      <div className={styles.riskList}>
-        {(estimate?.risks ?? []).map((risk) => (
-          <div key={risk.code} className={styles.riskItem}>
-            <span className={styles.riskDot} />
-            <span>{risk.title}</span>
-            <span className={severityClass(risk.severity)}>{severityLabel(risk.severity)}</span>
+  return (
+    <aside className={styles.rightColumn}>
+      <div className={`${styles.card} ${styles.railCard}`}>
+        <div className={styles.railHeader}>
+          <div>
+            <h2>Предпросмотр сценария</h2>
+            <span className={styles.railSubline}>{loading ? 'Обновляем сводку...' : overviewStatusLabel(readiness?.status ?? summary?.status)}</span>
           </div>
-        ))}
+          <Bot size={17} />
+        </div>
+        <div className={styles.overviewGrid}>
+          <div className={styles.overviewKpiLarge}>
+            <span>Общий балл</span>
+            <strong>{formatScoreFraction(overview)}</strong>
+            <em>Порог {thresholdLabel}</em>
+          </div>
+          <div className={styles.overviewKpi}>
+            <span>Пройдено</span>
+            <strong>{passLabel}</strong>
+            <em>{formatPercent(summary?.passRate)}</em>
+          </div>
+          <div className={styles.overviewKpi}>
+            <span>Провалено</span>
+            <strong>{failedLabel}</strong>
+            <em>{summary?.status ? overviewStatusLabel(summary.status) : '-'}</em>
+          </div>
+          <div className={styles.overviewKpi}>
+            <span>Средняя длит.</span>
+            <strong>{formatSeconds(timing?.averageDurationSeconds)}</strong>
+            <em>{estimate ? `план ~ ${estimate.totalDurationMinutes} мин` : '-'}</em>
+          </div>
+          <div className={styles.overviewKpi}>
+            <span>Токены</span>
+            <strong>{formatCompact(usage?.totalTokens ?? estimate?.inputTokens)}</strong>
+            <em>всего</em>
+          </div>
+          <div className={styles.overviewKpi}>
+            <span>Стоимость</span>
+            <strong>{formatMoney(usage?.costUsd ?? estimate?.estimatedCostUsd)}</strong>
+            <em>{usage ? 'факт/оценка' : 'оценка'}</em>
+          </div>
+        </div>
       </div>
-      <button type="button" className={styles.ghostButton} style={{ width: '100%', marginTop: 12 }} onClick={onOpenRiskMatrix}>
-        Перейти к матрице рисков
-      </button>
-    </div>
-  </aside>
-);
+
+      <ScenarioBuilderQualityGateCard
+        qualityGate={qualityGate}
+        statusLabel={overviewStatusLabel}
+        attention={summary?.status === 'failed' || qualityGate?.status === 'blocked'}
+      />
+      <ScenarioBuilderSimulationCard simulation={simulation} />
+
+      <div className={`${styles.card} ${styles.railCard}`}>
+        <div className={styles.railHeader}>
+          <h2>Параметры</h2>
+          <span className={styles.muted}>{preview?.datasetSampleCount ?? 0} примеров</span>
+        </div>
+        <div className={styles.previewRows}>
+          <PreviewRow label="Агент" value={preview?.agentName ?? '-'} />
+          <PreviewRow label="Модель" value={preview?.modelName ?? '-'} />
+          <PreviewRow label="Датасет" value={preview?.datasetName ?? '-'} />
+          <PreviewRow label="Тип проверки" value={preview?.checkTypeLabel ?? '-'} />
+          <PreviewRow label="JSON-ответ" value={preview?.expectedJsonSchemaName ?? '-'} />
+        </div>
+      </div>
+
+      <ScenarioBuilderRunHistoryCard
+        history={runHistory}
+        formatNumber={formatNumber}
+        statusLabel={overviewStatusLabel}
+      />
+
+      <div className={`${styles.card} ${styles.railCard}`}>
+        <div className={styles.railHeader}>
+          <h2>Сравнение с эталоном</h2>
+          <strong className={styles.metricValue}>{formatSignedPercent(baseline?.deltaPercent)}</strong>
+        </div>
+        <div className={styles.previewRows}>
+          <PreviewRow label="Текущий балл" value={formatNumber(baseline?.currentScore ?? summary?.score)} />
+          <PreviewRow label="Эталон" value={baseline?.baselineFound ? formatNumber(baseline?.baselineScore) : (preview?.baselineLabel ?? 'не выбран')} />
+          <PreviewRow label="Статус" value={baseline?.enabled ? overviewStatusLabel(baseline.status) : 'не включено'} />
+        </div>
+        {baseline?.series?.length ? (
+          <div className={styles.sparkline} aria-label="Динамика сравнения с эталоном">
+            {baseline.series.slice(-8).map((point) => {
+              const currentHeight = Math.max(8, Math.min(100, Math.round(((point.current ?? 0) <= 1 ? (point.current ?? 0) * 100 : (point.current ?? 0)))));
+              const baselineHeight = Math.max(8, Math.min(100, Math.round(((point.baseline ?? 0) <= 1 ? (point.baseline ?? 0) * 100 : (point.baseline ?? 0)))));
+              return (
+                <span key={point.label} title={`${point.label}: ${formatNumber(point.current)} / ${formatNumber(point.baseline)}`}>
+                  <i style={{ height: `${baselineHeight}%` }} />
+                  <b style={{ height: `${currentHeight}%` }} />
+                </span>
+              );
+            })}
+          </div>
+        ) : null}
+      </div>
+
+      <div className={`${styles.card} ${styles.railCard}`}>
+        <div className={styles.railHeader}>
+          <h2>Оценка по критериям</h2>
+          <span className={styles.muted}>{criteria.length || 0}</span>
+        </div>
+        {criteria.length > 0 ? (
+          <div className={styles.criteriaTable}>
+            {criteria.slice(0, 5).map((item) => {
+              const status = item.status?.toUpperCase();
+              return (
+                <div key={`${item.code}-${item.metricCode ?? ''}`} className={styles.criteriaRow} title={item.explanation ?? undefined}>
+                  <span>
+                    {item.name}
+                    {item.metricCode ? <small>{item.metricCode}</small> : null}
+                  </span>
+                  <em>{formatNumber(item.weight, 2)}</em>
+                  <strong>{formatNumber(item.score, 2)} / {formatNumber(item.threshold, 2)}</strong>
+                  <i className={status === 'FAILED' ? styles.gateFailed : status === 'WARNING' ? styles.gateWarning : styles.gatePassed}>
+                    {overviewStatusLabel(item.status)}
+                  </i>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <p className={styles.emptyRailText}>Критерии появятся после сохранения сценария или запуска.</p>
+        )}
+      </div>
+
+      <div className={`${styles.card} ${styles.railCard}`}>
+        <div className={styles.railHeader}>
+          <h2>Риски и предупреждения</h2>
+          <span className={styles.muted}>{risks.length} обнаружено</span>
+        </div>
+        <div className={styles.riskList}>
+          {risks.slice(0, 3).map((risk) => (
+            <div key={risk.code} className={styles.riskItem}>
+              <span className={styles.riskDot} />
+              <span>{risk.title}</span>
+              <span className={severityClass(risk.severity)}>{severityLabel(risk.severity)}</span>
+            </div>
+          ))}
+          {risks.length === 0 ? <p className={styles.emptyRailText}>Критичных предупреждений нет.</p> : null}
+        </div>
+        <button type="button" className={styles.ghostButton} style={{ width: '100%', marginTop: 12 }} onClick={onOpenRiskMatrix}>
+          Открыть матрицу рисков
+        </button>
+      </div>
+
+      <div className={`${styles.card} ${styles.railCard}`}>
+        <div className={styles.railHeader}>
+          <h2>Готовность к запуску</h2>
+          <span className={readiness?.launchEnabled ? styles.statusReady : styles.statusPending}>
+            {readiness?.launchEnabled ? 'Можно запускать' : 'Проверить'}
+          </span>
+        </div>
+        <div className={styles.readinessList}>
+          {(readiness?.checks ?? []).slice(0, 6).map((check) => (
+            <div
+              key={check.code}
+              className={`${styles.readinessItem} ${check.status?.toUpperCase() === 'PASSED' ? styles.readinessPassed : styles.readinessAttention}`}
+            >
+              {check.status?.toUpperCase() === 'PASSED' ? <CheckCircle2 size={15} /> : <AlertTriangle size={15} />}
+              <span>
+                <strong>{check.label}</strong>
+                <small>{check.message}</small>
+              </span>
+            </div>
+          ))}
+          {!readiness?.checks?.length ? <p className={styles.emptyRailText}>Сводка готовности появится после черновика.</p> : null}
+        </div>
+      </div>
+    </aside>
+  );
+};
 
 const PreviewRow = ({ label, value }: { label: string; value: string }) => (
   <div className={styles.previewRow}>
     <span>{label}</span>
     <strong>{value}</strong>
-  </div>
-);
-
-const CostRow = ({ label, value, subValue, total }: { label: string; value: string; subValue?: string; total?: boolean }) => (
-  <div className={`${styles.costRow} ${total ? styles.totalRow : ''}`}>
-    <span>{label}</span>
-    <strong>{subValue ? `${value}  ${subValue}` : value}</strong>
   </div>
 );

@@ -3,6 +3,7 @@ package com.svedentsov.qa.agentops.api.dto.request;
 import lombok.Builder;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -24,6 +25,7 @@ public record ScenarioBuilderDraftRequest(
         UUID expectedJsonSchemaArtifactId,
         String expectedJsonSchemaName,
         String successCriteria,
+        List<ScenarioCriterionDto> criteria,
         Boolean requireHumanApproval,
         Boolean saveArtifacts,
         Boolean compareWithBaseline,
@@ -36,4 +38,17 @@ public record ScenarioBuilderDraftRequest(
         Map<String, Object> pipelineConfig,
         String createdBy
 ) {
+
+    @Builder
+    public record ScenarioCriterionDto(
+            String code,
+            String name,
+            String description,
+            String metricCode,
+            BigDecimal weight,
+            BigDecimal threshold,
+            Boolean required,
+            String statusRule
+    ) {
+    }
 }

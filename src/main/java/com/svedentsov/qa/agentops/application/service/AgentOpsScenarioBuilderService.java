@@ -12,6 +12,7 @@ import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderPipelineStepRe
 import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderPreviewResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderRunDiagnosticsResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderRuntimeIntegrityAuditResponse;
+import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderSimulationResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderWorkspaceResponse;
 import com.svedentsov.qa.agentops.domain.scenariobuilder.entity.AgentOpsScenarioDraft;
 import com.svedentsov.qa.agentops.domain.scenariobuilder.model.ScenarioBuilderDraftStatus;
@@ -21,6 +22,10 @@ import com.svedentsov.qa.agentops.domain.evaluation.entity.AgentOpsEvaluationMod
 import com.svedentsov.qa.agentops.domain.evaluation.entity.AgentOpsEvaluationModelVersion;
 import com.svedentsov.qa.agentops.domain.evaluation.repository.AgentOpsEvaluationModelRepository;
 import com.svedentsov.qa.agentops.domain.evaluation.repository.AgentOpsEvaluationModelVersionRepository;
+import com.svedentsov.qa.agentops.domain.metrics.entity.AgentOpsMetricResult;
+import com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsMetricResultRepository;
+import com.svedentsov.qa.agentops.domain.scoring.entity.AgentOpsScorecard;
+import com.svedentsov.qa.agentops.domain.scoring.repository.AgentOpsScorecardRepository;
 import com.svedentsov.qa.agentops.domain.supportquality.entity.AgentOpsPackageScenario;
 import com.svedentsov.qa.agentops.domain.supportquality.entity.AgentOpsScenarioPackage;
 import com.svedentsov.qa.agentops.domain.supportquality.repository.AgentOpsPackageScenarioRepository;
@@ -43,6 +48,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -75,6 +81,8 @@ public class AgentOpsScenarioBuilderService {
     private final SupportQualityService supportQualityService;
     private final RunInspectorRuntimePersistenceService runtimePersistenceService;
     private final AgentOpsActorResolver actorResolver;
+    private final AgentOpsScorecardRepository scorecardRepository;
+    private final AgentOpsMetricResultRepository metricResultRepository;
 
     public Mono<ScenarioBuilderWorkspaceResponse> getWorkspace() {
         Mono<List<ScenarioBuilderWorkspaceResponse.DatasetOptionDto>> datasetsMono = packageRepository
@@ -93,13 +101,15 @@ public class AgentOpsScenarioBuilderService {
                 .collectList();
         Mono<List<ScenarioBuilderWorkspaceResponse.ModelOptionDto>> modelsMono = modelOptions();
         Mono<List<ScenarioBuilderWorkspaceResponse.PromptVersionOptionDto>> promptVersionsMono = promptVersions(null);
+        Mono<List<ScenarioBuilderWorkspaceResponse.BaselineOptionDto>> baselineOptionsMono = baselineOptions(null);
 
-        return Mono.zip(datasetsMono, knowledgeSourcesMono, modelsMono, promptVersionsMono)
+        return Mono.zip(datasetsMono, knowledgeSourcesMono, modelsMono, promptVersionsMono, baselineOptionsMono)
                 .map(tuple -> ScenarioBuilderWorkspaceResponse.builder()
                         .agents(agentOptions())
                         .agentLevels(agentLevels())
                         .models(tuple.getT3())
                         .promptVersions(tuple.getT4())
+                        .baselineOptions(tuple.getT5())
                         .datasets(tuple.getT1())
                         .knowledgeSources(tuple.getT2())
                         .checkTypes(checkTypes())
@@ -229,6 +239,33 @@ public class AgentOpsScenarioBuilderService {
                         }));
     }
 
+    public Mono<ScenarioBuilderSimulationResponse> simulate(ScenarioBuilderDraftRequest request) {
+        ScenarioBuilderDraftRequest safeRequest = request == null ? ScenarioBuilderDraftRequest.builder().build() : request;
+        ScenarioBuilderDraftResponse.ValidationDto validation = validate(safeRequest, true);
+        return Mono.zip(preview(safeRequest), estimate(safeRequest), pipelineContext(safeRequest))
+                .map(tuple -> {
+                    List<String> blocking = validation.errors().stream()
+                            .map(ScenarioBuilderDraftResponse.FieldErrorDto::message)
+                            .toList();
+                    List<String> warnings = new ArrayList<>(validation.warnings());
+                    warnings.addAll(tuple.getT1().warnings());
+                    return ScenarioBuilderSimulationResponse.builder()
+                            .validation(validation)
+                            .preview(tuple.getT1())
+                            .estimate(tuple.getT2())
+                            .plannedSteps(pipelineService.defaultPipeline(
+                                    null,
+                                    Boolean.TRUE.equals(safeRequest.compareWithBaseline()),
+                                    ScenarioBuilderStepStatus.PENDING,
+                                    tuple.getT3()
+                            ))
+                            .blockingReasons(blocking)
+                            .warnings(warnings.stream().filter(Objects::nonNull).distinct().toList())
+                            .launchReady(validation.valid())
+                            .build();
+                });
+    }
+
     private Mono<ScenarioBuilderDraftResponse> createDraft(ScenarioBuilderDraftRequest safeRequest, String actor) {
         ScenarioBuilderDraftResponse.ValidationDto validation = validate(safeRequest, false);
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
@@ -309,29 +346,136 @@ public class AgentOpsScenarioBuilderService {
             return Mono.empty();
         }
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
-        boolean baselineSelected = request.baselineId() != null;
-        Map<String, Object> payload = new java.util.LinkedHashMap<>();
-        payload.put("source", "scenario_builder_launch");
-        payload.put("compareWithBaseline", true);
-        payload.put("baselineId", request.baselineId());
-        payload.put("scorecardId", run.scorecardId());
-        payload.put("runStatus", run.status());
-        if (!baselineSelected) {
-            payload.put("missingReason", "Сравнение с эталоном включено, но baselineId не выбран.");
+        Mono<Optional<AgentOpsScorecard>> currentMono = currentScorecard(run)
+                .map(Optional::of)
+                .defaultIfEmpty(Optional.empty());
+        Mono<Optional<AgentOpsScorecard>> baselineMono = resolveBaselineScorecard(request.baselineId())
+                .map(Optional::of)
+                .defaultIfEmpty(Optional.empty());
+        return Mono.zip(currentMono, baselineMono)
+                .flatMap(tuple -> {
+                    AgentOpsScorecard current = tuple.getT1().orElse(null);
+                    AgentOpsScorecard baseline = tuple.getT2().orElse(null);
+                    if (baseline == null) {
+                        return persistBaselineEvent(
+                                run.runId(),
+                                now,
+                                "skipped",
+                                "Эталон не выбран",
+                                baselinePayload(run, request, current, null, null, 0)
+                        );
+                    }
+                    BigDecimal currentScore = normalizeScore(current == null ? null : current.getTotalScore());
+                    BigDecimal baselineScore = normalizeScore(baseline.getTotalScore());
+                    BigDecimal deltaPercent = scoreDeltaPercent(currentScore, baselineScore);
+                    return metricDeltaCount(current, baseline)
+                            .flatMap(deltaCount -> persistBaselineEvent(
+                                    run.runId(),
+                                    now,
+                                    current == null ? "warning" : "success",
+                                    "Эталон " + baseline.getId(),
+                                    baselinePayload(run, request, current, baseline, deltaPercent, deltaCount)
+                            ));
+                })
+                .onErrorResume(ignored -> Mono.empty());
+    }
+
+    private Mono<AgentOpsScorecard> currentScorecard(com.svedentsov.qa.agentops.api.dto.response.SupportQualityRunStartResponse run) {
+        if (run.scorecardId() != null) {
+            return scorecardRepository.findById(run.scorecardId())
+                    .switchIfEmpty(scorecardRepository.findLatestByRunId(run.runId()));
         }
+        return scorecardRepository.findLatestByRunId(run.runId());
+    }
+
+    private Mono<AgentOpsScorecard> resolveBaselineScorecard(UUID baselineId) {
+        if (baselineId == null) {
+            return Mono.empty();
+        }
+        return scorecardRepository.findById(baselineId)
+                .switchIfEmpty(scorecardRepository.findLatestByRunId(baselineId));
+    }
+
+    private Mono<Integer> metricDeltaCount(AgentOpsScorecard current, AgentOpsScorecard baseline) {
+        if (current == null || current.getId() == null || baseline == null || baseline.getId() == null) {
+            return Mono.just(0);
+        }
+        Mono<List<AgentOpsMetricResult>> currentMetrics = metricResultRepository.findByScorecardId(current.getId()).collectList();
+        Mono<List<AgentOpsMetricResult>> baselineMetrics = metricResultRepository.findByScorecardId(baseline.getId()).collectList();
+        return Mono.zip(currentMetrics, baselineMetrics)
+                .map(tuple -> {
+                    Set<String> baselineCodes = tuple.getT2().stream()
+                            .map(AgentOpsMetricResult::getMetricCode)
+                            .filter(value -> !isBlank(value))
+                            .map(value -> value.trim().toLowerCase(java.util.Locale.ROOT))
+                            .collect(java.util.stream.Collectors.toSet());
+                    return (int) tuple.getT1().stream()
+                            .map(AgentOpsMetricResult::getMetricCode)
+                            .filter(value -> !isBlank(value))
+                            .map(value -> value.trim().toLowerCase(java.util.Locale.ROOT))
+                            .filter(baselineCodes::contains)
+                            .count();
+                });
+    }
+
+    private Mono<Void> persistBaselineEvent(
+            UUID runId,
+            OffsetDateTime now,
+            String status,
+            String name,
+            Map<String, Object> payload
+    ) {
         return runtimePersistenceService.recordTraceEvent(RunInspectorRuntimePersistenceService.TraceEventCommand.builder()
-                        .runId(run.runId())
+                        .runId(runId)
                         .eventType("baseline_comparison")
-                        .name(baselineSelected ? "baseline " + request.baselineId() : "baseline not selected")
-                        .status(baselineSelected ? "success" : "skipped")
+                        .name(name)
+                        .status(status)
                         .startedAt(now)
                         .completedAt(now)
                         .offsetMs(null)
                         .durationMs(0L)
                         .payload(payload)
                         .build())
-                .then()
-                .onErrorResume(ignored -> Mono.empty());
+                .then();
+    }
+
+    private Map<String, Object> baselinePayload(
+            com.svedentsov.qa.agentops.api.dto.response.SupportQualityRunStartResponse run,
+            ScenarioBuilderDraftRequest request,
+            AgentOpsScorecard current,
+            AgentOpsScorecard baseline,
+            BigDecimal deltaPercent,
+            int metricDeltaCount
+    ) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("source", "scenario_builder_launch");
+        payload.put("compareWithBaseline", true);
+        payload.put("selectedBaselineId", request.baselineId());
+        payload.put("currentRunId", run.runId());
+        payload.put("currentScorecardId", current == null ? run.scorecardId() : current.getId());
+        payload.put("baselineScorecardId", baseline == null ? null : baseline.getId());
+        payload.put("baselineRunId", baseline == null ? null : baseline.getRunId());
+        payload.put("currentScore", normalizeScore(current == null ? null : current.getTotalScore()));
+        payload.put("baselineScore", normalizeScore(baseline == null ? null : baseline.getTotalScore()));
+        payload.put("deltaPercent", deltaPercent);
+        payload.put("metricDeltaCount", metricDeltaCount);
+        payload.put("runStatus", run.status());
+        if (baseline == null) {
+            payload.put("missingReason", "Сравнение с эталоном включено, но эталон не выбран или не найден.");
+        }
+        payload.values().removeIf(Objects::isNull);
+        return payload;
+    }
+
+    private BigDecimal scoreDeltaPercent(BigDecimal current, BigDecimal baseline) {
+        if (current == null || baseline == null || baseline.compareTo(BigDecimal.ZERO) == 0) {
+            return null;
+        }
+        return current.subtract(baseline)
+                .divide(baseline.abs(), 6, RoundingMode.HALF_UP)
+                .multiply(BigDecimal.valueOf(100))
+                .setScale(2, RoundingMode.HALF_UP)
+                .stripTrailingZeros();
     }
 
     private AgentOpsScenarioDraft toNewEntity(ScenarioBuilderDraftRequest request, String status, OffsetDateTime now, String actor) {
@@ -360,7 +504,7 @@ public class AgentOpsScenarioBuilderService {
                 .negativeScenariosConfig(toJson(request.negativeScenariosConfig()))
                 .loadRunConfig(toJson(request.loadRunConfig()))
                 .traceCheckConfig(toJson(request.traceCheckConfig()))
-                .pipelineConfig(toJson(request.pipelineConfig()))
+                .pipelineConfig(toJson(normalizedPipelineConfig(request)))
                 .status(status)
                 .createdBy(actor)
                 .createdAt(now)
@@ -397,7 +541,7 @@ public class AgentOpsScenarioBuilderService {
         draft.setNegativeScenariosConfig(toJson(request.negativeScenariosConfig()));
         draft.setLoadRunConfig(toJson(request.loadRunConfig()));
         draft.setTraceCheckConfig(toJson(request.traceCheckConfig()));
-        draft.setPipelineConfig(toJson(request.pipelineConfig()));
+        draft.setPipelineConfig(toJson(normalizedPipelineConfig(request)));
         draft.setStatus(status);
         draft.setCreatedBy(firstNonBlank(draft.getCreatedBy(), actor));
         draft.setUpdatedAt(OffsetDateTime.now(ZoneOffset.UTC));
@@ -408,6 +552,8 @@ public class AgentOpsScenarioBuilderService {
             ScenarioBuilderDraftResponse.ValidationDto validation
     ) {
         ScenarioBuilderDraftRequest request = toRequest(draft);
+        Map<String, Object> pipelineConfig = jsonService.toMap(draft.getPipelineConfig());
+        List<ScenarioBuilderDraftResponse.ScenarioBuilderCriterionDto> criteria = responseCriteriaFromConfig(pipelineConfig);
         return Mono.zip(preview(request), estimate(request), pipelineContext(request))
                 .map(tuple -> ScenarioBuilderDraftResponse.builder()
                         .draftId(draft.getId())
@@ -426,6 +572,7 @@ public class AgentOpsScenarioBuilderService {
                         .expectedJsonSchemaArtifactId(draft.getExpectedJsonSchemaArtifactId())
                         .expectedJsonSchemaName(draft.getExpectedJsonSchemaName())
                         .successCriteria(draft.getSuccessCriteria())
+                        .criteria(criteria)
                         .requireHumanApproval(draft.isRequireHumanApproval())
                         .saveArtifacts(draft.isSaveArtifacts())
                         .compareWithBaseline(draft.isCompareWithBaseline())
@@ -435,7 +582,7 @@ public class AgentOpsScenarioBuilderService {
                         .negativeScenariosConfig(jsonService.toMap(draft.getNegativeScenariosConfig()))
                         .loadRunConfig(jsonService.toMap(draft.getLoadRunConfig()))
                         .traceCheckConfig(jsonService.toMap(draft.getTraceCheckConfig()))
-                        .pipelineConfig(jsonService.toMap(draft.getPipelineConfig()))
+                        .pipelineConfig(pipelineConfig)
                         .status(draft.getStatus())
                         .createdBy(draft.getCreatedBy())
                         .createdAt(draft.getCreatedAt())
@@ -448,6 +595,7 @@ public class AgentOpsScenarioBuilderService {
     }
 
     private ScenarioBuilderDraftRequest toRequest(AgentOpsScenarioDraft draft) {
+        Map<String, Object> pipelineConfig = jsonService.toMap(draft.getPipelineConfig());
         return ScenarioBuilderDraftRequest.builder()
                 .draftId(draft.getId())
                 .projectId(draft.getProjectId())
@@ -465,6 +613,7 @@ public class AgentOpsScenarioBuilderService {
                 .expectedJsonSchemaArtifactId(draft.getExpectedJsonSchemaArtifactId())
                 .expectedJsonSchemaName(draft.getExpectedJsonSchemaName())
                 .successCriteria(draft.getSuccessCriteria())
+                .criteria(requestCriteriaFromConfig(pipelineConfig))
                 .requireHumanApproval(draft.isRequireHumanApproval())
                 .saveArtifacts(draft.isSaveArtifacts())
                 .compareWithBaseline(draft.isCompareWithBaseline())
@@ -474,7 +623,7 @@ public class AgentOpsScenarioBuilderService {
                 .negativeScenariosConfig(jsonService.toMap(draft.getNegativeScenariosConfig()))
                 .loadRunConfig(jsonService.toMap(draft.getLoadRunConfig()))
                 .traceCheckConfig(jsonService.toMap(draft.getTraceCheckConfig()))
-                .pipelineConfig(jsonService.toMap(draft.getPipelineConfig()))
+                .pipelineConfig(pipelineConfig)
                 .createdBy(draft.getCreatedBy())
                 .build();
     }
@@ -531,6 +680,25 @@ public class AgentOpsScenarioBuilderService {
                 .language(textFromMap(request.pipelineConfig(), "language"))
                 .modelName(trimOrEmpty(request.modelId()))
                 .temperature(decimalFromMap(request.pipelineConfig(), "temperature"))
+                .maxTokens(number(request.pipelineConfig(), "maxTokens", number(request.loadRunConfig(), "maxTokens", 0)) > 0
+                        ? number(request.pipelineConfig(), "maxTokens", number(request.loadRunConfig(), "maxTokens", 0))
+                        : null)
+                .timeoutSeconds(number(request.loadRunConfig(), "timeoutSeconds", number(request.pipelineConfig(), "timeoutSeconds", 0)) > 0
+                        ? number(request.loadRunConfig(), "timeoutSeconds", number(request.pipelineConfig(), "timeoutSeconds", 0))
+                        : null)
+                .parallelism(number(request.loadRunConfig(), "parallelism", 0) > 0
+                        ? number(request.loadRunConfig(), "parallelism", 0)
+                        : null)
+                .retryCount(number(request.loadRunConfig(), "retryCount", number(request.pipelineConfig(), "retryCount", 0)))
+                .stopOnCriticalFailure(booleanFromMap(request.loadRunConfig(), "stopOnCriticalFailure"))
+                .runMode(firstNonBlank(textFromMap(request.loadRunConfig(), "runMode"), textFromMap(request.pipelineConfig(), "runMode")))
+                .expectedJsonSchemaArtifactId(request.expectedJsonSchemaArtifactId())
+                .expectedJsonSchemaName(blankToNull(request.expectedJsonSchemaName()))
+                .expectedJsonSchema(firstNonEmptyMap(
+                        mapFromMap(request.pipelineConfig(), "expectedJsonSchema"),
+                        mapFromMap(request.pipelineConfig(), "jsonSchema"),
+                        mapFromMap(request.pipelineConfig(), "schema")
+                ))
                 .scenarioBuilderDraftId(draftId)
                 .createdBy(actor)
                 .build();
@@ -628,12 +796,17 @@ public class AgentOpsScenarioBuilderService {
         if (!isBlank(request.checkType()) && checkTypes().stream().noneMatch(type -> type.value().equalsIgnoreCase(request.checkType().trim()))) {
             errors.add(fieldError("checkType", "Выбранный тип проверки не поддерживается."));
         }
+        validateCriteria(request, errors, warnings);
         BigDecimal threshold = defaultThreshold(request.qualityThreshold());
         if (threshold.compareTo(BigDecimal.ZERO) < 0 || threshold.compareTo(BigDecimal.valueOf(100)) > 0) {
             errors.add(fieldError("qualityThreshold", "Порог качества должен быть от 0 до 100."));
         }
         if (Boolean.TRUE.equals(request.compareWithBaseline()) && request.baselineId() == null) {
-            warnings.add("Сравнение с эталоном включено, но эталон не выбран.");
+            if (launchMode) {
+                errors.add(fieldError("baselineId", "Выберите эталонный запуск или отключите сравнение с эталоном."));
+            } else {
+                warnings.add("Сравнение с эталоном включено, но эталон не выбран.");
+            }
         }
         if (launchMode) {
             if (request.datasetId() == null && isBlank(request.packageCode())) {
@@ -829,6 +1002,33 @@ public class AgentOpsScenarioBuilderService {
                 .build();
     }
 
+    private Mono<List<ScenarioBuilderWorkspaceResponse.BaselineOptionDto>> baselineOptions(UUID projectId) {
+        return scorecardRepository.findRecentWithRunId(projectId, 20)
+                .map(this::baselineOption)
+                .collectList();
+    }
+
+    private ScenarioBuilderWorkspaceResponse.BaselineOptionDto baselineOption(AgentOpsScorecard scorecard) {
+        String scoreLabel = scorecard.getTotalScore() == null
+                ? "без балла"
+                : normalizeScore(scorecard.getTotalScore()).stripTrailingZeros().toPlainString();
+        String label = firstNonBlank(scorecard.getAgentName(), "Запуск")
+                + " · "
+                + scoreLabel
+                + (scorecard.getCalculatedAt() == null ? "" : " · " + scorecard.getCalculatedAt().toLocalDate());
+        return ScenarioBuilderWorkspaceResponse.BaselineOptionDto.builder()
+                .id(scorecard.getId())
+                .runId(scorecard.getRunId())
+                .label(label)
+                .score(normalizeScore(scorecard.getTotalScore()))
+                .verdict(scorecard.getVerdict())
+                .agentName(scorecard.getAgentName())
+                .modelVersionId(scorecard.getModelVersionId() == null ? null : scorecard.getModelVersionId().toString())
+                .projectId(scorecard.getProjectId())
+                .calculatedAt(scorecard.getCalculatedAt())
+                .build();
+    }
+
     private List<ScenarioBuilderWorkspaceResponse.OptionDto> checkTypes() {
         return List.of(
                 option("functional", "Функциональная", "Проверка корректности ответа"),
@@ -965,6 +1165,184 @@ public class AgentOpsScenarioBuilderService {
                         .orElse(promptVersionId.trim()));
     }
 
+    private Map<String, Object> normalizedPipelineConfig(ScenarioBuilderDraftRequest request) {
+        Map<String, Object> config = new LinkedHashMap<>();
+        if (request != null && request.pipelineConfig() != null) {
+            config.putAll(request.pipelineConfig());
+        }
+        if (request != null && request.criteria() != null) {
+            config.put("criteria", request.criteria().stream()
+                    .filter(Objects::nonNull)
+                    .map(this::criterionToMap)
+                    .toList());
+        }
+        return config;
+    }
+
+    private Map<String, Object> criterionToMap(ScenarioBuilderDraftRequest.ScenarioCriterionDto criterion) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        putIfNotBlank(result, "code", criterion.code());
+        putIfNotBlank(result, "name", criterion.name());
+        putIfNotBlank(result, "description", criterion.description());
+        putIfNotBlank(result, "metricCode", criterion.metricCode());
+        putIfNotNull(result, "weight", criterion.weight());
+        putIfNotNull(result, "threshold", criterion.threshold());
+        putIfNotNull(result, "required", criterion.required());
+        putIfNotBlank(result, "statusRule", criterion.statusRule());
+        return result;
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<ScenarioBuilderDraftRequest.ScenarioCriterionDto> requestCriteriaFromConfig(Map<String, Object> config) {
+        Object raw = config == null ? null : config.get("criteria");
+        if (!(raw instanceof List<?> list)) {
+            return List.of();
+        }
+        return list.stream()
+                .filter(Map.class::isInstance)
+                .map(item -> criterionFromMap((Map<String, Object>) item))
+                .toList();
+    }
+
+    private List<ScenarioBuilderDraftResponse.ScenarioBuilderCriterionDto> responseCriteriaFromConfig(Map<String, Object> config) {
+        return requestCriteriaFromConfig(config).stream()
+                .map(criterion -> ScenarioBuilderDraftResponse.ScenarioBuilderCriterionDto.builder()
+                        .code(criterion.code())
+                        .name(criterion.name())
+                        .description(criterion.description())
+                        .metricCode(criterion.metricCode())
+                        .weight(criterion.weight())
+                        .threshold(criterion.threshold())
+                        .required(criterion.required())
+                        .statusRule(criterion.statusRule())
+                        .build())
+                .toList();
+    }
+
+    private ScenarioBuilderDraftRequest.ScenarioCriterionDto criterionFromMap(Map<String, Object> item) {
+        return ScenarioBuilderDraftRequest.ScenarioCriterionDto.builder()
+                .code(textFrom(item, "code", "id"))
+                .name(textFrom(item, "name", "label", "title"))
+                .description(textFrom(item, "description", "helpText", "hint"))
+                .metricCode(textFrom(item, "metricCode", "metric", "signalCode"))
+                .weight(decimalValue(firstObject(item, "weight", "weightPercent")))
+                .threshold(decimalValue(firstObject(item, "threshold", "minScore", "target")))
+                .required(booleanValue(firstObject(item, "required", "mandatory")))
+                .statusRule(textFrom(item, "statusRule", "rule"))
+                .build();
+    }
+
+    private List<ScenarioBuilderDraftRequest.ScenarioCriterionDto> effectiveCriteria(ScenarioBuilderDraftRequest request) {
+        if (request == null) {
+            return List.of();
+        }
+        if (request.criteria() != null) {
+            return request.criteria().stream().filter(Objects::nonNull).toList();
+        }
+        return requestCriteriaFromConfig(request.pipelineConfig());
+    }
+
+    private void validateCriteria(
+            ScenarioBuilderDraftRequest request,
+            List<ScenarioBuilderDraftResponse.FieldErrorDto> errors,
+            List<String> warnings
+    ) {
+        List<ScenarioBuilderDraftRequest.ScenarioCriterionDto> criteria = effectiveCriteria(request);
+        if (criteria.isEmpty()) {
+            return;
+        }
+        BigDecimal weightSum = BigDecimal.ZERO;
+        for (int index = 0; index < criteria.size(); index++) {
+            ScenarioBuilderDraftRequest.ScenarioCriterionDto criterion = criteria.get(index);
+            String fieldPrefix = "criteria[" + index + "]";
+            if (isBlank(criterion.code()) && isBlank(criterion.metricCode())) {
+                errors.add(fieldError(fieldPrefix + ".code", "Укажите код критерия или связанную метрику."));
+            }
+            if (isBlank(criterion.name())) {
+                errors.add(fieldError(fieldPrefix + ".name", "Укажите название критерия."));
+            }
+            BigDecimal weight = criterion.weight();
+            if (weight == null || weight.compareTo(BigDecimal.ZERO) <= 0) {
+                errors.add(fieldError(fieldPrefix + ".weight", "Вес критерия должен быть больше 0."));
+            } else {
+                weightSum = weightSum.add(normalizeCriterionWeight(weight));
+            }
+            BigDecimal threshold = criterion.threshold();
+            if (threshold != null && (threshold.compareTo(BigDecimal.ZERO) < 0 || threshold.compareTo(BigDecimal.valueOf(100)) > 0)) {
+                errors.add(fieldError(fieldPrefix + ".threshold", "Порог критерия должен быть от 0 до 100."));
+            }
+        }
+        if (errors.stream().noneMatch(error -> error.field().startsWith("criteria"))
+                && weightSum.subtract(BigDecimal.ONE).abs().compareTo(new BigDecimal("0.01")) > 0) {
+            warnings.add("Сумма весов критериев отличается от 1.00; итоговый скор будет нормализован при расчете.");
+        }
+    }
+
+    private BigDecimal normalizeCriterionWeight(BigDecimal value) {
+        if (value == null) {
+            return BigDecimal.ZERO;
+        }
+        return value.compareTo(BigDecimal.ONE) > 0
+                ? value.divide(BigDecimal.valueOf(100), 6, RoundingMode.HALF_UP)
+                : value;
+    }
+
+    private void putIfNotBlank(Map<String, Object> target, String key, String value) {
+        if (!isBlank(value)) {
+            target.put(key, value.trim());
+        }
+    }
+
+    private void putIfNotNull(Map<String, Object> target, String key, Object value) {
+        if (value != null) {
+            target.put(key, value);
+        }
+    }
+
+    private Object firstObject(Map<String, Object> source, String... keys) {
+        if (source == null || keys == null) {
+            return null;
+        }
+        for (String key : keys) {
+            if (source.containsKey(key)) {
+                return source.get(key);
+            }
+        }
+        return null;
+    }
+
+    private String textFrom(Map<String, Object> source, String... keys) {
+        Object value = firstObject(source, keys);
+        return value instanceof String text && !text.isBlank() ? text.trim() : null;
+    }
+
+    private BigDecimal decimalValue(Object value) {
+        if (value instanceof BigDecimal decimal) {
+            return decimal;
+        }
+        if (value instanceof Number number) {
+            return BigDecimal.valueOf(number.doubleValue());
+        }
+        if (value instanceof String text && !text.isBlank()) {
+            try {
+                return new BigDecimal(text.trim());
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private Boolean booleanValue(Object value) {
+        if (value instanceof Boolean bool) {
+            return bool;
+        }
+        if (value instanceof String text && !text.isBlank()) {
+            return Boolean.parseBoolean(text.trim());
+        }
+        return null;
+    }
+
     private Json toJson(Map<String, Object> value) {
         return jsonService.toJson(value == null ? Map.of() : value);
     }
@@ -983,6 +1361,16 @@ public class AgentOpsScenarioBuilderService {
 
     private BigDecimal defaultThreshold(BigDecimal threshold) {
         return threshold == null ? DEFAULT_QUALITY_THRESHOLD : threshold;
+    }
+
+    private BigDecimal normalizeScore(BigDecimal score) {
+        if (score == null) {
+            return null;
+        }
+        BigDecimal normalized = score.compareTo(BigDecimal.ONE) > 0
+                ? score.divide(BigDecimal.valueOf(100), 6, RoundingMode.HALF_UP)
+                : score;
+        return normalized.max(BigDecimal.ZERO).min(BigDecimal.ONE).setScale(4, RoundingMode.HALF_UP);
     }
 
     private BigDecimal inputRatePerMillion() {
@@ -1057,6 +1445,51 @@ public class AgentOpsScenarioBuilderService {
             }
         }
         return null;
+    }
+
+    private Boolean booleanFromMap(Map<String, Object> source, String key) {
+        if (source == null || !source.containsKey(key)) {
+            return null;
+        }
+        Object value = source.get(key);
+        if (value instanceof Boolean bool) {
+            return bool;
+        }
+        if (value instanceof String text && !text.isBlank()) {
+            return Boolean.parseBoolean(text.trim());
+        }
+        return null;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> mapFromMap(Map<String, Object> source, String key) {
+        if (source == null || !source.containsKey(key)) {
+            return Map.of();
+        }
+        Object value = source.get(key);
+        if (value instanceof Map<?, ?> map) {
+            Map<String, Object> result = new LinkedHashMap<>();
+            map.forEach((entryKey, entryValue) -> {
+                if (entryKey != null) {
+                    result.put(entryKey.toString(), entryValue);
+                }
+            });
+            return result;
+        }
+        return Map.of();
+    }
+
+    @SafeVarargs
+    private final Map<String, Object> firstNonEmptyMap(Map<String, Object>... values) {
+        if (values == null) {
+            return Map.of();
+        }
+        for (Map<String, Object> value : values) {
+            if (value != null && !value.isEmpty()) {
+                return value;
+            }
+        }
+        return Map.of();
     }
 
     private UUID parseUuid(String value) {

@@ -171,10 +171,13 @@ public class AgentOpsScenarioPipelineService {
     ) {
         List<AgentOpsRunTraceEvent> safeEvents = events == null ? List.of() : events;
         boolean failed = safeEvents.stream().anyMatch(this::failedEvent);
+        boolean skipped = !safeEvents.isEmpty() && safeEvents.stream().allMatch(this::skippedEvent);
         String missingMessage = missingReason(definition, success);
         ScenarioBuilderStepStatus status = safeEvents.isEmpty()
                 ? definition.missingStatus()
-                : failed ? ScenarioBuilderStepStatus.FAILED : ScenarioBuilderStepStatus.DONE;
+                : failed ? ScenarioBuilderStepStatus.FAILED
+                : skipped ? ScenarioBuilderStepStatus.SKIPPED
+                : ScenarioBuilderStepStatus.DONE;
         OffsetDateTime startedAt = earliestStartedAt(safeEvents);
         OffsetDateTime finishedAt = latestFinishedAt(safeEvents);
         Long durationMs = durationMs(safeEvents, startedAt, finishedAt);
@@ -282,6 +285,14 @@ public class AgentOpsScenarioPipelineService {
                 || "timeout".equals(status)
                 || "cancelled".equals(status)
                 || "canceled".equals(status);
+    }
+
+    private boolean skippedEvent(AgentOpsRunTraceEvent event) {
+        if (event == null) {
+            return false;
+        }
+        String status = normalize(event.getStatus());
+        return "skipped".equals(status) || "skip".equals(status);
     }
 
     private String firstFailureMessage(List<AgentOpsRunTraceEvent> events, String fallback) {

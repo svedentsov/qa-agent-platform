@@ -216,7 +216,7 @@ class RunInspectorServiceTest {
         assertNotNull(response);
         assertEquals(runId, response.runHeader().runId());
         assertEquals(scenarioBuilderDraftId, response.runHeader().scenarioBuilderDraftId());
-        assertEquals("/agentops/scenarios/new?draftId=" + scenarioBuilderDraftId, response.runHeader().scenarioBuilderUrl());
+        assertEquals("/ai-agent-testing/scenarios/new?draftId=" + scenarioBuilderDraftId, response.runHeader().scenarioBuilderUrl());
         assertEquals("Возврат товара", response.runHeader().scenario());
         assertTrue(response.rawSignals().stream().anyMatch(signal -> "response_time".equals(signal.code())));
         assertTrue(response.derivedSignals().stream().anyMatch(signal -> "responsiveness_score".equals(signal.code())));

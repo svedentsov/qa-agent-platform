@@ -51,6 +51,25 @@ public interface AgentOpsScorecardRepository extends ReactiveCrudRepository<Agen
     @Query("""
             SELECT *
             FROM agentops_scorecards
+            WHERE run_id IS NOT NULL
+              AND (:projectId IS NULL OR project_id = :projectId)
+              AND (:modelVersionId IS NULL OR model_version_id = :modelVersionId)
+              AND (:agentName IS NULL OR agent_name = :agentName)
+              AND (:excludedScorecardId IS NULL OR id <> :excludedScorecardId)
+            ORDER BY calculated_at DESC
+            LIMIT :limit
+            """)
+    Flux<AgentOpsScorecard> findRecentComparable(
+            UUID projectId,
+            UUID modelVersionId,
+            String agentName,
+            UUID excludedScorecardId,
+            int limit
+    );
+
+    @Query("""
+            SELECT *
+            FROM agentops_scorecards
             WHERE model_version_id = :modelVersionId
               AND (:projectId IS NULL OR project_id = :projectId)
               AND (:agentName IS NULL OR agent_name = :agentName)

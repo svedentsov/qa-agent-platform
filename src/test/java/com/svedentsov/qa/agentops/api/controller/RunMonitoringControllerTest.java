@@ -231,7 +231,7 @@ class RunMonitoringControllerTest {
                                 .build())
                         .failedMetrics(List.of())
                         .traceEventCount(3)
-                        .promotionContext(Map.of("scenarioBuilderPath", "/agentops/scenarios/new?draftId=" + draftId))
+                        .promotionContext(Map.of("scenarioBuilderPath", "/ai-agent-testing/scenarios/new?draftId=" + draftId))
                         .createdAt(OffsetDateTime.parse("2026-05-21T10:30:00Z"))
                         .build()));
 

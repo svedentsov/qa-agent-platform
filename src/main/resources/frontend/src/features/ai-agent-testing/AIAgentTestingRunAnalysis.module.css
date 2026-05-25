@@ -426,6 +426,26 @@
   white-space: nowrap;
 }
 
+.scenarioNameButton {
+  min-width: 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: hsl(var(--foreground));
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+  padding: 0;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scenarioNameButton:hover {
+  color: hsl(var(--primary));
+}
+
 .criterionMeta,
 .checkSummary,
 .traceMessage,

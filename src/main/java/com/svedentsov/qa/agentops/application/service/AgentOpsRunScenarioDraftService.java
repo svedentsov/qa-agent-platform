@@ -289,8 +289,8 @@ public class AgentOpsRunScenarioDraftService {
         put(context, "sourceRunId", runId.toString());
         put(context, "draftId", draft.draftId() == null ? null : draft.draftId().toString());
         put(context, "scenarioBuilderPath", draft.draftId() == null
-                ? "/agentops/scenarios/new"
-                : "/agentops/scenarios/new?draftId=" + draft.draftId() + "&sourceRunId=" + runId);
+                ? "/ai-agent-testing/scenarios/new"
+                : "/ai-agent-testing/scenarios/new?draftId=" + draft.draftId() + "&sourceRunId=" + runId);
         put(context, "failedMetricCount", failedMetrics.size());
         put(context, "traceEventCount", inspector.traceEvents() == null ? 0 : inspector.traceEvents().size());
         put(context, "validationValid", draft.validation() == null || draft.validation().valid());

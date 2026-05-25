@@ -130,6 +130,7 @@ export interface ServerMessageDto {
   content: string;
   createdAt: string;
   taskId?: string;
+  requestId?: string;
   sourceCitations?: SourceCitation[];
   queryFormationHistory?: QueryFormationStep[];
   finalPrompt?: string;
@@ -143,6 +144,7 @@ export interface ServerMessageDto {
 export interface Message {
   id: string;
   taskId?: string;
+  requestId?: string;
   type: 'user' | 'assistant';
   text: string;
   createdAt: string;

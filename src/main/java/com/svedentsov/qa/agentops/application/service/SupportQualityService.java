@@ -131,82 +131,87 @@ public class SupportQualityService {
             return Mono.error(new IllegalArgumentException("support quality run request is required"));
         }
         String agentName = requireText(request.agentName(), "agentName");
-        String modelName = requireText(request.modelName(), "modelName");
         String environment = normalizeEnvironment(request.environment());
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
 
         return modelVersionResolver.resolveSupportQuality(request.modelVersionId(), request.projectId())
-                .flatMap(resolvedVersion -> resolvePackageByCode(request.packageCode())
-                .flatMap(activePackage -> scenarioRepository.findByPackageIdAndActiveTrueOrderBySortOrderAsc(activePackage.getId())
-                        .collectList()
-                        .filter(scenarios -> !scenarios.isEmpty())
-                        .switchIfEmpty(Mono.error(new IllegalArgumentException("Scenario package has no active scenarios: " + activePackage.getCode())))
-                        .flatMap(scenarios -> actorResolver.resolve(request.createdBy()).flatMap(actor -> {
-                            AgentOpsPackageScenario primaryScenario = scenarios.getFirst();
-                            UUID modelVersionId = resolvedVersion.getId();
-                            AgentOpsEvaluationRun run = AgentOpsEvaluationRun.builder()
-                                    .packageId(activePackage.getId())
-                                    .modelVersionId(modelVersionId)
-                                    .projectId(request.projectId())
-                                    .environment(environment)
-                                    .agentName(agentName)
-                                    .agentLevel(blankToNull(request.agentLevel()))
-                                    .status("running")
-                                    .language(blankToDefault(request.language(), primaryScenario.getLocale()))
-                                    .modelName(modelName)
-                                    .temperature(request.temperature())
-                                    .scenarioBuilderDraftId(request.scenarioBuilderDraftId())
-                                    .createdBy(actor)
-                                    .startedAt(now)
-                                    .createdAt(now)
-                                    .updatedAt(now)
-                                    .build();
-                            return runRepository.save(run)
-                                    .flatMap(savedRun -> {
-                                        savedRun.setDialogRef("/api/v1/agentops/evaluation-runs/" + savedRun.getId() + "/dialog");
-                                        savedRun.setLogRef("/api/v1/agentops/evaluation-runs/" + savedRun.getId() + "/log");
-                                        return scoringRuleResolver.resolve(modelVersionId)
-                                                .flatMap(metricRules -> metricDefinitionRepository
-                                                        .findAllById(metricRules.stream()
-                                                                .map(ScoringMetricRule::metricId)
-                                                                .filter(java.util.Objects::nonNull)
-                                                                .distinct()
-                                                                .toList())
-                                                        .collectMap(AgentOpsMetricDefinition::getId)
-                                                        .flatMap(definitionsById -> scenarioExecutionService.runScenarios(
-                                                                savedRun,
-                                                                scenarios,
-                                                                metricRules,
-                                                                definitionsById,
-                                                                request
-                                                        )
-                                                                .map(executions -> Map.entry(metricRules, executions))))
-                                                .flatMap(entry -> {
-                                                    List<ScoringMetricRule> metricRules = entry.getKey();
-                                                    List<SupportQualityScenarioExecutionService.ScenarioExecution> executions = entry.getValue();
-                                                    return runRepository.findById(savedRun.getId())
-                                                            .defaultIfEmpty(savedRun)
-                                                            .flatMap(currentRun -> {
-                                                                if (isPaused(currentRun)) {
-                                                                    return pauseRun(currentRun, executions);
-                                                                }
-                                                                return calculateScorecard(
-                                                                        modelVersionId,
-                                                                        request,
-                                                                        savedRun.getId(),
-                                                                        savedRun.getAgentName(),
-                                                                        savedRun.getAgentLevel(),
-                                                                        metricValuesFromExecutions(request.metricValues(), executions, metricRules)
-                                                                )
-                                                                        .flatMap(scorecard -> completeRun(savedRun, executions, scorecard));
+                .flatMap(resolvedVersion -> {
+                    String modelName = blankToDefault(
+                            request.modelName(),
+                            blankToDefault(resolvedVersion.getVersion(), resolvedVersion.getId().toString())
+                    );
+                    return resolvePackageByCode(request.packageCode())
+                            .flatMap(activePackage -> scenarioRepository.findByPackageIdAndActiveTrueOrderBySortOrderAsc(activePackage.getId())
+                                    .collectList()
+                                    .filter(scenarios -> !scenarios.isEmpty())
+                                    .switchIfEmpty(Mono.error(new IllegalArgumentException("Scenario package has no active scenarios: " + activePackage.getCode())))
+                                    .flatMap(scenarios -> actorResolver.resolve(request.createdBy()).flatMap(actor -> {
+                                        AgentOpsPackageScenario primaryScenario = scenarios.getFirst();
+                                        UUID modelVersionId = resolvedVersion.getId();
+                                        AgentOpsEvaluationRun run = AgentOpsEvaluationRun.builder()
+                                                .packageId(activePackage.getId())
+                                                .modelVersionId(modelVersionId)
+                                                .projectId(request.projectId())
+                                                .environment(environment)
+                                                .agentName(agentName)
+                                                .agentLevel(blankToNull(request.agentLevel()))
+                                                .status("running")
+                                                .language(blankToDefault(request.language(), primaryScenario.getLocale()))
+                                                .modelName(modelName)
+                                                .temperature(request.temperature())
+                                                .scenarioBuilderDraftId(request.scenarioBuilderDraftId())
+                                                .createdBy(actor)
+                                                .startedAt(now)
+                                                .createdAt(now)
+                                                .updatedAt(now)
+                                                .build();
+                                        return runRepository.save(run)
+                                                .flatMap(savedRun -> {
+                                                    savedRun.setDialogRef("/api/v1/agentops/evaluation-runs/" + savedRun.getId() + "/dialog");
+                                                    savedRun.setLogRef("/api/v1/agentops/evaluation-runs/" + savedRun.getId() + "/log");
+                                                    return scoringRuleResolver.resolve(modelVersionId)
+                                                            .flatMap(metricRules -> metricDefinitionRepository
+                                                                    .findAllById(metricRules.stream()
+                                                                            .map(ScoringMetricRule::metricId)
+                                                                            .filter(java.util.Objects::nonNull)
+                                                                            .distinct()
+                                                                            .toList())
+                                                                    .collectMap(AgentOpsMetricDefinition::getId)
+                                                                    .flatMap(definitionsById -> scenarioExecutionService.runScenarios(
+                                                                            savedRun,
+                                                                            scenarios,
+                                                                            metricRules,
+                                                                            definitionsById,
+                                                                            request
+                                                                    )
+                                                                            .map(executions -> Map.entry(metricRules, executions))))
+                                                            .flatMap(entry -> {
+                                                                List<ScoringMetricRule> metricRules = entry.getKey();
+                                                                List<SupportQualityScenarioExecutionService.ScenarioExecution> executions = entry.getValue();
+                                                                return runRepository.findById(savedRun.getId())
+                                                                        .defaultIfEmpty(savedRun)
+                                                                        .flatMap(currentRun -> {
+                                                                            if (isPaused(currentRun)) {
+                                                                                return pauseRun(currentRun, executions);
+                                                                            }
+                                                                            return calculateScorecard(
+                                                                                    modelVersionId,
+                                                                                    request,
+                                                                                    savedRun.getId(),
+                                                                                    savedRun.getAgentName(),
+                                                                                    savedRun.getAgentLevel(),
+                                                                                    metricValuesFromExecutions(request.metricValues(), executions, metricRules)
+                                                                            )
+                                                                                    .flatMap(scorecard -> completeRun(savedRun, executions, scorecard));
+                                                                        })
+                                                                        .onErrorResume(error -> failRun(savedRun, executions, error));
                                                             })
-                                                            .onErrorResume(error -> failRun(savedRun, executions, error));
-                                                })
-                                                .onErrorResume(error -> failRun(savedRun, List.of(), error))
-                                                .flatMap(response -> recordRunStartedAudit(savedRun, activePackage, scenarios, request, response, actor)
-                                                        .thenReturn(response));
-                                    });
-                        }))));
+                                                            .onErrorResume(error -> failRun(savedRun, List.of(), error))
+                                                            .flatMap(response -> recordRunStartedAudit(savedRun, activePackage, scenarios, request, response, actor)
+                                                                    .thenReturn(response));
+                                                });
+                                    })));
+                });
     }
 
     public Mono<SupportQualityPageResponse.RunPreviewDto> getRunPreview(UUID runId) {
