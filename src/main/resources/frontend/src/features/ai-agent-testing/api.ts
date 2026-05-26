@@ -1,10 +1,13 @@
 import { api } from '../../api';
 import {
   AIAgentTestingOverview,
+  AIAgentTestingBaselineComparison,
   AIAgentTestingRunCompare,
   AIAgentTestingRunDetail,
   AIAgentTestingScenarioCatalog,
   AIAgentTestingScenarioDetail,
+  BaselineComparisonQuery,
+  BaselinePromotionResult,
   RuntimeDiagnosticsQuery,
   RuntimeDiagnosticsResponse,
   ScenarioApprovalChecklistDto,
@@ -57,6 +60,35 @@ export async function compareAIAgentTestingRuns(
   const response = await api.get<AIAgentTestingRunCompare>('/ai-agent-testing/runs/compare', {
     params: { leftRunId, rightRunId },
   });
+  return response.data;
+}
+
+export async function getAIAgentTestingBaselineComparison(
+  candidateRunId: string,
+  query: BaselineComparisonQuery = {}
+): Promise<AIAgentTestingBaselineComparison> {
+  const response = await api.get<AIAgentTestingBaselineComparison>(
+    `/agentops/runs/${encodeURIComponent(candidateRunId)}/baseline-comparison`,
+    {
+      params: {
+        leftRunId: query.leftRunId,
+        baselineRunId: query.baselineRunId,
+        scenarioId: query.scenarioId,
+        packageId: query.packageId,
+        selectedMetric: query.selectedMetric,
+        selectedAssertion: query.selectedAssertion,
+      },
+    }
+  );
+  return response.data;
+}
+
+export async function promoteAIAgentTestingCandidateBaseline(
+  candidateRunId: string
+): Promise<BaselinePromotionResult> {
+  const response = await api.post<BaselinePromotionResult>(
+    `/agentops/runs/${encodeURIComponent(candidateRunId)}/baseline-comparison/promote`
+  );
   return response.data;
 }
 

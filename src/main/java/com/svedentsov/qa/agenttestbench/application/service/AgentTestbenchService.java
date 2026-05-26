@@ -7,6 +7,7 @@ import com.svedentsov.qa.agenttestbench.api.dto.AgentTestbenchDtos.AgentCatalogG
 import com.svedentsov.qa.agenttestbench.api.dto.AgentTestbenchDtos.AgentCatalogItemDto;
 import com.svedentsov.qa.agenttestbench.api.dto.AgentTestbenchDtos.ArtifactDto;
 import com.svedentsov.qa.agenttestbench.api.dto.AgentTestbenchDtos.BaselineDto;
+import com.svedentsov.qa.agenttestbench.api.dto.AgentTestbenchDtos.CaseResultDto;
 import com.svedentsov.qa.agenttestbench.api.dto.AgentTestbenchDtos.CompareRunsResponse;
 import com.svedentsov.qa.agenttestbench.api.dto.AgentTestbenchDtos.QualityCheckDto;
 import com.svedentsov.qa.agenttestbench.api.dto.AgentTestbenchDtos.RunCreateRequest;
@@ -211,6 +212,39 @@ public class AgentTestbenchService {
                         )));
     }
 
+    public Flux<CaseResultDto> getRunCaseResults(UUID runId) {
+        if (runId == null) {
+            return Flux.empty();
+        }
+        return databaseClient.sql("""
+                        SELECT id, run_id, case_key, title, status, score, latency_ms, cost_usd,
+                               request_payload::text AS request_payload_json,
+                               response_payload::text AS response_payload_json,
+                               metadata::text AS metadata_json,
+                               sort_order, created_at
+                        FROM agent_testbench_case_results
+                        WHERE run_id = :runId
+                        ORDER BY sort_order ASC, case_key ASC
+                        """)
+                .bind("runId", runId)
+                .map((row, metadata) -> new CaseResultDto(
+                        row.get("id", UUID.class),
+                        row.get("run_id", UUID.class),
+                        row.get("case_key", String.class),
+                        row.get("title", String.class),
+                        row.get("status", String.class),
+                        row.get("score", Double.class),
+                        row.get("latency_ms", Double.class),
+                        row.get("cost_usd", Double.class),
+                        readMap(row.get("request_payload_json", String.class)),
+                        readMap(row.get("response_payload_json", String.class)),
+                        readMap(row.get("metadata_json", String.class)),
+                        number(row.get("sort_order", Integer.class), 0),
+                        row.get("created_at", OffsetDateTime.class)
+                ))
+                .all();
+    }
+
     public Flux<TestbenchRunDto> getRuns(String agentName, UUID scenarioId, int limit) {
         int normalizedLimit = limit <= 0 ? 10 : Math.min(limit, 50);
         String sql = """
@@ -407,6 +441,10 @@ public class AgentTestbenchService {
                 .then(deleteQualityChecks(run.id()))
                 .thenMany(Flux.fromIterable(result.qualityChecks()))
                 .concatMap(check -> insertQualityCheck(run.id(), check))
+                .then(deleteCaseResults(run.id()))
+                .thenMany(Flux.fromIterable(extractTestCases(result.parsedOutput())))
+                .index()
+                .concatMap(tuple -> insertCaseResult(run.id(), tuple.getT2(), tuple.getT1().intValue() + 1))
                 .then();
     }
 
@@ -711,6 +749,72 @@ public class AgentTestbenchService {
                 .then();
     }
 
+    private Mono<Void> deleteCaseResults(UUID runId) {
+        return databaseClient.sql("DELETE FROM agent_testbench_case_results WHERE run_id = :runId")
+                .bind("runId", runId)
+                .fetch()
+                .rowsUpdated()
+                .then();
+    }
+
+    private Mono<Void> insertCaseResult(UUID runId, Map<String, Object> testCase, int sortOrder) {
+        String caseKey = firstNonBlank(
+                stringValue(testCase.get("id")),
+                stringValue(testCase.get("caseId")),
+                stringValue(testCase.get("key")),
+                "case-" + sortOrder
+        );
+        String title = firstNonBlank(
+                stringValue(testCase.get("title")),
+                stringValue(testCase.get("name")),
+                stringValue(testCase.get("requirement")),
+                caseKey
+        );
+        String status = firstNonBlank(
+                stringValue(testCase.get("status")),
+                stringValue(testCase.get("verdict")),
+                "PASS"
+        );
+        Map<String, Object> responsePayload = new LinkedHashMap<>(testCase);
+        responsePayload.remove("steps");
+        responsePayload.remove("preconditions");
+        Map<String, Object> metadata = new LinkedHashMap<>(testCase);
+        DatabaseClient.GenericExecuteSpec spec = databaseClient.sql("""
+                        INSERT INTO agent_testbench_case_results (
+                            run_id, case_key, title, status, score, latency_ms, cost_usd,
+                            request_payload, response_payload, metadata, sort_order, created_at
+                        )
+                        VALUES (
+                            :runId, :caseKey, :title, :status, :score, :latencyMs, :costUsd,
+                            :requestPayload, :responsePayload, :metadata, :sortOrder, NOW()
+                        )
+                        ON CONFLICT (run_id, case_key) DO UPDATE SET
+                            title = EXCLUDED.title,
+                            status = EXCLUDED.status,
+                            score = EXCLUDED.score,
+                            latency_ms = EXCLUDED.latency_ms,
+                            cost_usd = EXCLUDED.cost_usd,
+                            request_payload = EXCLUDED.request_payload,
+                            response_payload = EXCLUDED.response_payload,
+                            metadata = EXCLUDED.metadata,
+                            sort_order = EXCLUDED.sort_order
+                        """)
+                .bind("runId", runId)
+                .bind("caseKey", caseKey)
+                .bind("title", title)
+                .bind("status", status)
+                .bind("requestPayload", Json.of(toJson(Map.of("caseKey", caseKey))))
+                .bind("responsePayload", Json.of(toJson(responsePayload)))
+                .bind("metadata", Json.of(toJson(metadata)))
+                .bind("sortOrder", sortOrder);
+        spec = bindNullable(spec, "score", firstNumber(testCase, "score", "qualityScore", "caseScore"), Double.class);
+        spec = bindNullable(spec, "latencyMs", firstNumber(testCase, "latencyMs", "durationMs", "latency_ms"), Double.class);
+        spec = bindNullable(spec, "costUsd", firstNumber(testCase, "costUsd", "estimatedCostUsd", "cost_usd"), Double.class);
+        return spec.fetch()
+                .rowsUpdated()
+                .then();
+    }
+
     private Mono<Void> insertArtifact(UUID runId, String type, String title, String uri, Map<String, Object> metadata) {
         return databaseClient.sql("""
                         INSERT INTO agent_testbench_artifacts (run_id, artifact_type, title, internal_uri, metadata, created_at)
@@ -932,6 +1036,23 @@ public class AgentTestbenchService {
         return List.of();
     }
 
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> extractTestCases(Map<String, Object> output) {
+        if (output == null) {
+            return List.of();
+        }
+        for (String key : List.of("testCases", "cases", "items", "results")) {
+            Object value = output.get(key);
+            if (value instanceof List<?> list) {
+                return list.stream()
+                        .filter(Map.class::isInstance)
+                        .map(item -> (Map<String, Object>) item)
+                        .toList();
+            }
+        }
+        return List.of();
+    }
+
     private int testCaseCount(Map<String, Object> output) {
         Object testCases = output.get("testCases");
         return testCases instanceof List<?> list ? list.size() : 0;
@@ -969,6 +1090,39 @@ public class AgentTestbenchService {
             }
         }
         return fallback;
+    }
+
+    private Double firstNumber(Map<String, Object> map, String... keys) {
+        if (map == null) {
+            return null;
+        }
+        for (String key : keys) {
+            Object value = map.get(key);
+            if (value instanceof Number number) {
+                return number.doubleValue();
+            }
+            if (value instanceof String text && !text.isBlank()) {
+                try {
+                    return Double.parseDouble(text);
+                } catch (NumberFormatException ignored) {
+                    return null;
+                }
+            }
+        }
+        return null;
+    }
+
+    private String firstNonBlank(String... values) {
+        for (String value : values) {
+            if (value != null && !value.isBlank() && !"null".equalsIgnoreCase(value)) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    private String stringValue(Object value) {
+        return value == null ? null : String.valueOf(value);
     }
 
     private record RunRow(

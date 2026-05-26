@@ -109,6 +109,23 @@ public final class AgentTestbenchDtos {
     ) {
     }
 
+    public record CaseResultDto(
+            UUID id,
+            UUID runId,
+            String caseKey,
+            String title,
+            String status,
+            Double score,
+            Double latencyMs,
+            Double costUsd,
+            Map<String, Object> requestPayload,
+            Map<String, Object> responsePayload,
+            Map<String, Object> metadata,
+            int sortOrder,
+            OffsetDateTime createdAt
+    ) {
+    }
+
     public record QualityCheckDto(
             String code,
             String title,
