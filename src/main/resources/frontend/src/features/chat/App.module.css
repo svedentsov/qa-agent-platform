@@ -14,7 +14,7 @@
 .dragOverlay {
     position: absolute;
     inset: 0;
-    background-color: hsla(var(--background), 0.9);
+    background-color: hsl(var(--background) / 0.9);
     backdrop-filter: blur(2px);
     z-index: 50;
     display: flex;
@@ -156,9 +156,20 @@
     padding: 1rem;
     margin: 1rem;
     border: 1px solid hsl(var(--destructive));
-    background-color: hsla(var(--destructive), 0.1);
+    background-color: hsl(var(--destructive) / 0.1);
     color: hsl(var(--destructive));
-    border-radius: var(--radius));
+    border-radius: var(--radius);
+}
+
+.streamingMessage {
+    --message-opposite-gutter: clamp(0.75rem, 2vw, 2rem);
+    display: flex;
+    justify-content: flex-start;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    margin-bottom: 0.75rem;
+    padding-right: var(--message-opposite-gutter);
 }
 
 .spinner {

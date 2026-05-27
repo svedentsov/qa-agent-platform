@@ -2,9 +2,12 @@ package com.svedentsov.qa.agentops.api.controller;
 
 import com.svedentsov.qa.agentops.api.dto.response.ScenarioLibraryResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScenarioPackageBulkActionResponse;
+import com.svedentsov.qa.agentops.api.dto.response.ScenarioPackageReleaseReadinessResponse;
 import com.svedentsov.qa.agentops.api.dto.response.SupportQualityRunStartResponse;
 import com.svedentsov.qa.agentops.application.service.AgentOpsPermissionService;
+import com.svedentsov.qa.agentops.application.service.ScenarioPackageReleaseReadinessService;
 import com.svedentsov.qa.agentops.application.service.ScenarioLibraryService;
+import com.svedentsov.qa.shared.exception.AccessDeniedException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -35,13 +38,16 @@ class ScenarioLibraryControllerTest {
     private ScenarioLibraryService scenarioLibraryService;
 
     @Mock
+    private ScenarioPackageReleaseReadinessService releaseReadinessService;
+
+    @Mock
     private AgentOpsPermissionService permissionService;
 
     @BeforeEach
     void setUp() {
         lenient().when(permissionService.require(any())).thenReturn(Mono.empty());
         webTestClient = WebTestClient
-                .bindToController(new ScenarioLibraryController(scenarioLibraryService, permissionService))
+                .bindToController(new ScenarioLibraryController(scenarioLibraryService, releaseReadinessService, permissionService))
                 .build();
     }
 
@@ -131,6 +137,235 @@ class ScenarioLibraryControllerTest {
                 .jsonPath("$.approvalStatus").isEqualTo("approved");
 
         verify(permissionService).require("AGENTOPS_MODEL_PUBLISH");
+    }
+
+    @Test
+    void shouldReturnReleaseReadinessWithViewPermission() {
+        UUID packageId = UUID.randomUUID();
+        when(releaseReadinessService.getReadiness(eq(packageId), any(), eq("production")))
+                .thenReturn(Mono.just(releaseReadiness(packageId, false)));
+
+        webTestClient.get()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/api/v1/agentops/scenario-library/packages/{packageId}/release-readiness")
+                        .queryParam("targetEnvironment", "production")
+                        .build(packageId))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.header.packageId").isEqualTo(packageId.toString())
+                .jsonPath("$.readiness.canPublish").isEqualTo(false)
+                .jsonPath("$.actions.canRunChecks").isEqualTo(true);
+
+        verify(permissionService).require("AGENTOPS_VIEW");
+        verify(releaseReadinessService).getReadiness(eq(packageId), any(), eq("production"));
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenReleaseReadinessIsMissing() {
+        UUID packageId = UUID.randomUUID();
+        when(releaseReadinessService.getReadiness(eq(packageId), any(), eq("production")))
+                .thenReturn(Mono.empty());
+
+        webTestClient.get()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/api/v1/agentops/scenario-library/packages/{packageId}/release-readiness")
+                        .queryParam("targetEnvironment", "production")
+                        .build(packageId))
+                .exchange()
+                .expectStatus().isNotFound();
+
+        verify(permissionService).require("AGENTOPS_VIEW");
+    }
+
+    @Test
+    void shouldReturnForbiddenWhenReleaseReadinessPermissionIsMissing() {
+        UUID packageId = UUID.randomUUID();
+        when(permissionService.require(any()))
+                .thenReturn(Mono.error(new AccessDeniedException("нет прав")));
+
+        webTestClient.get()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/api/v1/agentops/scenario-library/packages/{packageId}/release-readiness")
+                        .queryParam("targetEnvironment", "production")
+                        .build(packageId))
+                .exchange()
+                .expectStatus().isForbidden();
+
+        verify(permissionService).require("AGENTOPS_VIEW");
+    }
+
+    @Test
+    void shouldPublishPackageWithPublishPermission() {
+        UUID packageId = UUID.randomUUID();
+        when(releaseReadinessService.publish(eq(packageId), any(), any()))
+                .thenReturn(Mono.just(releaseReadiness(packageId, true)));
+
+        webTestClient.post()
+                .uri("/api/v1/agentops/scenario-library/packages/{packageId}/publish", packageId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("""
+                        {"targetEnvironment":"production","actor":"Ведущий QA"}
+                        """)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.header.packageId").isEqualTo(packageId.toString())
+                .jsonPath("$.readiness.canPublish").isEqualTo(true);
+
+        verify(permissionService).require("AGENTOPS_MODEL_PUBLISH");
+        verify(releaseReadinessService).publish(eq(packageId), any(), any());
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenPublishGateRejectsPackage() {
+        UUID packageId = UUID.randomUUID();
+        when(releaseReadinessService.publish(eq(packageId), any(), any()))
+                .thenReturn(Mono.error(new IllegalStateException("Publication is blocked")));
+
+        webTestClient.post()
+                .uri("/api/v1/agentops/scenario-library/packages/{packageId}/publish", packageId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("""
+                        {"targetEnvironment":"production","actor":"Ведущий QA"}
+                        """)
+                .exchange()
+                .expectStatus().isBadRequest();
+
+        verify(permissionService).require("AGENTOPS_MODEL_PUBLISH");
+        verify(releaseReadinessService).publish(eq(packageId), any(), any());
+    }
+
+    @Test
+    void shouldRunReleaseChecksWithEditPermission() {
+        UUID packageId = UUID.randomUUID();
+        when(releaseReadinessService.runChecks(eq(packageId), any(), eq("production"), eq("qa-lead")))
+                .thenReturn(Mono.just(releaseReadiness(packageId, false)));
+
+        webTestClient.post()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/api/v1/agentops/scenario-library/packages/{packageId}/release-readiness/checks/run")
+                        .queryParam("targetEnvironment", "production")
+                        .queryParam("actor", "qa-lead")
+                        .build(packageId))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.header.packageId").isEqualTo(packageId.toString());
+
+        verify(permissionService).require("AGENTOPS_MODEL_EDIT");
+        verify(releaseReadinessService).runChecks(eq(packageId), any(), eq("production"), eq("qa-lead"));
+    }
+
+    @Test
+    void shouldAddReleaseCommentWithEditPermission() {
+        UUID packageId = UUID.randomUUID();
+        when(releaseReadinessService.addComment(eq(packageId), any(), eq("production"), any()))
+                .thenReturn(Mono.just(releaseReadiness(packageId, false)));
+
+        webTestClient.post()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/api/v1/agentops/scenario-library/packages/{packageId}/release-readiness/comments")
+                        .queryParam("targetEnvironment", "production")
+                        .build(packageId))
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("""
+                        {"body":"Нужна еще одна проверка","commentType":"question","actor":"qa-lead"}
+                        """)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.header.packageId").isEqualTo(packageId.toString());
+
+        verify(permissionService).require("AGENTOPS_MODEL_EDIT");
+        verify(releaseReadinessService).addComment(eq(packageId), any(), eq("production"), any());
+    }
+
+    @Test
+    void shouldRecordReleaseReviewerDecisionWithEditPermission() {
+        UUID packageId = UUID.randomUUID();
+        when(releaseReadinessService.decideReviewer(eq(packageId), any(), eq("production"), eq("security"), any()))
+                .thenReturn(Mono.just(releaseReadiness(packageId, true)));
+
+        webTestClient.post()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/api/v1/agentops/scenario-library/packages/{packageId}/release-readiness/reviewers/security/decision")
+                        .queryParam("targetEnvironment", "production")
+                        .build(packageId))
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("""
+                        {"status":"approved","comment":"Безопасность согласовала","actor":"security-lead"}
+                        """)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.readiness.canPublish").isEqualTo(true);
+
+        verify(permissionService).require("AGENTOPS_MODEL_EDIT");
+        verify(releaseReadinessService).decideReviewer(eq(packageId), any(), eq("production"), eq("security"), any());
+    }
+
+    @Test
+    void shouldSchedulePublicationWithPublishPermission() {
+        UUID packageId = UUID.randomUUID();
+        when(releaseReadinessService.schedulePublication(eq(packageId), any(), any()))
+                .thenReturn(Mono.just(releaseReadiness(packageId, true)));
+
+        webTestClient.post()
+                .uri("/api/v1/agentops/scenario-library/packages/{packageId}/publication-schedule", packageId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("""
+                        {"targetEnvironment":"production","strategy":"gradual","actor":"менеджер-релиза"}
+                        """)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.actions.canSchedulePublication").isEqualTo(true);
+
+        verify(permissionService).require("AGENTOPS_MODEL_PUBLISH");
+        verify(releaseReadinessService).schedulePublication(eq(packageId), any(), any());
+    }
+
+    @Test
+    void shouldRunRollbackTestWithEditPermission() {
+        UUID packageId = UUID.randomUUID();
+        when(releaseReadinessService.runRollbackTest(eq(packageId), any(), eq("production"), eq("qa-lead")))
+                .thenReturn(Mono.just(releaseReadiness(packageId, false)));
+
+        webTestClient.post()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/api/v1/agentops/scenario-library/packages/{packageId}/rollback-test")
+                        .queryParam("targetEnvironment", "production")
+                        .queryParam("actor", "qa-lead")
+                        .build(packageId))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.actions.canRunRollbackTest").isEqualTo(true);
+
+        verify(permissionService).require("AGENTOPS_MODEL_EDIT");
+        verify(releaseReadinessService).runRollbackTest(eq(packageId), any(), eq("production"), eq("qa-lead"));
+    }
+
+    @Test
+    void shouldSendApprovalRemindersWithEditPermission() {
+        UUID packageId = UUID.randomUUID();
+        when(releaseReadinessService.sendApprovalReminders(eq(packageId), any(), eq("production"), eq("qa-lead")))
+                .thenReturn(Mono.just(releaseReadiness(packageId, false)));
+
+        webTestClient.post()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/api/v1/agentops/scenario-library/packages/{packageId}/approval-reminders")
+                        .queryParam("targetEnvironment", "production")
+                        .queryParam("actor", "qa-lead")
+                        .build(packageId))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.actions.canSendReminders").isEqualTo(true);
+
+        verify(permissionService).require("AGENTOPS_MODEL_EDIT");
+        verify(releaseReadinessService).sendApprovalReminders(eq(packageId), any(), eq("production"), eq("qa-lead"));
     }
 
     @Test
@@ -315,6 +550,70 @@ class ScenarioLibraryControllerTest {
                         .canCompareBaseline(false)
                         .build())
                 .tabs(List.of())
+                .build();
+    }
+
+    private ScenarioPackageReleaseReadinessResponse releaseReadiness(UUID packageId, boolean canPublish) {
+        return ScenarioPackageReleaseReadinessResponse.builder()
+                .header(ScenarioPackageReleaseReadinessResponse.HeaderDto.builder()
+                        .packageId(packageId)
+                        .code("core-banking")
+                        .name("Базовый банкинг")
+                        .version("v2.3.1")
+                        .targetEnvironment("production")
+                        .generatedAt(OffsetDateTime.now())
+                        .build())
+                .meta(ScenarioPackageReleaseReadinessResponse.MetaStripDto.builder()
+                        .affectedAgents(List.of())
+                        .affectedAgentCount(0)
+                        .targetEnvironment("production")
+                        .tags(List.of())
+                        .build())
+                .tabs(List.of())
+                .changes(ScenarioPackageReleaseReadinessResponse.ChangeSummaryDto.builder().build())
+                .approval(ScenarioPackageReleaseReadinessResponse.ApprovalProcessDto.builder()
+                        .requiredCount(4)
+                        .approvedCount(canPublish ? 4 : 2)
+                        .complete(canPublish)
+                        .reviewers(List.of())
+                        .build())
+                .checks(List.of())
+                .audit(ScenarioPackageReleaseReadinessResponse.AuditTimelineDto.builder()
+                        .events(List.of())
+                        .totalVisible(0)
+                        .build())
+                .comments(ScenarioPackageReleaseReadinessResponse.CommentThreadDto.builder()
+                        .total(0)
+                        .items(List.of())
+                        .build())
+                .rollbackPlan(ScenarioPackageReleaseReadinessResponse.RollbackPlanDto.builder()
+                        .testStatus("not_run")
+                        .required(true)
+                        .blocking(!canPublish)
+                        .build())
+                .readiness(ScenarioPackageReleaseReadinessResponse.PublicationReadinessDto.builder()
+                        .score(canPublish ? 100 : 72)
+                        .blockingIssueCount(canPublish ? 0 : 1)
+                        .criticalRiskCount(0)
+                        .requiredActionCount(canPublish ? 0 : 2)
+                        .canPublish(canPublish)
+                        .disabledReasons(canPublish ? List.of() : List.of("Нет обязательных согласований"))
+                        .build())
+                .publicationOptions(ScenarioPackageReleaseReadinessResponse.PublicationOptionsDto.builder()
+                        .targetEnvironment("production")
+                        .strategy("standard")
+                        .notificationsEnabled(true)
+                        .build())
+                .artifacts(List.of())
+                .relatedItems(List.of())
+                .actions(ScenarioPackageReleaseReadinessResponse.ActionStateDto.builder()
+                        .canRunChecks(true)
+                        .canPublish(canPublish)
+                        .canSchedulePublication(canPublish)
+                        .canRunRollbackTest(true)
+                        .canSendReminders(!canPublish)
+                        .disabledReasons(canPublish ? List.of() : List.of("Нет обязательных согласований"))
+                        .build())
                 .build();
     }
 }

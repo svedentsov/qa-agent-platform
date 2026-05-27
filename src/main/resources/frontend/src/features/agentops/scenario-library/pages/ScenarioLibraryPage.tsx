@@ -1446,6 +1446,12 @@ const DetailPanel = ({
             <section className={styles.actionGrid}>
               <ActionButton icon={<Copy size={16} />} label="Создать копию пакета" onClick={onCopy} disabled={busy || !detail.quickActions.canCopy} />
               <ActionButton icon={<Send size={16} />} label="Запросить новое утверждение" onClick={onRequestApproval} disabled={busy} />
+              <ActionButton
+                icon={<ShieldCheck size={16} />}
+                label="Согласование публикации"
+                onClick={() => onNavigate(`/ai-agent-testing/scenario-library/${encodeURIComponent(detail.id)}/release-approval`)}
+                disabled={busy}
+              />
               <ActionButton icon={<ShieldCheck size={16} />} label="Утвердить пакет" onClick={onApprove} disabled={busy || !detail.quickActions.canApprove} />
               <ActionButton icon={<Settings size={16} />} label={detail.lifecycleStatus === 'deprecated' ? 'Вернуть в работу' : 'Пометить устаревшим'} onClick={onArchive} disabled={busy} />
               {detail.quickActions.monitoringUrl && <ActionButton icon={<Activity size={16} />} label="Открыть мониторинг" onClick={() => onNavigate(detail.quickActions.monitoringUrl as string)} />}

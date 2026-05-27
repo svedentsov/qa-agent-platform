@@ -106,7 +106,7 @@ export const App: FC<AppProps> = ({ sessionId }) => {
           ))}
 
           {state.isStreaming && !state.messages.some(m => m.isStreaming) && (
-              <div className={`${styles.messageWrapper} ${styles.assistant}`}>
+              <div className={styles.streamingMessage}>
                   <div className={styles.thinkingIndicator}>
                       <div className={styles.avatar} aria-hidden="true">🤖</div>
                       <div className={styles.thinkingBubble}>

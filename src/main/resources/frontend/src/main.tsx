@@ -99,6 +99,9 @@ const ScenarioGeneratorPage = React.lazy(() => import('./features/agentops/scena
 const ScenarioLibraryPage = React.lazy(() => import('./features/agentops/scenario-library')
     .then((module) => ({ default: module.ScenarioLibraryPage })));
 
+const ScenarioReleaseApprovalPage = React.lazy(() => import('./features/agentops/scenario-release-approval')
+    .then((module) => ({ default: module.ScenarioReleaseApprovalPage })));
+
 const ScenarioCoverageMatrixPage = React.lazy(() => import('./features/agentops/scenario-coverage-matrix')
     .then((module) => ({ default: module.ScenarioCoverageMatrixPage })));
 
@@ -220,6 +223,10 @@ const PageRouter = () => {
 
     if (pathname === '/ai-agent-testing/scenarios') {
         return <PageSuspense><ScenarioGeneratorPage /></PageSuspense>;
+    }
+
+    if (pathname.startsWith('/ai-agent-testing/scenario-library/') && pathname.endsWith('/release-approval')) {
+        return <PageSuspense><ScenarioReleaseApprovalPage /></PageSuspense>;
     }
 
     if (pathname.startsWith('/ai-agent-testing/scenarios/') && pathname !== '/ai-agent-testing/scenarios/new') {
