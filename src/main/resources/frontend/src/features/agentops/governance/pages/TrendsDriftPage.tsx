@@ -595,7 +595,7 @@ export const TrendsDriftPage: React.FC = () => {
   return (
     <AgentOpsGovernanceTemplate
       title="Тренды и дрейф"
-      subtitle="Динамика качества, безопасности, производительности и дрейфа от базовой линии AI-агентов"
+      subtitle="Динамика качества, безопасности, производительности и дрейфа от базовой линии ИИ-агентов"
       toolbar={toolbar}
     >
       {!dateRangeValid ? <div className={styles.fieldHintError}>Дата начала должна быть раньше даты конца.</div> : null}

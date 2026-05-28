@@ -195,7 +195,7 @@ export function GeneratedScenarioCard({
         {scenario.lifecycleStatus === 'published' && (
           <div className={styles.publishedNotice}>
             <ShieldCheck size={15} />
-            Сценарий опубликован в пакете AgentOps
+            Сценарий опубликован в пакете оценок
           </div>
         )}
 

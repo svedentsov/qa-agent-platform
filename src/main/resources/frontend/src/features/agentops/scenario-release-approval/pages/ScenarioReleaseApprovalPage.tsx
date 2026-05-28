@@ -370,7 +370,7 @@ const PackageHeader = ({
   <header className={styles.header}>
     <div className={styles.headerText}>
       <nav className={styles.breadcrumb}>
-        <span>Тестирование AI-агентов</span>
+        <span>Тестирование ИИ-агентов</span>
         <ChevronRight size={13} />
         <span>Библиотека сценариев</span>
         <ChevronRight size={13} />
@@ -407,7 +407,7 @@ const MetaStrip = ({ data }: { data: ScenarioPackageReleaseReadinessResponse }) 
   const visibleTags = data.meta.tags.slice(0, 3);
   return (
     <section className={styles.metaStrip}>
-      <MetaCell icon={<ShieldCheck />} label="Затронутые AI-агенты" value={String(data.meta.affectedAgentCount)} detail={agents || 'Нет данных'} />
+      <MetaCell icon={<ShieldCheck />} label="Затронутые ИИ-агенты" value={String(data.meta.affectedAgentCount)} detail={agents || 'Нет данных'} />
       <MetaCell icon={<Play />} label="Ожидаемые запуски в день" value={data.meta.expectedRunsPerDay ? `~${number(data.meta.expectedRunsPerDay)}` : '-'} detail={`${percent(data.meta.expectedRunsDeltaPercent, 1)} к текущему`} />
       <MetaCell icon={<Clock />} label="Создано" value={dateTime(data.meta.createdAt)} detail={data.meta.createdBy ?? '-'} />
       <MetaCell icon={<History />} label="Последнее обновление" value={dateTime(data.meta.updatedAt)} detail={data.meta.updatedBy ?? '-'} />

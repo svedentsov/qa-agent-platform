@@ -68,7 +68,7 @@ function statusLabel(status: string) {
   const labels: Record<string, string> = {
     failed: 'Ошибка',
     cancelled: 'Отменено',
-    dry_run: 'Dry-run',
+    dry_run: 'Пробная проверка',
   };
   return labels[status] ?? status;
 }

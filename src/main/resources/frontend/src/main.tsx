@@ -13,7 +13,9 @@ import {
     AIAgentTestingPage,
     AIAgentTestingRunDetailPage,
     AIAgentTestingScenarioDetailPage,
+    AIAgentTestingScenariosPage,
 } from './features/ai-agent-testing';
+import { getScenarioBuilderPath } from './features/ai-agent-testing/testingNavigation';
 import { PipelinesPage } from './features/pipelines/PipelinesPage';
 import { DocsPage } from './pages/DocsPage';
 import { SettingsPage } from './features/settings/SettingsPage';
@@ -93,9 +95,6 @@ const AIAgentTestingRuntimeDiagnosticsPage = React.lazy(() => import('./features
 const ScenarioBuilderPage = React.lazy(() => import('./features/agentops/scenario-builder')
     .then((module) => ({ default: module.ScenarioBuilderPage })));
 
-const ScenarioGeneratorPage = React.lazy(() => import('./features/agentops/scenario-generator')
-    .then((module) => ({ default: module.ScenarioGeneratorPage })));
-
 const ScenarioLibraryPage = React.lazy(() => import('./features/agentops/scenario-library')
     .then((module) => ({ default: module.ScenarioLibraryPage })));
 
@@ -124,7 +123,7 @@ const routes = [
     { path: '/agentops/ab-experiments', PageComponent: AbExperimentsPage, ToolbarComponent: null },
     { path: '/ai-agent-testing/scenarios/new', PageComponent: ScenarioBuilderPage, ToolbarComponent: null },
     { path: '/ai-agent-testing/scenario-coverage-matrix', PageComponent: ScenarioCoverageMatrixPage, ToolbarComponent: null },
-    { path: '/ai-agent-testing/scenarios', PageComponent: ScenarioGeneratorPage, ToolbarComponent: null },
+    { path: '/ai-agent-testing/scenarios', PageComponent: AIAgentTestingScenariosPage, ToolbarComponent: null },
     { path: '/ai-agent-testing/scenario-library', PageComponent: ScenarioLibraryPage, ToolbarComponent: null },
     { path: '/agentops/scenarios/new', PageComponent: ScenarioBuilderPage, ToolbarComponent: null },
     { path: '/agentops/scenario-coverage-matrix', PageComponent: ScenarioCoverageMatrixPage, ToolbarComponent: null },
@@ -181,7 +180,7 @@ const PageSuspense: React.FC<{ children: React.ReactNode }> = ({ children }) => 
 );
 
 const PageRouter = () => {
-    const { pathname, navigate } = useRouter();
+    const { pathname, search, navigate } = useRouter();
 
     // Перенаправление со старого URL /files на /knowledge
     if (pathname.startsWith('/files')) {
@@ -200,6 +199,21 @@ const PageRouter = () => {
 
     if (pathname === '/agentops') {
         navigate('/agentops/observability');
+        return null;
+    }
+
+    if (pathname === '/agentops/scenarios/new') {
+        navigate(`/ai-agent-testing/scenarios/new${search}`);
+        return null;
+    }
+
+    if (pathname.startsWith('/agentops/scenario-library')) {
+        navigate(`${pathname.replace('/agentops/scenario-library', '/ai-agent-testing/scenario-library')}${search}`);
+        return null;
+    }
+
+    if (pathname.startsWith('/agentops/scenario-coverage-matrix')) {
+        navigate(`${pathname.replace('/agentops/scenario-coverage-matrix', '/ai-agent-testing/scenario-coverage-matrix')}${search}`);
         return null;
     }
 
@@ -222,7 +236,7 @@ const PageRouter = () => {
     }
 
     if (pathname === '/ai-agent-testing/scenarios') {
-        return <PageSuspense><ScenarioGeneratorPage /></PageSuspense>;
+        return <AIAgentTestingScenariosPage />;
     }
 
     if (pathname.startsWith('/ai-agent-testing/scenario-library/') && pathname.endsWith('/release-approval')) {
@@ -235,7 +249,7 @@ const PageRouter = () => {
     }
 
     if (pathname === '/agentops/scenario-generator') {
-        navigate('/ai-agent-testing/scenarios');
+        navigate(search ? `/ai-agent-testing/scenarios/new${search}` : getScenarioBuilderPath());
         return null;
     }
 

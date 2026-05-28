@@ -871,7 +871,7 @@ export const ScenarioCoverageMatrixPage: React.FC = () => {
     <main className={`${styles.page} ${density === 'compact' ? styles.pageCompact : ''} ${colorMode === 'accessible' ? styles.pageAccessiblePalette : ''}`}>
       <header className={styles.pageHeader}>
         <div>
-          <nav className={styles.breadcrumb}>Тестирование AI-агентов <ChevronRight size={12} /> Матрица покрытия сценариев</nav>
+          <nav className={styles.breadcrumb}>Тестирование ИИ-агентов <ChevronRight size={12} /> Матрица покрытия сценариев</nav>
           <h1>Матрица покрытия сценариев</h1>
           <p>Карта покрытия тестированием по агентам и измерениям</p>
         </div>

@@ -7,12 +7,18 @@
 }
 
 .header {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
   gap: 18px;
   align-items: end;
   min-height: 66px;
   margin-bottom: 10px;
+}
+
+.headerContent {
+  flex: 1 1 420px;
+  min-width: min(100%, 320px);
 }
 
 .breadcrumbs {
@@ -53,6 +59,8 @@
 
 .actions {
   display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 10px;
@@ -136,6 +144,241 @@
 .dashedButton:disabled {
   cursor: not-allowed;
   opacity: 0.55;
+}
+
+.guidancePanel {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.7fr) minmax(420px, 1.7fr) minmax(220px, 0.55fr);
+  gap: 12px;
+  align-items: stretch;
+  margin: 0 0 12px;
+  border: 1px solid #dbeafe;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 12px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.guidanceSummary {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  min-width: 0;
+}
+
+.guidanceIcon,
+.guidanceStepIcon,
+.templateIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  background: #e0ecff;
+  color: #2563eb;
+}
+
+.guidanceSummary h2 {
+  margin: 0;
+  color: #0f172a;
+  font-size: 15px;
+  font-weight: 780;
+  line-height: 20px;
+}
+
+.guidanceSummary p {
+  margin: 4px 0 0;
+  color: #475569;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.guidanceSteps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.guidanceStep {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  min-width: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #fbfdff;
+  padding: 9px;
+}
+
+.guidanceStepIcon {
+  width: 24px;
+  height: 24px;
+  color: #64748b;
+  background: #f1f5f9;
+}
+
+.guidanceSteppassed {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+}
+
+.guidanceSteppassed .guidanceStepIcon {
+  color: #059669;
+  background: #dcfce7;
+}
+
+.guidanceStepwarning {
+  border-color: #fde68a;
+  background: #fffbeb;
+}
+
+.guidanceStepwarning .guidanceStepIcon {
+  color: #d97706;
+  background: #fef3c7;
+}
+
+.guidanceStepblocked {
+  border-color: #fecaca;
+  background: #fef2f2;
+}
+
+.guidanceStepblocked .guidanceStepIcon {
+  color: #dc2626;
+  background: #fee2e2;
+}
+
+.guidanceStep strong,
+.guidanceStep small {
+  display: block;
+  min-width: 0;
+}
+
+.guidanceStep strong {
+  color: #0f172a;
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.guidanceStep small {
+  margin-top: 2px;
+  color: #64748b;
+  font-size: 11px;
+  line-height: 15px;
+}
+
+.readinessGate {
+  display: grid;
+  gap: 10px;
+  align-content: center;
+  justify-items: stretch;
+  min-width: 0;
+  border-left: 1px solid #e2e8f0;
+  padding-left: 12px;
+}
+
+.readinessGate div {
+  display: grid;
+  gap: 3px;
+}
+
+.readinessGate strong {
+  color: #0f172a;
+  font-size: 16px;
+  line-height: 20px;
+}
+
+.readinessGate span {
+  color: #64748b;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.templatePanel {
+  overflow: hidden;
+}
+
+.templateGrid {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+}
+
+.templateCard {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 18px;
+  gap: 9px;
+  align-items: start;
+  width: 100%;
+  min-height: 82px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 10px;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.16s ease;
+}
+
+.templateCard:hover {
+  border-color: #93c5fd;
+  background: #f8fbff;
+  transform: translateY(-1px);
+}
+
+.templateCardActive {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+.templateIcon {
+  width: 32px;
+  height: 32px;
+}
+
+.templateContent {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.templateContent strong,
+.templateContent small,
+.templateContent em {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.templateContent strong {
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 760;
+  line-height: 18px;
+}
+
+.templateContent small {
+  color: #64748b;
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.templateContent em {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #2563eb;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 16px;
+}
+
+.templateApplyIcon {
+  color: #94a3b8;
 }
 
 .layout {
@@ -910,7 +1153,7 @@
 
 .auditSummary {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
   margin-bottom: 10px;
 }
@@ -1368,6 +1611,16 @@
     grid-template-columns: minmax(270px, 0.9fr) minmax(400px, 1.25fr) minmax(280px, 0.95fr);
   }
 
+  .guidancePanel {
+    grid-template-columns: 1fr;
+  }
+
+  .readinessGate {
+    border-left: 0;
+    border-top: 1px solid #e2e8f0;
+    padding: 10px 0 0;
+  }
+
   .dataConfig {
     grid-template-columns: 1fr;
   }
@@ -1398,6 +1651,7 @@
 
   .header,
   .layout,
+  .guidanceSteps,
   .formGrid,
   .checkboxRow,
   .dataConfig,
@@ -1406,6 +1660,10 @@
   .diagnosticsMetrics,
   .auditSummary {
     grid-template-columns: 1fr;
+  }
+
+  .header {
+    display: grid;
   }
 
   .actions {

@@ -9,7 +9,7 @@ export {
   type ValidationRules 
 } from './useTestCaseForm';
 
-// Хук для работы с AI-агентами
+// Хук для работы с ИИ-агентами
 export { useAIAgents } from './useAIAgents';
 
 // Хук для подписки на SSE события пайплайнов

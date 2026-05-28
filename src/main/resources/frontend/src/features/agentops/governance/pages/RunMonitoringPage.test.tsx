@@ -433,7 +433,7 @@ describe('RunMonitoringPage', () => {
 
     render(<RunMonitoringPage />);
 
-    expect(screen.getByText('Выберите один из последних AgentOps-прогонов')).toBeTruthy();
+    expect(screen.getByText('Выберите один из последних прогонов оценки')).toBeTruthy();
     expect(screen.getAllByText('Аналитик требований').length).toBeGreaterThanOrEqual(1);
 
     await user.click(screen.getByRole('button', { name: 'Открыть мониторинг' }));

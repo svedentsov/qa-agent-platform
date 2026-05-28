@@ -52,18 +52,7 @@ type Props = {
   scenarioId: string;
 };
 
-const tabs = [
-  'Описание',
-  'Входные данные',
-  'Ожидаемый результат',
-  'Метрики',
-  'Прогоны',
-  'Артефакты',
-  'История изменений',
-  'Связи',
-  'Права доступа',
-  'Настройки',
-];
+const tabs = ['Сценарий', 'Оценка', 'Прогоны', 'Покрытие', 'Аудит'];
 
 const statusClass = (value?: string | null): string => {
   const normalized = (value || '').toUpperCase();
@@ -127,6 +116,12 @@ const knownRussianLabels: Record<string, string> = {
   'TestCase Draft Agent': 'Агент черновиков тест-кейсов',
   'JSON Schema Draft-07': 'JSON-схема Draft-07',
   'Baseline v1.2': 'Эталон v1.2',
+  'Scorecard': 'Оценочная карта',
+  'Scorecard прогона': 'Оценочная карта прогона',
+  'Расчет scorecard': 'Расчет оценочной карты',
+  'Изменение влияет на baseline': 'Изменение влияет на эталон',
+  'Baseline доступен': 'Эталон доступен',
+  'Назначьте baseline': 'Назначьте эталон',
   'Staging': 'Тестовая среда',
   'Medium': 'Средний',
   'High': 'Высокий',
@@ -257,6 +252,57 @@ const BulletPanel: React.FC<{ title: string; items: string[] }> = ({ title, item
   </section>
 );
 
+const DescriptionPanel: React.FC<{ detail: AIAgentTestingScenarioDetail }> = ({ detail }) => (
+  <section className={styles.panel}>
+    <div className={styles.panelHeader}>
+      <h2>Готовность к запуску</h2>
+      <span className={`${styles.badge} ${statusClass(detail.reviewReadiness.status)}`}>
+        {readinessLabel(detail.reviewReadiness.status)}
+      </span>
+    </div>
+    <div className={styles.panelBody}>
+      <div className={styles.readinessGrid}>
+        <div>
+          <span>Оракул и ожидаемый результат</span>
+          <strong>{detail.expectedResult.successCriteria.length > 0 ? 'Заданы' : 'Нужно заполнить'}</strong>
+        </div>
+        <div>
+          <span>Эталон</span>
+          <strong>{detail.meta.baseline?.runId ? 'Есть' : 'Первый эталон не выбран'}</strong>
+        </div>
+        <div>
+          <span>Блокеры</span>
+          <strong>{detail.reviewReadiness.blockerCount}</strong>
+        </div>
+        <div>
+          <span>Предупреждения</span>
+          <strong>{detail.reviewReadiness.warningCount}</strong>
+        </div>
+      </div>
+      <p className={styles.descriptionText}>
+        {detail.description.text || 'Описание сценария не задано. Проверьте входные данные, ожидаемый результат и критерии успешности перед запуском.'}
+      </p>
+      {detail.reviewReadiness.recommendations.length > 0 ? (
+        <ul className={styles.bulletList}>
+          {detail.reviewReadiness.recommendations.map((recommendation) => <li key={recommendation}>{recommendation}</li>)}
+        </ul>
+      ) : null}
+    </div>
+  </section>
+);
+
+const ScoreHistoryPanel: React.FC<{ points: ScoreTrendPointDto[] }> = ({ points }) => (
+  <section className={styles.panel}>
+    <div className={styles.panelHeader}>
+      <h2>История запусков</h2>
+      <span className={styles.selectLike}>Последние {Math.min(20, points.length || 0)}</span>
+    </div>
+    <div className={styles.panelBody}>
+      <ScoreSparkline points={points} />
+    </div>
+  </section>
+);
+
 const ExpectedResultPanel: React.FC<{ expected: ScenarioExpectedResultDto }> = ({ expected }) => (
   <section className={styles.panel}>
     <div className={styles.panelHeader}>
@@ -377,14 +423,14 @@ const LiveRunCard: React.FC<{ liveRun?: ScenarioLiveRunDto | null; onOpenRun: (r
                   ? <RefreshCw size={15} className={styles.spinIcon} />
                   : <Clock3 size={15} />}
             <div>
-              <strong>{stage.label}</strong>
+              <strong>{toRussianLabel(stage.label)}</strong>
               <span>{stage.message || statusLabel(stage.status)}</span>
             </div>
           </div>
         ))}
       </div>
       <div className={styles.liveScore}>
-        <span>Scorecard</span>
+        <span>Оценочная карта</span>
         <strong>{formatPercentScore(liveRun.scorecard.totalScore)}</strong>
         <small>{liveRun.scorecard.verdictLabel || statusLabel(liveRun.scorecard.verdict)}</small>
       </div>
@@ -393,7 +439,7 @@ const LiveRunCard: React.FC<{ liveRun?: ScenarioLiveRunDto | null; onOpenRun: (r
           <div key={`${log.source}-${index}`} className={styles.logRow}>
             <span className={styles[log.level === 'error' ? 'logError' : log.level === 'warn' ? 'logWarn' : 'logInfo']} />
             <div>
-              <strong>{log.source}</strong>
+              <strong>{toRussianLabel(log.source)}</strong>
               <span>{log.message}</span>
             </div>
           </div>
@@ -406,7 +452,7 @@ const LiveRunCard: React.FC<{ liveRun?: ScenarioLiveRunDto | null; onOpenRun: (r
 const SmartReviewCard: React.FC<{ readiness: ScenarioReviewReadinessDto }> = ({ readiness }) => (
   <aside className={styles.sideCard}>
     <div className={styles.sideHeader}>
-      <h2>Smart review</h2>
+      <h2>Умное ревью</h2>
       <span className={`${styles.badge} ${readiness.status === 'ready' ? styles.statusSuccess : readiness.status === 'blocked' ? styles.statusDanger : styles.statusWarning}`}>
         <ShieldCheck size={13} />
         {readinessLabel(readiness.status)}
@@ -421,8 +467,8 @@ const SmartReviewCard: React.FC<{ readiness: ScenarioReviewReadinessDto }> = ({ 
         <div key={check.code} className={styles.reviewCheckRow}>
           {check.status === 'passed' ? <CheckCircle2 size={15} /> : <TriangleAlert size={15} />}
           <div>
-            <strong>{check.label}</strong>
-            <span>{check.message}</span>
+            <strong>{toRussianLabel(check.label)}</strong>
+            <span>{toRussianLabel(check.message)}</span>
           </div>
         </div>
       ))}
@@ -502,7 +548,7 @@ const ArtifactsCard: React.FC<{ detail: AIAgentTestingScenarioDetail }> = ({ det
         {detail.artifacts.map((artifact) => (
           <div key={artifact.id} className={styles.artifactRow}>
             <FileJson size={15} />
-            <span>{artifact.title}</span>
+            <span>{toRussianLabel(artifact.title)}</span>
             <small>{toRussianLabel(artifact.artifactType)}</small>
           </div>
         ))}
@@ -516,7 +562,7 @@ const ArtifactPreviewPanel: React.FC<{ previews: ScenarioArtifactPreviewDto[] }>
     <div className={styles.panelHeader}>
       <div>
         <h2>Превью артефактов</h2>
-        <div className={styles.schemaMeta}>Scorecard, prompt, trace, output и evidence без ухода со страницы</div>
+        <div className={styles.schemaMeta}>Оценочная карта, промпт, трасса, вывод и доказательства без ухода со страницы</div>
       </div>
       <span className={styles.countBadge}>{previews.length}</span>
     </div>
@@ -529,7 +575,7 @@ const ArtifactPreviewPanel: React.FC<{ previews: ScenarioArtifactPreviewDto[] }>
             <article key={preview.id} className={styles.previewTile}>
               <div className={styles.previewHeader}>
                 <FileText size={16} />
-                <strong>{preview.title}</strong>
+                <strong>{toRussianLabel(preview.title)}</strong>
                 <span>{toRussianLabel(preview.artifactType)}</span>
               </div>
               {Object.keys(preview.payload || {}).length > 0 && (
@@ -555,7 +601,7 @@ const VersionHistoryPanel: React.FC<{
   <section className={styles.panel}>
     <div className={styles.panelHeader}>
       <div>
-        <h2>История версий и diff</h2>
+        <h2>История версий и различия</h2>
         <div className={styles.schemaMeta}>
           {diff?.leftVersion ? `${diff.leftVersion} → ${diff.rightVersion}` : diff?.rightVersion || 'Версии не найдены'}
         </div>
@@ -571,9 +617,9 @@ const VersionHistoryPanel: React.FC<{
             <article key={version.versionId} className={version.active ? styles.activeVersionRow : styles.versionRow}>
               <div>
                 <strong>{version.version}</strong>
-                <span>{version.model || '-'} · prompt {version.promptVersion || '-'}</span>
+                <span>{version.model || '-'} · промпт {version.promptVersion || '-'}</span>
               </div>
-              <small>{version.criteriaCount} критериев · payload {version.payloadFingerprint}</small>
+              <small>{version.criteriaCount} критериев · отпечаток данных {version.payloadFingerprint}</small>
             </article>
           ))}
         </div>
@@ -585,7 +631,7 @@ const VersionHistoryPanel: React.FC<{
                 <span>{changeLabel(item.changeType)}</span>
               </div>
               <p>{item.leftValue} → {item.rightValue}</p>
-              <small>{item.impact}</small>
+              <small>{toRussianLabel(item.impact)}</small>
             </article>
           ))}
         </div>
@@ -682,7 +728,7 @@ const SkeletonPage = () => (
 export const AIAgentTestingScenarioDetailPage: React.FC<Props> = ({ scenarioId }) => {
   const { navigate } = useRouter();
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState('Описание');
+  const [activeTab, setActiveTab] = useState('Сценарий');
   const [pendingChecklistCode, setPendingChecklistCode] = useState<string | null>(null);
 
   const detailQuery = useQuery({
@@ -698,6 +744,7 @@ export const AIAgentTestingScenarioDetailPage: React.FC<Props> = ({ scenarioId }
       queryClient.invalidateQueries({ queryKey: ['ai-agent-testing'] });
       queryClient.invalidateQueries({ queryKey: ['ai-agent-testing', 'scenario-detail', scenarioId] });
       queryClient.invalidateQueries({ queryKey: ['ai-agent-testing', 'run-detail', run.runId] });
+      navigate(run.runDetailPath || `/ai-agent-testing/runs/${encodeURIComponent(run.runId)}`);
     },
     onError: () => toast.error('Не удалось запустить сценарий'),
   });
@@ -731,6 +778,51 @@ export const AIAgentTestingScenarioDetailPage: React.FC<Props> = ({ scenarioId }
       : action);
   }, [comparePath, detail]);
 
+  const mainTabContent = useMemo(() => {
+    if (!detail) return null;
+    if (activeTab === 'Оценка') {
+      return (
+        <>
+          <ExpectedResultPanel expected={detail.expectedResult} />
+          <BulletPanel title="Критерии успешности" items={detail.expectedResult.successCriteria} />
+          <BulletPanel title="Проверки, требующие внимания" items={detail.failedAssertions.map((assertion) => `${assertion.title}: ${assertion.message || assertion.code}`)} />
+        </>
+      );
+    }
+    if (activeTab === 'Прогоны') {
+      return (
+        <>
+          <ScoreHistoryPanel points={detail.scoreTrend} />
+          <VersionHistoryPanel versions={detail.versions} diff={detail.versionDiff} />
+        </>
+      );
+    }
+    if (activeTab === 'Покрытие') {
+      return (
+        <>
+          <BulletPanel title="Негативные кейсы" items={detail.expectedResult.negativeCases} />
+          <BulletPanel title="Пограничные случаи" items={detail.expectedResult.boundaryCases} />
+          <BulletPanel title="Требования к трассировке" items={detail.expectedResult.traceabilityRequirements} />
+        </>
+      );
+    }
+    if (activeTab === 'Аудит') {
+      return (
+        <>
+          <ArtifactPreviewPanel previews={detail.artifactPreviews} />
+          <VersionHistoryPanel versions={detail.versions} diff={detail.versionDiff} />
+        </>
+      );
+    }
+    return (
+      <>
+        <DescriptionPanel detail={detail} />
+        <JsonPanel title="Входные данные сценария" value={detail.payload.value} emptyText="Входные данные не заданы" />
+        <ExpectedResultPanel expected={detail.expectedResult} />
+      </>
+    );
+  }, [activeTab, detail]);
+
   if (detailQuery.isLoading) {
     return <SkeletonPage />;
   }
@@ -757,7 +849,7 @@ export const AIAgentTestingScenarioDetailPage: React.FC<Props> = ({ scenarioId }
     <main className={styles.page}>
       <div className={styles.content}>
         <nav className={styles.breadcrumbs}>
-          <button type="button" onClick={() => navigate('/ai-agent-testing')}>Тестирование AI-агентов</button>
+          <button type="button" onClick={() => navigate('/ai-agent-testing')}>Тестирование ИИ-агентов</button>
           <span>/</span>
           <button type="button" onClick={() => navigate('/ai-agent-testing/scenarios')}>Сценарии</button>
           <span>/</span>
@@ -852,7 +944,7 @@ export const AIAgentTestingScenarioDetailPage: React.FC<Props> = ({ scenarioId }
             <div className={styles.metaCell}>
               <span>Базовый результат</span>
               <strong>{detail.meta.baseline?.version ? toRussianLabel(detail.meta.baseline.version) : 'Эталон не задан'}</strong>
-              <small>{detail.meta.baseline?.metricName || 'Композитный скор'}</small>
+              <small>{detail.meta.baseline?.metricName || 'Композитная оценка'}</small>
             </div>
           </div>
         </section>
@@ -872,14 +964,7 @@ export const AIAgentTestingScenarioDetailPage: React.FC<Props> = ({ scenarioId }
 
         <div className={styles.detailGrid}>
           <section className={styles.mainColumn}>
-            <JsonPanel title="Входные данные сценария" value={detail.payload.value} emptyText="Входные данные не заданы" />
-            <ExpectedResultPanel expected={detail.expectedResult} />
-            <BulletPanel title="Критерии успешности" items={detail.expectedResult.successCriteria} />
-            <BulletPanel title="Негативные кейсы" items={detail.expectedResult.negativeCases} />
-            <BulletPanel title="Пограничные случаи" items={detail.expectedResult.boundaryCases} />
-            <BulletPanel title="Требования к трассировке" items={detail.expectedResult.traceabilityRequirements} />
-            <ArtifactPreviewPanel previews={detail.artifactPreviews} />
-            <VersionHistoryPanel versions={detail.versions} diff={detail.versionDiff} />
+            {mainTabContent}
           </section>
 
           <section className={styles.sideRail}>

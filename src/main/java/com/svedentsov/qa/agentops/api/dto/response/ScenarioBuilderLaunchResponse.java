@@ -11,6 +11,7 @@ public record ScenarioBuilderLaunchResponse(
         UUID runId,
         String status,
         UUID scorecardId,
+        String runDetailPath,
         String inspectorUrl,
         String dashboardUrl,
         List<ScenarioBuilderPipelineStepResponse> steps,

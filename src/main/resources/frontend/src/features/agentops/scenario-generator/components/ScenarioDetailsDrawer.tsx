@@ -78,7 +78,7 @@ export function ScenarioDetailsDrawer({
       <aside className={styles.detailsDrawer} role="dialog" aria-modal="true" aria-label="Детали сценария">
         <header className={styles.drawerHeader}>
           <div>
-            <span className={styles.drawerBreadcrumb}>Тестирование AI-агентов / Сценарии</span>
+            <span className={styles.drawerBreadcrumb}>Тестирование ИИ-агентов / Сценарии</span>
             <h2>{scenario?.title ?? 'Детали сценария'}</h2>
             {scenario && (
               <div className={styles.drawerBadgeRow}>

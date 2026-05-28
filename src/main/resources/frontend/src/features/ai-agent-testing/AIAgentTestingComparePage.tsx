@@ -20,6 +20,7 @@ import {
   promoteAIAgentTestingCandidateBaseline,
   rerunAIAgentTestingRun,
 } from './api';
+import { getRunDetailPath, getRunDiagnosticsPath } from './testingNavigation';
 import {
   BaselineComparisonAction,
   BaselineComparisonAssertionTransition,
@@ -659,13 +660,14 @@ export const AIAgentTestingComparePage: React.FC = () => {
     onSuccess: () => {
       setLocalNotice('Кандидат сохранен как новый эталон.');
       void queryClient.invalidateQueries({ queryKey: ['ai-agent-testing', 'baseline-comparison'] });
+      navigate(getRunDetailPath(params.candidateRunId));
     },
   });
 
   const rerunMutation = useMutation({
     mutationFn: (runId: string) => rerunAIAgentTestingRun(runId),
     onSuccess: (run) => {
-      navigate(`/ai-agent-testing/runs/${encodeURIComponent(run.runId)}/diagnostics`);
+      navigate(getRunDiagnosticsPath(run.runId));
     },
   });
 
@@ -675,7 +677,7 @@ export const AIAgentTestingComparePage: React.FC = () => {
         <StateCard
           icon={<TriangleAlert size={22} />}
           title="Не выбран запуск-кандидат"
-          message="Для сравнения нужен параметр rightRunId, candidateRunId, right или runId."
+          message="Для сравнения нужен ID запуска-кандидата в параметре rightRunId, candidateRunId, right или runId."
           actionLabel="Открыть обзор"
           onAction={() => navigate('/ai-agent-testing')}
         />
@@ -716,6 +718,9 @@ export const AIAgentTestingComparePage: React.FC = () => {
   const inspectorAction = actionByCode(data.actions, 'open_inspector');
   const diagnosticsAction = actionByCode(data.actions, 'open_diagnostics');
   const noBaseline = !data.pageState.baselineFound;
+  const baselinePrimaryEnabled = noBaseline
+    ? data.recommendation.primaryActionEnabled
+    : Boolean(promoteAction?.enabled && data.recommendation.primaryActionEnabled);
   const metricDrillDown = data.metricDrillDown ?? [];
   const caseComparisons = data.caseComparisons ?? [];
   const baselineFreshness = data.baselineFreshness ?? {
@@ -844,6 +849,21 @@ export const AIAgentTestingComparePage: React.FC = () => {
           </div>
         )}
 
+        {noBaseline && !localNotice ? (
+          <div className={`${styles.warningNotice} ${styles.baselineNotice}`}>
+            <span>Для этого сценария еще нет эталона. Если кандидат корректен, завершите маршрут принятием первого эталона.</span>
+            <button
+              type="button"
+              className={styles.primaryButton}
+              disabled={!baselinePrimaryEnabled || promoteMutation.isPending}
+              onClick={() => promoteMutation.mutate()}
+            >
+              <ShieldCheck size={16} />
+              {promoteMutation.isPending ? 'Сохраняем' : 'Принять как первый эталон'}
+            </button>
+          </div>
+        ) : null}
+
         <section className={styles.mainGrid}>
           <div className={styles.leftColumn}>
             <MetricTable
@@ -867,7 +887,7 @@ export const AIAgentTestingComparePage: React.FC = () => {
               confidenceLevel={data.recommendation.confidenceLevel}
               confidenceScore={data.recommendation.confidenceScore}
               primaryLabel={data.recommendation.primaryActionLabel}
-              primaryEnabled={Boolean(promoteAction?.enabled && data.recommendation.primaryActionEnabled)}
+              primaryEnabled={baselinePrimaryEnabled}
               promotePending={promoteMutation.isPending}
               onPromote={() => promoteMutation.mutate()}
               onReject={() => setLocalNotice('Кандидат отклонен в текущей сессии сравнения.')}

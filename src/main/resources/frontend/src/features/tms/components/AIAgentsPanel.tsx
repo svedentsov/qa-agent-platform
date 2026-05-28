@@ -130,7 +130,7 @@ const AGENT_CONFIGS: AgentConfig[] = [
   },
   {
     id: 'test-quality-gate',
-    name: 'Quality Gate',
+    name: 'Контроль качества',
     description: 'Оценивает качество тестирования и готовность к релизу',
     icon: <FiCheckCircle />,
     level: 'L4',

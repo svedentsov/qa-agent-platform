@@ -676,7 +676,7 @@ export const EvaluationModelsPage: React.FC = () => {
   return (
     <AgentOpsGovernanceTemplate
       title="Политики"
-      subtitle="Конфигурация весов, порогов, жестких правил и публикация политик качества AI-агентов."
+      subtitle="Конфигурация весов, порогов, жестких правил и публикация политик качества ИИ-агентов."
     >
       <EvaluationModelsWorkspace
         models={models}

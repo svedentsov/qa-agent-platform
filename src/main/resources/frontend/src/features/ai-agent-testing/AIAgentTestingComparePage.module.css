@@ -380,6 +380,19 @@
   color: hsl(34 90% 36%);
 }
 
+.baselineNotice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.baselineNotice .primaryButton {
+  min-height: 32px;
+  flex: 0 0 auto;
+}
+
 .mainGrid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 380px;

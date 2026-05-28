@@ -25,6 +25,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -69,14 +70,16 @@ public class AgentOpsAbExperimentDetailsService {
         UUID experimentId = experiment.getId();
         Mono<List<AgentOpsAbExperimentVariant>> variantsMono = variantRepository.findByExperimentIdOrdered(experimentId).collectList();
         Mono<List<AgentOpsAbExperimentMetricSnapshot>> metricsMono = metricSnapshotRepository.findByExperimentIdOrderBySortOrderAsc(experimentId).collectList();
-        Mono<AgentOpsAbExperimentRun> runMono = runRepository.findLatestByExperimentId(experimentId).defaultIfEmpty(emptyRun(experimentId));
+        Mono<Optional<AgentOpsAbExperimentRun>> runMono = runRepository.findLatestByExperimentId(experimentId)
+                .map(Optional::of)
+                .defaultIfEmpty(Optional.empty());
 
         return Mono.zip(variantsMono, metricsMono, runMono)
                 .flatMap(tuple -> {
                     List<AgentOpsAbExperimentVariant> variants = tuple.getT1();
                     List<AgentOpsAbExperimentMetricSnapshot> metrics = tuple.getT2();
-                    AgentOpsAbExperimentRun run = tuple.getT3();
-                    Mono<List<AgentOpsAbExperimentRunStep>> stepsMono = run.getId() == null
+                    AgentOpsAbExperimentRun run = tuple.getT3().orElse(null);
+                    Mono<List<AgentOpsAbExperimentRunStep>> stepsMono = run == null
                             ? Mono.just(List.of())
                             : runStepRepository.findByAbRunIdOrderByStepOrderAsc(run.getId()).collectList();
                     return stepsMono.map(steps -> toDetails(experiment, variants, metrics, run, steps));
@@ -211,14 +214,14 @@ public class AgentOpsAbExperimentDetailsService {
             AgentOpsAbExperimentVariant variant
     ) {
         AgentOpsAbExperimentMetricSnapshot selected = metrics.stream()
-                .filter(metric -> "f1".equalsIgnoreCase(metric.getMetricCode()))
+                .filter(metric -> !series(metric.getBaselineSeries()).isEmpty() || !series(metric.getVariantSeries()).isEmpty())
                 .findFirst()
-                .or(() -> metrics.stream().filter(metric -> !series(metric.getBaselineSeries()).isEmpty() || !series(metric.getVariantSeries()).isEmpty()).findFirst())
+                .or(() -> metrics.stream().findFirst())
                 .orElse(null);
         if (selected == null) {
             return AgentOpsAbExperimentDetailsResponse.TrendPanelDto.builder()
                     .title("Динамика ключевых метрик")
-                    .metricCode("f1")
+                    .metricCode(null)
                     .baselineLabel(labelOrDefault(baseline, "Базовая версия"))
                     .variantLabel(labelOrDefault(variant, "Вариант"))
                     .points(List.of())
@@ -309,7 +312,7 @@ public class AgentOpsAbExperimentDetailsService {
             AgentOpsAbExperimentRun run,
             List<AgentOpsAbExperimentRunStep> steps
     ) {
-        if (run.getId() == null) {
+        if (run == null) {
             return AgentOpsAbExperimentDetailsResponse.RunProgressDto.builder()
                     .status("NO_RUN")
                     .progressPercent(BigDecimal.ZERO)
@@ -345,7 +348,7 @@ public class AgentOpsAbExperimentDetailsService {
             AgentOpsAbExperimentRun run,
             AgentOpsAbExperimentVariant variant
     ) {
-        boolean running = run.getId() != null && "RUNNING".equalsIgnoreCase(run.getStatus());
+        boolean running = run != null && "RUNNING".equalsIgnoreCase(run.getStatus());
         boolean alreadyPromoted = variant != null && variant.getId().equals(experiment.getWinningVariantId());
         String reason = alreadyPromoted
                 ? "Вариант уже назначен основной версией."
@@ -447,14 +450,6 @@ public class AgentOpsAbExperimentDetailsService {
             return List.of();
         }
         return content.lines().toList();
-    }
-
-    private AgentOpsAbExperimentRun emptyRun(UUID experimentId) {
-        return AgentOpsAbExperimentRun.builder()
-                .experimentId(experimentId)
-                .status("NO_RUN")
-                .progressPercent(BigDecimal.ZERO)
-                .build();
     }
 
     private String labelOrDefault(AgentOpsAbExperimentVariant variant, String fallback) {

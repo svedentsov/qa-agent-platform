@@ -232,7 +232,7 @@ export const executeDebtAnalyzer = async (
 };
 
 /**
- * Запуск оценки качества (Quality Gate).
+ * Запуск контроля качества.
  */
 export const executeQualityGate = async (
   request: QualityGateRequest
@@ -242,7 +242,7 @@ export const executeQualityGate = async (
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(request),
   });
-  if (!response.ok) throw new Error('Failed to execute quality gate');
+  if (!response.ok) throw new Error('Не удалось выполнить контроль качества');
   return response.json();
 };
 

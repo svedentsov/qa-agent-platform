@@ -186,6 +186,7 @@ export interface ScenarioBuilderWorkspaceResponse {
     rag: number;
     contract: number;
   };
+  criterionTemplates: ScenarioBuilderCriterionTemplate[];
   defaultPipelineSteps: ScenarioBuilderPipelineStep[];
   runtimeContract: ScenarioBuilderRuntimeContract;
   limits: {
@@ -237,6 +238,10 @@ export interface ScenarioBuilderCriterion {
   threshold?: number | null;
   required?: boolean | null;
   statusRule?: string | null;
+}
+
+export interface ScenarioBuilderCriterionTemplate extends ScenarioBuilderCriterion {
+  checkType: string;
 }
 
 export interface ScenarioBuilderPreviewResponse {
@@ -423,6 +428,7 @@ export interface ScenarioBuilderLaunchResponse {
   runId: string;
   status: string;
   scorecardId?: string | null;
+  runDetailPath?: string | null;
   inspectorUrl: string;
   dashboardUrl: string;
   steps: ScenarioBuilderPipelineStep[];

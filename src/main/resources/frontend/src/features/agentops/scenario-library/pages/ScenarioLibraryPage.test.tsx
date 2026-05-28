@@ -62,7 +62,7 @@ const library: ScenarioLibraryResponse = {
   header: {
     generatedAt: '2026-05-24T08:00:00Z',
     title: 'Пакеты сценариев',
-    subtitle: 'Каталог пакетов проверок AI-агентов с уровнями L2-L6',
+    subtitle: 'Каталог пакетов проверок ИИ-агентов с уровнями L2-L6',
     environment: 'prod',
   },
   filters: {

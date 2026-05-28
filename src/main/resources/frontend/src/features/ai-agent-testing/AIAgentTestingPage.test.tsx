@@ -97,28 +97,32 @@ afterEach(() => {
 });
 
 describe('AIAgentTestingPage', () => {
-  it('renders testing workspace, selects an agent, and opens its testbench', async () => {
+  it('connects agent selection, scenario catalog, scenario builder, and run result into one route', async () => {
     vi.mocked(api.getAIAgentTestingOverview).mockResolvedValue(overview);
 
     renderPage();
 
-    expect(await screen.findByText('Тестируйте AI-агентов уверенно')).toBeTruthy();
-    expect(await screen.findByRole('heading', { name: 'Каталог агентов' })).toBeTruthy();
-    expect(await screen.findByRole('heading', { name: 'Запуск тестов' })).toBeTruthy();
-    expect(await screen.findByRole('heading', { name: 'История запусков' })).toBeTruthy();
-    expect(await screen.findByRole('heading', { name: 'Аналитика' })).toBeTruthy();
-    expect(await screen.findByText('Инспектор запусков')).toBeTruthy();
-    expect(await screen.findByText('Трассируемость запусков')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Тестирование ИИ-агентов' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Путь к результату' })).toBeTruthy();
+    expect(await screen.findByText('Следующее действие')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Последние результаты' })).toBeTruthy();
     expect(screen.queryByText(/Импорт|Экспорт|Export|Import|Download|Upload/i)).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: /Агент поддержки/i }));
+    await waitFor(() => {
+      expect(screen.getByText('support-agent')).toBeTruthy();
+    });
 
-    expect(await screen.findByText('support-agent')).toBeTruthy();
-    const runButton = screen.getByRole('button', { name: /Запустить тест/i });
-    fireEvent.click(runButton);
+    fireEvent.click(screen.getByRole('button', { name: /Сценарии агента/i }));
+    expect(navigateMock).toHaveBeenCalledWith('/ai-agent-testing/scenarios?agent=support-agent');
+
+    fireEvent.click(screen.getByRole('button', { name: /Новый сценарий/i }));
+    expect(navigateMock).toHaveBeenCalledWith('/ai-agent-testing/scenarios/new?agent=support-agent');
+
+    fireEvent.click(screen.getByRole('button', { name: /Исследовательский агент/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Открыть результат/i }));
 
     await waitFor(() => {
-      expect(navigateMock).toHaveBeenCalledWith('/agents/support-agent/testbench');
+      expect(navigateMock).toHaveBeenCalledWith('/ai-agent-testing/runs/run-1');
     });
   });
 });

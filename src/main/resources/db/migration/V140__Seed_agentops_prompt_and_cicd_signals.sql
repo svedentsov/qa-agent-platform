@@ -66,11 +66,11 @@ SELECT
     '[]'::jsonb,
     raw_signal_seed.sample_values,
     raw_signal_seed.quality_status,
-    raw_signal_seed.missing_rate,
-    raw_signal_seed.freshness_seconds,
-    raw_signal_seed.volume_7d,
-    raw_signal_seed.duplicate_rate,
-    NULL,
+    raw_signal_seed.missing_rate::NUMERIC(12, 6),
+    raw_signal_seed.freshness_seconds::BIGINT,
+    raw_signal_seed.volume_7d::BIGINT,
+    raw_signal_seed.duplicate_rate::NUMERIC(12, 6),
+    NULL::TIMESTAMPTZ,
     raw_signal_seed.signal_type,
     'active',
     raw_signal_seed.formula,
@@ -83,9 +83,9 @@ SELECT
       "freshnessCriticalSeconds": 900,
       "volumeDeltaWarningPercent": 20
     }'::jsonb,
-    GREATEST(raw_signal_seed.volume_7d / 7, 1),
-    GREATEST(raw_signal_seed.volume_7d / 7, 1),
-    raw_signal_seed.volume_delta_percent,
+    GREATEST(raw_signal_seed.volume_7d::BIGINT / 7, 1),
+    GREATEST(raw_signal_seed.volume_7d::BIGINT / 7, 1),
+    raw_signal_seed.volume_delta_percent::NUMERIC(12, 4),
     'migration'
 FROM raw_signal_seed
 JOIN agentops_signal_sources ON agentops_signal_sources.code = raw_signal_seed.source_code

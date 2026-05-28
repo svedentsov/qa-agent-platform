@@ -106,11 +106,11 @@ SELECT
     derived_signal_seed.derived_signal_codes,
     derived_signal_seed.sample_values,
     derived_signal_seed.quality_status,
-    derived_signal_seed.missing_rate,
-    derived_signal_seed.freshness_seconds,
-    derived_signal_seed.volume_7d,
-    derived_signal_seed.duplicate_rate,
-    NULL,
+    derived_signal_seed.missing_rate::NUMERIC(12, 6),
+    derived_signal_seed.freshness_seconds::BIGINT,
+    derived_signal_seed.volume_7d::BIGINT,
+    derived_signal_seed.duplicate_rate::NUMERIC(12, 6),
+    NULL::TIMESTAMPTZ,
     'derived',
     'active',
     derived_signal_seed.formula,
@@ -123,9 +123,9 @@ SELECT
       "freshnessCriticalSeconds": 900,
       "volumeDeltaWarningPercent": 20
     }'::jsonb,
-    NULL,
-    NULL,
-    derived_signal_seed.volume_delta_percent,
+    NULL::BIGINT,
+    NULL::BIGINT,
+    derived_signal_seed.volume_delta_percent::NUMERIC(12, 4),
     'migration'
 FROM derived_signal_seed
 JOIN agentops_signal_sources ON agentops_signal_sources.code = derived_signal_seed.source_code

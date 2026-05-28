@@ -405,7 +405,7 @@ const errorDetails = (error: unknown): { reason: string; hint: string } => {
   }
   return {
     reason: message,
-    hint: anyError?.status ? `HTTP ${anyError.status}` : 'Проверьте параметры runId и права доступа.',
+    hint: anyError?.status ? `HTTP ${anyError.status}` : 'Проверьте ID запуска и права доступа.',
   };
 };
 
@@ -746,11 +746,14 @@ export const EvidenceTracePage: React.FC = () => {
 
   if (!runId) {
     return (
-      <AgentOpsGovernanceTemplate title="Доказательства и трассировка" subtitle="Трассировка доказательств AgentOps">
+      <AgentOpsGovernanceTemplate title="Доказательства и трассировка" subtitle="Трассировка доказательств оценки">
         <div className={styles.evidenceTraceEmptyState}>
           <Database size={28} />
-          <h2>Укажите runId</h2>
-          <p>Экран открывается для конкретного запуска оценки AgentOps.</p>
+          <h2>Укажите ID запуска</h2>
+          <p>Экран открывается для конкретного запуска оценки.</p>
+          <button type="button" className={styles.secondaryButton} onClick={() => navigate('/ai-agent-testing')}>
+            Открыть результаты запусков
+          </button>
         </div>
       </AgentOpsGovernanceTemplate>
     );

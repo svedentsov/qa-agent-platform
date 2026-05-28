@@ -116,11 +116,11 @@ SELECT
     raw_signal_seed.derived_signal_codes,
     raw_signal_seed.sample_values,
     raw_signal_seed.quality_status,
-    raw_signal_seed.missing_rate,
-    raw_signal_seed.freshness_seconds,
-    raw_signal_seed.volume_7d,
-    raw_signal_seed.duplicate_rate,
-    raw_signal_seed.last_seen_at
+    raw_signal_seed.missing_rate::NUMERIC(12, 6),
+    raw_signal_seed.freshness_seconds::BIGINT,
+    raw_signal_seed.volume_7d::BIGINT,
+    raw_signal_seed.duplicate_rate::NUMERIC(12, 6),
+    raw_signal_seed.last_seen_at::TIMESTAMPTZ
 FROM raw_signal_seed
 JOIN agentops_signal_sources ON agentops_signal_sources.code = raw_signal_seed.source_code
 ON CONFLICT (code) DO UPDATE SET

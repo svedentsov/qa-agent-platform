@@ -319,7 +319,7 @@ describe('FailureDiagnosticsPage', () => {
     render(<FailureDiagnosticsPage />);
 
     expect(screen.getByText('Откройте упавший прогон')).toBeTruthy();
-    expect(screen.getByText('Передайте runId в URL, чтобы посмотреть диагностику падения.')).toBeTruthy();
+    expect(screen.getByText('Передайте ID запуска в адресе, чтобы посмотреть диагностику падения.')).toBeTruthy();
   });
 
   it('рендерит состояния загрузки и ошибки API', () => {

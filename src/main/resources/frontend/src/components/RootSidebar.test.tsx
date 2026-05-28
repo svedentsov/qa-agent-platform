@@ -71,7 +71,7 @@ describe('Клавиатурная навигация RootSidebar', () => {
     expect(screen.queryByText('svedentsov@gmail.com')).not.toBeNull();
   });
 
-  it('оставляет страницы тестирования AI-агентов в отдельной группе бокового меню', async () => {
+  it('оставляет страницы тестирования ИИ-агентов в отдельной группе бокового меню', async () => {
     const user = userEvent.setup();
 
     render(
@@ -81,7 +81,7 @@ describe('Клавиатурная навигация RootSidebar', () => {
     );
 
     await user.click(screen.getByRole('button', { name: /Метрики/i }));
-    await user.click(screen.getByRole('button', { name: /Тестирование AI-агентов/i }));
+    await user.click(screen.getByRole('button', { name: /Тестирование ИИ-агентов/i }));
 
     const metricsItems = document.getElementById('metrics-items');
     const aiTestingItems = document.getElementById('ai-agent-testing-items');
@@ -90,15 +90,15 @@ describe('Клавиатурная навигация RootSidebar', () => {
     expect(aiTestingItems).not.toBeNull();
 
     expect(within(aiTestingItems as HTMLElement).getByText('Обзор')).toBeTruthy();
-    expect(within(aiTestingItems as HTMLElement).getByText('Матрица покрытия')).toBeTruthy();
     expect(within(aiTestingItems as HTMLElement).getByText('Сценарии')).toBeTruthy();
-    expect(within(aiTestingItems as HTMLElement).getByText('Библиотека сценариев')).toBeTruthy();
-    expect(within(aiTestingItems as HTMLElement).getByText('Качество поддержки')).toBeTruthy();
-    expect(within(aiTestingItems as HTMLElement).getByText('Доказательства')).toBeTruthy();
-    expect(within(aiTestingItems as HTMLElement).getByText('Инспектор запуска')).toBeTruthy();
-    expect(within(aiTestingItems as HTMLElement).getByText('Трассируемость запусков')).toBeTruthy();
-    expect(within(aiTestingItems as HTMLElement).getByText('Диагностика падений')).toBeTruthy();
-    expect(within(aiTestingItems as HTMLElement).getByText('Наблюдаемость')).toBeTruthy();
+    expect(within(aiTestingItems as HTMLElement).getByText('Новый сценарий')).toBeTruthy();
+    expect(within(aiTestingItems as HTMLElement).getByText('Библиотека и покрытие')).toBeTruthy();
+    expect(within(aiTestingItems as HTMLElement).getByText('Доменные оценки')).toBeTruthy();
+    expect(within(aiTestingItems as HTMLElement).queryByText('Доказательства')).toBeNull();
+    expect(within(aiTestingItems as HTMLElement).queryByText('Инспектор запуска')).toBeNull();
+    expect(within(aiTestingItems as HTMLElement).queryByText('Трассируемость запусков')).toBeNull();
+    expect(within(aiTestingItems as HTMLElement).queryByText('Диагностика падений')).toBeNull();
+    expect(within(aiTestingItems as HTMLElement).queryByText('Наблюдаемость')).toBeNull();
 
     expect(within(metricsItems as HTMLElement).queryByText('Качество поддержки')).toBeNull();
     expect(within(metricsItems as HTMLElement).queryByText('Панель оценки')).toBeNull();
@@ -109,7 +109,7 @@ describe('Клавиатурная навигация RootSidebar', () => {
     expect(within(metricsItems as HTMLElement).queryByText('Стоимость и производительность')).toBeNull();
   });
 
-  it('помечает сгенерированные сценарии как активную страницу тестирования AI-агентов', () => {
+  it('помечает сгенерированные сценарии как активную страницу тестирования ИИ-агентов', () => {
     window.history.pushState({}, '', '/ai-agent-testing/scenarios');
 
     render(
@@ -124,7 +124,7 @@ describe('Клавиатурная навигация RootSidebar', () => {
     expect(within(aiTestingItems as HTMLElement).getByRole('button', { name: 'Сценарии' }).getAttribute('aria-current')).toBe('page');
   });
 
-  it('помечает библиотеку сценариев как активную страницу тестирования AI-агентов', () => {
+  it('помечает библиотеку сценариев как активную страницу тестирования ИИ-агентов', () => {
     window.history.pushState({}, '', '/ai-agent-testing/scenario-library');
 
     render(
@@ -136,10 +136,10 @@ describe('Клавиатурная навигация RootSidebar', () => {
     const aiTestingItems = document.getElementById('ai-agent-testing-items');
 
     expect(aiTestingItems).not.toBeNull();
-    expect(within(aiTestingItems as HTMLElement).getByRole('button', { name: 'Библиотека сценариев' }).getAttribute('aria-current')).toBe('page');
+    expect(within(aiTestingItems as HTMLElement).getByRole('button', { name: 'Библиотека и покрытие' }).getAttribute('aria-current')).toBe('page');
   });
 
-  it('помечает матрицу покрытия как активную страницу тестирования AI-агентов', () => {
+  it('помечает матрицу покрытия как активную страницу тестирования ИИ-агентов', () => {
     window.history.pushState({}, '', '/ai-agent-testing/scenario-coverage-matrix');
 
     render(
@@ -151,10 +151,10 @@ describe('Клавиатурная навигация RootSidebar', () => {
     const aiTestingItems = document.getElementById('ai-agent-testing-items');
 
     expect(aiTestingItems).not.toBeNull();
-    expect(within(aiTestingItems as HTMLElement).getByRole('button', { name: 'Матрица покрытия' }).getAttribute('aria-current')).toBe('page');
+    expect(within(aiTestingItems as HTMLElement).getByRole('button', { name: 'Библиотека и покрытие' }).getAttribute('aria-current')).toBe('page');
   });
 
-  it('открывает группу тестирования AI-агентов для маршрутов диагностики падений', () => {
+  it('открывает группу тестирования ИИ-агентов для маршрутов диагностики падений', () => {
     window.history.pushState({}, '', '/agentops/runs/run-2/failure-diagnostics');
 
     render(
@@ -166,6 +166,7 @@ describe('Клавиатурная навигация RootSidebar', () => {
     const aiTestingItems = document.getElementById('ai-agent-testing-items');
 
     expect(aiTestingItems).not.toBeNull();
-    expect(within(aiTestingItems as HTMLElement).getByText('Диагностика падений')).toBeTruthy();
+    expect(within(aiTestingItems as HTMLElement).getByText('Обзор')).toBeTruthy();
+    expect(within(aiTestingItems as HTMLElement).queryByText('Диагностика падений')).toBeNull();
   });
 });

@@ -3,6 +3,7 @@ package com.svedentsov.qa.agentops.api.controller;
 import com.svedentsov.qa.agentops.api.dto.request.ScenarioBuilderDraftRequest;
 import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderDraftResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderEstimateResponse;
+import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderLaunchResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderOverviewResponse;
 import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderSimulationResponse;
 import com.svedentsov.qa.agentops.application.service.AgentOpsPermissionService;
@@ -122,5 +123,36 @@ class AgentOpsScenarioBuilderControllerTest {
                 .jsonPath("$.blockingReasons[0]").isEqualTo("Укажите название сценария.");
 
         verify(permissionService).require("AGENTOPS_VIEW");
+    }
+
+    @Test
+    void shouldReturnServerOwnedRunDetailPathAfterLaunch() {
+        UUID draftId = UUID.randomUUID();
+        UUID runId = UUID.randomUUID();
+        String runDetailPath = "/agentops/run-inspector?runId=" + runId + "&draftId=" + draftId;
+        when(scenarioBuilderService.launch(any())).thenReturn(Mono.just(ScenarioBuilderLaunchResponse.builder()
+                .draftId(draftId)
+                .runId(runId)
+                .status("completed")
+                .runDetailPath(runDetailPath)
+                .inspectorUrl(runDetailPath)
+                .dashboardUrl("/agentops/support-quality")
+                .steps(List.of())
+                .plannedSteps(List.of())
+                .build()));
+
+        webTestClient.post()
+                .uri("/api/v1/agentops/scenario-builder/launch")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(ScenarioBuilderDraftRequest.builder().name("Launch scenario").build())
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.draftId").isEqualTo(draftId.toString())
+                .jsonPath("$.runId").isEqualTo(runId.toString())
+                .jsonPath("$.runDetailPath").isEqualTo(runDetailPath)
+                .jsonPath("$.inspectorUrl").isEqualTo(runDetailPath);
+
+        verify(permissionService).require("AGENTOPS_MODEL_EDIT");
     }
 }

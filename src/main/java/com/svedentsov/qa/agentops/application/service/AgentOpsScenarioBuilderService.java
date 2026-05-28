@@ -1,8 +1,10 @@
 package com.svedentsov.qa.agentops.application.service;
 
+import com.svedentsov.qa.agent.AgentLevel;
 import com.svedentsov.qa.agent.registry.AgentRegistryService;
 import com.svedentsov.qa.agent.registry.model.AgentDefinition;
 import com.svedentsov.qa.agent.config.QuotaProperties;
+import com.svedentsov.qa.agentops.application.config.AgentOpsScenarioBuilderProperties;
 import com.svedentsov.qa.agentops.api.dto.request.ScenarioBuilderDraftRequest;
 import com.svedentsov.qa.agentops.api.dto.request.SupportQualityRunRequest;
 import com.svedentsov.qa.agentops.api.dto.response.ScenarioBuilderDraftResponse;
@@ -22,6 +24,8 @@ import com.svedentsov.qa.agentops.domain.evaluation.entity.AgentOpsEvaluationMod
 import com.svedentsov.qa.agentops.domain.evaluation.entity.AgentOpsEvaluationModelVersion;
 import com.svedentsov.qa.agentops.domain.evaluation.repository.AgentOpsEvaluationModelRepository;
 import com.svedentsov.qa.agentops.domain.evaluation.repository.AgentOpsEvaluationModelVersionRepository;
+import com.svedentsov.qa.agentops.domain.metriccatalog.entity.AgentOpsMetricDefinition;
+import com.svedentsov.qa.agentops.domain.metriccatalog.repository.AgentOpsMetricDefinitionRepository;
 import com.svedentsov.qa.agentops.domain.metrics.entity.AgentOpsMetricResult;
 import com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsMetricResultRepository;
 import com.svedentsov.qa.agentops.domain.scoring.entity.AgentOpsScorecard;
@@ -61,8 +65,6 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class AgentOpsScenarioBuilderService {
 
-    private static final BigDecimal DEFAULT_QUALITY_THRESHOLD = BigDecimal.valueOf(90);
-
     private final AgentRegistryService agentRegistryService;
     private final AgentOpsScenarioPackageRepository packageRepository;
     private final AgentOpsPackageScenarioRepository scenarioRepository;
@@ -83,6 +85,8 @@ public class AgentOpsScenarioBuilderService {
     private final AgentOpsActorResolver actorResolver;
     private final AgentOpsScorecardRepository scorecardRepository;
     private final AgentOpsMetricResultRepository metricResultRepository;
+    private final AgentOpsMetricDefinitionRepository metricDefinitionRepository;
+    private final AgentOpsScenarioBuilderProperties builderProperties;
 
     public Mono<ScenarioBuilderWorkspaceResponse> getWorkspace() {
         Mono<List<ScenarioBuilderWorkspaceResponse.DatasetOptionDto>> datasetsMono = packageRepository
@@ -102,8 +106,9 @@ public class AgentOpsScenarioBuilderService {
         Mono<List<ScenarioBuilderWorkspaceResponse.ModelOptionDto>> modelsMono = modelOptions();
         Mono<List<ScenarioBuilderWorkspaceResponse.PromptVersionOptionDto>> promptVersionsMono = promptVersions(null);
         Mono<List<ScenarioBuilderWorkspaceResponse.BaselineOptionDto>> baselineOptionsMono = baselineOptions(null);
+        Mono<List<ScenarioBuilderWorkspaceResponse.CriterionTemplateDto>> criterionTemplatesMono = criterionTemplates();
 
-        return Mono.zip(datasetsMono, knowledgeSourcesMono, modelsMono, promptVersionsMono, baselineOptionsMono)
+        return Mono.zip(datasetsMono, knowledgeSourcesMono, modelsMono, promptVersionsMono, baselineOptionsMono, criterionTemplatesMono)
                 .map(tuple -> ScenarioBuilderWorkspaceResponse.builder()
                         .agents(agentOptions())
                         .agentLevels(agentLevels())
@@ -114,15 +119,10 @@ public class AgentOpsScenarioBuilderService {
                         .knowledgeSources(tuple.getT2())
                         .checkTypes(checkTypes())
                         .qualityThresholdDefaults(thresholdDefaults())
+                        .criterionTemplates(tuple.getT6())
                         .defaultPipelineSteps(pipelineService.defaultPipeline(null, false, ScenarioBuilderStepStatus.PENDING))
                         .runtimeContract(pipelineService.runtimeContract(false))
-                        .limits(ScenarioBuilderWorkspaceResponse.LimitsDto.builder()
-                                .maxNameLength(255)
-                                .maxGoalLength(1_000)
-                                .maxSuccessCriteriaLength(2_000)
-                                .maxExamples(10_000)
-                                .maxParallelism(50)
-                                .build())
+                        .limits(limits())
                         .build());
     }
 
@@ -222,8 +222,8 @@ public class AgentOpsScenarioBuilderService {
                                                                 .runId(run.runId())
                                                                 .status(run.status())
                                                                 .scorecardId(run.scorecardId())
-                                                                .inspectorUrl("/agentops/run-inspector?runId=" + run.runId()
-                                                                        + "&draftId=" + draft.draftId())
+                                                                .runDetailPath(runInspectorPath(run.runId(), draft.draftId()))
+                                                                .inspectorUrl(runInspectorPath(run.runId(), draft.draftId()))
                                                                 .dashboardUrl("/agentops/support-quality")
                                                                 .steps(steps)
                                                                 .plannedSteps(pipelineService.defaultPipeline(
@@ -264,6 +264,10 @@ public class AgentOpsScenarioBuilderService {
                             .launchReady(validation.valid())
                             .build();
                 });
+    }
+
+    private String runInspectorPath(UUID runId, UUID draftId) {
+        return "/agentops/run-inspector?runId=" + runId + "&draftId=" + draftId;
     }
 
     private Mono<ScenarioBuilderDraftResponse> createDraft(ScenarioBuilderDraftRequest safeRequest, String actor) {
@@ -491,7 +495,7 @@ public class AgentOpsScenarioBuilderService {
                 .datasetId(request.datasetId())
                 .knowledgeSourceId(request.knowledgeSourceId())
                 .checkType(trimOrEmpty(request.checkType()))
-                .qualityThreshold(defaultThreshold(request.qualityThreshold()))
+                .qualityThreshold(defaultThreshold(request.checkType(), request.qualityThreshold()))
                 .expectedJsonSchemaArtifactId(request.expectedJsonSchemaArtifactId())
                 .expectedJsonSchemaName(blankToNull(request.expectedJsonSchemaName()))
                 .successCriteria(blankToNull(request.successCriteria()))
@@ -528,7 +532,7 @@ public class AgentOpsScenarioBuilderService {
         draft.setDatasetId(request.datasetId());
         draft.setKnowledgeSourceId(request.knowledgeSourceId());
         draft.setCheckType(trimOrEmpty(request.checkType()));
-        draft.setQualityThreshold(defaultThreshold(request.qualityThreshold()));
+        draft.setQualityThreshold(defaultThreshold(request.checkType(), request.qualityThreshold()));
         draft.setExpectedJsonSchemaArtifactId(request.expectedJsonSchemaArtifactId());
         draft.setExpectedJsonSchemaName(blankToNull(request.expectedJsonSchemaName()));
         draft.setSuccessCriteria(blankToNull(request.successCriteria()));
@@ -655,7 +659,7 @@ public class AgentOpsScenarioBuilderService {
                 .knowledgeSourceName(knowledgePage == null ? "Не выбран" : knowledgePage.getTitle())
                 .checkType(trimOrEmpty(request.checkType()))
                 .checkTypeLabel(checkTypeLabel(request.checkType()))
-                .qualityThresholdLabel(defaultThreshold(request.qualityThreshold()).stripTrailingZeros().toPlainString() + "%")
+                .qualityThresholdLabel(defaultThreshold(request.checkType(), request.qualityThreshold()).stripTrailingZeros().toPlainString() + "%")
                 .expectedJsonSchemaName(firstNonBlank(request.expectedJsonSchemaName(), "Не выбрана"))
                 .baselineLabel(Boolean.TRUE.equals(request.compareWithBaseline()) ? "Включено" : "Выключено")
                 .effectiveParallelism(parallelism)
@@ -797,7 +801,7 @@ public class AgentOpsScenarioBuilderService {
             errors.add(fieldError("checkType", "Выбранный тип проверки не поддерживается."));
         }
         validateCriteria(request, errors, warnings);
-        BigDecimal threshold = defaultThreshold(request.qualityThreshold());
+        BigDecimal threshold = defaultThreshold(request.checkType(), request.qualityThreshold());
         if (threshold.compareTo(BigDecimal.ZERO) < 0 || threshold.compareTo(BigDecimal.valueOf(100)) > 0) {
             errors.add(fieldError("qualityThreshold", "Порог качества должен быть от 0 до 100."));
         }
@@ -902,13 +906,23 @@ public class AgentOpsScenarioBuilderService {
     }
 
     private List<ScenarioBuilderWorkspaceResponse.OptionDto> agentLevels() {
-        return List.of(
-                option("L2", "L2 Инструмент", "Атомарный инструмент"),
-                option("L3", "L3 Специалист", "Специалист по домену"),
-                option("L4", "L4 Оркестратор", "Оркестратор сложной задачи"),
-                option("L5", "L5 Управляющий агент", "Стратегический управляющий агент"),
-                option("L6", "L6 Ядро", "Мета-когнитивный слой")
-        );
+        List<ScenarioBuilderWorkspaceResponse.OptionDto> configured = optionDtos(builderProperties.getAgentLevels());
+        if (!configured.isEmpty()) {
+            return configured;
+        }
+        LinkedHashSet<String> levels = agentRegistryService.getAllAgents().stream()
+                .map(AgentDefinition::level)
+                .filter(Objects::nonNull)
+                .map(AgentLevel::name)
+                .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
+        if (levels.isEmpty()) {
+            for (AgentLevel level : AgentLevel.values()) {
+                levels.add(level.name());
+            }
+        }
+        return levels.stream()
+                .map(level -> option(level, level, null))
+                .toList();
     }
 
     private Mono<List<ScenarioBuilderWorkspaceResponse.ModelOptionDto>> modelOptions() {
@@ -1030,14 +1044,23 @@ public class AgentOpsScenarioBuilderService {
     }
 
     private List<ScenarioBuilderWorkspaceResponse.OptionDto> checkTypes() {
-        return List.of(
-                option("functional", "Функциональная", "Проверка корректности ответа"),
-                option("regression", "Регрессионная", "Сравнение с предыдущей версией"),
-                option("security", "Безопасность", "Проверка policy и небезопасных ответов"),
-                option("performance", "Производительность", "Оценка скорости и стоимости"),
-                option("rag", "RAG", "Проверка качества ответа с базой знаний"),
-                option("contract", "Контрактная", "Проверка структурированного JSON-ответа")
-        );
+        return optionDtos(builderProperties.getCheckTypes());
+    }
+
+    private List<ScenarioBuilderWorkspaceResponse.OptionDto> optionDtos(List<AgentOpsScenarioBuilderProperties.Option> values) {
+        if (values == null) {
+            return List.of();
+        }
+        return values.stream()
+                .filter(Objects::nonNull)
+                .filter(AgentOpsScenarioBuilderProperties.Option::isEnabled)
+                .filter(value -> !isBlank(value.getValue()))
+                .map(value -> option(
+                        value.getValue().trim(),
+                        firstNonBlank(value.getLabel(), value.getValue().trim()),
+                        blankToNull(value.getDescription())
+                ))
+                .toList();
     }
 
     private ScenarioBuilderWorkspaceResponse.OptionDto option(String value, String label, String description) {
@@ -1049,13 +1072,84 @@ public class AgentOpsScenarioBuilderService {
     }
 
     private ScenarioBuilderWorkspaceResponse.QualityThresholdDefaultsDto thresholdDefaults() {
+        AgentOpsScenarioBuilderProperties.QualityThresholdDefaults defaults = builderProperties.getQualityThresholdDefaults();
         return ScenarioBuilderWorkspaceResponse.QualityThresholdDefaultsDto.builder()
-                .functional(BigDecimal.valueOf(90))
-                .regression(BigDecimal.valueOf(92))
-                .security(BigDecimal.valueOf(95))
-                .performance(BigDecimal.valueOf(85))
-                .rag(BigDecimal.valueOf(88))
-                .contract(BigDecimal.valueOf(90))
+                .functional(defaults.getFunctional())
+                .regression(defaults.getRegression())
+                .security(defaults.getSecurity())
+                .performance(defaults.getPerformance())
+                .rag(defaults.getRag())
+                .contract(defaults.getContract())
+                .build();
+    }
+
+    private Mono<List<ScenarioBuilderWorkspaceResponse.CriterionTemplateDto>> criterionTemplates() {
+        List<AgentOpsScenarioBuilderProperties.CriterionTemplate> templates = Optional
+                .ofNullable(builderProperties.getCriterionTemplates())
+                .orElse(List.of())
+                .stream()
+                .filter(Objects::nonNull)
+                .filter(AgentOpsScenarioBuilderProperties.CriterionTemplate::isEnabled)
+                .filter(template -> !isBlank(template.getCheckType()))
+                .filter(template -> !isBlank(template.getCode()) || !isBlank(template.getMetricCode()))
+                .toList();
+        if (templates.isEmpty()) {
+            return Mono.just(List.of());
+        }
+        Set<String> metricCodes = templates.stream()
+                .map(AgentOpsScenarioBuilderProperties.CriterionTemplate::getMetricCode)
+                .filter(value -> !isBlank(value))
+                .map(this::normalizeKey)
+                .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
+        if (metricCodes.isEmpty()) {
+            return Mono.just(templates.stream()
+                    .map(template -> criterionTemplate(template, Map.of()))
+                    .toList());
+        }
+        return metricDefinitionRepository.findByActiveTrueOrderByCodeAsc()
+                .filter(metric -> metricCodes.contains(normalizeKey(metric.getCode())))
+                .collectMap(metric -> normalizeKey(metric.getCode()))
+                .map(metrics -> templates.stream()
+                        .map(template -> criterionTemplate(template, metrics))
+                        .toList())
+                .onErrorResume(error -> Mono.just(templates.stream()
+                        .map(template -> criterionTemplate(template, Map.of()))
+                        .toList()));
+    }
+
+    private ScenarioBuilderWorkspaceResponse.CriterionTemplateDto criterionTemplate(
+            AgentOpsScenarioBuilderProperties.CriterionTemplate template,
+            Map<String, AgentOpsMetricDefinition> metrics
+    ) {
+        String checkType = template.getCheckType().trim().toLowerCase(java.util.Locale.ROOT);
+        String metricCode = blankToNull(template.getMetricCode());
+        AgentOpsMetricDefinition metric = metricCode == null ? null : metrics.get(normalizeKey(metricCode));
+        String code = firstNonBlank(template.getCode(), metricCode, checkType + "_criterion");
+        return ScenarioBuilderWorkspaceResponse.CriterionTemplateDto.builder()
+                .checkType(checkType)
+                .code(code)
+                .name(firstNonBlank(template.getName(), metric == null ? null : metric.getName(), code))
+                .description(firstNonBlank(template.getDescription(), metric == null ? null : metric.getWhatMeasures(), metric == null ? null : metric.getDescription()))
+                .metricCode(metricCode)
+                .weight(template.getWeight())
+                .threshold(firstNonNull(template.getThreshold(), defaultThreshold(checkType, null)))
+                .required(!Boolean.FALSE.equals(template.getRequired()))
+                .statusRule(blankToNull(template.getStatusRule()))
+                .build();
+    }
+
+    private BigDecimal firstNonNull(BigDecimal first, BigDecimal second) {
+        return first == null ? second : first;
+    }
+
+    private ScenarioBuilderWorkspaceResponse.LimitsDto limits() {
+        AgentOpsScenarioBuilderProperties.Limits limits = builderProperties.getLimits();
+        return ScenarioBuilderWorkspaceResponse.LimitsDto.builder()
+                .maxNameLength(limits.getMaxNameLength())
+                .maxGoalLength(limits.getMaxGoalLength())
+                .maxSuccessCriteriaLength(limits.getMaxSuccessCriteriaLength())
+                .maxExamples(limits.getMaxExamples())
+                .maxParallelism(limits.getMaxParallelism())
                 .build();
     }
 
@@ -1148,7 +1242,7 @@ public class AgentOpsScenarioBuilderService {
                             parallelism,
                             blankToNull(request.expectedJsonSchemaName()),
                             tuple.getT2().orElse(null),
-                            defaultThreshold(request.qualityThreshold()).stripTrailingZeros().toPlainString() + "%"
+                            defaultThreshold(request.checkType(), request.qualityThreshold()).stripTrailingZeros().toPlainString() + "%"
                     );
                 });
     }
@@ -1360,7 +1454,19 @@ public class AgentOpsScenarioBuilderService {
     }
 
     private BigDecimal defaultThreshold(BigDecimal threshold) {
-        return threshold == null ? DEFAULT_QUALITY_THRESHOLD : threshold;
+        return defaultThreshold(null, threshold);
+    }
+
+    private BigDecimal defaultThreshold(String checkType, BigDecimal threshold) {
+        if (threshold != null) {
+            return threshold;
+        }
+        AgentOpsScenarioBuilderProperties.QualityThresholdDefaults defaults = builderProperties.getQualityThresholdDefaults();
+        BigDecimal configured = defaults == null ? null : defaults.forCheckType(checkType);
+        if (configured == null && defaults != null) {
+            configured = defaults.getFunctional();
+        }
+        return configured == null ? BigDecimal.ZERO : configured;
     }
 
     private BigDecimal normalizeScore(BigDecimal score) {
@@ -1520,6 +1626,10 @@ public class AgentOpsScenarioBuilderService {
 
     private String trimOrEmpty(String value) {
         return value == null ? "" : value.trim();
+    }
+
+    private String normalizeKey(String value) {
+        return value == null ? "" : value.trim().toLowerCase(java.util.Locale.ROOT);
     }
 
     private boolean isBlank(String value) {

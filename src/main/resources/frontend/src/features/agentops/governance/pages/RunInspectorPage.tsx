@@ -524,6 +524,9 @@ export const RunInspectorPage: React.FC = () => {
             <Database size={28} />
             <strong>Укажите ID запуска</strong>
             <span>Инспектор откроет трассу, извлечённые сигналы, оценку и диагностические проверки конкретного запуска.</span>
+            <button type="button" className={styles.secondaryButton} onClick={() => navigate('/ai-agent-testing')}>
+              Открыть результаты запусков
+            </button>
           </div>
         ) : null}
 

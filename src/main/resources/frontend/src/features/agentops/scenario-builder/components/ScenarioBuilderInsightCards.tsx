@@ -23,12 +23,12 @@ export const ScenarioBuilderQualityGateCard = ({
 }) => (
   <div className={`${styles.card} ${styles.railCard}`}>
     <div className={styles.railHeader}>
-      <h2>{qualityGate?.title ?? 'Quality Gate'}</h2>
+      <h2>{qualityGate?.title ?? 'Контроль качества'}</h2>
       <span className={attention ? styles.statusPending : styles.statusReady}>
         {statusLabel(qualityGate?.status)}
       </span>
     </div>
-    <p className={styles.emptyRailText}>{qualityGate?.summary ?? 'Quality Gate будет рассчитан после первого прогона.'}</p>
+    <p className={styles.emptyRailText}>{qualityGate?.summary ?? 'Контроль качества будет рассчитан после первого прогона.'}</p>
     {qualityGate?.reasons?.length ? (
       <ul className={styles.compactList}>
         {qualityGate.reasons.slice(0, 3).map((item) => <li key={item}>{item}</li>)}

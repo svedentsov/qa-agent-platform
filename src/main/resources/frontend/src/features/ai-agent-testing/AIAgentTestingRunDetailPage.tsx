@@ -25,6 +25,17 @@ import {
   rerunAIAgentTestingRun,
 } from './api';
 import {
+  getComparePath,
+  getFailureDiagnosticsPath,
+  getRunDetailPath,
+  getRunDiagnosticsPath,
+  getRunEvidencePath,
+  getRunInspectorPath,
+  getRunLineagePath,
+  getRunMonitoringPath,
+  getScenarioDetailPath,
+} from './testingNavigation';
+import {
   AIAgentTestingRunDetail,
   QualityCheckDetailDto,
   RecommendationDto,
@@ -34,6 +45,22 @@ import {
 import styles from './AIAgentTestingRunAnalysis.module.css';
 
 type DetailTab = 'response' | 'parsed' | 'prompt' | 'trace';
+
+interface DecisionAction {
+  label: string;
+  path?: string;
+  intent?: 'navigate' | 'approve' | 'rerun';
+  primary?: boolean;
+  disabled?: boolean;
+}
+
+interface DecisionRecommendation {
+  code: string;
+  title: string;
+  message: string;
+  tone: 'success' | 'warning' | 'danger' | 'neutral';
+  actions: DecisionAction[];
+}
 
 interface Props {
   runId: string;
@@ -74,7 +101,12 @@ const statusLabel = (status?: string | null): string => {
 
 const isSuccessfulVerdict = (value?: string | null): boolean => {
   const normalized = (value || '').toUpperCase();
-  return normalized === 'PASS';
+  return normalized === 'PASS' || normalized === 'PASSED' || normalized === 'SUCCESS';
+};
+
+const isFailedVerdict = (value?: string | null): boolean => {
+  const normalized = (value || '').toUpperCase();
+  return normalized === 'FAIL' || normalized === 'FAILED' || normalized === 'FAILURE';
 };
 
 const isCompletedStatus = (value?: string | null): boolean => {
@@ -135,6 +167,110 @@ const prettyJson = (value: unknown): string => {
 };
 
 const hasData = (value?: Record<string, unknown> | null): boolean => Boolean(value && Object.keys(value).length > 0);
+
+const buildDecisionRecommendations = (
+  detail: AIAgentTestingRunDetail,
+  comparePath: string,
+  baselineBlocker: string,
+): DecisionRecommendation[] => {
+  const recommendations: DecisionRecommendation[] = [];
+  const failed = isFailedVerdict(detail.run.verdict || detail.scorecard.verdict) || (detail.metrics.blockingFailures ?? 0) > 0;
+  const hasBaseline = Boolean(detail.baseline?.runId);
+  const highRisk = detail.risk.level?.toUpperCase() === 'HIGH' || detail.risk.majorIssues > 0;
+  const failedChecks = detail.qualityChecks.filter((check) => {
+    const status = check.status?.toUpperCase();
+    return status === 'FAIL' || status === 'FAILED' || status === 'WARNING' || status === 'WARN';
+  });
+
+  if (failed) {
+    recommendations.push({
+      code: 'failure-diagnostics',
+      title: 'Разобрать причину падения',
+      message: 'Есть проваленный вердикт или блокирующие проверки. Начните с диагностики, затем повторите прогон.',
+      tone: 'danger',
+      actions: [
+        { label: 'Причина падения', path: getFailureDiagnosticsPath(detail.run.id), primary: true },
+        { label: 'Повторить прогон', intent: 'rerun' },
+      ],
+    });
+  }
+
+  if (!hasBaseline && !baselineBlocker) {
+    recommendations.push({
+      code: 'first-baseline',
+      title: 'Зафиксировать первый эталон',
+      message: 'У сценария пока нет эталона. Утверждение текущего успешного прогона сделает следующие проверки сравнимыми.',
+      tone: 'success',
+      actions: [
+        { label: 'Утвердить эталон', intent: 'approve', primary: true },
+      ],
+    });
+  }
+
+  if (hasBaseline && comparePath) {
+    recommendations.push({
+      code: 'baseline-compare',
+      title: 'Сравнить с эталоном',
+      message: 'Откройте сравнение, чтобы увидеть деградации по метрикам, критериям и доказательствам.',
+      tone: 'neutral',
+      actions: [
+        { label: 'Открыть сравнение', path: comparePath, primary: true },
+      ],
+    });
+  }
+
+  if (highRisk) {
+    recommendations.push({
+      code: 'risk-review',
+      title: 'Проверить риски перед релизом',
+      message: 'Риск прогона повышен. Стоит открыть инспектор и evidence, чтобы понять, какие факторы дали вклад.',
+      tone: 'warning',
+      actions: [
+        { label: 'Инспектор', path: getRunInspectorPath(detail.run.id), primary: true },
+        { label: 'Доказательства', path: getRunEvidencePath(detail.run.id) },
+      ],
+    });
+  }
+
+  if ((detail.metrics.traceEvents ?? 0) === 0 || detail.trace.length === 0) {
+    recommendations.push({
+      code: 'trace-gap',
+      title: 'Восстановить трассировку',
+      message: 'В прогоне нет трассы выполнения. Без нее сложнее объяснять ошибки и подтверждать итоговое решение.',
+      tone: 'warning',
+      actions: [
+        { label: 'Диагностика', path: getRunDiagnosticsPath(detail.run.id), primary: true },
+      ],
+    });
+  }
+
+  if (failedChecks.length > 0 && !failed) {
+    recommendations.push({
+      code: 'quality-checks',
+      title: 'Разобрать спорные проверки',
+      message: 'Есть проверки со статусом внимания. Откройте диагностику и уточните критерии, если результат спорный.',
+      tone: 'warning',
+      actions: [
+        { label: 'Диагностика', path: getRunDiagnosticsPath(detail.run.id), primary: true },
+      ],
+    });
+  }
+
+  if (recommendations.length === 0) {
+    recommendations.push({
+      code: 'ready',
+      title: 'Результат готов к использованию',
+      message: 'Критичных проблем не найдено. Можно перейти к мониторингу, связям запусков или повторить прогон для контроля стабильности.',
+      tone: 'success',
+      actions: [
+        { label: 'Мониторинг', path: getRunMonitoringPath(detail.run.id), primary: true },
+        { label: 'Связи запусков', path: getRunLineagePath(detail.run.id) },
+      ],
+    });
+  }
+
+  return recommendations.slice(0, 4);
+};
 
 const Panel: React.FC<{
   title: string;
@@ -385,21 +521,41 @@ const RiskPanel: React.FC<{ risk: RunRiskDto }> = ({ risk }) => (
   </Panel>
 );
 
-const ChecksPanel: React.FC<{ checks: QualityCheckDetailDto[] }> = ({ checks }) => (
+const ChecksPanel: React.FC<{
+  checks: QualityCheckDetailDto[];
+  runId: string;
+  onNavigate: (path: string) => void;
+}> = ({ checks, runId, onNavigate }) => (
   <Panel title="Проверки качества" icon={<CheckCircle2 size={16} />}>
     <div className={styles.checkList}>
-      {checks.length ? checks.map((check) => (
-        <div key={`${check.code}-${check.sortOrder}`} className={styles.checkRow}>
-          <div className={styles.checkTop}>
-            <span className={styles.checkName}>{check.title}</span>
-            <span className={`${styles.badge} ${statusTone(check.status)}`}>{statusLabel(check.status)}</span>
+      {checks.length ? checks.map((check) => {
+        const status = check.status?.toUpperCase();
+        const needsDiagnostics = check.blocking || status === 'FAIL' || status === 'FAILED' || status === 'WARN' || status === 'WARNING';
+        return (
+          <div key={`${check.code}-${check.sortOrder}`} className={styles.checkRow}>
+            <div className={styles.checkTop}>
+              <span className={styles.checkName}>{check.title}</span>
+              <span className={`${styles.badge} ${statusTone(check.status)}`}>{statusLabel(check.status)}</span>
+            </div>
+            <div className={styles.checkSummary}>
+              {check.summary || check.code}
+              {check.blocking ? ' · блокирующая' : ''}
+            </div>
+            {needsDiagnostics ? (
+              <div className={styles.checkActions}>
+                <button type="button" className={styles.inlineButton} onClick={() => onNavigate(getRunDiagnosticsPath(runId))}>
+                  Диагностика
+                </button>
+                {check.blocking ? (
+                  <button type="button" className={styles.inlineButton} onClick={() => onNavigate(getFailureDiagnosticsPath(runId))}>
+                    Причина падения
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
           </div>
-          <div className={styles.checkSummary}>
-            {check.summary || check.code}
-            {check.blocking ? ' · блокирующая' : ''}
-          </div>
-        </div>
-      )) : (
+        );
+      }) : (
         <div className={styles.checkSummary}>Проверки качества пока не сохранены.</div>
       )}
     </div>
@@ -446,6 +602,184 @@ const BreakdownPanel: React.FC<{ detail: AIAgentTestingRunDetail }> = ({ detail 
   </Panel>
 );
 
+const ResultDecisionPanel: React.FC<{
+  detail: AIAgentTestingRunDetail;
+  comparePath: string;
+  baselineBlocker: string;
+  baselinePending: boolean;
+  rerunPending: boolean;
+  onApproveBaseline: () => void;
+  onRerun: () => void;
+  onNavigate: (path: string) => void;
+}> = ({
+  detail,
+  comparePath,
+  baselineBlocker,
+  baselinePending,
+  rerunPending,
+  onApproveBaseline,
+  onRerun,
+  onNavigate,
+}) => {
+  const hasBaseline = Boolean(detail.baseline?.runId);
+  const failed = isFailedVerdict(detail.run.verdict || detail.scorecard.verdict) || (detail.metrics.blockingFailures ?? 0) > 0;
+  const scenarioPath = detail.scenario?.id ? getScenarioDetailPath(detail.scenario.id) : '';
+  const title = failed
+    ? 'Нужен разбор результата'
+    : hasBaseline
+      ? 'Результат готов к сравнению'
+      : 'Можно зафиксировать первый эталон';
+  const message = failed
+    ? 'Начните с диагностики и блокирующих проверок, затем повторите прогон после исправления.'
+    : hasBaseline
+      ? 'Сравните кандидат с текущим эталоном или откройте доказательства оценки.'
+      : 'У сценария пока нет эталона. Если оценка корректна, примите этот прогон как первый эталон.';
+
+  return (
+    <section className={styles.decisionPanel} aria-label="Итоговое решение по прогону">
+      <div className={styles.decisionSummary}>
+        <span className={`${styles.badge} ${statusTone(detail.run.verdict || detail.scorecard.verdict)}`}>
+          {statusLabel(detail.run.verdict || detail.scorecard.verdict)}
+        </span>
+        <h2>{title}</h2>
+        <p>{message}</p>
+        {baselineBlocker ? <small>{baselineBlocker}</small> : null}
+      </div>
+      <div className={styles.decisionActionGrid}>
+        {!hasBaseline ? (
+          <button
+            type="button"
+            className={styles.primaryButton}
+            onClick={onApproveBaseline}
+            disabled={baselinePending || Boolean(baselineBlocker)}
+            title={baselineBlocker || 'Принять этот прогон как первый эталон'}
+          >
+            <ShieldCheck size={16} />
+            Принять как первый эталон
+          </button>
+        ) : (
+          <button type="button" className={styles.primaryButton} disabled={!comparePath} onClick={() => comparePath && onNavigate(comparePath)}>
+            <GitCompare size={16} />
+            Сравнить с эталоном
+          </button>
+        )}
+        <button type="button" className={styles.actionButton} onClick={onRerun} disabled={rerunPending}>
+          <RotateCcw size={16} />
+          Повторить
+        </button>
+        <button type="button" className={styles.actionButton} onClick={() => onNavigate(getRunDiagnosticsPath(detail.run.id))}>
+          <Activity size={16} />
+          Диагностика
+        </button>
+        {failed ? (
+          <button type="button" className={styles.actionButton} onClick={() => onNavigate(getFailureDiagnosticsPath(detail.run.id))}>
+            <ShieldAlert size={16} />
+            Причина падения
+          </button>
+        ) : null}
+        <button type="button" className={styles.actionButton} onClick={() => onNavigate(getRunInspectorPath(detail.run.id))}>
+          <ExternalLink size={16} />
+          Инспектор
+        </button>
+        <button type="button" className={styles.actionButton} onClick={() => onNavigate(getRunEvidencePath(detail.run.id))}>
+          <ClipboardCheck size={16} />
+          Доказательства
+        </button>
+        <button type="button" className={styles.actionButton} onClick={() => onNavigate(getRunLineagePath(detail.run.id))}>
+          <History size={16} />
+          Связи запусков
+        </button>
+        <button type="button" className={styles.actionButton} onClick={() => onNavigate(getRunMonitoringPath(detail.run.id))}>
+          <Play size={16} />
+          Мониторинг
+        </button>
+        {scenarioPath ? (
+          <button type="button" className={styles.actionButton} onClick={() => onNavigate(scenarioPath)}>
+            <ClipboardCheck size={16} />
+            Вернуться к сценарию
+          </button>
+        ) : null}
+      </div>
+    </section>
+  );
+};
+
+const DecisionRecommendationsPanel: React.FC<{
+  recommendations: DecisionRecommendation[];
+  baselinePending: boolean;
+  rerunPending: boolean;
+  onApproveBaseline: () => void;
+  onRerun: () => void;
+  onNavigate: (path: string) => void;
+}> = ({
+  recommendations,
+  baselinePending,
+  rerunPending,
+  onApproveBaseline,
+  onRerun,
+  onNavigate,
+}) => (
+  <section className={styles.recommendationBoard} aria-label="Рекомендуемые следующие действия">
+    <div className={styles.recommendationBoardHeader}>
+      <span>
+        <Sparkles size={16} />
+        Рекомендуемые действия
+      </span>
+      <small>сформированы по вердикту, рискам, трассе и эталону</small>
+    </div>
+    <div className={styles.recommendationGrid}>
+      {recommendations.map((recommendation) => (
+        <article
+          key={recommendation.code}
+          className={`${styles.recommendationCard} ${
+            recommendation.tone === 'success'
+              ? styles.recommendationCardSuccess
+              : recommendation.tone === 'warning'
+                ? styles.recommendationCardWarning
+                : recommendation.tone === 'danger'
+                  ? styles.recommendationCardDanger
+                  : ''
+          }`}
+        >
+          <div>
+            <strong>{recommendation.title}</strong>
+            <p>{recommendation.message}</p>
+          </div>
+          <div className={styles.recommendationActions}>
+            {recommendation.actions.map((action) => {
+              const disabled = action.disabled || (action.intent === 'approve' && baselinePending) || (action.intent === 'rerun' && rerunPending);
+              const handleClick = () => {
+                if (action.intent === 'approve') {
+                  onApproveBaseline();
+                  return;
+                }
+                if (action.intent === 'rerun') {
+                  onRerun();
+                  return;
+                }
+                if (action.path) {
+                  onNavigate(action.path);
+                }
+              };
+              return (
+                <button
+                  key={`${recommendation.code}-${action.label}`}
+                  type="button"
+                  className={action.primary ? styles.primaryButton : styles.actionButton}
+                  onClick={handleClick}
+                  disabled={disabled || (!action.path && action.intent === 'navigate')}
+                >
+                  {action.label}
+                </button>
+              );
+            })}
+          </div>
+        </article>
+      ))}
+    </div>
+  </section>
+);
+
 const LoadingState: React.FC = () => (
   <div className={styles.loadingState}>
     <div className={styles.stateCard}>
@@ -489,7 +823,7 @@ export const AIAgentTestingRunDetailPage: React.FC<Props> = ({ runId }) => {
       toast.success('Повторный прогон поставлен в очередь');
       queryClient.invalidateQueries({ queryKey: ['ai-agent-testing'] });
       if (run.runId) {
-        navigate(`/ai-agent-testing/runs/${run.runId}`);
+        navigate(getRunDetailPath(run.runId));
       }
     },
     onError: () => toast.error('Не удалось повторить прогон'),
@@ -506,12 +840,13 @@ export const AIAgentTestingRunDetailPage: React.FC<Props> = ({ runId }) => {
 
   const detail = detailQuery.data;
   const comparePath = useMemo(() => {
-    if (!detail?.baseline?.runId || detail.baseline.runId === detail.run.id) {
-      return '';
-    }
-    return `/ai-agent-testing/compare?leftRunId=${detail.baseline.runId}&rightRunId=${detail.run.id}`;
+    return getComparePath(detail?.baseline?.runId, detail?.run.id);
   }, [detail]);
   const baselineBlocker = detail ? baselineApprovalBlocker(detail) : '';
+  const decisionRecommendations = useMemo(
+    () => detail ? buildDecisionRecommendations(detail, comparePath, baselineBlocker) : [],
+    [baselineBlocker, comparePath, detail],
+  );
 
   if (detailQuery.isLoading) {
     return <main className={styles.page}><div className={styles.content}><LoadingState /></div></main>;
@@ -554,15 +889,17 @@ export const AIAgentTestingRunDetailPage: React.FC<Props> = ({ runId }) => {
             </div>
           </div>
           <div className={styles.headerActions}>
-            <button type="button" className={styles.actionButton} onClick={() => navigate(`/agents/${encodeURIComponent(detail.agent.name)}/testbench`)}>
-              <ExternalLink size={16} />
-              Открыть стенд
-            </button>
+            {detail.scenario?.id ? (
+              <button type="button" className={styles.actionButton} onClick={() => navigate(getScenarioDetailPath(detail.scenario?.id || ''))}>
+                <ClipboardCheck size={16} />
+                Сценарий
+              </button>
+            ) : null}
             <button type="button" className={styles.actionButton} disabled={!comparePath} onClick={() => comparePath && navigate(comparePath)}>
               <GitCompare size={16} />
               Сравнить
             </button>
-            <button type="button" className={styles.actionButton} onClick={() => navigate(`/ai-agent-testing/runs/${encodeURIComponent(detail.run.id)}/diagnostics`)}>
+            <button type="button" className={styles.actionButton} onClick={() => navigate(getRunDiagnosticsPath(detail.run.id))}>
               <Activity size={16} />
               Диагностика
             </button>
@@ -574,7 +911,7 @@ export const AIAgentTestingRunDetailPage: React.FC<Props> = ({ runId }) => {
               title={baselineBlocker || 'Утвердить этот прогон как эталонный'}
             >
               <ShieldCheck size={16} />
-              Утвердить эталон
+              {detail.baseline?.runId ? 'Утвердить эталон' : 'Первый эталон'}
             </button>
             <button type="button" className={styles.primaryButton} onClick={() => rerunMutation.mutate()} disabled={rerunMutation.isPending}>
               <RotateCcw size={16} />
@@ -590,13 +927,33 @@ export const AIAgentTestingRunDetailPage: React.FC<Props> = ({ runId }) => {
 
         <SummaryBand detail={detail} />
 
+        <ResultDecisionPanel
+          detail={detail}
+          comparePath={comparePath}
+          baselineBlocker={baselineBlocker}
+          baselinePending={baselineMutation.isPending}
+          rerunPending={rerunMutation.isPending}
+          onApproveBaseline={() => baselineMutation.mutate()}
+          onRerun={() => rerunMutation.mutate()}
+          onNavigate={navigate}
+        />
+
+        <DecisionRecommendationsPanel
+          recommendations={decisionRecommendations}
+          baselinePending={baselineMutation.isPending}
+          rerunPending={rerunMutation.isPending}
+          onApproveBaseline={() => baselineMutation.mutate()}
+          onRerun={() => rerunMutation.mutate()}
+          onNavigate={navigate}
+        />
+
         <section className={styles.workbench}>
           <InputPayloadPanel detail={detail} />
           <ResponsePanel detail={detail} />
           <aside className={styles.rightStack}>
             <ScorecardPanel detail={detail} showWeights={showWeights} onToggleWeights={() => setShowWeights((value) => !value)} />
             <RiskPanel risk={detail.risk} />
-            <ChecksPanel checks={detail.qualityChecks} />
+            <ChecksPanel checks={detail.qualityChecks} runId={detail.run.id} onNavigate={navigate} />
             <RecommendationPanel recommendation={detail.recommendation} />
           </aside>
         </section>

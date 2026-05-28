@@ -105,6 +105,18 @@ const workspace = {
     rag: 90,
     contract: 90,
   },
+  criterionTemplates: [
+    {
+      checkType: 'functional',
+      code: 'functional_accuracy',
+      name: 'Точность',
+      description: 'Корректность результата относительно ожидаемого ответа.',
+      metricCode: 'accuracy',
+      weight: 0.4,
+      threshold: 90,
+      required: true,
+    },
+  ],
   defaultPipelineSteps: plannedSteps,
   runtimeContract: {
     eventTypes: [],
@@ -234,6 +246,7 @@ describe('ScenarioBuilderPage runtime diagnostics', () => {
         draftId: 'draft-1',
         runId: 'run-1',
         status: 'completed',
+        runDetailPath: '/agentops/run-inspector?runId=run-1&draftId=draft-1',
         inspectorUrl: '/agentops/run-inspector?runId=run-1',
         dashboardUrl: '/agentops/support-quality',
         steps: runtimeSteps,
@@ -272,7 +285,28 @@ describe('ScenarioBuilderPage runtime diagnostics', () => {
     });
   });
 
-  it('keeps saved draft page alive when workspace has no baseline options yet', () => {
+  it('после запуска переходит по серверному маршруту результата', async () => {
+    const user = userEvent.setup();
+    const navigate = vi.fn();
+    vi.mocked(useRouter).mockReturnValue({ navigate, search: '' });
+
+    render(<ScenarioBuilderPage />);
+
+    fireEvent.change(screen.getByLabelText(/Название сценария/), { target: { value: 'Checkout runtime' } });
+    fireEvent.change(screen.getByLabelText(/Цель проверки/), {
+      target: { value: 'Проверить полный runtime pipeline агента после запуска.' },
+    });
+    fireEvent.change(screen.getByLabelText(/Критерии успеха/), {
+      target: { value: 'Все обязательные события runtime должны быть сохранены и связаны с метриками.' },
+    });
+    await user.click(screen.getByRole('button', { name: /Сохранить и запустить/ }));
+
+    await waitFor(() => {
+      expect(navigate).toHaveBeenCalledWith('/agentops/run-inspector?runId=run-1&draftId=draft-1');
+    });
+  });
+
+  it('оставляет сохраненный черновик доступным, когда в рабочей области еще нет эталонов', () => {
     const { baselineOptions: _baselineOptions, ...legacyWorkspace } = workspace;
     vi.mocked(useRouter).mockReturnValue({ navigate: vi.fn(), search: '?draftId=draft-1' });
     vi.mocked(useScenarioBuilderWorkspace).mockReturnValue({ data: legacyWorkspace, isLoading: false } as unknown as ReturnType<typeof useScenarioBuilderWorkspace>);
@@ -317,7 +351,7 @@ describe('ScenarioBuilderPage runtime diagnostics', () => {
     render(<ScenarioBuilderPage />);
 
     expect(screen.queryByText('Эталонный запуск')).not.toBeNull();
-    expect(screen.queryByText('В истории AgentOps пока нет завершенных scorecard с runId для эталона.')).not.toBeNull();
+    expect(screen.queryByText('В истории оценок пока нет завершенных оценочных карт с ID запуска для эталона.')).not.toBeNull();
     expect(screen.queryByText('Параметры сценария')).not.toBeNull();
   });
 });

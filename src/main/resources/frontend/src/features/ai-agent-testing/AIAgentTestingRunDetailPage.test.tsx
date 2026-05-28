@@ -175,6 +175,7 @@ describe('AIAgentTestingRunDetailPage', () => {
     renderPage();
 
     expect(await screen.findByText('Детали прогона: Проверка политики возврата')).toBeTruthy();
+    expect(await screen.findByText('Результат готов к сравнению')).toBeTruthy();
     expect(await screen.findByText('Общая оценка')).toBeTruthy();
     expect(await screen.findAllByText('Входные данные')).toHaveLength(2);
     expect(await screen.findByText('Ответ агента')).toBeTruthy();
@@ -183,7 +184,7 @@ describe('AIAgentTestingRunDetailPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /Показать веса/i }));
     expect(await screen.findByText(/вес 18/i)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: /Сравнить/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Сравнить с эталоном/i }));
     expect(navigateMock).toHaveBeenCalledWith('/ai-agent-testing/compare?leftRunId=baseline-run&rightRunId=run-1');
 
     fireEvent.click(screen.getByRole('button', { name: /Повторить прогон/i }));
@@ -223,10 +224,10 @@ describe('AIAgentTestingRunDetailPage', () => {
     renderPage();
 
     expect(await screen.findByText('Детали прогона: Проверка политики возврата')).toBeTruthy();
-    const baselineButton = screen.getByRole('button', { name: /эталон/i }) as HTMLButtonElement;
+    const baselineButton = screen.getByRole('button', { name: 'Утвердить эталон' }) as HTMLButtonElement;
     expect(baselineButton.disabled).toBe(true);
     expect(baselineButton.getAttribute('title')).toContain('блокирующие проверки');
-    expect(await screen.findByText(/блокирующие проверки/)).toBeTruthy();
+    expect((await screen.findAllByText(/блокирующие проверки/)).length).toBeGreaterThan(0);
 
     fireEvent.click(baselineButton);
     expect(api.approveAIAgentTestingBaseline).not.toHaveBeenCalled();

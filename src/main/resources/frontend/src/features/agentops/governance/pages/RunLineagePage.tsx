@@ -396,7 +396,14 @@ export const RunLineagePage: React.FC = () => {
       </FilterBar>
 
       {!appliedRunId ? (
-        <div className={styles.emptyState}>Укажите идентификатор запуска, чтобы открыть линейку происхождения сигналов.</div>
+        <div className={styles.inspectorEmptyState}>
+          <GitBranch size={28} />
+          <strong>Укажите ID запуска</strong>
+          <span>Трассируемость открывается из конкретного результата, где уже известен ID запуска.</span>
+          <button type="button" className={styles.secondaryButton} onClick={() => navigate('/ai-agent-testing')}>
+            Открыть результаты запусков
+          </button>
+        </div>
       ) : null}
 
       {appliedRunId && lineageQuery.isLoading ? <div className={styles.loadingState}>Загрузка трассируемости...</div> : null}

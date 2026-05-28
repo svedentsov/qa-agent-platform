@@ -288,7 +288,7 @@ describe('Страница генератора сценариев', () => {
     await user.click(screen.getByRole('button', { name: 'Подробнее' }));
 
     const drawer = await screen.findByRole('dialog', { name: 'Детали сценария' });
-    expect(within(drawer).getByText('Тестирование AI-агентов / Сценарии')).toBeTruthy();
+    expect(within(drawer).getByText('Тестирование ИИ-агентов / Сценарии')).toBeTruthy();
     expect(within(drawer).getByText('82% похожести')).toBeTruthy();
     expect(within(drawer).getByText('Проверить отличие входных данных')).toBeTruthy();
 
@@ -359,14 +359,14 @@ describe('Страница генератора сценариев', () => {
     expect(screen.queryByRole('button', { name: /Smoke-набор/i })).toBeNull();
   });
 
-  it('выполняет dry-run с лимитом стоимости и предпросмотром промпта', async () => {
+  it('выполняет пробную проверку с лимитом стоимости и предпросмотром промпта', async () => {
     const user = userEvent.setup();
     render(<ScenarioGeneratorPage />);
 
     await user.type(screen.getByLabelText(/Цель тестирования/i), 'Проверить возвраты без раскрытия PII');
     await user.click(screen.getByText('Дополнительные настройки'));
     await user.type(screen.getByLabelText(/Лимит стоимости запуска/i), '1.5');
-    await user.click(screen.getByRole('button', { name: 'Dry-run' }));
+    await user.click(screen.getByRole('button', { name: 'Пробная проверка' }));
 
     expect(previewMutateMock).toHaveBeenCalledWith(
       expect.objectContaining({

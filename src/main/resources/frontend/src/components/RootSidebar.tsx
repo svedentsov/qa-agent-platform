@@ -14,7 +14,6 @@ import {
   Clock,
   Database,
   DatabaseZap,
-  FileSearch,
   FlaskConical,
   GitBranch,
   GitCompare,
@@ -211,23 +210,14 @@ export const RootSidebar = () => {
     { href: '/agents', label: 'Агенты', icon: <Shapes size={20} /> },
     {
       id: 'ai-agent-testing',
-      label: 'Тестирование AI-агентов',
+      label: 'Тестирование ИИ-агентов',
       icon: <Sparkles size={20} />,
       children: [
         { href: '/ai-agent-testing', label: 'Обзор', icon: <Sparkles size={18} /> },
-        { href: '/ai-agent-testing/scenario-coverage-matrix', label: 'Матрица покрытия', icon: <Table2 size={18} /> },
         { href: '/ai-agent-testing/scenarios', label: 'Сценарии', icon: <ClipboardCheck size={18} /> },
-        { href: '/ai-agent-testing/scenario-library', label: 'Библиотека сценариев', icon: <Library size={18} /> },
         { href: '/ai-agent-testing/scenarios/new', label: 'Новый сценарий', icon: <Sparkles size={18} /> },
-        { href: '/agentops/support-quality', label: 'Качество поддержки', icon: <ClipboardCheck size={18} /> },
-        { href: '/agentops/rag-evaluation', label: 'RAG Оценка', icon: <DatabaseZap size={18} /> },
-        { href: '/agentops/citation-audit', label: 'Аудит цитирований', icon: <FileSearch size={18} /> },
-        { href: '/agentops/evaluation-panel', label: 'Панель оценки', icon: <Activity size={18} /> },
-        { href: '/agentops/evidence-trace', label: 'Доказательства', icon: <GitBranch size={18} /> },
-        { href: '/agentops/run-inspector', label: 'Инспектор запуска', icon: <Activity size={18} /> },
-        { href: '/agentops/run-lineage', label: 'Трассируемость запусков', icon: <GitBranch size={18} /> },
-        { href: '/agentops/failure-diagnostics', label: 'Диагностика падений', icon: <AlertTriangle size={18} /> },
-        { href: '/agentops/observability', label: 'Наблюдаемость', icon: <BarChart3 size={18} /> },
+        { href: '/ai-agent-testing/scenario-library', label: 'Библиотека и покрытие', icon: <Library size={18} /> },
+        { href: '/agentops/support-quality', label: 'Доменные оценки', icon: <ShieldCheck size={18} /> },
       ],
     },
     { href: '/pipelines', label: 'Пайплайны', icon: <GitBranch size={20} /> },
@@ -245,6 +235,7 @@ export const RootSidebar = () => {
     pathname === href
     || pathname.startsWith(`${href}/`)
     || (href.endsWith('/') && pathname.startsWith(href))
+    || (href === '/ai-agent-testing/scenario-library' && pathname.startsWith('/ai-agent-testing/scenario-coverage-matrix'))
     || (href === '/agentops/failure-diagnostics' && pathname.startsWith('/agentops/runs/') && pathname.endsWith('/failure-diagnostics'))
     || (pathname === '/' && href === '/chat')
   ), [pathname]);
@@ -253,11 +244,26 @@ export const RootSidebar = () => {
     [...leafItems].sort((left, right) => right.href.length - left.href.length).find((item) => isActivePath(item.href))?.href ?? null;
 
   const activeGroupIds = useMemo(
-    () => navItems
-      .filter(isGroup)
-      .filter((group) => group.children.some((child) => child.href === activeNavId))
-      .map((group) => group.id),
-    [activeNavId, navItems]
+    () => {
+      const ids = navItems
+        .filter(isGroup)
+        .filter((group) => group.children.some((child) => child.href === activeNavId))
+        .map((group) => group.id);
+      const aiTestingContextRoute = (
+        pathname.startsWith('/agentops/run-inspector')
+        || pathname.startsWith('/agentops/evidence-trace')
+        || pathname.startsWith('/agentops/run-lineage')
+        || (pathname.startsWith('/agentops/runs/') && (
+          pathname.endsWith('/failure-diagnostics')
+          || pathname.endsWith('/monitoring')
+        ))
+      );
+      if (aiTestingContextRoute && !ids.includes('ai-agent-testing')) {
+        ids.push('ai-agent-testing');
+      }
+      return ids;
+    },
+    [activeNavId, navItems, pathname]
   );
 
   const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set(activeGroupIds));

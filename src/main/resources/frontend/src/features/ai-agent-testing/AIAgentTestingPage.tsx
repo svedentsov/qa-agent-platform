@@ -1,21 +1,24 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Activity,
+  ArrowRight,
   BarChart3,
   BookOpen,
   Bot,
-  Box,
-  Check,
+  CheckCircle2,
   ClipboardCheck,
   Clock3,
   ExternalLink,
-  GitBranch,
   Loader2,
   Play,
   RefreshCw,
+  Search,
+  ShieldCheck,
   Sparkles,
+  Target,
   TriangleAlert,
+  XCircle,
 } from 'lucide-react';
 import { useRouter } from '../../hooks/useRouter';
 import { getAIAgentTestingOverview } from './api';
@@ -25,32 +28,15 @@ import {
   AIAgentTestingRun,
   AIAgentTestingTrendPoint,
 } from './types';
+import {
+  getRunDetailPath,
+  getRunDiagnosticsPath,
+  getScenarioBuilderPath,
+  getScenariosPath,
+} from './testingNavigation';
 import styles from './AIAgentTestingPage.module.css';
 
 const SELECTED_AGENT_STORAGE_KEY = 'ai-agent-testing.selected-agent';
-const DEFAULT_TESTBENCH_AGENT = 'test-case-draft-generator';
-
-const benefitItems = [
-  'Сквозная проверка',
-  'Реалистичные сценарии',
-  'Детальная аналитика',
-  'Повторяемо и надежно',
-];
-
-const agentOpsLinks = [
-  { label: 'Инспектор запусков', path: '/agentops/run-inspector', icon: <Activity size={16} /> },
-  { label: 'Трассируемость запусков', path: '/agentops/run-lineage', icon: <GitBranch size={16} /> },
-  { label: 'Качество поддержки', path: '/agentops/support-quality', icon: <ClipboardCheck size={16} /> },
-  { label: 'Наблюдаемость', path: '/agentops/observability', icon: <BarChart3 size={16} /> },
-];
-
-const runnerSteps = [
-  { label: 'Загрузка сценария', status: 'done', duration: '00:01' },
-  { label: 'Подготовка промпта', status: 'done', duration: '00:02' },
-  { label: 'Запуск агента', status: 'running', duration: 'В работе' },
-  { label: 'Проверки качества', status: 'pending', duration: 'Ожидает' },
-  { label: 'Сохранение трассы', status: 'pending', duration: 'Ожидает' },
-];
 
 const fallbackAnalytics: AIAgentTestingAnalytics = {
   agentsCount: 0,
@@ -65,6 +51,13 @@ const fallbackAnalytics: AIAgentTestingAnalytics = {
   avgResponseTimeDeltaSeconds: 0,
 };
 
+const relatedRouteLinks = [
+  { label: 'Библиотека сценариев', path: '/ai-agent-testing/scenario-library', icon: <BookOpen size={15} /> },
+  { label: 'Матрица покрытия', path: '/ai-agent-testing/scenario-coverage-matrix', icon: <Target size={15} /> },
+  { label: 'Качество поддержки', path: '/agentops/support-quality', icon: <ClipboardCheck size={15} /> },
+  { label: 'RAG-оценка', path: '/agentops/rag-evaluation', icon: <BarChart3 size={15} /> },
+];
+
 function getStoredAgentName(): string {
   if (typeof window === 'undefined') {
     return '';
@@ -72,13 +65,9 @@ function getStoredAgentName(): string {
   return window.localStorage.getItem(SELECTED_AGENT_STORAGE_KEY) ?? '';
 }
 
-function getTestbenchPath(agentName?: string | null): string {
-  return `/agents/${encodeURIComponent(agentName || DEFAULT_TESTBENCH_AGENT)}/testbench`;
-}
-
 function formatPercent(value?: number | null): string {
   if (value == null || Number.isNaN(value)) {
-    return '-';
+    return 'нет данных';
   }
   return `${value.toFixed(1)}%`;
 }
@@ -87,8 +76,7 @@ function formatDelta(value: number, suffix = '%'): string {
   if (!Number.isFinite(value) || value === 0) {
     return `0${suffix}`;
   }
-  const sign = value > 0 ? '+' : '';
-  return `${sign}${value.toFixed(suffix === '%' ? 1 : 2)}${suffix}`;
+  return `${value > 0 ? '+' : ''}${value.toFixed(suffix === '%' ? 1 : 2)}${suffix}`;
 }
 
 function formatRelativeTime(value?: string | null): string {
@@ -111,35 +99,67 @@ function formatRelativeTime(value?: string | null): string {
   return `${Math.round(hours / 24)} дн назад`;
 }
 
-function statusLabel(status: string): string {
-  const normalized = status.toUpperCase();
-  if (normalized === 'PASSED' || normalized === 'PASS' || normalized === 'SUCCESS') {
+function formatDuration(ms?: number | null): string {
+  if (ms == null || Number.isNaN(ms)) {
+    return '-';
+  }
+  if (ms < 1000) {
+    return `${ms} мс`;
+  }
+  return `${(ms / 1000).toFixed(2)} с`;
+}
+
+function statusLabel(status?: string | null): string {
+  const normalized = (status || '').toUpperCase();
+  if (['PASSED', 'PASS', 'SUCCESS'].includes(normalized)) {
     return 'Пройден';
   }
-  if (normalized === 'FAILED' || normalized === 'FAIL' || normalized === 'FAILURE') {
+  if (['FAILED', 'FAIL', 'FAILURE', 'CANCELLED'].includes(normalized)) {
     return 'Провален';
   }
-  if (normalized === 'RUNNING' || normalized === 'QUEUED') {
-    return 'Выполняется';
+  if (['RUNNING', 'QUEUED', 'IN_PROGRESS'].includes(normalized)) {
+    return 'В работе';
   }
   if (normalized === 'READY') {
     return 'Готов';
   }
-  return status || 'Неизвестно';
+  if (normalized === 'COMPLETED') {
+    return 'Завершён';
+  }
+  return status || 'Нет данных';
 }
 
-function statusClass(status: string): string {
-  const normalized = status.toUpperCase();
-  if (normalized === 'PASSED' || normalized === 'PASS' || normalized === 'SUCCESS' || normalized === 'READY') {
+function statusClass(status?: string | null): string {
+  const normalized = (status || '').toUpperCase();
+  if (['PASSED', 'PASS', 'SUCCESS', 'READY', 'COMPLETED'].includes(normalized)) {
     return styles.statusPassed;
   }
-  if (normalized === 'FAILED' || normalized === 'FAIL' || normalized === 'FAILURE') {
+  if (['FAILED', 'FAIL', 'FAILURE', 'CANCELLED'].includes(normalized)) {
     return styles.statusFailed;
   }
-  if (normalized === 'RUNNING' || normalized === 'QUEUED') {
+  if (['RUNNING', 'QUEUED', 'IN_PROGRESS'].includes(normalized)) {
     return styles.statusRunning;
   }
   return styles.statusNeutral;
+}
+
+function isRunActive(run?: AIAgentTestingRun | null): boolean {
+  const normalized = (run?.status || '').toUpperCase();
+  return ['RUNNING', 'QUEUED', 'IN_PROGRESS'].includes(normalized);
+}
+
+function isRunFailed(run?: AIAgentTestingRun | null): boolean {
+  const normalizedStatus = (run?.status || '').toUpperCase();
+  const normalizedVerdict = (run?.verdict || '').toUpperCase();
+  return ['FAILED', 'FAIL', 'FAILURE', 'CANCELLED'].includes(normalizedStatus)
+    || ['FAIL', 'FAILED', 'FAILURE'].includes(normalizedVerdict);
+}
+
+function isRunSuccessful(run?: AIAgentTestingRun | null): boolean {
+  const normalizedStatus = (run?.status || '').toUpperCase();
+  const normalizedVerdict = (run?.verdict || '').toUpperCase();
+  return ['PASSED', 'SUCCESS', 'COMPLETED'].includes(normalizedStatus)
+    || ['PASS', 'PASSED', 'SUCCESS'].includes(normalizedVerdict);
 }
 
 function categoryTone(category?: string | null): string {
@@ -156,39 +176,23 @@ function categoryTone(category?: string | null): string {
   if (normalized.includes('CODE') || normalized.includes('ARCHITECTURE')) {
     return styles.toneAmber;
   }
-  return styles.toneViolet;
+  return styles.toneBlue;
 }
 
-const MiniSparkline: React.FC<{
+const MiniTrend: React.FC<{
   points: AIAgentTestingTrendPoint[];
-  variant?: 'line' | 'bars';
   label: string;
-}> = ({ points, variant = 'line', label }) => {
-  const normalizedPoints = points.length > 0 ? points : [
-    { label: '1', value: 72 },
-    { label: '2', value: 84 },
-    { label: '3', value: 78 },
-    { label: '4', value: 91 },
-    { label: '5', value: 88 },
-    { label: '6', value: 96 },
+}> = ({ points, label }) => {
+  const values = points.length > 0 ? points.slice(-10) : [
+    { label: '1', value: 68 },
+    { label: '2', value: 76 },
+    { label: '3', value: 72 },
+    { label: '4', value: 84 },
+    { label: '5', value: 81 },
+    { label: '6', value: 90 },
   ];
-
-  if (variant === 'bars') {
-    return (
-      <div className={styles.sparkBars} role="img" aria-label={label}>
-        {normalizedPoints.slice(-12).map((point, index) => (
-          <span
-            key={`${point.label}-${index}`}
-            style={{ height: `${Math.max(18, Math.min(100, point.value))}%` }}
-          />
-        ))}
-      </div>
-    );
-  }
-
-  const width = 120;
+  const width = 128;
   const height = 42;
-  const values = normalizedPoints.slice(-10);
   const path = values
     .map((point, index) => {
       const x = values.length === 1 ? width : (index / (values.length - 1)) * width;
@@ -198,217 +202,401 @@ const MiniSparkline: React.FC<{
     .join(' ');
 
   return (
-    <svg className={styles.sparkLine} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label}>
+    <svg className={styles.miniTrend} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label}>
       <path d={path} />
     </svg>
   );
 };
 
-const SkeletonRows: React.FC<{ count: number }> = ({ count }) => (
-  <>
-    {Array.from({ length: count }).map((_, index) => (
-      <div key={index} className={styles.skeletonRow}>
-        <span />
-        <span />
-        <span />
-      </div>
-    ))}
-  </>
-);
-
-const AgentCatalogPreview: React.FC<{
-  agents: AIAgentTestingAgent[];
-  selectedAgentName: string;
-  isLoading: boolean;
-  onSelect: (agent: AIAgentTestingAgent) => void;
-}> = ({ agents, selectedAgentName, isLoading, onSelect }) => {
-  if (isLoading) {
-    return <SkeletonRows count={4} />;
+const StatusIcon: React.FC<{ run?: AIAgentTestingRun | null }> = ({ run }) => {
+  if (isRunActive(run)) {
+    return <Loader2 size={15} className={styles.spinIcon} />;
   }
-
-  if (agents.length === 0) {
-    return (
-      <div className={styles.emptyPreview}>
-        <Bot size={18} />
-        <span>Агенты не зарегистрированы</span>
-      </div>
-    );
+  if (isRunFailed(run)) {
+    return <XCircle size={15} />;
   }
-
-  return (
-    <div className={styles.agentRows}>
-      {agents.slice(0, 4).map((agent) => (
-        <button
-          key={agent.name}
-          type="button"
-          className={`${styles.agentRow} ${selectedAgentName === agent.name ? styles.agentRowSelected : ''}`}
-          onClick={() => onSelect(agent)}
-        >
-          <span className={`${styles.agentAvatar} ${categoryTone(agent.category)}`}>
-            <Bot size={15} />
-          </span>
-          <span className={styles.agentMeta}>
-            <span className={styles.agentTitle}>{agent.title || agent.name}</span>
-            <span className={styles.agentSubtitle}>{agent.categoryLabel || agent.category || 'Общие'}</span>
-          </span>
-          <span className={styles.versionPill}>{agent.level}</span>
-        </button>
-      ))}
-    </div>
-  );
+  if (isRunSuccessful(run)) {
+    return <CheckCircle2 size={15} />;
+  }
+  return <Clock3 size={15} />;
 };
 
-const RunnerPreview: React.FC<{ selectedAgent?: AIAgentTestingAgent | null; isLoading: boolean }> = ({ selectedAgent, isLoading }) => (
-  <div className={styles.runnerPreview}>
-    <div className={styles.runnerHeader}>
-      <span>{selectedAgent?.title || 'Выберите агента'}</span>
-      <span className={styles.runningPill}>Готов</span>
-    </div>
-    <div className={styles.runnerSteps}>
-      {isLoading ? (
-        <SkeletonRows count={5} />
-      ) : (
-        runnerSteps.map((step) => (
-          <div key={step.label} className={styles.runnerStep}>
-            <span className={`${styles.stepIcon} ${styles[`step${step.status}`]}`}>
-              {step.status === 'done' ? <Check size={12} /> : step.status === 'running' ? <Loader2 size={12} /> : null}
-            </span>
-            <span>{step.label}</span>
-            <span>{step.duration}</span>
-          </div>
-        ))
-      )}
-    </div>
-  </div>
-);
-
-const HistoryPreview: React.FC<{
-  runs: AIAgentTestingRun[];
-  isLoading: boolean;
-  onOpenHistory: () => void;
-  onOpenRun: (run: AIAgentTestingRun) => void;
-}> = ({
-  runs,
-  isLoading,
-  onOpenHistory,
-  onOpenRun,
-}) => {
-  if (isLoading) {
-    return <SkeletonRows count={4} />;
-  }
-
-  if (runs.length === 0) {
-    return (
-      <button type="button" className={styles.emptyPreviewButton} onClick={onOpenHistory}>
-        <Clock3 size={18} />
-        <span>Запусков пока нет</span>
-      </button>
-    );
-  }
-
-  return (
-    <div className={styles.historyRows}>
-      {runs.slice(0, 4).map((run) => (
-        <button key={`${run.source}-${run.id}`} type="button" className={styles.historyRow} onClick={() => onOpenRun(run)}>
-          <span className={styles.historyMain}>
-            <span>{run.title || run.agentName}</span>
-            <span>{run.agentName}</span>
-          </span>
-          <span className={styles.historySide}>
-            <span className={`${styles.statusPill} ${statusClass(run.status)}`}>{statusLabel(run.status)}</span>
-            <span>{formatRelativeTime(run.startedAt)}</span>
-          </span>
-        </button>
-      ))}
-    </div>
-  );
-};
-
-const AnalyticsPreview: React.FC<{
+const KpiStrip: React.FC<{
   analytics: AIAgentTestingAnalytics;
   trend: AIAgentTestingTrendPoint[];
-  isLoading: boolean;
-}> = ({ analytics, trend, isLoading }) => {
-  if (isLoading) {
-    return <SkeletonRows count={4} />;
-  }
-
-  return (
-    <div className={styles.analyticsPreview}>
-      <div className={styles.metricRow}>
-        <span className={styles.metricLabel}>Успешность</span>
-        <span className={styles.metricValue}>{formatPercent(analytics.successRate)}</span>
-        <span className={`${styles.metricDelta} ${analytics.successRateDelta < 0 ? styles.deltaNegative : styles.deltaPositive}`}>
-          {formatDelta(analytics.successRateDelta)}
-        </span>
-        <MiniSparkline points={trend} label="Тренд успешности" />
-      </div>
-      <div className={styles.metricRow}>
-        <span className={styles.metricLabel}>Запусков</span>
-        <span className={styles.metricValue}>{analytics.totalRuns.toLocaleString('ru-RU')}</span>
-        <span className={styles.metricDelta}>{analytics.runningRuns} в работе</span>
-        <MiniSparkline points={trend} variant="bars" label="Тренд количества запусков" />
-      </div>
-      <div className={styles.metricRow}>
-        <span className={styles.metricLabel}>Среднее время ответа</span>
-        <span className={styles.metricValue}>{analytics.avgResponseTimeSeconds.toFixed(2)}с</span>
-        <span className={`${styles.metricDelta} ${analytics.avgResponseTimeDeltaSeconds > 0 ? styles.deltaNegative : styles.deltaPositive}`}>
-          {formatDelta(analytics.avgResponseTimeDeltaSeconds, 'с')}
-        </span>
-        <MiniSparkline points={trend.slice().reverse()} label="Тренд задержки" />
-      </div>
+}> = ({ analytics, trend }) => (
+  <section className={styles.kpiStrip} aria-label="Сводка тестирования">
+    <div className={styles.kpiCell}>
+      <span><Bot size={15} /> Агенты</span>
+      <strong>{analytics.agentsCount.toLocaleString('ru-RU')}</strong>
+      <small>{analytics.testbenchRuns.toLocaleString('ru-RU')} прогонов на стенде</small>
     </div>
-  );
-};
-
-interface FeatureCardProps {
-  icon: React.ReactNode;
-  title: string;
-  body: string;
-  actionLabel: string;
-  onAction: () => void;
-  children: React.ReactNode;
-  cardRef?: React.RefObject<HTMLElement>;
-}
-
-const FeatureCard: React.FC<FeatureCardProps> = ({ icon, title, body, actionLabel, onAction, children, cardRef }) => (
-  <section ref={cardRef} className={styles.featureCard} tabIndex={cardRef ? -1 : undefined}>
-    <div className={styles.cardHeader}>
-      <span className={styles.cardIcon}>{icon}</span>
-      <h2>{title}</h2>
+    <div className={styles.kpiCell}>
+      <span><Activity size={15} /> Запуски</span>
+      <strong>{analytics.totalRuns.toLocaleString('ru-RU')}</strong>
+      <small>{analytics.runningRuns.toLocaleString('ru-RU')} сейчас в работе</small>
     </div>
-    <div className={styles.previewFrame}>{children}</div>
-    <p>{body}</p>
-    <button type="button" className={styles.cardAction} onClick={onAction}>
-      <span>{actionLabel}</span>
-      <ExternalLink size={14} />
-    </button>
+    <div className={styles.kpiCell}>
+      <span><CheckCircle2 size={15} /> Успешность</span>
+      <strong>{formatPercent(analytics.successRate)}</strong>
+      <small className={analytics.successRateDelta < 0 ? styles.deltaNegative : styles.deltaPositive}>
+        {formatDelta(analytics.successRateDelta)}
+      </small>
+    </div>
+    <div className={styles.kpiCell}>
+      <span><Clock3 size={15} /> Время ответа</span>
+      <strong>{analytics.avgResponseTimeSeconds.toFixed(2)} с</strong>
+      <small className={analytics.avgResponseTimeDeltaSeconds > 0 ? styles.deltaNegative : styles.deltaPositive}>
+        {formatDelta(analytics.avgResponseTimeDeltaSeconds, ' с')}
+      </small>
+    </div>
+    <div className={styles.kpiTrend}>
+      <span>Тренд качества</span>
+      <MiniTrend points={trend} label="Тренд успешности прогонов" />
+    </div>
   </section>
 );
 
+const AgentSelector: React.FC<{
+  agents: AIAgentTestingAgent[];
+  selectedAgentName: string;
+  isLoading: boolean;
+  onSelect: (agentName: string) => void;
+  onOpenCatalog: () => void;
+}> = ({ agents, selectedAgentName, isLoading, onSelect, onOpenCatalog }) => {
+  const [query, setQuery] = useState('');
+  const filteredAgents = useMemo(() => {
+    const normalized = query.trim().toLowerCase();
+    if (!normalized) {
+      return agents;
+    }
+    return agents.filter((agent) => (
+      agent.name.toLowerCase().includes(normalized)
+      || agent.title.toLowerCase().includes(normalized)
+      || (agent.categoryLabel || agent.category || '').toLowerCase().includes(normalized)
+    ));
+  }, [agents, query]);
+
+  return (
+    <section className={styles.panel}>
+      <div className={styles.panelHeader}>
+        <div>
+          <span className={styles.panelKicker}>Шаг 1</span>
+          <h2>Агент</h2>
+        </div>
+        <button type="button" className={styles.ghostButton} onClick={onOpenCatalog}>
+          <ExternalLink size={15} />
+          Каталог
+        </button>
+      </div>
+      <label className={styles.searchBox}>
+        <Search size={15} />
+        <input
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Найти агента"
+        />
+      </label>
+      <div className={styles.agentList}>
+        {isLoading && Array.from({ length: 5 }).map((_, index) => (
+          <div key={index} className={styles.skeletonRow} />
+        ))}
+        {!isLoading && filteredAgents.slice(0, 8).map((agent) => (
+          <button
+            key={agent.name}
+            type="button"
+            className={`${styles.agentRow} ${selectedAgentName === agent.name ? styles.agentRowSelected : ''}`}
+            onClick={() => onSelect(agent.name)}
+          >
+            <span className={`${styles.agentAvatar} ${categoryTone(agent.category)}`}>
+              <Bot size={15} />
+            </span>
+            <span className={styles.agentText}>
+              <strong>{agent.title || agent.name}</strong>
+              <small>{agent.name} · {agent.categoryLabel || agent.category || 'Без категории'}</small>
+            </span>
+            <span className={styles.agentStats}>
+              <strong>{agent.level}</strong>
+              <small>{formatPercent(agent.successRate)}</small>
+            </span>
+          </button>
+        ))}
+        {!isLoading && filteredAgents.length === 0 && (
+          <div className={styles.emptyState}>Агенты не найдены</div>
+        )}
+      </div>
+    </section>
+  );
+};
+
+const WorkflowPanel: React.FC<{
+  agent?: AIAgentTestingAgent | null;
+  latestRun?: AIAgentTestingRun | null;
+  onOpenScenarios: () => void;
+  onCreateScenario: () => void;
+  onOpenResult: () => void;
+}> = ({
+  agent,
+  latestRun,
+  onOpenScenarios,
+  onCreateScenario,
+  onOpenResult,
+}) => {
+  const hasAgent = Boolean(agent);
+  const hasRun = Boolean(latestRun);
+  const runActive = isRunActive(latestRun);
+  const runFailed = isRunFailed(latestRun);
+  const runSuccessful = isRunSuccessful(latestRun);
+  const steps = [
+    {
+      icon: <Bot size={16} />,
+      title: 'Выбран агент',
+      meta: agent?.name || 'ожидает выбора',
+      state: hasAgent ? 'complete' : 'active',
+    },
+    {
+      icon: <Target size={16} />,
+      title: 'Подобран сценарий',
+      meta: hasRun ? latestRun?.title || 'последний прогон' : 'каталог сценариев',
+      state: !hasAgent ? 'idle' : hasRun ? 'complete' : 'active',
+    },
+    {
+      icon: <Play size={16} />,
+      title: 'Выполнен прогон',
+      meta: latestRun ? statusLabel(latestRun.status) : 'нет прогона',
+      state: !hasRun ? 'idle' : runActive ? 'running' : runFailed ? 'blocked' : 'complete',
+    },
+    {
+      icon: <ClipboardCheck size={16} />,
+      title: 'Получен итог',
+      meta: latestRun ? statusLabel(latestRun.verdict || latestRun.status) : 'ожидает прогона',
+      state: runSuccessful ? 'complete' : runFailed ? 'blocked' : hasRun ? 'active' : 'idle',
+    },
+  ];
+
+  return (
+    <section className={styles.panel}>
+      <div className={styles.panelHeader}>
+        <div>
+          <span className={styles.panelKicker}>Маршрут</span>
+          <h2>Путь к результату</h2>
+        </div>
+        <button type="button" className={styles.ghostButton} onClick={onOpenScenarios} disabled={!hasAgent}>
+          <Target size={15} />
+          Сценарии агента
+        </button>
+      </div>
+      <div className={styles.workflowSteps}>
+        {steps.map((step, index) => (
+          <div key={step.title} className={`${styles.workflowStep} ${styles[`step_${step.state}`]}`}>
+            <span className={styles.stepIndex}>{index + 1}</span>
+            <span className={styles.stepIcon}>{step.state === 'running' ? <Loader2 size={16} className={styles.spinIcon} /> : step.icon}</span>
+            <span className={styles.stepText}>
+              <strong>{step.title}</strong>
+              <small>{step.meta}</small>
+            </span>
+          </div>
+        ))}
+      </div>
+      <div className={styles.runSummary}>
+        <div className={styles.runSummaryMain}>
+          <span className={`${styles.runStatusIcon} ${latestRun ? statusClass(latestRun.status) : styles.statusNeutral}`}>
+            <StatusIcon run={latestRun} />
+          </span>
+          <div>
+            <h3>{latestRun?.title || 'Сценарий ещё не запускался'}</h3>
+            <p>{agent?.title || 'Выберите агента, чтобы начать маршрут'}</p>
+          </div>
+        </div>
+        <div className={styles.runFacts}>
+          <span>
+            <small>Статус</small>
+            <strong>{statusLabel(latestRun?.status)}</strong>
+          </span>
+          <span>
+            <small>Длительность</small>
+            <strong>{formatDuration(latestRun?.durationMs)}</strong>
+          </span>
+          <span>
+            <small>Запуск</small>
+            <strong>{formatRelativeTime(latestRun?.startedAt)}</strong>
+          </span>
+        </div>
+      </div>
+      <div className={styles.inlineActions}>
+        <button type="button" className={styles.primaryButton} onClick={hasRun ? onOpenResult : onOpenScenarios} disabled={!hasAgent}>
+          {hasRun ? <ClipboardCheck size={16} /> : <Target size={16} />}
+          {hasRun ? 'Открыть результат' : 'Выбрать сценарий'}
+        </button>
+        <button type="button" className={styles.secondaryButton} onClick={onCreateScenario} disabled={!hasAgent}>
+          <Sparkles size={16} />
+          Новый сценарий
+        </button>
+      </div>
+    </section>
+  );
+};
+
+const DecisionRail: React.FC<{
+  agent?: AIAgentTestingAgent | null;
+  latestRun?: AIAgentTestingRun | null;
+  onOpenScenarios: () => void;
+  onOpenResult: () => void;
+  onOpenDiagnostics: () => void;
+  onOpenCompare: () => void;
+  onNavigatePath: (path: string) => void;
+}> = ({
+  agent,
+  latestRun,
+  onOpenScenarios,
+  onOpenResult,
+  onOpenDiagnostics,
+  onOpenCompare,
+  onNavigatePath,
+}) => {
+  const hasAgent = Boolean(agent);
+  const hasRun = Boolean(latestRun);
+  const title = !hasAgent
+    ? 'Выберите агента'
+    : !hasRun
+      ? 'Нужен сценарий'
+      : isRunActive(latestRun)
+        ? 'Прогон выполняется'
+        : isRunFailed(latestRun)
+          ? 'Есть отклонения'
+          : 'Результат готов';
+  const message = !hasAgent
+    ? 'Маршрут начнётся после выбора агента из каталога.'
+    : !hasRun
+      ? 'Откройте сценарии агента и запустите проверку с оракулом.'
+      : isRunActive(latestRun)
+        ? 'Откройте страницу прогона, чтобы видеть этапы и логи.'
+        : isRunFailed(latestRun)
+          ? 'Разберите оценочную карту, блокирующие проверки и трассу выполнения.'
+          : 'Проверьте итог, сравните с эталоном и утвердите новый эталон при необходимости.';
+
+  return (
+    <aside className={styles.decisionRail}>
+      <div className={styles.decisionHeader}>
+        <span><Sparkles size={16} /> Следующее действие</span>
+        <strong>{title}</strong>
+        <p>{message}</p>
+      </div>
+      <div className={styles.decisionActions}>
+        {!hasRun ? (
+          <button type="button" className={styles.primaryButton} onClick={onOpenScenarios} disabled={!hasAgent}>
+            <Target size={16} />
+            Открыть сценарии
+          </button>
+        ) : (
+          <button type="button" className={styles.primaryButton} onClick={onOpenResult}>
+            <ClipboardCheck size={16} />
+            Разобрать результат
+          </button>
+        )}
+        <button type="button" className={styles.secondaryButton} onClick={onOpenDiagnostics} disabled={!hasRun}>
+          <Activity size={16} />
+          Диагностика
+        </button>
+        <button type="button" className={styles.secondaryButton} onClick={onOpenCompare} disabled={!hasRun}>
+          <ShieldCheck size={16} />
+          Эталон
+        </button>
+      </div>
+      <div className={styles.linkPanel}>
+        <span>Библиотека и доменные оценки</span>
+        {relatedRouteLinks.map((link) => (
+          <button key={link.path} type="button" onClick={() => onNavigatePath(link.path)}>
+            {link.icon}
+            <span>{link.label}</span>
+            <ArrowRight size={13} />
+          </button>
+        ))}
+      </div>
+    </aside>
+  );
+};
+
+const RecentRunsPanel: React.FC<{
+  runs: AIAgentTestingRun[];
+  selectedAgentName: string;
+  onOpenRun: (run: AIAgentTestingRun) => void;
+  onOpenHistory: () => void;
+}> = ({ runs, selectedAgentName, onOpenRun, onOpenHistory }) => {
+  const visibleRuns = selectedAgentName
+    ? runs.filter((run) => run.agentName === selectedAgentName)
+    : runs;
+  const rows = visibleRuns.length > 0 ? visibleRuns : runs;
+
+  return (
+    <section className={styles.resultsPanel}>
+      <div className={styles.panelHeader}>
+        <div>
+          <span className={styles.panelKicker}>Итоги</span>
+          <h2>Последние результаты</h2>
+        </div>
+        <button type="button" className={styles.ghostButton} onClick={onOpenHistory}>
+          <ExternalLink size={15} />
+          История
+        </button>
+      </div>
+      {rows.length === 0 ? (
+        <div className={styles.emptyState}>Результатов пока нет</div>
+      ) : (
+        <div className={styles.runTable}>
+          <div className={styles.runTableHeader}>
+            <span>Сценарий</span>
+            <span>Агент</span>
+            <span>Статус</span>
+            <span>Вердикт</span>
+            <span>Время</span>
+            <span />
+          </div>
+          {rows.slice(0, 8).map((run) => (
+            <button
+              key={`${run.source}-${run.id}`}
+              type="button"
+              className={styles.runTableRow}
+              onClick={() => onOpenRun(run)}
+            >
+              <span className={styles.runTitle}>{run.title || run.id}</span>
+              <span>{run.agentName}</span>
+              <span className={`${styles.statusPill} ${statusClass(run.status)}`}>{statusLabel(run.status)}</span>
+              <span>{statusLabel(run.verdict)}</span>
+              <span>{formatDuration(run.durationMs)}</span>
+              <span><ArrowRight size={15} /></span>
+            </button>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+};
+
 export const AIAgentTestingPage: React.FC = () => {
   const { navigate } = useRouter();
-  const catalogRef = useRef<HTMLElement>(null);
   const [selectedAgentName, setSelectedAgentName] = useState(getStoredAgentName);
 
   const overviewQuery = useQuery({
     queryKey: ['ai-agent-testing-overview'],
-    queryFn: () => getAIAgentTestingOverview(16),
+    queryFn: () => getAIAgentTestingOverview(20),
   });
 
   const agents = overviewQuery.data?.agents ?? [];
   const recentRuns = overviewQuery.data?.recentRuns ?? [];
   const analytics = overviewQuery.data?.analytics ?? fallbackAnalytics;
   const trend = overviewQuery.data?.successTrend ?? [];
-
-  const selectedAgent = useMemo(
-    () => agents.find((agent) => agent.name === selectedAgentName) ?? null,
-    [agents, selectedAgentName]
-  );
-
-  const runnableAgent = selectedAgent ?? agents[0] ?? null;
   const isLoading = overviewQuery.isLoading;
-  const isError = overviewQuery.isError;
+
+  useEffect(() => {
+    if (!selectedAgentName && agents.length > 0) {
+      setSelectedAgentName(agents[0].name);
+      return;
+    }
+    if (selectedAgentName && agents.length > 0 && !agents.some((agent) => agent.name === selectedAgentName)) {
+      setSelectedAgentName(agents[0]?.name ?? '');
+    }
+  }, [agents, selectedAgentName]);
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -421,145 +609,115 @@ export const AIAgentTestingPage: React.FC = () => {
     }
   }, [selectedAgentName]);
 
-  useEffect(() => {
-    if (selectedAgentName && agents.length > 0 && !agents.some((agent) => agent.name === selectedAgentName)) {
-      setSelectedAgentName('');
-    }
-  }, [agents, selectedAgentName]);
+  const selectedAgent = useMemo(
+    () => agents.find((agent) => agent.name === selectedAgentName) ?? null,
+    [agents, selectedAgentName]
+  );
 
-  const focusCatalog = () => {
-    catalogRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    requestAnimationFrame(() => catalogRef.current?.focus({ preventScroll: true }));
-  };
+  const latestRun = useMemo(() => (
+    selectedAgent ? recentRuns.find((run) => run.agentName === selectedAgent.name) ?? null : null
+  ), [recentRuns, selectedAgent]);
 
-  const runTest = () => {
-    navigate(getTestbenchPath(runnableAgent?.name));
-  };
-
+  const openAgentCatalog = () => navigate('/agents');
   const openDocumentation = () => navigate('/docs');
-  const openAgents = () => navigate('/agents');
   const openHistory = () => navigate('/agent-history');
-  const openAnalytics = () => navigate('/agentops/metrics-hub');
-  const openScenarios = () => navigate('/ai-agent-testing/scenarios');
+  const openScenarios = () => navigate(getScenariosPath(selectedAgent?.name));
+  const openCreateScenario = () => navigate(getScenarioBuilderPath(selectedAgent?.name));
   const openRun = (run: AIAgentTestingRun) => {
-    if (run.source === 'testbench' && run.id) {
-      navigate(`/ai-agent-testing/runs/${run.id}`);
+    if (run.id) {
+      navigate(getRunDetailPath(run.id));
       return;
     }
     openHistory();
   };
+  const openLatestRun = () => {
+    if (latestRun) {
+      openRun(latestRun);
+    }
+  };
+  const openDiagnostics = () => {
+    if (latestRun?.id) {
+      navigate(getRunDiagnosticsPath(latestRun.id));
+    }
+  };
+  const openBaseline = () => {
+    if (latestRun?.id) {
+      navigate(getRunDetailPath(latestRun.id));
+      return;
+    }
+    navigate('/agentops/metrics-hub');
+  };
 
   return (
-    <div className={styles.page}>
-      <div className={styles.dots} aria-hidden="true" />
+    <main className={styles.page}>
       <div className={styles.content}>
-        <header className={styles.topRow}>
-          <h1>Тестирование AI-агентов</h1>
-          <button type="button" className={styles.documentationButton} onClick={openDocumentation}>
-            <BookOpen size={17} />
-            <span>Документация</span>
-          </button>
+        <header className={styles.header}>
+          <div className={styles.titleBlock}>
+            <span className={styles.eyebrow}>Тестирование ИИ-агентов</span>
+            <h1>Тестирование ИИ-агентов</h1>
+            <p>Единый маршрут от выбора агента до результата прогона и решения по эталону.</p>
+          </div>
+          <div className={styles.headerActions}>
+            <button type="button" className={styles.secondaryButton} onClick={() => overviewQuery.refetch()} disabled={overviewQuery.isFetching}>
+              <RefreshCw size={16} className={overviewQuery.isFetching ? styles.spinIcon : undefined} />
+              Обновить
+            </button>
+            <button type="button" className={styles.secondaryButton} onClick={openDocumentation}>
+              <BookOpen size={16} />
+              Документация
+            </button>
+          </div>
         </header>
 
-        <section className={styles.hero}>
-          <span className={styles.newBadge}>НОВОЕ</span>
-          <h2>Тестируйте AI-агентов уверенно</h2>
-          <p>Проверяйте поведение агентов, отслеживайте качество и надежность в реалистичных сценариях.</p>
-          <div className={styles.ctaRow}>
-            <button type="button" className={styles.primaryCta} onClick={focusCatalog}>
-              <Sparkles size={18} />
-              <span>{selectedAgent ? 'Сменить агента' : 'Выбрать агента'}</span>
-            </button>
-            <button type="button" className={styles.secondaryCta} onClick={runTest} disabled={!runnableAgent && !isLoading}>
-              <Play size={18} />
-              <span>{selectedAgent ? 'Запустить тест' : 'Запустить первый тест'}</span>
-            </button>
-          </div>
-          {selectedAgent && (
-            <div className={styles.selectedPill}>
-              <Bot size={15} />
-              <span>{selectedAgent.name}</span>
-              <span>{selectedAgent.level}</span>
-              <span>{selectedAgent.categoryLabel || selectedAgent.category || 'Общие'}</span>
-            </div>
-          )}
-          <div className={styles.benefitRow}>
-            {benefitItems.map((item) => (
-              <span key={item} className={styles.benefitItem}>
-                <span><Check size={13} /></span>
-                {item}
-              </span>
-            ))}
-          </div>
-          <div className={styles.agentOpsLinks} aria-label="Навигация AgentOps">
-            {agentOpsLinks.map((link) => (
-              <button key={link.path} type="button" onClick={() => navigate(link.path)}>
-                {link.icon}
-                <span>{link.label}</span>
-              </button>
-            ))}
-          </div>
-        </section>
-
-        {isError && (
+        {overviewQuery.isError && (
           <div className={styles.errorBanner}>
             <TriangleAlert size={18} />
-            <span>Данные обзора временно недоступны.</span>
+            <span>Данные раздела временно недоступны.</span>
             <button type="button" onClick={() => overviewQuery.refetch()}>
-              <RefreshCw size={14} />
               Повторить
             </button>
           </div>
         )}
 
-        <section className={styles.cardsGrid} aria-label="Рабочая область тестирования AI-агентов">
-          <FeatureCard
-            cardRef={catalogRef}
-            icon={<Box size={18} />}
-            title="Каталог агентов"
-            body="Просматривайте и выбирайте AI-агентов вашей организации."
-            actionLabel="Открыть каталог"
-            onAction={openAgents}
-          >
-            <AgentCatalogPreview
+        <KpiStrip analytics={analytics} trend={trend} />
+
+        <section className={styles.workspace}>
+          <div className={styles.leftColumn}>
+            <AgentSelector
               agents={agents}
               selectedAgentName={selectedAgentName}
               isLoading={isLoading}
-              onSelect={(agent) => setSelectedAgentName(agent.name)}
+              onSelect={setSelectedAgentName}
+              onOpenCatalog={openAgentCatalog}
             />
-          </FeatureCard>
-
-          <FeatureCard
-            icon={<Play size={18} />}
-            title="Запуск тестов"
-            body="Запускайте комплексные проверки, имитирующие реальные взаимодействия пользователей."
-            actionLabel="Открыть сценарии"
-            onAction={openScenarios}
-          >
-            <RunnerPreview selectedAgent={runnableAgent} isLoading={isLoading} />
-          </FeatureCard>
-
-          <FeatureCard
-            icon={<Clock3 size={18} />}
-            title="История запусков"
-            body="Просматривайте прошлые проверки и результаты для непрерывного контроля качества."
-            actionLabel="Открыть историю"
-            onAction={openHistory}
-          >
-            <HistoryPreview runs={recentRuns} isLoading={isLoading} onOpenHistory={openHistory} onOpenRun={openRun} />
-          </FeatureCard>
-
-          <FeatureCard
-            icon={<BarChart3 size={18} />}
-            title="Аналитика"
-            body="Отслеживайте производительность, надежность и тренды во времени."
-            actionLabel="Открыть аналитику"
-            onAction={openAnalytics}
-          >
-            <AnalyticsPreview analytics={analytics} trend={trend} isLoading={isLoading} />
-          </FeatureCard>
+          </div>
+          <div className={styles.centerColumn}>
+            <WorkflowPanel
+              agent={selectedAgent}
+              latestRun={latestRun}
+              onOpenScenarios={openScenarios}
+              onCreateScenario={openCreateScenario}
+              onOpenResult={openLatestRun}
+            />
+          </div>
+          <DecisionRail
+            agent={selectedAgent}
+            latestRun={latestRun}
+            onOpenScenarios={openScenarios}
+            onOpenResult={openLatestRun}
+            onOpenDiagnostics={openDiagnostics}
+            onOpenCompare={openBaseline}
+            onNavigatePath={navigate}
+          />
         </section>
+
+        <RecentRunsPanel
+          runs={recentRuns}
+          selectedAgentName={selectedAgentName}
+          onOpenRun={openRun}
+          onOpenHistory={openHistory}
+        />
       </div>
-    </div>
+    </main>
   );
 };

@@ -379,7 +379,7 @@ export const useAIAgents = (): UseAIAgentsReturn => {
     projectId: string;
     releaseVersion?: string;
   }): Promise<AgentResult | null> => {
-    const executionId = createExecution('test-quality-gate', 'Quality Gate');
+    const executionId = createExecution('test-quality-gate', 'Контроль качества');
     setIsLoading(true);
     setError(null);
 

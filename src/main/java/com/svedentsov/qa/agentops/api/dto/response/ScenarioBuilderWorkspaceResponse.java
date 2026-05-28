@@ -18,6 +18,7 @@ public record ScenarioBuilderWorkspaceResponse(
         List<KnowledgeSourceOptionDto> knowledgeSources,
         List<OptionDto> checkTypes,
         QualityThresholdDefaultsDto qualityThresholdDefaults,
+        List<CriterionTemplateDto> criterionTemplates,
         List<ScenarioBuilderPipelineStepResponse> defaultPipelineSteps,
         ScenarioBuilderRuntimeContractResponse runtimeContract,
         LimitsDto limits
@@ -103,6 +104,20 @@ public record ScenarioBuilderWorkspaceResponse(
             BigDecimal performance,
             BigDecimal rag,
             BigDecimal contract
+    ) {
+    }
+
+    @Builder
+    public record CriterionTemplateDto(
+            String checkType,
+            String code,
+            String name,
+            String description,
+            String metricCode,
+            BigDecimal weight,
+            BigDecimal threshold,
+            boolean required,
+            String statusRule
     ) {
     }
 

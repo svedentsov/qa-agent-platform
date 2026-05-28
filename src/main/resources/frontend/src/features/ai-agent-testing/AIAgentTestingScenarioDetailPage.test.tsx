@@ -113,7 +113,7 @@ const detail: AIAgentTestingScenarioDetail = {
     {
       id: 'scorecard-run-1',
       artifactType: 'scorecard',
-      title: 'Scorecard прогона',
+      title: 'Оценочная карта прогона',
       previewKind: 'json',
       payload: { totalScore: 0.82, verdict: 'Пройден' },
       lines: [],
@@ -136,10 +136,10 @@ const detail: AIAgentTestingScenarioDetail = {
     running: false,
     stages: [
       { code: 'prompt', label: 'Подготовка промпта', status: 'COMPLETED', progress: 100, message: 'Промпт собран' },
-      { code: 'scoring', label: 'Расчет scorecard', status: 'COMPLETED', progress: 100, message: 'Оценка рассчитана' },
+      { code: 'scoring', label: 'Расчет оценочной карты', status: 'COMPLETED', progress: 100, message: 'Оценка рассчитана' },
     ],
     logs: [
-      { level: 'info', source: 'Scorecard', message: 'Оценка рассчитана' },
+      { level: 'info', source: 'Оценочная карта', message: 'Оценка рассчитана' },
     ],
     scorecard: {
       totalScore: 0.82,
@@ -184,7 +184,7 @@ const detail: AIAgentTestingScenarioDetail = {
         changeType: 'changed',
         leftValue: '2 полей · aa11',
         rightValue: '3 полей · cd34',
-        impact: 'Изменение влияет на baseline',
+        impact: 'Изменение влияет на эталон',
       },
     ],
   },
@@ -194,9 +194,9 @@ const detail: AIAgentTestingScenarioDetail = {
     warningCount: 1,
     checks: [
       { code: 'expected_result', label: 'Ожидаемый результат заполнен', status: 'passed', severity: 'blocker', message: 'Проверка пройдена' },
-      { code: 'baseline', label: 'Baseline доступен', status: 'failed', severity: 'warning', message: 'Назначьте baseline' },
+      { code: 'baseline', label: 'Эталон доступен', status: 'failed', severity: 'warning', message: 'Назначьте эталон' },
     ],
-    recommendations: ['Назначьте baseline'],
+    recommendations: ['Назначьте эталон'],
   },
   actions: [
     { code: 'run', label: 'Запустить сценарий', tone: 'primary', enabled: true },
@@ -241,9 +241,12 @@ describe('AIAgentTestingScenarioDetailPage', () => {
     expect(await screen.findByText('Ожидаемый результат (JSON-схема)')).toBeTruthy();
     expect(await screen.findByText('Чек-лист утверждения')).toBeTruthy();
     expect(await screen.findByText('Live-прогон')).toBeTruthy();
-    expect(await screen.findByText('Smart review')).toBeTruthy();
+    expect(await screen.findByText('Умное ревью')).toBeTruthy();
+    expect(await screen.findByText('Готовность к запуску')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Аудит' }));
     expect(await screen.findByText('Превью артефактов')).toBeTruthy();
-    expect(await screen.findByText('История версий и diff')).toBeTruthy();
+    expect(await screen.findByText('История версий и различия')).toBeTruthy();
     expect(await screen.findByText('2 / 6')).toBeTruthy();
     expect(screen.queryByText(/Импорт|Экспорт|Export|Import|Download|Upload/i)).toBeNull();
   });
@@ -273,7 +276,7 @@ describe('AIAgentTestingScenarioDetailPage', () => {
     await waitFor(() => {
       expect(api.launchAIAgentTestingScenario).toHaveBeenCalledWith('scenario-1');
     });
-    expect(navigateMock).not.toHaveBeenCalledWith('/ai-agent-testing/runs/run-2');
+    expect(navigateMock).toHaveBeenCalledWith('/ai-agent-testing/runs/run-2');
 
     const checkbox = await screen.findByLabelText('Покрытие требований достаточное');
     fireEvent.click(checkbox);

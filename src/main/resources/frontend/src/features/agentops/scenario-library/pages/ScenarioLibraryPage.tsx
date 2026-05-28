@@ -946,9 +946,9 @@ export const ScenarioLibraryPage: React.FC = () => {
     <div className={styles.page}>
       <header className={styles.header}>
         <div>
-          <div className={styles.breadcrumb}>Тестирование AI-агентов / Библиотека сценариев</div>
+          <div className={styles.breadcrumb}>Тестирование ИИ-агентов / Библиотека сценариев</div>
           <h1>{data?.header.title ?? 'Пакеты сценариев'}</h1>
-          <p>{data?.header.subtitle ?? 'Каталог пакетов проверок AI-агентов с уровнями L2-L6'}</p>
+          <p>{data?.header.subtitle ?? 'Каталог пакетов проверок ИИ-агентов с уровнями L2-L6'}</p>
         </div>
         <div className={styles.headerActions}>
           <button type="button" className={styles.secondaryButton} onClick={() => libraryQueryResult.refetch()}>

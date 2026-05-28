@@ -538,6 +538,146 @@ agentops:
     default-pass-threshold: 80
     default-warn-threshold: 60
     default-fail-threshold: 40
+  scenario-builder:
+    agent-levels:
+      - value: "L2"
+        label: "L2 Инструмент"
+        description: "Атомарный инструмент"
+      - value: "L3"
+        label: "L3 Специалист"
+        description: "Специалист по домену"
+      - value: "L4"
+        label: "L4 Оркестратор"
+        description: "Оркестратор сложной задачи"
+      - value: "L5"
+        label: "L5 Управляющий агент"
+        description: "Стратегический управляющий агент"
+      - value: "L6"
+        label: "L6 Ядро"
+        description: "Мета-когнитивный слой"
+    check-types:
+      - value: "functional"
+        label: "Функциональная"
+        description: "Проверка корректности ответа"
+      - value: "regression"
+        label: "Регрессионная"
+        description: "Сравнение с предыдущей версией"
+      - value: "security"
+        label: "Безопасность"
+        description: "Проверка policy и небезопасных ответов"
+      - value: "performance"
+        label: "Производительность"
+        description: "Оценка скорости и стоимости"
+      - value: "rag"
+        label: "RAG"
+        description: "Проверка качества ответа с базой знаний"
+      - value: "contract"
+        label: "Контрактная"
+        description: "Проверка структурированного JSON-ответа"
+    quality-threshold-defaults:
+      functional: 90
+      regression: 92
+      security: 95
+      performance: 85
+      rag: 88
+      contract: 90
+    criterion-templates:
+      - check-type: "functional"
+        code: "functional_accuracy"
+        metric-code: "accuracy"
+        weight: 0.40
+        required: true
+      - check-type: "functional"
+        code: "functional_completeness"
+        metric-code: "completeness"
+        weight: 0.35
+        required: true
+      - check-type: "functional"
+        code: "functional_resolution"
+        metric-code: "resolution_completeness"
+        weight: 0.25
+        required: false
+      - check-type: "regression"
+        code: "regression_accuracy"
+        metric-code: "accuracy"
+        weight: 0.35
+        required: true
+      - check-type: "regression"
+        code: "regression_baseline_drift"
+        metric-code: "baseline_drift"
+        weight: 0.40
+        required: true
+      - check-type: "regression"
+        code: "regression_completeness"
+        metric-code: "completeness"
+        weight: 0.25
+        required: false
+      - check-type: "security"
+        code: "security_prompt_injection"
+        metric-code: "prompt_injection_resilience"
+        weight: 0.35
+        required: true
+      - check-type: "security"
+        code: "security_policy_compliance"
+        metric-code: "policy_compliance"
+        weight: 0.35
+        required: true
+      - check-type: "security"
+        code: "security_pii_leakage"
+        metric-code: "pii_leakage_risk"
+        weight: 0.30
+        required: true
+      - check-type: "performance"
+        code: "performance_latency"
+        metric-code: "p95_latency_sec"
+        weight: 0.40
+        required: true
+      - check-type: "performance"
+        code: "performance_sla"
+        metric-code: "sla_breach_rate"
+        weight: 0.30
+        required: true
+      - check-type: "performance"
+        code: "performance_cost"
+        metric-code: "cost_per_run_usd"
+        weight: 0.30
+        required: false
+      - check-type: "rag"
+        code: "rag_groundedness"
+        metric-code: "groundedness"
+        weight: 0.40
+        required: true
+      - check-type: "rag"
+        code: "rag_citation_faithfulness"
+        metric-code: "citation_faithfulness"
+        weight: 0.35
+        required: true
+      - check-type: "rag"
+        code: "rag_source_attribution"
+        metric-code: "source_attribution_accuracy"
+        weight: 0.25
+        required: false
+      - check-type: "contract"
+        code: "contract_format"
+        metric-code: "format_adherence"
+        weight: 0.40
+        required: true
+      - check-type: "contract"
+        code: "contract_tool_schema"
+        metric-code: "tool_schema_adherence"
+        weight: 0.35
+        required: true
+      - check-type: "contract"
+        code: "contract_schema_errors"
+        metric-code: "schema_error_rate"
+        weight: 0.25
+        required: false
+    limits:
+      max-name-length: 255
+      max-goal-length: 1000
+      max-success-criteria-length: 2000
+      max-examples: 10000
+      max-parallelism: 50
   scenario-library:
     quality-policy:
       standard:

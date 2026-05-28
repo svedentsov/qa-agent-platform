@@ -58,7 +58,7 @@ const getResultTypeInfo = (type: AgentResultType) => {
     case 'DEBT_ANALYSIS':
       return { label: 'Анализ техдолга', icon: '🔧', color: '#f59e0b' };
     case 'QUALITY_GATE':
-      return { label: 'Quality Gate', icon: '🚦', color: '#10b981' };
+      return { label: 'Контроль качества', icon: '🚦', color: '#10b981' };
     case 'TEST_CASES':
       return { label: 'Тест-кейсы', icon: '📝', color: '#6366f1' };
     case 'SIMILARITY':

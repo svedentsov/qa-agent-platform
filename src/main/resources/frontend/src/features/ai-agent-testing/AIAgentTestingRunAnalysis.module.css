@@ -183,6 +183,144 @@
   border-right: 0;
 }
 
+.decisionPanel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 0.95fr);
+  gap: 16px;
+  align-items: start;
+  margin-top: 14px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  background: hsl(var(--background) / 0.94);
+  padding: 16px;
+  box-shadow: 0 8px 22px hsl(var(--foreground) / 0.04);
+}
+
+.decisionSummary {
+  min-width: 0;
+}
+
+.decisionSummary h2 {
+  margin: 10px 0 0;
+  color: hsl(var(--foreground));
+  font-size: 18px;
+  font-weight: 780;
+  line-height: 24px;
+}
+
+.decisionSummary p,
+.decisionSummary small {
+  display: block;
+  margin: 6px 0 0;
+  color: hsl(var(--muted-foreground));
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.decisionSummary small {
+  color: hsl(34 90% 38%);
+  font-weight: 700;
+}
+
+.decisionActionGrid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.recommendationBoard {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  background: hsl(var(--background) / 0.94);
+  padding: 16px;
+  box-shadow: 0 8px 22px hsl(var(--foreground) / 0.04);
+}
+
+.recommendationBoardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.recommendationBoardHeader span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: hsl(var(--foreground));
+  font-size: 14px;
+  font-weight: 780;
+}
+
+.recommendationBoardHeader small {
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: right;
+}
+
+.recommendationGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.recommendationCard {
+  display: grid;
+  gap: 12px;
+  align-content: space-between;
+  min-height: 132px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  background: hsl(var(--background));
+  padding: 12px;
+}
+
+.recommendationCardSuccess {
+  border-color: hsl(156 72% 34% / 0.28);
+  background: hsl(156 72% 34% / 0.07);
+}
+
+.recommendationCardWarning {
+  border-color: hsl(38 92% 48% / 0.30);
+  background: hsl(38 92% 48% / 0.09);
+}
+
+.recommendationCardDanger {
+  border-color: hsl(var(--destructive) / 0.28);
+  background: hsl(var(--destructive) / 0.07);
+}
+
+.recommendationCard strong {
+  display: block;
+  color: hsl(var(--foreground));
+  font-size: 13px;
+  font-weight: 780;
+  line-height: 1.35;
+}
+
+.recommendationCard p {
+  margin: 6px 0 0;
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.recommendationActions,
+.checkActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.recommendationActions {
+  justify-content: flex-start;
+}
+
 .cellLabel {
   display: block;
   color: hsl(var(--foreground));
@@ -318,6 +456,8 @@
 }
 
 .panelBody {
+  box-sizing: border-box;
+  min-width: 0;
   padding: 16px;
 }
 
@@ -393,6 +533,7 @@
 .deltaList {
   display: grid;
   gap: 10px;
+  min-width: 0;
 }
 
 .criterionRow {
@@ -460,10 +601,16 @@
 .traceRow,
 .scenarioRow,
 .deltaRow {
+  box-sizing: border-box;
+  min-width: 0;
   padding: 11px 12px;
   border: 1px solid hsl(var(--border));
   border-radius: 8px;
   background: hsl(var(--background));
+}
+
+.checkActions {
+  margin-top: 10px;
 }
 
 .recommendation {
@@ -564,6 +711,40 @@
   margin-top: 18px;
 }
 
+.scenarioContextStrip {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.25fr) repeat(4, minmax(120px, 1fr));
+  gap: 10px;
+}
+
+.contextMetric {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  background: hsl(var(--background) / 0.94);
+  box-shadow: 0 8px 22px hsl(var(--foreground) / 0.03);
+}
+
+.contextMetric span {
+  display: block;
+  color: hsl(var(--muted-foreground));
+  font-size: 11px;
+  font-weight: 720;
+}
+
+.contextMetric strong {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  margin-top: 5px;
+  color: hsl(var(--foreground));
+  font-size: 18px;
+  font-weight: 780;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .filterRow {
   display: flex;
   flex-wrap: wrap;
@@ -589,6 +770,43 @@
   padding: 0 13px;
 }
 
+.filterTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filterTab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 0 11px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  background: hsl(var(--background));
+  color: hsl(var(--muted-foreground));
+  font: inherit;
+  font-size: 12px;
+  font-weight: 740;
+  cursor: pointer;
+}
+
+.filterTab span {
+  min-width: 20px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: hsl(var(--muted) / 0.58);
+  color: hsl(var(--foreground));
+  text-align: center;
+}
+
+.filterTabActive {
+  border-color: hsl(var(--primary) / 0.38);
+  background: hsl(var(--primary) / 0.10);
+  color: hsl(var(--primary));
+}
+
 .scenarioPackage {
   display: grid;
   gap: 10px;
@@ -605,6 +823,25 @@
   margin: 0;
   font-size: 15px;
   font-weight: 760;
+}
+
+.scenarioReadiness {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.scenarioActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 8px;
+  margin-top: 10px;
 }
 
 .compareGrid {
@@ -638,6 +875,10 @@
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 
+  .scenarioContextStrip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
   .workbench {
     grid-template-columns: 280px minmax(0, 1fr);
   }
@@ -646,11 +887,24 @@
     grid-column: 1 / -1;
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+
+  .decisionPanel {
+    grid-template-columns: 1fr;
+  }
+
+  .decisionActionGrid {
+    justify-content: flex-start;
+  }
+
+  .recommendationGrid {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 760px) {
   .content {
-    max-width: 100%;
+    width: calc(100vw - var(--sidebar-width));
+    max-width: calc(100vw - var(--sidebar-width));
     padding: 18px 14px 28px;
   }
 
@@ -668,9 +922,12 @@
   }
 
   .summaryBand,
+  .decisionPanel,
+  .recommendationGrid,
   .workbench,
   .rightStack,
   .breakdownGrid,
+  .scenarioContextStrip,
   .compareGrid {
     grid-template-columns: 1fr;
   }
@@ -694,6 +951,18 @@
   .actionButton,
   .primaryButton {
     min-height: 40px;
+  }
+
+  .scenarioActions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .scenarioActions .actionButton,
+  .scenarioActions .primaryButton {
+    width: 100%;
+    min-width: 0;
+    white-space: normal;
   }
 
   .codeBlock {

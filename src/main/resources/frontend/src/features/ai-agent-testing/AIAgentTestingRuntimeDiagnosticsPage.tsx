@@ -138,6 +138,11 @@ const runtimeDiagnosticsQueryKey = (runId: string, query: RuntimeDiagnosticsQuer
   ['ai-agent-testing', 'runtime-diagnostics', runId, query] as const
 );
 
+const runtimeLabel = (label: string): string => {
+  if (label === 'Тестирование AI-агентов') return 'Тестирование ИИ-агентов';
+  return label;
+};
+
 const useRuntimeDiagnostics = (
   runId: string,
   query: RuntimeDiagnosticsQuery,
@@ -766,9 +771,9 @@ export const AIAgentTestingRuntimeDiagnosticsPage: React.FC<Props> = ({ runId })
               {diagnostics.breadcrumbs.map((crumb, index) => (
                 <React.Fragment key={`${crumb.label}-${index}`}>
                   {crumb.path && !crumb.current ? (
-                    <button type="button" onClick={() => navigate(crumb.path || '/ai-agent-testing')}>{crumb.label}</button>
+                    <button type="button" onClick={() => navigate(crumb.path || '/ai-agent-testing')}>{runtimeLabel(crumb.label)}</button>
                   ) : (
-                    <span aria-current={crumb.current ? 'page' : undefined}>{crumb.label}</span>
+                    <span aria-current={crumb.current ? 'page' : undefined}>{runtimeLabel(crumb.label)}</span>
                   )}
                   {index < diagnostics.breadcrumbs.length - 1 ? <ChevronRight size={14} /> : null}
                 </React.Fragment>

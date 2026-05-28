@@ -43,7 +43,7 @@ const diagnostics: RuntimeDiagnosticsResponse = {
     live: false,
   },
   breadcrumbs: [
-    { label: 'Тестирование AI-агентов', path: '/ai-agent-testing', current: false },
+    { label: 'Тестирование ИИ-агентов', path: '/ai-agent-testing', current: false },
     { label: 'Прогоны', path: '/ai-agent-testing', current: false },
     { label: 'Запуск #run-1', path: '/ai-agent-testing/runs/run-1', current: false },
     { label: 'Диагностика', current: true },
@@ -350,7 +350,7 @@ describe('AIAgentTestingRuntimeDiagnosticsPage', () => {
     renderPage();
 
     expect(await screen.findByText('Диагностика выполнения')).toBeTruthy();
-    expect(await screen.findByText('Тестирование AI-агентов')).toBeTruthy();
+    expect(await screen.findByText('Тестирование ИИ-агентов')).toBeTruthy();
     expect(await screen.findByText('План и факт: выполнение сценария')).toBeTruthy();
     expect((await screen.findAllByText('Полнота трассы')).length).toBeGreaterThan(0);
     expect(await screen.findByText('События выполнения')).toBeTruthy();

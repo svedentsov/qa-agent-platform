@@ -314,18 +314,18 @@ export function ScenarioGeneratorPage() {
 
   const handlePreview = () => {
     if (!estimateRequest || !goal.trim()) {
-      toast.error('Укажите цель тестирования перед dry-run проверкой');
+      toast.error('Укажите цель тестирования перед пробной проверкой');
       return;
     }
     previewMutation.mutate({ ...estimateRequest, includePromptPreview: true, dryRun: true }, {
       onSuccess: (preview) => {
         if (preview.readyToGenerate) {
-          toast.success('Dry-run пройден: генерацию можно запускать');
+          toast.success('Пробная проверка пройдена: генерацию можно запускать');
         } else {
-          toast.error('Dry-run нашел блокеры запуска');
+          toast.error('Пробная проверка нашла блокеры запуска');
         }
       },
-      onError: () => toast.error('Не удалось выполнить dry-run проверку'),
+      onError: () => toast.error('Не удалось выполнить пробную проверку'),
     });
   };
 

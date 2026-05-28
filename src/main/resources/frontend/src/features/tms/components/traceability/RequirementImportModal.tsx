@@ -242,7 +242,7 @@ export const RequirementImportModal: React.FC<RequirementImportModalProps> = ({
     <ModalOverlay isOpen={isOpen} onClose={handleClose} title="Импорт требований" hideClose>
       <div style={{ marginBottom: '16px' }}>
         <p style={{ color: '#6b7280', fontSize: '14px' }}>
-          Выберите источники и параметры извлечения. AI-агент проанализирует документы и создаст требования.
+          Выберите источники и параметры извлечения. ИИ-агент проанализирует документы и создаст требования.
         </p>
       </div>
 

@@ -99,7 +99,7 @@ export function ScenarioGenerationPanel({
         </header>
         <section className={styles.panelSection}>
           <h3>Данные недоступны</h3>
-          <p>Параметры появятся после ответа AgentOps API.</p>
+          <p>Параметры появятся после ответа API оценки.</p>
         </section>
       </aside>
     );
@@ -160,7 +160,7 @@ export function ScenarioGenerationPanel({
           className={styles.feedbackTextarea}
           value={goal}
           maxLength={1000}
-          placeholder="Опишите, что именно нужно проверить у выбранного AI-агента"
+          placeholder="Опишите, что именно нужно проверить у выбранного ИИ-агента"
           onChange={(event) => onGoalChange(event.target.value)}
         />
       </label>
@@ -325,7 +325,7 @@ export function ScenarioGenerationPanel({
 
       <div className={styles.generationActionGrid}>
         <button className={styles.secondaryButton} type="button" onClick={onPreview} disabled={!canGenerate || previewLoading}>
-          {previewLoading ? 'Проверка...' : 'Dry-run'}
+          {previewLoading ? 'Проверка...' : 'Пробная проверка'}
         </button>
       </div>
 
@@ -349,7 +349,7 @@ export function ScenarioGenerationPanel({
 
       {(preview || previewError) && (
         <section className={styles.previewBox}>
-          <h3>Dry-run запуск</h3>
+          <h3>Пробный запуск</h3>
           {previewError && <p>Проверка временно недоступна.</p>}
           {preview && (
             <>

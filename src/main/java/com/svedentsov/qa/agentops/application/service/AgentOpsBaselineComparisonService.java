@@ -2,14 +2,14 @@ package com.svedentsov.qa.agentops.application.service;
 
 import com.svedentsov.qa.agent.registry.AgentRegistryService;
 import com.svedentsov.qa.agent.registry.model.AgentDefinition;
-import com.svedentsov.qa.agenttestbench.api.dto.AgentTestbenchDtos.BaselineDto;
-import com.svedentsov.qa.agenttestbench.api.dto.AgentTestbenchDtos.CaseResultDto;
-import com.svedentsov.qa.agenttestbench.api.dto.AgentTestbenchDtos.QualityCheckDto;
-import com.svedentsov.qa.agenttestbench.api.dto.AgentTestbenchDtos.ScenarioDto;
-import com.svedentsov.qa.agenttestbench.api.dto.AgentTestbenchDtos.ScenarioPackageDto;
-import com.svedentsov.qa.agenttestbench.api.dto.AgentTestbenchDtos.ScenarioVersionDto;
-import com.svedentsov.qa.agenttestbench.api.dto.AgentTestbenchDtos.TestbenchRunDto;
-import com.svedentsov.qa.agenttestbench.application.service.AgentTestbenchService;
+import com.svedentsov.qa.aiagenttesting.api.dto.AgentTestbenchDtos.BaselineDto;
+import com.svedentsov.qa.aiagenttesting.api.dto.AgentTestbenchDtos.CaseResultDto;
+import com.svedentsov.qa.aiagenttesting.api.dto.AgentTestbenchDtos.QualityCheckDto;
+import com.svedentsov.qa.aiagenttesting.api.dto.AgentTestbenchDtos.ScenarioDto;
+import com.svedentsov.qa.aiagenttesting.api.dto.AgentTestbenchDtos.ScenarioPackageDto;
+import com.svedentsov.qa.aiagenttesting.api.dto.AgentTestbenchDtos.ScenarioVersionDto;
+import com.svedentsov.qa.aiagenttesting.api.dto.AgentTestbenchDtos.TestbenchRunDto;
+import com.svedentsov.qa.aiagenttesting.application.service.AgentTestbenchService;
 import com.svedentsov.qa.agentops.api.dto.response.AgentOpsAuditEventResponse;
 import com.svedentsov.qa.agentops.api.dto.response.AgentOpsBaselineComparisonResponse;
 import com.svedentsov.qa.agentops.api.dto.response.AgentOpsBaselineComparisonResponse.ActionDto;
@@ -235,17 +235,16 @@ public class AgentOpsBaselineComparisonService {
         if (run == null || run.runId() == null) {
             return Mono.just(List.of());
         }
-        List<CaseResultDto> fallback = caseResultsFromParsedOutput(run);
         try {
             var results = testbenchService.getRunCaseResults(run.runId());
             if (results == null) {
-                return Mono.just(fallback);
+                return Mono.just(caseResultsFromParsedOutput(run));
             }
             return results.collectList()
-                    .map(stored -> stored.isEmpty() ? fallback : stored)
-                    .onErrorReturn(fallback);
+                    .map(stored -> stored.isEmpty() ? caseResultsFromParsedOutput(run) : stored)
+                    .onErrorResume(error -> Mono.just(caseResultsFromParsedOutput(run)));
         } catch (RuntimeException ignored) {
-            return Mono.just(fallback);
+            return Mono.just(caseResultsFromParsedOutput(run));
         }
     }
 
@@ -277,7 +276,12 @@ public class AgentOpsBaselineComparisonService {
                     run.runId(),
                     caseKey,
                     firstNonBlank(stringValue(item.get("title")), stringValue(item.get("name")), stringValue(item.get("requirement")), caseKey),
-                    firstNonBlank(stringValue(item.get("status")), stringValue(item.get("verdict")), "PASS"),
+                    firstNonBlank(
+                            stringValue(item.get("status")),
+                            stringValue(item.get("verdict")),
+                            stringValue(item.get("outcome")),
+                            "NO_DATA"
+                    ),
                     firstNumber(item, "score", "qualityScore", "caseScore"),
                     firstNumber(item, "latencyMs", "durationMs", "latency_ms"),
                     firstNumber(item, "costUsd", "estimatedCostUsd", "cost_usd"),
@@ -1051,25 +1055,23 @@ public class AgentOpsBaselineComparisonService {
     }
 
     private Mono<List<AuditEventDto>> auditEvents(TestbenchRunDto candidate, Optional<TestbenchRunDto> baseline) {
-        List<AuditEventDto> fallback = baselineAuditTrail(candidate, baseline);
         BaselineDto activeBaseline = firstNonNull(
                 candidate.baseline(),
                 baseline.map(TestbenchRunDto::baseline).orElse(null)
         );
         if (activeBaseline == null || activeBaseline.id() == null) {
-            return Mono.just(fallback);
+            return Mono.just(List.of());
         }
         try {
             var events = auditService.getAuditEvents("agent_testbench_baseline", activeBaseline.id(), 8);
             if (events == null) {
-                return Mono.just(fallback);
+                return Mono.just(List.of());
             }
             return events.map(this::auditEvent)
                     .collectList()
-                    .map(items -> items.isEmpty() ? fallback : items)
-                    .onErrorReturn(fallback);
+                    .onErrorReturn(List.of());
         } catch (RuntimeException ignored) {
-            return Mono.just(fallback);
+            return Mono.just(List.of());
         }
     }
 
@@ -1094,33 +1096,6 @@ public class AgentOpsBaselineComparisonService {
             case "baseline_rejected" -> "Кандидат отклонен";
             default -> "Событие аудита эталона: " + firstNonBlank(event.action(), "неизвестно");
         };
-    }
-
-    private List<AuditEventDto> baselineAuditTrail(TestbenchRunDto candidate, Optional<TestbenchRunDto> baseline) {
-        BaselineDto activeBaseline = firstNonNull(
-                candidate.baseline(),
-                baseline.map(TestbenchRunDto::baseline).orElse(null)
-        );
-        if (activeBaseline == null) {
-            return List.of(new AuditEventDto(
-                    "baseline_missing",
-                    "system",
-                    OffsetDateTime.now(),
-                    "Активный эталон для сценария не найден",
-                    Map.of("candidateRunId", candidate.runId().toString())
-            ));
-        }
-        return List.of(new AuditEventDto(
-                "baseline_promoted",
-                firstNonBlank(activeBaseline.approvedBy(), "system"),
-                activeBaseline.approvedAt(),
-                "Эталон " + activeBaseline.baselineVersion() + " принят для сценария",
-                Map.of(
-                        "baselineId", activeBaseline.id().toString(),
-                        "baselineRunId", activeBaseline.runId().toString(),
-                        "scenarioId", String.valueOf(activeBaseline.scenarioId())
-                )
-        ));
     }
 
     private ScoreDistributionDto scoreDistribution(

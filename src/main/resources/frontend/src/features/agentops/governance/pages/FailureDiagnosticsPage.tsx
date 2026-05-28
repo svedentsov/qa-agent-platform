@@ -337,7 +337,7 @@ export const FailureDiagnosticsPage: React.FC = () => {
   return (
     <AgentOpsGovernanceTemplate
       title="Диагностика падения"
-      subtitle="Анализ падений прогонов AgentOps на уровне конкретного запуска."
+      subtitle="Анализ падений прогонов на уровне конкретного запуска."
       hideHeader={Boolean(diagnostics)}
     >
       <div className={styles.failureDiagnosticsRoot}>
@@ -345,7 +345,10 @@ export const FailureDiagnosticsPage: React.FC = () => {
           <div className={styles.failureLanding}>
             <AlertTriangle size={28} />
             <h2>Откройте упавший прогон</h2>
-            <p>Передайте runId в URL, чтобы посмотреть диагностику падения.</p>
+            <p>Передайте ID запуска в адресе, чтобы посмотреть диагностику падения.</p>
+            <button type="button" className={styles.secondaryButton} onClick={() => navigate('/ai-agent-testing')}>
+              Открыть результаты запусков
+            </button>
           </div>
         ) : null}
 

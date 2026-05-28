@@ -512,7 +512,7 @@ export const RunMonitoringPage: React.FC = () => {
       <AgentOpsGovernanceTemplate title="Мониторинг тестового прогона" subtitle="Ошибка" hideHeader>
         <div className={styles.errorState}>
           <strong>Не удалось загрузить мониторинг</strong>
-          <span>Run: {runId}</span>
+          <span>Запуск: {runId}</span>
           <button type="button" className={styles.secondaryButton} onClick={refresh}>
             Повторить
           </button>
@@ -592,7 +592,7 @@ const RecentRunsStartPage: React.FC<{
     <header className={styles.recentRunsHeader}>
       <div>
         <h1>Мониторинг тестового прогона</h1>
-        <span>Выберите один из последних AgentOps-прогонов</span>
+        <span>Выберите один из последних прогонов оценки</span>
       </div>
       <button type="button" className={styles.refreshButton} onClick={onRefresh} disabled={loading}>
         <RefreshCw size={15} className={loading ? styles.spin : undefined} />
@@ -602,7 +602,7 @@ const RecentRunsStartPage: React.FC<{
     {loading ? (
       <div className={styles.skeletonGrid} />
     ) : runs.length ? (
-      <section className={styles.recentRunsGrid} aria-label="Последние AgentOps-прогоны">
+      <section className={styles.recentRunsGrid} aria-label="Последние прогоны оценки">
         {runs.map((run) => (
           <article key={run.runId} className={styles.recentRunCard}>
             <header>
@@ -651,7 +651,7 @@ const RecentRunsStartPage: React.FC<{
     ) : (
       <div className={styles.emptyState}>
         <strong>Прогоны не найдены</strong>
-        <span>{emptyReason ?? 'В read-model пока нет AgentOps-прогонов для мониторинга.'}</span>
+        <span>{emptyReason ?? 'В модели чтения пока нет прогонов оценки для мониторинга.'}</span>
       </div>
     )}
   </div>
