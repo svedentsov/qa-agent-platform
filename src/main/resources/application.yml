@@ -255,6 +255,16 @@ app:
       BALANCED: "gpt-oss:20b"
       VISION: "gpt-oss:20b"
 
+  ai-agent-testing:
+    execution:
+      max-parallel-skills: 4
+      skill-timeout: 12s
+      max-retry-attempts: 2
+      retry-backoff: 200ms
+      sequential-context-enrichment: true
+      sequential-history-limit: 12
+      adaptive-candidate-limit: 20
+
   prompt:
     rag-template-path: "rag-prompt.ftl"
     anonymous-user-id: "${APP_PROMPT_ANONYMOUS_USER_ID:anonymous_user}"

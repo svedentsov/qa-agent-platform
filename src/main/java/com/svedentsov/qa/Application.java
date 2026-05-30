@@ -2,6 +2,7 @@ package com.svedentsov.qa;
 
 import com.svedentsov.qa.agent.config.*;
 import com.svedentsov.qa.crawler.confluence.ConfluenceProperties;
+import com.svedentsov.qa.agenttesting.agent.config.AiAgentTestingExecutionProperties;
 import com.svedentsov.qa.evaluation.EvaluationProperties;
 import com.svedentsov.qa.ingestion.IngestionProperties;
 import com.svedentsov.qa.optimization.IndexOptimizerProperties;
@@ -27,6 +28,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableConfigurationProperties({
         AppProperties.class,
         ExecutorProperties.class,
+        AiAgentTestingExecutionProperties.class,
         RetrievalProperties.class,
         RerankingProperties.class,
         IngestionProperties.class,

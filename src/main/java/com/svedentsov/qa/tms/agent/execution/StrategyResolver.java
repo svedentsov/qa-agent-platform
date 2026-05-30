@@ -20,7 +20,7 @@ import java.util.Map;
  * - BATCH: пакетная обработка списка сущностей
  */
 @Slf4j
-@Component
+@Component("tmsStrategyResolver")
 public class StrategyResolver {
 
     private final Map<ExecutionMode, ExecutionStrategy> strategies;

@@ -51,7 +51,7 @@ public class TmsTraceabilityAgent extends UnifiedTmsAgent {
                         .domain(AgentDomain.ANALYSIS)
                         .name("traceability")
                         .promptTemplateName("traceability-analysis")
-                        .description("РђРЅР°Р»РёР·СѓРµС‚ С‚РµСЃС‚-РєРµР№СЃС‹ Рё СЃРІСЏР·С‹РІР°РЅРёСЃС‚С‹ РёС… СЃ РѕРєР»Р°РґР°РјР°Рј Р±РѕРґРґРµС‚РµР»С‚РЅРѕ РґРѕР±РѕСЂРёС‡РёСЂСѓ Рє РѕР±СЂР°РЅС‚Р°РјС‹ Рё СЃРєСЂР°РЅРµРЅР°). ")
+                        .description("Анализует тест-кейсы и связыванисты их с окладамам боддетелтно доборичиру к обрантамы и скранена). ")
                         .level(AgentLevel.L3)
                         .categories(List.of("TESTING", "ANALYSIS", "TRACEABILITY"))
                         .skills(List.of(TraceabilityAnalysisSkill.NAME))

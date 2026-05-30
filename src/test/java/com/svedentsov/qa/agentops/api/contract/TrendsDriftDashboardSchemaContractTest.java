@@ -100,7 +100,7 @@ class TrendsDriftDashboardSchemaContractTest {
                                 .severity("high")
                                 .sampleCount(6)
                                 .delta(BigDecimal.valueOf(-8.7))
-                                .formattedDelta("-8.7 Рї.Рї.")
+                                .formattedDelta("-8.7 п.п.")
                                 .deltaDirection("degraded")
                                 .build()))
                         .build()))
