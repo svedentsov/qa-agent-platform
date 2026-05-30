@@ -285,7 +285,7 @@ public class AgentOpsScenarioBuilderService {
     private Mono<ScenarioBuilderDraftResponse> updateDraft(UUID draftId, ScenarioBuilderDraftRequest safeRequest, String actor) {
         ScenarioBuilderDraftResponse.ValidationDto validation = validate(safeRequest, false);
         return draftRepository.findById(draftId)
-                .switchIfEmpty(Mono.error(new IllegalArgumentException("Р§РµСЂРЅРѕРІРёРє СЃС†РµРЅР°СЂРёСЏ РЅРµ РЅР°Р№РґРµРЅ: " + draftId)))
+                .switchIfEmpty(Mono.error(new IllegalArgumentException("Черновик сценария не найден: " + draftId)))
                 .flatMap(existing -> {
                     updateEntity(
                             existing,

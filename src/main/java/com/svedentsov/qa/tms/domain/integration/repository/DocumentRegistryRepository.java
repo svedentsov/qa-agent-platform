@@ -196,4 +196,14 @@ public interface DocumentRegistryRepository extends R2dbcRepository<DocumentRegi
             ORDER BY dr.created_at DESC
             """)
     Flux<DocumentRegistry> findImportedByProject(UUID projectId);
+
+    /**
+     * Find all active documents for fallback candidate loading.
+     */
+    @Query("""
+            SELECT * FROM document_registry
+            WHERE status = 'ACTIVE'
+            ORDER BY created_at DESC
+            """)
+    Flux<DocumentRegistry> findAllActive();
 }

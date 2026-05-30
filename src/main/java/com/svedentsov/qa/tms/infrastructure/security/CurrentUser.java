@@ -6,25 +6,24 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Аннотация для автоматического извлечения текущего пользователя из заголовка X-User-Name.
- * Используется в параметрах контроллеров вместо ручного извлечения заголовка.
- * <p>
- * Пример использования:
- * <pre>
- * &#64;PostMapping
- * public Mono<ResponseEntity<TestCaseResponse>> create(
- *     @RequestBody CreateTestCaseRequest request,
- *     @CurrentUser String userName) {
- *     // ...
- * }
- * </pre>
+ * Annotation for resolving current user identity from HTTP context.
  */
 @Target(ElementType.PARAMETER)
 @Retention(RetentionPolicy.RUNTIME)
 public @interface CurrentUser {
 
     /**
-     * Значение по умолчанию, если заголовок не передан.
+     * Header to read user identity from.
+     */
+    String header() default "X-User-Name";
+
+    /**
+     * If true and no identity could be resolved, request fails with 401.
+     */
+    boolean required() default false;
+
+    /**
+     * Default value when identity is not mandatory and no header/principal is present.
      */
     String defaultValue() default "system";
 }

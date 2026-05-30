@@ -146,6 +146,10 @@ tasks.withType(Test) {
     useJUnitPlatform()
 }
 
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
 bootJar {
     archiveFileName = 'app.jar'
     from("src/main/resources/frontend/dist") {

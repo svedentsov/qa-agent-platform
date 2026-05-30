@@ -337,7 +337,7 @@ class NormalizationWorkbenchServiceTest {
                 .build();
         AtomicReference<List<AgentOpsEvaluationModelMetricRule>> savedRules = new AtomicReference<>();
 
-        stubWorkbench(List.of(rule(metricId, "accuracy", "РўРѕС‡РЅРѕСЃС‚СЊ", "ratio", "higher_is_better",
+        stubWorkbench(List.of(rule(metricId, "accuracy", "Точность", "ratio", "higher_is_better",
                 "min_max", bd("75"), BigDecimal.ZERO, bd("0.95"), bd("0.70"), bd("0.40"), false, 1)));
         when(ruleRepository.findByModelVersionIdOrderBySortOrderAsc(VERSION_ID)).thenReturn(Flux.just(storedRule));
         when(ruleRepository.saveAll(any(Iterable.class))).thenAnswer(invocation -> {

@@ -310,7 +310,7 @@ class AgentEvaluationPanelServiceTest {
                 Map.of("reliability", 60),
                 List.of(Map.of(
                         "metricCode", "reliability",
-                        "metricName", "РќР°РґРµР¶РЅРѕСЃС‚СЊ",
+                        "metricName", "Надежность",
                         "groupCode", "reliability",
                         "normalizedScore", 60,
                         "weightPercent", 20,
@@ -323,9 +323,9 @@ class AgentEvaluationPanelServiceTest {
                 .id(metricResultId)
                 .scorecardId(scorecardId)
                 .metricCode("reliability")
-                .metricName("РќР°РґРµР¶РЅРѕСЃС‚СЊ")
+                .metricName("Надежность")
                 .groupCode("reliability")
-                .groupName("РќР°РґРµР¶РЅРѕСЃС‚СЊ")
+                .groupName("Надежность")
                 .rawValue(BigDecimal.valueOf(60))
                 .normalizedScore(BigDecimal.valueOf(60))
                 .weightPercent(BigDecimal.valueOf(20))

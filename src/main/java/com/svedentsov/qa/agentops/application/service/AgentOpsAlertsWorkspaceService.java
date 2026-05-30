@@ -168,7 +168,7 @@ public class AgentOpsAlertsWorkspaceService {
                         AgentOpsAlertRuleUpsertRequest actorRequest = withActor(request, actor);
                         return metadataRepository.findById(ruleId)
                                 .switchIfEmpty(findMetadataBySource(actorRequest)
-                                        .switchIfEmpty(Mono.error(new IllegalArgumentException("РњРµС‚Р°РґР°РЅРЅС‹Рµ РїСЂР°РІРёР»Р° Р°Р»РµСЂС‚Р° РЅРµ РЅР°Р№РґРµРЅС‹"))))
+                                        .switchIfEmpty(Mono.error(new IllegalArgumentException("Метаданные правила алерта не найдены"))))
                                 .flatMap(metadata -> saveMetadata(metadata, actorRequest))
                                 .flatMap(saved -> auditService.record(
                                                 actorRequest.projectId(),
@@ -253,7 +253,7 @@ public class AgentOpsAlertsWorkspaceService {
                             created.setSourceType(normalizeSourceType(request.sourceType()));
                             created.setSourceRuleId(request.sourceRuleId() == null ? ruleId : request.sourceRuleId());
                             created.setSourceCode(blankToNull(request.sourceCode()));
-                            created.setDisplayName(defaultString(request.displayName(), "РџСЂР°РІРёР»Рѕ Р°Р»РµСЂС‚Р°"));
+                            created.setDisplayName(defaultString(request.displayName(), "Правило алерта"));
                             created.setSeverity("warning");
                             created.setEscalationDelayMinutes(30);
                             created.setNotificationChannels(jsonService.toJson(List.of()));
@@ -418,7 +418,7 @@ public class AgentOpsAlertsWorkspaceService {
                     validateChainRequest(request, true);
                     String code = normalizeCode(request.code());
                     return chainRepository.findByCode(code)
-                            .flatMap(existing -> Mono.<AgentOpsEscalationChain>error(new IllegalArgumentException("РљРѕРґ СЌСЃРєР°Р»Р°С†РёРѕРЅРЅРѕР№ С†РµРїРѕС‡РєРё СѓР¶Рµ СЃСѓС‰РµСЃС‚РІСѓРµС‚: " + code)))
+                            .flatMap(existing -> Mono.<AgentOpsEscalationChain>error(new IllegalArgumentException("Код эскалационной цепочки уже существует: " + code)))
                             .switchIfEmpty(Mono.defer(() -> {
                                 OffsetDateTime timestamp = now();
                                 AgentOpsEscalationChain chain = AgentOpsEscalationChain.builder()
@@ -439,7 +439,7 @@ public class AgentOpsAlertsWorkspaceService {
         return Mono.defer(() -> {
                     validateChainRequest(request, false);
                     return chainRepository.findById(chainId)
-                            .switchIfEmpty(Mono.error(new IllegalArgumentException("Р­СЃРєР°Р»Р°С†РёРѕРЅРЅР°СЏ С†РµРїРѕС‡РєР° РЅРµ РЅР°Р№РґРµРЅР°")))
+                            .switchIfEmpty(Mono.error(new IllegalArgumentException("Эскалационная цепочка не найдена")))
                             .flatMap(chain -> {
                                 String requestedCode = normalizeCode(request.code());
                                 Mono<Void> codeAvailable = requestedCode == null || requestedCode.equals(chain.getCode())
@@ -447,7 +447,7 @@ public class AgentOpsAlertsWorkspaceService {
                                         : chainRepository.findByCode(requestedCode)
                                         .flatMap(existing -> existing.getId().equals(chain.getId())
                                                 ? Mono.<Void>empty()
-                                                : Mono.error(new IllegalArgumentException("РљРѕРґ СЌСЃРєР°Р»Р°С†РёРѕРЅРЅРѕР№ С†РµРїРѕС‡РєРё СѓР¶Рµ СЃСѓС‰РµСЃС‚РІСѓРµС‚: " + requestedCode)))
+                                                : Mono.error(new IllegalArgumentException("Код эскалационной цепочки уже существует: " + requestedCode)))
                                         .then();
                                 return codeAvailable.then(saveChain(chain, request, false));
                             });
@@ -504,7 +504,7 @@ public class AgentOpsAlertsWorkspaceService {
             String actor
     ) {
         return alertRepository.findById(alertId)
-                .switchIfEmpty(Mono.error(new IllegalArgumentException("РђР»РµСЂС‚ РЅРµ РЅР°Р№РґРµРЅ")))
+                .switchIfEmpty(Mono.error(new IllegalArgumentException("Алерт не найден")))
                 .flatMap(alert -> {
                     OffsetDateTime timestamp = now();
                     alert.setStatus(status);

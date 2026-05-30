@@ -6,22 +6,25 @@ import com.svedentsov.qa.shared.exception.ResourceNotFoundException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.BindException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.server.ServerWebInputException;
 import reactor.core.publisher.Mono;
 
 import java.util.NoSuchElementException;
+import java.util.Optional;
 
 /**
- * Централизованный обработчик ошибок для агентных контроллеров.
- * Унифицирует формат ответов при ошибках.
+ * Global exception handler for API layer.
  */
 @Slf4j
 @RestControllerAdvice(basePackages = "com.svedentsov.qa.tms.api.controller")
 public class AgentExceptionHandler {
 
     /**
-     * Обрабатывает ошибки отсутствия сущности.
+     * Not found mapping.
      */
     @ExceptionHandler({NoSuchElementException.class, NotFoundException.class, ResourceNotFoundException.class})
     public Mono<ResponseEntity<AgentResult>> handleNotFound(Exception e) {
@@ -32,7 +35,7 @@ public class AgentExceptionHandler {
     }
 
     /**
-     * Обрабатывает ошибки валидации аргументов.
+     * Invalid input mapping.
      */
     @ExceptionHandler(IllegalArgumentException.class)
     public Mono<ResponseEntity<AgentResult>> handleIllegalArgument(IllegalArgumentException e) {
@@ -43,7 +46,55 @@ public class AgentExceptionHandler {
     }
 
     /**
-     * Обрабатывает ошибки состояния (например, неверный статус workflow).
+     * Validation mapping for binding errors.
+     */
+    @ExceptionHandler(BindException.class)
+    public Mono<ResponseEntity<AgentResult>> handleBindException(BindException e) {
+        String summary = e.getFieldErrors().stream()
+                .findFirst()
+                .map(error -> error.getField() + ": " + error.getDefaultMessage())
+                .orElse("Validation error");
+        log.warn("Validation error: {}", summary);
+        return Mono.just(ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(AgentResult.failure("validation-error", summary)));
+    }
+
+    /**
+     * Validation mapping for type mismatch.
+     */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public Mono<ResponseEntity<AgentResult>> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
+        String parameterName = Optional.ofNullable(e.getName()).orElse("parameter");
+        String expectedType = Optional.ofNullable(e.getRequiredType())
+                .map(Class::getSimpleName)
+                .orElse("value");
+        String providedValue = Optional.ofNullable(e.getValue())
+                .map(Object::toString)
+                .orElse("<empty>");
+        log.warn("Type mismatch for {}: {}", parameterName, e.getMessage());
+        return Mono.just(ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(AgentResult.failure("validation-error",
+                        "Invalid value '" + providedValue + "' for parameter '" + parameterName + "'. Expected " + expectedType + ".")));
+    }
+
+    /**
+     * Validation mapping for request payload issues.
+     */
+    @ExceptionHandler(ServerWebInputException.class)
+    public Mono<ResponseEntity<AgentResult>> handleServerWebInput(ServerWebInputException e) {
+        String summary = e.getReason() != null
+                ? "Invalid request input: " + e.getReason()
+                : "Invalid request input";
+        log.warn("Invalid request input: {}", summary);
+        return Mono.just(ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(AgentResult.failure("validation-error", summary)));
+    }
+
+    /**
+     * Generic mapping for invalid state.
      */
     @ExceptionHandler(IllegalStateException.class)
     public Mono<ResponseEntity<AgentResult>> handleIllegalState(IllegalStateException e) {
@@ -54,7 +105,7 @@ public class AgentExceptionHandler {
     }
 
     /**
-     * Обрабатывает все остальные ошибки.
+     * Generic mapping for unexpected exceptions.
      */
     @ExceptionHandler(Exception.class)
     public Mono<ResponseEntity<AgentResult>> handleGeneric(Exception e) {
@@ -65,7 +116,7 @@ public class AgentExceptionHandler {
     }
 
     /**
-     * Обрабатывает ошибки выполнения агентов.
+     * Mapping for runtime exceptions from agent execution.
      */
     @ExceptionHandler(AgentExecutionException.class)
     public Mono<ResponseEntity<AgentResult>> handleAgentExecution(AgentExecutionException e) {
@@ -76,7 +127,7 @@ public class AgentExceptionHandler {
     }
 
     /**
-     * Исключение для ошибок выполнения агента.
+     * Exception for agent execution failures.
      */
     public static class AgentExecutionException extends RuntimeException {
         private final String agentName;

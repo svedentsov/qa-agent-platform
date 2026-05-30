@@ -18,27 +18,16 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
- * L3 Агент для анализа и связывания тест-кейсов с требованиями.
- * <p>
- * Поддерживает три режима работы:
- * - SINGLE: анализ одного тест-кейса и поиск связанных требований
- * - BATCH: массовый анализ нескольких тест-кейсов
- * - COVERAGE: анализ покрытия требований тестами
- * <p>
- * Особенности:
- * - Использует TraceabilityAnalysisSkill с FTL-шаблонами
- * - Создаёт связи в таблице traceability_links
- * - Поддерживает Human-in-the-Loop для связей с низкой уверенностью
- * - Создаёт обратные связи (TEST_CASE → REQUIREMENT и REQUIREMENT → TEST_CASE)
+ * Traceability analysis agent.
  */
 @Slf4j
 @Component
 public class TmsTraceabilityAgent extends UnifiedTmsAgent {
 
-    // Ключи контекста
     public static final String TEST_CASE_ID_KEY = "testCaseId";
     public static final String TEST_CASE_IDS_KEY = "testCaseIds";
     public static final String PROJECT_ID_KEY = "projectId";
@@ -47,6 +36,7 @@ public class TmsTraceabilityAgent extends UnifiedTmsAgent {
     public static final String CONFIDENCE_THRESHOLD_KEY = "confidenceThreshold";
     public static final String MAX_LINKS_KEY = "maxLinks";
     public static final String REQUIREMENT_TYPES_KEY = "requirementTypes";
+    public static final String CREATED_BY_KEY = "createdBy";
 
     public TmsTraceabilityAgent(
             AgentCollaborationEventService eventService,
@@ -61,8 +51,7 @@ public class TmsTraceabilityAgent extends UnifiedTmsAgent {
                         .domain(AgentDomain.ANALYSIS)
                         .name("traceability")
                         .promptTemplateName("traceability-analysis")
-                        .description("Анализирует тест-кейсы и связывает их с требованиями (Knowledge Pages, Documents). " +
-                                "Поддерживает режимы: SINGLE (один тест-кейс), BATCH (массовый анализ), COVERAGE (покрытие требований).")
+                        .description("РђРЅР°Р»РёР·СѓРµС‚ С‚РµСЃС‚-РєРµР№СЃС‹ Рё СЃРІСЏР·С‹РІР°РЅРёСЃС‚С‹ РёС… СЃ РѕРєР»Р°РґР°РјР°Рј Р±РѕРґРґРµС‚РµР»С‚РЅРѕ РґРѕР±РѕСЂРёС‡РёСЂСѓ Рє РѕР±СЂР°РЅС‚Р°РјС‹ Рё СЃРєСЂР°РЅРµРЅР°). ")
                         .level(AgentLevel.L3)
                         .categories(List.of("TESTING", "ANALYSIS", "TRACEABILITY"))
                         .skills(List.of(TraceabilityAnalysisSkill.NAME))
@@ -81,22 +70,15 @@ public class TmsTraceabilityAgent extends UnifiedTmsAgent {
     @Override
     public boolean canHandle(AgentContext context) {
         Map<String, Object> payload = context.payload();
-
-        // SINGLE режим: есть testCaseId
         if (payload.containsKey(TEST_CASE_ID_KEY)) {
             return true;
         }
-
-        // BATCH режим: есть testCaseIds
         if (payload.containsKey(TEST_CASE_IDS_KEY)) {
             return true;
         }
-
-        // COVERAGE режим: есть projectId или knowledgePageId без testCaseId
         if (payload.containsKey(PROJECT_ID_KEY) || payload.containsKey(KNOWLEDGE_PAGE_ID_KEY)) {
             return true;
         }
-
         return false;
     }
 
@@ -110,16 +92,13 @@ public class TmsTraceabilityAgent extends UnifiedTmsAgent {
 
         Map<String, Object> payload = context.payload();
 
-        // Определяем режим работы
         String mode = determineMode(payload);
-        log.info("Создание контекста для режима: {}", mode);
+        log.info("Resolved skill context for mode: {}", mode);
 
-        // Извлекаем параметры в зависимости от режима
         UUID testCaseIdParam = extractUuid(payload, TEST_CASE_ID_KEY);
         List<UUID> testCaseIdsParam = extractUuidList(payload, TEST_CASE_IDS_KEY);
         UUID projectIdParam = extractUuid(payload, PROJECT_ID_KEY);
 
-        // Если projectId не указан явно, используем из параметра метода
         if (projectIdParam == null) {
             projectIdParam = projectId;
         }
@@ -131,9 +110,10 @@ public class TmsTraceabilityAgent extends UnifiedTmsAgent {
 
         Float confidenceThreshold = extractFloat(payload, CONFIDENCE_THRESHOLD_KEY, 0.7f);
         Integer maxLinks = extractInteger(payload, MAX_LINKS_KEY, 5);
+        String createdBy = extractString(payload, CREATED_BY_KEY);
 
-        log.info("Параметры анализа: mode={}, projectId={}, confidenceThreshold={}, maxLinks={}",
-                mode, projectIdParam, confidenceThreshold, maxLinks);
+        log.info("Traceability context details: mode={}, projectId={}, confidenceThreshold={}, maxLinks={}, createdBy={}",
+                mode, projectIdParam, confidenceThreshold, maxLinks, createdBy);
 
         return new TraceabilityAnalysisSkill.Context(
                 TraceabilityAnalysisSkill.AnalysisMode.valueOf(mode),
@@ -142,40 +122,28 @@ public class TmsTraceabilityAgent extends UnifiedTmsAgent {
                 projectIdParam,
                 requirementTypes,
                 confidenceThreshold,
-                maxLinks
+                maxLinks,
+                createdBy
         );
     }
 
-    /**
-     * Определяет режим работы на основе payload.
-     */
     private String determineMode(Map<String, Object> payload) {
-        // Явно указанный режим
         String explicitMode = (String) payload.get(MODE_KEY);
         if (explicitMode != null && !explicitMode.isBlank()) {
             return explicitMode.toUpperCase();
         }
-
-        // Автоопределение по наличию ключей
         if (payload.containsKey(TEST_CASE_ID_KEY)) {
             return "SINGLE";
         }
         if (payload.containsKey(TEST_CASE_IDS_KEY)) {
             return "BATCH";
         }
-        if (payload.containsKey(KNOWLEDGE_PAGE_ID_KEY)) {
+        if (payload.containsKey(KNOWLEDGE_PAGE_ID_KEY) || payload.containsKey(PROJECT_ID_KEY)) {
             return "COVERAGE";
         }
-        if (payload.containsKey(PROJECT_ID_KEY)) {
-            return "COVERAGE";
-        }
-
-        return "SINGLE"; // По умолчанию
+        return "SINGLE";
     }
 
-    /**
-     * Извлекает UUID из payload.
-     */
     private UUID extractUuid(Map<String, Object> payload, String key) {
         Object value = payload.get(key);
         if (value == null) {
@@ -190,9 +158,6 @@ public class TmsTraceabilityAgent extends UnifiedTmsAgent {
         return null;
     }
 
-    /**
-     * Извлекает список UUID из payload.
-     */
     @SuppressWarnings("unchecked")
     private List<UUID> extractUuidList(Map<String, Object> payload, String key) {
         Object value = payload.get(key);
@@ -210,15 +175,12 @@ public class TmsTraceabilityAgent extends UnifiedTmsAgent {
                         }
                         return null;
                     })
-                    .filter(java.util.Objects::nonNull)
+                    .filter(Objects::nonNull)
                     .toList();
         }
         return null;
     }
 
-    /**
-     * Извлекает Float из payload с значением по умолчанию.
-     */
     private Float extractFloat(Map<String, Object> payload, String key, float defaultValue) {
         Object value = payload.get(key);
         if (value == null) {
@@ -237,9 +199,6 @@ public class TmsTraceabilityAgent extends UnifiedTmsAgent {
         return defaultValue;
     }
 
-    /**
-     * Извлекает Integer из payload с значением по умолчанию.
-     */
     private Integer extractInteger(Map<String, Object> payload, String key, int defaultValue) {
         Object value = payload.get(key);
         if (value == null) {
@@ -256,5 +215,14 @@ public class TmsTraceabilityAgent extends UnifiedTmsAgent {
             }
         }
         return defaultValue;
+    }
+
+    private String extractString(Map<String, Object> payload, String key) {
+        Object value = payload.get(key);
+        if (value instanceof String str) {
+            String trimmed = str.trim();
+            return trimmed.isBlank() ? null : trimmed;
+        }
+        return null;
     }
 }

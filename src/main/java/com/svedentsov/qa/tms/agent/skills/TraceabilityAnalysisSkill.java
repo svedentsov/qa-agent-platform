@@ -10,7 +10,9 @@ import com.svedentsov.qa.shared.util.JsonExtractorUtil;
 import com.svedentsov.qa.tms.agent.tools.AgentTool;
 import com.svedentsov.qa.tms.api.dto.TestCaseStep;
 import com.svedentsov.qa.tms.application.service.TraceabilityService;
+import com.svedentsov.qa.tms.domain.integration.entity.DocumentRegistry;
 import com.svedentsov.qa.tms.domain.integration.entity.TraceabilityLink;
+import com.svedentsov.qa.tms.domain.integration.repository.DocumentRegistryRepository;
 import com.svedentsov.qa.tms.domain.integration.repository.TraceabilityLinkRepository;
 import com.svedentsov.qa.tms.domain.testcase.entity.TestCase;
 import com.svedentsov.qa.tms.domain.testcase.repository.TestCaseRepository;
@@ -26,12 +28,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 /**
- * Skill для анализа и связывания тест-кейсов с требованиями.
- * <p>
- * Поддерживает три режима работы:
- * - SINGLE: анализ одного тест-кейса
- * - BATCH: массовый анализ нескольких тест-кейсов
- * - COVERAGE: анализ покрытия требований
+ * Skill for creating traceability links between requirements, knowledge pages and documents.
  */
 @Slf4j
 @Component
@@ -41,9 +38,8 @@ public class TraceabilityAnalysisSkill implements AgentSkill<TraceabilityAnalysi
     public static final String NAME = "traceability-analysis";
     private static final String TEMPLATE_NAME = "traceability-analysis-prompt";
 
-    // Пороги уверенности
-    private static final float AUTO_LINK_THRESHOLD = 0.7f;  // Автоматическое создание связи (понижен для большего покрытия)
-    private static final float MIN_CONFIDENCE_THRESHOLD = 0.5f;  // Минимальный порог для Human-in-the-Loop
+    private static final float AUTO_LINK_THRESHOLD = 0.7f;
+    private static final float MIN_CONFIDENCE_THRESHOLD = 0.5f;
 
     private final UnifiedLlmClient llmClient;
     private final ObjectMapper objectMapper;
@@ -51,6 +47,7 @@ public class TraceabilityAnalysisSkill implements AgentSkill<TraceabilityAnalysi
     private final PromptService promptService;
     private final TestCaseRepository testCaseRepository;
     private final KnowledgePageRepository knowledgePageRepository;
+    private final DocumentRegistryRepository documentRegistryRepository;
     private final TraceabilityLinkRepository traceabilityLinkRepository;
     private final TraceabilityService traceabilityService;
 
@@ -61,12 +58,12 @@ public class TraceabilityAnalysisSkill implements AgentSkill<TraceabilityAnalysi
 
     @Override
     public String getDescription() {
-        return "Анализирует тест-кейсы и связывает их с требованиями (Knowledge Pages, Documents)";
+        return "Builds traceability links for requirements and test cases using knowledge pages and documents.";
     }
 
     @Override
     public Set<String> getRequiredTools() {
-        return Set.of(); // Не требует дополнительных Tools
+        return Set.of();
     }
 
     @Override
@@ -78,36 +75,29 @@ public class TraceabilityAnalysisSkill implements AgentSkill<TraceabilityAnalysi
         };
     }
 
-    // ==================== SINGLE Mode ====================
-
     private Mono<AgentSkillResult> analyzeSingleTestCase(Context context) {
         UUID testCaseId = context.testCaseId();
-        log.info("Анализ тест-кейса {} для связывания с требованиями", testCaseId);
+        log.info("Traceability analysis for single test case {} with project {}", testCaseId, context.projectId());
 
         return testCaseRepository.findById(testCaseId)
-                .switchIfEmpty(Mono.error(new IllegalArgumentException("Тест-кейс не найден: " + testCaseId)))
-                .flatMap(testCase -> {
-                    // Загружаем кандидаты требований (Knowledge Pages проекта)
-                    return loadRequirementCandidates(context.projectId(), context.requirementTypes())
-                            .collectList()
-                            .flatMap(candidates -> analyzeTestCaseWithCandidates(testCase, candidates, context));
-                });
+                .switchIfEmpty(Mono.error(new IllegalArgumentException("Test case not found: " + testCaseId)))
+                .flatMap(testCase -> loadRequirementCandidates(context.projectId(), context.requirementTypes())
+                        .collectList()
+                        .flatMap(candidates -> analyzeTestCaseWithCandidates(testCase, candidates, context)));
     }
-
-    // ==================== BATCH Mode ====================
 
     private Mono<AgentSkillResult> analyzeBatchTestCases(Context context) {
         List<UUID> testCaseIds = context.testCaseIds();
-        log.info("Массовый анализ {} тест-кейсов для связывания с требованиями", testCaseIds.size());
+        log.info("Batch traceability for {} test cases", testCaseIds.size());
 
         return Flux.fromIterable(testCaseIds)
                 .flatMap(testCaseId -> testCaseRepository.findById(testCaseId)
                         .switchIfEmpty(Mono.fromRunnable(() ->
-                                log.warn("Тест-кейс не найден: {}", testCaseId))))
+                                log.warn("Test case not found: {}", testCaseId))))
                 .collectList()
                 .flatMap(testCases -> {
                     if (testCases.isEmpty()) {
-                        return Mono.just(AgentSkillResult.failure(NAME, "Не найдено тест-кейсов для анализа"));
+                        return Mono.just(AgentSkillResult.failure(NAME, "No test cases found for analysis"));
                     }
 
                     return loadRequirementCandidates(context.projectId(), context.requirementTypes())
@@ -116,117 +106,69 @@ public class TraceabilityAnalysisSkill implements AgentSkill<TraceabilityAnalysi
                 });
     }
 
-    // ==================== COVERAGE Mode ====================
-
     private Mono<AgentSkillResult> analyzeCoverage(Context context) {
-        log.info("Анализ покрытия требований для проекта {}", context.projectId());
-
+        log.info("Coverage analysis for project {}", context.projectId());
         return loadRequirementCandidates(context.projectId(), context.requirementTypes())
                 .collectList()
-                .flatMap(requirements -> {
-                    // Загружаем все тест-кейсы проекта
-                    return testCaseRepository.findAllByProjectIdOrderByCreatedAtDesc(context.projectId())
-                            .collectList()
-                            .flatMap(testCases -> analyzeCoverageWithRequirements(requirements, testCases, context));
-                });
+                .flatMap(requirements -> testCaseRepository.findAllByProjectIdOrderByCreatedAtDesc(context.projectId())
+                        .collectList()
+                        .flatMap(testCases -> analyzeCoverageWithRequirements(requirements, testCases, context)));
     }
 
-    // ==================== Analysis Methods ====================
-
-    private Mono<AgentSkillResult> analyzeTestCaseWithCandidates(
-            TestCase testCase,
-            List<RequirementCandidate> candidates,
-            Context context) {
-
+    private Mono<AgentSkillResult> analyzeTestCaseWithCandidates(TestCase testCase, List<RequirementCandidate> candidates, Context context) {
         if (candidates.isEmpty()) {
-            return Mono.just(AgentSkillResult.failure(NAME, "Не найдено требований для анализа"));
+            return Mono.just(AgentSkillResult.failure(NAME, "No requirement candidates found for analysis"));
         }
-
-        // Подготавливаем параметры для шаблона
-        Map<String, Object> templateParams = buildTemplateParams(
-                "SINGLE", List.of(toTestCaseInfo(testCase)), candidates, context);
-
+        Map<String, Object> templateParams = buildTemplateParams("SINGLE", List.of(toTestCaseInfo(testCase)), candidates, context);
         return callLlmAndProcessResult(templateParams, List.of(testCase), candidates, context);
     }
 
-    private Mono<AgentSkillResult> analyzeBatchWithCandidates(
-            List<TestCase> testCases,
-            List<RequirementCandidate> candidates,
-            Context context) {
-
-        log.info("analyzeBatchWithCandidates: testCases={}, candidates={}", testCases.size(), candidates.size());
+    private Mono<AgentSkillResult> analyzeBatchWithCandidates(List<TestCase> testCases, List<RequirementCandidate> candidates, Context context) {
         if (candidates.isEmpty()) {
-            log.warn("Не найдено требований для анализа");
-            return Mono.just(AgentSkillResult.failure(NAME, "Не найдено требований для анализа"));
+            return Mono.just(AgentSkillResult.failure(NAME, "No requirement candidates found for analysis"));
         }
-
-        List<TestCaseInfo> testCaseInfos = testCases.stream()
-                .map(this::toTestCaseInfo)
-                .toList();
-
-        Map<String, Object> templateParams = buildTemplateParams(
-                "BATCH", testCaseInfos, candidates, context);
-
+        List<TestCaseInfo> testCaseInfos = testCases.stream().map(this::toTestCaseInfo).toList();
+        Map<String, Object> templateParams = buildTemplateParams("BATCH", testCaseInfos, candidates, context);
         return callLlmAndProcessResult(templateParams, testCases, candidates, context);
     }
 
-    private Mono<AgentSkillResult> analyzeCoverageWithRequirements(
-            List<RequirementCandidate> requirements,
-            List<TestCase> testCases,
-            Context context) {
-
+    private Mono<AgentSkillResult> analyzeCoverageWithRequirements(List<RequirementCandidate> requirements, List<TestCase> testCases, Context context) {
         if (requirements.isEmpty()) {
-            return Mono.just(AgentSkillResult.failure(NAME, "Не найдено требований для анализа покрытия"));
+            return Mono.just(AgentSkillResult.failure(NAME, "No requirement candidates found for coverage analysis"));
         }
-
-        List<TestCaseInfo> testCaseInfos = testCases.stream()
-                .map(this::toTestCaseInfo)
-                .toList();
-
-        Map<String, Object> templateParams = buildTemplateParams(
-                "COVERAGE", testCaseInfos, requirements, context);
-
+        List<TestCaseInfo> testCaseInfos = testCases.stream().map(this::toTestCaseInfo).toList();
+        Map<String, Object> templateParams = buildTemplateParams("COVERAGE", testCaseInfos, requirements, context);
         return callLlmAndProcessResult(templateParams, testCases, requirements, context);
     }
 
-    // ==================== LLM Call & Processing ====================
-
-    private Mono<AgentSkillResult> callLlmAndProcessResult(
-            Map<String, Object> templateParams,
-            List<TestCase> testCases,
-            List<RequirementCandidate> candidates,
-            Context context) {
-
+    private Mono<AgentSkillResult> callLlmAndProcessResult(Map<String, Object> templateParams,
+                                                           List<TestCase> testCases,
+                                                           List<RequirementCandidate> candidates,
+                                                           Context context) {
         long startTime = System.currentTimeMillis();
-
-        return llmClient.callWithTemplateForJsonWithTokenUsage(TEMPLATE_NAME, templateParams, ModelCapability.BALANCED)
+        return llmClient.callWithTemplateForJsonWithTokenUsage(
+                        TEMPLATE_NAME, templateParams, ModelCapability.BALANCED)
                 .flatMap(response -> {
                     long durationMs = System.currentTimeMillis() - startTime;
                     log.info("LLM call completed: inputTokens={}, outputTokens={}, durationMs={}",
                             response.promptTokens(), response.completionTokens(), durationMs);
-
                     return parseAndProcessResponse(response.text(), testCases, candidates, context);
                 })
                 .onErrorResume(e -> {
-                    log.error("Ошибка при анализе связей: {}", e.getMessage(), e);
-                    return Mono.just(AgentSkillResult.failure(NAME, "Ошибка анализа: " + e.getMessage()));
+                    log.error("LLM call failed for traceability: {}", e.getMessage(), e);
+                    return Mono.just(AgentSkillResult.failure(NAME, "Error processing traceability: " + e.getMessage()));
                 });
     }
 
-    private Mono<AgentSkillResult> parseAndProcessResponse(
-            String jsonResponse,
-            List<TestCase> testCases,
-            List<RequirementCandidate> candidates,
-            Context context) {
-
+    private Mono<AgentSkillResult> parseAndProcessResponse(String jsonResponse,
+                                                          List<TestCase> testCases,
+                                                          List<RequirementCandidate> candidates,
+                                                          Context context) {
         try {
-            log.info("Сырой ответ LLM: {}", jsonResponse);
             String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);
             if (cleanedJson.isEmpty()) {
-                log.warn("Не удалось извлечь JSON из ответа LLM");
-                return Mono.just(AgentSkillResult.failure(NAME, "Не удалось извлечь JSON из ответа"));
+                return Mono.just(AgentSkillResult.failure(NAME, "Failed to parse JSON from LLM response"));
             }
-            log.info("Очищенный JSON: {}", cleanedJson);
 
             Map<String, Object> result = objectMapper.readValue(cleanedJson, new TypeReference<>() {
             });
@@ -240,37 +182,36 @@ public class TraceabilityAnalysisSkill implements AgentSkill<TraceabilityAnalysi
             @SuppressWarnings("unchecked")
             List<Map<String, Object>> uncoveredData = (List<Map<String, Object>>) result.getOrDefault("uncoveredRequirements", List.of());
 
-            String summary = (String) result.getOrDefault("summary", "Анализ завершён");
+            String summary = (String) result.getOrDefault("summary", "Traceability processing completed");
 
-            // Создаём мапы для быстрого поиска
             Map<UUID, TestCase> testCaseMap = testCases.stream()
                     .collect(Collectors.toMap(TestCase::getId, tc -> tc));
             Map<UUID, RequirementCandidate> candidateMap = candidates.stream()
                     .collect(Collectors.toMap(RequirementCandidate::id, c -> c));
 
-            // Обрабатываем автоматические связи (confidence >= 0.7)
-            // LLM может вернуть связи в links или pendingApproval - обрабатываем оба с autoCreate
-            return processLinks(linksData, testCaseMap, candidateMap, true)
+            return processLinks(linksData, testCaseMap, candidateMap, context.confidenceThreshold(), true, context.createdBy())
                     .flatMap(createdLinks ->
-                            // pendingApproval тоже создаём автоматически (confidence >= 0.7)
-                            processLinks(pendingData, testCaseMap, candidateMap, true)
+                            processLinks(pendingData, testCaseMap, candidateMap, context.confidenceThreshold(), true, context.createdBy())
                                     .map(pendingLinks -> buildFinalResult(
-                                            createdLinks, pendingLinks, uncoveredData,
-                                            testCases.size(), summary))
+                                            createdLinks,
+                                            pendingLinks,
+                                            uncoveredData,
+                                            testCases.size(),
+                                            summary))
                     );
 
         } catch (Exception e) {
-            log.error("Ошибка парсинга ответа LLM: {}", e.getMessage(), e);
-            return Mono.just(AgentSkillResult.failure(NAME, "Ошибка парсинга: " + e.getMessage()));
+            log.error("Error while parsing LLM response: {}", e.getMessage(), e);
+            return Mono.just(AgentSkillResult.failure(NAME, "Error parsing response: " + e.getMessage()));
         }
     }
 
-    private Mono<List<LinkInfo>> processLinks(
-            List<Map<String, Object>> linksData,
-            Map<UUID, TestCase> testCaseMap,
-            Map<UUID, RequirementCandidate> candidateMap,
-            boolean autoCreate) {
-
+    private Mono<List<LinkInfo>> processLinks(List<Map<String, Object>> linksData,
+                                            Map<UUID, TestCase> testCaseMap,
+                                            Map<UUID, RequirementCandidate> candidateMap,
+                                            float defaultThreshold,
+                                            boolean autoCreate,
+                                            String createdBy) {
         if (linksData == null || linksData.isEmpty()) {
             return Mono.just(List.of());
         }
@@ -286,48 +227,49 @@ public class TraceabilityAnalysisSkill implements AgentSkill<TraceabilityAnalysi
                         String reason = (String) linkData.get("reason");
                         String evidence = (String) linkData.get("evidence");
 
-                        // Проверяем существование тест-кейса и требования
                         if (!testCaseMap.containsKey(testCaseId) || !candidateMap.containsKey(requirementId)) {
+                            return Mono.empty();
+                        }
+                        if (confidence < defaultThreshold) {
                             return Mono.empty();
                         }
 
                         LinkInfo linkInfo = new LinkInfo(
-                                testCaseId, requirementId, requirementType,
-                                linkType, confidence.floatValue(), reason, evidence
+                                testCaseId,
+                                requirementId,
+                                requirementType,
+                                linkType,
+                                confidence.floatValue(),
+                                reason,
+                                evidence
                         );
 
-                        // Создаём связь в БД
-                        if (autoCreate) {
-                            return createTraceabilityLink(linkInfo, testCaseMap.get(testCaseId))
+                        if (autoCreate && confidence >= AUTO_LINK_THRESHOLD) {
+                            return createTraceabilityLink(linkInfo, testCaseMap.get(testCaseId), createdBy)
                                     .thenReturn(linkInfo);
-                        } else {
-                            // Для Human-in-the-Loop сохраняем как "pending"
-                            return Mono.just(linkInfo);
                         }
-
+                        return Mono.just(linkInfo);
                     } catch (Exception e) {
-                        log.warn("Ошибка обработки связи: {}", e.getMessage());
+                        log.warn("Failed to process link data: {}", e.getMessage());
                         return Mono.empty();
                     }
                 })
                 .collectList();
     }
 
-    private Mono<Void> createTraceabilityLink(LinkInfo linkInfo, TestCase testCase) {
-        // Для KNOWLEDGE_PAGE используем TraceabilityService, который создаст DocumentRegistry с правильным названием
+    private Mono<Void> createTraceabilityLink(LinkInfo linkInfo, TestCase testCase, String createdBy) {
+        String actor = createdBy == null || createdBy.isBlank() ? "traceability-agent" : createdBy;
+
         if ("KNOWLEDGE_PAGE".equalsIgnoreCase(linkInfo.requirementType())) {
             return traceabilityService.linkTestCaseToKnowledgePage(
                             linkInfo.testCaseId(),
                             linkInfo.requirementId(),
                             TraceabilityLink.LinkType.valueOf(linkInfo.linkType()),
-                            "traceability-agent"
+                            actor
                     )
-                    .doOnSuccess(link -> log.info("Создана связь через сервис: {} -> {} ({})",
-                            linkInfo.testCaseId(), linkInfo.requirementId(), linkInfo.linkType()))
                     .then();
         }
 
-        // Для других типов - создаём связь напрямую
         TraceabilityLink forwardLink = TraceabilityLink.builder()
                 .sourceEntityType(TraceabilityLink.EntityType.TEST_CASE)
                 .sourceEntityId(linkInfo.testCaseId())
@@ -337,11 +279,10 @@ public class TraceabilityAnalysisSkill implements AgentSkill<TraceabilityAnalysi
                 .confidence(linkInfo.confidence())
                 .isManual(false)
                 .context(buildContextJson(linkInfo))
-                .createdBy("traceability-agent")
+                .createdBy(actor)
                 .validFrom(OffsetDateTime.now())
                 .build();
 
-        // Создаём обратную связь: REQUIREMENT -> TEST_CASE
         TraceabilityLink reverseLink = TraceabilityLink.builder()
                 .sourceEntityType(mapRequirementType(linkInfo.requirementType()))
                 .sourceEntityId(linkInfo.requirementId())
@@ -351,13 +292,13 @@ public class TraceabilityAnalysisSkill implements AgentSkill<TraceabilityAnalysi
                 .confidence(linkInfo.confidence())
                 .isManual(false)
                 .context(buildContextJson(linkInfo))
-                .createdBy("traceability-agent")
+                .createdBy(actor)
                 .validFrom(OffsetDateTime.now())
                 .build();
 
         return traceabilityLinkRepository.save(forwardLink)
                 .then(traceabilityLinkRepository.save(reverseLink))
-                .doOnSuccess(v -> log.info("Создана связь: {} -> {} ({})",
+                .doOnSuccess(v -> log.info("Created traceability links: {} -> {} ({})",
                         linkInfo.testCaseId(), linkInfo.requirementId(), linkInfo.linkType()))
                 .then();
     }
@@ -391,34 +332,63 @@ public class TraceabilityAnalysisSkill implements AgentSkill<TraceabilityAnalysi
         };
     }
 
-    // ==================== Helper Methods ====================
-
     private Flux<RequirementCandidate> loadRequirementCandidates(UUID projectId, List<String> requirementTypes) {
-        // Загружаем Knowledge Pages (фильтрация по projectId не поддерживается на уровне сущности)
-        Flux<RequirementCandidate> knowledgePages = knowledgePageRepository.findAll()
+        Flux<RequirementCandidate> knowledgePages = hasRequirementType(requirementTypes, "KNOWLEDGE_PAGE")
+                ? knowledgePageRepository.findAll()
                 .map(page -> new RequirementCandidate(
                         page.getId(),
                         page.getTitle(),
                         truncateContent(page.getContent(), 500),
                         "KNOWLEDGE_PAGE"
-                ));
+                ))
+                : Flux.empty();
 
-        // TODO: Добавить загрузку Documents когда будет репозиторий
-        // TODO: Добавить фильтрацию по projectId через связь с проектом
+        Flux<RequirementCandidate> documents = hasRequirementType(requirementTypes, "DOCUMENT")
+                ? loadDocumentCandidates(projectId)
+                : Flux.empty();
 
-        return knowledgePages;
+        return Flux.concat(knowledgePages, documents);
     }
 
-    private Map<String, Object> buildTemplateParams(
-            String mode,
-            List<TestCaseInfo> testCases,
-            List<RequirementCandidate> candidates,
-            Context context) {
+    private Flux<RequirementCandidate> loadDocumentCandidates(UUID projectId) {
+        Flux<DocumentRegistry> source = projectId != null
+                ? documentRegistryRepository.findImportedByProject(projectId)
+                : Flux.empty();
+
+        return source.collectList()
+                .flatMapMany(list -> {
+                    if (!list.isEmpty()) {
+                        return Flux.fromIterable(list);
+                    }
+                    return documentRegistryRepository.findAllActive();
+                })
+                .map(document -> new RequirementCandidate(
+                        document.getId(),
+                        document.getTitle(),
+                        truncateContent(document.getContent(), 500),
+                        "DOCUMENT"
+                ))
+                .onErrorResume(error -> {
+                    log.warn("Failed to load document candidates: {}", error.getMessage());
+                    return Flux.empty();
+                });
+    }
+
+    private boolean hasRequirementType(List<String> requirementTypes, String expectedType) {
+        return requirementTypes.stream()
+                .anyMatch(type -> expectedType.equalsIgnoreCase(type));
+    }
+
+    private Map<String, Object> buildTemplateParams(String mode,
+                                                    List<TestCaseInfo> testCases,
+                                                    List<RequirementCandidate> candidates,
+                                                    Context context) {
 
         Map<String, Object> params = new HashMap<>();
         params.put("mode", mode);
         params.put("confidenceThreshold", String.valueOf(context.confidenceThreshold()));
         params.put("maxLinks", context.maxLinks());
+        params.put("createdBy", context.createdBy());
 
         if ("SINGLE".equals(mode) && !testCases.isEmpty()) {
             params.put("testCase", testCases.get(0));
@@ -431,19 +401,17 @@ public class TraceabilityAnalysisSkill implements AgentSkill<TraceabilityAnalysi
         }
 
         params.put("requirementCandidates", candidates);
-
         return params;
     }
 
     private TestCaseInfo toTestCaseInfo(TestCase tc) {
-        // Парсим шаги из JSON используя TestCaseStep
         List<TestCaseStep> steps = new ArrayList<>();
         if (tc.getStepsJson() != null && tc.getStepsJson().asString() != null) {
             try {
                 steps = objectMapper.readValue(tc.getStepsJson().asString(),
                         objectMapper.getTypeFactory().constructCollectionType(List.class, TestCaseStep.class));
             } catch (Exception e) {
-                log.debug("Не удалось распарсить шаги тест-кейса {}: {}", tc.getId(), e.getMessage());
+                log.debug("Failed to parse test case steps {}: {}", tc.getId(), e.getMessage());
             }
         }
 
@@ -486,67 +454,149 @@ public class TraceabilityAnalysisSkill implements AgentSkill<TraceabilityAnalysi
         ));
     }
 
-    // ==================== Context & Result ====================
-
     public enum AnalysisMode {
         SINGLE, BATCH, COVERAGE
     }
 
     public record Context(
             AnalysisMode mode,
-            UUID testCaseId,           // SINGLE mode
-            List<UUID> testCaseIds,    // BATCH mode
+            UUID testCaseId,
+            List<UUID> testCaseIds,
             UUID projectId,
             List<String> requirementTypes,
             float confidenceThreshold,
-            int maxLinks
+            int maxLinks,
+            String createdBy
     ) {
         public static Context forSingle(UUID testCaseId, UUID projectId) {
             return new Context(AnalysisMode.SINGLE, testCaseId, null, projectId,
-                    List.of("KNOWLEDGE_PAGE", "DOCUMENT"), MIN_CONFIDENCE_THRESHOLD, 5);
+                    List.of("KNOWLEDGE_PAGE", "DOCUMENT"), MIN_CONFIDENCE_THRESHOLD, 5, null);
         }
 
         public static Context forBatch(List<UUID> testCaseIds, UUID projectId) {
             return new Context(AnalysisMode.BATCH, null, testCaseIds, projectId,
-                    List.of("KNOWLEDGE_PAGE", "DOCUMENT"), MIN_CONFIDENCE_THRESHOLD, 5);
+                    List.of("KNOWLEDGE_PAGE", "DOCUMENT"), MIN_CONFIDENCE_THRESHOLD, 5, null);
         }
 
         public static Context forCoverage(UUID projectId) {
             return new Context(AnalysisMode.COVERAGE, null, null, projectId,
-                    List.of("KNOWLEDGE_PAGE", "DOCUMENT"), MIN_CONFIDENCE_THRESHOLD, 5);
+                    List.of("KNOWLEDGE_PAGE", "DOCUMENT"), MIN_CONFIDENCE_THRESHOLD, 5, null);
         }
 
         @SuppressWarnings("unchecked")
         public static Context fromMap(Map<String, Object> map) {
-            String modeStr = (String) map.getOrDefault("mode", "SINGLE");
-            AnalysisMode mode = AnalysisMode.valueOf(modeStr.toUpperCase());
+            AnalysisMode mode = parseMode(map.get("mode"));
+            UUID testCaseId = parseUuid(map.get("testCaseId"));
+            List<UUID> testCaseIds = parseUuidList(map.get("testCaseIds"));
+            UUID projectId = parseUuid(map.get("projectId"));
+            List<String> requirementTypes = parseRequirementTypes(map.get("requirementTypes"));
+            float confidenceThreshold = parseFloat(map.get("confidenceThreshold"));
+            int maxLinks = parseMaxLinks(map.get("maxLinks"));
+            String createdBy = parseCreatedBy(map.get("createdBy"));
 
-            UUID testCaseId = map.containsKey("testCaseId")
-                    ? UUID.fromString((String) map.get("testCaseId")) : null;
+            return new Context(mode, testCaseId, testCaseIds, projectId, requirementTypes, confidenceThreshold, maxLinks, createdBy);
+        }
 
-            List<UUID> testCaseIds = null;
-            if (map.containsKey("testCaseIds")) {
-                testCaseIds = ((List<String>) map.get("testCaseIds")).stream()
-                        .map(UUID::fromString)
-                        .toList();
+        private static AnalysisMode parseMode(Object modeValue) {
+            if (modeValue == null) {
+                return AnalysisMode.SINGLE;
             }
-
-            UUID projectId = map.containsKey("projectId")
-                    ? UUID.fromString((String) map.get("projectId")) : null;
-
-            List<String> requirementTypes = (List<String>) map.get("requirementTypes");
-            if (requirementTypes == null || requirementTypes.isEmpty()) {
-                requirementTypes = List.of("KNOWLEDGE_PAGE", "DOCUMENT");
+            try {
+                return AnalysisMode.valueOf(modeValue.toString().trim().toUpperCase());
+            } catch (IllegalArgumentException e) {
+                return AnalysisMode.SINGLE;
             }
+        }
 
-            Float confidenceThreshold = map.containsKey("confidenceThreshold")
-                    ? ((Number) map.get("confidenceThreshold")).floatValue()
-                    : MIN_CONFIDENCE_THRESHOLD;
+        private static List<String> parseRequirementTypes(Object value) {
+            if (!(value instanceof List<?> list) || list.isEmpty()) {
+                return List.of("KNOWLEDGE_PAGE", "DOCUMENT");
+            }
+            return list.stream()
+                    .filter(String.class::isInstance)
+                    .map(String.class::cast)
+                    .map(String::trim)
+                    .filter(s -> !s.isBlank())
+                    .map(s -> s.toUpperCase(Locale.ROOT))
+                    .distinct()
+                    .toList();
+        }
 
-            Integer maxLinks = (Integer) map.getOrDefault("maxLinks", 5);
+        private static UUID parseUuid(Object value) {
+            if (value == null) {
+                return null;
+            }
+            if (value instanceof UUID uuid) {
+                return uuid;
+            }
+            if (value instanceof String str && !str.isBlank()) {
+                return UUID.fromString(str);
+            }
+            return null;
+        }
 
-            return new Context(mode, testCaseId, testCaseIds, projectId,
-                    requirementTypes, confidenceThreshold, maxLinks);
+        private static List<UUID> parseUuidList(Object value) {
+            if (!(value instanceof List<?> list)) {
+                return null;
+            }
+            return list.stream()
+                    .map(item -> {
+                        if (item instanceof UUID uuid) {
+                            return uuid;
+                        }
+                        if (item instanceof String str) {
+                            try {
+                                return UUID.fromString(str);
+                            } catch (IllegalArgumentException ignored) {
+                                return null;
+                            }
+                        }
+                        return null;
+                    })
+                    .filter(Objects::nonNull)
+                    .toList();
+        }
+
+        private static float parseFloat(Object value) {
+            if (value == null) {
+                return MIN_CONFIDENCE_THRESHOLD;
+            }
+            if (value instanceof Number number) {
+                return number.floatValue();
+            }
+            if (value instanceof String str) {
+                try {
+                    return Float.parseFloat(str);
+                } catch (NumberFormatException ignored) {
+                    return MIN_CONFIDENCE_THRESHOLD;
+                }
+            }
+            return MIN_CONFIDENCE_THRESHOLD;
+        }
+
+        private static int parseMaxLinks(Object value) {
+            if (value == null) {
+                return 5;
+            }
+            if (value instanceof Number number) {
+                return number.intValue();
+            }
+            if (value instanceof String str) {
+                try {
+                    return Integer.parseInt(str);
+                } catch (NumberFormatException ignored) {
+                    return 5;
+                }
+            }
+            return 5;
+        }
+
+        private static String parseCreatedBy(Object value) {
+            if (value instanceof String str) {
+                String trimmed = str.trim();
+                return trimmed.isBlank() ? null : trimmed;
+            }
+            return null;
         }
     }
 
