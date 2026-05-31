@@ -24,6 +24,14 @@ export type {
 export { FilterSidebar } from './shared/organisms';
 export type { FilterSidebarItem, FilterSidebarProps } from './shared/organisms';
 
+// Table of contents (Atomic Design)
+export { TableOfContents } from './table-of-contents';
+export type {
+  TableOfContentsProps,
+  TableOfContentsItem,
+  TableOfContentsItemSelectHandler,
+} from './table-of-contents';
+
 // Контейнеры - составные компоненты из элементов
 export { SectionHeader, FormGroup, CollapsibleSection } from './containers';
 export type { 

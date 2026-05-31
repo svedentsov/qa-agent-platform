@@ -42,8 +42,6 @@ export const KnowledgeBasePage: FC = () => {
     const setIsCollectionPanelOpen = useKnowledgeStore((state) => state.setIsCollectionPanelOpen);
     const collectionPanelMode = useKnowledgeStore((state) => state.collectionPanelMode);
     const setCollectionPanelMode = useKnowledgeStore((state) => state.setCollectionPanelMode);
-    const editingCollectionId = useKnowledgeStore((state) => state.editingCollectionId);
-    const setEditingCollectionId = useKnowledgeStore((state) => state.setEditingCollectionId);
 
     const { uploads, uploadFilesAsync } = useFileUpload();
     const [isConfigOpen, setIsConfigOpen] = useState(false);
@@ -68,8 +66,6 @@ export const KnowledgeBasePage: FC = () => {
         sortDirection,
         filePagination,
         filteredAndSortedItems,
-        stats,
-        hasSelectedFailed,
         isLoading,
         fileInputRef,
         totalPages,
@@ -87,7 +83,6 @@ export const KnowledgeBasePage: FC = () => {
         handleBulkDelete,
         handleBulkDownload,
         handleBulkReindex,
-        handleReindexFailed,
         handleSelectAll,
         handleSelectRow,
         handleUploadFile,
@@ -123,9 +118,9 @@ export const KnowledgeBasePage: FC = () => {
     const handleView = useCallback((item: UnifiedItem) => {
         if (item.type === 'file') {
             const importedPage = getEditablePageForFile(item.id);
-            navigate(importedPage ? `/knowledge/${importedPage.id}/edit` : `/knowledge/files/${item.id}/edit`);
+            navigate(importedPage ? `/knowledge/${importedPage.id}` : `/knowledge/files/${item.id}`);
         } else if (item.type === 'page') {
-            navigate(`/knowledge/${item.id}/edit`);
+            navigate(`/knowledge/${item.id}`);
         }
     }, [getEditablePageForFile, navigate]);
 
@@ -142,10 +137,6 @@ export const KnowledgeBasePage: FC = () => {
     const onBulkReindex = useCallback(() => {
         handleBulkReindex(filteredAndSortedItems);
     }, [handleBulkReindex, filteredAndSortedItems]);
-
-    const onReindexFailed = useCallback(() => {
-        handleReindexFailed(filteredAndSortedItems);
-    }, [handleReindexFailed, filteredAndSortedItems]);
 
     const resetFilePage = useCallback(() => {
         setFilePagination(prev => ({ ...prev, page: 0 }));
@@ -202,12 +193,6 @@ export const KnowledgeBasePage: FC = () => {
     const handleSelectCollection = useCallback((collectionId: string | null) => {
         setSelectedCollectionId(collectionId);
     }, [setSelectedCollectionId]);
-
-    const handleCreateCollection = useCallback(() => {
-        setEditingCollection(null);
-        setCollectionPanelMode('create');
-        setIsCollectionPanelOpen(true);
-    }, [setCollectionPanelMode, setIsCollectionPanelOpen]);
 
     const handleEditCollection = useCallback((collection: KnowledgeCollection) => {
         setEditingCollection(collection);
@@ -268,7 +253,6 @@ export const KnowledgeBasePage: FC = () => {
                 <CollectionListSidebar
                     currentCollectionId={selectedCollectionId}
                     onSelectCollection={handleSelectCollection}
-                    onCreateCollection={handleCreateCollection}
                     onEditCollection={handleEditCollection}
                 />
 

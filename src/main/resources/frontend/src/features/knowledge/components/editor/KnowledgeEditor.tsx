@@ -2,7 +2,7 @@
  * Основной компонент WYSIWYG редактора для Базы знаний.
  * Использует Lexical 0.21.0 с классическим Plugin API.
  */
-import React, { FC, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LexicalComposer } from '@lexical/react/LexicalComposer';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { ContentEditable } from '@lexical/react/LexicalContentEditable';
@@ -52,6 +52,11 @@ import theme from './theme';
 import EditorToolbar from './EditorToolbar';
 import { ScrollOverlay } from '../../../../components/scroll';
 import { MARKDOWN_SURFACE_CLASS } from '../../../../components/shared/atoms';
+import {
+  TableOfContents,
+  type TableOfContentsItem,
+  type TableOfContentsItemSelectHandler,
+} from '../../../../components/table-of-contents';
 import styles from './KnowledgeEditor.module.css';
 
 import { CodeHighlightPlugin, normalizeLanguage } from './plugins/CodeHighlightPlugin';
@@ -70,12 +75,93 @@ interface KnowledgeEditorProps {
   onSave?: (markdown: string) => void;
   editable?: boolean;
   className?: string;
+  showTableOfContents?: boolean;
 }
+
+const TOC_HEADING_ID_PREFIX = 'knowledge-heading';
+const TOC_PRIMARY_HEADING_SELECTOR = 'h1, h2';
+const TOC_FALLBACK_HEADING_SELECTOR = 'h1, h2, h3';
+const TOC_SCROLL_OFFSET = 24;
+const TOC_ACTIVE_OFFSET = 32;
+const TOC_BOTTOM_EDGE_THRESHOLD = 2;
+const EDITOR_SCROLL_CONTAINER_SELECTOR = '[data-knowledge-editor-scroll="true"]';
 
 function normalizeCodeFenceStartMatch(startMatch: Array<string>): Array<string> {
   const normalizedStartMatch = [...startMatch];
   normalizedStartMatch[1] = normalizeLanguage(startMatch[1] || 'plaintext');
   return normalizedStartMatch;
+}
+
+function getContentSurface(scrollContainer: HTMLElement): HTMLElement {
+  return scrollContainer.querySelector<HTMLElement>('[contenteditable]') ?? scrollContainer;
+}
+
+function getTocHeadingElements(scrollContainer: HTMLElement): HTMLHeadingElement[] {
+  const contentSurface = getContentSurface(scrollContainer);
+  const primaryHeadings = Array.from(
+    contentSurface.querySelectorAll<HTMLHeadingElement>(TOC_PRIMARY_HEADING_SELECTOR),
+  );
+
+  if (primaryHeadings.length >= 2) {
+    return primaryHeadings;
+  }
+
+  return Array.from(
+    contentSurface.querySelectorAll<HTMLHeadingElement>(TOC_FALLBACK_HEADING_SELECTOR),
+  );
+}
+
+function slugifyHeadingTitle(title: string): string {
+  return title
+    .trim()
+    .toLowerCase()
+    .normalize('NFC')
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .replace(/^-+|-+$/g, '') || 'section';
+}
+
+function getHeadingLevel(heading: HTMLHeadingElement): number {
+  const level = Number.parseInt(heading.tagName.slice(1), 10);
+  return Number.isNaN(level) ? 2 : level;
+}
+
+function assignHeadingIds(headings: HTMLHeadingElement[]): TableOfContentsItem[] {
+  const slugCounts = new Map<string, number>();
+
+  return headings
+    .map((heading) => {
+      const title = heading.textContent?.trim().replace(/\s+/g, ' ') ?? '';
+      if (!title) {
+        return null;
+      }
+
+      const slug = slugifyHeadingTitle(title);
+      const nextCount = (slugCounts.get(slug) ?? 0) + 1;
+      slugCounts.set(slug, nextCount);
+
+      const id = `${TOC_HEADING_ID_PREFIX}-${slug}${nextCount > 1 ? `-${nextCount}` : ''}`;
+      heading.id = id;
+
+      return {
+        id,
+        level: getHeadingLevel(heading),
+        title,
+      };
+    })
+    .filter((heading): heading is TableOfContentsItem => heading !== null);
+}
+
+function areTocHeadingsEqual(left: TableOfContentsItem[], right: TableOfContentsItem[]): boolean {
+  if (left.length !== right.length) {
+    return false;
+  }
+
+  return left.every((heading, index) => {
+    const nextHeading = right[index];
+    return heading.id === nextHeading.id
+      && heading.level === nextHeading.level
+      && heading.title === nextHeading.title;
+  });
 }
 
 const CODE_WITH_LANGUAGE_NORMALIZATION: MultilineElementTransformer = {
@@ -392,10 +478,15 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
   onSave,
   editable = true,
   className,
+  showTableOfContents = false,
 }) => {
   const [showRaw, setShowRaw] = useState(false);
   const [rawMarkdown, setRawMarkdown] = useState(() => normalizeImportedMarkdownContent(initialContent));
-  const initialContentRef = React.useRef(normalizeImportedMarkdownContent(initialContent));
+  const [tocHeadings, setTocHeadings] = useState<TableOfContentsItem[]>([]);
+  const [activeHeadingId, setActiveHeadingId] = useState<string | null>(null);
+  const initialContentRef = useRef(normalizeImportedMarkdownContent(initialContent));
+  const editorContainerRef = useRef<HTMLDivElement | null>(null);
+  const hasRestoredHashRef = useRef(false);
 
   useEffect(() => {
     setRawMarkdown(normalizeImportedMarkdownContent(initialContent));
@@ -410,13 +501,208 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
       : undefined,
   }), []);
 
+  const tableOfContentsEnabled = showTableOfContents || !editable;
+  const shouldShowTableOfContents = tableOfContentsEnabled && !showRaw && tocHeadings.length > 1;
+
+  const getScrollContainer = useCallback(() => {
+    const editorElement = editorContainerRef.current;
+    if (!editorElement) {
+      return null;
+    }
+
+    return editorElement.matches(EDITOR_SCROLL_CONTAINER_SELECTOR)
+      ? editorElement
+      : editorElement.querySelector<HTMLElement>(EDITOR_SCROLL_CONTAINER_SELECTOR);
+  }, []);
+
+  const refreshTableOfContents = useCallback(() => {
+    const scrollContainer = getScrollContainer();
+    if (!tableOfContentsEnabled || !scrollContainer) {
+      setTocHeadings([]);
+      setActiveHeadingId(null);
+      return;
+    }
+
+    const nextHeadings = assignHeadingIds(getTocHeadingElements(scrollContainer));
+    setTocHeadings((currentHeadings) => (
+      areTocHeadingsEqual(currentHeadings, nextHeadings) ? currentHeadings : nextHeadings
+    ));
+    setActiveHeadingId((currentActiveId) => {
+      if (currentActiveId && nextHeadings.some((heading) => heading.id === currentActiveId)) {
+        return currentActiveId;
+      }
+
+      return nextHeadings[0]?.id ?? null;
+    });
+  }, [getScrollContainer, tableOfContentsEnabled]);
+
+  const updateActiveHeading = useCallback(() => {
+    const scrollContainer = getScrollContainer();
+    if (!tableOfContentsEnabled || !scrollContainer) {
+      return;
+    }
+
+    const headings = getTocHeadingElements(scrollContainer).filter((heading) => heading.id);
+    if (headings.length === 0) {
+      setActiveHeadingId(null);
+      return;
+    }
+
+    const maxScrollTop = Math.max(scrollContainer.scrollHeight - scrollContainer.clientHeight, 0);
+    if (scrollContainer.scrollTop >= maxScrollTop - TOC_BOTTOM_EDGE_THRESHOLD) {
+      setActiveHeadingId(headings[headings.length - 1].id);
+      return;
+    }
+
+    const activationLine = scrollContainer.scrollTop + TOC_ACTIVE_OFFSET;
+    const activeHeading = headings.reduce<HTMLHeadingElement>((current, heading) => {
+      return heading.offsetTop <= activationLine ? heading : current;
+    }, headings[0]);
+
+    setActiveHeadingId(activeHeading.id);
+  }, [getScrollContainer, tableOfContentsEnabled]);
+
+  const scrollToHeading = useCallback((headingId: string, behavior: ScrollBehavior = 'auto') => {
+    const scrollContainer = getScrollContainer();
+    if (!scrollContainer) {
+      return;
+    }
+
+    const targetHeading = getTocHeadingElements(scrollContainer).find((heading) => heading.id === headingId);
+    if (!targetHeading) {
+      return;
+    }
+
+    scrollContainer.scrollTo({
+      behavior,
+      top: Math.max(targetHeading.offsetTop - TOC_SCROLL_OFFSET, 0),
+    });
+    setActiveHeadingId(headingId);
+  }, [getScrollContainer]);
+
+  const handleTocItemSelect = useCallback<TableOfContentsItemSelectHandler>((event, heading) => {
+    event.preventDefault();
+    scrollToHeading(heading.id);
+
+    const nextUrl = `${window.location.pathname}${window.location.search}#${heading.id}`;
+    window.history.replaceState(null, '', nextUrl);
+  }, [scrollToHeading]);
+
+  useEffect(() => {
+    if (!tableOfContentsEnabled) {
+      setTocHeadings([]);
+      setActiveHeadingId(null);
+      return undefined;
+    }
+
+    let disposed = false;
+    let setupFrameId: number | null = null;
+    let refreshFrameId: number | null = null;
+    let activeFrameId: number | null = null;
+    let cleanupListeners: (() => void) | null = null;
+
+    const scheduleRefresh = () => {
+      if (refreshFrameId !== null) {
+        return;
+      }
+
+      refreshFrameId = window.requestAnimationFrame(() => {
+        refreshFrameId = null;
+        refreshTableOfContents();
+        updateActiveHeading();
+      });
+    };
+
+    const scheduleActiveUpdate = () => {
+      if (activeFrameId !== null) {
+        return;
+      }
+
+      activeFrameId = window.requestAnimationFrame(() => {
+        activeFrameId = null;
+        updateActiveHeading();
+      });
+    };
+
+    const setupObservers = () => {
+      if (disposed) {
+        return;
+      }
+
+      const scrollContainer = getScrollContainer();
+      if (!scrollContainer) {
+        setupFrameId = window.requestAnimationFrame(setupObservers);
+        return;
+      }
+
+      const mutationObserver = new MutationObserver(scheduleRefresh);
+      const resizeObserver = new ResizeObserver(scheduleRefresh);
+
+      mutationObserver.observe(scrollContainer, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
+      resizeObserver.observe(scrollContainer);
+      Array.from(scrollContainer.children).forEach((child) => {
+        if (child instanceof Element) {
+          resizeObserver.observe(child);
+        }
+      });
+      scrollContainer.addEventListener('scroll', scheduleActiveUpdate, { passive: true });
+      window.addEventListener('resize', scheduleRefresh);
+
+      cleanupListeners = () => {
+        mutationObserver.disconnect();
+        resizeObserver.disconnect();
+        scrollContainer.removeEventListener('scroll', scheduleActiveUpdate);
+        window.removeEventListener('resize', scheduleRefresh);
+      };
+
+      scheduleRefresh();
+    };
+
+    setupObservers();
+
+    return () => {
+      disposed = true;
+      if (setupFrameId !== null) {
+        window.cancelAnimationFrame(setupFrameId);
+      }
+      if (refreshFrameId !== null) {
+        window.cancelAnimationFrame(refreshFrameId);
+      }
+      if (activeFrameId !== null) {
+        window.cancelAnimationFrame(activeFrameId);
+      }
+      cleanupListeners?.();
+    };
+  }, [getScrollContainer, refreshTableOfContents, tableOfContentsEnabled, updateActiveHeading]);
+
+  useEffect(() => {
+    if (!tableOfContentsEnabled || hasRestoredHashRef.current || tocHeadings.length === 0) {
+      return;
+    }
+
+    const headingIdFromHash = decodeURIComponent(window.location.hash.replace(/^#/, ''));
+    if (!headingIdFromHash || !tocHeadings.some((heading) => heading.id === headingIdFromHash)) {
+      hasRestoredHashRef.current = true;
+      return;
+    }
+
+    hasRestoredHashRef.current = true;
+    window.requestAnimationFrame(() => scrollToHeading(headingIdFromHash, 'auto'));
+  }, [scrollToHeading, tableOfContentsEnabled, tocHeadings]);
+
   return (
     <LexicalComposer initialConfig={config}>
       <div className={`${styles.editorWrapper} ${className || ''}`}>
-        <EditorToolbar
-          showRaw={showRaw}
-          onToggleRaw={() => setShowRaw((current) => !current)}
-        />
+        {editable && (
+          <EditorToolbar
+            showRaw={showRaw}
+            onToggleRaw={() => setShowRaw((current) => !current)}
+          />
+        )}
         {showRaw && (
           <RawMarkdownPanel
             markdown={rawMarkdown}
@@ -426,8 +712,13 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
             editable={editable}
           />
         )}
-        <div className={styles.editorContainer}>
-          <ScrollOverlay className={styles.editorInner}>
+        <div className={`${styles.editorBody} ${shouldShowTableOfContents ? styles.editorBodyWithToc : ''}`}>
+          <ScrollOverlay
+            ref={editorContainerRef}
+            className={`${styles.editorContainer} ${styles.editorInner}`}
+            data-knowledge-editor-scroll="true"
+            verticalOverlayScope={shouldShowTableOfContents ? 'parent' : 'self'}
+          >
             <RichTextPlugin
               contentEditable={
                 <ContentEditable
@@ -449,13 +740,26 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
               onChange={onChange}
               onMarkdownChange={setRawMarkdown}
             />
-            {onSave && <SavePlugin onSave={onSave} />}
+            {editable && onSave && <SavePlugin onSave={onSave} />}
 
             <CodeHighlightPlugin />
-            <MarkdownShortcutsPlugin />
-            <FloatingTextFormatToolbarPlugin />
-            <ComponentPickerPlugin />
+            {editable && (
+              <>
+                <MarkdownShortcutsPlugin />
+                <FloatingTextFormatToolbarPlugin />
+                <ComponentPickerPlugin />
+              </>
+            )}
           </ScrollOverlay>
+
+          {shouldShowTableOfContents && (
+            <TableOfContents
+              className={styles.tableOfContentsSlot}
+              items={tocHeadings}
+              activeItemId={activeHeadingId}
+              onItemSelect={handleTocItemSelect}
+            />
+          )}
         </div>
       </div>
     </LexicalComposer>

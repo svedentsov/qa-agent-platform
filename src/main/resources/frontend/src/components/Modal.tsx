@@ -1,8 +1,9 @@
-import React, { FC, ReactNode, useEffect } from 'react';
+import { useEffect } from 'react';
+import type { FC, ReactNode } from 'react';
 import { X } from 'lucide-react';
 import styles from './Modal.module.css';
 
-interface ModalProps {
+export interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
   title: string;

@@ -2,9 +2,9 @@
  * Страница редактора страницы/файла Базы знаний
  */
 import React, { FC, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Save, FileText, Loader2 } from 'lucide-react';
+import { ArrowLeft, Save, FileText, Loader2, Edit } from 'lucide-react';
 import { useRouter } from '../../../hooks/useRouter';
-import { Button, Heading, SectionHeader } from '../../../components';
+import { Button, SectionHeader } from '../../../components';
 import { KnowledgeEditor } from '../components/editor';
 import { useKnowledgeEditor } from '../hooks/useKnowledgeEditor';
 import { CollectionListSidebar } from '../components/CollectionListSidebar';
@@ -18,9 +18,10 @@ interface KnowledgeEditorPageProps {
     fileId?: string;
     itemType?: 'page' | 'file';
     fileName?: string;
+    readOnly?: boolean;
 }
 
-const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, itemType = 'page', fileName }) => {
+const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, itemType = 'page', fileName, readOnly = false }) => {
     const { navigate } = useRouter();
     const [showSaveConfirmation, setShowSaveConfirmation] = useState(false);
     const titleInputRef = useRef<HTMLInputElement | null>(null);
@@ -30,7 +31,6 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
     // Collection store
     const selectedCollectionId = useKnowledgeStore((state) => state.selectedCollectionId);
     const setSelectedCollectionId = useKnowledgeStore((state) => state.setSelectedCollectionId);
-    const isCollectionPanelOpen = useKnowledgeStore((state) => state.isCollectionPanelOpen);
     const setIsCollectionPanelOpen = useKnowledgeStore((state) => state.setIsCollectionPanelOpen);
     const setCollectionPanelMode = useKnowledgeStore((state) => state.setCollectionPanelMode);
     const setEditingCollectionId = useKnowledgeStore((state) => state.setEditingCollectionId);
@@ -48,11 +48,14 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
         setContent,
         save,
         create,
-        reset,
     } = useKnowledgeEditor({ pageId, fileId, itemType, fileName });
     
     // Обработчик сохранения
     const handleSave = useCallback(async (contentOverride?: string) => {
+        if (readOnly) {
+            return;
+        }
+
         if (pageId || fileId) {
             await save(contentOverride);
             setShowSaveConfirmation(true);
@@ -63,7 +66,7 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
                 navigate(`/knowledge/${newId}/edit`);
             }
         }
-    }, [pageId, fileId, itemType, save, create, navigate]);
+    }, [pageId, fileId, itemType, readOnly, save, create, navigate]);
 
     useLayoutEffect(() => {
         handleSaveRef.current = handleSave;
@@ -84,19 +87,27 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
     
     // Обработчик возврата к списку
     const handleBack = useCallback(() => {
-        if (isDirty) {
+        if (!readOnly && isDirty) {
             const confirmLeave = window.confirm(
                 'У вас есть несохранённые изменения. Вы уверены, что хотите покинуть страницу?'
             );
             if (!confirmLeave) return;
         }
         navigate('/knowledge');
-    }, [isDirty, navigate]);
+    }, [isDirty, navigate, readOnly]);
+
+    const handleEdit = useCallback(() => {
+        if (currentItemType === 'file' && fileId) {
+            navigate(`/knowledge/files/${fileId}/edit`);
+        } else if (pageId) {
+            navigate(`/knowledge/${pageId}/edit`);
+        }
+    }, [currentItemType, fileId, pageId, navigate]);
     
     // Предупреждение при закрытии страницы с несохранёнными изменениями
     useEffect(() => {
         const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-            if (isDirty) {
+            if (!readOnly && isDirty) {
                 e.preventDefault();
                 e.returnValue = '';
             }
@@ -104,13 +115,13 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
         
         window.addEventListener('beforeunload', handleBeforeUnload);
         return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-    }, [isDirty]);
+    }, [isDirty, readOnly]);
     
     // Горячие клавиши
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
             // Ctrl/Cmd + S
-            if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+            if (!readOnly && (e.ctrlKey || e.metaKey) && e.key === 's') {
                 e.preventDefault();
                 handleSave();
             }
@@ -122,7 +133,7 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
         
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [handleSave, handleBack]);
+    }, [handleSave, handleBack, readOnly]);
     
     // Collection handlers
     const handleSelectCollection = useCallback((collectionId: string | null) => {
@@ -141,7 +152,7 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
     }, [setEditingCollectionId, setCollectionPanelMode, setIsCollectionPanelOpen]);
     
     // Определяем, можно ли редактировать заголовок (только для страниц)
-    const canEditTitle = currentItemType === 'page';
+    const canEditTitle = !readOnly && currentItemType === 'page';
     const titleInputIdentity = useMemo(
         () => `${currentItemType}:${pageId || fileId || 'new'}`,
         [currentItemType, pageId, fileId]
@@ -224,12 +235,12 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
                             }
                             actions={
                                 <div className={styles.headerActions}>
-                                    {isDirty && (
+                                    {!readOnly && isDirty && (
                                         <span className={styles.dirtyIndicator}>
                                             Несохранённые изменения
                                         </span>
                                     )}
-                                    {showSaveConfirmation && (
+                                    {!readOnly && showSaveConfirmation && (
                                         <span className={styles.saveConfirmation}>
                                             ✓ Сохранено
                                         </span>
@@ -241,14 +252,25 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
                                     >
                                         Назад
                                     </Button>
-                                    <Button
-                                        variant="primary"
-                                        icon={isSaving ? <Loader2 size={16} className={styles.spinner} /> : <Save size={16} />}
-                                        onClick={() => handleSave()}
-                                        disabled={isSaving || (!isDirty && !!(pageId || fileId))}
-                                    >
+                                    {readOnly && (pageId || fileId) && (
+                                        <Button
+                                            variant="primary"
+                                            icon={<Edit size={16} />}
+                                            onClick={handleEdit}
+                                        >
+                                            Редактировать
+                                        </Button>
+                                    )}
+                                    {!readOnly && (
+                                        <Button
+                                            variant="primary"
+                                            icon={isSaving ? <Loader2 size={16} className={styles.spinner} /> : <Save size={16} />}
+                                            onClick={() => handleSave()}
+                                            disabled={isSaving || (!isDirty && !!(pageId || fileId))}
+                                        >
                                         {isSaving ? 'Сохранение...' : 'Сохранить'}
-                                    </Button>
+                                        </Button>
+                                    )}
                                 </div>
                             }
                         />
@@ -263,7 +285,9 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
                             <KnowledgeEditor
                                 initialContent={page?.content || content || ''}
                                 onChange={handleContentChange}
-                                onSave={handleEditorSave}
+                                onSave={readOnly ? undefined : handleEditorSave}
+                                editable={!readOnly}
+                                showTableOfContents={readOnly}
                                 className={styles.editor}
                             />
                         </div>

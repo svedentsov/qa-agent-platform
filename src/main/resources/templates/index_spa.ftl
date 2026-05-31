@@ -23,8 +23,8 @@
           Режим Production: подключаем скомпилированные и версионированные ассеты.
           Пути абсолютные, так как Spring Boot будет отдавать их из директории static.
         -->
-        <link rel="stylesheet" href="/assets/main.css?v=chat-turn-markers-20260524-v1">
-        <script type="module" defer src="/assets/main.js?v=chat-turn-markers-20260524-v1"></script>
+        <link rel="stylesheet" href="/assets/main.css?v=knowledge-toc-20260531-v16">
+        <script type="module" defer src="/assets/main.js?v=knowledge-toc-20260531-v16"></script>
     </#if>
 </head>
 <body>

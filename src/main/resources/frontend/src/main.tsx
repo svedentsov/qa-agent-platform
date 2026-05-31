@@ -104,66 +104,71 @@ const ScenarioReleaseApprovalPage = React.lazy(() => import('./features/agentops
 const ScenarioCoverageMatrixPage = React.lazy(() => import('./features/agentops/scenario-coverage-matrix')
     .then((module) => ({ default: module.ScenarioCoverageMatrixPage })));
 
-const routes = [
-    { path: '/schedule', PageComponent: SchedulePage, ToolbarComponent: null },
-    { path: '/ai-agent-testing', PageComponent: AIAgentTestingPage, ToolbarComponent: null },
-    { path: '/agents', PageComponent: AgentsPage, ToolbarComponent: null },
-    { path: '/agent-history', PageComponent: AgentHistoryPage, ToolbarComponent: null },
-    { path: '/pipelines', PageComponent: PipelinesPage, ToolbarComponent: null },
-    { path: '/docs', PageComponent: DocsPage, ToolbarComponent: null },
-    { path: '/integrations', PageComponent: IntegrationsPage, ToolbarComponent: null },
-    { path: '/models', PageComponent: ModelsPage, ToolbarComponent: null },
-    { path: '/settings', PageComponent: SettingsPage, ToolbarComponent: null },
-    { path: '/knowledge', PageComponent: KnowledgeBasePage, ToolbarComponent: null },
-    { path: '/prompts', PageComponent: PromptsPage, ToolbarComponent: null },
-    { path: '/tms', PageComponent: TestCasesPage, ToolbarComponent: null },
-    { path: '/data-tools', PageComponent: DataToolsPage, ToolbarComponent: null },
-    { path: '/issues', PageComponent: IssuesPage, ToolbarComponent: null },
-    { path: '/agentops/observability', PageComponent: ObservabilityCostPerformancePage, ToolbarComponent: null },
-    { path: '/agentops/ab-experiments', PageComponent: AbExperimentsPage, ToolbarComponent: null },
-    { path: '/ai-agent-testing/scenarios/new', PageComponent: ScenarioBuilderPage, ToolbarComponent: null },
-    { path: '/ai-agent-testing/scenario-coverage-matrix', PageComponent: ScenarioCoverageMatrixPage, ToolbarComponent: null },
-    { path: '/ai-agent-testing/scenarios', PageComponent: AIAgentTestingScenariosPage, ToolbarComponent: null },
-    { path: '/ai-agent-testing/scenario-library', PageComponent: ScenarioLibraryPage, ToolbarComponent: null },
-    { path: '/agentops/scenarios/new', PageComponent: ScenarioBuilderPage, ToolbarComponent: null },
-    { path: '/agentops/scenario-coverage-matrix', PageComponent: ScenarioCoverageMatrixPage, ToolbarComponent: null },
-    { path: '/agentops/scenario-library', PageComponent: ScenarioLibraryPage, ToolbarComponent: null },
-    { path: '/agentops/support-quality', PageComponent: SupportQualityPage, ToolbarComponent: null },
-    { path: '/agentops/rag-evaluation', PageComponent: RagEvaluationDashboardPage, ToolbarComponent: null },
-    { path: '/agentops/citation-audit', PageComponent: CitationAuditPage, ToolbarComponent: null },
-    { path: '/agentops/signal-coverage-matrix', PageComponent: SignalCoverageMatrixPage, ToolbarComponent: null },
-    { path: '/agentops/signal-domain-usage-matrix', PageComponent: SignalDomainUsageMatrixPage, ToolbarComponent: null },
-    { path: '/agentops/raw-signals', PageComponent: RawSignalRegistryPage, ToolbarComponent: null },
-    { path: '/agentops/signal-contracts', PageComponent: SignalContractsPage, ToolbarComponent: null },
-    { path: '/agentops/signal-anomalies', PageComponent: SignalAnomalyCenterPage, ToolbarComponent: null },
-    { path: '/agentops/trends-drift', PageComponent: TrendsDriftPage, ToolbarComponent: null },
-    { path: '/agentops/metric-catalog', PageComponent: MetricCatalogPage, ToolbarComponent: null },
-    { path: '/agentops/metrics-hub', PageComponent: MetricsHubPage, ToolbarComponent: null },
-    { path: '/agentops/metrics', PageComponent: MetricRiskDashboardPage, ToolbarComponent: null },
-    { path: '/agentops/failure-diagnostics', PageComponent: FailureDiagnosticsPage, ToolbarComponent: null },
-    { path: '/agentops/evidence-trace', PageComponent: EvidenceTracePage, ToolbarComponent: null },
-    { path: '/agentops/run-monitoring', PageComponent: RunMonitoringPage, ToolbarComponent: null },
-    { path: '/agentops/run-inspector', PageComponent: RunInspectorPage, ToolbarComponent: null },
-    { path: '/agentops/run-lineage', PageComponent: RunLineagePage, ToolbarComponent: null },
-    { path: '/agentops/metric-relations', PageComponent: MetricRelationsPage, ToolbarComponent: null },
-    { path: '/agentops/signal-metric-mappings', PageComponent: SignalMetricMappingPage, ToolbarComponent: null },
-    { path: '/agentops/signal-quality-rules', PageComponent: SignalQualityRulesPage, ToolbarComponent: null },
-    { path: '/agentops/evaluation-alerts', PageComponent: EvaluationAlertsDashboardPage, ToolbarComponent: null },
-    { path: '/agentops/alerts-escalations', PageComponent: AlertsEscalationsPage, ToolbarComponent: null },
-    { path: '/agentops/domains-profiles', PageComponent: DomainProfilesPage, ToolbarComponent: null },
-    { path: '/agentops/evaluation-profiles/new', PageComponent: EvaluationProfileEditorPage, ToolbarComponent: null },
-    { path: '/agentops/profile-comparison', PageComponent: ProfileComparisonPage, ToolbarComponent: null },
-    { path: '/agentops/metric-domains', PageComponent: MetricDomainsPage, ToolbarComponent: null },
-    { path: '/agentops/domain-management', PageComponent: DomainManagementPage, ToolbarComponent: null },
-    { path: '/agentops/evaluation-models', PageComponent: EvaluationModelsPage, ToolbarComponent: null },
-    { path: '/agentops/formula-lab', PageComponent: FormulaLabPage, ToolbarComponent: null },
-    { path: '/agentops/normalization', PageComponent: NormalizationWorkbenchPage, ToolbarComponent: null },
-    { path: '/agentops/metric-library', PageComponent: MetricLibraryPage, ToolbarComponent: null },
-    { path: '/agentops/agents/evaluation', PageComponent: AgentEvaluationPage, ToolbarComponent: null },
-    { path: '/agentops/evaluation-panel', PageComponent: AgentEvaluationPanelPage, ToolbarComponent: null },
-    { path: '/agentops/source-health', PageComponent: SourceHealthPage, ToolbarComponent: null },
-    { path: '/agentops/security-compliance', PageComponent: SecurityCompliancePage, ToolbarComponent: null },
-    { path: '/agentops/metrics/', PageComponent: MetricRiskDashboardPage, ToolbarComponent: null },
+type AppRoute = {
+    path: string;
+    PageComponent: React.ElementType;
+};
+
+const routes: AppRoute[] = [
+    { path: '/schedule', PageComponent: SchedulePage },
+    { path: '/ai-agent-testing', PageComponent: AIAgentTestingPage },
+    { path: '/agents', PageComponent: AgentsPage },
+    { path: '/agent-history', PageComponent: AgentHistoryPage },
+    { path: '/pipelines', PageComponent: PipelinesPage },
+    { path: '/docs', PageComponent: DocsPage },
+    { path: '/integrations', PageComponent: IntegrationsPage },
+    { path: '/models', PageComponent: ModelsPage },
+    { path: '/settings', PageComponent: SettingsPage },
+    { path: '/knowledge', PageComponent: KnowledgeBasePage },
+    { path: '/prompts', PageComponent: PromptsPage },
+    { path: '/tms', PageComponent: TestCasesPage },
+    { path: '/data-tools', PageComponent: DataToolsPage },
+    { path: '/issues', PageComponent: IssuesPage },
+    { path: '/agentops/observability', PageComponent: ObservabilityCostPerformancePage },
+    { path: '/agentops/ab-experiments', PageComponent: AbExperimentsPage },
+    { path: '/ai-agent-testing/scenarios/new', PageComponent: ScenarioBuilderPage },
+    { path: '/ai-agent-testing/scenario-coverage-matrix', PageComponent: ScenarioCoverageMatrixPage },
+    { path: '/ai-agent-testing/scenarios', PageComponent: AIAgentTestingScenariosPage },
+    { path: '/ai-agent-testing/scenario-library', PageComponent: ScenarioLibraryPage },
+    { path: '/agentops/scenarios/new', PageComponent: ScenarioBuilderPage },
+    { path: '/agentops/scenario-coverage-matrix', PageComponent: ScenarioCoverageMatrixPage },
+    { path: '/agentops/scenario-library', PageComponent: ScenarioLibraryPage },
+    { path: '/agentops/support-quality', PageComponent: SupportQualityPage },
+    { path: '/agentops/rag-evaluation', PageComponent: RagEvaluationDashboardPage },
+    { path: '/agentops/citation-audit', PageComponent: CitationAuditPage },
+    { path: '/agentops/signal-coverage-matrix', PageComponent: SignalCoverageMatrixPage },
+    { path: '/agentops/signal-domain-usage-matrix', PageComponent: SignalDomainUsageMatrixPage },
+    { path: '/agentops/raw-signals', PageComponent: RawSignalRegistryPage },
+    { path: '/agentops/signal-contracts', PageComponent: SignalContractsPage },
+    { path: '/agentops/signal-anomalies', PageComponent: SignalAnomalyCenterPage },
+    { path: '/agentops/trends-drift', PageComponent: TrendsDriftPage },
+    { path: '/agentops/metric-catalog', PageComponent: MetricCatalogPage },
+    { path: '/agentops/metrics-hub', PageComponent: MetricsHubPage },
+    { path: '/agentops/metrics', PageComponent: MetricRiskDashboardPage },
+    { path: '/agentops/failure-diagnostics', PageComponent: FailureDiagnosticsPage },
+    { path: '/agentops/evidence-trace', PageComponent: EvidenceTracePage },
+    { path: '/agentops/run-monitoring', PageComponent: RunMonitoringPage },
+    { path: '/agentops/run-inspector', PageComponent: RunInspectorPage },
+    { path: '/agentops/run-lineage', PageComponent: RunLineagePage },
+    { path: '/agentops/metric-relations', PageComponent: MetricRelationsPage },
+    { path: '/agentops/signal-metric-mappings', PageComponent: SignalMetricMappingPage },
+    { path: '/agentops/signal-quality-rules', PageComponent: SignalQualityRulesPage },
+    { path: '/agentops/evaluation-alerts', PageComponent: EvaluationAlertsDashboardPage },
+    { path: '/agentops/alerts-escalations', PageComponent: AlertsEscalationsPage },
+    { path: '/agentops/domains-profiles', PageComponent: DomainProfilesPage },
+    { path: '/agentops/evaluation-profiles/new', PageComponent: EvaluationProfileEditorPage },
+    { path: '/agentops/profile-comparison', PageComponent: ProfileComparisonPage },
+    { path: '/agentops/metric-domains', PageComponent: MetricDomainsPage },
+    { path: '/agentops/domain-management', PageComponent: DomainManagementPage },
+    { path: '/agentops/evaluation-models', PageComponent: EvaluationModelsPage },
+    { path: '/agentops/formula-lab', PageComponent: FormulaLabPage },
+    { path: '/agentops/normalization', PageComponent: NormalizationWorkbenchPage },
+    { path: '/agentops/metric-library', PageComponent: MetricLibraryPage },
+    { path: '/agentops/agents/evaluation', PageComponent: AgentEvaluationPage },
+    { path: '/agentops/evaluation-panel', PageComponent: AgentEvaluationPanelPage },
+    { path: '/agentops/source-health', PageComponent: SourceHealthPage },
+    { path: '/agentops/security-compliance', PageComponent: SecurityCompliancePage },
+    { path: '/agentops/metrics/', PageComponent: MetricRiskDashboardPage },
 ];
 
 const normalizeRoutePath = (path: string) => (path.endsWith('/') ? path.slice(0, -1) : path);
@@ -286,10 +291,20 @@ const PageRouter = () => {
         return <KnowledgeEditorPage key={`file-${fileId}`} fileId={fileId} itemType="file" />;
     }
 
+    if (pathname.startsWith('/knowledge/files/') && !pathname.endsWith('/edit')) {
+        const fileId = pathname.replace('/knowledge/files/', '');
+        return <KnowledgeEditorPage key={`file-view-${fileId}`} fileId={fileId} itemType="file" readOnly />;
+    }
+
     // Редактирование страницы: /knowledge/{id}/edit
     if (pathname.startsWith('/knowledge/') && pathname.endsWith('/edit')) {
         const pageId = pathname.replace('/knowledge/', '').replace('/edit', '');
         return <KnowledgeEditorPage key={pageId} pageId={pageId} />;
+    }
+
+    if (pathname.startsWith('/knowledge/') && !pathname.endsWith('/edit')) {
+        const pageId = pathname.replace('/knowledge/', '');
+        return <KnowledgeEditorPage key={`view-${pageId}`} pageId={pageId} readOnly />;
     }
 
     // Детали проекта тест-кейсов - используем новый интерфейс TestCasesPage
@@ -344,9 +359,10 @@ const PageRouter = () => {
         .find(r => routeMatches(pathname, r.path));
 
     if (route && route.PageComponent) {
+        const RoutePageComponent = route.PageComponent;
         return (
             <PageSuspense>
-                <route.PageComponent />
+                <RoutePageComponent />
             </PageSuspense>
         );
     }

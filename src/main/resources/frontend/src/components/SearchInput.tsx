@@ -1,10 +1,11 @@
-import React, { forwardRef, InputHTMLAttributes } from 'react';
+import { forwardRef } from 'react';
+import type { CSSProperties, InputHTMLAttributes, KeyboardEvent } from 'react';
 import { Search, X } from 'lucide-react';
 import styles from './SearchInput.module.css';
 
 export type SearchInputSize = 'default' | 'small';
 
-interface SearchInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value'> {
+export interface SearchInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value' | 'size'> {
   value: string;
   onChange: (newValue: string) => void;
   isAlwaysHighlighted?: boolean;
@@ -19,7 +20,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(({
   size = 'small',
   ...props
 }, ref) => {
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Escape') {
       e.preventDefault();
       onChange('');
@@ -32,7 +33,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(({
       isAlwaysHighlighted && value ? styles.wrapperHighlighted : ''
   ].filter(Boolean).join(' ');
 
-  const inputStyle: React.CSSProperties = size === 'small' ? { height: '36px' } : {};
+  const inputStyle: CSSProperties = size === 'small' ? { height: '36px' } : {};
 
   return (
     <div className={wrapperClasses}>
