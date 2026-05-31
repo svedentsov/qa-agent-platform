@@ -5,7 +5,7 @@
     margin: 0.875rem 0 0.25rem;
     overflow: hidden;
     color: var(--chatgpt-fg-default, hsl(var(--foreground)));
-    background-color: var(--chatgpt-bg-soft, #f9f9f9);
+    background-color: var(--chatgpt-bg-soft, hsl(var(--background)));
     border: 1px solid var(--chatgpt-border-subtle, rgb(13 13 13 / 0.05));
     border-radius: 18px;
     box-shadow: none;

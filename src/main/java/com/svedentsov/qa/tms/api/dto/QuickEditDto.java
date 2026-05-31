@@ -1,5 +1,8 @@
 package com.svedentsov.qa.tms.api.dto;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
@@ -15,7 +18,9 @@ public final class QuickEditDto {
      * Запрос на быстрое редактирование поля.
      */
     public record QuickEditRequest(
+            @NotNull(message = "testCaseId is required")
             UUID testCaseId,
+            @NotBlank(message = "field is required")
             String field,
             Object newValue
     ) {

@@ -5,6 +5,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.tms.api.dto.TestCaseStep;
 import com.svedentsov.qa.tms.domain.testcase.model.Priority;
+import com.svedentsov.qa.tms.domain.testcase.model.TestCaseStatus;
 import com.svedentsov.qa.tms.domain.testcase.model.TestType;
 import lombok.extern.slf4j.Slf4j;
 
@@ -55,6 +56,17 @@ public final class TestCaseParsingUtil {
         }
     }
 
+    public static TestType parseTestTypeStrict(String typeStr) {
+        if (typeStr == null || typeStr.isBlank()) {
+            throw new IllegalArgumentException("Test case type value is required");
+        }
+        try {
+            return TestType.valueOf(typeStr.toUpperCase().replace("-", "_"));
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Invalid test case type value: " + typeStr);
+        }
+    }
+
     /**
      * Парсит приоритет из строки.
      *
@@ -70,6 +82,28 @@ public final class TestCaseParsingUtil {
         } catch (IllegalArgumentException e) {
             log.debug("Unknown priority: {}, using MEDIUM", priorityStr);
             return Priority.MEDIUM;
+        }
+    }
+
+    public static Priority parsePriorityStrict(String priorityStr) {
+        if (priorityStr == null || priorityStr.isBlank()) {
+            throw new IllegalArgumentException("Quick edit priority value is required");
+        }
+        try {
+            return Priority.valueOf(priorityStr.toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Invalid priority value: " + priorityStr);
+        }
+    }
+
+    public static TestCaseStatus parseTestStatus(String statusStr) {
+        if (statusStr == null || statusStr.isBlank()) {
+            throw new IllegalArgumentException("Quick edit status value is required");
+        }
+        try {
+            return TestCaseStatus.valueOf(statusStr.toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Invalid status value: " + statusStr);
         }
     }
 

@@ -14,6 +14,7 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.time.OffsetDateTime;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -68,7 +69,7 @@ public class TestRunService {
 
     public Mono<TestRun> getRun(UUID id) {
         return runRepository.findById(id)
-                .switchIfEmpty(Mono.error(new NotFoundException("Тестовый прогон не найден: " + id)));
+                .switchIfEmpty(Mono.error(new NotFoundException("Тестовый прогон не найдля: " + id)));
     }
 
     public Flux<TestRun> getRunsByProject(UUID projectId) {
@@ -86,7 +87,7 @@ public class TestRunService {
     @Transactional
     public Mono<TestRun> updateRun(UUID id, TestRun updates, String updatedBy) {
         return runRepository.findById(id)
-                .switchIfEmpty(Mono.error(new NotFoundException("Тестовый прогон не найден: " + id)))
+                .switchIfEmpty(Mono.error(new NotFoundException("Тестовый прогон не найдля: " + id)))
                 .flatMap(run -> {
                     if (updates.getName() != null) {
                         run.setName(updates.getName());
@@ -124,7 +125,7 @@ public class TestRunService {
     @Transactional
     public Mono<TestRun> startRun(UUID id, String startedBy) {
         return runRepository.findById(id)
-                .switchIfEmpty(Mono.error(new NotFoundException("Тестовый прогон не найден: " + id)))
+                .switchIfEmpty(Mono.error(new NotFoundException("Тестовый прогон не найдля: " + id)))
                 .flatMap(run -> {
                     if (run.getStatus() != TestRun.RunStatus.PLANNED) {
                         return Mono.error(new IllegalStateException(
@@ -136,13 +137,13 @@ public class TestRunService {
                     run.setUpdatedAt(OffsetDateTime.now());
                     return runRepository.save(run);
                 })
-                .doOnSuccess(r -> log.info("Запущен тестовый прогон: {} (by {})", id, startedBy));
+                .doOnSuccess(r -> log.info("Р—апущен тестовый прогон: {} (by {})", id, startedBy));
     }
 
     @Transactional
     public Mono<TestRun> completeRun(UUID id, String completedBy, String notes) {
         return runRepository.findById(id)
-                .switchIfEmpty(Mono.error(new NotFoundException("Тестовый прогон не найден: " + id)))
+                .switchIfEmpty(Mono.error(new NotFoundException("Тестовый прогон не найдля: " + id)))
                 .flatMap(run -> {
                     run.setStatus(TestRun.RunStatus.COMPLETED);
                     run.setActualEndDate(OffsetDateTime.now());
@@ -298,14 +299,37 @@ public class TestRunService {
             String comments,
             String executedBy) {
 
+        if (status == null) {
+            return Mono.error(new IllegalArgumentException("Execution status is required"));
+        }
+        if (status == TestRunResult.ResultStatus.NOT_RUN) {
+            return Mono.error(new IllegalArgumentException("Execution status NOT_RUN is not allowed"));
+        }
+        if ((status == TestRunResult.ResultStatus.FAILED || status == TestRunResult.ResultStatus.BLOCKED)
+                && (actualResult == null || actualResult.isBlank())) {
+            return Mono.error(new IllegalArgumentException(
+                    "Execution actualResult is required for status " + status
+            ));
+        }
+
         return resultRepository.findByTestRunIdAndTestCaseId(runId, testCaseId)
                 .switchIfEmpty(Mono.error(new NotFoundException(
                         "Результат для тест-кейса " + testCaseId + " в прогоне " + runId + " не найден")))
                 .flatMap(result -> {
+                    boolean isUnchanged = result.getStatus() == status
+                            && Objects.equals(result.getActualResult(), actualResult)
+                            && Objects.equals(result.getComments(), comments);
+
+                    if (isUnchanged) {
+                        return Mono.just(result);
+                    }
+
                     result.setStatus(status);
                     result.setActualResult(actualResult);
                     result.setComments(comments);
-                    result.setStartedAt(OffsetDateTime.now());
+                    if (result.getStartedAt() == null) {
+                        result.setStartedAt(OffsetDateTime.now());
+                    }
                     result.setCompletedAt(OffsetDateTime.now());
                     result.setExecutedBy(executedBy);
                     result.setExecutedAt(OffsetDateTime.now());
@@ -370,3 +394,4 @@ public class TestRunService {
         private double progressRate;
     }
 }
+

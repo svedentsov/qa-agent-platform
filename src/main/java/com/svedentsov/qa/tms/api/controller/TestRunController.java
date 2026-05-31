@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -285,6 +286,7 @@ public class TestRunController {
     }
 
     public record ExecuteTestRequest(
+            @NotNull(message = "status is required")
             TestRunResult.ResultStatus status,
             String actualResult,
             String comments

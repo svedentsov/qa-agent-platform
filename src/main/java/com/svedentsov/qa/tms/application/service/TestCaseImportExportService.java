@@ -5,6 +5,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.dataformat.xml.XmlMapper;
+import com.svedentsov.qa.tms.agent.support.TestCaseParsingUtil;
 import com.svedentsov.qa.tms.api.dto.*;
 import com.svedentsov.qa.tms.application.mapper.TestCaseMapper;
 import com.svedentsov.qa.tms.domain.testcase.entity.TestCase;
@@ -24,6 +25,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Locale;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -39,6 +41,23 @@ public class TestCaseImportExportService {
     private final TestCaseRepository testCaseRepository;
     private final TestCaseMapper mapper;
     private final ObjectMapper objectMapper;
+
+    private static final int EXPECTED_CSV_COLUMNS = 11;
+    private static final int LEGACY_CSV_COLUMNS = 11;
+    private static final int MODERN_CSV_COLUMNS = 12;
+
+    private static final int CSV_COLUMN_ID = 0;
+    private static final int CSV_COLUMN_TITLE = 1;
+    private static final int CSV_COLUMN_DESCRIPTION = 2;
+    private static final int CSV_COLUMN_TYPE = 3;
+    private static final int CSV_COLUMN_PRIORITY = 4;
+    private static final int CSV_COLUMN_STATUS = 5;
+    private static final int CSV_COLUMN_PRECONDITIONS = 6;
+    private static final int CSV_COLUMN_STEPS = 7;
+    private static final int CSV_COLUMN_EXPECTED_RESULT = 8;
+    private static final int CSV_COLUMN_TAGS_LEGACY = 9;
+    private static final int CSV_COLUMN_AUTOMATED_LEGACY = 10;
+    private static final int CSV_COLUMN_AUTOMATED_MODERN = 9;
 
     // ==================== EXPORT METHODS ====================
 
@@ -92,7 +111,7 @@ public class TestCaseImportExportService {
     private ExportResult exportToCsv(List<TestCaseResponse> testCases) {
         StringWriter writer = new StringWriter();
 
-        // Заголовки CSV
+        // Р—аголовки CSV
         writer.write("ID,Title,Description,Type,Priority,Status,Preconditions,Steps,ExpectedResult,Automated,CreatedBy,CreatedAt\n");
 
         // Данные
@@ -217,7 +236,7 @@ public class TestCaseImportExportService {
      */
     private List<TestCaseImportDto> parseCsv(String content) {
         List<TestCaseImportDto> result = new ArrayList<>();
-        String[] lines = content.split("\n");
+        String[] lines = content.split("\\n");
 
         // Пропускаем заголовок
         for (int i = 1; i < lines.length; i++) {
@@ -225,29 +244,42 @@ public class TestCaseImportExportService {
             if (line.isEmpty()) continue;
 
             String[] columns = parseCsvLine(line);
-            if (columns.length < 5) continue;
+            boolean isModernFormat = columns.length >= MODERN_CSV_COLUMNS;
+            int expectedColumns = isModernFormat ? MODERN_CSV_COLUMNS : LEGACY_CSV_COLUMNS;
 
-            TestCaseImportDto dto = new TestCaseImportDto();
-            dto.setTitle(unescapeCsv(columns[1]));
-            dto.setDescription(unescapeCsv(columns[2]));
-            dto.setType(parseEnum(columns[3], TestType.class, TestType.POSITIVE));
-            dto.setPriority(parseEnum(columns[4], Priority.class, Priority.MEDIUM));
-            dto.setStatus(parseEnum(columns[5], TestCaseStatus.class, TestCaseStatus.DRAFT));
-            dto.setPreconditions(unescapeCsv(columns[6]));
-            dto.setSteps(parseStepsFromCsv(columns[7]));
-            dto.setExpectedResult(unescapeCsv(columns[8]));
-            dto.setTags(parseList(columns[9], "; "));
-            dto.setAutomated(Boolean.parseBoolean(columns[10]));
+            if (columns.length < expectedColumns) {
+                throw new IllegalArgumentException(String.format(
+                        "Invalid CSV row %d: expected at least %d columns, got %d",
+                        i + 1,
+                        expectedColumns,
+                        columns.length
+                ));
+            }
 
-            result.add(dto);
+            try {
+                TestCaseImportDto dto = new TestCaseImportDto();
+                dto.setTitle(unescapeCsv(columns[CSV_COLUMN_TITLE]));
+                dto.setDescription(unescapeCsv(columns[CSV_COLUMN_DESCRIPTION]));
+                dto.setType(parseTypeFromCsv(unescapeCsv(columns[CSV_COLUMN_TYPE])));
+                dto.setPriority(parsePriorityFromCsv(unescapeCsv(columns[CSV_COLUMN_PRIORITY])));
+                dto.setStatus(parseStatusFromCsv(unescapeCsv(columns[CSV_COLUMN_STATUS])));
+                dto.setPreconditions(unescapeCsv(columns[CSV_COLUMN_PRECONDITIONS]));
+                dto.setSteps(parseStepsFromCsv(columns[CSV_COLUMN_STEPS]));
+                dto.setExpectedResult(unescapeCsv(columns[CSV_COLUMN_EXPECTED_RESULT]));
+                dto.setTags(isModernFormat ? List.of() : parseList(columns[CSV_COLUMN_TAGS_LEGACY], "; "));
+                dto.setAutomated(parseAutomatedFromCsv(
+                        columns[isModernFormat ? CSV_COLUMN_AUTOMATED_MODERN : CSV_COLUMN_AUTOMATED_LEGACY],
+                        isModernFormat ? "CSV modern format" : "CSV legacy format"
+                ));
+
+                result.add(dto);
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException(String.format("Invalid CSV row %d: %s", i + 1, e.getMessage()), e);
+            }
         }
 
         return result;
     }
-
-    /**
-     * Парсит шаги из CSV - ожидает JSON массив или строку со старым форматом.
-     */
     private List<TestCaseStep> parseStepsFromCsv(String stepsData) {
         if (stepsData == null || stepsData.isBlank()) {
             return List.of();
@@ -261,7 +293,7 @@ public class TestCaseImportExportService {
         // Пробуем распарсить как JSON (новый формат)
         if (unescaped.trim().startsWith("[")) {
             try {
-                return objectMapper.readValue(unescaped, new TypeReference<List<TestCaseStep>>() {
+        return objectMapper.readValue(unescaped, new TypeReference<List<TestCaseStep>>() {
                 });
             } catch (JsonProcessingException e) {
                 log.warn("Не удалось распарсить шаги как JSON, пробуем как строку: {}", e.getMessage());
@@ -402,7 +434,7 @@ public class TestCaseImportExportService {
             return Mono.error(new IllegalArgumentException("Title is required"));
         }
 
-        // Проверяем на дубликаты
+        // Проверяем на документы
         return testCaseRepository.findByTitleAndProjectId(dto.getTitle(), request.projectId())
                 .flatMap(existing -> {
                     if (options.skipDuplicates()) {
@@ -475,13 +507,50 @@ public class TestCaseImportExportService {
         return tags.toArray(new String[0]);
     }
 
-    private <T extends Enum<T>> T parseEnum(String value, Class<T> enumClass, T defaultValue) {
-        if (value == null || value.isBlank()) return defaultValue;
+    private TestType parseTypeFromCsv(String value) {
         try {
-            return Enum.valueOf(enumClass, value.toUpperCase());
+            if (value == null || value.isBlank()) {
+                return null;
+            }
+            return TestCaseParsingUtil.parseTestTypeStrict(value);
         } catch (IllegalArgumentException e) {
-            return defaultValue;
+            throw e;
         }
+    }
+
+    private Priority parsePriorityFromCsv(String value) {
+        try {
+            if (value == null || value.isBlank()) {
+                return null;
+            }
+            return TestCaseParsingUtil.parsePriorityStrict(value);
+        } catch (IllegalArgumentException e) {
+            throw e;
+        }
+    }
+
+    private TestCaseStatus parseStatusFromCsv(String value) {
+        try {
+            if (value == null || value.isBlank()) {
+                return null;
+            }
+            return TestCaseParsingUtil.parseTestStatus(value);
+        } catch (IllegalArgumentException e) {
+            throw e;
+        }
+    }
+
+    private boolean parseAutomatedFromCsv(String value, String format) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException("Automated flag is required for " + format);
+        }
+
+        String normalized = value.trim().toLowerCase(Locale.ROOT);
+        return switch (normalized) {
+            case "true", "1", "yes", "y" -> true;
+            case "false", "0", "no", "n" -> false;
+            default -> throw new IllegalArgumentException("Invalid automated flag value: " + value);
+        };
     }
 
     private List<String> parseList(String value, String delimiter) {
@@ -626,3 +695,4 @@ public class TestCaseImportExportService {
         }
     }
 }
+

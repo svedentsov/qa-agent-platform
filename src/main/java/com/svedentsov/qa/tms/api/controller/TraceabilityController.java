@@ -233,6 +233,9 @@ public class TraceabilityController {
             @PathVariable UUID linkId,
             @RequestParam Float confidence,
             @RequestParam(required = false) String reason) {
+        if (confidence == null) {
+            return reactor.core.publisher.Mono.error(new IllegalArgumentException("Confidence is required"));
+        }
         return traceabilityService.updateLinkConfidence(linkId, confidence, reason != null ? reason : "Ручное обновление")
                 .map(TraceabilityLinkDto::from);
     }

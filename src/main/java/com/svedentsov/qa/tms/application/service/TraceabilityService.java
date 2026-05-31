@@ -23,6 +23,7 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.time.OffsetDateTime;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -528,13 +529,28 @@ public class TraceabilityService {
      */
     @Transactional
     public Mono<TraceabilityLink> updateLinkConfidence(UUID linkId, Float confidence, String reason) {
+        if (confidence == null) {
+            return Mono.error(new IllegalArgumentException("Confidence is required"));
+        }
+
         return linkRepository.findById(linkId)
                 .flatMap(link -> {
+                    Float oldConfidence = link.getConfidence();
                     link.setConfidence(confidence);
+
+                    Map<String, Object> oldValues = new HashMap<>();
+                    oldValues.put("oldConfidence", oldConfidence);
+
+                    Map<String, Object> newValues = new HashMap<>();
+                    newValues.put("newConfidence", confidence);
+                    if (reason != null) {
+                        newValues.put("reason", reason);
+                    }
+
                     return linkRepository.save(link)
                             .flatMap(saved -> recordHistory(saved, TraceabilityHistory.EventType.UPDATED,
-                                    Map.of("oldConfidence", link.getConfidence()),
-                                    Map.of("newConfidence", confidence, "reason", reason))
+                                    oldValues,
+                                    newValues)
                                     .thenReturn(saved));
                 });
     }
@@ -685,3 +701,4 @@ public class TraceabilityService {
             String evidence
     ) {}
 }
+

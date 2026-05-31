@@ -8,18 +8,18 @@ import jakarta.validation.constraints.NotNull;
 import java.util.UUID;
 
 /**
- * Запрос на импорт тест-кейсов из различных форматов.
+ * DTO для запроса импорта тест-кейсов из внешних источников.
  */
 public record ImportTestCasesRequest(
-        @NotNull(message = "ID проекта обязателен")
+        @NotNull(message = "ID проекта должен быть указан")
         UUID projectId,
 
-        UUID sourceId,  // опционально - источник требований
+        UUID sourceId,  // Опциональное поле - источник данных
 
-        @NotBlank(message = "Формат данных обязателен")
+        @NotNull(message = "Формат импорта должен быть указан")
         ImportFormat format,
 
-        @NotBlank(message = "Содержимое для импорта обязательно")
+        @NotBlank(message = "Содержимое для импорта должно быть указано")
         String content,
 
         ImportOptions options
@@ -37,10 +37,10 @@ public record ImportTestCasesRequest(
      * Опции импорта.
      */
     public record ImportOptions(
-            boolean skipDuplicates,      // пропускать дубликаты по названию
-            boolean updateExisting,      // обновлять существующие тест-кейсы
-            TestCaseStatus defaultStatus,  // статус по умолчанию
-            Priority defaultPriority       // приоритет по умолчанию
+            boolean skipDuplicates,      // Пропускать дубликаты при загрузке
+            boolean updateExisting,      // Обновлять существующие тест-кейсы
+            TestCaseStatus defaultStatus,  // Статус по умолчанию
+            Priority defaultPriority       // Приоритет по умолчанию
     ) {
         public ImportOptions {
             if (defaultStatus == null) defaultStatus = TestCaseStatus.DRAFT;

@@ -2,6 +2,9 @@ package com.svedentsov.qa.tms.api.dto;
 
 import com.svedentsov.qa.tms.domain.integration.entity.TestCaseBulkOperation;
 
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
@@ -19,7 +22,9 @@ public final class BulkOperationDto {
      * Запрос на выполнение массовой операции.
      */
     public record BulkOperationRequest(
+            @NotNull(message = "operationType is required")
             TestCaseBulkOperation.OperationType operationType,
+            @NotEmpty(message = "targetIds cannot be empty")
             List<UUID> targetIds,
             Map<String, Object> operationConfig
     ) {

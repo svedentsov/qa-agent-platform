@@ -34,6 +34,7 @@ public class TestCaseController {
     private final FilterService filterService;
     private final LabelService labelService;
     private final BulkOperationService bulkOperationService;
+    private final TestCaseImportExportService testCaseImportExportService;
     private final TestCaseAnalyticsService analyticsService;
     private final CloneService cloneService;
     private final WorkflowQueryService workflowQueryService;
@@ -71,6 +72,25 @@ public class TestCaseController {
     public Flux<TestCaseResponse> getTestCasesByProject(
             @PathVariable UUID projectId) {
         return testCaseCrudService.getTestCasesByProject(projectId);
+    }
+
+    @PostMapping("/projects/{projectId}/test-cases/import")
+    @Operation(summary = "Импортировать тест-кейсы проекта из CSV/JSON/XML")
+    public Mono<ResponseEntity<ImportTestCasesResponse>> importTestCases(
+            @PathVariable UUID projectId,
+            @Valid @RequestBody ImportTestCasesRequest request,
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+        return testCaseImportExportService.importTestCases(
+                        new ImportTestCasesRequest(
+                                projectId,
+                                request.sourceId(),
+                                request.format(),
+                                request.content(),
+                                request.options()
+                        ),
+                        userName
+                )
+                .map(ResponseEntity::ok);
     }
 
     @GetMapping("/drafts/{draftId}/test-cases")
