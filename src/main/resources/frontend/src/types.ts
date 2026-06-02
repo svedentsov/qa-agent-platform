@@ -5,8 +5,46 @@ export interface KnowledgePage {
     status?: 'PENDING' | 'INDEXING' | 'SUCCESS' | 'FAILED';
     errorMessage?: string;
     sourceFileId?: string;
+    spaceId?: string;
     createdAt?: string;
     updatedAt?: string;
+}
+
+export type KnowledgePageTreeItemType = 'PAGE' | 'FILE' | 'FOLDER';
+
+export interface KnowledgePageTreeNode {
+    id: string;
+    spaceId: string;
+    parentId?: string | null;
+    itemType: KnowledgePageTreeItemType;
+    itemId?: string | null;
+    title: string;
+    status?: 'PENDING' | 'INDEXING' | 'SUCCESS' | 'FAILED';
+    errorMessage?: string;
+    sortOrder: number;
+    size?: number;
+    sourceFileId?: string;
+    createdAt?: string;
+    updatedAt?: string;
+    children: KnowledgePageTreeNode[];
+}
+
+export interface CreatePageTreeNodeRequest {
+    spaceId?: string | null;
+    parentId?: string | null;
+    itemType?: KnowledgePageTreeItemType;
+    itemId?: string | null;
+    title?: string;
+    sortOrder?: number;
+}
+
+export interface MovePageTreeNodeRequest {
+    parentId?: string | null;
+    sortOrder?: number;
+}
+
+export interface UpdateKnowledgePageTitleRequest {
+    title: string;
 }
 
 export interface Attachment {
@@ -195,6 +233,7 @@ export interface FileDto {
   updatedAt: string;
   userName: string;
   projectId?: string;
+  spaceId?: string;
 }
 
 export type UploadStatus = 'pending' | 'uploading' | 'success' | 'error';
@@ -483,8 +522,6 @@ export interface TraceabilityMatrixDto {
 export interface KnowledgePageRow {
     id: string;
     title: string;
-    collectionId?: string;
-    collectionName?: string;
     linkedTestsCount: number;
 }
 

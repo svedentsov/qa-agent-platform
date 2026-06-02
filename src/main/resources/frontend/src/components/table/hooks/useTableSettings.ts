@@ -9,7 +9,7 @@ export function useTableSettings<T>(
 ) {
   const storageKey = `${STORAGE_KEY_PREFIX}${tableId}`;
 
-  const [settings, setSettings] = useState<TableSettings>(() => ({
+  const [settings, setSettings] = useState<TableSettings<T>>(() => ({
     columns: defaultColumns,
   }));
   const [isLoaded, setIsLoaded] = useState(false);
@@ -18,7 +18,7 @@ export function useTableSettings<T>(
     try {
       const stored = localStorage.getItem(storageKey);
       if (stored) {
-        const parsed = JSON.parse(stored) as TableSettings;
+        const parsed = JSON.parse(stored) as TableSettings<T>;
         // Merge с дефолтными значениями, чтобы новые свойства (например, align) применялись
         // Приоритет: дефолтные значения для новых свойств, сохранённые для пользовательских настроек
         const mergedColumns = defaultColumns.map(defaultCol => {
@@ -38,7 +38,7 @@ export function useTableSettings<T>(
       console.error('Failed to load table settings:', e);
     }
     setIsLoaded(true);
-  }, [storageKey]);
+  }, [defaultColumns, storageKey]);
 
   useEffect(() => {
     if (isLoaded) {

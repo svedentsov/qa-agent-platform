@@ -7,14 +7,14 @@ export * from './api/agentMetricsApi';
 export * from './types';
 
 // Hooks
-export { useAgentEvents, default } from './hooks/useAgentEvents';
-export { useAgentMetrics, useAlerts, default } from './hooks/useAgentMetrics';
+export { useAgentEvents } from './hooks/useAgentEvents';
+export { useAgentMetrics, useAlerts } from './hooks/useAgentMetrics';
 
 // Components
-export { AgentDashboard, default } from './components/AgentDashboard';
-export { CostCharts, default } from './components/CostCharts';
+export { AgentDashboard } from './components/AgentDashboard';
+export { CostCharts } from './components/CostCharts';
 
 // Pages
-export { AgentMonitoringPage, default } from './pages/AgentMonitoringPage';
-export { MetricsPage, default } from './pages/MetricsPage';
-export { AlertsPage, default } from './pages/AlertsPage';
+export { AgentMonitoringPage } from './pages/AgentMonitoringPage';
+export { MetricsPage } from './pages/MetricsPage';
+export { AlertsPage } from './pages/AlertsPage';

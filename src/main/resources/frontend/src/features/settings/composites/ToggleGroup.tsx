@@ -13,7 +13,7 @@ interface ToggleGroupProps<T> {
     onChange: (value: T) => void;
 }
 
-export function ToggleGroup<T extends string | number>({ options, value, onChange }: ToggleGroupProps<T>) {
+export function ToggleGroup<T extends string | number | boolean>({ options, value, onChange }: ToggleGroupProps<T>) {
     return (
         <div className={styles.group}>
             {options.map((option) => (

@@ -14,7 +14,7 @@ import type {
   SupportQualityRunStartResponse,
 } from '../types';
 
-const stripEmpty = (params: Record<string, unknown>) =>
+const stripEmpty = (params: object) =>
   Object.fromEntries(
     Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== '')
   );

@@ -1,5 +1,4 @@
-import React from 'react';
-import { TableHeaderProps, ColumnDef } from '../types';
+import { TableHeaderProps } from '../types';
 import { TableCheckbox } from '../atoms/TableCheckbox';
 import { TableHeaderCell } from '../atoms/TableHeaderCell';
 import styles from '../styles/Table.module.css';
@@ -23,7 +22,7 @@ export const TableHeader = <T,>({
 
   return (
     <div className={styles.headerGrid} style={{ gridTemplateColumns, width: minTableWidth }}>
-      {visibleColumns.map((col, index) => {
+      {visibleColumns.map((col) => {
         if (col.key === 'checkbox') {
           return (
             <div key={col.key} className={`${styles.headerCell} ${styles.checkboxCell}`}>

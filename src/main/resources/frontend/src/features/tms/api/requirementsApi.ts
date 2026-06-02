@@ -158,6 +158,8 @@ export interface ExtractRequest {
   maxRequirements?: number;
 }
 
+export type ExtractRequirementsRequest = ExtractRequest;
+
 export interface MatchRequest {
   projectId: string;
   requirementIds?: string[];
@@ -165,6 +167,10 @@ export interface MatchRequest {
   confidenceThreshold?: number;
   maxLinks?: number;
 }
+
+export type MatchRequirementsRequest = MatchRequest;
+
+export type CreateRequirementRequest = Omit<RequirementDto, 'id' | 'createdAt' | 'createdBy'>;
 
 export interface GenerateDraftsFromRequirementsRequest {
   projectId: string;
@@ -221,7 +227,7 @@ export async function getRequirement(id: string): Promise<RequirementDto> {
  * Создать требование вручную
  */
 export async function createRequirement(
-  dto: Omit<RequirementDto, 'id' | 'createdAt' | 'createdBy'>
+  dto: CreateRequirementRequest
 ): Promise<RequirementDto> {
   const response = await api.post(`${BASE_URL}`, dto);
   return response.data;

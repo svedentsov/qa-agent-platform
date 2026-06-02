@@ -60,15 +60,7 @@ public interface KnowledgePageRepository extends ReactiveCrudRepository<Knowledg
     @Query("SELECT COUNT(*) FROM knowledge_pages WHERE status = :status")
     Mono<Long> countByStatus(@Param("status") String status);
 
-    /**
-     * Найти страницы по коллекции
-     */
-    Flux<KnowledgePage> findByCollectionId(UUID collectionId);
-
-    /**
-     * Найти страницы по коллекции с сортировкой
-     */
-    Flux<KnowledgePage> findByCollectionIdOrderByUpdatedAtDesc(UUID collectionId);
+    Flux<KnowledgePage> findBySpaceIdOrderByUpdatedAtDesc(UUID spaceId);
 
     /**
      * Найти страницы по предыдущей версии
@@ -82,4 +74,13 @@ public interface KnowledgePageRepository extends ReactiveCrudRepository<Knowledg
      */
     @Query("SELECT * FROM knowledge_pages WHERE id = :id AND version = :version")
     Mono<KnowledgePage> findByIdAndVersion(@Param("id") UUID id, @Param("version") Integer version);
+
+    @Modifying
+    @Query("UPDATE knowledge_pages SET space_id = :spaceId, updated_at = NOW() WHERE id = :id")
+    Mono<Integer> updateSpaceId(@Param("id") UUID id, @Param("spaceId") UUID spaceId);
+
+    @Modifying
+    @Query("UPDATE knowledge_pages SET space_id = :spaceId, updated_at = NOW() WHERE source_file_id = :sourceFileId")
+    Mono<Integer> updateSpaceIdBySourceFileId(@Param("sourceFileId") UUID sourceFileId, @Param("spaceId") UUID spaceId);
+
 }

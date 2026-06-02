@@ -144,8 +144,8 @@ export const IntegrationsPage: FC = () => {
                 return sortState.desc ? -cmp : cmp;
             }
 
-            const aVal = String((a as Record<string, unknown>)[sortState.field] ?? '');
-            const bVal = String((b as Record<string, unknown>)[sortState.field] ?? '');
+            const aVal = String((a as unknown as Record<string, unknown>)[sortState.field] ?? '');
+            const bVal = String((b as unknown as Record<string, unknown>)[sortState.field] ?? '');
             const cmp = aVal.localeCompare(bVal, 'ru');
             return sortState.desc ? -cmp : cmp;
         });

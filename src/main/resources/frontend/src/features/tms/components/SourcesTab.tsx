@@ -9,7 +9,7 @@ import * as traceabilityApi from '../api/traceabilityApi';
 import { TraceabilityLinkDto, LinkConfidenceResult, evaluateLinkConfidence } from '../api/traceabilityApi';
 import { api as fileApi } from '../../../api';
 import { useRouter } from '../../../hooks/useRouter';
-import { SourceTypeType, GenerateDraftRequest } from '../types';
+import { SourceTypeType, GenerateDraftRequest, TestCase } from '../types';
 import { useTestCasesStore } from '../useTestCasesStore';
 import { GenerationSettingsModal, GenerationSettings } from './GenerationSettingsModal';
 import styles from './shared/SourceTraceability.module.css';
@@ -74,7 +74,7 @@ export const SourcesTab: React.FC<SourcesTabProps> = ({ projectId, onAttachSourc
   const { data: sourceTestCases = {} } = useQuery({
     queryKey: ['sourceTestCases', projectId, sources],
     queryFn: async () => {
-      const results: Record<string, api.TestCase[]> = {};
+      const results: Record<string, TestCase[]> = {};
       for (const source of sources) {
         try {
           results[source.id] = await api.getTestCasesBySource(source.id);

@@ -49,8 +49,8 @@ export const DataGrid: FC<DataGridProps> = ({
                     <div role="columnheader" className={`${styles.headerCell} ${styles.checkboxCell}`}>
                         <input ref={headerCheckboxRef} type="checkbox" className={styles.checkbox} checked={isAllSelected} onChange={onSelectAll} />
                     </div>
-                    <div role="columnheader" className={`${styles.headerCell} ${styles.sortableHeader}`} onClick={() => onSort('name')}>
-                        <span>Название</span>{sortBy === 'name' && (sortDirection === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />)}
+                    <div role="columnheader" className={`${styles.headerCell} ${styles.sortableHeader}`} onClick={() => onSort('title')}>
+                        <span>Название</span>{sortBy === 'title' && (sortDirection === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />)}
                     </div>
                     <div role="columnheader" className={styles.headerCell}>Содержимое / Тип</div>
                     <div role="columnheader" className={`${styles.headerCell} ${styles.sortableHeader}`} onClick={() => onSort('size')}>

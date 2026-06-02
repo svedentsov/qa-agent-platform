@@ -2,6 +2,7 @@ import React, { FC } from 'react';
 import { QueryFormationStep } from '../../../types';
 import { Modal } from '../../../components/Modal';
 import { Bot, Search, ListPlus, CornerDownLeft } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import styles from './QueryFormationSteps.module.css';
 
 interface QueryFormationStepsModalProps {
@@ -10,7 +11,7 @@ interface QueryFormationStepsModalProps {
   steps: QueryFormationStep[];
 }
 
-const StepIcons: Record<string, FC<{ size: number }>> = {
+const StepIcons: Record<string, LucideIcon> = {
   'HyDEAgent': Bot,
   'QueryTransformationAgent': Search,
   'MultiQueryAgent': ListPlus,

@@ -5,7 +5,7 @@ import styles from '../styles/Menu.module.css';
 
 export interface ContextMenuItem {
   /** Уникальный ключ */
-  key: string;
+  key?: string;
   /** Текст пункта */
   label: string;
   /** Иконка */
@@ -14,6 +14,7 @@ export interface ContextMenuItem {
   onClick?: () => void;
   /** Вариант отображения */
   variant?: MenuItemVariant;
+  danger?: boolean;
   /** Отключён ли пункт */
   disabled?: boolean;
   /** Шорткат */
@@ -39,6 +40,7 @@ export interface ContextMenuProps {
   className?: string;
   /** Порог долгого нажатия в мс (по умолчанию 500мс). При долгом нажатии показывается стандартное браузерное меню */
   longPressThreshold?: number;
+  trigger?: string;
 }
 
 /**
@@ -133,23 +135,26 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
 
   // Рендер пункта меню
   const renderItem = (item: ContextMenuItem) => {
+    const itemKey = item.key ?? item.label;
+    const itemVariant = item.danger ? 'danger' : item.variant;
+
     switch (item.type) {
       case 'divider':
-        return <MenuDivider key={item.key} />;
+        return <MenuDivider key={itemKey} />;
       case 'section':
         return (
-          <MenuSection key={item.key} title={item.sectionTitle || item.label}>
+          <MenuSection key={itemKey} title={item.sectionTitle || item.label}>
             {/* Секция может содержать вложенные items */}
           </MenuSection>
         );
       default:
         return (
           <MenuItem
-            key={item.key}
+            key={itemKey}
             label={item.label}
             icon={item.icon}
             onClick={() => handleItemClick(item.onClick)}
-            variant={item.variant}
+            variant={itemVariant}
             disabled={item.disabled}
             shortcut={item.shortcut}
           />

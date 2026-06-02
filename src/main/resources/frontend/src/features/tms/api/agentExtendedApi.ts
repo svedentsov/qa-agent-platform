@@ -45,6 +45,11 @@ export interface DebtAnalyzerRequest {
   projectId?: string;
 }
 
+export interface ClusteringRequest {
+  projectId?: string;
+  testCaseId?: string;
+}
+
 export interface QualityGateRequest {
   projectId: string;
   releaseVersion?: string;
@@ -131,6 +136,18 @@ export interface DebtAnalysis {
   }>;
   recommendations: string[];
   debtTrend: 'INCREASING' | 'STABLE' | 'DECREASING';
+}
+
+export interface ClusteringResult {
+  clusters: Array<{
+    id: string;
+    name?: string;
+    testCaseIds: string[];
+    similarity?: number;
+    reason?: string;
+  }>;
+  outliers?: string[];
+  recommendations?: string[];
 }
 
 export interface QualityGateResult {
@@ -234,6 +251,18 @@ export const executeDebtAnalyzer = async (
 /**
  * Запуск контроля качества.
  */
+export const executeClustering = async (
+  request: ClusteringRequest
+): Promise<AgentResult> => {
+  const response = await fetch(`${BASE_URL}/clustering/execute`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(request),
+  });
+  if (!response.ok) throw new Error('Failed to execute clustering');
+  return response.json();
+};
+
 export const executeQualityGate = async (
   request: QualityGateRequest
 ): Promise<AgentResult> => {
@@ -253,6 +282,7 @@ export const agentExtendedApi = {
   executeTestCaseGenerator,
   executeTestDesigner,
   executeDebtAnalyzer,
+  executeClustering,
   executeQualityGate,
 };
 

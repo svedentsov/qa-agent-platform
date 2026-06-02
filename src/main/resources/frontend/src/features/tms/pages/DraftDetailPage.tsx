@@ -64,7 +64,7 @@ export const DraftDetailPage: React.FC = () => {
   }
 
   if (error || !draft) {
-    return <ErrorState message="Черновик не найден или произошла ошибка" onRetry={() => navigate(-1)} retryLabel="Назад" />;
+    return <ErrorState message="Черновик не найден или произошла ошибка" onRetry={() => window.history.back()} retryLabel="Назад" />;
   }
 
   const canEdit = draft.status === 'DRAFT' || draft.status === 'REJECTED';
@@ -93,7 +93,7 @@ export const DraftDetailPage: React.FC = () => {
     <>
       <PageHeader
         title="Просмотр черновика"
-        onBack={() => navigate(-1)}
+        onBack={() => window.history.back()}
         badges={<StatusBadge status={draft.status} />}
         actions={headerActions}
       />

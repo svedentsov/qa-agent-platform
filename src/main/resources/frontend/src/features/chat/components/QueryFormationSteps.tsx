@@ -1,5 +1,5 @@
 import React, { FC, useState } from 'react';
-import { QueryFormationStep } from '../types';
+import { QueryFormationStep } from '../../../types';
 import { Bot } from 'lucide-react';
 import { ActionButton } from './ActionButton';
 import { QueryFormationStepsModal } from './QueryFormationStepsModal';

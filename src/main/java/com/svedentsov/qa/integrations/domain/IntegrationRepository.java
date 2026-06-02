@@ -12,11 +12,6 @@ public interface IntegrationRepository extends ReactiveCrudRepository<Integratio
     Flux<IntegrationConfig> findByType(IntegrationConfig.IntegrationType type);
 
     /**
-     * Найти все интеграции, привязанные к указанной коллекции.
-     */
-    Flux<IntegrationConfig> findByTargetCollectionId(UUID targetCollectionId);
-
-    /**
      * Найти активные интеграции по типу.
      */
     Flux<IntegrationConfig> findByTypeAndIsActiveTrue(IntegrationConfig.IntegrationType type);

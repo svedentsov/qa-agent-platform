@@ -208,17 +208,6 @@ public class KnowledgeTraceabilityController {
     }
 
     /**
-     * Получить отчёт о покрытии для коллекции
-     */
-    @GetMapping("/coverage/collection/{collectionId}")
-    @Operation(summary = "Отчёт о покрытии коллекции",
-            description = "Получить отчёт о покрытии документов в коллекции")
-    public Mono<KnowledgeCoverageAnalyzer.CoverageReport> getCollectionCoverageReport(
-            @Parameter(description = "ID коллекции") @PathVariable UUID collectionId) {
-        return coverageAnalyzer.calculateCollectionCoverage(collectionId);
-    }
-
-    /**
      * Найти непокрытые документы
      */
     @GetMapping("/coverage/gaps")

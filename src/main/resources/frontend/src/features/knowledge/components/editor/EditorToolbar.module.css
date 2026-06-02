@@ -76,7 +76,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    padding: 0 12px;
+    padding: 0 8px;
     height: 36px;
     border: none;
     border-radius: 4px;
@@ -85,7 +85,7 @@
     font-size: 13px;
     cursor: pointer;
     transition: all 0.15s ease;
-    width: 160px;
+    width: 120px;
 }
 
 .dropdownButton:hover {

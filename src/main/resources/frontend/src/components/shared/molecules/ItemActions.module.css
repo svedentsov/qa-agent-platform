@@ -59,6 +59,15 @@
     background-color: hsl(var(--accent));
 }
 
+.menuItem:disabled {
+    cursor: default;
+    opacity: 0.5;
+}
+
+.menuItem:disabled:hover {
+    background: transparent;
+}
+
 .menuItemDanger {
     color: hsl(var(--destructive));
 }

@@ -41,27 +41,7 @@ public class KnowledgeCoverageAnalyzer {
             List<KnowledgePage> pages = tuple.getT1();
             List<KnowledgeTestRelation> relations = tuple.getT2();
 
-            return buildCoverageReport(pages, relations, null);
-        });
-    }
-
-    /**
-     * Вычисляет покрытие для коллекции документов.
-     *
-     * @param collectionId ID коллекции
-     * @return отчёт о покрытии
-     */
-    public Mono<CoverageReport> calculateCollectionCoverage(UUID collectionId) {
-        log.info("Вычисление покрытия для коллекции {}", collectionId);
-
-        return Mono.zip(
-                knowledgePageRepository.findByCollectionId(collectionId).collectList(),
-                relationRepository.findAll().collectList()
-        ).map(tuple -> {
-            List<KnowledgePage> pages = tuple.getT1();
-            List<KnowledgeTestRelation> relations = tuple.getT2();
-
-            return buildCoverageReport(pages, relations, collectionId);
+            return buildCoverageReport(pages, relations);
         });
     }
 
@@ -126,7 +106,6 @@ public class KnowledgeCoverageAnalyzer {
                                     return CoverageGap.builder()
                                             .pageId(page.getId())
                                             .pageTitle(page.getTitle())
-                                            .collectionId(page.getCollectionId())
                                             .gapType(GapType.NO_COVERAGE)
                                             .priority(determineGapPriority(page))
                                             .reason("Документ не имеет связанных тест-кейсов")
@@ -156,7 +135,6 @@ public class KnowledgeCoverageAnalyzer {
                                     return CoverageGap.builder()
                                             .pageId(page.getId())
                                             .pageTitle(page.getTitle())
-                                            .collectionId(page.getCollectionId())
                                             .gapType(GapType.LOW_COVERAGE)
                                             .priority(determineGapPriority(page))
                                             .reason(String.format(
@@ -193,7 +171,6 @@ public class KnowledgeCoverageAnalyzer {
                                 return PrioritizedPage.builder()
                                         .pageId(page.getId())
                                         .pageTitle(page.getTitle())
-                                        .collectionId(page.getCollectionId())
                                         .currentTestCount(count)
                                         .riskScore(riskScore)
                                         .priority(priority)
@@ -225,8 +202,7 @@ public class KnowledgeCoverageAnalyzer {
 
     private CoverageReport buildCoverageReport(
             List<KnowledgePage> pages,
-            List<KnowledgeTestRelation> relations,
-            UUID collectionId
+            List<KnowledgeTestRelation> relations
     ) {
         // Группируем связи по страницам
         Map<UUID, List<KnowledgeTestRelation>> relationsByPage = relations.stream()
@@ -286,7 +262,6 @@ public class KnowledgeCoverageAnalyzer {
                 .toList();
 
         return CoverageReport.builder()
-                .collectionId(collectionId)
                 .totalPages(totalPages)
                 .coveredPages(coveredPages)
                 .uncoveredPages(uncoveredPages)
@@ -446,7 +421,6 @@ public class KnowledgeCoverageAnalyzer {
     @lombok.Builder
     @lombok.Data
     public static class CoverageReport {
-        private UUID collectionId;
         private int totalPages;
         private int coveredPages;
         private int uncoveredPages;
@@ -479,7 +453,6 @@ public class KnowledgeCoverageAnalyzer {
     public static class CoverageGap {
         private UUID pageId;
         private String pageTitle;
-        private UUID collectionId;
         private GapType gapType;
         private int priority;
         private String reason;
@@ -492,7 +465,6 @@ public class KnowledgeCoverageAnalyzer {
     public static class PrioritizedPage {
         private UUID pageId;
         private String pageTitle;
-        private UUID collectionId;
         private int currentTestCount;
         private double riskScore;
         private int priority;

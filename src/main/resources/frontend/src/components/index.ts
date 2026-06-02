@@ -20,9 +20,21 @@ export type {
   BadgeVariant, BadgeSize, BadgeProps
 } from './elements';
 
-// Shared organisms
-export { FilterSidebar } from './shared/organisms';
-export type { FilterSidebarItem, FilterSidebarProps } from './shared/organisms';
+// FilterSidebar (Atomic Design)
+export { FilterSidebar } from './filter-sidebar';
+export type { FilterSidebarItem, FilterSidebarProps } from './filter-sidebar';
+
+// ProjectSidebar (Atomic Design)
+export { ProjectSidebar } from './project-sidebar';
+export type {
+  ProjectSidebarItem,
+  ProjectSidebarMetric,
+  ProjectSidebarFilter,
+  ProjectSidebarItemIntentHandler,
+  ProjectSidebarProps,
+  ProjectSidebarReorderHandler,
+  ProjectSidebarSelectHandler,
+} from './project-sidebar';
 
 // Table of contents (Atomic Design)
 export { TableOfContents } from './table-of-contents';

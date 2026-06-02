@@ -351,20 +351,14 @@
 
 .selectionRect {
   position: fixed;
+  left: 0;
+  top: 0;
   pointer-events: none;
   z-index: 100;
   background-color: hsl(var(--primary) / 0.1);
   border: 1px solid hsl(var(--primary) / 0.6);
-  animation: selectionRectFadeIn 0.1s ease-out;
-}
-
-@keyframes selectionRectFadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+  contain: layout paint style;
+  will-change: transform, width, height;
 }
 
 /* ============================================

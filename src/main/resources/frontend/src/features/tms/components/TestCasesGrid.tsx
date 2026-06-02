@@ -39,6 +39,7 @@ interface TestCasesGridProps {
     onDelete?: (testCase: TestCase) => void;
     selectedIds?: Set<string>;
     onSelectRow?: (id: string) => void;
+    detailingIds?: Set<string>;
     enrichmentStates?: Map<string, TestCaseEnrichmentState>;
     onFieldUpdateSuccess?: () => void;
 }
@@ -89,6 +90,7 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
     onDelete,
     selectedIds: externalSelectedIds,
     onSelectRow: externalOnSelectRow,
+    detailingIds,
     enrichmentStates,
     onFieldUpdateSuccess,
 }) => {
@@ -273,7 +275,7 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
                             trigger="contextmenu"
                         >
                             <div
-                                className={`${styles.itemCard} ${config.borderClass} ${selectedIds?.has(tc.id) ? styles.selected : ''}`}
+                                className={`${styles.itemCard} ${config.borderClass} ${selectedIds?.has(tc.id) ? styles.selected : ''} ${detailingIds?.has(tc.id) ? styles.detailing : ''}`}
                                 onMouseDown={handleCardMouseDown(tc.id)}
                                 onMouseEnter={handleCardMouseEnter(tc.id)}
                                 onClick={(e) => {

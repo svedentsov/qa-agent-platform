@@ -114,6 +114,10 @@ export const InlineEditableField: React.FC<InlineEditableFieldProps> = ({
   }, [isOpen]);
 
   const handleToggle = useCallback((e?: React.MouseEvent) => {
+    if (e?.shiftKey || e?.ctrlKey || e?.metaKey) {
+      return;
+    }
+
     e?.stopPropagation();
     e?.preventDefault();
     if (!disabled && !isLoading) {
@@ -167,6 +171,10 @@ export const InlineEditableField: React.FC<InlineEditableFieldProps> = ({
   const options = OPTIONS_BY_FIELD[field];
 
   const handleContainerClick = useCallback((e: React.MouseEvent) => {
+    if (e.shiftKey || e.ctrlKey || e.metaKey) {
+      return;
+    }
+
     e.stopPropagation();
     e.preventDefault();
   }, []);

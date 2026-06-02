@@ -1,4 +1,5 @@
 import React, { useState, useRef, useCallback, useEffect, forwardRef, useImperativeHandle, HTMLAttributes } from 'react';
+import { createPortal } from 'react-dom';
 import { ScrollBar, ScrollMarker } from '../molecules/ScrollBar';
 import styles from './ScrollOverlay.module.css';
 
@@ -454,21 +455,13 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
   const hasHorizontalScroll = scrollState.scrollWidth > scrollState.clientWidth;
   const isOverlayActive = isHovered || isScrollbarDragging;
   const horizontalOverlayWidth = Math.max(0, horizontalHostRect.width - horizontalOverlayOffsetX);
-
-  return (
-    <div
-      ref={containerRef}
-      className={`${styles.container} ${className}`}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-      {...props}
-      onWheel={handleWheel}
-    >
-      {children}
-
+  const overlayLayer = (
+    <>
       {!hidden && !hideVerticalScrollbar && hasScroll && (
         <div
           className={`${styles.overlay} ${styles.overlayVertical} ${isOverlayActive ? styles.overlayVisible : styles.overlayIdle}`}
+          onMouseEnter={() => setIsHovered(true)}
+          onMouseLeave={() => setIsHovered(false)}
           onWheel={handleVerticalOverlayWheel}
           style={{
             top: verticalOverlayRect.top,
@@ -493,6 +486,8 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
       {!hidden && !hideHorizontalScrollbar && hasHorizontalScroll && (
         <div
           className={`${styles.overlay} ${styles.overlayHorizontal} ${isOverlayActive ? styles.overlayVisible : styles.overlayIdle}`}
+          onMouseEnter={() => setIsHovered(true)}
+          onMouseLeave={() => setIsHovered(false)}
           style={{
             top: horizontalHostRect.bottom - SCROLLBAR_SIZE,
             left: horizontalHostRect.left + horizontalOverlayOffsetX,
@@ -511,6 +506,20 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
           />
         </div>
       )}
+    </>
+  );
+
+  return (
+    <div
+      ref={containerRef}
+      className={`${styles.container} ${className}`}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      {...props}
+      onWheel={handleWheel}
+    >
+      {children}
+      {typeof document !== 'undefined' ? createPortal(overlayLayer, document.body) : null}
     </div>
   );
 });

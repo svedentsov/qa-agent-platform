@@ -1,13 +1,16 @@
-import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
+import { useState, useMemo, useCallback, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import * as knowledgeApi from '../api/knowledgeApi';
-import * as collectionApi from '../api/collectionApi';
+import * as spaceApi from '../api/spaceApi';
 import { KnowledgePage, FileDto, Page } from '../../../types';
 import { UnifiedItem, TypeFilter, DateFilter, SortBy, SortDirection, KnowledgeStats, PaginationState } from '../types';
 import { naturalCompare } from '../utils';
 
-export function useKnowledgeBase(searchTerm: string, selectedCollectionId: string | null = null) {
+export function useKnowledgeBase(
+    searchTerm: string,
+    selectedSpaceId: string | null = null
+) {
     const queryClient = useQueryClient();
     const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
     const [typeFilter, setTypeFilter] = useState<TypeFilter>('ALL');
@@ -20,17 +23,16 @@ export function useKnowledgeBase(searchTerm: string, selectedCollectionId: strin
 
     const fileInputRef = useRef<HTMLInputElement>(null);
 
-    // Fetch collection item IDs when a collection is selected
-    const { data: collectionPageIds = [] } = useQuery<string[]>({
-        queryKey: ['collection-pages', selectedCollectionId],
-        queryFn: () => collectionApi.getPageIdsByCollection(selectedCollectionId!),
-        enabled: !!selectedCollectionId
+    const { data: spacePageIds = [] } = useQuery<string[]>({
+        queryKey: ['space-pages', selectedSpaceId],
+        queryFn: () => spaceApi.getPageIdsBySpace(selectedSpaceId!),
+        enabled: !!selectedSpaceId
     });
 
-    const { data: collectionFileIds = [] } = useQuery<string[]>({
-        queryKey: ['collection-files', selectedCollectionId],
-        queryFn: () => collectionApi.getFileIdsByCollection(selectedCollectionId!),
-        enabled: !!selectedCollectionId
+    const { data: spaceFileIds = [] } = useQuery<string[]>({
+        queryKey: ['space-files', selectedSpaceId],
+        queryFn: () => spaceApi.getFileIdsBySpace(selectedSpaceId!),
+        enabled: !!selectedSpaceId
     });
 
     const { data: knowledgePages = [], isLoading: isLoadingPages } = useQuery<KnowledgePage[]>({
@@ -50,11 +52,10 @@ export function useKnowledgeBase(searchTerm: string, selectedCollectionId: strin
         })
     });
 
-    // Create a Set of collection item IDs for efficient lookup
-    const collectionItemIds = useMemo(() => {
-        if (!selectedCollectionId) return null;
-        return new Set([...collectionPageIds, ...collectionFileIds]);
-    }, [selectedCollectionId, collectionPageIds, collectionFileIds]);
+    const spaceItemIds = useMemo(() => {
+        if (!selectedSpaceId) return null;
+        return new Set([...spacePageIds, ...spaceFileIds]);
+    }, [selectedSpaceId, spacePageIds, spaceFileIds]);
 
     const unifiedItems = useMemo((): UnifiedItem[] => {
         const pages: UnifiedItem[] = knowledgePages.map(p => ({
@@ -91,9 +92,8 @@ export function useKnowledgeBase(searchTerm: string, selectedCollectionId: strin
         let filtered = unifiedItems;
         const normalizedSearchTerm = searchTerm.trim().toLowerCase();
 
-        // Filter by selected collection
-        if (selectedCollectionId && collectionItemIds) {
-            filtered = filtered.filter(item => collectionItemIds.has(item.id));
+        if (selectedSpaceId && spaceItemIds) {
+            filtered = filtered.filter(item => spaceItemIds.has(item.id));
         }
 
         if (normalizedSearchTerm) {
@@ -155,7 +155,7 @@ export function useKnowledgeBase(searchTerm: string, selectedCollectionId: strin
         });
 
         return sorted;
-    }, [unifiedItems, searchTerm, selectedCollectionId, collectionItemIds, typeFilter, dateFilter, statusFilter, sortBy, sortDirection]);
+    }, [unifiedItems, searchTerm, selectedSpaceId, spaceItemIds, typeFilter, dateFilter, statusFilter, sortBy, sortDirection]);
 
     const stats = useMemo((): KnowledgeStats => {
         const pages = filteredAndSortedItems.filter(i => i.type === 'page');
@@ -178,36 +178,13 @@ export function useKnowledgeBase(searchTerm: string, selectedCollectionId: strin
         }
     }, [sortBy, sortDirection]);
 
-    const reindexFileMutation = useMutation({
-        mutationFn: (fileId: string) => knowledgeApi.reindexFile(fileId),
-        onMutate: (fileId) => {
-            setReindexingIds(prev => new Set(prev).add(fileId));
-        },
-        onSuccess: (_, fileId) => {
-            queryClient.invalidateQueries({ queryKey: ['files'] });
-            toast.success('1 элементов поставлено в очередь');
-            setTimeout(() => {
-                setReindexingIds(prev => {
-                    const next = new Set(prev);
-                    next.delete(fileId);
-                    return next;
-                });
-            }, 3000);
-        },
-        onError: (e: Error, fileId) => {
-            toast.error(`Ошибка: ${e.message}`);
-            setReindexingIds(prev => {
-                const next = new Set(prev);
-                next.delete(fileId);
-                return next;
-            });
-        }
-    });
-
     const deletePageMutation = useMutation({
         mutationFn: (id: string) => knowledgeApi.deleteKnowledgePage(id),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['knowledge-pages'] });
+            queryClient.invalidateQueries({ queryKey: ['knowledge-page-tree'] });
+            queryClient.invalidateQueries({ queryKey: ['knowledgeSpaces'] });
+            queryClient.invalidateQueries({ queryKey: ['space-pages'] });
             toast.success('Страница удалена');
         }
     });
@@ -216,6 +193,9 @@ export function useKnowledgeBase(searchTerm: string, selectedCollectionId: strin
         mutationFn: (ids: string[]) => knowledgeApi.deleteFiles(ids),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['files'] });
+            queryClient.invalidateQueries({ queryKey: ['knowledge-page-tree'] });
+            queryClient.invalidateQueries({ queryKey: ['knowledgeSpaces'] });
+            queryClient.invalidateQueries({ queryKey: ['space-files'] });
             toast.success('Файл удален');
         }
     });
@@ -236,6 +216,10 @@ export function useKnowledgeBase(searchTerm: string, selectedCollectionId: strin
                 .then(() => {
                     queryClient.invalidateQueries({ queryKey: ['knowledge-pages'] });
                     queryClient.invalidateQueries({ queryKey: ['files'] });
+                    queryClient.invalidateQueries({ queryKey: ['knowledge-page-tree'] });
+                    queryClient.invalidateQueries({ queryKey: ['knowledgeSpaces'] });
+                    queryClient.invalidateQueries({ queryKey: ['space-pages'] });
+                    queryClient.invalidateQueries({ queryKey: ['space-files'] });
                     setSelectedIds(new Set());
                     toast.success(`${selectedIds.size} элементов удалено`);
                 })
@@ -316,6 +300,7 @@ export function useKnowledgeBase(searchTerm: string, selectedCollectionId: strin
                 .then(() => {
                     queryClient.invalidateQueries({ queryKey: ['knowledge-pages'] });
                     queryClient.invalidateQueries({ queryKey: ['files'] });
+                    queryClient.invalidateQueries({ queryKey: ['knowledge-page-tree'] });
                     setSelectedIds(new Set());
                     toast.success(`${totalCount} элементов поставлено в очередь`);
 
@@ -356,6 +341,7 @@ export function useKnowledgeBase(searchTerm: string, selectedCollectionId: strin
             knowledgeApi.reindexKnowledgePages(failedIds)
                 .then(() => {
                     queryClient.invalidateQueries({ queryKey: ['knowledge-pages'] });
+                    queryClient.invalidateQueries({ queryKey: ['knowledge-page-tree'] });
                     setSelectedIds(new Set());
                     toast.success(`${failedIds.length} элементов поставлено в очередь`);
                 })
@@ -382,6 +368,10 @@ export function useKnowledgeBase(searchTerm: string, selectedCollectionId: strin
         else newSelected.add(id);
         setSelectedIds(newSelected);
     }, [selectedIds]);
+
+    const handleSelectIds = useCallback((ids: Set<string>) => {
+        setSelectedIds(new Set(ids));
+    }, []);
 
     const handleUploadFile = useCallback(() => {
         fileInputRef.current?.click();
@@ -432,6 +422,7 @@ export function useKnowledgeBase(searchTerm: string, selectedCollectionId: strin
         handleBulkReindex,
         handleReindexFailed,
         handleSelectAll,
+        handleSelectIds,
         handleSelectRow,
         handleUploadFile,
         handleDelete,

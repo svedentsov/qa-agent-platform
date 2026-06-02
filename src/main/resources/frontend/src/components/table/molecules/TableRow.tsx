@@ -15,11 +15,9 @@ import styles from '../styles/Table.module.css';
 export const TableRow = <T,>({
   item,
   columns,
-  gridTemplateColumns,
   isSelected,
   onRowClick,
   onSelect,
-  onContextMenu,
   onEdit,
   onClone,
   onDelete,
@@ -110,11 +108,9 @@ export const TableRow = <T,>({
   }, [onAuxClick]);
 
   const handleRowClick = useCallback((e: React.MouseEvent) => {
-    if (isDragSelecting) {
-      return;
-    }
+    const isModifiedClick = e.shiftKey || e.ctrlKey || e.metaKey;
 
-    if (e.shiftKey || e.ctrlKey || e.metaKey) {
+    if (isDragSelecting && !isModifiedClick) {
       return;
     }
 
@@ -124,11 +120,27 @@ export const TableRow = <T,>({
     }
 
     const target = e.target as HTMLElement;
+    if (isModifiedClick) {
+      const isBlockingInteractiveTarget = Boolean(
+        target.closest('button') ||
+        target.closest('input') ||
+        target.closest('textarea') ||
+        target.closest('select')
+      );
+
+      if (!isBlockingInteractiveTarget) {
+        e.preventDefault();
+        onSelect?.(e);
+      }
+      return;
+    }
+
     if (
       target.closest('button') ||
       target.closest('a') ||
       target.closest('input') ||
       target.closest('textarea') ||
+      target.closest('select') ||
       target.closest('[role="button"]')
     ) {
       return;
@@ -141,6 +153,20 @@ export const TableRow = <T,>({
 
     onSelect?.(e);
   }, [isDragSelecting, item, onRowClick, onSelect]);
+
+  const handleActionCellClick = useCallback((e: React.MouseEvent) => {
+    if (!(e.shiftKey || e.ctrlKey || e.metaKey)) {
+      return;
+    }
+
+    const selectedText = window.getSelection()?.toString().trim();
+    if (selectedText) {
+      return;
+    }
+
+    e.preventDefault();
+    onSelect?.(e);
+  }, [onSelect]);
 
   return (
     <ContextMenu items={contextMenuItems}>
@@ -169,7 +195,12 @@ export const TableRow = <T,>({
 
           if (col.key === 'actions') {
             return (
-              <div key={col.key} data-row-id={getItemId(item)} className={`${styles.cell} ${styles.cellCenter}`}>
+              <div
+                key={col.key}
+                data-row-id={getItemId(item)}
+                className={`${styles.cell} ${styles.cellCenter}`}
+                onClick={handleActionCellClick}
+              >
                 {renderActions ? (
                   renderActions(item)
                 ) : (

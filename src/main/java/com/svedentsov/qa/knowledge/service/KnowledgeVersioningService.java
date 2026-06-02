@@ -181,7 +181,6 @@ public class KnowledgeVersioningService {
         KnowledgePage snapshot = new KnowledgePage();
         snapshot.setTitle(page.getTitle());
         snapshot.setContent(page.getContent());
-        snapshot.setCollectionId(page.getCollectionId());
         snapshot.setStatus(page.getStatus());
         snapshot.setVersion(page.getVersion());
         snapshot.setPreviousVersionId(page.getPreviousVersionId());

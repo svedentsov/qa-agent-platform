@@ -41,7 +41,7 @@ export const AddIntegrationPage: FC<AddIntegrationPageProps> = ({ integrationId 
     const [customParamsState, setCustomParamsState] = useState<Record<string, string>>({});
     const [isChecking, setIsChecking] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
-    const [isLoading, setIsLoading] = !!integrationId;
+    const [isLoading, setIsLoading] = useState(!!integrationId);
 
     const currentConfigDef = useMemo(() =>
         INTEGRATIONS_CONFIG.find(c => c.id === formData.type),

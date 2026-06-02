@@ -2,13 +2,41 @@
  * API слой для работы с базой знаний
  */
 import { api as coreApi } from '../../../api';
-import { KnowledgePage, FileDto, Page } from '../../../types';
+import {
+    CreatePageTreeNodeRequest,
+    FileDto,
+    KnowledgePage,
+    KnowledgePageTreeNode,
+    MovePageTreeNodeRequest,
+    Page,
+    UpdateKnowledgePageTitleRequest,
+} from '../../../types';
 
 /**
  * Получить список страниц базы знаний
  */
 export const getKnowledgePages = (): Promise<KnowledgePage[]> => {
     return coreApi.getKnowledgePages();
+};
+
+export const getKnowledgePageById = (id: string): Promise<KnowledgePage> => {
+    return coreApi.getKnowledgePageById(id);
+};
+
+export const getKnowledgePageTree = (spaceId?: string | null): Promise<KnowledgePageTreeNode[]> => {
+    return coreApi.getKnowledgePageTree(spaceId);
+};
+
+export const createKnowledgePageTreeNode = (data: CreatePageTreeNodeRequest): Promise<KnowledgePageTreeNode> => {
+    return coreApi.createKnowledgePageTreeNode(data);
+};
+
+export const moveKnowledgePageTreeNode = (id: string, data: MovePageTreeNodeRequest): Promise<void> => {
+    return coreApi.moveKnowledgePageTreeNode(id, data);
+};
+
+export const reorderKnowledgePageTree = (nodeIds: string[]): Promise<void> => {
+    return coreApi.reorderKnowledgePageTree(nodeIds);
 };
 
 /**
@@ -34,15 +62,19 @@ export const getFileContent = (fileId: string): Promise<string> => {
 /**
  * Сохранить страницу базы знаний
  */
-export const saveKnowledgePage = (data: KnowledgePage): Promise<void> => {
+export const saveKnowledgePage = (data: KnowledgePage): Promise<KnowledgePage> => {
     return coreApi.saveKnowledgePage(data);
+};
+
+export const updateKnowledgePageTitle = (id: string, data: UpdateKnowledgePageTitleRequest): Promise<KnowledgePage> => {
+    return coreApi.updateKnowledgePageTitle(id, data);
 };
 
 /**
  * Обновить содержимое файла
  */
 export const updateFileContent = (fileId: string, content: string): Promise<void> => {
-    return coreApi.updateFileContent(fileId, content);
+    return coreApi.updateFileContent(fileId, content).then(() => undefined);
 };
 
 /**
@@ -63,7 +95,7 @@ export const deleteFiles = (fileIds: string[]): Promise<void> => {
  * Переиндексировать страницы базы знаний
  */
 export const reindexKnowledgePages = (ids: string[]): Promise<void> => {
-    return coreApi.reindexKnowledgePages(ids);
+    return coreApi.reindexKnowledgePages(ids).then(() => undefined);
 };
 
 /**
@@ -72,24 +104,3 @@ export const reindexKnowledgePages = (ids: string[]): Promise<void> => {
 export const reindexFile = (fileId: string): Promise<void> => {
     return coreApi.reindexFile(fileId);
 };
-
-/**
- * Загрузить файлы
- */
-export const uploadFiles = (files: File[]): Promise<{ taskId: string; message: string }> => {
-    return coreApi.uploadFiles(files);
-};
-
-/**
- * Отменить загрузку файлов
- */
-export const cancelFileUpload = (taskId: string): Promise<void> => {
-    return coreApi.cancelFileUpload(taskId);
-};
-
-/**
- * Получить статус загрузки файлов
- */
-export function getFileUploadStatus(taskId: string): AsyncGenerator<{ type: string; data?: any; message?: string }> {
-    return coreApi.getFileUploadStatus(taskId);
-}

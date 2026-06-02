@@ -38,7 +38,7 @@ export const createScanStream = (request: DuplicateScanRequest): EventSource => 
 
   // Note: EventSource doesn't support POST, so we use the regular scan endpoint
   // and poll for progress. For real SSE, backend would need GET endpoint.
-  const eventSource = new EventSource(`${api.defaults.baseURL}${BASE_URL}/scan/stream?${params}`);
+  const eventSource = new EventSource(`/api/v1${BASE_URL}/scan/stream?${params}`);
   return eventSource;
 };
 
@@ -110,7 +110,7 @@ export class DuplicateScanStream {
 
   start(): void {
     // Для SSE используем POST запрос через fetch, так как EventSource поддерживает только GET
-    const url = `${BASE_URL}/scan/stream`;
+    const url = `/api/v1${BASE_URL}/scan/stream`;
     
     fetch(url, {
       method: 'POST',

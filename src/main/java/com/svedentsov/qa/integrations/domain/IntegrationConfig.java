@@ -44,9 +44,6 @@ public class IntegrationConfig {
     @Column("custom_params")
     private Json customParams;
 
-    // Поле для связи с коллекцией базы знаний
-    @Column("target_collection_id")
-    private UUID targetCollectionId;
 
     @CreatedDate
     private OffsetDateTime createdAt;

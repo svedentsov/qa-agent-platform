@@ -129,12 +129,12 @@ export const useChatInput = ({
 
     const { data: agents = [] } = useQuery({
         queryKey: ['agents-list'],
-        queryFn: api.getAgents
+        queryFn: () => api.getAgents()
     });
 
     const { data: pages = [] } = useQuery({
         queryKey: ['knowledge-pages-list'],
-        queryFn: api.getKnowledgePages
+        queryFn: () => api.getKnowledgePages()
     });
 
     const { data: prompts = [] } = useQuery({

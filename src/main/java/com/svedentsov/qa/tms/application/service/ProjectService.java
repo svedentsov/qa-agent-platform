@@ -16,7 +16,9 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.time.OffsetDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -92,12 +94,14 @@ public class ProjectService {
 
     public Flux<ProjectResponse> getAllProjects() {
         return projectRepository.findAllByOrderBySortOrderAscCreatedAtDesc()
-                .flatMap(this::toProjectWithStats);
+                .collectList()
+                .flatMapMany(this::toProjectsWithStats);
     }
 
     public Flux<ProjectResponse> getActiveProjects() {
         return projectRepository.findAllByStatusOrderBySortOrderAscCreatedAtDesc(TestCaseProject.ProjectStatus.ACTIVE)
-                .flatMap(this::toProjectWithStats);
+                .collectList()
+                .flatMapMany(this::toProjectsWithStats);
     }
 
     @Transactional
@@ -128,6 +132,41 @@ public class ProjectService {
                 testCaseRepository.countByProjectIdAndStatus(project.getId(), TestCaseStatus.ACTIVE).defaultIfEmpty(0L),
                 testCaseRepository.countByProjectIdAndStatus(project.getId(), TestCaseStatus.DRAFT).defaultIfEmpty(0L)
         ).map(tuple -> mapper.toProjectResponse(project, tuple.getT1(), tuple.getT2(), tuple.getT3()));
+    }
+
+    private Flux<ProjectResponse> toProjectsWithStats(List<TestCaseProject> projects) {
+        if (projects.isEmpty()) {
+            return Flux.empty();
+        }
+
+        UUID[] projectIds = projects.stream()
+                .map(TestCaseProject::getId)
+                .toArray(UUID[]::new);
+
+        return testCaseRepository.countByProjectIdsGroupedByStatus(projectIds)
+                .collectList()
+                .flatMapMany(counts -> {
+                    Map<UUID, long[]> statsByProject = new HashMap<>();
+
+                    counts.forEach(count -> {
+                        UUID projectId = count.getProjectId();
+                        long total = count.getTotal() == null ? 0L : count.getTotal();
+                        long[] stats = statsByProject.computeIfAbsent(projectId, ignored -> new long[3]);
+                        stats[0] += total;
+
+                        if (TestCaseStatus.ACTIVE.name().equals(count.getStatus())) {
+                            stats[1] += total;
+                        } else if (TestCaseStatus.DRAFT.name().equals(count.getStatus())) {
+                            stats[2] += total;
+                        }
+                    });
+
+                    return Flux.fromIterable(projects)
+                            .map(project -> {
+                                long[] stats = statsByProject.getOrDefault(project.getId(), new long[3]);
+                                return mapper.toProjectResponse(project, stats[0], stats[1], stats[2]);
+                            });
+                });
     }
 
     @Transactional

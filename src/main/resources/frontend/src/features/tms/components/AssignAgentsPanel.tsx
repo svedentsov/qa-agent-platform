@@ -3,6 +3,7 @@ import { agentCollaborationApi } from '../api/agentCollaborationApi';
 import {
   AgentTestCaseMapping,
   CreateAgentMappingRequest,
+  AgentRoleType,
   AgentRoleLabels,
 } from '../types';
 import { Heading } from '../../../components/elements';
@@ -23,7 +24,7 @@ export const AssignAgentsPanel: React.FC<AssignAgentsPanelProps> = ({
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [selectedAgent, setSelectedAgent] = useState('');
-  const [selectedRole, setSelectedRole] = useState('CONTRIBUTOR');
+  const [selectedRole, setSelectedRole] = useState<AgentRoleType>('CONTRIBUTOR');
 
   useEffect(() => {
     loadData();
@@ -132,7 +133,7 @@ export const AssignAgentsPanel: React.FC<AssignAgentsPanelProps> = ({
             <label>Роль:</label>
             <select 
               value={selectedRole} 
-              onChange={(e) => setSelectedRole(e.target.value)}
+              onChange={(e) => setSelectedRole(e.target.value as AgentRoleType)}
             >
               <option value="OWNER">Владелец</option>
               <option value="CONTRIBUTOR">Участник</option>

@@ -23,8 +23,8 @@
           Режим Production: подключаем скомпилированные и версионированные ассеты.
           Пути абсолютные, так как Spring Boot будет отдавать их из директории static.
         -->
-        <link rel="stylesheet" href="/assets/main.css?v=knowledge-toc-20260531-v16">
-        <script type="module" defer src="/assets/main.js?v=knowledge-toc-20260531-v16"></script>
+        <link rel="stylesheet" href="/assets/main.css?v=knowledge-page-tree-reorder-20260602-v1">
+        <script type="module" defer src="/assets/main.js?v=knowledge-page-tree-reorder-20260602-v1"></script>
     </#if>
 </head>
 <body>

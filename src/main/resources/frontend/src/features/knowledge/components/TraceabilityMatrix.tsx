@@ -104,10 +104,9 @@ export const TraceabilityMatrix: React.FC<TraceabilityMatrixProps> = ({
   const exportToCSV = () => {
     if (!matrix) return;
 
-    const headers = ['Документ', 'Коллекция', ...matrix.testCases.map(tc => tc.title)];
+    const headers = ['Документ', ...matrix.testCases.map(tc => tc.title)];
     const rows = matrix.knowledgePages.map(page => [
       page.title,
-      page.collectionName || '',
       ...matrix.testCases.map(tc => {
         const link = getLink(page.id, tc.id);
         return link ? link.relationType : '';
@@ -289,9 +288,6 @@ export const TraceabilityMatrix: React.FC<TraceabilityMatrixProps> = ({
                     >
                       <FileText size={14} />
                       <span className={styles.pageTitle}>{page.title}</span>
-                      {page.collectionName && (
-                        <span className={styles.collectionBadge}>{page.collectionName}</span>
-                      )}
                     </div>
                     <span className={styles.linkCount}>
                       {page.linkedTestsCount} тестов
@@ -305,7 +301,7 @@ export const TraceabilityMatrix: React.FC<TraceabilityMatrixProps> = ({
                           <div className={styles.cellWithLink}>
                             {renderRelationType(link.relationType)}
                             {link.createdByAi && (
-                              <Brain size={12} className={styles.aiBadge} title="Создано AI" />
+                              <Brain size={12} className={styles.aiBadge} aria-label="Создано AI" />
                             )}
                             {isExpanded && (
                               <div className={styles.linkDetails}>

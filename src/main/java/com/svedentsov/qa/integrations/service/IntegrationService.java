@@ -52,7 +52,6 @@ public class IntegrationService {
                     entity.setMaxArtifacts(dto.maxArtifacts());
                     entity.setSyncStartDate(dto.syncStartDate());
                     entity.setAccessRoles(dto.accessRoles());
-                    entity.setTargetCollectionId(dto.targetCollectionId());
                     entity.setActive(true);
                     if (dto.token() != null && !dto.token().contains("****") && !dto.token().isBlank()) {
                         entity.setEncryptedToken(encryptionService.encrypt(dto.token()));
@@ -101,8 +100,7 @@ public class IntegrationService {
                 entity.getSyncStartDate(),
                 entity.getCustomParams() != null ? entity.getCustomParams().asString() : "{}",
                 entity.getAccessRoles(),
-                entity.isActive(),
-                entity.getTargetCollectionId()
+                entity.isActive()
         );
     }
 }

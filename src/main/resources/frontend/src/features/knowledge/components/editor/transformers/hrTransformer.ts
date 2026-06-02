@@ -3,9 +3,11 @@
  * Поддерживает: ---, ***, ___
  */
 import {
-  ElementTransformer,
-  LexicalNode,
+  type LexicalNode,
 } from 'lexical';
+import {
+  type ElementTransformer,
+} from '@lexical/markdown';
 import {
   $createHorizontalRuleNode,
   $isHorizontalRuleNode,

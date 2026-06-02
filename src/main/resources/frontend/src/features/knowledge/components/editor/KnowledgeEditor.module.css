@@ -182,10 +182,45 @@
     height: 100%;
 }
 
+.pageTitleBlock {
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    width: 100%;
+    padding: 32px 16px 0;
+}
+
+.pageTitleInput,
+.pageTitleStatic {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: hsl(var(--foreground));
+    font-family: -apple-system-body, ui-sans-serif, -apple-system, "system-ui", "Segoe UI", Helvetica, "Apple Color Emoji", Arial, sans-serif, "Segoe UI Emoji", "Segoe UI Symbol";
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: 0;
+    box-sizing: border-box;
+}
+
+.pageTitleInput {
+    appearance: none;
+}
+
+.pageTitleInput::placeholder {
+    color: hsl(var(--muted-foreground));
+    opacity: 0.7;
+}
+
 .contentEditable {
     flex: 1 0 auto;
     width: 100%;
-    padding: 32px 16px 80px 32px;
+    padding: 12px 16px 80px;
     box-sizing: border-box;
     min-height: 100%;
     outline: none;
@@ -207,8 +242,8 @@
 .placeholder {
     position: absolute;
     top: 32px;
-    left: 32px;
-    width: calc(100% - 48px);
+    left: 16px;
+    width: calc(100% - 32px);
     color: #8f8f8f;
     pointer-events: none;
     font-size: 16px;
@@ -259,7 +294,16 @@
     .contentEditable {
         width: 100%;
         max-width: none;
-        padding: 20px 16px 64px;
+        padding: 12px 16px 64px;
+    }
+
+    .pageTitleBlock {
+        padding: 20px 16px 0;
+    }
+
+    .pageTitleInput,
+    .pageTitleStatic {
+        font-size: 28px;
     }
 
     .placeholder {

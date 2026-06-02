@@ -606,7 +606,7 @@ export const getTokenCosts = async (): Promise<TokenCosts> => {
 export interface QuickEditRequest {
   testCaseId: string;
   field: 'type' | 'priority' | 'status';
-  newValue: string;
+  value: string;
 }
 
 export interface QuickEditResponse {

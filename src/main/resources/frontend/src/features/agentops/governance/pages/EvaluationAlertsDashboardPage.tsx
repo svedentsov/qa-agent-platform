@@ -248,6 +248,11 @@ export const EvaluationAlertsDashboardPage: React.FC = () => {
   const safeBulkAlerts = useMemo(() => activeAlerts.filter(isSafeBulkAlert), [activeAlerts]);
   const trendData = data?.trend ?? [];
   const domainDistribution = data?.domainDistribution ?? [];
+  const domainDistributionData = domainDistribution.map((domain) => ({
+    name: domain.domainName,
+    value: domain.count,
+    ...domain,
+  }));
   const hasTrendData = trendData.some((bucket) => bucket.total > 0);
   const hasDomainDistribution = domainDistribution.some((domain) => domain.count > 0);
   const selectedBulkAlerts = useMemo(
@@ -765,9 +770,9 @@ export const EvaluationAlertsDashboardPage: React.FC = () => {
                     <ResponsiveContainer width="100%" height={190} minWidth={1} minHeight={1}>
                     <PieChart>
                       <Pie
-                        data={domainDistribution}
-                        dataKey="count"
-                        nameKey="domainName"
+                        data={domainDistributionData}
+                        dataKey="value"
+                        nameKey="name"
                         innerRadius={52}
                         outerRadius={80}
                         paddingAngle={2}

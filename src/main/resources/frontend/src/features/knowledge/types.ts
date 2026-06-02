@@ -1,6 +1,6 @@
-import { KnowledgePage, FileDto } from '../../types';
+import { KnowledgePage, FileDto, KnowledgePageTreeNode } from '../../types';
 
-export type ItemType = 'page' | 'file';
+export type ItemType = 'page' | 'file' | 'folder';
 
 export interface UnifiedItem {
     id: string;
@@ -15,7 +15,12 @@ export interface UnifiedItem {
     mimeType?: string;
     fileName?: string;
     sourceFileId?: string;
-    originalItem: KnowledgePage | FileDto;
+    spaceId?: string;
+    treeNodeId?: string;
+    parentTreeNodeId?: string | null;
+    treeDepth?: number;
+    sortOrder?: number;
+    originalItem: KnowledgePage | FileDto | KnowledgePageTreeNode;
 }
 
 export type TypeFilter = 'ALL' | 'page' | 'file';

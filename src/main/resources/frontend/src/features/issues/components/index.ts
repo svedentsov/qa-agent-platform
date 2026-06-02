@@ -4,7 +4,6 @@
 
 // Общие компоненты
 export { StatusBadge } from './StatusBadge';
-export { PriorityBadge } from './PriorityBadge';
 
 // Компоненты списка задач
 export { IssuesPageToolbar } from './IssuesPageToolbar';

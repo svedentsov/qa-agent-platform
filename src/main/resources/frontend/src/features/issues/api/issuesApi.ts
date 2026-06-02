@@ -5,7 +5,8 @@ import {
   IssueSearchRequest,
   IssueCommentDto,
   IssueLinkDto,
-  IssueAnalyticsDto
+  IssueAnalyticsDto,
+  IssueStatus
 } from '../types';
 
 const API_BASE = '/api/v1/issues';
@@ -253,7 +254,7 @@ export async function bulkDeleteIssues(ids: string[]): Promise<void> {
   }
 }
 
-export async function bulkUpdateStatus(ids: string[], status: string): Promise<void> {
+export async function bulkUpdateStatus(ids: string[], status: IssueStatus): Promise<void> {
   const response = await fetch(`${API_BASE}/bulk/status`, {
     method: 'POST',
     headers: buildHeaders(),

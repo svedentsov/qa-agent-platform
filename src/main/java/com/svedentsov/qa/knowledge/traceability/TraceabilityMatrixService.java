@@ -99,7 +99,6 @@ public class TraceabilityMatrixService {
                     return TraceabilityMatrixDto.KnowledgePageRow.builder()
                             .id(page.getId())
                             .title(page.getTitle())
-                            .collectionName(null) // KnowledgePage не имеет collectionId
                             .linkedTestCasesCount(linkedCount)
                             .coveragePercentage(Math.round(coverage * 100.0) / 100.0)
                             .lastModified(toLocalDateTime(page.getUpdatedAt()))

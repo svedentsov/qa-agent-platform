@@ -26,6 +26,7 @@ export const TableCheckbox: React.FC<TableCheckboxProps> = ({
       disabled={disabled}
       onChange={onChange}
       onClick={onClick}
+      readOnly={!onChange}
     />
   );
 };

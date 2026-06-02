@@ -359,17 +359,17 @@ export const TestPlansTab: React.FC<TestPlansTabProps> = ({ projectId, isCreateM
           }
           right={
             <>
+              <SearchInput
+                placeholder="Поиск планов..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
               <FilterButton
                 tooltip={activePlanFiltersCount > 0 ? `Фильтры: ${activePlanFiltersCount}` : 'Фильтры'}
                 active={showFilters || hasActivePlanFilters}
                 count={activePlanFiltersCount}
                 onClick={() => setShowFilters(prev => !prev)}
                 onClearFilters={clearPlanFilters}
-              />
-              <SearchInput
-                placeholder="Поиск планов..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
               />
             </>
           }

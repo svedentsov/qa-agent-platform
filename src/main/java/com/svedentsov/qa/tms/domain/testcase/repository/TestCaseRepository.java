@@ -14,6 +14,14 @@ import java.util.UUID;
 @Repository
 public interface TestCaseRepository extends R2dbcRepository<TestCase, UUID> {
 
+    interface ProjectStatusCount {
+        UUID getProjectId();
+
+        String getStatus();
+
+        Long getTotal();
+    }
+
     Flux<TestCase> findAllByProjectIdOrderByCreatedAtDesc(UUID projectId);
 
     Flux<TestCase> findAllByProjectIdAndStatusNotOrderByCreatedAtDesc(UUID projectId, TestCaseStatus status);
@@ -23,6 +31,14 @@ public interface TestCaseRepository extends R2dbcRepository<TestCase, UUID> {
     Mono<Long> countByProjectIdAndStatus(UUID projectId, TestCaseStatus status);
 
     Mono<Long> countByProjectId(UUID projectId);
+
+    @Query("""
+            SELECT project_id, status, COUNT(*) AS total
+            FROM test_cases
+            WHERE project_id = ANY(:projectIds)
+            GROUP BY project_id, status
+            """)
+    Flux<ProjectStatusCount> countByProjectIdsGroupedByStatus(@Param("projectIds") UUID[] projectIds);
 
     Mono<TestCase> findByTitleAndProjectId(String title, UUID projectId);
 

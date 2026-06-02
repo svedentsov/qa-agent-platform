@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { InputHTMLAttributes, useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { Loader2, Link, CheckCircle, AlertCircle, RefreshCw } from 'lucide-react';
@@ -39,7 +39,12 @@ export const LlmConnectionPanel = () => {
         staleTime: 1000 * 60 * 5 // 5 минут
     });
 
-    const BufferedInput = ({ value, onCommit, type = 'text' }: { value: string, onCommit: (val: string) => void, type?: string }) => {
+    const BufferedInput = ({
+        value,
+        onCommit,
+        type = 'text',
+        ...inputProps
+    }: { value: string, onCommit: (val: string) => void, type?: string } & InputHTMLAttributes<HTMLInputElement>) => {
         const [localValue, setLocalValue] = useState(value);
         useEffect(() => setLocalValue(value), [value]);
 
@@ -47,6 +52,7 @@ export const LlmConnectionPanel = () => {
             <SettingInput
                 type={type}
                 value={localValue}
+                {...inputProps}
                 onChange={(e) => setLocalValue(e.target.value)}
                 onBlur={() => { if (localValue !== value) onCommit(localValue); }}
                 onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}

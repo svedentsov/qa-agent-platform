@@ -26,7 +26,7 @@ public class KnowledgePage {
     // Версионирование
     private Integer version;
     private UUID previousVersionId;
-    private UUID collectionId;
+    private UUID spaceId;
     private String changeDescription;
     private UUID sourceFileId;
 

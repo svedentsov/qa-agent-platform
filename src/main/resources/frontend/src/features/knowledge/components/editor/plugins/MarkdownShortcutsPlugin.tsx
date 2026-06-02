@@ -54,8 +54,10 @@ export function MarkdownShortcutsPlugin(): null {
 
         const anchor = selection.anchor;
         const node = anchor.getNode();
-        
-        if (!node.isSimpleText()) return false;
+
+    if (!(node instanceof TextNode) || !node.isSimpleText()) {
+      return false;
+    }
         
         const textContent = node.getTextContent();
         const textOffset = anchor.offset;

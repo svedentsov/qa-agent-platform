@@ -16,6 +16,7 @@ import {
   getTableElement,
   TableNode,
   TableCellNode,
+  TableDOMCell,
 } from '@lexical/table';
 import { mergeRegister } from '@lexical/utils';
 import {
@@ -45,13 +46,6 @@ type PointerDraggingDirection = 'right' | 'bottom';
 const MIN_ROW_HEIGHT = 33;
 const MIN_COLUMN_WIDTH = 92;
 const ACTIVE_RESIZER_COLOR = '#76b6ff';
-
-interface TableDOMCell {
-  elem: HTMLElement;
-  hasBackgroundColor: boolean;
-  height: number;
-  width: number;
-}
 
 function TableCellResizer({ editor }: { editor: LexicalEditor }): JSX.Element {
   const targetRef = useRef<HTMLElement | null>(null);
@@ -267,7 +261,7 @@ function TableCellResizer({ editor }: { editor: LexicalEditor }): JSX.Element {
         const row = tableCellNode.getParent();
         if (!$isTableRowNode(row)) return;
         
-        const cells = row.getChildren();
+        const cells = row.getChildren<TableCellNode>();
         let columnIndex = 0;
         for (const cell of cells) {
           if (cell.is(tableCellNode)) break;

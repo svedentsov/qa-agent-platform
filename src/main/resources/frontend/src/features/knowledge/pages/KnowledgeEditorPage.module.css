@@ -5,60 +5,82 @@
 .pageContainer {
     display: flex;
     flex-direction: column;
-    height: 100%;
+    flex: 1;
+    min-height: 0;
     background: var(--page-background-color);
+}
+
+.documentHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    gap: 16px;
+    height: 48px;
+    min-height: 48px;
+    margin: 0;
+    padding: 0 16px;
+    border-bottom: 1px solid hsl(var(--border));
+    background: hsl(var(--background));
+    box-sizing: border-box;
+    flex-shrink: 0;
+}
+
+.documentHeaderEditing {
+    height: 48px;
+    min-height: 48px;
+    position: relative;
+    z-index: 12;
+}
+
+.documentHeaderEditing .headerTitle {
+    overflow: visible;
 }
 
 .headerTitle {
     display: flex;
     align-items: center;
-    gap: 12px;
+    min-width: 0;
+    overflow: hidden;
+    flex: 1 1 auto;
 }
 
-.titleInput {
-    font-size: 20px;
-    font-weight: 600;
-    background: transparent;
-    border: none;
-    outline: none;
+.toolbarSlot {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+}
+
+.documentHeaderEditing .toolbarSlot :global([role="toolbar"]) {
+    border-bottom: 0;
+    padding-left: 0;
+    padding-right: 0;
+}
+
+.documentTitle {
+    margin: 0;
+    min-width: 0;
+    overflow: hidden;
     color: hsl(var(--foreground));
-    min-width: 300px;
-    position: relative;
-    z-index: 20;
-    pointer-events: auto;
-    user-select: text;
-}
-
-.titleInput::placeholder {
-    color: hsl(var(--muted-foreground));
-}
-
-.titleInput:focus {
-    border-bottom: 2px solid hsl(var(--primary));
-}
-
-.titleStatic {
     font-size: 20px;
     font-weight: 600;
-    color: hsl(var(--muted-foreground));
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .headerActions {
     display: flex;
     align-items: center;
-    gap: 12px;
+    justify-content: flex-end;
+    gap: 8px;
+    flex: 0 0 auto;
+    padding-top: 0;
 }
 
 .headerActions > *:first-child {
-    margin-right: -4px;
-}
-
-.dirtyIndicator {
-    font-size: 12px;
-    color: hsl(var(--warning));
-    padding: 4px 8px;
-    background: hsl(var(--warning) / 0.1);
-    border-radius: 4px;
+    margin-right: 0;
 }
 
 .saveConfirmation {
@@ -70,9 +92,50 @@
     animation: fadeIn 0.3s ease;
 }
 
+.documentStatusBubble {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 16px;
+    z-index: 14;
+    max-width: min(280px, calc(100vw - 48px));
+    padding: 8px 10px;
+    border: 1px solid hsl(var(--warning) / 0.32);
+    border-radius: 6px;
+    background: hsl(var(--background));
+    box-shadow: 0 8px 24px hsl(var(--foreground) / 0.12);
+    color: hsl(var(--warning));
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.35;
+    pointer-events: none;
+    white-space: nowrap;
+    animation: fadeIn 0.2s ease;
+}
+
+.documentStatusBubble::before {
+    content: '';
+    position: absolute;
+    top: -5px;
+    right: 28px;
+    width: 8px;
+    height: 8px;
+    border-top: 1px solid hsl(var(--warning) / 0.32);
+    border-left: 1px solid hsl(var(--warning) / 0.32);
+    background: hsl(var(--background));
+    transform: rotate(45deg);
+}
+
 @keyframes fadeIn {
     from { opacity: 0; transform: translateY(-4px); }
     to { opacity: 1; transform: translateY(0); }
+}
+
+.documentBody {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
 }
 
 .errorBanner {
@@ -80,6 +143,17 @@
     background: hsl(var(--destructive) / 0.1);
     color: hsl(var(--destructive));
     border-bottom: 1px solid hsl(var(--destructive) / 0.2);
+}
+
+.editorLoadingState {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    color: hsl(var(--muted-foreground));
 }
 
 .editorContainer {
@@ -93,6 +167,22 @@
 .editor {
     flex: 1;
     height: 100%;
+}
+
+@media (max-width: 1080px) {
+    .documentHeader {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 8px;
+        height: auto;
+        padding: 8px 16px;
+    }
+
+    .headerActions {
+        justify-content: flex-start;
+        overflow-x: auto;
+        width: 100%;
+    }
 }
 
 .spinner {

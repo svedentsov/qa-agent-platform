@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Play, Loader2, FileText, File, Settings, Link } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { UnifiedItem } from '../types';
-import { TestCaseProject } from '../../tms/types';
+import { TestCaseProject, TestCaseTypeType } from '../../tms/types';
 import * as testCaseApi from '../../tms/api/testCaseApi';
 import { generateTestsFromFile, api } from '../../../api';
 import { useRouter } from '../../../hooks/useRouter';
@@ -24,7 +24,7 @@ interface GenerateTestsModalProps {
   items: UnifiedItem[];
 }
 
-type TestType = 'POSITIVE' | 'NEGATIVE' | 'BOUNDARY';
+type TestType = TestCaseTypeType;
 
 export const GenerateTestsModal: React.FC<GenerateTestsModalProps> = ({
   isOpen,
@@ -38,7 +38,7 @@ export const GenerateTestsModal: React.FC<GenerateTestsModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   
   // Общие настройки генерации тестов
-  const [testTypes, setTestTypes] = useState<TestType[]>(['POSITIVE', 'NEGATIVE', 'BOUNDARY']);
+  const [testTypes, setTestTypes] = useState<TestType[]>(['POSITIVE', 'NEGATIVE', 'EDGE_CASE']);
   const [testCount, setTestCount] = useState<number>(5);
   const [assignedTo, setAssignedTo] = useState<string>('');
   const [additionalContext, setAdditionalContext] = useState<string>('');
@@ -293,8 +293,8 @@ export const GenerateTestsModal: React.FC<GenerateTestsModalProps> = ({
                   Негативные
                 </Checkbox>
                 <Checkbox
-                  checked={testTypes.includes('BOUNDARY')}
-                  onChange={() => handleTestTypeToggle('BOUNDARY')}
+                  checked={testTypes.includes('EDGE_CASE')}
+                  onChange={() => handleTestTypeToggle('EDGE_CASE')}
                   disabled={isSubmitting}
                 >
                   Граничные

@@ -25,8 +25,7 @@ export const AgentListItem: FC<AgentListItemProps> = memo(({ agent, onTest }) =>
     }
   };
 
-  const handleCategoryClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleCategoryClick = () => {
     if (agent.category) {
       setCategoryFilter(agent.category);
     }

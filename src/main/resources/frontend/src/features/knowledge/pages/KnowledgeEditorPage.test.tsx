@@ -3,26 +3,77 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import KnowledgeEditorPage from './KnowledgeEditorPage';
 
+const editorMockState = vi.hoisted(() => ({
+    page: null as null | { id: string; title: string; content: string; spaceId?: string | null },
+    title: '',
+    content: '',
+}));
+
+const routeTransitionMock = vi.hoisted(() => ({
+    navigateWithTransition: vi.fn(),
+}));
+
 vi.mock('../../../hooks/useRouter', () => ({
     useRouter: () => ({
         navigate: vi.fn(),
     }),
 }));
 
+vi.mock('../hooks/useKnowledgeRouteTransition', () => ({
+    useKnowledgeRouteTransition: () => routeTransitionMock,
+}));
+
 vi.mock('../components/editor', async () => {
     const React = await import('react');
-    const KnowledgeEditor = React.memo(({ onChange }: { onChange: (content: string) => void }) => {
+    const KnowledgeEditor = React.memo(({
+        initialContent,
+        onChange,
+        showPageTitle = true,
+        pageTitle,
+        pageTitlePlaceholder,
+        canEditTitle,
+        onTitleChange,
+    }: {
+        initialContent?: string;
+        onChange: (content: string) => void;
+        showPageTitle?: boolean;
+        pageTitle?: string;
+        pageTitlePlaceholder?: string;
+        canEditTitle?: boolean;
+        onTitleChange?: (title: string) => void;
+    }) => {
         const editorRef = React.useRef<HTMLTextAreaElement>(null);
 
         React.useEffect(() => {
-            editorRef.current?.focus();
-        });
+            if (
+                document.activeElement instanceof HTMLInputElement &&
+                document.activeElement.getAttribute('aria-label') === pageTitlePlaceholder
+            ) {
+                return;
+            }
 
-        return React.createElement('textarea', {
-            ref: editorRef,
-            'aria-label': 'Редактор',
-            onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => onChange(event.currentTarget.value),
-        });
+            editorRef.current?.focus();
+        }, [pageTitlePlaceholder]);
+
+        return React.createElement(
+            React.Fragment,
+            null,
+            showPageTitle && (canEditTitle
+                ? React.createElement('input', {
+                    defaultValue: pageTitle,
+                    placeholder: pageTitlePlaceholder,
+                    'aria-label': pageTitlePlaceholder,
+                    onChange: (event: React.ChangeEvent<HTMLInputElement>) => onTitleChange?.(event.currentTarget.value),
+                })
+                : React.createElement('h1', {}, pageTitle || pageTitlePlaceholder)),
+            React.createElement('textarea', {
+                ref: editorRef,
+                'data-testid': 'knowledge-editor',
+                defaultValue: initialContent,
+                'aria-label': 'Редактор',
+                onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => onChange(event.currentTarget.value),
+            })
+        );
     });
 
     return {
@@ -30,19 +81,37 @@ vi.mock('../components/editor', async () => {
     };
 });
 
-vi.mock('../components/CollectionListSidebar', () => ({
-    CollectionListSidebar: () => null,
+vi.mock('../components/KnowledgeTreeSidebar', () => ({
+    KnowledgeTreeSidebar: () => null,
+}));
+
+vi.mock('../components/KnowledgePageHeader', () => ({
+    KnowledgePageHeader: () => null,
+}));
+
+vi.mock('../hooks/useKnowledgeTree', () => ({
+    useKnowledgeTree: () => ({
+        items: [],
+        isLoading: false,
+    }),
+}));
+
+vi.mock('../hooks/useFileUpload', () => ({
+    useFileUpload: () => ({
+        uploads: [],
+        uploadFilesAsync: vi.fn(),
+    }),
 }));
 
 vi.mock('../store/useKnowledgeStore', () => ({
     useKnowledgeStore: (selector: (state: unknown) => unknown) =>
         selector({
-            selectedCollectionId: null,
-            setSelectedCollectionId: () => undefined,
-            isCollectionPanelOpen: false,
-            setIsCollectionPanelOpen: () => undefined,
-            setCollectionPanelMode: () => undefined,
-            setEditingCollectionId: () => undefined,
+            selectedSpaceId: null,
+            setSelectedSpaceId: () => undefined,
+            itemSearchTerm: '',
+            setItemSearchTerm: () => undefined,
+            isDragging: false,
+            setIsDragging: () => undefined,
         }),
 }));
 
@@ -51,11 +120,11 @@ vi.mock('../hooks/useKnowledgeEditor', async () => {
 
     return {
         useKnowledgeEditor: () => {
-            const [title, setTitle] = React.useState('');
-            const [content, setContent] = React.useState('');
+            const [title, setTitle] = React.useState(editorMockState.title);
+            const [content, setContent] = React.useState(editorMockState.content);
 
             return {
-                page: null,
+                page: editorMockState.page,
                 content,
                 title,
                 isLoading: false,
@@ -73,38 +142,72 @@ vi.mock('../hooks/useKnowledgeEditor', async () => {
     };
 });
 
-describe('KnowledgeEditorPage title input', () => {
-    afterEach(cleanup);
-
-    it('keeps caret position when typing title characters in the middle', async () => {
-        const user = userEvent.setup();
-
-        render(<KnowledgeEditorPage itemType="page" />);
-
-        const titleInput = screen.getByPlaceholderText('Название страницы') as HTMLInputElement;
-
-        await user.type(titleInput, 'abcdef');
-        titleInput.setSelectionRange(3, 3);
-
-        await user.keyboard('1');
-        expect(titleInput.value).toBe('abc1def');
-        expect(titleInput.selectionStart).toBe(4);
-
-        await user.keyboard('2');
-        expect(titleInput.value).toBe('abc12def');
-        expect(titleInput.selectionStart).toBe(5);
+describe('KnowledgeEditorPage', () => {
+    afterEach(() => {
+        cleanup();
+        editorMockState.page = null;
+        editorMockState.title = '';
+        editorMockState.content = '';
+        routeTransitionMock.navigateWithTransition.mockClear();
     });
 
-    it('does not let the editor steal focus after a title change', async () => {
+    it('does not show the page title block in edit mode', () => {
+        editorMockState.title = 'Static edit title';
+
+        render(<KnowledgeEditorPage pageId="page-1" itemType="page" />);
+
+        expect(screen.queryByRole('heading', { level: 1, name: 'Static edit title' })).toBeNull();
+        expect(screen.getAllByRole('textbox')).toHaveLength(1);
+        expect(screen.getByTestId('knowledge-editor')).toBeTruthy();
+    });
+
+    it('shows an existing empty page as empty content', () => {
+        editorMockState.page = {
+            id: 'empty-page',
+            title: 'empty page',
+            content: '',
+            spaceId: 'space-1',
+        };
+        editorMockState.title = 'empty page';
+        editorMockState.content = 'previous page content';
+
+        render(<KnowledgeEditorPage pageId="empty-page" readOnly />);
+
+        const editor = screen.getByTestId('knowledge-editor') as HTMLTextAreaElement;
+        expect(editor.value).toBe('');
+    });
+
+    it('shows the page title and edit action in view mode', () => {
+        editorMockState.title = 'Header page title';
+
+        render(<KnowledgeEditorPage pageId="page-1" readOnly />);
+
+        const title = screen.getByRole('heading', { level: 1, name: 'Header page title' });
+        expect(title).toBeTruthy();
+        expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+        expect(screen.getAllByRole('button')).toHaveLength(2);
+    });
+
+    it('starts page content editing from view mode', async () => {
+        const user = userEvent.setup();
+        editorMockState.title = 'Header page title';
+
+        render(<KnowledgeEditorPage pageId="page-1" readOnly />);
+
+        const [, editButton] = screen.getAllByRole('button');
+        await user.click(editButton);
+
+        expect(routeTransitionMock.navigateWithTransition).toHaveBeenCalledWith('/knowledge/page-1/edit');
+    });
+
+    it('returns from page editing to the page view', async () => {
         const user = userEvent.setup();
 
-        render(<KnowledgeEditorPage itemType="page" />);
+        render(<KnowledgeEditorPage pageId="page-1" itemType="page" />);
 
-        const titleInput = screen.getByRole('textbox', { name: 'Название страницы' }) as HTMLInputElement;
+        const [backButton] = screen.getAllByRole('button');
+        await user.click(backButton);
 
-        await user.click(titleInput);
-        await user.type(titleInput, 'a');
-
-        expect(document.activeElement).toBe(titleInput);
+        expect(routeTransitionMock.navigateWithTransition).toHaveBeenCalledWith('/knowledge/page-1');
     });
 });

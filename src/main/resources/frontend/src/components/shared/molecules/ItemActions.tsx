@@ -41,6 +41,9 @@ export const ItemActions: React.FC<ItemActionsProps> = memo(({
 
   const handleItemClick = useCallback((item: DropdownItem) => (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (item.disabled) {
+      return;
+    }
     setIsMenuOpen(false);
     item.onClick?.();
   }, []);
@@ -72,6 +75,7 @@ export const ItemActions: React.FC<ItemActionsProps> = memo(({
               key={item.key}
               className={`${styles.menuItem} ${item.variant === 'danger' ? styles.menuItemDanger : ''}`}
               onClick={handleItemClick(item)}
+              disabled={item.disabled}
             >
               {item.icon && <span className={styles.menuIcon}>{item.icon}</span>}
               <span>{item.label}</span>

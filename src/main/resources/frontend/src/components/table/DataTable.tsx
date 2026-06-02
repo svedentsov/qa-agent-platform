@@ -1,11 +1,12 @@
-import React, { useMemo, useCallback, useState, useRef } from 'react';
+import React, { useMemo, useCallback, useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Settings } from 'lucide-react';
 import { DataTableProps, SortState } from './types';
 import { naturalSortCompare } from '../../utils/formatters';
 import { TableHeader } from './molecules/TableHeader';
 import { TableRow } from './molecules/TableRow';
 import { TableColumnSettings } from './molecules/TableColumnSettings';
-import { useDragSelection } from './hooks/useDragSelection';
+import { type SelectionRect, useDragSelection } from './hooks/useDragSelection';
 import { ScrollOverlay } from '../scroll/organisms/ScrollOverlay';
 import styles from './styles/Table.module.css';
 
@@ -23,6 +24,8 @@ const extractMinTrackWidth = (width: string): number => {
   // Fallback for flexible tracks (fr/auto/etc): keep a practical minimum.
   return 120;
 };
+
+type SelectionUpdater = Set<string> | ((current: Set<string>) => Set<string>);
 
 export const DataTable = <T,>({
   data,
@@ -57,6 +60,9 @@ export const DataTable = <T,>({
 
   // Ref для контейнера таблицы (для вычисления координат рамки)
   const tableContainerRef = useRef<HTMLDivElement>(null);
+  const selectionRectElementRef = useRef<HTMLDivElement | null>(null);
+  const latestSelectionRectRef = useRef<SelectionRect | null>(null);
+  const selectionRectFrameRef = useRef<number | null>(null);
 
   // Внутреннее состояние выделения для drag selection (если внешнее не предоставлено)
   const [internalSelectedIds, setInternalSelectedIds] = useState<Set<string>>(new Set());
@@ -65,13 +71,15 @@ export const DataTable = <T,>({
   const selectedIds = externalSelectedIds ?? internalSelectedIds;
   
   // Функция для обновления выделения - использует внешнюю или внутреннюю
-  const setSelectedIds = useCallback((ids: Set<string>) => {
+  const setSelectedIds = useCallback((ids: SelectionUpdater) => {
     if (onSelectIds) {
-      onSelectIds(ids);
+      onSelectIds(ids instanceof Set ? ids : ids(selectedIds));
     } else {
       setInternalSelectedIds(ids);
     }
-  }, [onSelectIds]);
+  }, [onSelectIds, selectedIds]);
+
+  const selectionAnchorIdRef = useRef<string | null>(null);
 
   const handleSort = useCallback((field: string) => {
     if (onSort) {
@@ -113,6 +121,34 @@ export const DataTable = <T,>({
     [sortedData, getItemId]
   );
 
+  const getSelectionAnchorId = useCallback((fallbackId: string) => {
+    if (selectionAnchorIdRef.current && sortedItemIds.includes(selectionAnchorIdRef.current)) {
+      return selectionAnchorIdRef.current;
+    }
+
+    return sortedItemIds.find(id => selectedIds.has(id)) ?? fallbackId;
+  }, [selectedIds, sortedItemIds]);
+
+  const selectRange = useCallback((fromId: string, toId: string) => {
+    const fromIndex = sortedItemIds.indexOf(fromId);
+    const toIndex = sortedItemIds.indexOf(toId);
+
+    if (fromIndex === -1 || toIndex === -1) {
+      setSelectedIds(prev => new Set(prev).add(toId));
+      return;
+    }
+
+    const start = Math.min(fromIndex, toIndex);
+    const end = Math.max(fromIndex, toIndex);
+    const rangeIds = sortedItemIds.slice(start, end + 1);
+
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      rangeIds.forEach(id => next.add(id));
+      return next;
+    });
+  }, [setSelectedIds, sortedItemIds]);
+
   // Функция переключения выделения строки
   const handleSelectRow = useCallback((id: string) => {
     if (onSelectRow) {
@@ -128,13 +164,64 @@ export const DataTable = <T,>({
         return next;
       });
     }
+    selectionAnchorIdRef.current = id;
   }, [onSelectRow, setSelectedIds]);
+
+  const handleSelectionClick = useCallback((id: string) => (event: React.MouseEvent) => {
+    if (event.shiftKey) {
+      const anchorId = getSelectionAnchorId(id);
+      selectRange(anchorId, id);
+
+      if (!selectionAnchorIdRef.current) {
+        selectionAnchorIdRef.current = anchorId;
+      }
+      return;
+    }
+
+    handleSelectRow(id);
+  }, [getSelectionAnchorId, handleSelectRow, selectRange]);
+
+  const applySelectionRect = useCallback(() => {
+    selectionRectFrameRef.current = null;
+
+    const element = selectionRectElementRef.current;
+    const rect = latestSelectionRectRef.current;
+
+    if (!element || !rect || (rect.width <= 5 && rect.height <= 5)) {
+      if (element) {
+        element.style.display = 'none';
+      }
+      return;
+    }
+
+    element.style.display = 'block';
+    element.style.transform = `translate3d(${rect.left}px, ${rect.top}px, 0)`;
+    element.style.width = `${rect.width}px`;
+    element.style.height = `${rect.height}px`;
+  }, []);
+
+  const handleSelectionRectChange = useCallback((rect: SelectionRect | null) => {
+    latestSelectionRectRef.current = rect;
+
+    if (selectionRectFrameRef.current === null) {
+      selectionRectFrameRef.current = window.requestAnimationFrame(applySelectionRect);
+    }
+  }, [applySelectionRect]);
+
+  const setSelectionRectElement = useCallback((element: HTMLDivElement | null) => {
+    selectionRectElementRef.current = element;
+    applySelectionRect();
+  }, [applySelectionRect]);
+
+  useEffect(() => () => {
+    if (selectionRectFrameRef.current !== null) {
+      window.cancelAnimationFrame(selectionRectFrameRef.current);
+    }
+  }, []);
 
   // Drag selection hook
   const {
     isSelecting: isDragSelecting,
-    hasDragged,
-    selectionRect,
     startSelection,
     startAreaSelection,
     updateSelection,
@@ -145,6 +232,9 @@ export const DataTable = <T,>({
     onSelectIds: setSelectedIds,
     onSelectRow: handleSelectRow,
     containerRef: tableContainerRef,
+    selectOnMouseUpWithoutDrag: false,
+    onSelectionRectChange: handleSelectionRectChange,
+    trackSelectionRectState: false,
   });
 
   const isInteractiveTableTarget = useCallback((target: HTMLElement) => (
@@ -165,12 +255,19 @@ export const DataTable = <T,>({
   const handleRowMouseDown = useCallback((id: string) => (e: React.MouseEvent) => {
     // Проверяем, что клик был по строке (не по ссылке, кнопке или чекбоксу)
     const target = e.target as HTMLElement;
-    const isInteractiveElement = isInteractiveTableTarget(target);
+    const isSelectionBlockedTarget = Boolean(
+      target.closest('button') ||
+      target.closest('input') ||
+      target.closest('textarea') ||
+      target.closest('select') ||
+      target.closest(`.${styles.checkboxCell}`)
+    );
     
-    if (!isInteractiveElement && e.button === 0 && isSelectionGesture(e)) {
-      startSelection(id)(e);
+    if (!isSelectionBlockedTarget && e.button === 0 && isSelectionGesture(e)) {
+      e.preventDefault();
+      startSelection(id, 'toggle')(e);
     }
-  }, [isInteractiveTableTarget, isSelectionGesture, startSelection]);
+  }, [isSelectionGesture, startSelection]);
 
   const handleTableContentMouseDown = useCallback((e: React.MouseEvent) => {
     if (e.button !== 0) {
@@ -182,8 +279,18 @@ export const DataTable = <T,>({
       return;
     }
 
+    e.preventDefault();
     startAreaSelection(e);
   }, [isInteractiveTableTarget, startAreaSelection]);
+
+  const handleTableContainerMouseDown = useCallback((e: React.MouseEvent) => {
+    if (e.button !== 0 || e.target !== e.currentTarget) {
+      return;
+    }
+
+    e.preventDefault();
+    startAreaSelection(e);
+  }, [startAreaSelection]);
 
   // Обработчик наведения мыши при drag selection (fallback для обычного наведения)
   const handleRowMouseEnter = useCallback((id: string) => () => {
@@ -285,6 +392,7 @@ export const DataTable = <T,>({
   return (
     <div
       className={`${styles.tableContainer} ${className}`}
+      onMouseDown={handleTableContainerMouseDown}
       onMouseMove={handleMouseMove}
     >
       <TableHeader
@@ -318,7 +426,7 @@ export const DataTable = <T,>({
               gridTemplateColumns={gridTemplateColumns}
               isSelected={selectedIds?.has(itemId)}
               onRowClick={onRowClick}
-              onSelect={onSelectRow ? (e) => onSelectRow(itemId) : undefined}
+              onSelect={handleSelectionClick(itemId)}
               onEdit={onEdit}
               onClone={onClone}
               onDelete={onDelete}
@@ -340,16 +448,13 @@ export const DataTable = <T,>({
       </ScrollOverlay>
 
       {/* Selection Rectangle */}
-      {isDragSelecting && hasDragged && selectionRect && (
+      {isDragSelecting && createPortal(
         <div
+          ref={setSelectionRectElement}
           className={styles.selectionRect}
-          style={{
-            left: selectionRect.left,
-            top: selectionRect.top,
-            width: selectionRect.width,
-            height: selectionRect.height,
-          }}
-        />
+          style={{ display: 'none' }}
+        />,
+        document.body
       )}
     </div>
   );

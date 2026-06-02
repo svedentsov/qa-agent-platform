@@ -509,6 +509,8 @@ export interface ScheduleDashboardRow {
     scheduledJobId: number;
     name: string;
     handlerClass: string;
+    status: JobStatus | string | null;
+    enabled: boolean;
     reliability: number | null;
     failedRuns: number;
     totalRuns: number;

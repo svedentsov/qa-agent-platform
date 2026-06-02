@@ -21,6 +21,8 @@ export type AgentResultType =
   | 'DEBT_ANALYSIS'
   | 'QUALITY_GATE'
   | 'TEST_CASES'
+  | 'REQUIREMENTS'
+  | 'TRACEABILITY_MATRIX'
   | 'SIMILARITY'
   | 'REVIEW'
   | 'GENERIC';
@@ -112,21 +114,21 @@ export const AgentResultViewer: React.FC<AgentResultViewerProps> = ({
       case 'COVERAGE_ANALYSIS':
         return (
           <CoverageAnalysisResult 
-            data={output as CoverageAnalysisData} 
+            data={output as unknown as CoverageAnalysisData} 
           />
         );
 
       case 'DEBT_ANALYSIS':
         return (
           <DebtAnalysisResult 
-            data={output as DebtAnalysisData} 
+            data={output as unknown as DebtAnalysisData} 
           />
         );
 
       case 'QUALITY_GATE':
         return (
           <QualityGateResult 
-            data={output as QualityGateData} 
+            data={output as unknown as QualityGateData} 
           />
         );
 

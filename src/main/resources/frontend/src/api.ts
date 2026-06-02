@@ -15,6 +15,10 @@ import {
     OllamaModel,
     OllamaModelDetails,
     KnowledgePage,
+    KnowledgePageTreeNode,
+    CreatePageTreeNodeRequest,
+    MovePageTreeNodeRequest,
+    UpdateKnowledgePageTitleRequest,
     AgentExecutionHistoryDto,
     AgentExecutionStats,
     PipelineDefinition,
@@ -38,6 +42,13 @@ const USER_PERMISSIONS_STORAGE_KEY = 'user.permissions';
 const USER_ROLES_STORAGE_KEY = 'user.roles';
 
 export type SystemSettingsMap = Record<string, string>;
+
+type ApiRequestOptions = {
+    params?: object;
+    signal?: AbortSignal;
+    headers?: HeadersInit;
+    responseType?: 'json' | 'text' | 'blob' | string;
+};
 
 export interface IntegrationDto {
     id?: string;
@@ -236,7 +247,7 @@ async function* processSSEResponse(response: Response): AsyncGenerator<Universal
 
 export const api = {
     // Generic HTTP methods for use by other modules
-    get: async <T>(endpoint: string, options?: { params?: Record<string, any>; signal?: AbortSignal }): Promise<{ data: T }> => {
+    get: async <T = any>(endpoint: string, options?: ApiRequestOptions): Promise<{ data: T }> => {
         let url = endpoint;
         if (options?.params) {
             const queryParams = new URLSearchParams();
@@ -253,34 +264,38 @@ export const api = {
         const response = await handleApi(() => apiClient<T>(url, { signal: options?.signal }));
         return { data: response };
     },
-    post: async <T>(endpoint: string, data?: any, options?: { signal?: AbortSignal }): Promise<{ data: T }> => {
+    post: async <T = any>(endpoint: string, data?: any, options?: ApiRequestOptions): Promise<{ data: T }> => {
         const response = await handleApi(() => apiClient<T>(endpoint, {
             method: 'POST',
-            body: data ? JSON.stringify(data) : undefined,
-            signal: options?.signal
+            body: data !== undefined ? JSON.stringify(data) : undefined,
+            signal: options?.signal,
+            headers: options?.headers
         }));
         return { data: response };
     },
-    put: async <T>(endpoint: string, data?: any, options?: { signal?: AbortSignal }): Promise<{ data: T }> => {
+    put: async <T = any>(endpoint: string, data?: any, options?: ApiRequestOptions): Promise<{ data: T }> => {
         const response = await handleApi(() => apiClient<T>(endpoint, {
             method: 'PUT',
-            body: data ? JSON.stringify(data) : undefined,
-            signal: options?.signal
+            body: data !== undefined ? JSON.stringify(data) : undefined,
+            signal: options?.signal,
+            headers: options?.headers
         }));
         return { data: response };
     },
-    delete: async <T>(endpoint: string, options?: { signal?: AbortSignal }): Promise<{ data: T }> => {
+    delete: async <T = any>(endpoint: string, options?: ApiRequestOptions): Promise<{ data: T }> => {
         const response = await handleApi(() => apiClient<T>(endpoint, { 
             method: 'DELETE',
-            signal: options?.signal
+            signal: options?.signal,
+            headers: options?.headers
         }));
         return { data: response };
     },
-    patch: async <T>(endpoint: string, data?: any, options?: { signal?: AbortSignal }): Promise<{ data: T }> => {
+    patch: async <T = any>(endpoint: string, data?: any, options?: ApiRequestOptions): Promise<{ data: T }> => {
         const response = await handleApi(() => apiClient<T>(endpoint, {
             method: 'PATCH',
-            body: data ? JSON.stringify(data) : undefined,
-            signal: options?.signal
+            body: data !== undefined ? JSON.stringify(data) : undefined,
+            signal: options?.signal,
+            headers: options?.headers
         }));
         return { data: response };
     },
@@ -324,10 +339,11 @@ export const api = {
         });
         return handleApi(() => apiClient<Page<FileDto>>(`/files?${queryParams.toString()}`));
     },
-    uploadFile: (file: File) => {
+    uploadFile: (file: File, spaceId?: string | null) => {
         const formData = new FormData();
         formData.append('file', file);
-        return handleApi(() => apiClientMultipart<FileDto>('/files', formData));
+        const query = spaceId ? `?spaceId=${encodeURIComponent(spaceId)}` : '';
+        return handleApi(() => apiClientMultipart<FileDto>(`/files${query}`, formData));
     },
     deleteFiles: (fileIds: string[]) => handleApi(() => apiClientVoid(`/files`, {
         method: 'DELETE',
@@ -451,10 +467,30 @@ export const api = {
         method: 'PUT',
         body: JSON.stringify(data)
     })),
+    updateKnowledgePageTitle: (id: string, data: UpdateKnowledgePageTitleRequest) => handleApi(() => apiClient<KnowledgePage>(`/knowledge-base/${id}/title`, {
+        method: 'PATCH',
+        body: JSON.stringify(data)
+    })),
     deleteKnowledgePage: (id: string) => handleApi(() => apiClientVoid(`/knowledge-base/${id}`, {method: 'DELETE'})),
     reindexKnowledgePages: (ids: string[]) => handleApi(() => apiClient<KnowledgePage[]>('/knowledge-base/reindex', {
         method: 'POST',
         body: JSON.stringify(ids)
+    })),
+    getKnowledgePageTree: (spaceId?: string | null) => {
+        const query = spaceId ? `?spaceId=${encodeURIComponent(spaceId)}` : '';
+        return handleApi(() => apiClient<KnowledgePageTreeNode[]>(`/knowledge/page-tree${query}`));
+    },
+    createKnowledgePageTreeNode: (data: CreatePageTreeNodeRequest) => handleApi(() => apiClient<KnowledgePageTreeNode>('/knowledge/page-tree', {
+        method: 'POST',
+        body: JSON.stringify(data)
+    })),
+    moveKnowledgePageTreeNode: (id: string, data: MovePageTreeNodeRequest) => handleApi(() => apiClientVoid(`/knowledge/page-tree/${id}/move`, {
+        method: 'PUT',
+        body: JSON.stringify(data)
+    })),
+    reorderKnowledgePageTree: (nodeIds: string[]) => handleApi(() => apiClientVoid('/knowledge/page-tree/reorder', {
+        method: 'PUT',
+        body: JSON.stringify({nodeIds})
     })),
 
     trackTaskStream: async function* (taskId: string): AsyncGenerator<UniversalStreamResponse, void, undefined> {

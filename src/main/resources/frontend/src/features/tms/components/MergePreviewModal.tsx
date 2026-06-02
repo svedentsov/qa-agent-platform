@@ -238,7 +238,7 @@ export const MergePreviewModal: React.FC<Props> = ({
     }
   };
 
-  const updateStep = (index: number, field: 'step' | 'testData' | 'expectedResult', value: string) => {
+  const updateStep = (index: number, field: 'step' | 'action' | 'testData' | 'expectedResult', value: string) => {
     setEditedSteps(prev => {
       const updated = [...prev];
       // Маппинг: step -> action

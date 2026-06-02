@@ -1,5 +1,28 @@
 /* Стили специфичные для KnowledgeBasePage */
 
+.knowledgePageHeader {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-height: 52px;
+    padding: 8px 16px;
+    border-bottom: 1px solid hsl(var(--border));
+    background-color: hsl(var(--background));
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    box-sizing: border-box;
+    flex-shrink: 0;
+}
+
+.pageHeaderActions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    flex: 0 0 auto;
+}
+
 /* Table Wrapper - как в TestCasesPage */
 .tableWrapper {
     flex: 1;
@@ -61,4 +84,18 @@
 
 .dropdownItem:last-child {
     border-radius: 0 0 var(--radius) var(--radius);
+}
+
+@media (max-width: 1080px) {
+    .knowledgePageHeader {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .pageHeaderActions {
+        justify-content: flex-start;
+        overflow-x: auto;
+        width: 100%;
+    }
 }

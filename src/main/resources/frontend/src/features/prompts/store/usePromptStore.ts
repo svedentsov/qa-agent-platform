@@ -43,6 +43,7 @@ interface PromptState {
     
     // Actions - Selection
     toggleSelect: (id: string) => void;
+    setSelectedIds: (ids: Set<string>) => void;
     toggleSelectAll: () => void;
     clearSelection: () => void;
     
@@ -170,6 +171,10 @@ export const usePromptStore = create<PromptState>((set, get) => ({
             newSelectedIds.add(id);
         }
         set({ selectedIds: newSelectedIds });
+    },
+
+    setSelectedIds: (ids) => {
+        set({ selectedIds: new Set(ids) });
     },
     
     toggleSelectAll: () => {

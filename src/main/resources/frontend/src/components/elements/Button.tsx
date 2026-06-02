@@ -2,7 +2,7 @@ import React from 'react';
 import { Loader2 } from 'lucide-react';
 import styles from './Button.module.css';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'success' | 'ghost' | 'outline' | 'link' | 'black';
+export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'destructive' | 'success' | 'ghost' | 'outline' | 'link' | 'black';
 export type ButtonSize = 'small' | 'medium' | 'large';
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -49,6 +49,7 @@ export const Button: React.FC<ButtonProps> = ({
     primary: styles.buttonPrimary,
     secondary: styles.buttonSecondary,
     danger: styles.buttonDanger,
+    destructive: styles.buttonDanger,
     success: styles.buttonSuccess,
     ghost: styles.buttonGhost,
     outline: styles.buttonOutline,

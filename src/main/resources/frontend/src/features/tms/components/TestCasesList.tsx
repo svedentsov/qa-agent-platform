@@ -675,17 +675,17 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                     }
                     right={
                         <>
+                            <SearchInput
+                                placeholder="Поиск тест-кейсов..."
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                            />
                             <FilterButton
                                 tooltip={activeFiltersCount > 0 ? `Фильтры: ${activeFiltersCount}` : 'Фильтры'}
                                 active={showFilters || hasActiveFilters}
                                 count={activeFiltersCount}
                                 onClearFilters={clearFilters}
                                 onClick={() => setShowFilters(prev => !prev)}
-                            />
-                            <SearchInput
-                                placeholder="Поиск тест-кейсов..."
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
                             />
                             <ViewModeToggle value={viewMode} onChange={setViewMode} />
                         </>

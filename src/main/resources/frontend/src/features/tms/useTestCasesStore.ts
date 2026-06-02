@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 // Тип поля сортировки (синхронизирован с SortField в TestCasesTable/types.ts)
-export type SortField = 'title' | 'steps' | 'type' | 'priority' | 'status' | 'progress' | 'tokens' | 'generationDuration' | 'createdAt' | 'createdBy';
+export type SortField = 'title' | 'steps' | 'type' | 'priority' | 'status' | 'progress' | 'tokens' | 'generationDuration' | 'createdAt' | 'updatedAt' | 'createdBy';
 
 interface PendingNavigation {
   path: string;
@@ -18,6 +18,8 @@ interface GenerationState {
 interface TestCasesState {
   searchTerm: string;
   setSearchTerm: (term: string) => void;
+  projectSearchTerm: string;
+  setProjectSearchTerm: (term: string) => void;
   selectedProjectId: string | null;
   setSelectedProjectId: (id: string | null) => void;
   // Timestamp последнего выбора проекта (для триггера ре-рендера при выборе того же проекта)
@@ -44,6 +46,8 @@ interface TestCasesState {
 export const useTestCasesStore = create<TestCasesState>((set) => ({
   searchTerm: '',
   setSearchTerm: (term) => set({ searchTerm: term }),
+  projectSearchTerm: '',
+  setProjectSearchTerm: (term) => set({ projectSearchTerm: term }),
   selectedProjectId: null,
   setSelectedProjectId: (id) => set({ 
     selectedProjectId: id,

@@ -61,4 +61,8 @@ public class FileMetadata {
     @Column("project_id")
     @JsonProperty("projectId")
     private UUID projectId;
+
+    @Column("space_id")
+    @JsonProperty("spaceId")
+    private UUID spaceId;
 }

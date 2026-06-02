@@ -5,7 +5,7 @@ import tooltipStyles from '../../../components/shared/tooltip.module.css';
 import styles from './CategoryCell.module.css';
 
 interface CategoryCellProps {
-  category?: AgentCategory;
+  category?: AgentCategory | string;
   categoryInfo?: CategoryInfo;
   onClick?: () => void;
   size?: 'sm' | 'md' | 'lg';

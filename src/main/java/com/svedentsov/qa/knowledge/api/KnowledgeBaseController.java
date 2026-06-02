@@ -1,6 +1,7 @@
 package com.svedentsov.qa.knowledge.api;
 
 import com.svedentsov.qa.knowledge.domain.KnowledgePage;
+import com.svedentsov.qa.knowledge.dto.UpdateKnowledgePageTitleRequest;
 import com.svedentsov.qa.knowledge.service.KnowledgeBaseService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -38,6 +39,11 @@ public class KnowledgeBaseController {
     public Mono<KnowledgePage> update(@PathVariable UUID id, @RequestBody KnowledgePage page) {
         page.setId(id);
         return service.savePage(page);
+    }
+
+    @PatchMapping("/{id}/title")
+    public Mono<KnowledgePage> updateTitle(@PathVariable UUID id, @RequestBody UpdateKnowledgePageTitleRequest request) {
+        return service.updatePageTitle(id, request == null ? null : request.getTitle());
     }
 
     @DeleteMapping("/{id}")

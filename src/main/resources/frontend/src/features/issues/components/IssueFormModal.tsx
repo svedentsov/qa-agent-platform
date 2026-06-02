@@ -112,7 +112,7 @@ export const IssueFormModal: React.FC<IssueFormModalProps> = ({ isOpen, onClose,
             return null;
         }
 
-        const estimatedHours = formData.estimatedHours == null || formData.estimatedHours === ''
+        const estimatedHours = formData.estimatedHours == null
             ? undefined
             : Math.round(Number(formData.estimatedHours));
 

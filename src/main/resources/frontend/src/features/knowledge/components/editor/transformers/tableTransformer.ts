@@ -20,7 +20,6 @@ import {
   TableRowNode,
 } from '@lexical/table';
 import {
-  ElementTransformer,
   LexicalNode,
   $isParagraphNode,
   $isTextNode,
@@ -30,6 +29,7 @@ import {
   $convertToMarkdownString,
   TRANSFORMERS,
   Transformer,
+  type ElementTransformer,
 } from '@lexical/markdown';
 
 const TABLE_ROW_REG_EXP = /^(?:\|)(.+)(?:\|)\s?$/;

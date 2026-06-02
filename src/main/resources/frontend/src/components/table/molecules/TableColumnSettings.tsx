@@ -1,16 +1,16 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { TableColumnSettingsProps, ColumnDef } from '../types';
+import { TableColumnSettingsProps } from '../types';
 import { Eye, EyeOff, ChevronUp, ChevronDown, RotateCcw } from 'lucide-react';
 import styles from '../styles/Table.module.css';
 
-export const TableColumnSettings: React.FC<TableColumnSettingsProps> = ({
+export const TableColumnSettings = <T,>({
   columns,
   onToggleVisibility,
   onMoveColumn,
   onReset,
   trigger,
-}) => {
+}: TableColumnSettingsProps<T>) => {
   const [isOpen, setIsOpen] = useState(false);
   const [position, setPosition] = useState({ top: 0, left: 0 });
   const triggerRef = useRef<HTMLDivElement>(null);

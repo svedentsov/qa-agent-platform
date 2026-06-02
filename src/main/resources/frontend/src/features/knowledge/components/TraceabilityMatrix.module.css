@@ -251,15 +251,6 @@
   font-weight: 500;
 }
 
-.collectionBadge {
-  flex-shrink: 0;
-  padding: 2px 6px;
-  font-size: 0.625rem;
-  background: var(--bg-tertiary);
-  border-radius: 4px;
-  color: var(--text-secondary);
-}
-
 .linkCount {
   display: block;
   font-size: 0.75rem;

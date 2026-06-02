@@ -12,7 +12,7 @@ import { IssueFilterPanel } from './IssueFilterPanel';
 import { IssuesTableNew } from './IssuesTable';
 import { Pagination } from './Pagination';
 import { KanbanBoard } from './Kanban';
-import { IssueResponse, IssueSearchRequest } from '../types';
+import { IssueResponse, IssueSearchRequest, IssueStatus } from '../types';
 import { useIssuesStore } from '../store/useIssuesStore';
 import { getActiveIssueFilterCount } from '../utils/filterCount';
 import styles from './IssuesListContent.module.css';
@@ -129,8 +129,11 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
     if (selectedCount === 0) return;
     const newStatus = prompt('Введите новый статус (OPEN, IN_PROGRESS, IN_REVIEW, RESOLVED, CLOSED):');
     if (!newStatus) return;
+    if (!Object.values(IssueStatus).includes(newStatus as IssueStatus)) {
+      return;
+    }
     try {
-      await bulkUpdateStatus(Array.from(selectedIds), newStatus);
+      await bulkUpdateStatus(Array.from(selectedIds), newStatus as IssueStatus);
       clearSelection();
     } catch (err) {
       console.error('Error updating status:', err);
@@ -291,13 +294,6 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
             )}
             right={(
               <>
-                <FilterButton
-                  tooltip={activeIssueFilterCount > 0 ? `Фильтры: ${activeIssueFilterCount}` : 'Фильтры'}
-                  active={showFilters || activeIssueFilterCount > 0}
-                  count={activeIssueFilterCount}
-                  onClearFilters={handleClearConfiguredFilters}
-                  onClick={() => setShowFilters(!showFilters)}
-                />
                 <SearchInput
                   placeholder="Поиск задач..."
                   value={searchQuery}
@@ -305,6 +301,13 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
                     setSearchQuery(e.target.value);
                     setSearchFilters({ projectId: projectId ?? undefined, page: 0 });
                   }}
+                />
+                <FilterButton
+                  tooltip={activeIssueFilterCount > 0 ? `Фильтры: ${activeIssueFilterCount}` : 'Фильтры'}
+                  active={showFilters || activeIssueFilterCount > 0}
+                  count={activeIssueFilterCount}
+                  onClearFilters={handleClearConfiguredFilters}
+                  onClick={() => setShowFilters(!showFilters)}
                 />
                 <ToggleGroup
                   options={viewModeOptions}

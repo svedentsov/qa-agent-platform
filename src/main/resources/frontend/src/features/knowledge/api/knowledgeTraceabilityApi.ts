@@ -155,8 +155,6 @@ export interface TraceabilityMatrixDto {
 export interface KnowledgePageRow {
   id: string;
   title: string;
-  collectionId?: string;
-  collectionName?: string;
   linkedTestsCount: number;
 }
 
@@ -221,7 +219,6 @@ export interface PageCoverageMetrics {
 }
 
 export interface CoverageReport {
-  collectionId?: string;
   totalPages: number;
   coveredPages: number;
   uncoveredPages: number;
@@ -237,7 +234,6 @@ export interface CoverageReport {
 export interface CoverageGap {
   pageId: string;
   pageTitle: string;
-  collectionId?: string;
   gapType: 'NO_COVERAGE' | 'LOW_COVERAGE' | 'OUTDATED_TESTS';
   priority: number;
   reason: string;
@@ -248,7 +244,6 @@ export interface CoverageGap {
 export interface PrioritizedPage {
   pageId: string;
   pageTitle: string;
-  collectionId?: string;
   currentTestCount: number;
   riskScore: number;
   priority: number;
@@ -271,16 +266,6 @@ export const getCoverageStats = async (
  */
 export const getCoverageReport = async (): Promise<CoverageReport> => {
   const response = await api.get<CoverageReport>('/knowledge/traceability/coverage/report');
-  return response.data;
-};
-
-/**
- * Получить отчёт о покрытии для коллекции
- */
-export const getCollectionCoverageReport = async (
-  collectionId: string
-): Promise<CoverageReport> => {
-  const response = await api.get<CoverageReport>(`/knowledge/traceability/coverage/collection/${collectionId}`);
   return response.data;
 };
 

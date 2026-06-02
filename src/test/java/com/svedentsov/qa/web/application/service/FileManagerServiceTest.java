@@ -4,6 +4,7 @@ import com.svedentsov.qa.indexing.IndexingPipelineService;
 import com.svedentsov.qa.ingestion.ContentExtractionService;
 import com.svedentsov.qa.knowledge.domain.KnowledgePage;
 import com.svedentsov.qa.knowledge.repository.KnowledgePageRepository;
+import com.svedentsov.qa.knowledge.repository.KnowledgePageTreeNodeRepository;
 import com.svedentsov.qa.knowledge.service.KnowledgeBaseService;
 import com.svedentsov.qa.web.domain.model.FileMetadata;
 import com.svedentsov.qa.web.domain.repository.FileMetadataRepository;
@@ -60,6 +61,9 @@ class FileManagerServiceTest {
     @Mock
     private KnowledgePageRepository knowledgePageRepository;
 
+    @Mock
+    private KnowledgePageTreeNodeRepository treeNodeRepository;
+
     @TempDir
     private Path tempDir;
 
@@ -78,7 +82,8 @@ class FileManagerServiceTest {
                 databaseClient,
                 contentExtractionService,
                 knowledgeBaseService,
-                knowledgePageRepository
+                knowledgePageRepository,
+                treeNodeRepository
         );
         service.init();
     }

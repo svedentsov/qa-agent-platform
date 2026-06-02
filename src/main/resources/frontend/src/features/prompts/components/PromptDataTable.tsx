@@ -50,6 +50,7 @@ export const PromptDataTable: React.FC<PromptDataTableProps> = ({ onEdit, onRowC
         sortDirection = 'asc',
         detailedPrompt,
         toggleSelect,
+        setSelectedIds,
         toggleSelectAll,
         deletePrompt,
     } = usePromptStore();
@@ -213,6 +214,7 @@ export const PromptDataTable: React.FC<PromptDataTableProps> = ({ onEdit, onRowC
             getItemId={getItemId}
             selectedIds={selectedIds}
             onSelectRow={toggleSelect}
+            onSelectIds={setSelectedIds}
             onSelectAll={toggleSelectAll}
             isAllSelected={isAllSelected}
             isIndeterminate={isIndeterminate}

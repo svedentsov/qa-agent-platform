@@ -13,7 +13,7 @@ import {
 import { naturalSortCompare } from '../../../../utils/formatters';
 import styles from '../../../../components/table/styles/Table.module.css';
 
-interface TestPlansTableProps {
+export interface TestPlansTableProps {
   plans: TestPlan[];
   onOpen: (plan: TestPlan) => void;
   onCreateRun: (plan: TestPlan) => void;

@@ -27,7 +27,7 @@ export const FileUploadProgress: FC<FileUploadProgressProps> = ({ uploads }) => 
               </div>
             )}
             {upload.status === 'success' && <CheckCircle size={20} className={styles.successIcon} />}
-            {upload.status === 'error' && <AlertCircle size={20} className={styles.errorIcon} title={upload.error} />}
+            {upload.status === 'error' && <AlertCircle size={20} className={styles.errorIcon} aria-label={upload.error} />}
             {upload.status === 'pending' && <Loader size={16} className={styles.pendingIcon} />}
           </div>
         </div>

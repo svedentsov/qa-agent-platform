@@ -57,9 +57,11 @@ import {
 import type {
   FilterOptionDto,
   PackageDetailDto,
+  PackageRowDto,
   QualityPolicyDto,
   QualityProfileDto,
   ScenarioLibraryQuery,
+  ScenarioLibraryResponse,
   SavedViewDto,
 } from '../types';
 import styles from '../styles/ScenarioLibraryPage.module.css';
@@ -1290,6 +1292,11 @@ const DetailPanel = ({
     score: point.averageScore ?? 0,
     passRate: point.passRate ?? 0,
   }));
+  const scoreDistributionData = detail.scoreDistribution.buckets.map((bucket) => ({
+    name: bucket.label,
+    value: bucket.count,
+    ...bucket,
+  }));
 
   return (
     <aside className={styles.detailPanel}>
@@ -1376,7 +1383,7 @@ const DetailPanel = ({
                 <div className={styles.donutWrap}>
                   <ResponsiveContainer width="100%" height={158} minWidth={1} minHeight={1}>
                     <PieChart>
-                      <Pie data={detail.scoreDistribution.buckets} dataKey="count" nameKey="label" innerRadius={42} outerRadius={66} paddingAngle={2}>
+                      <Pie data={scoreDistributionData} dataKey="value" nameKey="name" innerRadius={42} outerRadius={66} paddingAngle={2}>
                         {detail.scoreDistribution.buckets.map((bucket) => <Cell key={bucket.code} fill={bucket.color} />)}
                       </Pie>
                       <Tooltip />

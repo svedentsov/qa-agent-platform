@@ -5,7 +5,6 @@ import {
   $isRangeSelection,
   FORMAT_TEXT_COMMAND,
   TextFormatType,
-  $getSelectionStyleValueForProperty,
 } from 'lexical';
 import { mergeRegister } from '@lexical/utils';
 import { createPortal } from 'react-dom';

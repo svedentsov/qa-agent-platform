@@ -27,16 +27,16 @@ export const getVersion = async (testCaseId: string, versionNumber: number): Pro
  * Получить последнюю версию тест-кейса
  */
 export const getLatestVersion = async (testCaseId: string): Promise<TestCaseVersion | null> => {
-  const response = await api.get(`${BASE_URL}/${testCaseId}/versions/latest`);
-  return response.status === 200 ? response.data : null;
+  const response = await api.get<TestCaseVersion | undefined>(`${BASE_URL}/${testCaseId}/versions/latest`);
+  return response.data ?? null;
 };
 
 /**
  * Получить первую версию тест-кейса
  */
 export const getFirstVersion = async (testCaseId: string): Promise<TestCaseVersion | null> => {
-  const response = await api.get(`${BASE_URL}/${testCaseId}/versions/first`);
-  return response.status === 200 ? response.data : null;
+  const response = await api.get<TestCaseVersion | undefined>(`${BASE_URL}/${testCaseId}/versions/first`);
+  return response.data ?? null;
 };
 
 /**
@@ -79,14 +79,14 @@ export const restoreVersion = async (testCaseId: string, versionNumber: number):
  * Получить предыдущую версию
  */
 export const getPreviousVersion = async (testCaseId: string, versionNumber: number): Promise<TestCaseVersion | null> => {
-  const response = await api.get(`${BASE_URL}/${testCaseId}/versions/${versionNumber}/previous`);
-  return response.status === 200 ? response.data : null;
+  const response = await api.get<TestCaseVersion | undefined>(`${BASE_URL}/${testCaseId}/versions/${versionNumber}/previous`);
+  return response.data ?? null;
 };
 
 /**
  * Получить следующую версию
  */
 export const getNextVersion = async (testCaseId: string, versionNumber: number): Promise<TestCaseVersion | null> => {
-  const response = await api.get(`${BASE_URL}/${testCaseId}/versions/${versionNumber}/next`);
-  return response.status === 200 ? response.data : null;
+  const response = await api.get<TestCaseVersion | undefined>(`${BASE_URL}/${testCaseId}/versions/${versionNumber}/next`);
+  return response.data ?? null;
 };

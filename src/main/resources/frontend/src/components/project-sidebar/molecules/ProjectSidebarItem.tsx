@@ -1,0 +1,142 @@
+import type { CSSProperties, FC, MouseEvent } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
+import { Archive, Folder } from 'lucide-react';
+import { ContextMenu } from '../../menu';
+import { ItemActions } from '../../shared/molecules';
+import { ProjectSidebarMetric } from '../atoms';
+import type {
+  ProjectSidebarItem as ProjectSidebarItemModel,
+  ProjectSidebarItemIntentHandler,
+} from '../types';
+import styles from '../styles/ProjectSidebar.module.css';
+
+interface ProjectSidebarItemProps {
+  item: ProjectSidebarItemModel;
+  isActive: boolean;
+  onSelect: (id: string) => void;
+  onItemIntent?: ProjectSidebarItemIntentHandler;
+}
+
+const useHover = () => {
+  const [isHovered, setIsHovered] = useState(false);
+
+  const onMouseEnter = useCallback(() => setIsHovered(true), []);
+  const onMouseLeave = useCallback(() => setIsHovered(false), []);
+
+  return { isHovered, onMouseEnter, onMouseLeave };
+};
+
+export const ProjectSidebarItem: FC<ProjectSidebarItemProps> = memo(({
+  item,
+  isActive,
+  onSelect,
+  onItemIntent,
+}) => {
+  const { isHovered, onMouseEnter, onMouseLeave } = useHover();
+  const actions = useMemo(() => item.actions ?? [], [item.actions]);
+  const showIcon = item.showIcon !== false;
+
+  const itemClasses = [
+    styles.item,
+    isActive ? styles.active : '',
+    item.archived ? styles.archived : '',
+  ].filter(Boolean).join(' ');
+  const itemStyle = {
+    '--project-sidebar-item-depth': Math.max(0, item.depth ?? 0),
+  } as CSSProperties;
+
+  const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return;
+    }
+
+    event.preventDefault();
+    onSelect(item.id);
+  };
+
+  const handleActionsMouseDown = (event: MouseEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
+  const handleItemIntent = useCallback(() => {
+    onItemIntent?.(item.id);
+  }, [item.id, onItemIntent]);
+
+  return (
+    <ContextMenu items={actions}>
+      <div
+        className={itemClasses}
+        style={itemStyle}
+        onMouseEnter={onMouseEnter}
+        onMouseLeave={onMouseLeave}
+      >
+        <a
+          href={item.href}
+          className={styles.itemLink}
+          onClick={handleClick}
+          onPointerEnter={handleItemIntent}
+          onFocus={handleItemIntent}
+          onMouseDown={handleItemIntent}
+          aria-current={isActive ? 'page' : undefined}
+        >
+          <div className={styles.itemHeader}>
+            <div className={styles.titleWrapper}>
+              {showIcon && (
+                <span className={styles.itemIcon} aria-hidden="true">
+                  {item.icon ?? <Folder size={16} />}
+                </span>
+              )}
+              <span className={styles.itemTitle} title={item.title}>
+                {item.title}
+              </span>
+              {item.archived && (
+                <Archive
+                  size={14}
+                  className={styles.archiveIcon}
+                  aria-label={item.archivedLabel ?? 'Archived'}
+                />
+              )}
+            </div>
+            {item.trailingText && (
+              <span className={styles.trailingText}>{item.trailingText}</span>
+            )}
+          </div>
+
+          {item.metrics && item.metrics.length > 0 && (
+            <div className={styles.metrics}>
+              {item.metrics.map((metric) => (
+                <ProjectSidebarMetric key={metric.key} metric={metric} />
+              ))}
+            </div>
+          )}
+
+          {item.description && (
+            <div className={styles.description}>
+              {item.description}
+            </div>
+          )}
+        </a>
+
+        {actions.length > 0 && (
+          <div className={styles.actionsSlot} onMouseDown={handleActionsMouseDown}>
+            <ItemActions
+              items={actions}
+              isHovered={isHovered}
+              className={styles.itemActions}
+            />
+          </div>
+        )}
+      </div>
+    </ContextMenu>
+  );
+});
+
+ProjectSidebarItem.displayName = 'ProjectSidebarItem';

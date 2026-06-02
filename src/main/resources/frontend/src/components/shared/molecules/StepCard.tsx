@@ -12,7 +12,7 @@ export interface StepCardProps {
   /** Ожидаемый результат */
   expectedResult?: string;
   /** Callback при изменении поля */
-  onFieldChange?: (field: 'action' | 'testData' | 'expectedResult', value: string) => void;
+  onFieldChange?: (field: 'step' | 'action' | 'testData' | 'expectedResult', value: string) => void;
   /** Callback при удалении шага */
   onRemove?: () => void;
   /** Callback при перемещении вверх */

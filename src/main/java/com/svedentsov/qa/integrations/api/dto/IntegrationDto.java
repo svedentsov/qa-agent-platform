@@ -17,7 +17,6 @@ public record IntegrationDto(
         LocalDate syncStartDate,
         String customParams, // JSON string
         String accessRoles,
-        boolean isActive,
-        UUID targetCollectionId // Целевая коллекция для данных интеграции
+        boolean isActive
 ) {
 }

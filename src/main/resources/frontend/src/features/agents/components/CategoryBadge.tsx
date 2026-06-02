@@ -1,10 +1,11 @@
 import React, { FC } from 'react';
 import { AgentCategory, CategoryInfo } from '../../../types';
 import * as LucideIcons from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import styles from './CategoryBadge.module.css';
 
 // Mapping icon names to Lucide components
-const iconMap: Record<string, React.ComponentType<{ size?: number; className?: string }>> = {
+const iconMap: Record<string, LucideIcon> = {
     'shield': LucideIcons.Shield,
     'flask': LucideIcons.FlaskConical,
     'code': LucideIcons.Code,

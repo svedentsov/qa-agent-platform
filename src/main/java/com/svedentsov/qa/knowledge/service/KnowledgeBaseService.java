@@ -4,6 +4,7 @@ import com.svedentsov.qa.indexing.IndexingPipelineService;
 import com.svedentsov.qa.indexing.IndexingRequest;
 import com.svedentsov.qa.knowledge.domain.KnowledgePage;
 import com.svedentsov.qa.knowledge.repository.KnowledgePageRepository;
+import com.svedentsov.qa.knowledge.repository.KnowledgePageTreeNodeRepository;
 import com.svedentsov.qa.shared.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -25,8 +26,12 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class KnowledgeBaseService {
 
+    private static final int MAX_PAGE_TITLE_LENGTH = 255;
+
     private final KnowledgePageRepository repository;
+    private final KnowledgePageTreeNodeRepository treeNodeRepository;
     private final IndexingPipelineService indexingPipelineService;
+    private final KnowledgeSpaceService knowledgeSpaceService;
 
     public Flux<KnowledgePage> getAllPages() {
         return repository.findAllByOrderByUpdatedAtDesc();
@@ -55,26 +60,67 @@ public class KnowledgeBaseService {
 
     @Transactional
     public Mono<KnowledgePage> savePage(KnowledgePage page) {
-        Mono<KnowledgePage> pageToSave;
-        if (page.getId() == null) {
-            page.setStatus("INDEXING");
-            pageToSave = Mono.just(page);
-        } else {
-            pageToSave = repository.findById(page.getId())
-                    .switchIfEmpty(Mono.error(new ResourceNotFoundException("Page not found: " + page.getId())))
+        return Mono.defer(() -> {
+            String normalizedTitle = normalizePageTitle(page.getTitle());
+            Mono<KnowledgePage> pageToSave;
+            if (page.getId() == null) {
+                page.setTitle(normalizedTitle);
+                page.setStatus("INDEXING");
+                pageToSave = resolveSpaceId(page.getSpaceId())
+                        .map(spaceId -> {
+                            page.setSpaceId(spaceId);
+                            return page;
+                        });
+            } else {
+                pageToSave = repository.findById(page.getId())
+                        .switchIfEmpty(Mono.error(new ResourceNotFoundException("Page not found: " + page.getId())))
+                        .map(existing -> {
+                            existing.setTitle(normalizedTitle);
+                            existing.setContent(page.getContent());
+                            existing.setStatus("INDEXING");
+                            existing.setErrorMessage(null);
+                            existing.setSourceFileId(page.getSourceFileId());
+                            if (page.getSpaceId() != null) {
+                                existing.setSpaceId(page.getSpaceId());
+                            }
+                            return existing;
+                        });
+            }
+
+            return pageToSave
+                    .flatMap(repository::save)
+                    .doOnSuccess(this::triggerBackgroundIndexing);
+        });
+    }
+
+    @Transactional
+    public Mono<KnowledgePage> updatePageTitle(UUID id, String title) {
+        return Mono.defer(() -> {
+            String normalizedTitle = normalizePageTitle(title);
+            return repository.findById(id)
+                    .switchIfEmpty(Mono.error(new ResourceNotFoundException("Page not found: " + id)))
                     .map(existing -> {
-                        existing.setTitle(page.getTitle());
-                        existing.setContent(page.getContent());
+                        existing.setTitle(normalizedTitle);
                         existing.setStatus("INDEXING");
                         existing.setErrorMessage(null);
-                        existing.setSourceFileId(page.getSourceFileId());
                         return existing;
-                    });
+                    })
+                    .flatMap(repository::save)
+                    .doOnSuccess(this::triggerBackgroundIndexing);
+        });
+    }
+
+    private String normalizePageTitle(String title) {
+        if (title == null || title.isBlank()) {
+            throw new IllegalArgumentException("Page title is required.");
         }
 
-        return pageToSave
-                .flatMap(repository::save)
-                .doOnSuccess(this::triggerBackgroundIndexing);
+        String trimmedTitle = title.trim();
+        if (trimmedTitle.length() > MAX_PAGE_TITLE_LENGTH) {
+            throw new IllegalArgumentException("Page title must be 255 characters or fewer.");
+        }
+
+        return trimmedTitle;
     }
 
     private void triggerBackgroundIndexing(KnowledgePage savedPage) {
@@ -104,11 +150,20 @@ public class KnowledgeBaseService {
                 .subscribe();
     }
 
+    private Mono<UUID> resolveSpaceId(UUID requestedSpaceId) {
+        if (requestedSpaceId != null) {
+            return Mono.just(requestedSpaceId);
+        }
+        return knowledgeSpaceService.ensureDefaultSpace()
+                .map(com.svedentsov.qa.knowledge.domain.KnowledgeSpace::getId);
+    }
+
     @Transactional
     public Mono<Void> deletePage(UUID id) {
         String documentId = "kb::" + id;
         indexingPipelineService.cancelIndexing(documentId);
         return repository.deleteById(id)
+                .then(treeNodeRepository.deleteByItemTypeAndItemId("PAGE", id))
                 .then(indexingPipelineService.delete(List.of(documentId)))
                 .then();
     }

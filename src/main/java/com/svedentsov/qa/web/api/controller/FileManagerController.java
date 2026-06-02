@@ -48,9 +48,11 @@ public class FileManagerController {
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(summary = "Загрузить новый файл")
-    public Mono<ResponseEntity<FileMetadata>> uploadFile(@RequestPart("file") Mono<FilePart> filePart) {
+    public Mono<ResponseEntity<FileMetadata>> uploadFile(
+            @RequestPart("file") Mono<FilePart> filePart,
+            @RequestParam(required = false) UUID spaceId) {
         return filePart
-                .flatMap(fileManagerService::uploadFile)
+                .flatMap(part -> fileManagerService.uploadFile(part, spaceId))
                 .map(metadata -> ResponseEntity.status(HttpStatus.CREATED).body(metadata));
     }
 

@@ -1,11 +1,12 @@
 import React, { FC, useState, useCallback, useEffect } from 'react';
-import { UploadCloud, Download, RefreshCw, Trash, Play, Settings, FileText, Upload } from 'lucide-react';
+import { UploadCloud, Download, RefreshCw, Trash, Play, Settings } from 'lucide-react';
 import { useThemeStore } from '../../../state/useThemeStore';
 import { useFileManagerStore } from '../hooks/useFileManagerStore';
 import { useFileUpload } from '../hooks/useFileUpload';
 import { useKnowledgeBase } from '../hooks/useKnowledgeBase';
+import { useKnowledgeTree } from '../hooks/useKnowledgeTree';
+import { useKnowledgeRouteTransition } from '../hooks/useKnowledgeRouteTransition';
 import { useDragAndDrop } from '../../../hooks/useDragAndDrop';
-import { SectionHeader, Heading, Button } from '../../../components';
 import { KnowledgeConfigPanel } from '../components/KnowledgeConfigPanel';
 import { FileUploadProgress } from '../components/FileUploadProgress';
 import { PaginationControls } from '../components/PaginationControls';
@@ -16,44 +17,39 @@ import { KnowledgeDataTable } from '../components/KnowledgeDataTable';
 import { KnowledgeFilterPanel } from '../components/KnowledgeFilterPanel';
 import { GenerateTestsModal } from '../components/GenerateTestsModal';
 import { LinkToProjectModal } from '../components/LinkToProjectModal';
-import { AttachToCollectionModal } from '../components/AttachToCollectionModal';
-
-import { CollectionListSidebar } from '../components/CollectionListSidebar';
-import { CollectionPanel } from '../components/CollectionPanel';
+import { KnowledgeTreeSidebar } from '../components/KnowledgeTreeSidebar';
+import { KnowledgePageHeader } from '../components/KnowledgePageHeader';
 import { KnowledgeCoverageDashboard } from '../components/KnowledgeCoverageDashboard';
-import { BarChart3 } from 'lucide-react';
 import { useKnowledgeStore } from '../store/useKnowledgeStore';
-import { useRouter } from '../../../hooks/useRouter';
 import { UnifiedItem } from '../types';
 import { FileDto } from '../../../types';
-import { KnowledgeCollection } from '../types/collection.types';
 import sharedStyles from '../styles/shared.module.css';
 import styles from './KnowledgeBasePage.module.css';
 
+const getInitialViewMode = (): 'list' | 'dashboard' => {
+    if (typeof window === 'undefined') {
+        return 'list';
+    }
+
+    return new URLSearchParams(window.location.search).get('view') === 'dashboard' ? 'dashboard' : 'list';
+};
+
 export const KnowledgeBasePage: FC = () => {
-    const { navigate } = useRouter();
+    const { navigateWithTransition } = useKnowledgeRouteTransition();
     const { searchTerm, setSearchTerm } = useFileManagerStore();
     const contentLayout = useThemeStore(s => s.contentLayout);
 
-    // Collection store
-    const selectedCollectionId = useKnowledgeStore((state) => state.selectedCollectionId);
-    const setSelectedCollectionId = useKnowledgeStore((state) => state.setSelectedCollectionId);
-    const isCollectionPanelOpen = useKnowledgeStore((state) => state.isCollectionPanelOpen);
-    const setIsCollectionPanelOpen = useKnowledgeStore((state) => state.setIsCollectionPanelOpen);
-    const collectionPanelMode = useKnowledgeStore((state) => state.collectionPanelMode);
-    const setCollectionPanelMode = useKnowledgeStore((state) => state.setCollectionPanelMode);
+    const selectedSpaceId = useKnowledgeStore((state) => state.selectedSpaceId);
+    const setSelectedSpaceId = useKnowledgeStore((state) => state.setSelectedSpaceId);
 
     const { uploads, uploadFilesAsync } = useFileUpload();
     const [isConfigOpen, setIsConfigOpen] = useState(false);
     const [viewingFile, setViewingFile] = useState<FileDto | null>(null);
-    const [editingCollection, setEditingCollection] = useState<KnowledgeCollection | null>(null);
     const [isGenerateTestsModalOpen, setIsGenerateTestsModalOpen] = useState(false);
     const [generateTestsItems, setGenerateTestsItems] = useState<UnifiedItem[]>([]);
     const [isLinkToProjectModalOpen, setIsLinkToProjectModalOpen] = useState(false);
     const [linkToProjectItem, setLinkToProjectItem] = useState<UnifiedItem | null>(null);
-    const [isAttachToCollectionModalOpen, setIsAttachToCollectionModalOpen] = useState(false);
-    const [attachToCollectionItem, setAttachToCollectionItem] = useState<UnifiedItem | null>(null);
-    const [viewMode, setViewMode] = useState<'list' | 'dashboard'>('list');
+    const [viewMode, setViewMode] = useState<'list' | 'dashboard'>(() => getInitialViewMode());
     const [showFilters, setShowFilters] = useState(false);
 
     const {
@@ -84,14 +80,16 @@ export const KnowledgeBasePage: FC = () => {
         handleBulkDownload,
         handleBulkReindex,
         handleSelectAll,
+        handleSelectIds,
         handleSelectRow,
         handleUploadFile,
         handleDelete,
-    } = useKnowledgeBase(searchTerm, selectedCollectionId);
+    } = useKnowledgeBase(searchTerm, selectedSpaceId);
+    const { items: treeItems, isLoading: isTreeLoading } = useKnowledgeTree(selectedSpaceId);
 
     // Drag and drop
     const { isDragging: isDragActive, handleDragEnter, handleDragLeave, handleDragOver, handleDrop } = useDragAndDrop({
-        onDropFiles: (files) => uploadFilesAsync(files, selectedCollectionId)
+        onDropFiles: (files) => uploadFilesAsync(files, selectedSpaceId)
     });
 
     // Sync drag state with store
@@ -103,26 +101,26 @@ export const KnowledgeBasePage: FC = () => {
     // File input handler
     const handleFileInputChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
         if (e.target.files && e.target.files.length > 0) {
-            uploadFilesAsync(Array.from(e.target.files), selectedCollectionId);
+            uploadFilesAsync(Array.from(e.target.files), selectedSpaceId);
             e.target.value = '';
         }
-    }, [uploadFilesAsync, selectedCollectionId]);
+    }, [uploadFilesAsync, selectedSpaceId]);
 
     // View handler - открывает редактор для файлов и страниц
     const getEditablePageForFile = useCallback((fileId: string) => {
-        return filteredAndSortedItems.find(candidate =>
+        return [...filteredAndSortedItems, ...treeItems].find(candidate =>
             candidate.type === 'page' && candidate.sourceFileId === fileId
         );
-    }, [filteredAndSortedItems]);
+    }, [filteredAndSortedItems, treeItems]);
 
     const handleView = useCallback((item: UnifiedItem) => {
         if (item.type === 'file') {
             const importedPage = getEditablePageForFile(item.id);
-            navigate(importedPage ? `/knowledge/${importedPage.id}` : `/knowledge/files/${item.id}`);
+            navigateWithTransition(importedPage ? `/knowledge/${importedPage.id}` : `/knowledge/files/${item.id}`);
         } else if (item.type === 'page') {
-            navigate(`/knowledge/${item.id}`);
+            navigateWithTransition(`/knowledge/${item.id}`);
         }
-    }, [getEditablePageForFile, navigate]);
+    }, [getEditablePageForFile, navigateWithTransition]);
 
     // Bulk operations with current items
     const onBulkDelete = useCallback(() => {
@@ -189,21 +187,10 @@ export const KnowledgeBasePage: FC = () => {
         sortBy !== 'title' || sortDirection !== 'asc',
     ].filter(Boolean).length;
 
-    // Collection handlers
-    const handleSelectCollection = useCallback((collectionId: string | null) => {
-        setSelectedCollectionId(collectionId);
-    }, [setSelectedCollectionId]);
-
-    const handleEditCollection = useCallback((collection: KnowledgeCollection) => {
-        setEditingCollection(collection);
-        setCollectionPanelMode('edit');
-        setIsCollectionPanelOpen(true);
-    }, [setCollectionPanelMode, setIsCollectionPanelOpen]);
-
-    const handleCloseCollectionPanel = useCallback(() => {
-        setIsCollectionPanelOpen(false);
-        setEditingCollection(null);
-    }, [setIsCollectionPanelOpen]);
+    const handleSelectSpace = useCallback((spaceId: string | null) => {
+        setSelectedSpaceId(spaceId);
+        resetFilePage();
+    }, [resetFilePage, setSelectedSpaceId]);
 
     // Generate tests handlers
     const handleGenerateTests = useCallback((item: UnifiedItem) => {
@@ -224,19 +211,14 @@ export const KnowledgeBasePage: FC = () => {
     }, []);
 
     // Edit handler - открывает редактор для страниц и файлов
-    const handleAttachToCollection = useCallback((item: UnifiedItem) => {
-        setAttachToCollectionItem(item);
-        setIsAttachToCollectionModalOpen(true);
-    }, []);
-
     const handleEdit = useCallback((item: UnifiedItem) => {
         if (item.type === 'page') {
-            navigate(`/knowledge/${item.id}/edit`);
+            navigateWithTransition(`/knowledge/${item.id}/edit`);
         } else if (item.type === 'file') {
             const importedPage = getEditablePageForFile(item.id);
-            navigate(importedPage ? `/knowledge/${importedPage.id}/edit` : `/knowledge/files/${item.id}/edit`);
+            navigateWithTransition(importedPage ? `/knowledge/${importedPage.id}/edit` : `/knowledge/files/${item.id}/edit`);
         }
-    }, [getEditablePageForFile, navigate]);
+    }, [getEditablePageForFile, navigateWithTransition]);
 
     const containerClass = `${sharedStyles.pageContainer} ${contentLayout === 'centered' ? sharedStyles.centeredLayout : ''}`;
 
@@ -249,11 +231,14 @@ export const KnowledgeBasePage: FC = () => {
                 onDragLeave={handleDragLeave}
                 onDrop={handleDrop}
             >
-                {/* Left Sidebar - Collection List */}
-                <CollectionListSidebar
-                    currentCollectionId={selectedCollectionId}
-                    onSelectCollection={handleSelectCollection}
-                    onEditCollection={handleEditCollection}
+                {/* Left Sidebar */}
+                <KnowledgeTreeSidebar
+                    className={sharedStyles.knowledgeTransitionSidebar}
+                    currentSpaceId={selectedSpaceId}
+                    items={treeItems}
+                    isTreeLoading={isTreeLoading}
+                    activeItemId={selectedIds.size === 1 ? Array.from(selectedIds)[0] : null}
+                    onOpenItem={handleView}
                 />
 
                 {/* Right Content */}
@@ -267,42 +252,19 @@ export const KnowledgeBasePage: FC = () => {
                         </div>
                     )}
 
-                    {/* Page Header */}
-                    <SectionHeader
-                        isPageHeader
-                        title={<Heading level={2}>База знаний</Heading>}
-                        actions={
-                            <>
-                                {/* Toggle View Mode */}
-                                <Button
-                                    variant={viewMode === 'dashboard' ? 'black' : 'secondary'}
-                                    onClick={() => setViewMode(viewMode === 'list' ? 'dashboard' : 'list')}
-                                    title={viewMode === 'list' ? 'Показать дашборд покрытия' : 'Показать список'}
-                                    icon={<BarChart3 size={18} />}
-                                >
-                                    {viewMode === 'list' ? 'Аналитика' : 'Список'}
-                                </Button>
-                                {/* Кнопка Создать страницу */}
-                                <Button
-                                    variant="secondary"
-                                    icon={<FileText size={16} />}
-                                    onClick={() => navigate('/knowledge/new')}
-                                >
-                                    Создать страницу
-                                </Button>
-                                {/* Кнопка Загрузить файлы */}
-                                <Button
-                                    variant="primary"
-                                    icon={<Upload size={16} />}
-                                    onClick={handleUploadFile}
-                                >
-                                    Загрузить файлы
-                                </Button>
-                            </>
-                        }
+                    <KnowledgePageHeader
+                        currentSpaceId={selectedSpaceId}
+                        onSelectSpace={handleSelectSpace}
+                        analyticsActive={viewMode === 'dashboard'}
+                        onAnalyticsClick={() => setViewMode(viewMode === 'list' ? 'dashboard' : 'list')}
+                        onCreatePage={() => navigateWithTransition('/knowledge/new')}
+                        onUploadFiles={handleUploadFile}
                     />
 
-                    <div className={sharedStyles.contentInner}>
+                    <div
+                        className={`${sharedStyles.contentInner} ${sharedStyles.knowledgeTransitionContent}`}
+                        data-knowledge-transition-content="true"
+                    >
                         {/* Coverage Dashboard View */}
                         {viewMode === 'dashboard' ? (
                             <KnowledgeCoverageDashboard />
@@ -346,17 +308,17 @@ export const KnowledgeBasePage: FC = () => {
                             }
                             right={
                                 <>
+                                    <SearchInput
+                                        placeholder="Поиск по базе знаний..."
+                                        value={searchTerm}
+                                        onChange={(e) => handleSearchChange(e.target.value)}
+                                    />
                                     <FilterButton
                                         tooltip={activeKnowledgeFilterCount > 0 ? `Фильтры: ${activeKnowledgeFilterCount}` : 'Фильтры'}
                                         active={showFilters || activeKnowledgeFilterCount > 0}
                                         count={activeKnowledgeFilterCount}
                                         onClearFilters={handleClearConfiguredFilters}
                                         onClick={() => setShowFilters(prev => !prev)}
-                                    />
-                                    <SearchInput
-                                        placeholder="Поиск по базе знаний..."
-                                        value={searchTerm}
-                                        onChange={(e) => handleSearchChange(e.target.value)}
                                     />
                                     <TableToolbarButton
                                         icon={<Settings size={18} />}
@@ -394,13 +356,13 @@ export const KnowledgeBasePage: FC = () => {
                             searchTerm={searchTerm}
                             onSort={handleSort}
                             onSelectAll={handleSelectAll}
+                            onSelectIds={handleSelectIds}
                             onSelectRow={handleSelectRow}
                             onView={handleView}
                             onDelete={handleDelete}
                             onEdit={handleEdit}
                             onGenerateTests={handleGenerateTests}
                             onLinkToProject={handleLinkToProject}
-                            onAttachToCollection={handleAttachToCollection}
                         />
 
                         <GenerateTestsModal
@@ -416,16 +378,6 @@ export const KnowledgeBasePage: FC = () => {
                             onLinked={() => {
                                 setLinkToProjectItem(null);
                             }}
-                        />
-
-                        <AttachToCollectionModal
-                            isOpen={isAttachToCollectionModalOpen}
-                            onClose={() => {
-                                setIsAttachToCollectionModalOpen(false);
-                                setAttachToCollectionItem(null);
-                            }}
-                            item={attachToCollectionItem}
-                            defaultCollectionId={selectedCollectionId}
                         />
 
                         {totalPages > 1 && (
@@ -452,14 +404,6 @@ export const KnowledgeBasePage: FC = () => {
                     />
 
                     <FileViewerModal file={viewingFile} onClose={() => setViewingFile(null)} />
-
-                    {/* Collection Panel */}
-                    <CollectionPanel
-                        isOpen={isCollectionPanelOpen}
-                        onClose={handleCloseCollectionPanel}
-                        mode={collectionPanelMode}
-                        collection={editingCollection}
-                    />
                 </div>
             </div>
         </div>

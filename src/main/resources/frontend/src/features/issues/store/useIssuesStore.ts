@@ -9,7 +9,8 @@ import {
   IssueSearchRequest,
   IssueAnalyticsDto,
   IssueCommentDto,
-  IssueLinkDto
+  IssueLinkDto,
+  IssueStatus
 } from '../types';
 import * as issuesApi from '../api/issuesApi';
 
@@ -30,14 +31,14 @@ interface IssuesState {
   fetchIssueById: (id: string) => Promise<void>;
   fetchIssuesByProject: (projectId: string) => Promise<void>;
   fetchIssuesByAssignee: (assigneeId: string) => Promise<void>;
-  searchIssues: (request: IssueSearchRequest) => Promise<void>;
+  searchIssues: (request: Partial<IssueSearchRequest>) => Promise<void>;
   createIssue: (request: any) => Promise<IssueResponse>;
   updateIssue: (id: string, request: any) => Promise<IssueResponse>;
   deleteIssue: (id: string) => Promise<void>;
   cloneIssue: (id: string) => Promise<IssueResponse>;
   bulkDeleteIssues: (ids: string[]) => Promise<void>;
   bulkCloneIssues: (ids: string[]) => Promise<void>;
-  bulkUpdateStatus: (ids: string[], status: string) => Promise<void>;
+  bulkUpdateStatus: (ids: string[], status: IssueStatus) => Promise<void>;
   bulkUpdateAssignee: (ids: string[], assigneeId: string | null) => Promise<void>;
   fetchAnalytics: () => Promise<void>;
   fetchComments: (issueId: string) => Promise<void>;
@@ -48,6 +49,14 @@ interface IssuesState {
   setSearchFilters: (filters: Partial<IssueSearchRequest>) => void;
   clearError: () => void;
 }
+
+const withDefaults = (request: Partial<IssueSearchRequest>): IssueSearchRequest => ({
+  page: request.page ?? 0,
+  size: request.size ?? 20,
+  sort: request.sort ?? 'updatedAt',
+  sortDir: request.sortDir ?? 'DESC',
+  ...request
+});
 
 export const useIssuesStore = create<IssuesState>()(
   devtools(
@@ -98,10 +107,11 @@ export const useIssuesStore = create<IssuesState>()(
         }
       },
 
-      searchIssues: async (request: IssueSearchRequest) => {
+      searchIssues: async (request: Partial<IssueSearchRequest>) => {
         set({ loading: true, error: null });
         try {
-          const result = await issuesApi.searchIssues(request);
+          const normalizedRequest = withDefaults(request);
+          const result = await issuesApi.searchIssues(normalizedRequest);
           set({
             issues: result.content,
             totalElements: result.totalElements,
@@ -164,13 +174,14 @@ export const useIssuesStore = create<IssuesState>()(
           const newIssue = await issuesApi.cloneIssue(id);
           const state = get();
           if (state.searchFilters.projectId) {
-            const result = await issuesApi.searchIssues({
+            const result = await issuesApi.searchIssues(withDefaults({
               ...state.searchFilters,
               page: 0
-            });
+            }));
             set({
               issues: result.content,
               totalElements: result.totalElements,
+              totalPages: result.totalPages,
               loading: false
             });
           } else {
@@ -180,6 +191,8 @@ export const useIssuesStore = create<IssuesState>()(
               loading: false
             });
           }
+
+          return newIssue;
         } catch (err: any) {
           set({ error: err.message, loading: false });
           throw err;
@@ -199,7 +212,7 @@ export const useIssuesStore = create<IssuesState>()(
         }
       },
 
-      bulkUpdateStatus: async (ids: string[], status: string) => {
+      bulkUpdateStatus: async (ids: string[], status: IssueStatus) => {
         set({ loading: true, error: null });
         try {
           await issuesApi.bulkUpdateStatus(ids, status);
@@ -228,25 +241,18 @@ export const useIssuesStore = create<IssuesState>()(
       bulkCloneIssues: async (ids: string[]) => {
         set({ loading: true, error: null });
         try {
-          const newIssues = await issuesApi.bulkCloneIssues(ids);
           const state = get();
-          if (state.searchFilters.projectId) {
-            const result = await issuesApi.searchIssues({
-              ...state.searchFilters,
-              page: 0
-            });
+          await issuesApi.bulkCloneIssues(ids);
+          const result = await issuesApi.searchIssues(withDefaults({
+            ...state.searchFilters,
+            page: 0
+          }));
             set({
               issues: result.content,
               totalElements: result.totalElements,
+              totalPages: result.totalPages,
               loading: false
             });
-          } else {
-            set({
-              issues: [...newIssues, ...state.issues],
-              totalElements: state.totalElements + newIssues.length,
-              loading: false
-            });
-          }
         } catch (err: any) {
           set({ error: err.message, loading: false });
         }

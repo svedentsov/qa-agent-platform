@@ -19,7 +19,7 @@ export const PromptTitleCell: React.FC<PromptTitleCellProps> = ({
 }) => {
     const handleClick = (e: React.MouseEvent) => {
         // Ctrl+ЛКМ - браузер сам откроет в новой вкладке
-        if (e.ctrlKey || e.metaKey) {
+        if (e.shiftKey || e.ctrlKey || e.metaKey) {
             return;
         }
         e.preventDefault();

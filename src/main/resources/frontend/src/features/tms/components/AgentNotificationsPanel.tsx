@@ -106,15 +106,18 @@ export const AgentNotificationsPanel: React.FC<AgentNotificationsPanelProps> = (
 
       <div className="notifications-list">
         {notifications.length > 0 ? (
-          notifications.map((notification) => (
+          notifications.map((notification) => {
+            const notificationType = notification.notificationType;
+
+            return (
             <div 
               key={notification.id} 
               className={`notification-card ${notification.status.toLowerCase()}`}
               onClick={() => onNotificationClick?.(notification)}
             >
               <div className="notification-header">
-                <span className={`notification-type ${notification.type.toLowerCase()}`}>
-                  {NotificationTypeLabels[notification.type as keyof typeof NotificationTypeLabels] || notification.type}
+                <span className={`notification-type ${notificationType.toLowerCase()}`}>
+                  {NotificationTypeLabels[notificationType as keyof typeof NotificationTypeLabels] || notificationType}
                 </span>
                 <span className={`notification-status ${notification.status.toLowerCase()}`}>
                   {NotificationStatusLabels[notification.status as keyof typeof NotificationStatusLabels] || notification.status}
@@ -179,7 +182,7 @@ export const AgentNotificationsPanel: React.FC<AgentNotificationsPanelProps> = (
                 </a>
               )}
             </div>
-          ))
+          )})
         ) : (
           <div className="empty-state">
             <span className="empty-icon">🔔</span>

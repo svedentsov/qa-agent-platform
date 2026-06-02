@@ -25,7 +25,6 @@ export { StatusBadge } from './components/StatusBadge';
 export { ReviewModal } from './components/ReviewModal';
 export { ProjectPanel } from './components/ProjectPanel';
 export { ProjectListSidebar } from './components/ProjectListSidebar';
-export { ProjectListItem } from './components/ProjectListItem';
 export { ProjectTestCasesContent } from './components/ProjectTestCasesContent';
 export { SourcesTab } from './components/SourcesTab';
 export { ProjectDashboard } from './components/ProjectDashboard';

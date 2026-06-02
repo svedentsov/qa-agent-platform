@@ -752,10 +752,10 @@ export const MetricRiskDashboardPage: React.FC = () => {
                 {trendData.length ? (
                   <div className={styles.metricRiskChart}>
                     <ResponsiveContainer width="100%" height="100%">
-                      <LineChart
+                        <LineChart
                         data={trendData}
                         margin={{ top: 12, right: 16, bottom: 0, left: 8 }}
-                        onClick={(state) => {
+                        onClick={(state: any) => {
                           const payload = state?.activePayload?.[0]?.payload as typeof trendData[number] | undefined;
                           applyDrillDownParams(payload?.drillDownParams ?? null);
                         }}

@@ -282,29 +282,29 @@ const PageRouter = () => {
     // Редактор страниц Базы знаний
     // Создание новой страницы: /knowledge/new
     if (pathname === '/knowledge/new') {
-        return <KnowledgeEditorPage key="new" />;
+        return <KnowledgeEditorPage />;
     }
 
     // Редактирование файла: /knowledge/files/{fileId}/edit
     if (pathname.startsWith('/knowledge/files/') && pathname.endsWith('/edit')) {
         const fileId = pathname.replace('/knowledge/files/', '').replace('/edit', '');
-        return <KnowledgeEditorPage key={`file-${fileId}`} fileId={fileId} itemType="file" />;
+        return <KnowledgeEditorPage fileId={fileId} itemType="file" />;
     }
 
     if (pathname.startsWith('/knowledge/files/') && !pathname.endsWith('/edit')) {
         const fileId = pathname.replace('/knowledge/files/', '');
-        return <KnowledgeEditorPage key={`file-view-${fileId}`} fileId={fileId} itemType="file" readOnly />;
+        return <KnowledgeEditorPage fileId={fileId} itemType="file" readOnly />;
     }
 
     // Редактирование страницы: /knowledge/{id}/edit
     if (pathname.startsWith('/knowledge/') && pathname.endsWith('/edit')) {
         const pageId = pathname.replace('/knowledge/', '').replace('/edit', '');
-        return <KnowledgeEditorPage key={pageId} pageId={pageId} />;
+        return <KnowledgeEditorPage pageId={pageId} />;
     }
 
     if (pathname.startsWith('/knowledge/') && !pathname.endsWith('/edit')) {
         const pageId = pathname.replace('/knowledge/', '');
-        return <KnowledgeEditorPage key={`view-${pageId}`} pageId={pageId} readOnly />;
+        return <KnowledgeEditorPage pageId={pageId} readOnly />;
     }
 
     // Детали проекта тест-кейсов - используем новый интерфейс TestCasesPage

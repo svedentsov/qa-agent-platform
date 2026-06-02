@@ -20,15 +20,6 @@ export {
   default as MarkdownShortcutsPluginDefault,
 } from './MarkdownShortcutsPlugin';
 
-// Images
-export {
-  ImagesPlugin,
-  default as ImagesPluginDefault,
-  INSERT_IMAGE_COMMAND,
-  REMOVE_IMAGE_COMMAND,
-  InsertImageDialog,
-} from './ImagesPlugin';
-
 // Floating Text Format Toolbar
 export {
   FloatingTextFormatToolbarPlugin,

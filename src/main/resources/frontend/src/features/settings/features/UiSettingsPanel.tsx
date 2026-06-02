@@ -73,7 +73,7 @@ export const UiSettingsPanel: FC = () => {
 
             <div className={styles.section}>
                 <h3 className={styles.sectionTitle}>Режим</h3>
-                <ToggleGroup options={MODE_OPTIONS} value={colorMode} onChange={(v) => setColorMode(v as any)} />
+                <ToggleGroup options={MODE_OPTIONS} value={colorMode} onChange={setColorMode} />
             </div>
 
             <div className={styles.section}>
@@ -84,7 +84,7 @@ export const UiSettingsPanel: FC = () => {
                              <button
                                  key={opt.value}
                                  className={`${styles.radiusButton} ${radius === opt.value ? styles.active : ''}`}
-                                 onClick={() => setRadius(opt.value as Radius)}
+                                onClick={() => setRadius(opt.value)}
                                  onMouseEnter={() => handlePreview('data-radius', opt.value)}
                              >
                                  {opt.label}
@@ -96,7 +96,7 @@ export const UiSettingsPanel: FC = () => {
 
              <div className={styles.section}>
                 <h3 className={styles.sectionTitle}>Макет</h3>
-                <ToggleGroup options={LAYOUT_OPTIONS} value={contentLayout} onChange={(v) => setContentLayout(v as any)} />
+                <ToggleGroup options={LAYOUT_OPTIONS} value={contentLayout} onChange={setContentLayout} />
             </div>
 
             <div className={styles.section}>

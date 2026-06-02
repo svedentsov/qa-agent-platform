@@ -230,14 +230,6 @@ export const IssuesTableNew: React.FC<IssuesTableNewProps> = ({
     onDelete(issue);
   }, [onDelete]);
 
-  const renderActions = useCallback((issue: IssueResponse) => (
-    <RowActionsMenu
-      onEdit={() => handleEdit(issue)}
-      onClone={() => handleClone(issue)}
-      onDelete={() => handleDelete(issue)}
-    />
-  ), [handleEdit, handleClone, handleDelete]);
-
   const columnSettings = {
     allColumns: columns,
     onToggleVisibility: toggleColumnVisibility,

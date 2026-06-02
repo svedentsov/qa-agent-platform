@@ -5,6 +5,7 @@ import { useState, useCallback, useEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../api';
 import { KnowledgePage } from '../../../types';
+import { useKnowledgeStore } from '../store/useKnowledgeStore';
 
 interface UseKnowledgeEditorOptions {
     pageId?: string;
@@ -38,6 +39,7 @@ interface UseKnowledgeEditorReturn {
 export function useKnowledgeEditor(options: UseKnowledgeEditorOptions = {}): UseKnowledgeEditorReturn {
     const { pageId, fileId, itemType = 'page', fileName } = options;
     const queryClient = useQueryClient();
+    const selectedSpaceId = useKnowledgeStore((state) => state.selectedSpaceId);
     
     // Локальное состояние
     const [content, setContentState] = useState('');
@@ -162,7 +164,10 @@ export function useKnowledgeEditor(options: UseKnowledgeEditorOptions = {}): Use
             initialContentRef.current = savedPage.content;
             setTitleValue(savedPage.title);
             setContentValue(savedPage.content);
-            queryClient.invalidateQueries({ queryKey: ['knowledgePages'] });
+            queryClient.invalidateQueries({ queryKey: ['knowledge-pages'] });
+            queryClient.invalidateQueries({ queryKey: ['knowledge-page-tree'] });
+            queryClient.invalidateQueries({ queryKey: ['knowledgeSpaces'] });
+            queryClient.invalidateQueries({ queryKey: ['space-pages'] });
         },
         onError: (err: Error) => {
             setError(err.message);
@@ -181,6 +186,7 @@ export function useKnowledgeEditor(options: UseKnowledgeEditorOptions = {}): Use
             setContentValue(savedFile.content);
             queryClient.invalidateQueries({ queryKey: ['knowledgeFileContent', fileId] });
             queryClient.invalidateQueries({ queryKey: ['files'] });
+            queryClient.invalidateQueries({ queryKey: ['knowledge-page-tree'] });
         },
         onError: (err: Error) => {
             setError(err.message);
@@ -194,7 +200,10 @@ export function useKnowledgeEditor(options: UseKnowledgeEditorOptions = {}): Use
         },
         onSuccess: () => {
             setIsDirty(false);
-            queryClient.invalidateQueries({ queryKey: ['knowledgePages'] });
+            queryClient.invalidateQueries({ queryKey: ['knowledge-pages'] });
+            queryClient.invalidateQueries({ queryKey: ['knowledge-page-tree'] });
+            queryClient.invalidateQueries({ queryKey: ['knowledgeSpaces'] });
+            queryClient.invalidateQueries({ queryKey: ['space-pages'] });
         },
         onError: (err: Error) => {
             setError(err.message);
@@ -227,9 +236,10 @@ export function useKnowledgeEditor(options: UseKnowledgeEditorOptions = {}): Use
                 id: pageId,
                 title: titleRef.current,
                 content: contentToSave,
+                spaceId: page?.spaceId,
             });
         }
-    }, [itemType, fileId, pageId, saveFileMutation, savePageMutation]);
+    }, [itemType, fileId, pageId, page?.spaceId, saveFileMutation, savePageMutation]);
     
     // Создание новой страницы
     const create = useCallback(async () => {
@@ -239,9 +249,10 @@ export function useKnowledgeEditor(options: UseKnowledgeEditorOptions = {}): Use
         const result = await createMutation.mutateAsync({
             title: titleRef.current || 'Новая страница',
             content: contentRef.current,
+            spaceId: selectedSpaceId ?? undefined,
         });
         return result.id ?? null;
-    }, [createMutation, itemType]);
+    }, [createMutation, itemType, selectedSpaceId]);
     
     // Сброс состояния
     const reset = useCallback(() => {

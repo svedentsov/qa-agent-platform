@@ -6,9 +6,10 @@ interface TooltipProps {
   children: ReactNode;
   content: ReactNode;
   position?: 'top' | 'bottom' | 'left' | 'right';
+  disabled?: boolean;
 }
 
-export const Tooltip: FC<TooltipProps> = ({ children, content, position = 'top' }) => {
+export const Tooltip: FC<TooltipProps> = ({ children, content, position = 'top', disabled = false }) => {
   const [isVisible, setIsVisible] = useState(false);
   const [pos, setPos] = useState({ top: 0, left: 0 });
   const triggerRef = useRef<HTMLDivElement>(null);
@@ -49,7 +50,7 @@ export const Tooltip: FC<TooltipProps> = ({ children, content, position = 'top' 
     if (isVisible) calculatePosition();
   }, [isVisible, calculatePosition]);
 
-  if (!tooltipRoot) return <>{children}</>;
+  if (!tooltipRoot || disabled) return <>{children}</>;
 
   return (
     <div ref={triggerRef} className={styles.tooltipContainer} onMouseEnter={handleMouseEnter} onMouseLeave={handleMouseLeave}>

@@ -50,6 +50,7 @@ import {
   ScenarioBuilderPipelineStep,
   ScenarioBuilderPreviewResponse,
   ScenarioBuilderRunDiagnosticsResponse,
+  ScenarioBuilderBaselineOption,
   ScenarioBuilderRuntimeIntegrityAuditResponse,
   ScenarioBuilderSimulationResponse,
   ScenarioBuilderWorkspaceResponse,

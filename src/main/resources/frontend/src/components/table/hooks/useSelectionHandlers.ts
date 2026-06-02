@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { useDragSelection, DragSelectionState } from './useDragSelection';
+import { useDragSelection, UseDragSelectionResult } from './useDragSelection';
 
 export interface UseSelectionHandlersOptions<T> {
   /** Список элементов */
@@ -29,7 +29,7 @@ export interface SelectionHandlers {
   dragState: {
     isSelecting: boolean;
     hasDragged: boolean;
-    selectionRect: DragSelectionState['selectionRect'];
+    selectionRect: UseDragSelectionResult['selectionRect'];
   };
 }
 

@@ -5,7 +5,7 @@ export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
 
 export type HeadingVariant = 'default' | 'muted' | 'primary' | 'success' | 'warning' | 'danger';
 
-export type HeadingSize = 'small' | 'medium' | 'large';
+export type HeadingSize = 'small' | 'medium' | 'large' | 'sm' | 'md' | 'lg';
 
 export interface HeadingProps {
   /** Уровень заголовка (h1-h6) */
@@ -30,6 +30,9 @@ const sizeToClass: Record<HeadingSize, string> = {
   small: styles.headingSmall,
   medium: styles.headingMedium,
   large: styles.headingLarge,
+  sm: styles.headingSmall,
+  md: styles.headingMedium,
+  lg: styles.headingLarge,
 };
 
 const variantToClass: Record<HeadingVariant, string> = {

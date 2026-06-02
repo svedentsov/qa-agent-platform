@@ -30,9 +30,10 @@ export const StepsEditor: React.FC<StepsEditorProps> = ({
   className,
 }) => {
   // Обработчик изменения поля шага
-  const handleFieldChange = (index: number, field: 'action' | 'testData' | 'expectedResult', value: string) => {
+  const handleFieldChange = (index: number, field: 'step' | 'action' | 'testData' | 'expectedResult', value: string) => {
     // Маппинг полей StepCard -> TestCaseStep
-    const fieldMapping: Record<'action' | 'testData' | 'expectedResult', keyof TestCaseStep> = {
+    const fieldMapping: Record<'step' | 'action' | 'testData' | 'expectedResult', keyof TestCaseStep> = {
+      step: 'action',
       action: 'action',
       testData: 'testData',
       expectedResult: 'expectedResult',

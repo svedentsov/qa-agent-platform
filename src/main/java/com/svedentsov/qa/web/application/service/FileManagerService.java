@@ -4,6 +4,7 @@ import com.svedentsov.qa.indexing.IndexingPipelineService;
 import com.svedentsov.qa.ingestion.ContentExtractionService;
 import com.svedentsov.qa.knowledge.domain.KnowledgePage;
 import com.svedentsov.qa.knowledge.repository.KnowledgePageRepository;
+import com.svedentsov.qa.knowledge.repository.KnowledgePageTreeNodeRepository;
 import com.svedentsov.qa.knowledge.service.KnowledgeBaseService;
 import com.svedentsov.qa.shared.exception.AccessDeniedException;
 import com.svedentsov.qa.shared.exception.ProcessingException;
@@ -46,6 +47,7 @@ public class FileManagerService {
     private final ContentExtractionService contentExtractionService;
     private final KnowledgeBaseService knowledgeBaseService;
     private final KnowledgePageRepository knowledgePageRepository;
+    private final KnowledgePageTreeNodeRepository treeNodeRepository;
 
     private Path rootLocation;
     private static final Set<String> ALLOWED_SORT_COLUMNS =
@@ -65,6 +67,11 @@ public class FileManagerService {
 
     @Transactional
     public Mono<FileMetadata> uploadFile(FilePart filePart) {
+        return uploadFile(filePart, null);
+    }
+
+    @Transactional
+    public Mono<FileMetadata> uploadFile(FilePart filePart, UUID spaceId) {
         String username = getCurrentUsername();
         String originalFilename = filePart.filename();
         validateFile(filePart);
@@ -72,11 +79,14 @@ public class FileManagerService {
         return fileMetadataRepository.findByUserNameAndFileName(username, originalFilename)
                 .flatMap(existingMetadata -> {
                     log.info("Обнаружен существующий файл '{}'. Выполняется обновление.", originalFilename);
+                    if (spaceId != null) {
+                        existingMetadata.setSpaceId(spaceId);
+                    }
                     return updateExistingFile(filePart, existingMetadata);
                 })
                 .switchIfEmpty(Mono.defer(() -> {
                     log.info("Файл '{}' не найден. Выполняется создание нового файла.", originalFilename);
-                    return createNewFile(filePart, username, originalFilename);
+                    return createNewFile(filePart, username, originalFilename, spaceId);
                 }));
     }
 
@@ -85,7 +95,7 @@ public class FileManagerService {
         return saveAndIndexFile(filePart, destinationFile, metadata);
     }
 
-    private Mono<FileMetadata> createNewFile(FilePart filePart, String username, String originalFilename) {
+    private Mono<FileMetadata> createNewFile(FilePart filePart, String username, String originalFilename, UUID spaceId) {
         String storedFileName = UUID.randomUUID() + "-" + originalFilename;
         Path destinationFile = this.rootLocation.resolve(storedFileName).normalize();
         FileMetadata metadata = FileMetadata.builder()
@@ -93,6 +103,7 @@ public class FileManagerService {
                 .fileName(originalFilename)
                 .filePath(destinationFile.toString())
                 .mimeType(filePart.headers().getContentType().toString())
+                .spaceId(spaceId)
                 .build();
         return saveAndIndexFile(filePart, destinationFile, metadata);
     }
@@ -150,12 +161,16 @@ public class FileManagerService {
                     existingPage.setTitle(metadata.getFileName());
                     existingPage.setContent(fileContent);
                     existingPage.setSourceFileId(metadata.getId());
+                    if (metadata.getSpaceId() != null) {
+                        existingPage.setSpaceId(metadata.getSpaceId());
+                    }
                     return existingPage;
                 })
                 .switchIfEmpty(Mono.fromSupplier(() -> KnowledgePage.builder()
                         .title(metadata.getFileName())
                         .content(fileContent)
                         .sourceFileId(metadata.getId())
+                        .spaceId(metadata.getSpaceId())
                         .changeDescription("Imported from file " + metadata.getFileName())
                         .build()))
                 .flatMap(knowledgeBaseService::savePage)
@@ -198,6 +213,7 @@ public class FileManagerService {
                         .createdAt(row.get("created_at", OffsetDateTime.class))
                         .updatedAt(row.get("updated_at", OffsetDateTime.class))
                         .projectId(row.get("project_id", UUID.class))
+                        .spaceId(row.get("space_id", UUID.class))
                         .build())
                 .all();
 
@@ -230,8 +246,11 @@ public class FileManagerService {
                     Mono<Long> deleteFromVectorStoreMono = indexingPipelineService.delete(documentIds);
 
                     Mono<Void> deleteFromDbMono = fileMetadataRepository.deleteAllByIdIn(fileIds);
+                    Mono<Void> deleteFromTreeMono = Flux.fromIterable(fileIds)
+                            .flatMap(fileId -> treeNodeRepository.deleteByItemTypeAndItemId("FILE", fileId))
+                            .then();
 
-                    return Mono.when(deleteFromDiskFlux, deleteFromVectorStoreMono, deleteFromDbMono).then();
+                    return Mono.when(deleteFromDiskFlux, deleteFromVectorStoreMono, deleteFromDbMono, deleteFromTreeMono).then();
                 });
     }
 

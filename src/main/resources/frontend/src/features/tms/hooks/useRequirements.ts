@@ -64,7 +64,7 @@ export function useCreateRequirement(projectId: string) {
     
     return useMutation({
         mutationFn: (data: requirementsApi.CreateRequirementRequest) =>
-            requirementsApi.createRequirement(projectId, data),
+            requirementsApi.createRequirement({ ...data, projectId }),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: requirementsKeys.list(projectId) });
             queryClient.invalidateQueries({ queryKey: requirementsKeys.matrix(projectId) });

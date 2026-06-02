@@ -278,15 +278,15 @@ export const PipelinesPage: FC = () => {
   const sortedPipelines = useMemo(() => {
     const sorted = [...filteredPipelines];
     sorted.sort((a, b) => {
-      const field = sortState.field as keyof PipelineDefinition;
-      const av = a[field as keyof PipelineDefinition];
-      const bv = b[field as keyof PipelineDefinition];
-
-      if (field === 'stagesCount') {
+      if (sortState.field === 'stagesCount') {
         const ac = a.stages?.length ?? 0;
         const bc = b.stages?.length ?? 0;
         return sortState.desc ? bc - ac : ac - bc;
       }
+
+      const field = sortState.field as keyof PipelineDefinition;
+      const av = a[field];
+      const bv = b[field];
 
       if (typeof av === 'string' && typeof bv === 'string') {
         const cmp = av.localeCompare(bv, 'ru');

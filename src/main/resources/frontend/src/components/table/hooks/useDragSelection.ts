@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useEffect } from 'react';
+import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 
 export interface DragSelectionOptions {
   /** Список ID элементов в порядке отображения */
@@ -11,6 +11,9 @@ export interface DragSelectionOptions {
   onSelectRow: (id: string) => void;
   /** Ref контейнера таблицы для вычисления координат */
   containerRef?: React.RefObject<HTMLElement | null>;
+  selectOnMouseUpWithoutDrag?: boolean;
+  onSelectionRectChange?: (rect: SelectionRect | null) => void;
+  trackSelectionRectState?: boolean;
 }
 
 export interface DragSelectionState {
@@ -24,6 +27,8 @@ export interface DragSelectionState {
   wasStartSelected: boolean;
   /** Было ли реальное перетаскивание (смена строки) */
   hasDragged: boolean;
+  operation: 'toggle' | 'select';
+  mode: 'row' | 'area';
 }
 
 export interface SelectionRect {
@@ -32,6 +37,49 @@ export interface SelectionRect {
   width: number;
   height: number;
 }
+
+export interface UseDragSelectionResult {
+  isSelecting: boolean;
+  hasDragged: boolean;
+  startId: string | null;
+  currentId: string | null;
+  selectionRect: SelectionRect | null;
+  startSelection: (id: string, operation?: 'toggle' | 'select') => (e: React.MouseEvent) => void;
+  startAreaSelection: (e: React.MouseEvent) => void;
+  updateSelection: (id: string) => void;
+  updateSelectionRect: (e: React.MouseEvent) => void;
+  endSelection: () => void;
+}
+
+const doSetsMatch = (left: Set<string>, right: Set<string>): boolean => {
+  if (left.size !== right.size) {
+    return false;
+  }
+
+  for (const id of left) {
+    if (!right.has(id)) {
+      return false;
+    }
+  }
+
+  return true;
+};
+
+const doRectsIntersect = (elementRect: DOMRect, selectionRect: SelectionRect): boolean => {
+  if (elementRect.width <= 0 || elementRect.height <= 0) {
+    return false;
+  }
+
+  const selectionRight = selectionRect.left + selectionRect.width;
+  const selectionBottom = selectionRect.top + selectionRect.height;
+
+  return (
+    elementRect.right >= selectionRect.left &&
+    elementRect.left <= selectionRight &&
+    elementRect.bottom >= selectionRect.top &&
+    elementRect.top <= selectionBottom
+  );
+};
 
 /**
  * Хук для управления выделением строк перетаскиванием (drag selection)
@@ -42,13 +90,18 @@ export function useDragSelection({
   onSelectIds,
   onSelectRow,
   containerRef,
-}: DragSelectionOptions) {
+  selectOnMouseUpWithoutDrag = true,
+  onSelectionRectChange,
+  trackSelectionRectState = true,
+}: DragSelectionOptions): UseDragSelectionResult {
   const [state, setState] = useState<DragSelectionState>({
     isSelecting: false,
     startId: null,
     currentId: null,
     wasStartSelected: false,
     hasDragged: false,
+    operation: 'toggle',
+    mode: 'row',
   });
 
   // Состояние для прямоугольника выделения
@@ -59,11 +112,57 @@ export function useDragSelection({
   
   // Ref для хранения начальных координат мыши
   const startCoordsRef = useRef<{ x: number; y: number } | null>(null);
+  const itemIdSet = useMemo(() => new Set(itemIds), [itemIds]);
+
+  const publishSelectionRect = useCallback((rect: SelectionRect | null) => {
+    if (trackSelectionRectState) {
+      setSelectionRect(rect);
+    }
+    onSelectionRectChange?.(rect);
+  }, [onSelectionRectChange, trackSelectionRectState]);
+
+  const updateAreaSelection = useCallback((rect: SelectionRect) => {
+    const container = containerRef?.current;
+    if (!container) {
+      return;
+    }
+
+    const intersectingIds = new Set<string>();
+    const rowElements = container.querySelectorAll<HTMLElement>('[data-row-id]');
+
+    rowElements.forEach((element) => {
+      const id = element.getAttribute('data-row-id');
+      if (!id || !itemIdSet.has(id)) {
+        return;
+      }
+
+      if (doRectsIntersect(element.getBoundingClientRect(), rect)) {
+        intersectingIds.add(id);
+      }
+    });
+
+    const nextSelection = new Set(initialSelectionRef.current || []);
+    itemIds.forEach((id) => {
+      if (!intersectingIds.has(id)) {
+        return;
+      }
+
+      if (state.operation === 'toggle' && initialSelectionRef.current?.has(id)) {
+        nextSelection.delete(id);
+      } else {
+        nextSelection.add(id);
+      }
+    });
+
+    if (!doSetsMatch(nextSelection, selectedIds)) {
+      onSelectIds(nextSelection);
+    }
+  }, [containerRef, itemIdSet, itemIds, onSelectIds, selectedIds, state.operation]);
 
   /**
    * Начинает режим выделения с указанного элемента
    */
-  const startSelection = useCallback((id: string) => (e: React.MouseEvent) => {
+  const startSelection = useCallback((id: string, operation: 'toggle' | 'select' = 'toggle') => (e: React.MouseEvent) => {
     const wasSelected = selectedIds.has(id);
     
     setState({
@@ -72,6 +171,8 @@ export function useDragSelection({
       currentId: id,
       wasStartSelected: wasSelected,
       hasDragged: false,
+      operation,
+      mode: 'row',
     });
 
     // Сохраняем текущее выделение как базовое
@@ -81,13 +182,13 @@ export function useDragSelection({
     startCoordsRef.current = { x: e.clientX, y: e.clientY };
     
     // Инициализируем прямоугольник (пока нулевого размера) в viewport space
-    setSelectionRect({
+    publishSelectionRect({
       left: e.clientX,
       top: e.clientY,
       width: 0,
       height: 0,
     });
-  }, [selectedIds]);
+  }, [publishSelectionRect, selectedIds]);
 
   const startAreaSelection = useCallback((e: React.MouseEvent) => {
     setState({
@@ -96,18 +197,20 @@ export function useDragSelection({
       currentId: null,
       wasStartSelected: false,
       hasDragged: false,
+      operation: 'select',
+      mode: 'area',
     });
 
     initialSelectionRef.current = new Set(selectedIds);
     startCoordsRef.current = { x: e.clientX, y: e.clientY };
 
-    setSelectionRect({
+    publishSelectionRect({
       left: e.clientX,
       top: e.clientY,
       width: 0,
       height: 0,
     });
-  }, [selectedIds]);
+  }, [publishSelectionRect, selectedIds]);
 
   /**
    * Обновляет текущий элемент при перемещении мыши
@@ -117,10 +220,14 @@ export function useDragSelection({
       return;
     }
 
+    if (state.mode === 'area') {
+      return;
+    }
+
     if (state.startId === null) {
       const wasSelected = selectedIds.has(id);
       const newSelection = new Set(initialSelectionRef.current || []);
-      if (wasSelected) {
+      if (state.operation === 'toggle' && wasSelected) {
         newSelection.delete(id);
       } else {
         newSelection.add(id);
@@ -164,7 +271,7 @@ export function useDragSelection({
     // Для всех элементов в диапазоне применяем операцию
     for (let i = minIndex; i <= maxIndex; i++) {
       const itemId = itemIds[i];
-      if (state.wasStartSelected) {
+      if (state.operation === 'toggle' && state.wasStartSelected) {
         // Если начальный элемент был выбран - снимаем выделение с диапазона
         newSelection.delete(itemId);
       } else {
@@ -174,7 +281,7 @@ export function useDragSelection({
     }
 
     onSelectIds(newSelection);
-  }, [state.isSelecting, state.startId, state.currentId, state.wasStartSelected, itemIds, onSelectIds, selectedIds]);
+  }, [state.isSelecting, state.mode, state.startId, state.currentId, state.wasStartSelected, state.operation, itemIds, onSelectIds, selectedIds]);
 
   /**
    * Обновляет прямоугольник выделения при движении мыши
@@ -195,8 +302,9 @@ export function useDragSelection({
     const top = Math.min(startY, currentY);
     const width = Math.abs(currentX - startX);
     const height = Math.abs(currentY - startY);
+    const nextRect = { left, top, width, height };
 
-    setSelectionRect({ left, top, width, height });
+    publishSelectionRect(nextRect);
     
     // Отмечаем что было перетаскивание если есть движение
     if (width > 5 || height > 5) {
@@ -206,8 +314,12 @@ export function useDragSelection({
         }
         return prev;
       });
+
+      if (state.mode === 'area') {
+        updateAreaSelection(nextRect);
+      }
     }
-  }, [state.isSelecting]);
+  }, [publishSelectionRect, state.isSelecting, state.mode, updateAreaSelection]);
 
   /**
    * Завершает режим выделения
@@ -216,7 +328,7 @@ export function useDragSelection({
     if (state.isSelecting) {
       // Если было перетаскивание - выделение уже обновлено в updateSelection
       // Если не было перетаскивания - это был обычный клик, обрабатываем через onSelectRow
-      if (!state.hasDragged && state.startId) {
+      if (selectOnMouseUpWithoutDrag && !state.hasDragged && state.startId) {
         onSelectRow(state.startId);
       }
       
@@ -226,12 +338,14 @@ export function useDragSelection({
         currentId: null,
         wasStartSelected: false,
         hasDragged: false,
+        operation: 'toggle',
+        mode: 'row',
       });
       initialSelectionRef.current = null;
       startCoordsRef.current = null;
-      setSelectionRect(null);
+      publishSelectionRect(null);
     }
-  }, [state.isSelecting, state.hasDragged, state.startId, onSelectRow]);
+  }, [state.isSelecting, state.hasDragged, state.startId, onSelectRow, publishSelectionRect, selectOnMouseUpWithoutDrag]);
 
   // Глобальный обработчик для завершения выделения при отпускании кнопки
   useEffect(() => {

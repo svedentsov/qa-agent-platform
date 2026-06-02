@@ -15,6 +15,7 @@ const BASE_URL = '/tms/runs';
 export interface CreateRunRequest {
   projectId: string;
   suiteId?: string;
+  planId?: string;
   name: string;
   description?: string;
   type?: RunTypeType;
@@ -188,8 +189,8 @@ export const executeTest = async (
  * Получить следующий невыполненный тест
  */
 export const getNextNotExecuted = async (runId: string): Promise<TestRunResult | null> => {
-  const response = await api.get(`${BASE_URL}/${runId}/next`);
-  return response.status === 204 ? null : response.data;
+  const response = await api.get<TestRunResult | undefined>(`${BASE_URL}/${runId}/next`);
+  return response.data ?? null;
 };
 
 /**

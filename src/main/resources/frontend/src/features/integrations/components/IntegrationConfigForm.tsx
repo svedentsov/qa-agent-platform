@@ -13,23 +13,27 @@ export const IntegrationConfigForm: FC<IntegrationConfigFormProps> = ({ fields }
     const { settings, updateSetting } = useSystemSettings();
 
     if (!settings) return null;
+    const getFieldKey = (field: IntegrationFieldDef & { key?: string }) => field.key ?? field.id;
 
     return (
         <div className={styles.formContainer}>
             {fields.map((field) => (
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                <React.Fragment key={getFieldKey(field)}>
                 <SettingRow
-                    key={field.key}
                     label={field.label}
                     description={field.description}
-                    settingKey={field.key}
+                    settingKey={getFieldKey(field)}
                 >
                     <BufferedInput
                         type={field.type || 'text'}
                         placeholder={field.placeholder}
-                        value={settings[field.key] || ''}
-                        onCommit={(val) => updateSetting(field.key, val)}
+                        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                        value={settings[getFieldKey(field) as any] || ''}
+                        onCommit={(val) => updateSetting(getFieldKey(field), val)}
                     />
                 </SettingRow>
+                </React.Fragment>
             ))}
         </div>
     );

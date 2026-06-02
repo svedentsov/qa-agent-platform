@@ -218,7 +218,7 @@ const KnowledgeView: FC<{ agent: AgentDefinition }> = ({ agent }) => {
             </p>
             <div className={styles.emptyState}>
                 <p>База знаний не подключена</p>
-                <span className={styles.hint}>Подключите коллекции знаний для обогащения контекста агента</span>
+                <span className={styles.hint}>Подключите источники знаний для обогащения контекста агента</span>
             </div>
         </div>
     );

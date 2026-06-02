@@ -50,7 +50,7 @@ export const usePipelinesStore = create<PipelinesState>((set, get) => ({
 
     fetchPipelineStructure: async (name: string) => {
         try {
-            const response = await api.get<{ data: string[][] }>(`/pipelines/${name}/structure`);
+            const response = await api.get<string[][]>(`/pipelines/${name}/structure`);
             set({ pipelineStructure: response.data });
         } catch (error) {
             console.error('Failed to fetch pipeline structure:', error);

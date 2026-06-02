@@ -7,9 +7,8 @@ import { Plus, FileText, RotateCcw, AlertCircle, Layers } from 'lucide-react';
 import { usePromptStore } from '../store/usePromptStore';
 import { UserPrompt } from '../types';
 import { CategoryEditorModal, PromptEditorModal, PromptDataTable, PromptDetailPanel } from '../components';
-import { Button, Heading } from '../../../components/elements';
-import { SectionHeader, Content } from '../../../components/containers';
-import { FilterSidebar } from '../../../components';
+import { Button } from '../../../components/elements';
+import { Content } from '../../../components/containers';
 import { DataTableToolbar, FilterButton, SearchInput } from '../../../components/table-toolbar';
 import { useRouter } from '../../../hooks/useRouter';
 import { useThemeStore } from '../../../state/useThemeStore';
@@ -172,22 +171,6 @@ export const PromptsPage: React.FC = () => {
         setIsCategoryModalOpen(true);
     }, []);
 
-    const categorySidebarItems = useMemo(() => [
-        {
-            id: 'ALL',
-            label: 'Все промпты',
-            count: prompts.length,
-            icon: <Layers size={16} />,
-        },
-        ...categories.map(category => ({
-            id: category.id,
-            label: category.name,
-            count: typeof category.promptCount === 'number'
-                ? category.promptCount
-                : prompts.filter(prompt => prompt.categoryId === category.id).length,
-        })),
-    ], [categories, prompts]);
-
     // Проверяем, есть ли промпты вообще (до фильтрации)
     const showEmptyState = !isLoading && filteredPrompts.length === 0;
     const hasActiveFilters = Boolean(searchTerm.trim()) || categoryFilter !== 'ALL' || quickFilter !== 'all';
@@ -206,28 +189,7 @@ export const PromptsPage: React.FC = () => {
     return (
         <div className={containerClass}>
             <div className={sharedStyles.layout}>
-                <FilterSidebar
-                    title="Категории"
-                    items={categorySidebarItems}
-                    activeId={categoryFilter}
-                    onSelect={handleCategorySelect}
-                    onCreate={handleCreateCategory}
-                    createActionLabel="Создать категорию"
-                />
-
                 <Content className={sharedStyles.content}>
-                    {/* Header внутри контента */}
-                    <SectionHeader
-                        isPageHeader
-                        title={<Heading level={2}>Промпты</Heading>}
-                        actions={
-                            <Button variant="primary" onClick={handleCreate}>
-                                <Plus size={16} />
-                                Новый промпт
-                            </Button>
-                        }
-                    />
-
                     <div className={sharedStyles.contentInner}>
                         {error && (
                             <div className={styles.errorBanner} role="alert">
@@ -242,19 +204,31 @@ export const PromptsPage: React.FC = () => {
                         <DataTableToolbar
                             visible
                             className={styles.filterToolbar}
+                            left={
+                                <>
+                                    <Button variant="primary" onClick={handleCreate}>
+                                        <Plus size={16} />
+                                        Новый промпт
+                                    </Button>
+                                    <Button variant="secondary" onClick={handleCreateCategory}>
+                                        <Layers size={16} />
+                                        Создать категорию
+                                    </Button>
+                                </>
+                            }
                             right={
                                 <>
+                                    <SearchInput
+                                        placeholder="Поиск промптов..."
+                                        value={searchTerm}
+                                        onChange={(e) => handleSearch(e.target.value)}
+                                    />
                                     <FilterButton
                                         tooltip={activePromptFilterCount > 0 ? `Фильтры: ${activePromptFilterCount}` : 'Фильтры'}
                                         active={showFilters || activePromptFilterCount > 0}
                                         count={activePromptFilterCount}
                                         onClearFilters={handleResetFilters}
                                         onClick={() => setShowFilters(prev => !prev)}
-                                    />
-                                    <SearchInput
-                                        placeholder="Поиск промптов..."
-                                        value={searchTerm}
-                                        onChange={(e) => handleSearch(e.target.value)}
                                     />
                                 </>
                             }

@@ -36,6 +36,7 @@ export const DraftStatus = {
   DRAFT: 'DRAFT',
   REVIEWING: 'REVIEWING',
   APPROVED: 'APPROVED',
+  NEEDS_CHANGES: 'NEEDS_CHANGES',
   REJECTED: 'REJECTED'
 } as const;
 
@@ -53,6 +54,14 @@ export type ProjectStatusType = typeof ProjectStatus[keyof typeof ProjectStatus]
 export type SourceTypeType = typeof SourceType[keyof typeof SourceType];
 export type DraftStatusType = typeof DraftStatus[keyof typeof DraftStatus];
 export type ReviewDecisionType = typeof ReviewDecision[keyof typeof ReviewDecision];
+
+export type TestCaseStatus = TestCaseStatusType;
+export type TestCaseType = TestCaseTypeType;
+export type Priority = PriorityType;
+export type ProjectStatus = ProjectStatusType;
+export type SourceType = SourceTypeType;
+export type DraftStatus = DraftStatusType;
+export type ReviewDecision = ReviewDecisionType;
 
 // Status helpers with strict typing
 export const TestCaseStatusLabels: Record<TestCaseStatusType, string> = {
@@ -124,6 +133,7 @@ export interface DraftItem {
   title: string;
   description?: string;
   priority: PriorityType;
+  tags?: string[];
 }
 
 export interface ChecklistDraft {
@@ -164,6 +174,7 @@ export interface TestCase {
   steps: TestCaseStep[];
   expectedResult: string;
   testData?: Record<string, unknown>;
+  tags?: string[];
   inputTokens?: number;
   outputTokens?: number;
   generationDurationMs?: number;
@@ -240,6 +251,7 @@ export interface GenerateDraftRequest {
   testTypes?: TestCaseTypeType[];
   count?: number;
   priority?: 'AUTO' | PriorityType;
+  additionalContext?: string;
 }
 
 export interface GenerateTestCasesRequest {
@@ -256,6 +268,7 @@ export const PipelineStatus = {
 } as const;
 
 export type PipelineStatusType = typeof PipelineStatus[keyof typeof PipelineStatus];
+export type PipelineStatus = PipelineStatusType;
 
 export const PipelineStatusLabels: Record<PipelineStatusType, string> = {
   [PipelineStatus.RUNNING]: 'Выполняется',
@@ -323,6 +336,7 @@ export const AgentStatus = {
 } as const;
 
 export type AgentStatusType = typeof AgentStatus[keyof typeof AgentStatus];
+export type AgentStatus = AgentStatusType;
 
 export interface AgentExecution {
   executionId: string;
@@ -364,6 +378,7 @@ export const ApprovalType = {
 } as const;
 
 export type ApprovalTypeType = typeof ApprovalType[keyof typeof ApprovalType];
+export type ApprovalType = ApprovalTypeType;
 
 export interface PendingApproval {
   id: string;
@@ -374,12 +389,16 @@ export interface PendingApproval {
   status: ApprovalStatusType;
   context?: Record<string, unknown>;
   requestedBy: string;
+  requestedAt?: string;
   createdAt: string;
   approvedBy?: string;
   approvedAt?: string;
   rejectedBy?: string;
   rejectedAt?: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
   comment?: string;
+  comments?: string;
   rejectionReason?: string;
 }
 
@@ -399,6 +418,7 @@ export const NotificationType = {
 } as const;
 
 export type NotificationTypeType = typeof NotificationType[keyof typeof NotificationType];
+export type NotificationType = NotificationTypeType;
 
 export const NotificationSeverity = {
   INFO: 'INFO',
@@ -408,6 +428,7 @@ export const NotificationSeverity = {
 } as const;
 
 export type NotificationSeverityType = typeof NotificationSeverity[keyof typeof NotificationSeverity];
+export type NotificationSeverity = NotificationSeverityType;
 
 export interface Notification {
   id: string;
@@ -451,6 +472,9 @@ export const ResultStatus = {
 export type RunTypeType = typeof RunType[keyof typeof RunType];
 export type RunStatusType = typeof RunStatus[keyof typeof RunStatus];
 export type ResultStatusType = typeof ResultStatus[keyof typeof ResultStatus];
+export type RunType = RunTypeType;
+export type RunStatus = RunStatusType;
+export type ResultStatus = ResultStatusType;
 
 export const RunStatusLabels: Record<RunStatusType, string> = {
   [RunStatus.PLANNED]: 'Запланирован',
@@ -568,6 +592,8 @@ export const SuiteStatus = {
 
 export type SuiteTypeType = typeof SuiteType[keyof typeof SuiteType];
 export type SuiteStatusType = typeof SuiteStatus[keyof typeof SuiteStatus];
+export type SuiteType = SuiteTypeType;
+export type SuiteStatus = SuiteStatusType;
 
 export const SuiteTypeLabels: Record<SuiteTypeType, string> = {
   [SuiteType.FUNCTIONAL]: 'Функциональные',
@@ -630,6 +656,7 @@ export const CommentType = {
 } as const;
 
 export type CommentTypeType = typeof CommentType[keyof typeof CommentType];
+export type CommentType = CommentTypeType;
 
 export interface TestCaseComment {
   id: string;
@@ -661,6 +688,7 @@ export const TemplateCategory = {
 } as const;
 
 export type TemplateCategoryType = typeof TemplateCategory[keyof typeof TemplateCategory];
+export type TemplateCategory = TemplateCategoryType;
 
 export const TemplateCategoryLabels: Record<TemplateCategoryType, string> = {
   [TemplateCategory.SMOKE]: 'Дымовые тесты',
@@ -743,7 +771,7 @@ export interface ProjectAnalytics {
   lastRunAt?: string;
 }
 
-export interface DashboardData {
+export interface DashboardOverviewData {
   summary: {
     totalTestCases: number;
     activeRuns: number;
@@ -810,6 +838,7 @@ export const PipelineEventType = {
 } as const;
 
 export type PipelineEventTypeType = typeof PipelineEventType[keyof typeof PipelineEventType];
+export type PipelineEventType = PipelineEventTypeType;
 
 export interface PipelineExecutionEvent {
   executionId: string;
@@ -840,6 +869,8 @@ export const Complexity = {
 
 export type AutomationStatusType = typeof AutomationStatus[keyof typeof AutomationStatus];
 export type ComplexityType = typeof Complexity[keyof typeof Complexity];
+export type AutomationStatus = AutomationStatusType;
+export type Complexity = ComplexityType;
 
 export const AutomationStatusLabels: Record<AutomationStatusType, string> = {
   [AutomationStatus.NOT_AUTOMATED]: 'Не автоматизирован',
@@ -930,6 +961,7 @@ export const BulkOperationType = {
 } as const;
 
 export type BulkOperationTypeType = typeof BulkOperationType[keyof typeof BulkOperationType];
+export type BulkOperationType = BulkOperationTypeType;
 
 export const BulkOperationTypeLabels: Record<BulkOperationTypeType, string> = {
   [BulkOperationType.STATUS_CHANGE]: 'Изменить статус',
@@ -959,6 +991,7 @@ export const BulkOperationStatus = {
 } as const;
 
 export type BulkOperationStatusType = typeof BulkOperationStatus[keyof typeof BulkOperationStatus];
+export type BulkOperationStatus = BulkOperationStatusType;
 
 export interface BulkOperation {
   id: string;
@@ -1078,6 +1111,8 @@ export const PlanStatus = {
 
 export type PlanTypeType = typeof PlanType[keyof typeof PlanType];
 export type PlanStatusType = typeof PlanStatus[keyof typeof PlanStatus];
+export type PlanType = PlanTypeType;
+export type PlanStatus = PlanStatusType;
 
 export const PlanTypeLabels: Record<PlanTypeType, string> = {
   [PlanType.FUNCTIONAL]: 'Функциональные',
@@ -1162,6 +1197,7 @@ export interface CloneResponse {
 export interface QuickEditRequest {
   testCaseId: string;
   field: string;
+  value?: unknown;
   newValue: unknown;
 }
 
@@ -1213,6 +1249,7 @@ export const AgentRole = {
 } as const;
 
 export type AgentRoleType = typeof AgentRole[keyof typeof AgentRole];
+export type AgentRole = AgentRoleType;
 
 export const AgentRoleLabels: Record<AgentRoleType, string> = {
   [AgentRole.OWNER]: 'Владелец',
@@ -1590,6 +1627,7 @@ export interface CreateAgentMappingRequest {
   testCaseId: string;
   projectId?: string;
   role?: AgentRoleType;
+  isActive?: boolean;
   autoAssigned?: boolean;
   assignmentCriteria?: Record<string, unknown>;
 }

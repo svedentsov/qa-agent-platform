@@ -13,6 +13,10 @@ export const KnowledgeTitleCell: React.FC<KnowledgeTitleCellProps> = ({
   className = '',
 }) => {
   const handleClick = (e: React.MouseEvent) => {
+    if (e.shiftKey || e.ctrlKey || e.metaKey) {
+      return;
+    }
+
     e.preventDefault();
     onClick?.();
   };

@@ -475,17 +475,17 @@ export const TestRunsTab: React.FC<TestRunsTabProps> = ({ projectId, isCreateMod
           }
           right={
             <>
+              <SearchInput
+                placeholder="Поиск прогонов..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
               <FilterButton
                 tooltip={activeRunFiltersCount > 0 ? `Фильтры: ${activeRunFiltersCount}` : 'Фильтры'}
                 active={showFilters || hasActiveRunFilters}
                 count={activeRunFiltersCount}
                 onClearFilters={clearRunFilters}
                 onClick={() => setShowFilters(prev => !prev)}
-              />
-              <SearchInput
-                placeholder="Поиск прогонов..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
               />
             </>
           }

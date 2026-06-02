@@ -238,8 +238,8 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
   });
 
   // Обработчик сохранения
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = (e?: React.FormEvent) => {
+    e?.preventDefault();
     if (!validate()) return;
 
     if (isEditMode && testCaseId && testCaseId !== 'new') {

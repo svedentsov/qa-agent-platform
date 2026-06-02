@@ -168,7 +168,6 @@ const BlockTypeDropdown: FC<{
 
     const currentOption = allOptions.find(o => o.type === currentBlock);
     const currentLabel = currentOption?.command.label || 'Обычный текст';
-    const CurrentIcon = currentOption?.command.icon || BLOCK_TYPE_COMMANDS.paragraph.icon;
 
     // Закрытие при клике вне dropdown
     useEffect(() => {
@@ -292,9 +291,7 @@ const BlockTypeDropdown: FC<{
                 aria-expanded={isOpen}
                 aria-label="Выбрать тип блока"
             >
-                <CurrentIcon size={16} />
                 <span className={styles.dropdownButtonText}>{currentLabel}</span>
-                <span className={styles.dropdownArrow}>▼</span>
             </button>
             {isOpen && (
                 <div 
@@ -464,10 +461,10 @@ const EditorToolbar: FC<EditorToolbarProps> = ({
         const rows = prompt('Количество строк:', '3');
         const cols = prompt('Количество столбцов:', '3');
 
-        if (rows && cols) {
+    if (rows && cols) {
             editor.dispatchCommand(INSERT_TABLE_COMMAND, {
-                columns: parseInt(cols, 10),
-                rows: parseInt(rows, 10),
+                columns: parseInt(cols, 10).toString(),
+                rows: parseInt(rows, 10).toString(),
                 includeHeaders: true,
             });
         }

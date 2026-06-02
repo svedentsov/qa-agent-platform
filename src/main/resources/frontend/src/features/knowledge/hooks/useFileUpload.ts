@@ -4,12 +4,11 @@ import toast from 'react-hot-toast';
 import { v4 as uuidv4 } from 'uuid';
 import { api } from '@/api';
 import { FileDto, UploadProgress } from '@/types';
-import * as collectionApi from '../api/collectionApi';
 
 const CONCURRENT_UPLOADS = 3;
 const FILES_QUERY_KEY = 'files';
 
-type SingleUploadVariables = { file: File; uploadId: string };
+type SingleUploadVariables = { file: File; uploadId: string; spaceId?: string | null };
 
 type UploadResult = {
     successful: FileDto[];
@@ -21,8 +20,8 @@ export function useFileUpload() {
     const [uploads, setUploads] = useState<UploadProgress[]>([]);
 
     const singleUploadMutation = useMutation({
-        mutationFn: (vars: SingleUploadVariables) => api.uploadFile(vars.file),
-        onSuccess: (newFile, variables) => {
+        mutationFn: (vars: SingleUploadVariables) => api.uploadFile(vars.file, vars.spaceId),
+        onSuccess: (_newFile, variables) => {
             setUploads(prev => prev.map(u => u.id === variables.uploadId ? { ...u, status: 'success', progress: 100 } : u));
         },
         onError: (err: Error, variables) => {
@@ -31,7 +30,10 @@ export function useFileUpload() {
         },
     });
 
-    const uploadFilesAsync = async (filesToUpload: File[], collectionId?: string | null): Promise<UploadResult> => {
+    const uploadFilesAsync = async (
+        filesToUpload: File[],
+        spaceId?: string | null
+    ): Promise<UploadResult> => {
         const newUploads: UploadProgress[] = filesToUpload.map(file => ({
             id: uuidv4(), file, status: 'pending', progress: 0,
         }));
@@ -47,7 +49,11 @@ export function useFileUpload() {
                 if (task) {
                     setUploads(prev => prev.map(u => u.id === task.id ? { ...u, status: 'uploading' } : u));
                     try {
-                        const newFile = await singleUploadMutation.mutateAsync({ file: task.file, uploadId: task.id });
+                        const newFile = await singleUploadMutation.mutateAsync({
+                            file: task.file,
+                            uploadId: task.id,
+                            spaceId,
+                        });
                         successful.push(newFile);
                     } catch (e) {
                         failed.push(task.file);
@@ -59,26 +65,13 @@ export function useFileUpload() {
         const workers = Array.from({ length: CONCURRENT_UPLOADS }, () => worker());
         await Promise.all(workers);
 
-        if (successful.length > 0 && collectionId) {
-            try {
-                await Promise.all(successful.map(file =>
-                    collectionApi.addItemToCollection(collectionId, {
-                        itemId: file.id,
-                        itemType: 'FILE',
-                    })
-                ));
-                await queryClient.invalidateQueries({ queryKey: ['knowledgeCollections'] });
-                await queryClient.invalidateQueries({ queryKey: ['collection-files', collectionId] });
-                toast.success(`Закреплено в коллекции: ${successful.length}`);
-            } catch (error) {
-                console.error('Failed to attach uploaded files to collection:', error);
-                toast.error('Файлы загружены, но не удалось закрепить их в коллекции');
-            }
-        }
-
         if (successful.length > 0) {
             await queryClient.invalidateQueries({ queryKey: [FILES_QUERY_KEY] });
             await queryClient.invalidateQueries({ queryKey: ['knowledge-pages'] });
+            await queryClient.invalidateQueries({ queryKey: ['knowledge-page-tree'] });
+            await queryClient.invalidateQueries({ queryKey: ['knowledgeSpaces'] });
+            await queryClient.invalidateQueries({ queryKey: ['space-pages', spaceId] });
+            await queryClient.invalidateQueries({ queryKey: ['space-files', spaceId] });
         }
 
         setTimeout(() => setUploads(prev => prev.filter(u => u.status !== 'success' && u.status !== 'error')), 5000);

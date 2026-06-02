@@ -194,9 +194,9 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
                                 onInput={handleInput}
                                 onPaste={handlePaste}
                                 onKeyDown={handleKeyDown}
-                                placeholder="Задайте вопрос... (/ агент, @ знания, # промпт)"
+                                data-placeholder="Type your message..."
                                 role="textbox"
-                                aria-multiline="true"
+                                aria-multiline={true}
                             />
                         </div>
                         <div className={styles.toolbarRow}>

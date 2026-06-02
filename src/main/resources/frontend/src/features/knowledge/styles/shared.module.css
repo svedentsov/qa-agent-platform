@@ -35,6 +35,15 @@
     min-height: 0;
 }
 
+.knowledgeTransitionContent {
+    view-transition-name: knowledge-content;
+    contain: layout paint;
+}
+
+.knowledgeTransitionSidebar {
+    contain: layout paint;
+}
+
 .loadingState {
     display: flex;
     flex-direction: column;

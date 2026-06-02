@@ -141,8 +141,8 @@ function getBaseOptions(editor: LexicalEditor): ComponentPickerOption[] {
           const cols = prompt('Количество столбцов:', '3');
           if (rows && cols) {
             editor.dispatchCommand(INSERT_TABLE_COMMAND, {
-              columns: parseInt(cols, 10),
-              rows: parseInt(rows, 10),
+              columns: parseInt(cols, 10).toString(),
+              rows: parseInt(rows, 10).toString(),
               includeHeaders: true,
             });
           }
@@ -179,7 +179,6 @@ export default function ComponentPickerPlugin(): JSX.Element {
   const [queryString, setQueryString] = useState<string | null>(null);
 
   const checkForTriggerMatch = useBasicTypeaheadTriggerMatch('/', {
-    allowWhitespace: true,
     minLength: 0,
   });
 

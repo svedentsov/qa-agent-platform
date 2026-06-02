@@ -1,7 +1,9 @@
 package com.svedentsov.qa.web.domain.repository;
 
 import com.svedentsov.qa.web.domain.model.FileMetadata;
+import org.springframework.data.r2dbc.repository.Modifying;
 import org.springframework.data.r2dbc.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.data.repository.reactive.ReactiveCrudRepository;
 import org.springframework.stereotype.Repository;
 import reactor.core.publisher.Flux;
@@ -20,7 +22,16 @@ public interface FileMetadataRepository extends ReactiveCrudRepository<FileMetad
 
     Flux<FileMetadata> findByUserNameOrderByCreatedAtDesc(String userName);
 
+    Flux<FileMetadata> findAllByOrderByCreatedAtDesc();
+
+    Flux<FileMetadata> findBySpaceIdOrderByCreatedAtDesc(UUID spaceId);
+
     Mono<Void> deleteAllByIdIn(Collection<UUID> ids);
 
     Flux<FileMetadata> findByProjectId(UUID projectId);
+
+    @Modifying
+    @Query("UPDATE file_metadata SET space_id = :spaceId, updated_at = NOW() WHERE id = :id")
+    Mono<Integer> updateSpaceId(@Param("id") UUID id, @Param("spaceId") UUID spaceId);
+
 }

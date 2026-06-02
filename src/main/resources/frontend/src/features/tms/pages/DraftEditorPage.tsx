@@ -195,7 +195,7 @@ export const DraftEditorPage: React.FC = () => {
     <>
       <PageHeader
         title="Редактор черновика"
-        onBack={() => navigate(-1)}
+        onBack={() => window.history.back()}
         badges={<StatusBadge status={draft.status} />}
         actions={headerActions}
       />

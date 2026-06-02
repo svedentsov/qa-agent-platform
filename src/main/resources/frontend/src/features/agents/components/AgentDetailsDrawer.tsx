@@ -1,5 +1,6 @@
 import React, { FC, useEffect, useState } from 'react';
 import { AlertCircle, BarChart3, BookOpen, Code2, FlaskConical, Loader2, Play, Sparkles, Wrench, X } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AgentDefinition, AgentExecutionHistoryDto } from '../../../types';
 import { api } from '../../../api';
@@ -20,7 +21,7 @@ type AgentDetailsDrawerProps = {
   onResize: (width: number) => void;
 };
 
-const TABS: Array<{ id: DrawerTab; label: string; icon: React.ComponentType<{ size?: number }> }> = [
+const TABS: Array<{ id: DrawerTab; label: string; icon: LucideIcon }> = [
   { id: 'prompt', label: 'Промпт', icon: Sparkles },
   { id: 'stats', label: 'Статистика', icon: BarChart3 },
   { id: 'tools', label: 'Инструменты', icon: Wrench },

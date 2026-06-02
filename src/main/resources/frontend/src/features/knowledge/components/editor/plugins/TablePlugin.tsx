@@ -1,5 +1,5 @@
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { $createTableNodeWithDimensions, INSERT_TABLE_COMMAND } from '@lexical/table';
+import { $createTableNodeWithDimensions, INSERT_TABLE_COMMAND, TableNode } from '@lexical/table';
 import { $getSelection, $isRangeSelection, COMMAND_PRIORITY_EDITOR } from 'lexical';
 import { useEffect } from 'react';
 
@@ -7,7 +7,7 @@ export function TablePlugin(): null {
   const [editor] = useLexicalComposerContext();
 
   useEffect(() => {
-    if (!editor.hasNodes([$createTableNodeWithDimensions])) {
+    if (!editor.hasNodes([TableNode])) {
       console.error('TablePlugin: TableNode not registered on editor');
       return;
     }
@@ -21,8 +21,8 @@ export function TablePlugin(): null {
         }
 
         const tableNode = $createTableNodeWithDimensions(
-          rows,
-          columns,
+          Number(rows),
+          Number(columns),
           includeHeaders,
         );
         selection.insertNodes([tableNode]);

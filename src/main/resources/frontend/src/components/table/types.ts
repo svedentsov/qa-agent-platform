@@ -18,8 +18,8 @@ export interface ColumnDef<T = unknown> {
   renderHeader?: (column: ColumnDef<T>) => React.ReactNode;
 }
 
-export interface TableSettings {
-  columns: ColumnDef[];
+export interface TableSettings<T = unknown> {
+  columns: ColumnDef<T>[];
 }
 
 export interface TableCheckboxProps {
@@ -101,8 +101,8 @@ export interface TableRowProps<T = unknown> {
   selectedItems?: T[];
 }
 
-export interface TableColumnSettingsProps {
-  columns: ColumnDef[];
+export interface TableColumnSettingsProps<T = unknown> {
+  columns: ColumnDef<T>[];
   onToggleVisibility: (key: string) => void;
   onMoveColumn: (key: string, direction: 'up' | 'down') => void;
   onReset: () => void;

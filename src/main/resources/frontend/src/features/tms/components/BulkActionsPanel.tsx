@@ -80,12 +80,13 @@ export const BulkActionsPanel: React.FC<BulkActionsPanelProps> = ({
     });
   };
 
-  const needsConfig = [
+  const configurableOperations: BulkOperationTypeType[] = [
     BulkOperationType.STATUS_CHANGE,
     BulkOperationType.PRIORITY_CHANGE,
     BulkOperationType.TYPE_CHANGE,
     BulkOperationType.TAG_ADD
-  ].includes(selectedOperation!);
+  ];
+  const needsConfig = selectedOperation ? configurableOperations.includes(selectedOperation) : false;
 
   const renderConfigInput = () => {
     if (!selectedOperation || !needsConfig) return null;

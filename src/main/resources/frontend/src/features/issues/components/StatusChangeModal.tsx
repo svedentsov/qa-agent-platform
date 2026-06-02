@@ -30,7 +30,7 @@ export const StatusChangeModal: React.FC<StatusChangeModalProps> = ({
     const statusOrder = [
         IssueStatus.OPEN,
         IssueStatus.IN_PROGRESS,
-        IssueStatus.REVIEW,
+        IssueStatus.IN_REVIEW,
         IssueStatus.RESOLVED,
         IssueStatus.CLOSED
     ];

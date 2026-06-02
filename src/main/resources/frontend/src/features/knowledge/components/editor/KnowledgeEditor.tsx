@@ -3,6 +3,7 @@
  * Использует Lexical 0.21.0 с классическим Plugin API.
  */
 import React, { FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { LexicalComposer } from '@lexical/react/LexicalComposer';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { ContentEditable } from '@lexical/react/LexicalContentEditable';
@@ -76,6 +77,12 @@ interface KnowledgeEditorProps {
   editable?: boolean;
   className?: string;
   showTableOfContents?: boolean;
+  showPageTitle?: boolean;
+  pageTitle?: string;
+  pageTitlePlaceholder?: string;
+  canEditTitle?: boolean;
+  onTitleChange?: (title: string) => void;
+  toolbarPortalTarget?: HTMLElement | null;
 }
 
 const TOC_HEADING_ID_PREFIX = 'knowledge-heading';
@@ -85,6 +92,7 @@ const TOC_SCROLL_OFFSET = 24;
 const TOC_ACTIVE_OFFSET = 32;
 const TOC_BOTTOM_EDGE_THRESHOLD = 2;
 const EDITOR_SCROLL_CONTAINER_SELECTOR = '[data-knowledge-editor-scroll="true"]';
+type TocHeadingItem = Omit<TableOfContentsItem, 'level'> & { level: number };
 
 function normalizeCodeFenceStartMatch(startMatch: Array<string>): Array<string> {
   const normalizedStartMatch = [...startMatch];
@@ -125,7 +133,7 @@ function getHeadingLevel(heading: HTMLHeadingElement): number {
   return Number.isNaN(level) ? 2 : level;
 }
 
-function assignHeadingIds(headings: HTMLHeadingElement[]): TableOfContentsItem[] {
+function assignHeadingIds(headings: HTMLHeadingElement[]): TocHeadingItem[] {
   const slugCounts = new Map<string, number>();
 
   return headings
@@ -148,10 +156,10 @@ function assignHeadingIds(headings: HTMLHeadingElement[]): TableOfContentsItem[]
         title,
       };
     })
-    .filter((heading): heading is TableOfContentsItem => heading !== null);
+    .filter((heading): heading is TocHeadingItem => heading !== null);
 }
 
-function areTocHeadingsEqual(left: TableOfContentsItem[], right: TableOfContentsItem[]): boolean {
+function areTocHeadingsEqual(left: TocHeadingItem[], right: TocHeadingItem[]): boolean {
   if (left.length !== right.length) {
     return false;
   }
@@ -479,10 +487,16 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
   editable = true,
   className,
   showTableOfContents = false,
+  showPageTitle = true,
+  pageTitle = '',
+  pageTitlePlaceholder = 'Название страницы',
+  canEditTitle = false,
+  onTitleChange,
+  toolbarPortalTarget,
 }) => {
   const [showRaw, setShowRaw] = useState(false);
   const [rawMarkdown, setRawMarkdown] = useState(() => normalizeImportedMarkdownContent(initialContent));
-  const [tocHeadings, setTocHeadings] = useState<TableOfContentsItem[]>([]);
+  const [tocHeadings, setTocHeadings] = useState<TocHeadingItem[]>([]);
   const [activeHeadingId, setActiveHeadingId] = useState<string | null>(null);
   const initialContentRef = useRef(normalizeImportedMarkdownContent(initialContent));
   const editorContainerRef = useRef<HTMLDivElement | null>(null);
@@ -503,6 +517,14 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
 
   const tableOfContentsEnabled = showTableOfContents || !editable;
   const shouldShowTableOfContents = tableOfContentsEnabled && !showRaw && tocHeadings.length > 1;
+  const shouldUseToolbarPortal = toolbarPortalTarget !== undefined;
+  const editorToolbar = editable ? (
+    <EditorToolbar
+      showRaw={showRaw}
+      onToggleRaw={() => setShowRaw((current) => !current)}
+    />
+  ) : null;
+  const pageTitleFallback = pageTitle || pageTitlePlaceholder;
 
   const getScrollContainer = useCallback(() => {
     const editorElement = editorContainerRef.current;
@@ -514,6 +536,14 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
       ? editorElement
       : editorElement.querySelector<HTMLElement>(EDITOR_SCROLL_CONTAINER_SELECTOR);
   }, []);
+
+  useEffect(() => {
+    const frameId = window.requestAnimationFrame(() => {
+      getScrollContainer()?.scrollTo({ left: 0, top: 0 });
+    });
+
+    return () => window.cancelAnimationFrame(frameId);
+  }, [editable, getScrollContainer]);
 
   const refreshTableOfContents = useCallback(() => {
     const scrollContainer = getScrollContainer();
@@ -697,12 +727,9 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
   return (
     <LexicalComposer initialConfig={config}>
       <div className={`${styles.editorWrapper} ${className || ''}`}>
-        {editable && (
-          <EditorToolbar
-            showRaw={showRaw}
-            onToggleRaw={() => setShowRaw((current) => !current)}
-          />
-        )}
+        {editorToolbar && (shouldUseToolbarPortal
+          ? toolbarPortalTarget && createPortal(editorToolbar, toolbarPortalTarget)
+          : editorToolbar)}
         {showRaw && (
           <RawMarkdownPanel
             markdown={rawMarkdown}
@@ -719,6 +746,22 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
             data-knowledge-editor-scroll="true"
             verticalOverlayScope={shouldShowTableOfContents ? 'parent' : 'self'}
           >
+            {showPageTitle && (
+              <div className={styles.pageTitleBlock}>
+                {canEditTitle ? (
+                  <input
+                    type="text"
+                    aria-label="Название страницы"
+                    defaultValue={pageTitle}
+                    onChange={(event) => onTitleChange?.(event.currentTarget.value)}
+                    placeholder={pageTitlePlaceholder}
+                    className={styles.pageTitleInput}
+                  />
+                ) : (
+                  <h1 className={styles.pageTitleStatic}>{pageTitleFallback}</h1>
+                )}
+              </div>
+            )}
             <RichTextPlugin
               contentEditable={
                 <ContentEditable
@@ -732,7 +775,7 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
             <CheckListPlugin />
             <LinkPlugin />
             <UrlMatcherPlugin />
-            <TabIndentationPlugin maxIndent={7} />
+            <TabIndentationPlugin />
             <TablePlugin hasCellMerge={true} hasCellBackgroundColor={true} />
             <TableCellResizerPlugin />
             <EditablePlugin editable={editable} />

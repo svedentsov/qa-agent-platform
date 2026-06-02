@@ -1091,17 +1091,17 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
                 />
               </div>
               <div className={styles.toolbarRight}>
+                <SearchInput
+                  placeholder="Поиск требований..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
                 <FilterButton
                   tooltip={activeFiltersCount > 0 ? `Фильтры: ${activeFiltersCount}` : 'Фильтры'}
                   active={showFilters || hasActiveFilters}
                   count={activeFiltersCount}
                   onClick={() => setShowFilters(prev => !prev)}
                   onClearFilters={clearFilters}
-                />
-                <SearchInput
-                  placeholder="Поиск требований..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
                 />
                 <ViewModeToggle value={viewMode} onChange={setViewMode} />
               </div>

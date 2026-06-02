@@ -6,7 +6,6 @@ import jakarta.validation.constraints.Size;
 
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 @Schema(description = "DTO для загрузки нового документа для RAG с контролем доступа и версионированием")
 public record DocumentIngestionRequest(
@@ -30,9 +29,6 @@ public record DocumentIngestionRequest(
         List<String> allowedRoles,
 
         @Schema(description = "Метаданные о версии источника", example = "{\"commit_sha\": \"a1b2c3d4\", \"modified_at\": \"2024-08-15T10:00:00Z\"}")
-        Map<String, Object> versionMetadata,
-
-        @Schema(description = "ID коллекции базы знаний для автоматической привязки документа", example = "550e8400-e29b-41d4-a716-446655440000")
-        UUID targetCollectionId
+        Map<String, Object> versionMetadata
 ) {
 }

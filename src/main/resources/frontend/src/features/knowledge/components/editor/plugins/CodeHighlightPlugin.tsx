@@ -35,12 +35,6 @@ import {
   NodeKey,
 } from 'lexical';
 import { Light as SyntaxHighlighter } from 'react-syntax-highlighter';
-import { 
-  oneLight, 
-  oneDark,
-  vscDarkPlus,
-  vs 
-} from 'react-syntax-highlighter/dist/esm/styles/hljs';
 
 // Импорт языков для подсветки
 import js from 'react-syntax-highlighter/dist/esm/languages/hljs/javascript';
@@ -125,7 +119,7 @@ export function detectLanguage(filename: string): Language {
   const ext = filename.split('.').pop()?.toLowerCase() || '';
   
   for (const lang of SUPPORTED_LANGUAGES) {
-    if (lang.value === ext || lang.aliases.includes(ext)) {
+    if (lang.value === ext || (lang.aliases as readonly string[]).includes(ext)) {
       return lang.value;
     }
   }
@@ -140,7 +134,7 @@ export function normalizeLanguage(language: string): Language {
   const normalized = language.toLowerCase();
   
   for (const lang of SUPPORTED_LANGUAGES) {
-    if (lang.value === normalized || lang.aliases.includes(normalized)) {
+    if (lang.value === normalized || (lang.aliases as readonly string[]).includes(normalized)) {
       return lang.value;
     }
   }

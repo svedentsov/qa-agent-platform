@@ -99,6 +99,10 @@ export const DropdownMenu: React.FC<DropdownMenuProps> = ({
   }, [minWidth]);
 
   const handleToggle = useCallback((e: React.MouseEvent) => {
+    if (e.shiftKey || e.ctrlKey || e.metaKey) {
+      return;
+    }
+
     e.stopPropagation();
     if (!isOpen) {
       setPosition(calculatePosition());
