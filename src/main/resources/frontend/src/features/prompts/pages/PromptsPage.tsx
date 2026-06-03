@@ -12,9 +12,22 @@ import { Content } from '../../../components/containers';
 import { DataTableToolbar, FilterButton, SearchInput } from '../../../components/table-toolbar';
 import { useRouter } from '../../../hooks/useRouter';
 import { useThemeStore } from '../../../state/useThemeStore';
+import { naturalSortCompare } from '../../../utils/formatters';
 import sharedStyles from '../../knowledge/styles/shared.module.css';
 import { PromptFilterPanel, PromptQuickFilter } from '../components/PromptFilterPanel';
 import styles from './PromptsPage.module.css';
+
+const isTypingTarget = (target: EventTarget | null) => {
+    if (!(target instanceof HTMLElement)) return false;
+    const tag = target.tagName.toLowerCase();
+    return tag === 'input' || tag === 'textarea' || tag === 'select' || target.isContentEditable;
+};
+
+const blurActiveElement = () => {
+    if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+    }
+};
 
 export const PromptsPage: React.FC = () => {
     const { search } = useRouter();
@@ -29,8 +42,9 @@ export const PromptsPage: React.FC = () => {
         modalMode,
         selectedPrompt,
         detailedPrompt,
-        sortedPrompts,
         error,
+        sortBy,
+        sortDirection,
         fetchPrompts,
         fetchCategories,
         openModal,
@@ -96,6 +110,32 @@ export const PromptsPage: React.FC = () => {
         return result;
     }, [prompts, categoryFilter, quickFilter, searchTerm]);
 
+    const displayedPrompts = useMemo(() => {
+        return [...filteredPrompts].sort((a, b) => {
+            const valA = (a as Record<string, unknown>)[sortBy];
+            const valB = (b as Record<string, unknown>)[sortBy];
+
+            if (typeof valA === 'string' && typeof valB === 'string') {
+                const dateA = Date.parse(valA);
+                const dateB = Date.parse(valB);
+                if (!isNaN(dateA) && !isNaN(dateB)) {
+                    return sortDirection === 'desc' ? dateB - dateA : dateA - dateB;
+                }
+            }
+
+            if (typeof valA === 'string' && typeof valB === 'string') {
+                const comparison = naturalSortCompare(valA, valB);
+                return sortDirection === 'desc' ? -comparison : comparison;
+            }
+
+            if (typeof valA === 'number' && typeof valB === 'number') {
+                return sortDirection === 'desc' ? valB - valA : valA - valB;
+            }
+
+            return 0;
+        });
+    }, [filteredPrompts, sortBy, sortDirection]);
+
     // Handlers
     const handleCategorySelect = useCallback((id: string) => {
         setFilter({ categoryId: id === 'ALL' ? 'ALL' : id });
@@ -136,8 +176,8 @@ export const PromptsPage: React.FC = () => {
     
     // Обновляем sortedPrompts при изменении prompts
     useEffect(() => {
-        setSortedPrompts(prompts);
-    }, [prompts, setSortedPrompts]);
+        setSortedPrompts(displayedPrompts);
+    }, [displayedPrompts, setSortedPrompts]);
 
     useEffect(() => {
         const promptId = new URLSearchParams(search).get('promptId');
@@ -153,9 +193,58 @@ export const PromptsPage: React.FC = () => {
     }, [prompts, search, setDetailedPrompt, setFilter]);
     
     // Обработчик клика по строке (открытие detail panel)
-    const handleRowClick = useCallback((prompt: typeof prompts[0]) => {
-        setDetailedPrompt(prompt);
-    }, [setDetailedPrompt]);
+    const handleRowClick = useCallback((prompt: UserPrompt) => {
+        setDetailedPrompt(detailedPrompt?.id === prompt.id ? null : prompt);
+    }, [detailedPrompt?.id, setDetailedPrompt]);
+
+    useEffect(() => {
+        if (!detailedPrompt) return;
+
+        const rowElement = document.querySelector<HTMLElement>(`[data-row-id="${CSS.escape(detailedPrompt.id)}"]`);
+        rowElement?.scrollIntoView({ block: 'nearest' });
+    }, [detailedPrompt]);
+
+    useEffect(() => {
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (isModalOpen || isCategoryModalOpen || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+                return;
+            }
+
+            if (event.key === 'Escape') {
+                if (!detailedPrompt) return;
+                event.preventDefault();
+                setDetailedPrompt(null);
+                return;
+            }
+
+            if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') {
+                return;
+            }
+
+            if (isTypingTarget(event.target) || displayedPrompts.length === 0) {
+                return;
+            }
+
+            event.preventDefault();
+            blurActiveElement();
+
+            const currentIndex = detailedPrompt
+                ? displayedPrompts.findIndex(prompt => prompt.id === detailedPrompt.id)
+                : -1;
+
+            if (event.key === 'ArrowDown') {
+                const nextIndex = currentIndex < displayedPrompts.length - 1 ? currentIndex + 1 : 0;
+                setDetailedPrompt(displayedPrompts[nextIndex]);
+                return;
+            }
+
+            const previousIndex = currentIndex > 0 ? currentIndex - 1 : displayedPrompts.length - 1;
+            setDetailedPrompt(displayedPrompts[previousIndex]);
+        };
+
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [detailedPrompt, displayedPrompts, isCategoryModalOpen, isModalOpen, setDetailedPrompt]);
 
     // Обработчик редактирования
     const handleEdit = useCallback((prompt: UserPrompt) => {
@@ -256,7 +345,7 @@ export const PromptsPage: React.FC = () => {
                                     <PromptDataTable
                                         onEdit={handleEdit}
                                         onRowClick={handleRowClick}
-                                        prompts={filteredPrompts}
+                                        prompts={displayedPrompts}
                                         onCategoryClick={handleCategoryClick}
                                     />
                                 </div>

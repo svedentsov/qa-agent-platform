@@ -8,46 +8,88 @@ import jakarta.validation.constraints.NotNull;
 
 import java.util.List;
 
-@Schema(description = "Описание агента-инструмента для динамической регистрации")
+@Schema(description = "Runtime definition of a registered AI agent")
 public record AgentDefinition(
-        @Schema(description = "Уникальное имя агента", requiredMode = Schema.RequiredMode.REQUIRED)
         @NotBlank
         String name,
 
-        @Schema(description = "Описание для LLM-планировщика", requiredMode = Schema.RequiredMode.REQUIRED)
         @NotBlank
         String description,
 
-        @Schema(description = "Полное имя класса реализации", requiredMode = Schema.RequiredMode.REQUIRED, example = "com.svedentsov.qa.agent.git.domain.GitInspectorAgent")
         @NotBlank
         String implementationClass,
 
-        @Schema(description = "Иерархический уровень агента (L2, L3 и т.д.)", requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull
         AgentLevel level,
 
-        @Schema(description = "Категория агента по домену ответственности")
         AgentCategory category,
-
-        @Schema(description = "Теги для дополнительной классификации")
         List<String> tags,
-
-        @Schema(description = "Имя шаблона промпта в PromptService, используемое для редактирования промпта агента")
         String promptTemplateName,
-
-        @Schema(description = "Время последнего запуска")
+        String version,
+        String owner,
+        AgentLifecycleStatus lifecycleStatus,
+        AgentContract contract,
+        AgentPolicy policy,
+        List<String> tools,
+        List<String> permissions,
+        boolean requiresApproval,
+        AgentRuntimeSummary runtime,
         String lastRunAt,
-
-        @Schema(description = "Время создания")
         String createdAt,
-
-        @Schema(description = "Время обновления")
         String updatedAt
 ) {
-    /**
-     * Конструктор для обратной совместимости без категории и тегов.
-     */
+    public AgentDefinition {
+        tags = tags == null ? List.of() : List.copyOf(tags);
+        tools = tools == null ? List.of() : List.copyOf(tools);
+        permissions = permissions == null ? List.of() : List.copyOf(permissions);
+        version = hasText(version) ? version.trim() : "1.0.0";
+        owner = hasText(owner) ? owner.trim() : "platform";
+        lifecycleStatus = lifecycleStatus == null ? AgentLifecycleStatus.ACTIVE : lifecycleStatus;
+        contract = contract == null ? AgentContract.defaultFor(name) : contract;
+        policy = policy == null ? AgentPolicy.none() : policy;
+        runtime = runtime == null ? AgentRuntimeSummary.empty() : runtime;
+    }
+
+    public AgentDefinition(
+            String name,
+            String description,
+            String implementationClass,
+            AgentLevel level,
+            AgentCategory category,
+            List<String> tags,
+            String promptTemplateName,
+            String lastRunAt,
+            String createdAt,
+            String updatedAt
+    ) {
+        this(
+                name,
+                description,
+                implementationClass,
+                level,
+                category,
+                tags,
+                promptTemplateName,
+                "1.0.0",
+                "platform",
+                AgentLifecycleStatus.ACTIVE,
+                AgentContract.defaultFor(name),
+                AgentPolicy.none(),
+                List.of(),
+                List.of(),
+                false,
+                AgentRuntimeSummary.empty(),
+                lastRunAt,
+                createdAt,
+                updatedAt
+        );
+    }
+
     public AgentDefinition(String name, String description, String implementationClass, AgentLevel level) {
         this(name, description, implementationClass, level, AgentCategory.ANALYTICS, List.of(), null, null, null, null);
+    }
+
+    private static boolean hasText(String value) {
+        return value != null && !value.isBlank();
     }
 }

@@ -8,24 +8,14 @@ import {
   IssueAnalyticsDto,
   IssueStatus
 } from '../types';
+import { buildIdentityHeaders } from '../../../api';
 
 const API_BASE = '/api/v1/issues';
-const DEFAULT_USER_ID = 'system';
-
-const getUserId = (): string => {
-  if (typeof window === 'undefined') {
-    return DEFAULT_USER_ID;
-  }
-
-  return window.localStorage.getItem('userId')
-    || window.sessionStorage.getItem('userId')
-    || DEFAULT_USER_ID;
-};
 
 const buildHeaders = (includeJson = true): HeadersInit => {
   const headers: Record<string, string> = {
     Accept: 'application/json',
-    'X-User-Id': getUserId()
+    ...buildIdentityHeaders('/issues')
   };
 
   if (includeJson) {
@@ -38,7 +28,7 @@ const buildHeaders = (includeJson = true): HeadersInit => {
 const buildTextHeaders = (): HeadersInit => ({
   Accept: 'application/json',
   'Content-Type': 'text/plain;charset=UTF-8',
-  'X-User-Id': getUserId()
+  ...buildIdentityHeaders('/issues')
 });
 
 const parseError = async (response: Response, fallbackMessage: string): Promise<never> => {

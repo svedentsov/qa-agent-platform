@@ -15,6 +15,9 @@ export interface ProjectSidebarItem {
   description?: string | null;
   icon?: ReactNode;
   showIcon?: boolean;
+  iconAriaLabel?: string;
+  iconAriaExpanded?: boolean;
+  onIconClick?: () => void;
   trailingText?: ReactNode;
   archived?: boolean;
   archivedLabel?: string;

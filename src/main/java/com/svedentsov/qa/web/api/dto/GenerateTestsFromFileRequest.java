@@ -31,9 +31,6 @@ public record GenerateTestsFromFileRequest(
         if (count == null || count <= 0) {
             count = 5;
         }
-        if (assignedTo == null || assignedTo.isBlank()) {
-            assignedTo = "system";
-        }
         if (additionalContext == null) {
             additionalContext = "";
         }

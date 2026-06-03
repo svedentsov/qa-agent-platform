@@ -471,7 +471,7 @@ const RightRail: React.FC<{
           <div><dt>Длительность</dt><dd>{diagnostics.header.durationText || 'н/д'}</dd></div>
           <div><dt>Среда</dt><dd>{diagnostics.header.environment || 'н/д'}</dd></div>
           <div><dt>Версия агента</dt><dd>{diagnostics.header.agentVersion || 'н/д'}</dd></div>
-          <div><dt>Запущен пользователем</dt><dd>{diagnostics.header.triggeredBy || 'system'}</dd></div>
+          <div><dt>Запущен пользователем</dt><dd>{diagnostics.header.triggeredBy || 'unknown'}</dd></div>
         </dl>
       </section>
       <section className={styles.railPanel}>

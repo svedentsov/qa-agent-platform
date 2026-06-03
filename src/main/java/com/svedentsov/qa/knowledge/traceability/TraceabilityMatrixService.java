@@ -32,7 +32,7 @@ public class TraceabilityMatrixService {
      */
     public Mono<TraceabilityMatrixDto> buildMatrix() {
         return Mono.zip(
-                knowledgePageRepository.findAll().collectList(),
+                knowledgePageRepository.findTraceabilityCandidatePages().collectList(),
                 testCaseRepository.findAll().collectList(),
                 relationRepository.findAll().collectList()
         ).map(tuple -> {
@@ -49,7 +49,7 @@ public class TraceabilityMatrixService {
      */
     public Mono<TraceabilityMatrixDto> buildMatrixForProject(UUID projectId) {
         return Mono.zip(
-                knowledgePageRepository.findAll().collectList(),
+                knowledgePageRepository.findTraceabilityCandidatePages().collectList(),
                 testCaseRepository.findAllByProjectIdOrderByCreatedAtDesc(projectId).collectList(),
                 relationRepository.findAll().collectList()
         ).map(tuple -> {
@@ -99,6 +99,9 @@ public class TraceabilityMatrixService {
                     return TraceabilityMatrixDto.KnowledgePageRow.builder()
                             .id(page.getId())
                             .title(page.getTitle())
+                            .requirementType(page.getRequirementType())
+                            .requirementPriority(page.getRequirementPriority())
+                            .classificationConfidence(page.getClassificationConfidence())
                             .linkedTestCasesCount(linkedCount)
                             .coveragePercentage(Math.round(coverage * 100.0) / 100.0)
                             .lastModified(toLocalDateTime(page.getUpdatedAt()))

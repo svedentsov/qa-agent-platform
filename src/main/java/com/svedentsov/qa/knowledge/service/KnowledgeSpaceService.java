@@ -4,7 +4,9 @@ import com.svedentsov.qa.knowledge.domain.KnowledgeSpace;
 import com.svedentsov.qa.knowledge.dto.CreateSpaceRequest;
 import com.svedentsov.qa.knowledge.dto.KnowledgeSpaceDto;
 import com.svedentsov.qa.knowledge.repository.KnowledgeSpaceRepository;
+import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Flux;
@@ -21,6 +23,9 @@ public class KnowledgeSpaceService {
     private static final String DEFAULT_SPACE_NAME = "Home";
 
     private final KnowledgeSpaceRepository spaceRepository;
+    private final SecurityContextAccessor securityContextAccessor;
+    @Value("${app.knowledge.bootstrap-actor:platform-bootstrap}")
+    private String bootstrapActor;
 
     public Flux<KnowledgeSpaceDto> getAllSpaces() {
         return ensureDefaultSpace()
@@ -48,7 +53,7 @@ public class KnowledgeSpaceService {
                             .description("Базовое пространство знаний")
                             .status("ACTIVE")
                             .sortOrder(0)
-                            .createdBy("system")
+                            .createdBy(bootstrapActor)
                             .createdAt(OffsetDateTime.now())
                             .updatedAt(OffsetDateTime.now())
                             .build())
@@ -57,17 +62,18 @@ public class KnowledgeSpaceService {
 
     @Transactional
     public Mono<KnowledgeSpaceDto> createSpace(CreateSpaceRequest request) {
-        return spaceRepository.findMaxSortOrder()
-                .defaultIfEmpty(0)
-                .flatMap(maxSortOrder -> spaceRepository.save(KnowledgeSpace.builder()
-                        .name(request.getName())
-                        .description(request.getDescription())
-                        .status("ACTIVE")
-                        .sortOrder(maxSortOrder + 10)
-                        .createdBy("system")
-                        .createdAt(OffsetDateTime.now())
-                        .updatedAt(OffsetDateTime.now())
-                        .build()))
+        return securityContextAccessor.getCurrentUsername()
+                .flatMap(actor -> spaceRepository.findMaxSortOrder()
+                        .defaultIfEmpty(0)
+                        .flatMap(maxSortOrder -> spaceRepository.save(KnowledgeSpace.builder()
+                                .name(request.getName())
+                                .description(request.getDescription())
+                                .status("ACTIVE")
+                                .sortOrder(maxSortOrder + 10)
+                                .createdBy(actor)
+                                .createdAt(OffsetDateTime.now())
+                                .updatedAt(OffsetDateTime.now())
+                                .build())))
                 .flatMap(this::enrichWithStats);
     }
 

@@ -2,6 +2,7 @@ package com.svedentsov.qa.agent.pipelines.core.api;
 
 import com.svedentsov.qa.agent.pipelines.core.domain.PipelineExecutionEvent;
 import com.svedentsov.qa.agent.pipelines.core.service.PipelineEventService;
+import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -25,6 +26,7 @@ import java.util.UUID;
 public class PipelineEventStreamController {
 
     private final PipelineEventService eventService;
+    private final SecurityContextAccessor securityContextAccessor;
 
     /**
      * SSE поток событий конкретного выполнения пайплайна.
@@ -71,14 +73,14 @@ public class PipelineEventStreamController {
             @RequestHeader(value = "X-User-Name", required = false) String userNameHeader) {
 
         // Приоритет: query parameter > header > default
-        String userName = userNameParam != null ? userNameParam : userNameHeader != null ? userNameHeader : "system";
-
-        log.info("User '{}' subscribed to all pipeline events stream", userName);
-
-        return eventService.getUserEventStream(userName)
-                .doOnNext(event -> log.debug("SSE user event sent: {} to user {}", event.type(), userName))
-                .doOnCancel(() -> log.info("User '{}' unsubscribed from events stream", userName))
-                .doOnError(e -> log.error("User event stream error for '{}': {}", userName, e.getMessage()));
+        return securityContextAccessor.resolveActor(userNameParam != null ? userNameParam : userNameHeader)
+                .flatMapMany(userName -> {
+                    log.info("User '{}' subscribed to all pipeline events stream", userName);
+                    return eventService.getUserEventStream(userName)
+                            .doOnNext(event -> log.debug("SSE user event sent: {} to user {}", event.type(), userName))
+                            .doOnCancel(() -> log.info("User '{}' unsubscribed from events stream", userName))
+                            .doOnError(e -> log.error("User event stream error for '{}': {}", userName, e.getMessage()));
+                });
     }
 
     /**

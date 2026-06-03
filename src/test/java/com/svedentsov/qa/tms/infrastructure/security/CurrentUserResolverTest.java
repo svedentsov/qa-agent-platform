@@ -60,14 +60,26 @@ class CurrentUserResolverTest {
     }
 
     @Test
-    void shouldFallbackToDefaultValueWhenNoHeaderAndPrincipal() throws Exception {
+    void shouldResolveLongUserIdFromConfiguredHeader() throws Exception {
+        ServerWebExchange exchange = exchangeFor(null, null, "42");
+
+        Method method = MethodParameterController.class.getDeclaredMethod("withLongUserId", Long.class);
+        MethodParameter methodParameter = new MethodParameter(method, 0);
+
+        StepVerifier.create(resolver.resolveArgument(methodParameter, new BindingContext(), exchange))
+                .consumeNextWith(value -> assertEquals(42L, value))
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldFallbackToExplicitDefaultValueWhenNoHeaderAndPrincipal() throws Exception {
         ServerWebExchange exchange = exchangeFor(null, null);
 
         Method method = MethodParameterController.class.getDeclaredMethod("withDefault", String.class);
         MethodParameter methodParameter = new MethodParameter(method, 0);
 
         StepVerifier.create(resolver.resolveArgument(methodParameter, new BindingContext(), exchange))
-                .consumeNextWith(value -> assertEquals("system", value))
+                .consumeNextWith(value -> assertEquals("qa-fallback", value))
                 .verifyComplete();
     }
 
@@ -111,13 +123,16 @@ class CurrentUserResolverTest {
 
     private static class MethodParameterController {
 
-        void withDefault(@CurrentUser(defaultValue = "system") String userName) {
+        void withDefault(@CurrentUser(defaultValue = "qa-fallback") String userName) {
         }
 
         void withoutDefault(@CurrentUser String userName) {
         }
 
         void withCustomHeader(@CurrentUser(header = "X-User-Id") String userId) {
+        }
+
+        void withLongUserId(@CurrentUser(header = "X-User-Id") Long userId) {
         }
 
         void requiredWithoutDefault(@CurrentUser(required = true, defaultValue = "") String userName) {

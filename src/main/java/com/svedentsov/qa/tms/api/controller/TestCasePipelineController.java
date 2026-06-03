@@ -35,7 +35,7 @@ public class TestCasePipelineController {
     public Mono<ResponseEntity<PipelineExecution>> runGenerationPipeline(
             @PathVariable UUID projectId,
             @Valid @RequestBody PipelineDtos.PipelineGenerationRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
 
         Map<String, Object> inputArgs = new HashMap<>();
         inputArgs.put("projectId", projectId);
@@ -52,7 +52,7 @@ public class TestCasePipelineController {
     public Mono<ResponseEntity<PipelineExecution>> runEnhancedPipeline(
             @PathVariable UUID projectId,
             @Valid @RequestBody PipelineDtos.EnhancedPipelineRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
 
         Map<String, Object> inputArgs = new HashMap<>();
         inputArgs.put("projectId", projectId);

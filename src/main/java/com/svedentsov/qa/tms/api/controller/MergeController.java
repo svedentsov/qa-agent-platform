@@ -43,7 +43,7 @@ public class MergeController {
     public Mono<ResponseEntity<Object>> previewMerge(
             @Valid @RequestBody MergePreviewRequest request,
             @Parameter(hidden = true)
-            @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @RequestHeader(value = "X-User-Name", required = true) String userName) {
 
         log.info("Preview merge request: {} test cases", request.testCaseIds().size());
 
@@ -78,7 +78,7 @@ public class MergeController {
     public Mono<ResponseEntity<MergeResultResponse>> executeMerge(
             @Valid @RequestBody MergeExecuteRequest request,
             @Parameter(hidden = true)
-            @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @RequestHeader(value = "X-User-Name", required = true) String userName) {
 
         log.info("Execute merge request: {} test cases", request.testCaseIds().size());
 
@@ -162,7 +162,7 @@ public class MergeController {
     public Mono<ResponseEntity<RollbackResponse>> rollbackMerge(
             @PathVariable UUID mergeId,
             @Parameter(hidden = true)
-            @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @RequestHeader(value = "X-User-Name", required = true) String userName) {
 
         log.info("Rollback merge request: {}", mergeId);
 

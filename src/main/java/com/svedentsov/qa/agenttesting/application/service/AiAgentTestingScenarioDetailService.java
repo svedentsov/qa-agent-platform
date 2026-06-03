@@ -106,7 +106,7 @@ public class AiAgentTestingScenarioDetailService {
                         .switchIfEmpty(Mono.error(new IllegalArgumentException("Активная версия сценария не найдена")))
                         .flatMap(version -> testbenchService.createRun(
                                         new RunCreateRequest(row.agentName(), version.id(), null, version.modelConfig()),
-                                        createdBy == null || createdBy.isBlank() ? "system" : createdBy
+                                        requireActor(createdBy, "createdBy")
                                 )
                                 .doOnNext(run -> testbenchService.executeRunAsync(run.runId()))
                                 .map(run -> new ScenarioRunLaunchResponse(
@@ -128,7 +128,7 @@ public class AiAgentTestingScenarioDetailService {
             return Mono.error(new IllegalArgumentException("Идентификатор сценария и код пункта чек-листа обязательны"));
         }
         String normalizedCode = itemCode.trim();
-        String safeActor = actor == null || actor.isBlank() ? "system" : actor;
+        String safeActor = requireActor(actor, "actor");
         return findScenario(scenarioId)
                 .then(seedDefaultChecklist(scenarioId))
                 .then(databaseClient.sql("""
@@ -1296,6 +1296,13 @@ public class AiAgentTestingScenarioDetailService {
 
     private String normalize(String value) {
         return value == null ? "" : value.trim().toUpperCase(Locale.ROOT);
+    }
+
+    private String requireActor(String value, String fieldName) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(fieldName + " is required");
+        }
+        return value.trim();
     }
 
     private String firstNonBlank(String... values) {

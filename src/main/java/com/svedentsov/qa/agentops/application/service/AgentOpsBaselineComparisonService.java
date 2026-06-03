@@ -1078,7 +1078,7 @@ public class AgentOpsBaselineComparisonService {
     private AuditEventDto auditEvent(AgentOpsAuditEventResponse event) {
         return new AuditEventDto(
                 event.action(),
-                firstNonBlank(event.actor(), "system"),
+                firstNonBlank(event.actor(), "unknown"),
                 event.createdAt(),
                 auditSummary(event),
                 safeMap(event.details())

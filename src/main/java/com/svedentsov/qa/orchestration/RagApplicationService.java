@@ -62,7 +62,8 @@ public class RagApplicationService {
                                 Flux.just(new StreamingResponsePart.Content(cached.answer())),
                                 Flux.just(new StreamingResponsePart.Sources(cached.sourceCitations(), List.of(), "FROM_CACHE")),
                                 Flux.just(new StreamingResponsePart.Done("Ответ получен из кеша"))
-                        ).doOnComplete(() -> dialogManager.saveTurn(session, request.query(), cached.answer(), taskId, "FROM_CACHE", request.parentMessageId(), request.fileIds(), request.knowledgePageIds(), request.promptUsages()).subscribe()))
+                        ).concatWith(dialogManager.saveTurn(session, request.query(), cached.answer(), taskId, "FROM_CACHE",
+                                request.parentMessageId(), request.fileIds(), request.knowledgePageIds(), request.promptUsages()).then(Mono.empty())))
                         .switchIfEmpty(Flux.defer(() -> {
                             final StringBuilder fullRes = new StringBuilder();
                             final AtomicReference<String> finalPromptRef = new AtomicReference<>();
@@ -87,7 +88,7 @@ public class RagApplicationService {
                                                         durationMsRef.set(stats.durationMs());
                                                     }
                                                 })
-                                                .doFinally(signal -> {
+                                                .concatWith(Mono.defer(() -> {
                                                     String cleanAnswer = responseProcessor.extractFinalAnswer(fullRes.toString());
                                                     Mono<Void> save = modelNameRef.get() != null || totalTokensRef.get() != null || durationMsRef.get() != null
                                                             ? dialogManager.saveTurnWithMetrics(
@@ -97,8 +98,8 @@ public class RagApplicationService {
                                                             : dialogManager.saveTurn(
                                                                     session, request.query(), cleanAnswer, taskId, finalPromptRef.get(),
                                                                     request.parentMessageId(), request.fileIds(), request.knowledgePageIds(), request.promptUsages());
-                                                    save.subscribe();
-                                                });
+                                                    return save.thenReturn(new StreamingResponsePart.Done("Ответ сохранен."));
+                                                }));
                                     });
                         })));
     }

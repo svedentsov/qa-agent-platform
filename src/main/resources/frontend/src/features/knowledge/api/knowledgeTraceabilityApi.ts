@@ -155,7 +155,12 @@ export interface TraceabilityMatrixDto {
 export interface KnowledgePageRow {
   id: string;
   title: string;
-  linkedTestsCount: number;
+  requirementType?: string;
+  requirementPriority?: string;
+  classificationConfidence?: number;
+  linkedTestCasesCount: number;
+  coveragePercentage: number;
+  lastModified?: string;
 }
 
 export interface TestCaseColumn {
@@ -208,6 +213,9 @@ export const getTraceabilityMatrixForProject = async (
 export interface PageCoverageMetrics {
   pageId: string;
   pageTitle: string;
+  requirementType?: string;
+  requirementPriority?: string;
+  classificationConfidence?: number;
   totalTestCases: number;
   manualTestCases: number;
   aiGeneratedTestCases: number;
@@ -225,15 +233,27 @@ export interface CoverageReport {
   overallCoverage: number;
   totalTestRelations: number;
   averageTestsPerPage: number;
+  coverageByRequirementType: CoverageBreakdown[];
+  coverageByRequirementPriority: CoverageBreakdown[];
   pageMetrics: PageCoverageMetrics[];
   topUncoveredPages: PageCoverageMetrics[];
   topLowCoveragePages: PageCoverageMetrics[];
   analyzedAt: string;
 }
 
+export interface CoverageBreakdown {
+  key: string;
+  total: number;
+  covered: number;
+  uncovered: number;
+  coverage: number;
+}
+
 export interface CoverageGap {
   pageId: string;
   pageTitle: string;
+  requirementType?: string;
+  requirementPriority?: string;
   gapType: 'NO_COVERAGE' | 'LOW_COVERAGE' | 'OUTDATED_TESTS';
   priority: number;
   reason: string;
@@ -244,6 +264,8 @@ export interface CoverageGap {
 export interface PrioritizedPage {
   pageId: string;
   pageTitle: string;
+  requirementType?: string;
+  requirementPriority?: string;
   currentTestCount: number;
   riskScore: number;
   priority: number;

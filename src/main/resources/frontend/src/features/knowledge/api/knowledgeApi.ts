@@ -5,10 +5,12 @@ import { api as coreApi } from '../../../api';
 import {
     CreatePageTreeNodeRequest,
     FileDto,
+    KnowledgeDecompositionRun,
     KnowledgePage,
     KnowledgePageTreeNode,
     MovePageTreeNodeRequest,
     Page,
+    StartKnowledgeDecompositionRunRequest,
     UpdateKnowledgePageTitleRequest,
 } from '../../../types';
 
@@ -103,4 +105,30 @@ export const reindexKnowledgePages = (ids: string[]): Promise<void> => {
  */
 export const reindexFile = (fileId: string): Promise<void> => {
     return coreApi.reindexFile(fileId);
+};
+
+export const startFileDecompositionRun = (
+    fileId: string,
+    request?: StartKnowledgeDecompositionRunRequest,
+): Promise<KnowledgeDecompositionRun> => {
+    return coreApi.startFileDecompositionRun(fileId, request);
+};
+
+export const startPageDecompositionRun = (
+    pageId: string,
+    request?: StartKnowledgeDecompositionRunRequest,
+): Promise<KnowledgeDecompositionRun> => {
+    return coreApi.startPageDecompositionRun(pageId, request);
+};
+
+export const getKnowledgeDecompositionRun = (runId: string): Promise<KnowledgeDecompositionRun> => {
+    return coreApi.getKnowledgeDecompositionRun(runId);
+};
+
+export const getLatestFileDecompositionRun = (fileId: string): Promise<KnowledgeDecompositionRun> => {
+    return coreApi.getLatestFileDecompositionRun(fileId);
+};
+
+export const getLatestPageDecompositionRun = (pageId: string): Promise<KnowledgeDecompositionRun> => {
+    return coreApi.getLatestPageDecompositionRun(pageId);
 };

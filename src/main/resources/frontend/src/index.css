@@ -475,47 +475,15 @@ th,
     inherits: false;
 }
 
-@keyframes knowledge-content-out {
-    from {
-        opacity: 1;
-        transform: translateY(0);
-    }
-    to {
-        opacity: 0;
-        transform: translateY(8px);
-    }
-}
-
-@keyframes knowledge-content-in {
-    from {
-        opacity: 0;
-        transform: translateY(10px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
 @media (prefers-reduced-motion: no-preference) {
-    html.knowledge-route-entering [data-knowledge-transition-content="true"] {
-        animation: knowledge-content-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-    }
-
     ::view-transition-old(root),
     ::view-transition-new(root) {
-        animation: none;
         mix-blend-mode: normal;
     }
 
-    ::view-transition-old(knowledge-content) {
-        animation: knowledge-content-out 120ms ease both;
-        mix-blend-mode: normal;
-    }
-
-    ::view-transition-new(knowledge-content) {
-        animation: knowledge-content-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-        mix-blend-mode: normal;
+    ::view-transition-group(root) {
+        animation-duration: 220ms;
+        animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
     }
 
     ::view-transition-group(knowledge-active-tree-item) {

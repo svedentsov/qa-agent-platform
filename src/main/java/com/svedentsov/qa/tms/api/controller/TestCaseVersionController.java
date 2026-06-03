@@ -91,7 +91,7 @@ public class TestCaseVersionController {
     public Mono<ResponseEntity<TestCaseResponse>> restoreVersion(
             @PathVariable UUID testCaseId,
             @PathVariable Integer versionNumber,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return versionService.restoreVersion(testCaseId, versionNumber, userName)
                 .map(testCaseMapper::toTestCaseResponse)
                 .map(ResponseEntity::ok);

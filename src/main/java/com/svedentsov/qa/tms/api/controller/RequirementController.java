@@ -66,7 +66,7 @@ public class RequirementController {
     @Operation(summary = "Create a new requirement")
     public Mono<RequirementDto> createRequirement(
             @RequestBody RequirementDto dto,
-            @RequestHeader(value = "X-User-Id", defaultValue = "system") String userId) {
+            @RequestHeader(value = "X-User-Id", required = true) String userId) {
         return requirementService.createRequirement(dto, userId);
     }
 
@@ -75,7 +75,7 @@ public class RequirementController {
     public Mono<RequirementDto> updateRequirement(
             @PathVariable UUID id,
             @RequestBody RequirementDto dto,
-            @RequestHeader(value = "X-User-Id", defaultValue = "system") String userId) {
+            @RequestHeader(value = "X-User-Id", required = true) String userId) {
         return requirementService.updateRequirement(id, dto, userId);
     }
 
@@ -83,7 +83,7 @@ public class RequirementController {
     @Operation(summary = "Approve requirement")
     public Mono<RequirementDto> approveRequirement(
             @PathVariable UUID id,
-            @RequestHeader(value = "X-User-Id", defaultValue = "system") String userId) {
+            @RequestHeader(value = "X-User-Id", required = true) String userId) {
         return requirementService.approveRequirement(id, userId);
     }
 
@@ -235,7 +235,7 @@ public class RequirementController {
     @Operation(summary = "Generate draft test cases from selected requirements")
     public Mono<ResponseEntity<ChecklistDraftResponse>> generateDraftsFromRequirements(
             @RequestBody GenerateDraftsFromRequirementsRequest request,
-            @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @RequestHeader(value = "X-User-Name", required = true) String userName) {
         GenerateDraftRequest generateDraftRequest = new GenerateDraftRequest(
                 null,
                 request.assignedTo(),
@@ -273,7 +273,7 @@ public class RequirementController {
     @Operation(summary = "Create link between test case and requirement")
     public Mono<RequirementLinkDto> createLink(
             @RequestBody CreateLinkRequest request,
-            @RequestHeader(value = "X-User-Id", defaultValue = "system") String userId) {
+            @RequestHeader(value = "X-User-Id", required = true) String userId) {
         return requirementService.createLink(
                 request.requirementId(),
                 request.testCaseId(),

@@ -11,7 +11,7 @@ interface CommentsListProps {
 }
 
 const getCommentAuthor = (comment: IssueCommentDto): string => {
-    return comment.createdBy || comment.authorId || 'system';
+    return comment.createdBy || comment.authorId || 'Unknown author';
 };
 
 const getCommentDate = (comment: IssueCommentDto): string => {

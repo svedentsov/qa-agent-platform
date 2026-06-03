@@ -83,6 +83,33 @@ describe('ProjectSidebar', () => {
     expect(itemLink.querySelector('[class*="itemIcon"]')).toBeNull();
   });
 
+  it('handles interactive item icon clicks without selecting the row', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    const onIconClick = vi.fn();
+
+    renderSidebar({
+      items: [
+        {
+          id: 'tree-parent',
+          title: 'Tree parent',
+          href: '/projects/tree-parent',
+          icon: <span data-testid="tree-parent-icon" />,
+          iconAriaLabel: 'Toggle Tree parent',
+          iconAriaExpanded: true,
+          onIconClick,
+        },
+      ],
+      activeId: null,
+      onSelect,
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Toggle Tree parent' }));
+
+    expect(onIconClick).toHaveBeenCalledTimes(1);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
   it('syncs the visible order when the items prop is reordered after refetch', () => {
     const { rerender } = renderSidebar();
 

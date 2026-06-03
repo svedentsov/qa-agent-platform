@@ -6,6 +6,7 @@ import com.svedentsov.qa.knowledge.domain.KnowledgePage;
 import com.svedentsov.qa.knowledge.repository.KnowledgePageRepository;
 import com.svedentsov.qa.knowledge.repository.KnowledgePageTreeNodeRepository;
 import com.svedentsov.qa.knowledge.service.KnowledgeBaseService;
+import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import com.svedentsov.qa.web.domain.model.FileMetadata;
 import com.svedentsov.qa.web.domain.repository.FileMetadataRepository;
 import com.svedentsov.qa.web.infrastructure.config.FileManagerProperties;
@@ -20,6 +21,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.codec.multipart.FilePart;
 import org.springframework.r2dbc.core.DatabaseClient;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
@@ -40,7 +42,7 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class FileManagerServiceTest {
 
-    private static final String USERNAME = "default-user";
+    private static final String USERNAME = "qa-user";
     private static final String MIME_TYPE = MediaType.TEXT_PLAIN_VALUE;
 
     @Mock
@@ -64,6 +66,9 @@ class FileManagerServiceTest {
     @Mock
     private KnowledgePageTreeNodeRepository treeNodeRepository;
 
+    @Mock
+    private SecurityContextAccessor securityContextAccessor;
+
     @TempDir
     private Path tempDir;
 
@@ -83,9 +88,11 @@ class FileManagerServiceTest {
                 contentExtractionService,
                 knowledgeBaseService,
                 knowledgePageRepository,
-                treeNodeRepository
+                treeNodeRepository,
+                securityContextAccessor
         );
         service.init();
+        when(securityContextAccessor.getCurrentUsername()).thenReturn(Mono.just(USERNAME));
     }
 
     @Test
@@ -118,6 +125,11 @@ class FileManagerServiceTest {
         ArgumentCaptor<KnowledgePage> pageCaptor = ArgumentCaptor.forClass(KnowledgePage.class);
         verify(knowledgeBaseService).savePage(pageCaptor.capture());
         assertThat(pageCaptor.getValue().getSourceFileId()).isEqualTo(fileId);
+        assertThat(pageCaptor.getValue().getSourceFragmentId()).isEqualTo("full-file");
+        assertThat(pageCaptor.getValue().getSourceFragmentType()).isEqualTo("FULL_FILE");
+        assertThat(pageCaptor.getValue().getSourceOrder()).isZero();
+        assertThat(pageCaptor.getValue().getSourceContentHash()).hasSize(64);
+        assertThat(pageCaptor.getValue().getTestModelSource()).isFalse();
         assertThat(pageCaptor.getValue().getContent()).isEqualTo("extracted text");
         verifyNoInteractions(indexingPipelineService);
     }
@@ -156,6 +168,55 @@ class FileManagerServiceTest {
         verify(indexingPipelineService, never()).process(any());
         assertThat(existingPage.getContent()).isEqualTo("updated text");
         assertThat(existingPage.getTitle()).isEqualTo("guide.txt");
+        assertThat(existingPage.getSourceFragmentId()).isEqualTo("full-file");
+        assertThat(existingPage.getSourceFragmentType()).isEqualTo("FULL_FILE");
+        assertThat(existingPage.getSourceOrder()).isZero();
+        assertThat(existingPage.getSourceContentHash()).hasSize(64);
+        assertThat(existingPage.getTestModelSource()).isFalse();
+    }
+
+    @Test
+    void deleteFilesDeletesAllKnowledgePagesForFile() throws Exception {
+        UUID fileId = UUID.randomUUID();
+        UUID importedPageId = UUID.randomUUID();
+        UUID fragmentPageId = UUID.randomUUID();
+        Path existingPath = tempDir.resolve("delete-me.txt");
+        Files.writeString(existingPath, "file body");
+        List<UUID> fileIds = List.of(fileId);
+
+        FileMetadata metadata = FileMetadata.builder()
+                .id(fileId)
+                .userName(USERNAME)
+                .fileName("delete-me.txt")
+                .filePath(existingPath.toString())
+                .mimeType(MIME_TYPE)
+                .fileSize(9L)
+                .build();
+        KnowledgePage importedPage = KnowledgePage.builder()
+                .id(importedPageId)
+                .sourceFileId(fileId)
+                .sourceFragmentType("FULL_FILE")
+                .build();
+        KnowledgePage fragmentPage = KnowledgePage.builder()
+                .id(fragmentPageId)
+                .sourceFileId(fileId)
+                .sourceFragmentType("REQUIREMENT")
+                .build();
+
+        when(fileMetadataRepository.findAllById(fileIds)).thenReturn(Flux.just(metadata));
+        when(indexingPipelineService.delete(List.of(fileId.toString()))).thenReturn(Mono.just(0L));
+        when(knowledgePageRepository.findAllBySourceFileId(fileId)).thenReturn(Flux.just(importedPage, fragmentPage));
+        when(knowledgeBaseService.deletePage(importedPageId)).thenReturn(Mono.empty());
+        when(knowledgeBaseService.deletePage(fragmentPageId)).thenReturn(Mono.empty());
+        when(fileMetadataRepository.deleteAllByIdIn(fileIds)).thenReturn(Mono.empty());
+        when(treeNodeRepository.deleteByItemTypeAndItemId("FILE", fileId)).thenReturn(Mono.just(1));
+
+        StepVerifier.create(service.deleteFiles(fileIds))
+                .verifyComplete();
+
+        assertThat(Files.exists(existingPath)).isFalse();
+        verify(knowledgeBaseService).deletePage(importedPageId);
+        verify(knowledgeBaseService).deletePage(fragmentPageId);
     }
 
     private FilePart filePart(String filename) {

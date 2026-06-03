@@ -36,7 +36,7 @@ public class DraftController {
     public Mono<ResponseEntity<ChecklistDraftResponse>> generateDraft(
             @PathVariable UUID id,
             @Valid @RequestBody GenerateDraftRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return workflowService.startDraftGeneration(id, request, userName)
                 .map(ResponseEntity::ok);
     }
@@ -59,7 +59,7 @@ public class DraftController {
     public Mono<ResponseEntity<ChecklistDraftResponse>> updateDraft(
             @PathVariable UUID id,
             @Valid @RequestBody UpdateDraftRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return draftService.updateDraft(id, request, userName)
                 .map(ResponseEntity::ok);
     }
@@ -69,7 +69,7 @@ public class DraftController {
     public Mono<ResponseEntity<List<TestCaseResponse>>> submitDraftForDetailing(
             @PathVariable UUID id,
             @Valid @RequestBody GenerateTestCasesRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return workflowService.startTestCaseGeneration(id, request, userName)
                 .map(testCases -> ResponseEntity.accepted().body(testCases));
     }
@@ -79,7 +79,7 @@ public class DraftController {
     public Mono<ResponseEntity<ChecklistDraftResponse>> reviewDraft(
             @PathVariable UUID id,
             @Valid @RequestBody ReviewDraftRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return draftService.reviewDraft(id, request, userName)
                 .map(ResponseEntity::ok);
     }
@@ -89,7 +89,7 @@ public class DraftController {
     public Mono<ResponseEntity<Map<String, Object>>> generateTestCasesFromDraft(
             @PathVariable UUID id,
             @Valid @RequestBody GenerateTestCasesRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         log.info("Запуск асинхронной генерации тест-кейсов из черновика {} пользователем {}", id, userName);
 
         // Запускаем генерацию в фоне и немедленно возвращаем ответ

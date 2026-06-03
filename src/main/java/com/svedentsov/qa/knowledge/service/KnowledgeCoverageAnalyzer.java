@@ -12,6 +12,7 @@ import reactor.core.publisher.Mono;
 
 import java.time.OffsetDateTime;
 import java.util.*;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -35,7 +36,7 @@ public class KnowledgeCoverageAnalyzer {
         log.info("Вычисление общего покрытия тестами");
 
         return Mono.zip(
-                knowledgePageRepository.findAll().collectList(),
+                knowledgePageRepository.findTraceabilityCandidatePages().collectList(),
                 relationRepository.findAll().collectList()
         ).map(tuple -> {
             List<KnowledgePage> pages = tuple.getT1();
@@ -77,6 +78,9 @@ public class KnowledgeCoverageAnalyzer {
                                 return PageCoverageMetrics.builder()
                                         .pageId(pageId)
                                         .pageTitle(page.getTitle())
+                                        .requirementType(page.getRequirementType())
+                                        .requirementPriority(page.getRequirementPriority())
+                                        .classificationConfidence(page.getClassificationConfidence())
                                         .totalTestCases(totalTests)
                                         .manualTestCases((int) manualTests)
                                         .aiGeneratedTestCases((int) aiTests)
@@ -98,15 +102,17 @@ public class KnowledgeCoverageAnalyzer {
     public Flux<CoverageGap> findCoverageGaps() {
         log.info("Поиск непокрытых документов");
 
-        return knowledgePageRepository.findAll()
+        return knowledgePageRepository.findTraceabilityCandidatePages()
                 .flatMap(page -> {
                     return relationRepository.countByKnowledgePageId(page.getId())
                             .map(count -> {
                                 if (count == 0) {
-                                    return CoverageGap.builder()
-                                            .pageId(page.getId())
-                                            .pageTitle(page.getTitle())
-                                            .gapType(GapType.NO_COVERAGE)
+                                            return CoverageGap.builder()
+                                                    .pageId(page.getId())
+                                                    .pageTitle(page.getTitle())
+                                                    .requirementType(page.getRequirementType())
+                                                    .requirementPriority(page.getRequirementPriority())
+                                                    .gapType(GapType.NO_COVERAGE)
                                             .priority(determineGapPriority(page))
                                             .reason("Документ не имеет связанных тест-кейсов")
                                             .suggestedAction("Сгенерировать тест-кейсы из документа")
@@ -127,15 +133,17 @@ public class KnowledgeCoverageAnalyzer {
     public Flux<CoverageGap> findLowCoveragePages(double threshold) {
         log.info("Поиск документов с покрытием ниже {}", threshold);
 
-        return knowledgePageRepository.findAll()
+        return knowledgePageRepository.findTraceabilityCandidatePages()
                 .flatMap(page -> {
                     return calculatePageCoverage(page.getId())
                             .map(metrics -> {
                                 if (metrics.getCoverageScore() < threshold) {
-                                    return CoverageGap.builder()
-                                            .pageId(page.getId())
-                                            .pageTitle(page.getTitle())
-                                            .gapType(GapType.LOW_COVERAGE)
+                                            return CoverageGap.builder()
+                                                    .pageId(page.getId())
+                                                    .pageTitle(page.getTitle())
+                                                    .requirementType(page.getRequirementType())
+                                                    .requirementPriority(page.getRequirementPriority())
+                                                    .gapType(GapType.LOW_COVERAGE)
                                             .priority(determineGapPriority(page))
                                             .reason(String.format(
                                                     "Низкое покрытие: %.1f%% (порог: %.1f%%)",
@@ -159,7 +167,7 @@ public class KnowledgeCoverageAnalyzer {
     public Mono<List<PrioritizedPage>> prioritizeByRisk() {
         log.info("Приоритизация документов по рискам");
 
-        return knowledgePageRepository.findAll()
+        return knowledgePageRepository.findTraceabilityCandidatePages()
                 .flatMap(page -> {
                     return relationRepository.countByKnowledgePageId(page.getId())
                             .map(testCount -> {
@@ -171,6 +179,8 @@ public class KnowledgeCoverageAnalyzer {
                                 return PrioritizedPage.builder()
                                         .pageId(page.getId())
                                         .pageTitle(page.getTitle())
+                                        .requirementType(page.getRequirementType())
+                                        .requirementPriority(page.getRequirementPriority())
                                         .currentTestCount(count)
                                         .riskScore(riskScore)
                                         .priority(priority)
@@ -218,6 +228,9 @@ public class KnowledgeCoverageAnalyzer {
                     return PageCoverageMetrics.builder()
                             .pageId(page.getId())
                             .pageTitle(page.getTitle())
+                            .requirementType(page.getRequirementType())
+                            .requirementPriority(page.getRequirementPriority())
+                            .classificationConfidence(page.getClassificationConfidence())
                             .totalTestCases(pageRelations.size())
                             .manualTestCases((int) pageRelations.stream()
                                     .filter(r -> !Boolean.TRUE.equals(r.getCreatedByAi()))
@@ -232,6 +245,9 @@ public class KnowledgeCoverageAnalyzer {
                             .build();
                 })
                 .toList();
+
+        Map<UUID, PageCoverageMetrics> metricsByPageId = pageMetrics.stream()
+                .collect(Collectors.toMap(PageCoverageMetrics::getPageId, Function.identity()));
 
         // Общая статистика
         int totalPages = pages.size();
@@ -268,6 +284,16 @@ public class KnowledgeCoverageAnalyzer {
                 .overallCoverage(overallCoverage)
                 .totalTestRelations(relations.size())
                 .averageTestsPerPage(avgTestsPerPage)
+                .coverageByRequirementType(buildCoverageBreakdown(
+                        pages,
+                        metricsByPageId,
+                        KnowledgePage::getRequirementType,
+                        "UNSPECIFIED"))
+                .coverageByRequirementPriority(buildCoverageBreakdown(
+                        pages,
+                        metricsByPageId,
+                        KnowledgePage::getRequirementPriority,
+                        "UNSPECIFIED"))
                 .pageMetrics(pageMetrics)
                 .topUncoveredPages(topUncovered)
                 .topLowCoveragePages(topLowCoverage)
@@ -279,12 +305,72 @@ public class KnowledgeCoverageAnalyzer {
         // Базовый скоринг на основе количества тестов
         // В реальности можно учитывать: размер документа, сложность, критичность
 
-        double baseScore = Math.min(1.0, testCount / 5.0); // 5 тестов = 100%
+        int requiredTests = requiredTestsFor(page);
+        double baseScore = Math.min(1.0, (double) testCount / requiredTests);
 
         // Бонус для критичных документов
         // Можно добавить анализ содержимого для определения критичности
 
         return baseScore;
+    }
+
+    private List<CoverageBreakdown> buildCoverageBreakdown(
+            List<KnowledgePage> pages,
+            Map<UUID, PageCoverageMetrics> metricsByPageId,
+            Function<KnowledgePage, String> classifier,
+            String fallbackKey
+    ) {
+        Map<String, List<KnowledgePage>> groupedPages = pages.stream()
+                .collect(Collectors.groupingBy(
+                        page -> normalizeBreakdownKey(classifier.apply(page), fallbackKey),
+                        LinkedHashMap::new,
+                        Collectors.toList()
+                ));
+
+        return groupedPages.entrySet().stream()
+                .map(entry -> {
+                    int total = entry.getValue().size();
+                    int covered = (int) entry.getValue().stream()
+                            .map(KnowledgePage::getId)
+                            .map(metricsByPageId::get)
+                            .filter(Objects::nonNull)
+                            .filter(metrics -> metrics.getTotalTestCases() > 0)
+                            .count();
+                    int uncovered = total - covered;
+                    return CoverageBreakdown.builder()
+                            .key(entry.getKey())
+                            .total(total)
+                            .covered(covered)
+                            .uncovered(uncovered)
+                            .coverage(total > 0 ? (double) covered / total : 0.0)
+                            .build();
+                })
+                .sorted(Comparator.comparing(CoverageBreakdown::getKey))
+                .toList();
+    }
+
+    private String normalizeBreakdownKey(String value, String fallbackKey) {
+        return value == null || value.isBlank()
+                ? fallbackKey
+                : value.trim().toUpperCase(Locale.ROOT);
+    }
+
+    private int requiredTestsFor(KnowledgePage page) {
+        int required = 5;
+        String priority = normalizeBreakdownKey(page.getRequirementPriority(), "");
+        if ("CRITICAL".equals(priority)) {
+            required = 7;
+        } else if ("HIGH".equals(priority)) {
+            required = 6;
+        } else if ("LOW".equals(priority) || "OPTIONAL".equals(priority)) {
+            required = 3;
+        }
+
+        String type = normalizeBreakdownKey(page.getRequirementType(), "");
+        if ("SECURITY".equals(type) || "PERFORMANCE".equals(type) || "AVAILABILITY".equals(type)) {
+            required = Math.max(required, 6);
+        }
+        return required;
     }
 
     private CoverageLevel determineCoverageLevel(double coverageScore) {
@@ -302,12 +388,17 @@ public class KnowledgeCoverageAnalyzer {
         // Приоритет на основе размера документа (косвенный показатель важности)
         int contentLength = page.getContent() != null ? page.getContent().length() : 0;
 
-        if (contentLength > 5000) {
-            return 3; // Высокий приоритет
-        } else if (contentLength > 2000) {
-            return 2; // Средний приоритет
+        int metadataPriority = requirementPriorityScore(page);
+        if (isHighRiskType(page.getRequirementType())) {
+            metadataPriority = Math.max(metadataPriority, 2);
         }
-        return 1; // Низкий приоритет
+
+        if (contentLength > 5000) {
+            return Math.max(metadataPriority, 3); // Высокий приоритет
+        } else if (contentLength > 2000) {
+            return Math.max(metadataPriority, 2); // Средний приоритет
+        }
+        return Math.max(metadataPriority, 1); // Низкий приоритет
     }
 
     private double calculateRiskScore(KnowledgePage page, int testCount) {
@@ -327,6 +418,8 @@ public class KnowledgeCoverageAnalyzer {
         } else if (contentLength > 2000) {
             risk += 0.2;
         }
+
+        risk += requirementRiskBonus(page);
 
         // Фактор давности обновления
         if (page.getUpdatedAt() != null) {
@@ -370,6 +463,14 @@ public class KnowledgeCoverageAnalyzer {
             factors.add("Большой объём документации");
         }
 
+        if (page.getRequirementPriority() != null) {
+            factors.add("Приоритет требования: " + page.getRequirementPriority());
+        }
+
+        if (isHighRiskType(page.getRequirementType())) {
+            factors.add("Рискованный тип требования: " + page.getRequirementType());
+        }
+
         if (page.getUpdatedAt() != null) {
             long daysSinceUpdate = java.time.Duration.between(
                     page.getUpdatedAt().toInstant(),
@@ -382,6 +483,37 @@ public class KnowledgeCoverageAnalyzer {
         }
 
         return factors;
+    }
+
+    private int requirementPriorityScore(KnowledgePage page) {
+        String priority = normalizeBreakdownKey(page.getRequirementPriority(), "");
+        return switch (priority) {
+            case "CRITICAL" -> 3;
+            case "HIGH" -> 2;
+            case "MEDIUM" -> 1;
+            default -> 0;
+        };
+    }
+
+    private double requirementRiskBonus(KnowledgePage page) {
+        double risk = 0.0;
+        String priority = normalizeBreakdownKey(page.getRequirementPriority(), "");
+        if ("CRITICAL".equals(priority)) {
+            risk += 0.25;
+        } else if ("HIGH".equals(priority)) {
+            risk += 0.15;
+        }
+        if (isHighRiskType(page.getRequirementType())) {
+            risk += 0.15;
+        }
+        return risk;
+    }
+
+    private boolean isHighRiskType(String requirementType) {
+        String type = normalizeBreakdownKey(requirementType, "");
+        return "SECURITY".equals(type)
+                || "PERFORMANCE".equals(type)
+                || "AVAILABILITY".equals(type);
     }
 
     private String generateRecommendation(double riskScore, int testCount) {
@@ -427,6 +559,8 @@ public class KnowledgeCoverageAnalyzer {
         private double overallCoverage;
         private int totalTestRelations;
         private double averageTestsPerPage;
+        private List<CoverageBreakdown> coverageByRequirementType;
+        private List<CoverageBreakdown> coverageByRequirementPriority;
         private List<PageCoverageMetrics> pageMetrics;
         private List<PageCoverageMetrics> topUncoveredPages;
         private List<PageCoverageMetrics> topLowCoveragePages;
@@ -438,6 +572,9 @@ public class KnowledgeCoverageAnalyzer {
     public static class PageCoverageMetrics {
         private UUID pageId;
         private String pageTitle;
+        private String requirementType;
+        private String requirementPriority;
+        private Double classificationConfidence;
         private int totalTestCases;
         private int manualTestCases;
         private int aiGeneratedTestCases;
@@ -453,6 +590,8 @@ public class KnowledgeCoverageAnalyzer {
     public static class CoverageGap {
         private UUID pageId;
         private String pageTitle;
+        private String requirementType;
+        private String requirementPriority;
         private GapType gapType;
         private int priority;
         private String reason;
@@ -465,11 +604,23 @@ public class KnowledgeCoverageAnalyzer {
     public static class PrioritizedPage {
         private UUID pageId;
         private String pageTitle;
+        private String requirementType;
+        private String requirementPriority;
         private int currentTestCount;
         private double riskScore;
         private int priority;
         private List<String> riskFactors;
         private String recommendation;
+    }
+
+    @lombok.Builder
+    @lombok.Data
+    public static class CoverageBreakdown {
+        private String key;
+        private int total;
+        private int covered;
+        private int uncovered;
+        private double coverage;
     }
 
     @lombok.Builder

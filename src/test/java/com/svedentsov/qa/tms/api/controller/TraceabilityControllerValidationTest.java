@@ -1,6 +1,7 @@
 package com.svedentsov.qa.tms.api.controller;
 
 import com.svedentsov.qa.tms.agent.api.controller.AgentExceptionHandler;
+import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import com.svedentsov.qa.tms.application.service.TraceabilityService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,11 +19,14 @@ class TraceabilityControllerValidationTest {
     @Mock
     private TraceabilityService traceabilityService;
 
+    @Mock
+    private SecurityContextAccessor securityContextAccessor;
+
     private WebTestClient webTestClient;
 
     @BeforeEach
     void setUp() {
-        TraceabilityController controller = new TraceabilityController(traceabilityService);
+        TraceabilityController controller = new TraceabilityController(traceabilityService, securityContextAccessor);
         webTestClient = WebTestClient.bindToController(controller)
                 .controllerAdvice(new AgentExceptionHandler())
                 .build();
@@ -41,4 +45,3 @@ class TraceabilityControllerValidationTest {
                 .jsonPath("$.agentName").isEqualTo("validation-error");
     }
 }
-

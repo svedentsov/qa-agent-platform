@@ -84,7 +84,7 @@ public class DraftGenerationRunService {
                 .startedAt(now)
                 .createdAt(now)
                 .updatedAt(now)
-                .createdBy(createdBy != null ? createdBy : "system")
+                .createdBy(requireActor(createdBy, "createdBy"))
                 .build();
 
         return runRepository.save(run)
@@ -106,6 +106,13 @@ public class DraftGenerationRunService {
         return runRepository.findById(runId)
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Прогон генерации черновиков не найден: " + runId)))
                 .flatMap(previous -> createRun(requestFromRun(previous), createdBy));
+    }
+
+    private String requireActor(String value, String fieldName) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(fieldName + " is required");
+        }
+        return value.trim();
     }
 
     public Mono<DraftGenerationCompareResponse> compare(UUID leftRunId, UUID rightRunId) {

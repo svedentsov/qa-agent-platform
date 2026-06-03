@@ -1,5 +1,6 @@
 package com.svedentsov.qa.web.application.service;
 
+import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import com.svedentsov.qa.web.domain.repository.FileMetadataRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,14 +23,15 @@ import java.util.UUID;
 public class FileContentService {
 
     private final FileMetadataRepository fileMetadataRepository;
+    private final SecurityContextAccessor securityContextAccessor;
 
     public Flux<Document> getDocuments(List<UUID> fileIds) {
         if (fileIds == null || fileIds.isEmpty()) {
             return Flux.empty();
         }
-        String username = getCurrentUsername();
-
-        return Flux.fromIterable(fileIds)
+        return securityContextAccessor.getCurrentUsername()
+                .flatMapMany(username -> {
+                    return Flux.fromIterable(fileIds)
                 .flatMap(fileId -> fileMetadataRepository.findById(fileId)
                         .flatMap(metadata -> {
                             if (!metadata.getUserName().equals(username)) {
@@ -54,6 +56,7 @@ public class FileContentService {
                         })
                         .switchIfEmpty(Mono.fromRunnable(() ->
                                 log.warn("Файл с ID {} не найден в базе данных", fileId))));
+        });
     }
 
     private Mono<String> readFileContent(Path path) {
@@ -67,7 +70,4 @@ public class FileContentService {
         }).subscribeOn(Schedulers.boundedElastic());
     }
 
-    private String getCurrentUsername() {
-        return "default-user";
-    }
 }

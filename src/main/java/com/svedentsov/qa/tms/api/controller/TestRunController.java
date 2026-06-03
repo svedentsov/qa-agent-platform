@@ -38,7 +38,7 @@ public class TestRunController {
     @Operation(summary = "Создать тестовый прогон")
     public Mono<ResponseEntity<TestRun>> createRun(
             @Valid @RequestBody CreateRunRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
 
         TestRun run = TestRun.builder()
                 .projectId(request.projectId())
@@ -91,7 +91,7 @@ public class TestRunController {
     public Mono<ResponseEntity<TestRun>> updateRun(
             @PathVariable UUID id,
             @Valid @RequestBody UpdateRunRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
 
         TestRun updates = new TestRun();
         updates.setName(request.name());
@@ -119,7 +119,7 @@ public class TestRunController {
     public Mono<ResponseEntity<TestRun>> cloneRun(
             @PathVariable UUID id,
             @RequestBody(required = false) CloneRunRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         String newName = request != null ? request.newName() : null;
         return runService.cloneRun(id, newName, userName)
                 .map(ResponseEntity::ok);
@@ -131,7 +131,7 @@ public class TestRunController {
     @Operation(summary = "Запустить тестовый прогон")
     public Mono<ResponseEntity<TestRun>> startRun(
             @PathVariable UUID id,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return runService.startRun(id, userName)
                 .map(ResponseEntity::ok);
     }
@@ -141,7 +141,7 @@ public class TestRunController {
     public Mono<ResponseEntity<TestRun>> completeRun(
             @PathVariable UUID id,
             @RequestBody(required = false) CompleteRunRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
 
         String notes = request != null ? request.notes() : null;
         return runService.completeRun(id, userName, notes)
@@ -152,7 +152,7 @@ public class TestRunController {
     @Operation(summary = "Отменить тестовый прогон")
     public Mono<ResponseEntity<TestRun>> cancelRun(
             @PathVariable UUID id,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return runService.cancelRun(id, userName)
                 .map(ResponseEntity::ok);
     }
@@ -177,7 +177,7 @@ public class TestRunController {
     public Mono<ResponseEntity<TestRunResult>> updateResult(
             @PathVariable UUID resultId,
             @Valid @RequestBody UpdateResultRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
 
         TestRunResult updates = new TestRunResult();
         updates.setStatus(request.status());
@@ -196,7 +196,7 @@ public class TestRunController {
             @PathVariable UUID runId,
             @PathVariable UUID testCaseId,
             @Valid @RequestBody ExecuteTestRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
 
         return runService.executeTest(
                 runId,

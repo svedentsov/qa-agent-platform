@@ -1,6 +1,7 @@
 package com.svedentsov.qa.knowledge.traceability;
 
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.knowledge.domain.KnowledgePage;
 import com.svedentsov.qa.knowledge.repository.KnowledgePageRepository;
@@ -60,8 +61,11 @@ public class AutoTraceabilityService {
         log.info("Автоматическое связывание документа {} с тест-кейсами проекта {}",
                 knowledgePageId, projectId);
 
-        return knowledgePageRepository.findById(knowledgePageId)
-                .flatMapMany(page -> {
+        return resolvePagesForAutoLink(knowledgePageId)
+                .flatMapMany(pages -> {
+                    if (pages.isEmpty()) {
+                        return Flux.empty();
+                    }
                     // Получаем тест-кейсы проекта
                     Flux<TestCase> testCasesFlux = projectId != null
                             ? testCaseRepository.findAllByProjectIdOrderByCreatedAtDesc(projectId)
@@ -69,8 +73,8 @@ public class AutoTraceabilityService {
 
                     return testCasesFlux
                             .collectList()
-                            .flatMapMany(testCases ->
-                                    analyzeAndCreateLinks(page, testCases));
+                            .flatMapMany(testCases -> Flux.fromIterable(pages)
+                                    .flatMap(page -> analyzeAndCreateLinks(page, testCases)));
                 });
     }
 
@@ -84,7 +88,7 @@ public class AutoTraceabilityService {
     public Mono<Integer> autoLinkAllUncoveredPages(UUID projectId) {
         log.info("Массовое автоматическое связывание для проекта {}", projectId);
 
-        return knowledgePageRepository.findAll()
+        return knowledgePageRepository.findTraceabilityCandidatePages()
                 .collectList()
                 .flatMap(pages -> {
                     // Фильтруем непокрытые документы
@@ -101,6 +105,25 @@ public class AutoTraceabilityService {
                 });
     }
 
+    private Mono<List<KnowledgePage>> resolvePagesForAutoLink(UUID knowledgePageId) {
+        return knowledgePageRepository.findById(knowledgePageId)
+                .flatMap(page -> knowledgePageRepository.findTestModelPagesBySourcePageId(page.getId())
+                        .collectList()
+                        .flatMap(pageFragments -> {
+                            if (!pageFragments.isEmpty()) {
+                                return Mono.just(pageFragments);
+                            }
+                            if ("FULL_FILE".equalsIgnoreCase(page.getSourceFragmentType())
+                                    && page.getSourceFileId() != null) {
+                                return knowledgePageRepository.findTestModelPagesBySourceFileId(page.getSourceFileId())
+                                        .collectList()
+                                        .map(fileFragments -> fileFragments.isEmpty() ? List.of(page) : fileFragments);
+                            }
+                            return Mono.just(List.of(page));
+                        }))
+                .defaultIfEmpty(List.of());
+    }
+
     /**
      * Анализирует схожесть документа и тест-кейсов, создаёт связи.
      */
@@ -114,11 +137,16 @@ public class AutoTraceabilityService {
         }
 
         // Подготавливаем данные для AI-анализа
-        String documentContent = truncateContent(page.getContent(), 2000);
+        String documentContent = truncateContent(buildDocumentPromptContent(page), 2000);
         String testCasesSummary = buildTestCasesSummary(testCases);
 
         Map<String, Object> promptParams = Map.of(
                 "documentTitle", page.getTitle(),
+                "requirementType", valueOrDefault(page.getRequirementType(), "UNSPECIFIED"),
+                "requirementPriority", valueOrDefault(page.getRequirementPriority(), "UNSPECIFIED"),
+                "classificationConfidence", page.getClassificationConfidence() == null
+                        ? "UNSPECIFIED"
+                        : page.getClassificationConfidence(),
                 "documentContent", documentContent,
                 "testCasesSummary", testCasesSummary,
                 "maxLinks", 5
@@ -170,7 +198,12 @@ public class AutoTraceabilityService {
                 log.warn("Не удалось извлечь JSON из ответа AI: {}", jsonResponse);
                 return List.of();
             }
-            return objectMapper.readValue(cleanedJson, new TypeReference<>() {
+            JsonNode root = objectMapper.readTree(cleanedJson);
+            JsonNode linksNode = root.isArray() ? root : root.get("proposedLinks");
+            if (linksNode == null || !linksNode.isArray()) {
+                return List.of();
+            }
+            return objectMapper.convertValue(linksNode, new TypeReference<>() {
             });
         } catch (Exception e) {
             log.error("Ошибка парсинга ответа AI: {}", e.getMessage());
@@ -226,11 +259,38 @@ public class AutoTraceabilityService {
     private String buildTestCasesSummary(List<TestCase> testCases) {
         return testCases.stream()
                 .limit(20) // Ограничиваем количество для промпта
-                .map(tc -> String.format("- [%s] %s: %s",
+                .map(tc -> String.format("- [%s] type=%s priority=%s %s: %s",
                         tc.getId(),
+                        tc.getType() != null ? tc.getType().name() : "UNKNOWN",
+                        tc.getPriority() != null ? tc.getPriority().name() : "MEDIUM",
                         tc.getTitle(),
                         truncateContent(tc.getDescription(), 200)))
                 .collect(Collectors.joining("\n"));
+    }
+
+    private String buildDocumentPromptContent(KnowledgePage page) {
+        StringBuilder content = new StringBuilder();
+        if (page.getRequirementType() != null) {
+            content.append("RequirementType: ").append(page.getRequirementType()).append('\n');
+        }
+        if (page.getRequirementPriority() != null) {
+            content.append("Priority: ").append(page.getRequirementPriority()).append('\n');
+        }
+        if (page.getClassificationConfidence() != null) {
+            content.append("ClassificationConfidence: ").append(page.getClassificationConfidence()).append('\n');
+        }
+        if (page.getClassificationReason() != null && !page.getClassificationReason().isBlank()) {
+            content.append("ClassificationReason: ").append(page.getClassificationReason().trim()).append('\n');
+        }
+        if (content.length() > 0) {
+            content.append('\n');
+        }
+        content.append(page.getContent() == null ? "" : page.getContent());
+        return content.toString();
+    }
+
+    private String valueOrDefault(String value, String fallback) {
+        return value == null || value.isBlank() ? fallback : value;
     }
 
     /**

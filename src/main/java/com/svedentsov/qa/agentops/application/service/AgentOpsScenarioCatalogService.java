@@ -401,7 +401,7 @@ public class AgentOpsScenarioCatalogService {
         event.put("status", lifecycleStatus);
         event.put("manualApprovalStatus", manualApprovalStatus);
         event.put("comment", firstNonBlank(comment, "Статус обновлен"));
-        event.put("reviewerId", firstNonBlank(actor, "system"));
+        event.put("reviewerId", requireActor(actor));
         event.put("reviewedAt", OffsetDateTime.now(ZoneOffset.UTC).toString());
         history.add(event);
         outcome.put("reviewHistory", history);
@@ -429,6 +429,13 @@ public class AgentOpsScenarioCatalogService {
                     return presetRepository.save(preset);
                 })
                 .map(mapper::toPreset);
+    }
+
+    private String requireActor(String actor) {
+        if (actor == null || actor.isBlank()) {
+            throw new IllegalArgumentException("actor is required");
+        }
+        return actor.trim();
     }
 
     public Mono<GeneratedScenarioCardResponse> toCard(AgentOpsGeneratedScenario scenario) {

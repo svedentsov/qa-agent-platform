@@ -35,7 +35,7 @@ public class TestCaseTemplateController {
     @Operation(summary = "Создать новый шаблон")
     public Mono<ResponseEntity<TestCaseTemplateResponse>> createTemplate(
             @Valid @RequestBody TestCaseTemplateRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return templateService.createTemplate(request, userName)
                 .map(response -> ResponseEntity.status(HttpStatus.CREATED).body(response));
     }

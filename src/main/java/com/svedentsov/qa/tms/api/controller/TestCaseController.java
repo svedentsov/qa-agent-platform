@@ -47,7 +47,7 @@ public class TestCaseController {
     @Operation(summary = "Создать тест-кейс")
     public Mono<ResponseEntity<TestCaseResponse>> createTestCase(
             @Valid @RequestBody CreateTestCaseRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return testCaseCrudService.createTestCase(request, userName)
                 .map(response -> ResponseEntity.status(HttpStatus.CREATED).body(response));
     }
@@ -79,7 +79,7 @@ public class TestCaseController {
     public Mono<ResponseEntity<ImportTestCasesResponse>> importTestCases(
             @PathVariable UUID projectId,
             @Valid @RequestBody ImportTestCasesRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return testCaseImportExportService.importTestCases(
                         new ImportTestCasesRequest(
                                 projectId,
@@ -105,7 +105,7 @@ public class TestCaseController {
     public Mono<ResponseEntity<TestCaseResponse>> updateTestCase(
             @PathVariable UUID id,
             @Valid @RequestBody UpdateTestCaseRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return testCaseCrudService.updateTestCase(id, request, userName)
                 .map(ResponseEntity::ok);
     }
@@ -115,7 +115,7 @@ public class TestCaseController {
     public Mono<ResponseEntity<TestCaseResponse>> reviewTestCase(
             @PathVariable UUID id,
             @Valid @RequestBody ReviewTestCaseRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return testCaseCrudService.reviewTestCase(id, request, userName)
                 .map(ResponseEntity::ok);
     }
@@ -125,7 +125,7 @@ public class TestCaseController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public Mono<Void> deleteTestCase(
             @PathVariable UUID id,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return testCaseCrudService.deleteTestCase(id, userName);
     }
 
@@ -135,7 +135,7 @@ public class TestCaseController {
     @Operation(summary = "Добавить тест-кейс в избранное")
     public Mono<ResponseEntity<FavoriteDto.FavoriteResponse>> addToFavorites(
             @PathVariable UUID testCaseId,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return favoriteService.addToFavorites(testCaseId, userName)
                 .map(ResponseEntity::ok);
     }
@@ -145,14 +145,14 @@ public class TestCaseController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public Mono<Void> removeFromFavorites(
             @PathVariable UUID testCaseId,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return favoriteService.removeFromFavorites(testCaseId, userName);
     }
 
     @GetMapping("/favorites")
     @Operation(summary = "Получить избранные тест-кейсы пользователя")
     public Flux<FavoriteDto.FavoriteResponse> getUserFavorites(
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return favoriteService.getUserFavorites(userName);
     }
 
@@ -160,7 +160,7 @@ public class TestCaseController {
     @Operation(summary = "Получить избранные тест-кейсы пользователя в проекте")
     public Flux<FavoriteDto.FavoriteResponse> getUserFavoritesInProject(
             @PathVariable UUID projectId,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return favoriteService.getUserFavoritesInProject(projectId, userName);
     }
 
@@ -168,7 +168,7 @@ public class TestCaseController {
     @Operation(summary = "Проверить, добавлен ли тест-кейс в избранное")
     public Mono<ResponseEntity<Boolean>> checkFavorite(
             @PathVariable UUID testCaseId,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return favoriteService.isFavorite(testCaseId, userName)
                 .map(ResponseEntity::ok);
     }
@@ -179,7 +179,7 @@ public class TestCaseController {
     @Operation(summary = "Сохранить фильтр")
     public Mono<ResponseEntity<SavedFilterDto.SavedFilterResponse>> saveFilter(
             @Valid @RequestBody SavedFilterDto.SavedFilterRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return filterService.saveFilter(request, userName)
                 .map(response -> ResponseEntity.status(HttpStatus.CREATED).body(response));
     }
@@ -187,7 +187,7 @@ public class TestCaseController {
     @GetMapping("/filters")
     @Operation(summary = "Получить сохранённые фильтры пользователя")
     public Flux<SavedFilterDto.SavedFilterResponse> getUserFilters(
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return filterService.getAvailableFilters(null, userName);
     }
 
@@ -195,7 +195,7 @@ public class TestCaseController {
     @Operation(summary = "Получить фильтры проекта")
     public Flux<SavedFilterDto.SavedFilterResponse> getProjectFilters(
             @PathVariable UUID projectId,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return filterService.getAvailableFilters(projectId, userName);
     }
 
@@ -204,7 +204,7 @@ public class TestCaseController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public Mono<Void> deleteFilter(
             @PathVariable UUID filterId,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return filterService.deleteFilter(filterId, userName);
     }
 
@@ -215,7 +215,7 @@ public class TestCaseController {
     public Mono<ResponseEntity<LabelDto.LabelResponse>> createLabel(
             @PathVariable UUID projectId,
             @Valid @RequestBody LabelDto.LabelRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return labelService.createLabel(projectId, request, userName)
                 .map(response -> ResponseEntity.status(HttpStatus.CREATED).body(response));
     }
@@ -252,7 +252,7 @@ public class TestCaseController {
     public Mono<ResponseEntity<BulkOperationDto.BulkOperationResponse>> executeBulkOperation(
             @PathVariable UUID projectId,
             @Valid @RequestBody BulkOperationDto.BulkOperationRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         log.info("Bulk operation {} on {} test cases by {}",
                 request.operationType(), request.targetIds().size(), userName);
         return bulkOperationService.executeBulkOperation(projectId, request, userName)
@@ -281,7 +281,7 @@ public class TestCaseController {
     @Operation(summary = "Клонировать тест-кейс")
     public Mono<ResponseEntity<CloneDto.CloneResponse>> cloneTestCase(
             @Valid @RequestBody CloneDto.CloneRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         log.info("Cloning test case {} by {}", request.sourceTestCaseId(), userName);
         return cloneService.cloneTestCase(request, userName)
                 .map(response -> ResponseEntity.status(HttpStatus.CREATED).body(response));
@@ -293,7 +293,7 @@ public class TestCaseController {
     @Operation(summary = "Быстрое редактирование поля тест-кейса")
     public Mono<ResponseEntity<QuickEditDto.QuickEditResponse>> quickEdit(
             @Valid @RequestBody QuickEditDto.QuickEditRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return cloneService.quickEdit(request, userName)
                 .map(ResponseEntity::ok);
     }
@@ -312,7 +312,7 @@ public class TestCaseController {
     @Operation(summary = "Получить данные для дашборда")
     public Mono<ResponseEntity<AnalyticsDto.DashboardResponse>> getDashboardData(
             @PathVariable UUID projectId,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return analyticsService.getDashboard(projectId, userName)
                 .map(ResponseEntity::ok);
     }
@@ -322,7 +322,7 @@ public class TestCaseController {
     @GetMapping("/pending-reviews")
     @Operation(summary = "Получить количество ожидающих ревью")
     public Mono<ResponseEntity<Long>> getPendingReviews(
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return workflowQueryService.countPendingReviews(userName)
                 .map(ResponseEntity::ok);
     }

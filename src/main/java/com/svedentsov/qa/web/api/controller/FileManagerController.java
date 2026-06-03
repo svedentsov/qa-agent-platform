@@ -6,7 +6,6 @@ import com.svedentsov.qa.web.application.service.FileManagerService;
 import com.svedentsov.qa.web.application.service.FileTestGenerationService;
 import com.svedentsov.qa.web.domain.model.FileMetadata;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -92,13 +91,12 @@ public class FileManagerController {
     @Operation(summary = "Сгенерировать тест-кейсы из файла")
     public Mono<ResponseEntity<GeneratedTestCaseResponse>> generateTestsFromFile(
             @PathVariable UUID fileId,
-            @Valid @RequestBody GenerateTestsFromFileRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Valid @RequestBody GenerateTestsFromFileRequest request) {
         // Убеждаемся, что fileId в пути совпадает с fileId в теле запроса
         if (!fileId.equals(request.fileId())) {
             return Mono.just(ResponseEntity.badRequest().build());
         }
-        return fileTestGenerationService.generateTestsFromFile(request, userName)
+        return fileTestGenerationService.generateTestsFromFile(request)
                 .map(ResponseEntity::ok);
     }
 

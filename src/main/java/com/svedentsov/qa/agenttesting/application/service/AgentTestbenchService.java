@@ -356,7 +356,7 @@ public class AgentTestbenchService {
                             .bind("inputPayload", Json.of(toJson(inputPayload)))
                             .bind("metrics", Json.of(toJson(Map.of("modelConfig", modelConfig))));
                     spec = bindNullable(spec, "runSetId", runSetId, UUID.class);
-                    spec = bindNullable(spec, "createdBy", createdBy != null ? createdBy : "system", String.class);
+                    spec = bindNullable(spec, "createdBy", requireActor(createdBy, "createdBy"), String.class);
                     return spec.map((row, metadata) -> row.get("id", UUID.class))
                             .one()
                             .doOnNext(runId -> progressService.emit(runId, scenarioVersionId, "QUEUED", "QUEUED", 0, "Прогон поставлен в очередь"))
@@ -694,7 +694,7 @@ public class AgentTestbenchService {
                 .bind("scenarioVersionId", run.scenarioVersionId())
                 .bind("runId", run.runId())
                 .bind("baselineVersion", baselineVersion)
-                .bind("approvedBy", approvedBy != null ? approvedBy : "system")
+                .bind("approvedBy", requireActor(approvedBy, "approvedBy"))
                 .map((row, metadata) -> new BaselineDto(
                         row.get("id", UUID.class),
                         row.get("agent_name", String.class),
@@ -1119,6 +1119,14 @@ public class AgentTestbenchService {
             }
         }
         return null;
+    }
+
+    private String requireActor(String value, String fieldName) {
+        String actor = firstNonBlank(value);
+        if (actor == null) {
+            throw new IllegalArgumentException(fieldName + " is required");
+        }
+        return actor.trim();
     }
 
     private String stringValue(Object value) {

@@ -72,7 +72,7 @@ class PromptUsageContractTest {
         UUID promptId = UUID.randomUUID();
         UserPrompt prompt = UserPrompt.builder()
                 .id(promptId)
-                .userId("default-user")
+                .userId("qa-user")
                 .name("Prompt")
                 .content("Content")
                 .usageCount(2L)
@@ -82,10 +82,10 @@ class PromptUsageContractTest {
         UserPromptMapper mapper = mock(UserPromptMapper.class);
         UserPromptService service = new UserPromptService(promptRepository, categoryRepository, mapper);
 
-        when(promptRepository.findReadableByIdAndUserId(promptId, "default-user")).thenReturn(Mono.just(prompt));
+        when(promptRepository.findReadableByIdAndUserId(promptId, "qa-user")).thenReturn(Mono.just(prompt));
         when(promptRepository.save(any(UserPrompt.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
 
-        StepVerifier.create(service.incrementUsage(promptId, "default-user"))
+        StepVerifier.create(service.incrementUsage(promptId, "qa-user"))
                 .verifyComplete();
 
         assertEquals(3L, prompt.getUsageCount());

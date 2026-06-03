@@ -54,11 +54,15 @@ public class EnrichmentProgressController {
         }
 
         // Начальное событие для немедленного подтверждения подключения
+        String connectedSessionId = sessionId != null && !sessionId.isBlank()
+                ? sessionId
+                : "connected-" + UUID.randomUUID();
+
         ServerSentEvent<EnrichmentProgressEvent> connectedEvent = ServerSentEvent.<EnrichmentProgressEvent>builder()
                 .event("connected")
                 .comment("SSE connection established")
                 .data(new EnrichmentProgressEvent(
-                        "system",
+                        connectedSessionId,
                         projectId,
                         null,
                         0,

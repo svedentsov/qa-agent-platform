@@ -77,7 +77,7 @@ public class TestCaseAnalyticsService {
 
     public Mono<DashboardResponse> getDashboard(UUID projectId, String userId) {
         return Mono.zip(
-                getSummaryStats(projectId),
+                getSummaryStats(projectId, userId),
                 getRecentActivities(projectId, 10).collectList(),
                 getPassRateTrend(projectId, 30).collectList(),
                 getFlakyTestCases(projectId, 0.3, 5).collectList(),
@@ -93,10 +93,10 @@ public class TestCaseAnalyticsService {
         ));
     }
 
-    private Mono<SummaryStats> getSummaryStats(UUID projectId) {
+    private Mono<SummaryStats> getSummaryStats(UUID projectId, String userId) {
         return Mono.zip(
                 testCaseRepository.countByProjectId(projectId),
-                favoriteRepository.findByUserId("system").count(),
+                hasText(userId) ? favoriteRepository.findByUserId(userId.trim()).count() : Mono.just(0L),
                 metricsRepository.getAveragePassRateByProjectId(projectId)
         ).map(tuple -> new SummaryStats(
                 tuple.getT1().intValue(),
@@ -107,6 +107,10 @@ public class TestCaseAnalyticsService {
                 0,
                 0.0
         ));
+    }
+
+    private boolean hasText(String value) {
+        return value != null && !value.isBlank();
     }
 
     private Flux<RecentActivity> getRecentActivities(UUID projectId, int limit) {

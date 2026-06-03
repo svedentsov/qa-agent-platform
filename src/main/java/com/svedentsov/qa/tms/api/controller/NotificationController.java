@@ -29,21 +29,21 @@ public class NotificationController {
     @GetMapping
     @Operation(summary = "Получить уведомления пользователя")
     public Flux<Notification> getNotifications(
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return notificationService.getUserNotifications(userName);
     }
 
     @GetMapping("/unread")
     @Operation(summary = "Получить непрочитанные уведомления")
     public Flux<Notification> getUnreadNotifications(
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return notificationService.getUnreadNotifications(userName);
     }
 
     @GetMapping("/unread/count")
     @Operation(summary = "Подсчитать непрочитанные уведомления")
     public Mono<ResponseEntity<Long>> countUnreadNotifications(
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return notificationService.countUnreadNotifications(userName)
                 .map(ResponseEntity::ok);
     }
@@ -60,7 +60,7 @@ public class NotificationController {
     @PostMapping("/read-all")
     @Operation(summary = "Пометить все уведомления как прочитанные")
     public Mono<ResponseEntity<Long>> markAllNotificationsAsRead(
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return notificationService.markAllAsRead(userName)
                 .map(ResponseEntity::ok);
     }

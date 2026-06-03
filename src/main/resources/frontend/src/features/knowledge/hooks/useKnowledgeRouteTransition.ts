@@ -25,27 +25,12 @@ const supportsViewTransitions = () => {
     );
 };
 
-const runFallbackTransition = (callback: () => void) => {
-    const root = document.documentElement;
-    root.classList.remove('knowledge-route-entering');
-    void root.offsetWidth;
-
-    flushSync(() => {
-        callback();
-    });
-
-    root.classList.add('knowledge-route-entering');
-    window.setTimeout(() => {
-        root.classList.remove('knowledge-route-entering');
-    }, 240);
-};
-
 export function useKnowledgeRouteTransition() {
     const { navigate } = useRouter();
 
     const navigateWithTransition = useCallback((path: string | null) => {
         if (!supportsViewTransitions()) {
-            runFallbackTransition(() => navigate(path));
+            navigate(path);
             return;
         }
 

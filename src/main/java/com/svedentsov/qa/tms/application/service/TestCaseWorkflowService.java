@@ -7,6 +7,8 @@ import com.svedentsov.qa.agent.AgentOrchestratorService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.knowledge.domain.KnowledgePage;
 import com.svedentsov.qa.knowledge.repository.KnowledgePageRepository;
+import com.svedentsov.qa.knowledge.service.KnowledgeTestModelSourceService;
+import com.svedentsov.qa.knowledge.traceability.KnowledgeTraceabilityService;
 import com.svedentsov.qa.tms.agent.TmsDetailAgent;
 import com.svedentsov.qa.tms.agent.TmsDraftAgent;
 import com.svedentsov.qa.tms.api.dto.*;
@@ -29,8 +31,10 @@ import reactor.util.retry.Retry;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -47,6 +51,8 @@ public class TestCaseWorkflowService {
     private final KnowledgePageRepository knowledgePageRepository;
     private final RequirementRepository requirementRepository;
     private final TraceabilityService traceabilityService;
+    private final KnowledgeTraceabilityService knowledgeTraceabilityService;
+    private final KnowledgeTestModelSourceService testModelSourceService;
     private final ObjectMapper objectMapper;
 
     private static final int MAX_RETRY_ATTEMPTS = 3;
@@ -138,7 +144,7 @@ public class TestCaseWorkflowService {
                                         .doBeforeRetry(retrySignal ->
                                                 log.warn("Повторная попытка генерации черновика (попытка {} из {})", retrySignal.totalRetries() + 1, MAX_RETRY_ATTEMPTS)))
                                 .map(List::of)
-                                .flatMap(results -> processDraftGenerationResult(results, finalWorkflowId, request, initiatedBy))
+                                .flatMap(results -> processDraftGenerationResult(results, finalWorkflowId, source, request, initiatedBy))
                                 .onErrorResume(e -> {
                                     log.error("Ошибка генерации черновика после {} попыток: {}", MAX_RETRY_ATTEMPTS, e.getMessage(), e);
                                     return handleWorkflowError(finalWorkflowId, initiatedBy, "Ошибка генерации черновика: " + e.getMessage())
@@ -149,7 +155,11 @@ public class TestCaseWorkflowService {
     }
 
     private Mono<ChecklistDraftResponse> processDraftGenerationResult(
-            List<AgentResult> results, UUID workflowId, GenerateDraftRequest request, String initiatedBy) {
+            List<AgentResult> results,
+            UUID workflowId,
+            TestCaseSource source,
+            GenerateDraftRequest request,
+            String initiatedBy) {
 
         if (results.isEmpty()) {
             return handleWorkflowError(workflowId, initiatedBy, "Агент не вернул результат")
@@ -229,7 +239,8 @@ public class TestCaseWorkflowService {
                 .map(UUID::fromString)
                 .toList();
 
-        return managementService.completeWorkflow(workflowId)
+        return createKnowledgeTraceabilityLinks(source, generatedTestCaseIds)
+                .then(managementService.completeWorkflow(workflowId))
                 .then(Mono.just(new ChecklistDraftResponse(
                         null, // draftId больше нет - тест-кейсы созданы напрямую
                         sourceId != null ? UUID.fromString(sourceId) : null,
@@ -247,6 +258,150 @@ public class TestCaseWorkflowService {
                 )))
                 .doOnSuccess(response -> log.info("Создано {} тест-кейсов (черновиков) для source={}",
                         itemCount, sourceId));
+    }
+
+    private Mono<Void> createKnowledgeTraceabilityLinks(TestCaseSource source, List<UUID> testCaseIds) {
+        if (source == null
+                || source.getSourceType() != TestCaseSource.SourceType.KNOWLEDGE_PAGE
+                || source.getKnowledgePageId() == null
+                || source.getKnowledgePageId().isBlank()
+                || testCaseIds == null
+                || testCaseIds.isEmpty()) {
+            return Mono.empty();
+        }
+
+        UUID knowledgePageId;
+        try {
+            knowledgePageId = UUID.fromString(source.getKnowledgePageId());
+        } catch (IllegalArgumentException e) {
+            return Mono.empty();
+        }
+
+        return testModelSourceService.resolveTraceabilityPagesForPage(knowledgePageId)
+                .flatMapMany(pages -> {
+                    if (pages.isEmpty()) {
+                        return Flux.empty();
+                    }
+                    return Flux.fromIterable(testCaseIds)
+                            .flatMap(testCaseId -> managementService.getTestCaseEntity(testCaseId)
+                                    .flatMap(testCase -> {
+                                        KnowledgePage targetPage = selectBestTraceabilityPage(testCase, pages);
+                                        if (targetPage == null || targetPage.getId() == null) {
+                                            return Mono.empty();
+                                        }
+                                        return knowledgeTraceabilityService
+                                                .linkTestCaseToKnowledgePage(targetPage.getId(), testCase.getId())
+                                                .then();
+                                    })
+                                    .onErrorResume(error -> {
+                                        log.warn("Не удалось связать тест-кейс {} с knowledge-фрагментом: {}",
+                                                testCaseId, error.getMessage());
+                                        return Mono.empty();
+                                    }));
+                })
+                .then()
+                .onErrorResume(error -> {
+                    log.warn("Не удалось создать knowledge traceability для source {}: {}",
+                            source.getId(), error.getMessage());
+                    return Mono.empty();
+                });
+    }
+
+    private KnowledgePage selectBestTraceabilityPage(TestCase testCase, List<KnowledgePage> pages) {
+        if (pages == null || pages.isEmpty()) {
+            return null;
+        }
+        if (pages.size() == 1) {
+            return pages.get(0);
+        }
+
+        String testText = String.join(" ",
+                safe(testCase.getTitle()),
+                safe(testCase.getDescription()),
+                safe(testCase.getExpectedResult()));
+
+        KnowledgePage bestPage = null;
+        int bestScore = 0;
+        for (KnowledgePage page : pages) {
+            int score = overlapScore(testText, safe(page.getTitle()) + " " + safe(page.getContent())) * 10
+                    + classificationAffinityScore(testCase, page);
+            if (score > bestScore) {
+                bestScore = score;
+                bestPage = page;
+            }
+        }
+
+        if (bestPage != null && bestScore > 0) {
+            return bestPage;
+        }
+
+        int fallbackIndex = Math.floorMod(Objects.hash(testCase.getId(), testCase.getTitle()), pages.size());
+        return pages.get(fallbackIndex);
+    }
+
+    private int classificationAffinityScore(TestCase testCase, KnowledgePage page) {
+        String requirementType = normalizeClassifierValue(page.getRequirementType());
+        String testType = testCase.getType() == null ? "" : testCase.getType().name();
+        String testPriority = testCase.getPriority() == null ? "" : testCase.getPriority().name();
+
+        int score = 0;
+        if ("SECURITY".equals(requirementType) && "SECURITY".equals(testType)) {
+            score += 18;
+        } else if ("PERFORMANCE".equals(requirementType) && "PERFORMANCE".equals(testType)) {
+            score += 18;
+        } else if ("USABILITY".equals(requirementType) && ("USABILITY".equals(testType) || "UI".equals(testType))) {
+            score += 14;
+        } else if ("AVAILABILITY".equals(requirementType) && ("E2E".equals(testType) || "SMOKE".equals(testType))) {
+            score += 10;
+        } else if ("BUSINESS_RULE".equals(requirementType) && Set.of("POSITIVE", "NEGATIVE", "EDGE_CASE").contains(testType)) {
+            score += 10;
+        } else if ("CONSTRAINT".equals(requirementType) && Set.of("NEGATIVE", "EDGE_CASE").contains(testType)) {
+            score += 10;
+        } else if ("FUNCTIONAL".equals(requirementType) && Set.of("POSITIVE", "API", "UI", "E2E", "INTEGRATION").contains(testType)) {
+            score += 7;
+        }
+
+        String requirementPriority = normalizeClassifierValue(page.getRequirementPriority());
+        if ("CRITICAL".equals(requirementPriority) && "CRITICAL".equals(testPriority)) {
+            score += 4;
+        } else if ("HIGH".equals(requirementPriority) && ("HIGH".equals(testPriority) || "CRITICAL".equals(testPriority))) {
+            score += 3;
+        }
+
+        return score;
+    }
+
+    private int overlapScore(String left, String right) {
+        Set<String> leftTokens = tokens(left);
+        if (leftTokens.isEmpty()) {
+            return 0;
+        }
+        Set<String> rightTokens = tokens(right);
+        int score = 0;
+        for (String token : leftTokens) {
+            if (rightTokens.contains(token)) {
+                score++;
+            }
+        }
+        return score;
+    }
+
+    private Set<String> tokens(String value) {
+        if (value == null || value.isBlank()) {
+            return Set.of();
+        }
+        return java.util.Arrays.stream(value.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{Nd}]+"))
+                .map(String::trim)
+                .filter(token -> token.length() > 2)
+                .collect(Collectors.toSet());
+    }
+
+    private String safe(String value) {
+        return value == null ? "" : value;
+    }
+
+    private String normalizeClassifierValue(String value) {
+        return value == null ? "" : value.trim().toUpperCase(Locale.ROOT);
     }
 
     private Mono<TestCaseWorkflow> handleWorkflowError(UUID workflowId, String assignedTo, String errorMessage) {

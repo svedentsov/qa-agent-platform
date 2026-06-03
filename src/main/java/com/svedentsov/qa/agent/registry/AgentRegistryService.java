@@ -4,7 +4,10 @@ import com.svedentsov.qa.agent.AgentCategory;
 import com.svedentsov.qa.agent.AgentLevel;
 import com.svedentsov.qa.agent.AgentMetadata;
 import com.svedentsov.qa.agent.QaAgent;
+import com.svedentsov.qa.agent.registry.model.AgentContract;
 import com.svedentsov.qa.agent.registry.model.AgentDefinition;
+import com.svedentsov.qa.agent.registry.model.AgentPolicy;
+import com.svedentsov.qa.agent.registry.model.AgentRuntimeSummary;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.aop.support.AopUtils;
@@ -32,6 +35,10 @@ public class AgentRegistryService {
 
     public Optional<QaAgent> getAgent(String agentName) {
         return Optional.ofNullable(agentMap.get(agentName));
+    }
+
+    public Optional<AgentDefinition> getDefinition(String agentName) {
+        return Optional.ofNullable(definitionMap.get(agentName));
     }
 
     public Collection<AgentDefinition> getAllAgents() {
@@ -86,6 +93,24 @@ public class AgentRegistryService {
                 && !metadata.promptTemplateName().isBlank())
                 ? metadata.promptTemplateName()
                 : null;
+        String version = metadata != null ? metadata.version() : "1.0.0";
+        String owner = metadata != null ? metadata.owner() : "platform";
+        boolean requiresApproval = metadata != null && metadata.requiresApproval();
+        List<String> permissions = metadata != null ? normalize(metadata.permissions()) : List.of();
+        List<String> tools = metadata != null && metadata.tools().length > 0
+                ? normalize(metadata.tools())
+                : inferTools(tags);
+        AgentPolicy policy = new AgentPolicy(
+                requiresApproval,
+                riskLevel(metadata, level, category, permissions),
+                permissions,
+                metadata != null ? normalize(metadata.readScopes()) : List.of(),
+                metadata != null ? normalize(metadata.writeScopes()) : List.of(),
+                metadata != null ? normalize(metadata.externalIntegrations()) : List.of()
+        );
+        String contractId = metadata != null && metadata.contractId() != null && !metadata.contractId().isBlank()
+                ? metadata.contractId().trim()
+                : agent.getName() + "@" + version;
 
         return new AgentDefinition(
                 agent.getName(),
@@ -95,9 +120,60 @@ public class AgentRegistryService {
                 category,
                 tags,
                 promptTemplateName,
-                null,  // lastRunAt - will be populated from history
-                null,  // createdAt
-                null   // updatedAt
+                version,
+                owner,
+                metadata != null ? metadata.lifecycleStatus() : com.svedentsov.qa.agent.registry.model.AgentLifecycleStatus.ACTIVE,
+                new AgentContract(
+                        contractId,
+                        "https://json-schema.org/draft/2020-12/schema",
+                        AgentContract.defaultFor(agent.getName()).inputSchema(),
+                        AgentContract.defaultFor(agent.getName()).outputSchema()
+                ),
+                policy,
+                tools,
+                permissions,
+                requiresApproval,
+                AgentRuntimeSummary.empty(),
+                null,
+                null,
+                null
         );
+    }
+
+    private List<String> normalize(String[] values) {
+        if (values == null || values.length == 0) {
+            return List.of();
+        }
+        return Arrays.stream(values)
+                .filter(value -> value != null && !value.isBlank())
+                .map(String::trim)
+                .distinct()
+                .toList();
+    }
+
+    private List<String> inferTools(List<String> tags) {
+        if (tags == null || tags.isEmpty()) {
+            return List.of();
+        }
+        return tags.stream()
+                .filter(tag -> tag != null && tag.matches("(?i).*(tool|runner|checker|parser|builder|generator|fetcher|loader).*"))
+                .distinct()
+                .toList();
+    }
+
+    private String riskLevel(AgentMetadata metadata, AgentLevel level, AgentCategory category, List<String> permissions) {
+        if (metadata != null && metadata.riskLevel() != null && !metadata.riskLevel().isBlank()) {
+            return metadata.riskLevel().trim().toUpperCase(Locale.ROOT);
+        }
+        if (metadata != null && metadata.requiresApproval()) {
+            return "HIGH";
+        }
+        if (level == AgentLevel.L5 || level == AgentLevel.L6) {
+            return "HIGH";
+        }
+        if (category == AgentCategory.SECURITY || category == AgentCategory.INFRASTRUCTURE || !permissions.isEmpty()) {
+            return "MEDIUM";
+        }
+        return "LOW";
     }
 }

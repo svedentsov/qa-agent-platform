@@ -2,6 +2,7 @@ package com.svedentsov.qa.tms.application.service;
 
 import com.svedentsov.qa.knowledge.domain.KnowledgePage;
 import com.svedentsov.qa.knowledge.repository.KnowledgePageRepository;
+import com.svedentsov.qa.knowledge.service.KnowledgeTestModelSourceService;
 import com.svedentsov.qa.shared.exception.NotFoundException;
 import com.svedentsov.qa.tms.api.dto.ImportFromKnowledgeRequest;
 import com.svedentsov.qa.tms.api.dto.SourceResponse;
@@ -16,7 +17,11 @@ import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.OffsetDateTime;
+import java.util.HexFormat;
 import java.util.UUID;
 
 /**
@@ -31,6 +36,7 @@ public class SourceService {
     private final TestCaseProjectRepository projectRepository;
     private final TestCaseSourceRepository sourceRepository;
     private final KnowledgePageRepository knowledgePageRepository;
+    private final KnowledgeTestModelSourceService testModelSourceService;
     private final TestCaseMapper mapper;
 
     @Transactional
@@ -79,28 +85,21 @@ public class SourceService {
                             .switchIfEmpty(Mono.error(new NotFoundException(
                                     "Страница Knowledge не найдена: " + request.knowledgePageId())));
 
-                    return knowledgePageMono.flatMap(knowledgePage -> {
-                        String content = request.content() != null && !request.content().isBlank()
-                                ? request.content()
-                                : knowledgePage.getContent();
-
-                        String title = request.title() != null ? request.title() : knowledgePage.getTitle();
-
-                        String contentHash = String.valueOf(content.hashCode());
-
-                        TestCaseSource source = TestCaseSource.builder()
-                                .projectId(request.projectId())
-                                .sourceType(TestCaseSource.SourceType.KNOWLEDGE_PAGE)
-                                .knowledgePageId(request.knowledgePageId())
-                                .title(title)
-                                .content(content)
-                                .contentHash(contentHash)
-                                .createdBy(createdBy)
-                                .build();
-                        source.setCreatedAt(OffsetDateTime.now());
-                        source.setExtractedAt(OffsetDateTime.now());
-                        return sourceRepository.save(source);
-                    });
+                    return knowledgePageMono.flatMap(knowledgePage -> resolveKnowledgeImportSource(knowledgePage, request)
+                            .flatMap(importSource -> {
+                                TestCaseSource source = TestCaseSource.builder()
+                                        .projectId(request.projectId())
+                                        .sourceType(TestCaseSource.SourceType.KNOWLEDGE_PAGE)
+                                        .knowledgePageId(request.knowledgePageId())
+                                        .title(importSource.title())
+                                        .content(importSource.content())
+                                        .contentHash(importSource.contentHash())
+                                        .createdBy(createdBy)
+                                        .build();
+                                source.setCreatedAt(OffsetDateTime.now());
+                                source.setExtractedAt(OffsetDateTime.now());
+                                return sourceRepository.save(source);
+                            }));
                 })
                 .map(source -> {
                     log.info("Импортирован источник из Knowledge: {} (id={})", source.getTitle(), source.getId());
@@ -117,6 +116,50 @@ public class SourceService {
     private boolean isInternalSyntheticSource(TestCaseSource source) {
         String title = source.getTitle();
         return title != null && title.startsWith(REQUIREMENTS_DRAFT_SOURCE_PREFIX);
+    }
+
+    private Mono<KnowledgeImportSource> resolveKnowledgeImportSource(
+            KnowledgePage sourcePage,
+            ImportFromKnowledgeRequest request
+    ) {
+        return testModelSourceService.resolveTestModelPagesForPage(sourcePage)
+                .map(fragments -> {
+                    if (!fragments.isEmpty()) {
+                        String sourceTitle = firstText(request.title(), sourcePage.getTitle(), "Knowledge page");
+                        String content = testModelSourceService.compileFragments(sourceTitle, fragments);
+                        return new KnowledgeImportSource(
+                                sourceTitle + " (фрагменты: " + fragments.size() + ")",
+                                content,
+                                sha256(content)
+                        );
+                    }
+
+                    String content = firstText(request.content(), sourcePage.getContent(), "");
+                    String title = firstText(request.title(), sourcePage.getTitle(), "Knowledge page");
+                    return new KnowledgeImportSource(title, content, sha256(content));
+                });
+    }
+
+    private String firstText(String... values) {
+        for (String value : values) {
+            if (value != null && !value.isBlank()) {
+                return value.trim();
+            }
+        }
+        return "";
+    }
+
+    private String sha256(String value) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest((value == null ? "" : value).getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 algorithm is not available", e);
+        }
+    }
+
+    private record KnowledgeImportSource(String title, String content, String contentHash) {
     }
 
     public Mono<TestCaseSource> getSourceEntity(UUID id) {

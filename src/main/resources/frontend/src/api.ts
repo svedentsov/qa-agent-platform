@@ -15,10 +15,12 @@ import {
     OllamaModel,
     OllamaModelDetails,
     KnowledgePage,
+    KnowledgeDecompositionRun,
     KnowledgePageTreeNode,
     CreatePageTreeNodeRequest,
     MovePageTreeNodeRequest,
     UpdateKnowledgePageTitleRequest,
+    StartKnowledgeDecompositionRunRequest,
     AgentExecutionHistoryDto,
     AgentExecutionStats,
     PipelineDefinition,
@@ -356,6 +358,27 @@ export const api = {
         headers: { 'Content-Type': 'text/plain' }
     })),
     reindexFile: (fileId: string) => handleApi(() => apiClientVoid(`/files/${fileId}/reindex`, { method: 'POST' })),
+    startFileDecompositionRun: (fileId: string, request?: StartKnowledgeDecompositionRunRequest) => handleApi(() =>
+        apiClient<KnowledgeDecompositionRun>(`/files/${fileId}/decomposition-runs`, {
+            method: 'POST',
+            body: JSON.stringify(request ?? {})
+        })
+    ),
+    startPageDecompositionRun: (pageId: string, request?: StartKnowledgeDecompositionRunRequest) => handleApi(() =>
+        apiClient<KnowledgeDecompositionRun>(`/knowledge-base/${pageId}/decomposition-runs`, {
+            method: 'POST',
+            body: JSON.stringify(request ?? {})
+        })
+    ),
+    getKnowledgeDecompositionRun: (runId: string) => handleApi(() =>
+        apiClient<KnowledgeDecompositionRun>(`/knowledge/decomposition-runs/${runId}`)
+    ),
+    getLatestFileDecompositionRun: (fileId: string) => handleApi(() =>
+        apiClient<KnowledgeDecompositionRun>(`/files/${fileId}/decomposition-runs/latest`)
+    ),
+    getLatestPageDecompositionRun: (pageId: string) => handleApi(() =>
+        apiClient<KnowledgeDecompositionRun>(`/knowledge-base/${pageId}/decomposition-runs/latest`)
+    ),
     generateTestsFromFile: (fileId: string, request: GenerateTestsFromFileRequest) => handleApi(() => 
         apiClient<GeneratedTestCaseResponse>(`/files/${fileId}/generate-tests`, {
             method: 'POST',

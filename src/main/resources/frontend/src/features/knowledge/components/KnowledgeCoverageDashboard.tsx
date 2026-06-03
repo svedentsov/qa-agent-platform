@@ -19,9 +19,11 @@ import {
   prioritizeByRisk,
   CoverageReport,
   CoverageGap,
-  PrioritizedPage
+  PrioritizedPage,
+  CoverageBreakdown
 } from '../api/knowledgeTraceabilityApi';
 import { useRouter } from '../../../hooks/useRouter';
+import { getRequirementPriorityLabel, getRequirementTypeLabel } from '../utils/requirementMetadata';
 import styles from './KnowledgeCoverageDashboard.module.css';
 
 /**
@@ -88,6 +90,44 @@ export const KnowledgeCoverageDashboard: React.FC = () => {
       <span className={`${styles.priority} ${styles.priorityLow}`}>Средний</span>;
     }
     return <span className={`${styles.priority} ${styles.priorityNone}`}>Низкий</span>;
+  };
+
+  const renderMetadataBadges = (requirementType?: string, requirementPriority?: string) => (
+    <div className={styles.metadataBadges}>
+      {requirementType && <span>{getRequirementTypeLabel(requirementType)}</span>}
+      {requirementPriority && <span>{getRequirementPriorityLabel(requirementPriority)}</span>}
+    </div>
+  );
+
+  const renderBreakdown = (items: CoverageBreakdown[] | undefined, labelForKey: (key: string) => string) => {
+    const data = items || [];
+    if (data.length === 0) {
+      return (
+        <div className={styles.emptySection}>
+          <p>Нет классифицированных фрагментов</p>
+        </div>
+      );
+    }
+
+    return (
+      <div className={styles.breakdownList}>
+        {data.map(item => (
+          <div key={item.key} className={styles.breakdownItem}>
+            <div className={styles.breakdownHeader}>
+              <span>{labelForKey(item.key)}</span>
+              <strong>{(item.coverage * 100).toFixed(0)}%</strong>
+            </div>
+            <div className={styles.breakdownTrack}>
+              <div className={styles.breakdownFill} style={{ width: `${item.coverage * 100}%` }} />
+            </div>
+            <div className={styles.breakdownMeta}>
+              <span>{item.covered}/{item.total} покрыто</span>
+              <span>{item.uncovered} без тестов</span>
+            </div>
+          </div>
+        ))}
+      </div>
+    );
   };
 
   if (isLoading) {
@@ -206,6 +246,16 @@ export const KnowledgeCoverageDashboard: React.FC = () => {
 
       {/* Основной контент */}
       <div className={styles.contentGrid}>
+        <div className={styles.section}>
+          <h3 className={styles.sectionTitle}>
+            <Target size={18} />
+            Покрытие по типам требований
+          </h3>
+          <div className={styles.sectionContent}>
+            {renderBreakdown(report?.coverageByRequirementType, getRequirementTypeLabel)}
+          </div>
+        </div>
+
         {/* Непокрытые документы */}
         <div className={styles.section}>
           <h3 className={styles.sectionTitle}>
@@ -223,6 +273,7 @@ export const KnowledgeCoverageDashboard: React.FC = () => {
                   >
                     <div className={styles.gapInfo}>
                       <span className={styles.gapTitle}>{gap.pageTitle}</span>
+                      {renderMetadataBadges(gap.requirementType, gap.requirementPriority)}
                       <span className={styles.gapReason}>{gap.reason}</span>
                     </div>
                     {renderPriority(gap.priority)}
@@ -255,6 +306,7 @@ export const KnowledgeCoverageDashboard: React.FC = () => {
                   >
                     <div className={styles.priorityInfo}>
                       <span className={styles.priorityTitle}>{page.pageTitle}</span>
+                      {renderMetadataBadges(page.requirementType, page.requirementPriority)}
                       <div className={styles.riskFactors}>
                         {page.riskFactors.map((factor, i) => (
                           <span key={i} className={styles.riskFactor}>{factor}</span>
@@ -298,6 +350,7 @@ export const KnowledgeCoverageDashboard: React.FC = () => {
                   <span className={styles.lowCoverageTitle}>{page.pageTitle}</span>
                   {renderCoverageLevel(page.coverageLevel)}
                 </div>
+                {renderMetadataBadges(page.requirementType, page.requirementPriority)}
                 <div className={styles.lowCoverageStats}>
                   <span>{page.totalTestCases} тестов</span>
                   <span>{(page.coverageScore * 100).toFixed(0)}% покрытие</span>

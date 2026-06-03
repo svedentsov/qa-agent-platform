@@ -12,6 +12,7 @@ import com.svedentsov.qa.agent.dashboard.model.AlertDto.AlertRuleDto;
 import com.svedentsov.qa.agent.dashboard.model.AlertDto.AlertRuleRequest;
 import com.svedentsov.qa.agent.dashboard.model.AlertDto.AlertStatus;
 import com.svedentsov.qa.agent.dashboard.model.AlertDto.Severity;
+import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -43,6 +44,7 @@ public class AgentMetricsController {
     private final AgentMetricsService metricsService;
     private final AnomalyDetectionService anomalyDetectionService;
     private final AlertService alertService;
+    private final SecurityContextAccessor securityContextAccessor;
 
     @GetMapping("/active")
     @Operation(summary = "Get active executions")
@@ -96,8 +98,9 @@ public class AgentMetricsController {
     @Operation(summary = "Acknowledge alert")
     public Mono<AlertDto> acknowledgeAlert(
             @PathVariable String alertId,
-            @RequestParam(defaultValue = "system") String acknowledgedBy) {
-        return alertService.acknowledgeAlert(alertId, acknowledgedBy);
+            @RequestParam(required = false) String acknowledgedBy) {
+        return securityContextAccessor.resolveActor(acknowledgedBy)
+                .flatMap(actor -> alertService.acknowledgeAlert(alertId, actor));
     }
 
     @PostMapping("/alerts/{alertId}/resolve")

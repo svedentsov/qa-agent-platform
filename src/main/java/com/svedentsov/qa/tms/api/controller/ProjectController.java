@@ -37,7 +37,7 @@ public class ProjectController {
     @Operation(summary = "Создать новый проект для тест-кейсов")
     public Mono<ResponseEntity<ProjectResponse>> createProject(
             @Valid @RequestBody CreateProjectRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return projectService.createProject(request, userName)
                 .map(response -> ResponseEntity.status(HttpStatus.CREATED).body(response));
     }
@@ -45,7 +45,7 @@ public class ProjectController {
     @PostMapping("/quick")
     @Operation(summary = "Быстрое создание проекта с автогенерированным названием")
     public Mono<ResponseEntity<ProjectResponse>> createProjectQuick(
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return projectService.createProjectWithAutoName(userName)
                 .map(response -> ResponseEntity.status(HttpStatus.CREATED).body(response));
     }
@@ -94,7 +94,7 @@ public class ProjectController {
     public Mono<ResponseEntity<ProjectResponse>> updateProject(
             @PathVariable UUID id,
             @Valid @RequestBody CreateProjectRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return projectService.updateProject(id, request, userName)
                 .map(ResponseEntity::ok);
     }

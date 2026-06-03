@@ -38,7 +38,7 @@ public class TestPlanController {
     @Operation(summary = "Создать план тестирования")
     public Mono<ResponseEntity<TestPlan>> createPlan(
             @Valid @RequestBody CreatePlanRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
 
         TestPlan plan = TestPlan.builder()
                 .projectId(request.projectId())
@@ -85,7 +85,7 @@ public class TestPlanController {
     public Mono<ResponseEntity<TestPlan>> updatePlan(
             @PathVariable UUID id,
             @Valid @RequestBody UpdatePlanRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
 
         TestPlan updates = new TestPlan();
         updates.setName(request.name());
@@ -117,7 +117,7 @@ public class TestPlanController {
     @Operation(summary = "Начать выполнение плана")
     public Mono<ResponseEntity<TestPlan>> startPlan(
             @PathVariable UUID id,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return planService.startPlan(id, userName)
                 .map(ResponseEntity::ok);
     }
@@ -126,7 +126,7 @@ public class TestPlanController {
     @Operation(summary = "Завершить план тестирования")
     public Mono<ResponseEntity<TestPlan>> completePlan(
             @PathVariable UUID id,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return planService.completePlan(id, userName)
                 .map(ResponseEntity::ok);
     }
@@ -138,7 +138,7 @@ public class TestPlanController {
     public Mono<ResponseEntity<TestPlanItem>> addTestCaseToPlan(
             @PathVariable UUID planId,
             @Valid @RequestBody AddTestCaseRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
 
         return planService.addTestCaseToPlan(planId, request.testCaseId(), userName)
                 .map(item -> ResponseEntity.status(HttpStatus.CREATED).body(item));
@@ -150,7 +150,7 @@ public class TestPlanController {
     public Mono<Void> addTestCasesToPlan(
             @PathVariable UUID planId,
             @Valid @RequestBody AddTestCasesRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
 
         return planService.addTestCasesToPlan(planId, request.testCaseIds(), userName);
     }
@@ -221,7 +221,7 @@ public class TestPlanController {
     public Mono<ResponseEntity<TestPlan>> clonePlan(
             @PathVariable UUID planId,
             @RequestBody ClonePlanRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
 
         return planService.clonePlan(planId, request.newName(), userName)
                 .map(cloned -> ResponseEntity.status(HttpStatus.CREATED).body(cloned));

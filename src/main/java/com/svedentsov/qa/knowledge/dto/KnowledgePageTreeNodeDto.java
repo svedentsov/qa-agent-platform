@@ -28,6 +28,12 @@ public class KnowledgePageTreeNodeDto {
     private Integer sortOrder;
     private Long size;
     private UUID sourceFileId;
+    private UUID sourcePageId;
+    private String sourceFragmentType;
+    private Boolean testModelSource;
+    private String requirementType;
+    private String requirementPriority;
+    private Double classificationConfidence;
     private OffsetDateTime createdAt;
     private OffsetDateTime updatedAt;
 

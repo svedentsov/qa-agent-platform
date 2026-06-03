@@ -27,6 +27,13 @@
     flex: 0 0 auto;
 }
 
+.headerIconButton {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    flex: 0 0 36px;
+}
+
 @media (max-width: 1080px) {
     .knowledgePageHeader {
         align-items: stretch;

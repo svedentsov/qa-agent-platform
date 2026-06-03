@@ -15,6 +15,7 @@ import { RowActionsMenu, RowActionItem } from '../../../components/menu';
 import { KnowledgeTitleCell } from './KnowledgeTitleCell';
 import { SizeCell } from './SizeCell';
 import { StatusBadge } from './StatusBadge';
+import { getRequirementPriorityLabel, getRequirementTypeLabel } from '../utils/requirementMetadata';
 import styles from '../../../components/table/styles/Table.module.css';
 
 interface KnowledgeDataTableProps {
@@ -47,6 +48,14 @@ const DEFAULT_COLUMNS: ColumnDef<UnifiedItem>[] = [
 ];
 
 const getFileTypeLabel = (item: UnifiedItem): string => {
+  if (item.testModelSource) {
+    return [
+      'Фрагмент',
+      getRequirementTypeLabel(item.requirementType),
+      getRequirementPriorityLabel(item.requirementPriority),
+    ].filter(Boolean).join(' · ');
+  }
+
   if (item.type === 'page') {
     return 'Страница';
   }

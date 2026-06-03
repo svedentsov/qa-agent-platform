@@ -30,7 +30,7 @@ public class ApprovalController {
     @GetMapping("/pending")
     @Operation(summary = "Получить ожидающие утверждения")
     public Flux<PendingApproval> getPendingApprovals(
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return approvalService.getPendingApprovals(userName);
     }
 
@@ -39,7 +39,7 @@ public class ApprovalController {
     public Mono<ResponseEntity<PendingApproval>> approveRequest(
             @PathVariable UUID approvalId,
             @RequestBody(required = false) String comments,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return approvalService.approve(approvalId, userName, comments)
                 .map(ResponseEntity::ok);
     }
@@ -49,7 +49,7 @@ public class ApprovalController {
     public Mono<ResponseEntity<PendingApproval>> rejectRequest(
             @PathVariable UUID approvalId,
             @RequestBody String rejectionReason,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return approvalService.reject(approvalId, userName, rejectionReason)
                 .map(ResponseEntity::ok);
     }
@@ -59,7 +59,7 @@ public class ApprovalController {
     public Mono<ResponseEntity<Long>> bulkApprove(
             @RequestBody List<UUID> approvalIds,
             @RequestBody(required = false) String comments,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return approvalService.bulkApprove(approvalIds, userName, comments)
                 .map(ResponseEntity::ok);
     }

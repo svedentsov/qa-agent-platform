@@ -32,7 +32,7 @@ const FALLBACK_HOME_SPACE: KnowledgeSpace = {
   description: 'Базовое пространство знаний',
   status: 'ACTIVE',
   sortOrder: 0,
-  createdBy: 'system',
+  createdBy: '',
   createdAt: '',
   updatedAt: '',
   totalItems: 0,

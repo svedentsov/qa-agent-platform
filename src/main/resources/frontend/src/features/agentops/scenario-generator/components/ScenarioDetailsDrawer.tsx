@@ -250,7 +250,7 @@ function ReviewHistory({
       <ul>
         {items.map((item, index) => (
           <li key={`${item.reviewedAt}-${index}`}>
-            {statusLabel(item.status ?? '')}: {item.comment ?? 'без комментария'} · {item.reviewerId ?? 'system'}
+            {statusLabel(item.status ?? '')}: {item.comment ?? 'без комментария'} · {item.reviewerId ?? 'unknown'}
           </li>
         ))}
       </ul>

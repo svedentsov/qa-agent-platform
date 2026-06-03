@@ -36,7 +36,7 @@ public class SourceController {
     @Operation(summary = "Импортировать страницу базы знаний для генерации тест-кейсов")
     public Mono<ResponseEntity<SourceResponse>> importFromKnowledge(
             @Valid @RequestBody ImportFromKnowledgeRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
 
         return sourceService.importFromKnowledge(request, userName)
                 .map(source -> ResponseEntity.status(HttpStatus.CREATED).body(source))
@@ -64,7 +64,7 @@ public class SourceController {
     public Mono<ResponseEntity<ChecklistDraftResponse>> generateDraftFromSource(
             @PathVariable UUID id,
             @Valid @RequestBody GenerateDraftRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", defaultValue = "system") String userName) {
+            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
         return workflowService.startDraftGeneration(id, request, userName)
                 .map(ResponseEntity::ok);
     }

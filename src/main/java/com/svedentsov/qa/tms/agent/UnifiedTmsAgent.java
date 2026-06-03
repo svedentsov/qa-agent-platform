@@ -177,6 +177,61 @@ public class UnifiedTmsAgent extends SkillBasedAgent {
         }
 
         @Override
+        public String version() {
+            return "1.0.0";
+        }
+
+        @Override
+        public String owner() {
+            return "platform";
+        }
+
+        @Override
+        public com.svedentsov.qa.agent.registry.model.AgentLifecycleStatus lifecycleStatus() {
+            return com.svedentsov.qa.agent.registry.model.AgentLifecycleStatus.ACTIVE;
+        }
+
+        @Override
+        public boolean requiresApproval() {
+            return false;
+        }
+
+        @Override
+        public String[] permissions() {
+            return new String[0];
+        }
+
+        @Override
+        public String[] tools() {
+            return new String[0];
+        }
+
+        @Override
+        public String[] readScopes() {
+            return new String[0];
+        }
+
+        @Override
+        public String[] writeScopes() {
+            return new String[0];
+        }
+
+        @Override
+        public String[] externalIntegrations() {
+            return new String[0];
+        }
+
+        @Override
+        public String riskLevel() {
+            return "";
+        }
+
+        @Override
+        public String contractId() {
+            return "";
+        }
+
+        @Override
         public Class<? extends java.lang.annotation.Annotation> annotationType() {
             return AgentMetadata.class;
         }

@@ -9,6 +9,7 @@ import com.svedentsov.qa.monitoring.model.RagAuditLog;
 import com.svedentsov.qa.shared.config.properties.AppProperties;
 import com.svedentsov.qa.shared.exception.AccessDeniedException;
 import com.svedentsov.qa.shared.exception.ResourceNotFoundException;
+import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import com.svedentsov.qa.shared.task.TaskLifecycleService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -35,11 +36,13 @@ public class ChatSessionService {
     private final RagAuditLogRepository ragAuditLogRepository;
     private final AppProperties appProperties;
     private final TaskLifecycleService taskLifecycleService;
+    private final SecurityContextAccessor securityContextAccessor;
 
     @Transactional(readOnly = true)
     public Flux<ChatSession> searchChatsForCurrentUser(String searchTerm) {
-        String username = getCurrentUsername();
-        Flux<ChatSession> sessionsFlux;
+        return securityContextAccessor.getCurrentUsername()
+                .flatMapMany(username -> {
+                    Flux<ChatSession> sessionsFlux;
 
         if (searchTerm != null && !searchTerm.isBlank()) {
             String tsQuery = java.util.Arrays.stream(searchTerm.trim().split("\\s+"))
@@ -55,11 +58,13 @@ public class ChatSessionService {
                         .thenReturn(session)
                         .defaultIfEmpty(session)
         );
+        });
     }
 
     public Mono<ChatSession> createNewChat() {
-        String username = getCurrentUsername();
-        return chatSessionRepository.findByUserNameOrderBySortOrderAscUpdatedAtDesc(username)
+        return securityContextAccessor.getCurrentUsername()
+                .flatMap(username -> {
+                    return chatSessionRepository.findByUserNameOrderBySortOrderAscUpdatedAtDesc(username)
                 .map(ChatSession::getChatName)
                 .collect(Collectors.toSet())
                 .flatMap(existingNames ->
@@ -79,6 +84,7 @@ public class ChatSessionService {
                                     return chatSessionRepository.save(newSession);
                                 })
                 );
+                });
     }
 
     public Mono<ChatSession> findOrCreateSession(UUID sessionId) {
@@ -121,9 +127,10 @@ public class ChatSessionService {
      * @param sessionIds список ID чатов в нужном порядке
      */
     public Mono<Void> reorderChats(List<UUID> sessionIds) {
-        String username = getCurrentUsername();
-        final int[] index = {0};
-        return Flux.fromIterable(sessionIds)
+        return securityContextAccessor.getCurrentUsername()
+                .flatMap(username -> {
+                    final int[] index = {0};
+                    return Flux.fromIterable(sessionIds)
                 .concatMap(sessionId ->
                         chatSessionRepository.findById(sessionId)
                                 .flatMap(session -> {
@@ -137,6 +144,7 @@ public class ChatSessionService {
                 )
                 .then()
                 .doOnSuccess(v -> log.info("Обновлен порядок чатов: {}", sessionIds));
+        });
     }
 
     @Transactional(readOnly = true)
@@ -181,18 +189,15 @@ public class ChatSessionService {
     }
 
     public Mono<ChatSession> findAndVerifyOwnership(UUID sessionId) {
-        return chatSessionRepository.findById(sessionId)
+        return securityContextAccessor.getCurrentUsername()
+                .flatMap(username -> chatSessionRepository.findById(sessionId)
                 .switchIfEmpty(Mono.error(new ResourceNotFoundException("Чат с ID " + sessionId + " не найден.")))
                 .handle((session, sink) -> {
-                    if (!session.getUserName().equals(getCurrentUsername())) {
+                    if (!session.getUserName().equals(username)) {
                         sink.error(new AccessDeniedException("У вас нет доступа к этому чату."));
                     } else {
                         sink.next(session);
                     }
-                });
-    }
-
-    private String getCurrentUsername() {
-        return "default-user";
+                }));
     }
 }

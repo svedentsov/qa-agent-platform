@@ -42,7 +42,7 @@ public class DraftGenerationRunController {
     @Operation(summary = "Создать и запустить прогон генерации черновиков")
     public Mono<ResponseEntity<DraftGenerationRunResponse>> createRun(
             @RequestBody DraftGenerationRunRequest request,
-            @RequestHeader(value = "X-User-Id", defaultValue = "system") String userId
+            @RequestHeader(value = "X-User-Id", required = true) String userId
     ) {
         return runService.createRun(request, userId)
                 .doOnNext(response -> runService.executeRunAsync(response.runId()))
@@ -71,7 +71,7 @@ public class DraftGenerationRunController {
     @Operation(summary = "Повторить прогон генерации черновиков")
     public Mono<ResponseEntity<DraftGenerationRunResponse>> retryRun(
             @PathVariable UUID runId,
-            @RequestHeader(value = "X-User-Id", defaultValue = "system") String userId
+            @RequestHeader(value = "X-User-Id", required = true) String userId
     ) {
         return runService.retryRun(runId, userId)
                 .doOnNext(response -> runService.executeRunAsync(response.runId()))

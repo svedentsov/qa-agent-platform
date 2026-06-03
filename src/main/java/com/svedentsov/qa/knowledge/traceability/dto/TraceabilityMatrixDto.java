@@ -49,6 +49,9 @@ public class TraceabilityMatrixDto {
     public static class KnowledgePageRow {
         private UUID id;
         private String title;
+        private String requirementType;
+        private String requirementPriority;
+        private Double classificationConfidence;
         private int linkedTestCasesCount;
         private double coveragePercentage;
         private LocalDateTime lastModified;

@@ -1,5 +1,5 @@
 import React, { FC, useState, useCallback, useEffect } from 'react';
-import { UploadCloud, Download, RefreshCw, Trash, Play, Settings } from 'lucide-react';
+import { UploadCloud, Download, RefreshCw, Trash, Play } from 'lucide-react';
 import { useThemeStore } from '../../../state/useThemeStore';
 import { useFileManagerStore } from '../hooks/useFileManagerStore';
 import { useFileUpload } from '../hooks/useFileUpload';
@@ -11,8 +11,8 @@ import { KnowledgeConfigPanel } from '../components/KnowledgeConfigPanel';
 import { FileUploadProgress } from '../components/FileUploadProgress';
 import { PaginationControls } from '../components/PaginationControls';
 import { FileViewerModal } from '../components/FileViewerModal';
-import { DataTableToolbar, BulkActionButton, TableToolbarButton, FilterButton, SearchInput } from '../../../components/table-toolbar';
-import { TypeFilter, DateFilter, SortBy, SortDirection } from '../types';
+import { DataTableToolbar, BulkActionButton, FilterButton, SearchInput } from '../../../components/table-toolbar';
+import { TypeFilter, RequirementTypeFilter, DateFilter, SortBy, SortDirection } from '../types';
 import { KnowledgeDataTable } from '../components/KnowledgeDataTable';
 import { KnowledgeFilterPanel } from '../components/KnowledgeFilterPanel';
 import { GenerateTestsModal } from '../components/GenerateTestsModal';
@@ -56,6 +56,7 @@ export const KnowledgeBasePage: FC = () => {
         // State
         selectedIds,
         typeFilter,
+        requirementTypeFilter,
         dateFilter,
         statusFilter,
         sortBy,
@@ -68,6 +69,7 @@ export const KnowledgeBasePage: FC = () => {
 
         // Setters
         setTypeFilter,
+        setRequirementTypeFilter,
         setDateFilter,
         setStatusFilter,
         setSortBy,
@@ -108,9 +110,10 @@ export const KnowledgeBasePage: FC = () => {
 
     // View handler - открывает редактор для файлов и страниц
     const getEditablePageForFile = useCallback((fileId: string) => {
-        return [...filteredAndSortedItems, ...treeItems].find(candidate =>
+        const candidates = [...filteredAndSortedItems, ...treeItems].filter(candidate =>
             candidate.type === 'page' && candidate.sourceFileId === fileId
         );
+        return candidates.find(candidate => candidate.sourceFragmentType === 'FULL_FILE') ?? candidates[0];
     }, [filteredAndSortedItems, treeItems]);
 
     const handleView = useCallback((item: UnifiedItem) => {
@@ -151,6 +154,11 @@ export const KnowledgeBasePage: FC = () => {
         resetFilePage();
     }, [resetFilePage, setTypeFilter]);
 
+    const handleRequirementTypeFilterChange = useCallback((value: RequirementTypeFilter) => {
+        setRequirementTypeFilter(value);
+        resetFilePage();
+    }, [resetFilePage, setRequirementTypeFilter]);
+
     const handleDateFilterChange = useCallback((value: DateFilter) => {
         setDateFilter(value);
         resetFilePage();
@@ -173,15 +181,17 @@ export const KnowledgeBasePage: FC = () => {
 
     const handleClearConfiguredFilters = useCallback(() => {
         setTypeFilter('ALL');
+        setRequirementTypeFilter('ALL');
         setDateFilter('ALL');
         setStatusFilter('ALL');
         setSortBy('title');
         setSortDirection('asc');
         resetFilePage();
-    }, [resetFilePage, setDateFilter, setSortBy, setSortDirection, setStatusFilter, setTypeFilter]);
+    }, [resetFilePage, setDateFilter, setRequirementTypeFilter, setSortBy, setSortDirection, setStatusFilter, setTypeFilter]);
 
     const activeKnowledgeFilterCount = [
         typeFilter !== 'ALL',
+        requirementTypeFilter !== 'ALL',
         dateFilter !== 'ALL',
         statusFilter !== 'ALL',
         sortBy !== 'title' || sortDirection !== 'asc',
@@ -257,6 +267,7 @@ export const KnowledgeBasePage: FC = () => {
                         onSelectSpace={handleSelectSpace}
                         analyticsActive={viewMode === 'dashboard'}
                         onAnalyticsClick={() => setViewMode(viewMode === 'list' ? 'dashboard' : 'list')}
+                        onConfigClick={() => setIsConfigOpen(true)}
                         onCreatePage={() => navigateWithTransition('/knowledge/new')}
                         onUploadFiles={handleUploadFile}
                     />
@@ -320,13 +331,6 @@ export const KnowledgeBasePage: FC = () => {
                                         onClearFilters={handleClearConfiguredFilters}
                                         onClick={() => setShowFilters(prev => !prev)}
                                     />
-                                    <TableToolbarButton
-                                        icon={<Settings size={18} />}
-                                        iconOnly={false}
-                                        onClick={() => setIsConfigOpen(true)}
-                                    >
-                                        Конфигурация
-                                    </TableToolbarButton>
                                 </>
                             }
                         />
@@ -334,11 +338,13 @@ export const KnowledgeBasePage: FC = () => {
                         {showFilters && (
                             <KnowledgeFilterPanel
                                 typeFilter={typeFilter}
+                                requirementTypeFilter={requirementTypeFilter}
                                 dateFilter={dateFilter}
                                 statusFilter={statusFilter}
                                 sortBy={sortBy}
                                 sortDirection={sortDirection}
                                 onTypeFilterChange={handleTypeFilterChange}
+                                onRequirementTypeFilterChange={handleRequirementTypeFilterChange}
                                 onDateFilterChange={handleDateFilterChange}
                                 onStatusFilterChange={handleStatusFilterChange}
                                 onSortByChange={handleSortByChange}

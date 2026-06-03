@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import * as knowledgeApi from '../api/knowledgeApi';
 import * as spaceApi from '../api/spaceApi';
 import { KnowledgePage, FileDto, Page } from '../../../types';
-import { UnifiedItem, TypeFilter, DateFilter, SortBy, SortDirection, KnowledgeStats, PaginationState } from '../types';
+import { UnifiedItem, TypeFilter, RequirementTypeFilter, DateFilter, SortBy, SortDirection, KnowledgeStats, PaginationState } from '../types';
 import { naturalCompare } from '../utils';
 
 export function useKnowledgeBase(
@@ -14,6 +14,7 @@ export function useKnowledgeBase(
     const queryClient = useQueryClient();
     const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
     const [typeFilter, setTypeFilter] = useState<TypeFilter>('ALL');
+    const [requirementTypeFilter, setRequirementTypeFilter] = useState<RequirementTypeFilter>('ALL');
     const [dateFilter, setDateFilter] = useState<DateFilter>('ALL');
     const [statusFilter, setStatusFilter] = useState<string>('ALL');
     const [sortBy, setSortBy] = useState<SortBy>('title');
@@ -69,6 +70,13 @@ export function useKnowledgeBase(
             createdAt: p.createdAt,
             updatedAt: p.updatedAt,
             sourceFileId: p.sourceFileId,
+            sourcePageId: p.sourcePageId,
+            sourceFragmentType: p.sourceFragmentType,
+            testModelSource: p.testModelSource,
+            requirementType: p.requirementType,
+            requirementPriority: p.requirementPriority,
+            classificationConfidence: p.classificationConfidence,
+            spaceId: p.spaceId,
             originalItem: p
         }));
 
@@ -82,6 +90,7 @@ export function useKnowledgeBase(
             mimeType: f.mimeType,
             fileName: f.fileName,
             status: reindexingIds.has(f.id) ? 'INDEXING' : 'SUCCESS',
+            spaceId: f.spaceId,
             originalItem: f
         }));
 
@@ -109,6 +118,18 @@ export function useKnowledgeBase(
 
         if (typeFilter !== 'ALL') {
             filtered = filtered.filter(item => item.type === typeFilter);
+        }
+
+        if (requirementTypeFilter !== 'ALL') {
+            filtered = filtered.filter(item => {
+                if (item.type !== 'page' || !item.testModelSource) {
+                    return false;
+                }
+                if (requirementTypeFilter === 'UNCLASSIFIED') {
+                    return !item.requirementType;
+                }
+                return item.requirementType === requirementTypeFilter;
+            });
         }
 
         if (dateFilter !== 'ALL') {
@@ -155,7 +176,7 @@ export function useKnowledgeBase(
         });
 
         return sorted;
-    }, [unifiedItems, searchTerm, selectedSpaceId, spaceItemIds, typeFilter, dateFilter, statusFilter, sortBy, sortDirection]);
+    }, [unifiedItems, searchTerm, selectedSpaceId, spaceItemIds, typeFilter, requirementTypeFilter, dateFilter, statusFilter, sortBy, sortDirection]);
 
     const stats = useMemo((): KnowledgeStats => {
         const pages = filteredAndSortedItems.filter(i => i.type === 'page');
@@ -395,6 +416,7 @@ export function useKnowledgeBase(
         // State
         selectedIds,
         typeFilter,
+        requirementTypeFilter,
         dateFilter,
         statusFilter,
         sortBy,
@@ -409,6 +431,7 @@ export function useKnowledgeBase(
 
         // Setters
         setTypeFilter,
+        setRequirementTypeFilter,
         setDateFilter,
         setStatusFilter,
         setSortBy,

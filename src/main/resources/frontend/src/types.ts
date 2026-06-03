@@ -5,6 +5,18 @@ export interface KnowledgePage {
     status?: 'PENDING' | 'INDEXING' | 'SUCCESS' | 'FAILED';
     errorMessage?: string;
     sourceFileId?: string;
+    sourcePageId?: string;
+    sourceFragmentId?: string;
+    sourceFragmentType?: string;
+    sourcePath?: string;
+    sourceOrder?: number;
+    sourceContentHash?: string;
+    decompositionRunId?: string;
+    testModelSource?: boolean;
+    requirementType?: string;
+    requirementPriority?: string;
+    classificationConfidence?: number;
+    classificationReason?: string;
     spaceId?: string;
     createdAt?: string;
     updatedAt?: string;
@@ -24,6 +36,12 @@ export interface KnowledgePageTreeNode {
     sortOrder: number;
     size?: number;
     sourceFileId?: string;
+    sourcePageId?: string;
+    sourceFragmentType?: string;
+    testModelSource?: boolean;
+    requirementType?: string;
+    requirementPriority?: string;
+    classificationConfidence?: number;
     createdAt?: string;
     updatedAt?: string;
     children: KnowledgePageTreeNode[];
@@ -45,6 +63,33 @@ export interface MovePageTreeNodeRequest {
 
 export interface UpdateKnowledgePageTitleRequest {
     title: string;
+}
+
+export type KnowledgeDecompositionSourceType = 'FILE' | 'PAGE';
+export type KnowledgeDecompositionRunStatus = 'QUEUED' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
+
+export interface KnowledgeDecompositionRun {
+    id: string;
+    fileId?: string | null;
+    sourceType: KnowledgeDecompositionSourceType;
+    sourceId: string;
+    spaceId?: string | null;
+    status: KnowledgeDecompositionRunStatus;
+    requestedBy?: string | null;
+    totalFragments: number;
+    createdCount: number;
+    updatedCount: number;
+    skippedCount: number;
+    errorCount: number;
+    errorMessage?: string | null;
+    startedAt?: string | null;
+    completedAt?: string | null;
+    createdAt?: string | null;
+    updatedAt?: string | null;
+}
+
+export interface StartKnowledgeDecompositionRunRequest {
+    spaceId?: string | null;
 }
 
 export interface Attachment {
@@ -522,7 +567,12 @@ export interface TraceabilityMatrixDto {
 export interface KnowledgePageRow {
     id: string;
     title: string;
-    linkedTestsCount: number;
+    requirementType?: string;
+    requirementPriority?: string;
+    classificationConfidence?: number;
+    linkedTestCasesCount: number;
+    coveragePercentage: number;
+    lastModified?: string;
 }
 
 export interface TestCaseColumn {

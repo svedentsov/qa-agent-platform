@@ -1,5 +1,5 @@
 import React from 'react';
-import { BarChart3, FileText, Upload } from 'lucide-react';
+import { BarChart3, FileText, Settings, Upload } from 'lucide-react';
 import { Button } from '../../../components';
 import { KnowledgeSpacesNav } from './KnowledgeSpacesNav';
 import styles from './KnowledgePageHeader.module.css';
@@ -9,6 +9,7 @@ interface KnowledgePageHeaderProps {
   onSelectSpace: (spaceId: string | null) => void;
   onOpenSpace?: (spaceId: string | null) => void;
   onAnalyticsClick: () => void;
+  onConfigClick?: () => void;
   onCreatePage: () => void;
   onUploadFiles: () => void;
   analyticsActive?: boolean;
@@ -22,6 +23,7 @@ export const KnowledgePageHeader: React.FC<KnowledgePageHeaderProps> = ({
   onSelectSpace,
   onOpenSpace,
   onAnalyticsClick,
+  onConfigClick,
   onCreatePage,
   onUploadFiles,
   analyticsActive = false,
@@ -39,6 +41,17 @@ export const KnowledgePageHeader: React.FC<KnowledgePageHeaderProps> = ({
         />
       </div>
       <div className={styles.pageHeaderActions}>
+        {onConfigClick && (
+          <Button
+            className={styles.headerIconButton}
+            variant="secondary"
+            onClick={onConfigClick}
+            title="Конфигурация"
+            aria-label="Конфигурация"
+            icon={<Settings size={18} />}
+            iconOnly
+          />
+        )}
         <Button
           variant={analyticsActive ? 'black' : 'secondary'}
           onClick={onAnalyticsClick}

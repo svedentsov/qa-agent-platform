@@ -96,10 +96,14 @@ export async function linkTestCaseToDocument(
   testCaseId: string,
   documentId: string,
   linkType: LinkType = 'DERIVED_FROM',
-  createdBy: string = 'system'
+  createdBy?: string
 ): Promise<TraceabilityLinkDto> {
+  const params = new URLSearchParams({ linkType });
+  if (createdBy?.trim()) {
+    params.set('createdBy', createdBy.trim());
+  }
   const response = await api.post(
-    `${BASE_URL}/links/test-case/${testCaseId}/document/${documentId}?linkType=${linkType}&createdBy=${createdBy}`
+    `${BASE_URL}/links/test-case/${testCaseId}/document/${documentId}?${params.toString()}`
   );
   return response.data;
 }
@@ -111,10 +115,14 @@ export async function linkTestCaseToKnowledgePage(
   testCaseId: string,
   knowledgePageId: string,
   linkType: LinkType = 'DERIVED_FROM',
-  createdBy: string = 'system'
+  createdBy?: string
 ): Promise<TraceabilityLinkDto> {
+  const params = new URLSearchParams({ linkType });
+  if (createdBy?.trim()) {
+    params.set('createdBy', createdBy.trim());
+  }
   const response = await api.post(
-    `${BASE_URL}/links/test-case/${testCaseId}/knowledge-page/${knowledgePageId}?linkType=${linkType}&createdBy=${createdBy}`
+    `${BASE_URL}/links/test-case/${testCaseId}/knowledge-page/${knowledgePageId}?${params.toString()}`
   );
   return response.data;
 }
@@ -126,10 +134,14 @@ export async function linkTestCaseToFile(
   testCaseId: string,
   fileId: string,
   linkType: LinkType = 'DERIVED_FROM',
-  createdBy: string = 'system'
+  createdBy?: string
 ): Promise<TraceabilityLinkDto> {
+  const params = new URLSearchParams({ linkType });
+  if (createdBy?.trim()) {
+    params.set('createdBy', createdBy.trim());
+  }
   const response = await api.post(
-    `${BASE_URL}/links/test-case/${testCaseId}/file/${fileId}?linkType=${linkType}&createdBy=${createdBy}`
+    `${BASE_URL}/links/test-case/${testCaseId}/file/${fileId}?${params.toString()}`
   );
   return response.data;
 }

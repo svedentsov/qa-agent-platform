@@ -1,5 +1,6 @@
 // API client for Agent Monitoring
 import { AgentExecutionEvent, AgentMetricsSummary, CostMetricsDto, AlertDto, AlertListResponse, AlertRuleDto } from '../types';
+import { buildIdentityHeaders } from '../../../api';
 
 const API_BASE = '/api/v1/agents';
 
@@ -119,9 +120,13 @@ export const agentMetricsApi = {
     return response.json();
   },
 
-  acknowledgeAlert: async (alertId: string, acknowledgedBy = 'system'): Promise<AlertDto> => {
-    const response = await fetch(`${API_BASE}/alerts/${alertId}/acknowledge?acknowledgedBy=${acknowledgedBy}`, {
+  acknowledgeAlert: async (alertId: string, acknowledgedBy?: string): Promise<AlertDto> => {
+    const query = acknowledgedBy?.trim()
+      ? `?acknowledgedBy=${encodeURIComponent(acknowledgedBy.trim())}`
+      : '';
+    const response = await fetch(`${API_BASE}/alerts/${alertId}/acknowledge${query}`, {
       method: 'POST',
+      headers: buildIdentityHeaders('/agents/alerts'),
     });
     if (!response.ok) throw new Error('Failed to acknowledge alert');
     return response.json();

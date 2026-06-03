@@ -21,6 +21,7 @@ import {
   LinkInfo
 } from '../api/knowledgeTraceabilityApi';
 import { useRouter } from '../../../hooks/useRouter';
+import { getRequirementPriorityLabel, getRequirementTypeLabel } from '../utils/requirementMetadata';
 import styles from './TraceabilityMatrix.module.css';
 
 interface TraceabilityMatrixProps {
@@ -60,9 +61,9 @@ export const TraceabilityMatrix: React.FC<TraceabilityMatrixProps> = ({
     let filteredPages = matrix.knowledgePages;
     
     if (filter === 'covered') {
-      filteredPages = matrix.knowledgePages.filter(page => page.linkedTestsCount > 0);
+      filteredPages = matrix.knowledgePages.filter(page => page.linkedTestCasesCount > 0);
     } else if (filter === 'uncovered') {
-      filteredPages = matrix.knowledgePages.filter(page => page.linkedTestsCount === 0);
+      filteredPages = matrix.knowledgePages.filter(page => page.linkedTestCasesCount === 0);
     }
 
     return {
@@ -289,8 +290,15 @@ export const TraceabilityMatrix: React.FC<TraceabilityMatrixProps> = ({
                       <FileText size={14} />
                       <span className={styles.pageTitle}>{page.title}</span>
                     </div>
+                    {(page.requirementType || page.requirementPriority) && (
+                      <span className={styles.requirementMeta}>
+                        {[getRequirementTypeLabel(page.requirementType), getRequirementPriorityLabel(page.requirementPriority)]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
+                    )}
                     <span className={styles.linkCount}>
-                      {page.linkedTestsCount} тестов
+                      {page.linkedTestCasesCount} тестов
                     </span>
                   </td>
                   {filteredData.testCases.map(tc => {

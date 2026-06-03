@@ -100,17 +100,19 @@ public class ChatApplicationService {
                                                     return Mono.just(new UniversalResponse.Statistics(modelNameRef.get(), tokens, durationMs, tps));
                                                 }))
                                                 .concatWith(Mono.just(new UniversalResponse.Sources(List.of(), List.of(), finalPromptContent)))
-                                                .doFinally(signalType -> {
+                                                .concatWith(Mono.defer(() -> {
                                                     long durationMs = System.currentTimeMillis() - startTime;
                                                     int tokens = usageRef.get() != null ? usageRef.get().getTotalTokens().intValue() : 0;
                                                     String fullResponse = fullResponseBuilder.toString();
-                                                    if (!fullResponse.isBlank()) {
-                                                        dialogManager.saveTurnWithMetrics(
-                                                                session, request.message(), fullResponse, taskId, finalPromptContent,
-                                                                modelNameRef.get(), tokens, durationMs, request.parentMessageId(), List.of(), List.of(), request.promptUsages()
-                                                        ).subscribe();
+                                                    if (fullResponse.isBlank()) {
+                                                        return Mono.just(new UniversalResponse.Done("Ответ завершен без содержимого."));
                                                     }
-                                                });
+                                                    return dialogManager.saveTurnWithMetrics(
+                                                                    session, request.message(), fullResponse, taskId, finalPromptContent,
+                                                                    modelNameRef.get(), tokens, durationMs, request.parentMessageId(), List.of(), List.of(), request.promptUsages()
+                                                            )
+                                                            .thenReturn(new UniversalResponse.Done("Ответ сохранен."));
+                                                }));
                                     });
                         }));
     }

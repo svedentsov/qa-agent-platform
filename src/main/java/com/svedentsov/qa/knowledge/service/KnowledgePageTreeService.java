@@ -24,6 +24,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -113,9 +115,27 @@ public class KnowledgePageTreeService {
     }
 
     private Mono<Void> syncPageNodes(Flux<KnowledgePage> pages) {
-        return pages.concatMap(page -> resolveSpaceId(page.getSpaceId())
-                        .flatMap(spaceId -> ensureItemNode(spaceId, TYPE_PAGE, page.getId(), page.getTitle())))
+        return pages.concatMap(this::syncPageNode)
                 .then();
+    }
+
+    private Mono<Void> syncPageNode(KnowledgePage page) {
+        return resolveSpaceId(page.getSpaceId())
+                .flatMap(spaceId -> resolveSourceParentNode(spaceId, page)
+                        .flatMap(parent -> parent
+                                .map(parentNode -> ensureChildItemNode(
+                                        spaceId,
+                                        TYPE_PAGE,
+                                        page.getId(),
+                                        page.getTitle(),
+                                        parentNode.getId(),
+                                        page.getSourceOrder()))
+                                .orElseGet(() -> ensureItemNodeRecord(
+                                        spaceId,
+                                        TYPE_PAGE,
+                                        page.getId(),
+                                        page.getTitle())))
+                        .then());
     }
 
     private Mono<Void> syncFileNodes(Flux<FileMetadata> files) {
@@ -125,6 +145,10 @@ public class KnowledgePageTreeService {
     }
 
     private Mono<Void> ensureItemNode(UUID spaceId, String itemType, UUID itemId, String title) {
+        return ensureItemNodeRecord(spaceId, itemType, itemId, title).then();
+    }
+
+    private Mono<KnowledgePageTreeNode> ensureItemNodeRecord(UUID spaceId, String itemType, UUID itemId, String title) {
         return treeRepository.findBySpaceIdAndItemTypeAndItemId(spaceId, itemType, itemId)
                 .switchIfEmpty(resolveSortOrder(spaceId, null, null)
                         .flatMap(sortOrder -> treeRepository.save(KnowledgePageTreeNode.builder()
@@ -133,8 +157,61 @@ public class KnowledgePageTreeService {
                                 .itemId(itemId)
                                 .title(title)
                                 .sortOrder(sortOrder)
-                                .build())))
-                .then();
+                                .build())));
+    }
+
+    private Mono<KnowledgePageTreeNode> ensureChildItemNode(
+            UUID spaceId,
+            String itemType,
+            UUID itemId,
+            String title,
+            UUID parentId,
+            Integer requestedSortOrder) {
+
+        return treeRepository.findBySpaceIdAndItemTypeAndItemId(spaceId, itemType, itemId)
+                .flatMap(existing -> {
+                    if (Objects.equals(existing.getParentId(), parentId)) {
+                        return Mono.just(existing);
+                    }
+                    return resolveSortOrder(spaceId, parentId, requestedSortOrder)
+                            .flatMap(sortOrder -> treeRepository.moveNode(existing.getId(), parentId, sortOrder)
+                                    .thenReturn(existing))
+                            .map(moved -> {
+                                moved.setParentId(parentId);
+                                return moved;
+                            });
+                })
+                .switchIfEmpty(resolveSortOrder(spaceId, parentId, requestedSortOrder)
+                        .flatMap(sortOrder -> treeRepository.save(KnowledgePageTreeNode.builder()
+                                .spaceId(spaceId)
+                                .parentId(parentId)
+                                .itemType(itemType)
+                                .itemId(itemId)
+                                .title(title)
+                                .sortOrder(sortOrder)
+                                .build())));
+    }
+
+    private Mono<Optional<KnowledgePageTreeNode>> resolveSourceParentNode(UUID spaceId, KnowledgePage page) {
+        if (page.getSourcePageId() != null && !page.getSourcePageId().equals(page.getId())) {
+            return pageRepository.findById(page.getSourcePageId())
+                    .flatMap(parentPage -> syncPageNode(parentPage)
+                            .then(treeRepository.findBySpaceIdAndItemTypeAndItemId(
+                                    spaceId,
+                                    TYPE_PAGE,
+                                    parentPage.getId())))
+                    .map(Optional::of)
+                    .defaultIfEmpty(Optional.<KnowledgePageTreeNode>empty());
+        }
+
+        if (page.getSourceFileId() != null) {
+            return fileRepository.findById(page.getSourceFileId())
+                    .flatMap(file -> ensureItemNodeRecord(spaceId, TYPE_FILE, file.getId(), file.getFileName()))
+                    .map(Optional::of)
+                    .defaultIfEmpty(Optional.<KnowledgePageTreeNode>empty());
+        }
+
+        return Mono.just(Optional.<KnowledgePageTreeNode>empty());
     }
 
     private Flux<KnowledgePageTreeNode> loadNodes(UUID spaceId) {
@@ -224,6 +301,12 @@ public class KnowledgePageTreeService {
         String errorMessage = null;
         Long size = 0L;
         UUID sourceFileId = null;
+        UUID sourcePageId = null;
+        String sourceFragmentType = null;
+        Boolean testModelSource = null;
+        String requirementType = null;
+        String requirementPriority = null;
+        Double classificationConfidence = null;
 
         if (page != null) {
             title = page.getTitle();
@@ -231,6 +314,12 @@ public class KnowledgePageTreeService {
             errorMessage = page.getErrorMessage();
             size = page.getContent() == null ? 0L : (long) page.getContent().length();
             sourceFileId = page.getSourceFileId();
+            sourcePageId = page.getSourcePageId();
+            sourceFragmentType = page.getSourceFragmentType();
+            testModelSource = page.getTestModelSource();
+            requirementType = page.getRequirementType();
+            requirementPriority = page.getRequirementPriority();
+            classificationConfidence = page.getClassificationConfidence();
         } else if (file != null) {
             title = file.getFileName();
             status = "SUCCESS";
@@ -249,6 +338,12 @@ public class KnowledgePageTreeService {
                 .sortOrder(node.getSortOrder())
                 .size(size)
                 .sourceFileId(sourceFileId)
+                .sourcePageId(sourcePageId)
+                .sourceFragmentType(sourceFragmentType)
+                .testModelSource(testModelSource)
+                .requirementType(requirementType)
+                .requirementPriority(requirementPriority)
+                .classificationConfidence(classificationConfidence)
                 .createdAt(node.getCreatedAt())
                 .updatedAt(node.getUpdatedAt())
                 .children(new ArrayList<>())

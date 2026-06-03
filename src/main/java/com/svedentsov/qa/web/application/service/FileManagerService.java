@@ -9,6 +9,7 @@ import com.svedentsov.qa.knowledge.service.KnowledgeBaseService;
 import com.svedentsov.qa.shared.exception.AccessDeniedException;
 import com.svedentsov.qa.shared.exception.ProcessingException;
 import com.svedentsov.qa.shared.exception.ResourceNotFoundException;
+import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import com.svedentsov.qa.web.domain.model.FileMetadata;
 import com.svedentsov.qa.web.domain.repository.FileMetadataRepository;
 import com.svedentsov.qa.web.infrastructure.config.FileManagerProperties;
@@ -27,10 +28,14 @@ import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.OffsetDateTime;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -48,6 +53,7 @@ public class FileManagerService {
     private final KnowledgeBaseService knowledgeBaseService;
     private final KnowledgePageRepository knowledgePageRepository;
     private final KnowledgePageTreeNodeRepository treeNodeRepository;
+    private final SecurityContextAccessor securityContextAccessor;
 
     private Path rootLocation;
     private static final Set<String> ALLOWED_SORT_COLUMNS =
@@ -72,11 +78,11 @@ public class FileManagerService {
 
     @Transactional
     public Mono<FileMetadata> uploadFile(FilePart filePart, UUID spaceId) {
-        String username = getCurrentUsername();
         String originalFilename = filePart.filename();
         validateFile(filePart);
 
-        return fileMetadataRepository.findByUserNameAndFileName(username, originalFilename)
+        return securityContextAccessor.getCurrentUsername()
+                .flatMap(username -> fileMetadataRepository.findByUserNameAndFileName(username, originalFilename)
                 .flatMap(existingMetadata -> {
                     log.info("Обнаружен существующий файл '{}'. Выполняется обновление.", originalFilename);
                     if (spaceId != null) {
@@ -87,7 +93,7 @@ public class FileManagerService {
                 .switchIfEmpty(Mono.defer(() -> {
                     log.info("Файл '{}' не найден. Выполняется создание нового файла.", originalFilename);
                     return createNewFile(filePart, username, originalFilename, spaceId);
-                }));
+                })));
     }
 
     private Mono<FileMetadata> updateExistingFile(FilePart filePart, FileMetadata metadata) {
@@ -161,6 +167,11 @@ public class FileManagerService {
                     existingPage.setTitle(metadata.getFileName());
                     existingPage.setContent(fileContent);
                     existingPage.setSourceFileId(metadata.getId());
+                    existingPage.setSourceFragmentId("full-file");
+                    existingPage.setSourceFragmentType("FULL_FILE");
+                    existingPage.setSourceOrder(0);
+                    existingPage.setSourceContentHash(sha256(fileContent));
+                    existingPage.setTestModelSource(false);
                     if (metadata.getSpaceId() != null) {
                         existingPage.setSpaceId(metadata.getSpaceId());
                     }
@@ -170,6 +181,11 @@ public class FileManagerService {
                         .title(metadata.getFileName())
                         .content(fileContent)
                         .sourceFileId(metadata.getId())
+                        .sourceFragmentId("full-file")
+                        .sourceFragmentType("FULL_FILE")
+                        .sourceOrder(0)
+                        .sourceContentHash(sha256(fileContent))
+                        .testModelSource(false)
                         .spaceId(metadata.getSpaceId())
                         .changeDescription("Imported from file " + metadata.getFileName())
                         .build()))
@@ -179,7 +195,6 @@ public class FileManagerService {
 
     @Transactional(readOnly = true)
     public Mono<Page<FileMetadata>> getFilesForUser(Pageable pageable, String query) {
-        String username = getCurrentUsername();
         String sortProperty = pageable.getSort().get()
                 .map(org.springframework.data.domain.Sort.Order::getProperty)
                 .findFirst()
@@ -198,7 +213,9 @@ public class FileManagerService {
                 dbSortColumn, sortDirection
         );
 
-        Flux<FileMetadata> filesFlux = databaseClient.sql(sql)
+        return securityContextAccessor.getCurrentUsername()
+                .flatMap(username -> {
+                    Flux<FileMetadata> filesFlux = databaseClient.sql(sql)
                 .bind("userName", username)
                 .bind("query", "%" + query + "%")
                 .bind("size", pageable.getPageSize())
@@ -215,18 +232,19 @@ public class FileManagerService {
                         .projectId(row.get("project_id", UUID.class))
                         .spaceId(row.get("space_id", UUID.class))
                         .build())
-                .all();
+                            .all();
 
-        Mono<Long> countMono = fileMetadataRepository.countByUserNameWithFilter(username, "%" + query + "%");
+                    Mono<Long> countMono = fileMetadataRepository.countByUserNameWithFilter(username, "%" + query + "%");
 
-        return Mono.zip(filesFlux.collectList(), countMono)
-                .map(tuple -> new PageImpl<>(tuple.getT1(), pageable, tuple.getT2()));
+                    return Mono.zip(filesFlux.collectList(), countMono)
+                            .map(tuple -> new PageImpl<>(tuple.getT1(), pageable, tuple.getT2()));
+                });
     }
 
     @Transactional
     public Mono<Void> deleteFiles(List<UUID> fileIds) {
-        String username = getCurrentUsername();
-        return fileMetadataRepository.findAllById(fileIds)
+        return securityContextAccessor.getCurrentUsername()
+                .flatMap(username -> fileMetadataRepository.findAllById(fileIds)
                 .collectList()
                 .flatMap(metadataList -> {
                     if (metadataList.stream().anyMatch(meta -> !meta.getUserName().equals(username))) {
@@ -245,19 +263,23 @@ public class FileManagerService {
                     List<String> documentIds = metadataList.stream().map(m -> m.getId().toString()).toList();
                     Mono<Long> deleteFromVectorStoreMono = indexingPipelineService.delete(documentIds);
 
-                    Mono<Void> deleteFromDbMono = fileMetadataRepository.deleteAllByIdIn(fileIds);
+                    Mono<Void> deleteKnowledgePagesMono = Flux.fromIterable(fileIds)
+                            .flatMap(this::deleteKnowledgePagesForFile)
+                            .then();
+                    Mono<Void> deleteFromDbMono = deleteKnowledgePagesMono
+                            .then(fileMetadataRepository.deleteAllByIdIn(fileIds));
                     Mono<Void> deleteFromTreeMono = Flux.fromIterable(fileIds)
                             .flatMap(fileId -> treeNodeRepository.deleteByItemTypeAndItemId("FILE", fileId))
                             .then();
 
                     return Mono.when(deleteFromDiskFlux, deleteFromVectorStoreMono, deleteFromDbMono, deleteFromTreeMono).then();
-                });
+                }));
     }
 
     @Transactional(readOnly = true)
     public Mono<String> getFileContent(UUID fileId) {
-        String username = getCurrentUsername();
-        return fileMetadataRepository.findById(fileId)
+        return securityContextAccessor.getCurrentUsername()
+                .flatMap(username -> fileMetadataRepository.findById(fileId)
                 .switchIfEmpty(Mono.error(new ResourceNotFoundException("Файл с ID " + fileId + " не найден.")))
                 .flatMap(metadata -> {
                     if (!metadata.getUserName().equals(username)) {
@@ -266,13 +288,14 @@ public class FileManagerService {
                     return Mono.fromCallable(() ->
                             contentExtractionService.extractContent(Path.of(metadata.getFilePath()), metadata.getMimeType())
                     ).subscribeOn(Schedulers.boundedElastic());
-                });
+                }));
     }
 
     @Transactional
     public Mono<FileMetadata> updateFileContent(UUID fileId, String content) {
-        String username = getCurrentUsername();
-        return fileMetadataRepository.findById(fileId)
+        return securityContextAccessor.getCurrentUsername()
+                .flatMap(username -> {
+                    return fileMetadataRepository.findById(fileId)
                 .switchIfEmpty(Mono.error(new ResourceNotFoundException("Файл с ID " + fileId + " не найден.")))
                 .flatMap(metadata -> {
                     if (!metadata.getUserName().equals(username)) {
@@ -293,12 +316,14 @@ public class FileManagerService {
                         .thenReturn(updatedMetadata))
                 .doOnSuccess(updatedMetadata ->
                         log.info("Файл {} обновлен. Страница базы знаний отправлена на переиндексацию.", updatedMetadata.getFileName()));
+        });
     }
 
     @Transactional
     public Mono<Void> reindexFile(UUID fileId) {
-        String username = getCurrentUsername();
-        return fileMetadataRepository.findById(fileId)
+        return securityContextAccessor.getCurrentUsername()
+                .flatMap(username -> {
+                    return fileMetadataRepository.findById(fileId)
                 .switchIfEmpty(Mono.error(new ResourceNotFoundException("Файл с ID " + fileId + " не найден.")))
                 .flatMap(metadata -> {
                     if (!metadata.getUserName().equals(username)) {
@@ -315,12 +340,15 @@ public class FileManagerService {
                             });
                 })
                 .then();
+                })
+                .then();
     }
 
     @Transactional
     public Mono<FileMetadata> linkFileToProject(UUID fileId, UUID projectId) {
-        String username = getCurrentUsername();
-        return fileMetadataRepository.findById(fileId)
+        return securityContextAccessor.getCurrentUsername()
+                .flatMap(username -> {
+                    return fileMetadataRepository.findById(fileId)
                 .switchIfEmpty(Mono.error(new ResourceNotFoundException("Файл с ID " + fileId + " не найден.")))
                 .flatMap(metadata -> {
                     if (!metadata.getUserName().equals(username)) {
@@ -329,6 +357,7 @@ public class FileManagerService {
                     metadata.setProjectId(projectId);
                     log.info("Файл {} привязан к проекту {}", metadata.getFileName(), projectId);
                     return fileMetadataRepository.save(metadata);
+                });
                 });
     }
 
@@ -344,8 +373,23 @@ public class FileManagerService {
         }
     }
 
-    private String getCurrentUsername() {
-        return "default-user";
+    private Mono<Void> deleteKnowledgePagesForFile(UUID fileId) {
+        return knowledgePageRepository.findAllBySourceFileId(fileId)
+                .map(KnowledgePage::getId)
+                .collectList()
+                .flatMapMany(Flux::fromIterable)
+                .flatMap(knowledgeBaseService::deletePage)
+                .then();
+    }
+
+    private String sha256(String value) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest((value == null ? "" : value).getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 algorithm is not available", e);
+        }
     }
 
     private String toSnakeCase(String camelCase) {

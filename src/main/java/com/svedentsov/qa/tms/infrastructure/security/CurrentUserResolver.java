@@ -17,7 +17,7 @@ import java.util.Objects;
  * Resolution order:
  * 1) configured header,
  * 2) authenticated principal name,
- * 3) annotation defaultValue (fallback to "system" when configured),
+ * 3) annotation defaultValue when explicitly configured,
  * and throws 401 when required and nothing can be resolved.
  */
 @Component
@@ -28,7 +28,9 @@ public class CurrentUserResolver implements HandlerMethodArgumentResolver {
     @Override
     public boolean supportsParameter(MethodParameter parameter) {
         return parameter.hasParameterAnnotation(CurrentUser.class)
-                && parameter.getParameterType().equals(String.class);
+                && (parameter.getParameterType().equals(String.class)
+                || parameter.getParameterType().equals(Long.class)
+                || parameter.getParameterType().equals(long.class));
     }
 
     @Override
@@ -41,9 +43,7 @@ public class CurrentUserResolver implements HandlerMethodArgumentResolver {
         String configuredHeader = annotation != null && annotation.header() != null && !annotation.header().isBlank()
                 ? annotation.header().trim()
                 : HEADER_FALLBACK;
-        String defaultValue = annotation != null ? annotation.defaultValue() : "system";
-        boolean required = annotation != null && annotation.required();
-
+        String defaultValue = annotation != null ? annotation.defaultValue() : "";
         Mono<String> fromHeader = Mono.justOrEmpty(exchange.getRequest().getHeaders().getFirst(configuredHeader))
                 .map(String::trim)
                 .filter(value -> !value.isBlank());
@@ -60,12 +60,26 @@ public class CurrentUserResolver implements HandlerMethodArgumentResolver {
                 .switchIfEmpty(fromPrincipal)
                 .switchIfEmpty(Mono.defer(() -> {
                     String normalizedDefault = defaultValue == null ? null : defaultValue.trim();
-                    if (required && (normalizedDefault == null || normalizedDefault.isBlank())) {
+                    if (normalizedDefault == null || normalizedDefault.isBlank()) {
                         return Mono.error(new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Missing required current user"));
                     }
                     return Mono.justOrEmpty(normalizedDefault);
                 }))
-                .defaultIfEmpty("")
+                .map(value -> convertValue(value, parameter.getParameterType()))
                 .cast(Object.class);
+    }
+
+    private Object convertValue(String value, Class<?> targetType) {
+        if (targetType.equals(String.class)) {
+            return value;
+        }
+        if (targetType.equals(Long.class) || targetType.equals(long.class)) {
+            try {
+                return Long.parseLong(value);
+            } catch (NumberFormatException e) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Current user id must be a number");
+            }
+        }
+        throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Unsupported current user type");
     }
 }

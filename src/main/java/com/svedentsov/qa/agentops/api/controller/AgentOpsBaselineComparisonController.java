@@ -45,7 +45,7 @@ public class AgentOpsBaselineComparisonController {
     @Operation(summary = "Сделать запуск-кандидат новым эталоном")
     public Mono<ResponseEntity<PromotionResultDto>> promoteCandidate(
             @PathVariable UUID candidateRunId,
-            @RequestHeader(value = "X-User-Id", defaultValue = "system") String userId
+            @RequestHeader(value = "X-User-Id", required = true) String userId
     ) {
         return comparisonService.promoteCandidate(candidateRunId, userId)
                 .map(ResponseEntity::ok)

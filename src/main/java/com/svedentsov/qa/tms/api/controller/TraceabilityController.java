@@ -6,6 +6,7 @@ import com.svedentsov.qa.tms.application.service.TraceabilityService;
 import com.svedentsov.qa.tms.domain.integration.entity.TraceabilityLink;
 import com.svedentsov.qa.tms.domain.integration.entity.TraceabilityLink.EntityType;
 import com.svedentsov.qa.tms.domain.integration.entity.TraceabilityLink.LinkType;
+import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -26,6 +27,7 @@ import java.util.UUID;
 public class TraceabilityController {
 
     private final TraceabilityService traceabilityService;
+    private final SecurityContextAccessor securityContextAccessor;
 
     // === Создание связей ===
 
@@ -35,20 +37,20 @@ public class TraceabilityController {
     @PostMapping("/links")
     public Mono<ResponseEntity<TraceabilityLinkDto>> createLink(
             @RequestBody CreateTraceabilityLinkRequest request) {
-        TraceabilityLink link = TraceabilityLink.builder()
-                .sourceEntityType(request.getSourceEntityTypeEnum())
-                .sourceEntityId(request.sourceEntityId())
-                .targetEntityType(request.getTargetEntityTypeEnum())
-                .targetEntityId(request.targetEntityId())
-                .linkType(request.getLinkTypeEnum())
-                .strength(request.strength() != null ? request.strength() : 1.0f)
-                .confidence(request.confidence() != null ? request.confidence() : 1.0f)
-                .isManual(request.isManual() != null ? request.isManual() : true)
-                .createdBy(request.createdBy() != null ? request.createdBy() : "system")
-                .validFrom(OffsetDateTime.now())
-                .build();
-
-        return traceabilityService.createLink(link)
+        return securityContextAccessor.resolveActor(request.createdBy())
+                .map(actor -> TraceabilityLink.builder()
+                        .sourceEntityType(request.getSourceEntityTypeEnum())
+                        .sourceEntityId(request.sourceEntityId())
+                        .targetEntityType(request.getTargetEntityTypeEnum())
+                        .targetEntityId(request.targetEntityId())
+                        .linkType(request.getLinkTypeEnum())
+                        .strength(request.strength() != null ? request.strength() : 1.0f)
+                        .confidence(request.confidence() != null ? request.confidence() : 1.0f)
+                        .isManual(request.isManual() != null ? request.isManual() : true)
+                        .createdBy(actor)
+                        .validFrom(OffsetDateTime.now())
+                        .build())
+                .flatMap(traceabilityService::createLink)
                 .map(TraceabilityLinkDto::from)
                 .map(ResponseEntity::ok)
                 .onErrorResume(e -> {
@@ -65,9 +67,10 @@ public class TraceabilityController {
             @PathVariable UUID testCaseId,
             @PathVariable UUID documentId,
             @RequestParam(defaultValue = "DERIVED_FROM") String linkType,
-            @RequestParam(defaultValue = "system") String createdBy) {
-        return traceabilityService.linkTestCaseToDocument(
-                        testCaseId, documentId, LinkType.valueOf(linkType), createdBy)
+            @RequestParam(required = false) String createdBy) {
+        return securityContextAccessor.resolveActor(createdBy)
+                .flatMap(actor -> traceabilityService.linkTestCaseToDocument(
+                        testCaseId, documentId, LinkType.valueOf(linkType), actor))
                 .map(TraceabilityLinkDto::from)
                 .map(ResponseEntity::ok)
                 .onErrorResume(e -> {
@@ -84,9 +87,10 @@ public class TraceabilityController {
             @PathVariable UUID testCaseId,
             @PathVariable UUID knowledgePageId,
             @RequestParam(defaultValue = "DERIVED_FROM") String linkType,
-            @RequestParam(defaultValue = "system") String createdBy) {
-        return traceabilityService.linkTestCaseToKnowledgePage(
-                        testCaseId, knowledgePageId, LinkType.valueOf(linkType), createdBy)
+            @RequestParam(required = false) String createdBy) {
+        return securityContextAccessor.resolveActor(createdBy)
+                .flatMap(actor -> traceabilityService.linkTestCaseToKnowledgePage(
+                        testCaseId, knowledgePageId, LinkType.valueOf(linkType), actor))
                 .map(TraceabilityLinkDto::from)
                 .map(ResponseEntity::ok)
                 .onErrorResume(e -> {
@@ -103,9 +107,10 @@ public class TraceabilityController {
             @PathVariable UUID testCaseId,
             @PathVariable UUID fileId,
             @RequestParam(defaultValue = "DERIVED_FROM") String linkType,
-            @RequestParam(defaultValue = "system") String createdBy) {
-        return traceabilityService.linkTestCaseToFile(
-                        testCaseId, fileId, LinkType.valueOf(linkType), createdBy)
+            @RequestParam(required = false) String createdBy) {
+        return securityContextAccessor.resolveActor(createdBy)
+                .flatMap(actor -> traceabilityService.linkTestCaseToFile(
+                        testCaseId, fileId, LinkType.valueOf(linkType), actor))
                 .map(TraceabilityLinkDto::from)
                 .map(ResponseEntity::ok)
                 .onErrorResume(e -> {
@@ -194,7 +199,8 @@ public class TraceabilityController {
     public Mono<ResponseEntity<Void>> deactivateLink(
             @PathVariable UUID linkId,
             @RequestParam(required = false) String reason) {
-        return traceabilityService.deactivateLink(linkId, reason, "system")
+        return securityContextAccessor.getCurrentUsername()
+                .flatMap(actor -> traceabilityService.deactivateLink(linkId, reason, actor))
                 .then(Mono.just(ResponseEntity.noContent().<Void>build()))
                 .onErrorResume(e -> {
                     log.error("Failed to deactivate link", e);

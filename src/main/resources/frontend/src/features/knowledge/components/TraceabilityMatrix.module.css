@@ -258,6 +258,17 @@
   margin-top: 4px;
 }
 
+.requirementMeta {
+  display: block;
+  max-width: 220px;
+  margin-top: 4px;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 0.7rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .matrixCell {
   padding: 8px;
   text-align: center;

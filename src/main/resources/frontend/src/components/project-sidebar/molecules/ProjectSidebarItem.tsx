@@ -1,4 +1,4 @@
-import type { CSSProperties, FC, MouseEvent } from 'react';
+import type { CSSProperties, FC, KeyboardEvent, MouseEvent } from 'react';
 import { memo, useCallback, useMemo, useState } from 'react';
 import { Archive, Folder } from 'lucide-react';
 import { ContextMenu } from '../../menu';
@@ -35,6 +35,7 @@ export const ProjectSidebarItem: FC<ProjectSidebarItemProps> = memo(({
   const { isHovered, onMouseEnter, onMouseLeave } = useHover();
   const actions = useMemo(() => item.actions ?? [], [item.actions]);
   const showIcon = item.showIcon !== false;
+  const hasIconAction = Boolean(item.onIconClick);
 
   const itemClasses = [
     styles.item,
@@ -66,6 +67,35 @@ export const ProjectSidebarItem: FC<ProjectSidebarItemProps> = memo(({
     event.stopPropagation();
   };
 
+  const handleIconMouseDown = (event: MouseEvent<HTMLSpanElement>) => {
+    if (!hasIconAction) {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
+  const handleIconClick = (event: MouseEvent<HTMLSpanElement>) => {
+    if (!hasIconAction) {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+    item.onIconClick?.();
+  };
+
+  const handleIconKeyDown = (event: KeyboardEvent<HTMLSpanElement>) => {
+    if (!hasIconAction || (event.key !== 'Enter' && event.key !== ' ')) {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+    item.onIconClick?.();
+  };
+
   const handleItemIntent = useCallback(() => {
     onItemIntent?.(item.id);
   }, [item.id, onItemIntent]);
@@ -90,7 +120,20 @@ export const ProjectSidebarItem: FC<ProjectSidebarItemProps> = memo(({
           <div className={styles.itemHeader}>
             <div className={styles.titleWrapper}>
               {showIcon && (
-                <span className={styles.itemIcon} aria-hidden="true">
+                <span
+                  className={[
+                    styles.itemIcon,
+                    hasIconAction ? styles.itemIconButton : '',
+                  ].filter(Boolean).join(' ')}
+                  aria-hidden={hasIconAction ? undefined : true}
+                  aria-label={hasIconAction ? item.iconAriaLabel : undefined}
+                  aria-expanded={hasIconAction ? item.iconAriaExpanded : undefined}
+                  role={hasIconAction ? 'button' : undefined}
+                  tabIndex={hasIconAction ? 0 : undefined}
+                  onMouseDown={handleIconMouseDown}
+                  onClick={handleIconClick}
+                  onKeyDown={handleIconKeyDown}
+                >
                   {item.icon ?? <Folder size={16} />}
                 </span>
               )}

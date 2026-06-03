@@ -238,6 +238,32 @@
   flex-shrink: 0;
 }
 
+.itemIconButton {
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin: -2px;
+  border-radius: calc(var(--radius) - 2px);
+  cursor: pointer;
+  color: hsl(var(--primary));
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.itemIconButton:hover {
+  background-color: hsl(var(--accent));
+  color: hsl(var(--foreground));
+}
+
+.itemIconButton:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
+
+.itemIconButton svg {
+  pointer-events: none;
+}
+
 .itemTitle {
   font-size: 0.9rem;
   font-weight: var(--font-weight-medium);

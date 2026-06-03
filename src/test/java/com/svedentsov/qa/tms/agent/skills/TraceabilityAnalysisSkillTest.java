@@ -10,6 +10,7 @@ import com.svedentsov.qa.tms.domain.integration.entity.DocumentRegistry;
 import com.svedentsov.qa.tms.domain.integration.entity.TraceabilityLink;
 import com.svedentsov.qa.tms.domain.integration.repository.DocumentRegistryRepository;
 import com.svedentsov.qa.tms.domain.integration.repository.TraceabilityLinkRepository;
+import com.svedentsov.qa.knowledge.domain.KnowledgePage;
 import com.svedentsov.qa.knowledge.repository.KnowledgePageRepository;
 import com.svedentsov.qa.tms.domain.testcase.entity.TestCase;
 import com.svedentsov.qa.tms.domain.testcase.repository.TestCaseRepository;
@@ -124,6 +125,76 @@ class TraceabilityAnalysisSkillTest {
         assertThat(context.createdBy()).isNull();
         assertThat(context.projectId()).isNull();
         assertThat(context.testCaseIds()).isNull();
+    }
+
+    @Test
+    void shouldUseTraceabilityCandidatePagesForKnowledgeCandidates() {
+        UUID projectId = UUID.randomUUID();
+        UUID testCaseId = UUID.randomUUID();
+        UUID fragmentId = UUID.randomUUID();
+
+        TestCase testCase = TestCase.builder()
+                .id(testCaseId)
+                .projectId(projectId)
+                .title("Login test")
+                .build();
+        KnowledgePage fragment = KnowledgePage.builder()
+                .id(fragmentId)
+                .title("Login requirement fragment")
+                .content("User must log in with a valid password.")
+                .testModelSource(true)
+                .build();
+
+        when(testCaseRepository.findAllByProjectIdOrderByCreatedAtDesc(projectId))
+                .thenReturn(Flux.just(testCase));
+        when(knowledgePageRepository.findTraceabilityCandidatePages()).thenReturn(Flux.just(fragment));
+        when(llmClient.callWithTemplateForJsonWithTokenUsage(
+                eq("traceability-analysis-prompt"),
+                any(),
+                eq(ModelCapability.BALANCED)
+        )).thenReturn(Mono.just(new UnifiedLlmClient.TokenUsageResponse(
+                """
+                        {
+                          "links": [],
+                          "pendingApproval": [],
+                          "uncoveredRequirements": [],
+                          "summary": "ok"
+                        }
+                        """,
+                10,
+                20
+        )));
+
+        TraceabilityAnalysisSkill.Context context = new TraceabilityAnalysisSkill.Context(
+                TraceabilityAnalysisSkill.AnalysisMode.COVERAGE,
+                null,
+                null,
+                projectId,
+                List.of("KNOWLEDGE_PAGE"),
+                0.7f,
+                5,
+                null
+        );
+
+        StepVerifier.create(skill.execute(context, Map.of()))
+                .assertNext(result -> assertThat(result.isSuccess()).isTrue())
+                .verifyComplete();
+
+        verify(knowledgePageRepository).findTraceabilityCandidatePages();
+        verify(knowledgePageRepository, never()).findAll();
+        verify(llmClient).callWithTemplateForJsonWithTokenUsage(
+                eq("traceability-analysis-prompt"),
+                templateParamsCaptor.capture(),
+                eq(ModelCapability.BALANCED)
+        );
+
+        @SuppressWarnings("unchecked")
+        List<TraceabilityAnalysisSkill.RequirementCandidate> candidates =
+                (List<TraceabilityAnalysisSkill.RequirementCandidate>) templateParamsCaptor.getValue().get("requirementCandidates");
+
+        assertThat(candidates).hasSize(1);
+        assertThat(candidates.get(0).id()).isEqualTo(fragmentId);
+        assertThat(candidates.get(0).type()).isEqualTo("KNOWLEDGE_PAGE");
     }
 
     @Test

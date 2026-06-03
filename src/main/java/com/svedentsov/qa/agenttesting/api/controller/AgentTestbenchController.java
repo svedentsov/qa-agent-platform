@@ -86,7 +86,7 @@ public class AgentTestbenchController {
     @Operation(summary = "Создать и запустить прогон")
     public Mono<ResponseEntity<TestbenchRunDto>> createRun(
             @RequestBody RunCreateRequest request,
-            @RequestHeader(value = "X-User-Id", defaultValue = "system") String userId
+            @RequestHeader(value = "X-User-Id", required = true) String userId
     ) {
         return testbenchService.createRun(request, userId)
                 .doOnNext(run -> testbenchService.executeRunAsync(run.runId()))
@@ -115,7 +115,7 @@ public class AgentTestbenchController {
     @Operation(summary = "Создать и запустить набор сценариев")
     public Mono<ResponseEntity<RunSetResponse>> createRunSet(
             @RequestBody RunSetCreateRequest request,
-            @RequestHeader(value = "X-User-Id", defaultValue = "system") String userId
+            @RequestHeader(value = "X-User-Id", required = true) String userId
     ) {
         return testbenchService.createRunSet(request, userId)
                 .map(response -> ResponseEntity.accepted().body(response));
@@ -131,7 +131,7 @@ public class AgentTestbenchController {
     @Operation(summary = "Утвердить базовую версию для успешного прогона")
     public Mono<BaselineDto> approveBaseline(
             @RequestBody BaselineApproveRequest request,
-            @RequestHeader(value = "X-User-Id", defaultValue = "system") String userId
+            @RequestHeader(value = "X-User-Id", required = true) String userId
     ) {
         return testbenchService.approveBaseline(request.runId(), userId);
     }

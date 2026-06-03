@@ -20,10 +20,10 @@ public @interface CurrentUser {
     /**
      * If true and no identity could be resolved, request fails with 401.
      */
-    boolean required() default false;
+    boolean required() default true;
 
     /**
      * Default value when identity is not mandatory and no header/principal is present.
      */
-    String defaultValue() default "system";
+    String defaultValue() default "";
 }

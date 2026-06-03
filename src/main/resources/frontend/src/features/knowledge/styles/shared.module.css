@@ -36,7 +36,6 @@
 }
 
 .knowledgeTransitionContent {
-    view-transition-name: knowledge-content;
     contain: layout paint;
 }
 

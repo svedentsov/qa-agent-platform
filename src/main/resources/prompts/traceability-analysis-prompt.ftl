@@ -39,6 +39,9 @@ ${tc_index + 1}. [${tc.id()}] **${tc.title()}**
 <#list requirementCandidates as req>
 ${req_index + 1}. **[${req.type()}]** ${req.title()}
    - ID: ${req.id()}
+   <#if req.requirementType()?? && req.requirementType()?has_content>- Тип требования: ${req.requirementType()}</#if>
+   <#if req.priority()?? && req.priority()?has_content>- Приоритет: ${req.priority()}</#if>
+   <#if req.classificationConfidence()??>- Уверенность классификации: ${req.classificationConfidence()}</#if>
    - Сниппет: ${req.snippet()!"Нет содержимого"}
 </#list>
 <#else>
@@ -75,6 +78,7 @@ ${req_index + 1}. **[${req.type()}]** ${req.title()}
 3. Учитывай ключевые слова в названиях и описаниях
 4. Анализируй шаги тест-кейса на соответствие требованиям
 5. Для каждого требования указывай evidence — конкретный фрагмент
+6. Учитывай тип требования: SECURITY связывай прежде всего с security-тестами, PERFORMANCE — с performance-тестами, USABILITY — с UX/UI-тестами, BUSINESS_RULE — с проверками правил и исключений
 
 ---
 

@@ -196,6 +196,66 @@
   color: var(--text-secondary, #888);
 }
 
+.metadataBadges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.metadataBadges span {
+  padding: 2px 6px;
+  background: rgba(59, 130, 246, 0.14);
+  border-radius: 4px;
+  color: #93c5fd;
+  font-size: 0.65rem;
+  font-weight: 600;
+}
+
+.breakdownList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.breakdownItem {
+  padding: 12px;
+  background: var(--bg-tertiary, #0f0f23);
+  border-radius: 8px;
+}
+
+.breakdownHeader,
+.breakdownMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.breakdownHeader {
+  color: var(--text-primary, #e0e0e0);
+  font-size: 0.85rem;
+}
+
+.breakdownMeta {
+  margin-top: 6px;
+  color: var(--text-secondary, #888);
+  font-size: 0.72rem;
+}
+
+.breakdownTrack {
+  height: 6px;
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--bg-primary, #1a1a2e);
+}
+
+.breakdownFill {
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #22c55e, #06b6d4);
+}
+
 /* Priority */
 .priority {
   padding: 4px 8px;
