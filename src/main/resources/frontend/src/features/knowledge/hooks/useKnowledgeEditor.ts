@@ -72,7 +72,7 @@ export function useKnowledgeEditor(options: UseKnowledgeEditorOptions = {}): Use
     }, []);
     
     // Загрузка страницы
-    const { data: page, isLoading: isPageLoading } = useQuery({
+    const { data: loadedPage, isLoading: isPageLoading } = useQuery({
         queryKey: ['knowledgePage', pageId],
         queryFn: async () => {
             if (!pageId || itemType !== 'page') return null;
@@ -80,6 +80,7 @@ export function useKnowledgeEditor(options: UseKnowledgeEditorOptions = {}): Use
         },
         enabled: !!pageId && itemType === 'page',
     });
+    const page = pageId && itemType === 'page' ? loadedPage ?? null : null;
     
     // Загрузка контента файла
     const { data: fileContent, isLoading: isFileLoading } = useQuery({
@@ -136,7 +137,7 @@ export function useKnowledgeEditor(options: UseKnowledgeEditorOptions = {}): Use
     
     // Инициализация для новой страницы
     useEffect(() => {
-        if (!pageId && !fileId && itemType === 'page' && !isInitializedRef.current) {
+        if (!pageId && !fileId && itemType === 'page' && initializedPageIdRef.current !== 'page:new') {
             const emptyTitle = '';
             const emptyContent = '';
             initialTitleRef.current = emptyTitle;
@@ -146,6 +147,7 @@ export function useKnowledgeEditor(options: UseKnowledgeEditorOptions = {}): Use
             initializedPageIdRef.current = 'page:new';
             initializedFileIdRef.current = null;
             isInitializedRef.current = true;
+            setIsDirty(false);
         }
     }, [pageId, fileId, itemType, setTitleValue, setContentValue]);
     

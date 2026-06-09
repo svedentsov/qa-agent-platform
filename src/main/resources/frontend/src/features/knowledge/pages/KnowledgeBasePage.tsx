@@ -252,7 +252,10 @@ export const KnowledgeBasePage: FC = () => {
                 />
 
                 {/* Right Content */}
-                <div className={sharedStyles.content}>
+                <div
+                    className={`${sharedStyles.content} ${sharedStyles.knowledgeTransitionContent}`}
+                    data-knowledge-transition-content="true"
+                >
                     {uploads.length > 0 && <FileUploadProgress uploads={uploads} />}
 
                     {isDragActive && (
@@ -267,15 +270,15 @@ export const KnowledgeBasePage: FC = () => {
                         onSelectSpace={handleSelectSpace}
                         analyticsActive={viewMode === 'dashboard'}
                         onAnalyticsClick={() => setViewMode(viewMode === 'list' ? 'dashboard' : 'list')}
+                        onArtifactAgentsClick={() => navigateWithTransition('/knowledge/artifact-agents')}
+                        onCategoriesClick={() => navigateWithTransition('/knowledge/decomposition/categories')}
+                        onProfilesClick={() => navigateWithTransition('/knowledge/decomposition/profiles')}
                         onConfigClick={() => setIsConfigOpen(true)}
                         onCreatePage={() => navigateWithTransition('/knowledge/new')}
                         onUploadFiles={handleUploadFile}
                     />
 
-                    <div
-                        className={`${sharedStyles.contentInner} ${sharedStyles.knowledgeTransitionContent}`}
-                        data-knowledge-transition-content="true"
-                    >
+                    <div className={sharedStyles.contentInner}>
                         {/* Coverage Dashboard View */}
                         {viewMode === 'dashboard' ? (
                             <KnowledgeCoverageDashboard />

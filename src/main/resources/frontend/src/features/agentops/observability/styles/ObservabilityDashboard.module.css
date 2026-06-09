@@ -31,7 +31,7 @@
   width: 20px;
   height: 20px;
   border-radius: 999px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   color: #64748b;
   display: inline-flex;
   align-items: center;
@@ -52,7 +52,7 @@
 }
 
 .filterChip {
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   background: #ffffff;
   border-radius: 10px;
   padding: 8px 12px;
@@ -61,7 +61,7 @@
 }
 
 .freshnessChip {
-  border: 1px solid #c7f0d8;
+  border: 1px solid var(--border-color);
   background: #ecfdf3;
   color: #166534;
   border-radius: 10px;
@@ -110,11 +110,11 @@
 .secondaryButton {
   color: #1e293b;
   background: #ffffff;
-  border-color: #dbe3f5;
+  border-color: var(--border-color);
 }
 
 .inlineSelect {
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 10px;
   min-height: 34px;
   padding: 0 10px;
@@ -139,7 +139,7 @@
 .iconButton {
   width: 28px;
   height: 28px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   color: #334155;
@@ -185,7 +185,7 @@
 }
 
 .filterControl select {
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 10px;
   min-height: 38px;
   padding: 0 10px;
@@ -194,7 +194,7 @@
 }
 
 .inlineInput {
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 10px;
   min-height: 38px;
   padding: 0 10px;
@@ -246,7 +246,7 @@
 
 .panel {
   background: #ffffff;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 14px;
   padding: 14px;
 }
@@ -281,7 +281,7 @@
 
 .kpiCard {
   background: #ffffff;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 12px 14px;
   min-width: 0;
@@ -425,7 +425,7 @@
 }
 
 .legendToggle {
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 999px;
   background: #ffffff;
   color: #0f172a;
@@ -506,7 +506,7 @@
 
 .dataTable th,
 .dataTable td {
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-color);
   text-align: left;
   padding: 9px 10px;
   white-space: nowrap;
@@ -675,7 +675,7 @@
   font-size: 11px;
   font-weight: 600;
   line-height: 1.4;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   background: #f8fafc;
   color: #334155;
 }
@@ -905,7 +905,7 @@
   font-size: 12px;
   color: #334155;
   background: #eef2ff;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 10px;
   padding: 8px 10px;
 }
@@ -928,7 +928,7 @@
   font-size: 11px;
   color: #334155;
   background: #ffffff;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 999px;
   padding: 2px 8px;
 }

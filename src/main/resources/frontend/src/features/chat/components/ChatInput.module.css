@@ -27,8 +27,9 @@
 
 .inputWrapper {
     --composer-action-inset: 0.5rem;
-    --composer-border-color: hsl(220 10% 86%);
-    --composer-border-color-hover: hsl(220 8% 80%);
+    --composer-border-color: var(--openai-tile-border, #cdcdcd);
+    --composer-border-color-hover: var(--openai-tile-border-hover, #8f8f8f);
+    --composer-border-color-active: #5f5f5f;
     --composer-shadow: 0 8px 24px rgb(0 0 0 / 0.07), 0 1px 2px rgb(0 0 0 / 0.04);
     --composer-shadow-hover: 0 10px 28px rgb(0 0 0 / 0.08), 0 1px 3px rgb(0 0 0 / 0.05);
     flex-grow: 1;
@@ -42,19 +43,21 @@
     position: relative;
     overflow: visible;
     box-shadow: var(--composer-shadow);
-    transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+    transition: border-color 150ms cubic-bezier(0.4, 0, 0.2, 1), background-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.inputWrapper:hover,
-.inputWrapper:focus-within {
+.inputWrapper:hover {
     background-color: hsl(var(--background));
     border-color: var(--composer-border-color-hover);
-    box-shadow: var(--composer-shadow-hover);
+}
+
+.inputWrapper:active,
+.inputWrapper:focus-within {
+    background-color: hsl(var(--background));
+    border-color: var(--composer-border-color-active);
 }
 
 :global(:root[data-color-mode="dark"]) .inputWrapper {
-    --composer-border-color: hsl(var(--foreground) / 0.18);
-    --composer-border-color-hover: hsl(var(--foreground) / 0.24);
     --composer-shadow: 0 10px 28px rgb(0 0 0 / 0.28), 0 1px 2px rgb(0 0 0 / 0.2);
     --composer-shadow-hover: 0 12px 32px rgb(0 0 0 / 0.32), 0 1px 3px rgb(0 0 0 / 0.24);
 }

@@ -15,7 +15,7 @@
   justify-content: space-between;
   padding: 16px 20px;
   background: #ffffff;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .header h3 {
@@ -84,7 +84,7 @@
 .message.assistant {
   align-self: flex-start;
   background: #ffffff;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
 }
 
 .messageHeader {
@@ -150,7 +150,7 @@
 .optionButton {
   padding: 8px 16px;
   background: var(--bg-primary, #ffffff);
-  border: 1px solid var(--border-color, #dee2e6);
+  border: 1px solid var(--border-color);
   border-radius: 20px;
   font-size: 13px;
   cursor: pointer;
@@ -168,7 +168,7 @@
 .numberInput {
   width: 150px;
   padding: 8px 12px;
-  border: 1px solid var(--border-color, #dee2e6);
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   font-size: 14px;
   margin-top: 8px;
@@ -190,7 +190,7 @@
   margin-top: 8px;
   overflow-x: auto;
   border-radius: 8px;
-  border: 1px solid var(--border-color, #e9ecef);
+  border: 1px solid var(--border-color);
 }
 
 .previewTable table {
@@ -203,7 +203,7 @@
 .previewTable td {
   padding: 8px 12px;
   text-align: left;
-  border-bottom: 1px solid var(--border-color, #e9ecef);
+  border-bottom: 1px solid var(--border-color);
 }
 
 .previewTable th {
@@ -243,7 +243,7 @@
   gap: 16px;
   padding: 16px 20px;
   background: #ffffff;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid var(--border-color);
 }
 
 .generationPanel label {
@@ -257,7 +257,7 @@
 .generationPanel input {
   width: 100px;
   padding: 8px 12px;
-  border: 1px solid var(--border-color, #e9ecef);
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   font-size: 14px;
   background: #ffffff;
@@ -297,13 +297,13 @@
   gap: 12px;
   padding: 12px 20px;
   background: #ffffff;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid var(--border-color);
 }
 
 .actionsPanel button {
   padding: 8px 16px;
   background: var(--bg-secondary, #f8f9fa);
-  border: 1px solid var(--border-color, #e9ecef);
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   font-size: 13px;
   cursor: pointer;
@@ -316,7 +316,7 @@
 
 .actionsPanel select {
   padding: 8px 12px;
-  border: 1px solid var(--border-color, #e9ecef);
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   font-size: 13px;
   background: var(--bg-primary, #ffffff);
@@ -325,7 +325,7 @@
 .fullPreview {
   padding: 16px 20px;
   background: #ffffff;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid var(--border-color);
 }
 
 .fullPreview h4 {
@@ -338,7 +338,7 @@
 .previewScroll {
   max-height: 200px;
   overflow-y: auto;
-  border: 1px solid var(--border-color, #e9ecef);
+  border: 1px solid var(--border-color);
   border-radius: 8px;
 }
 
@@ -352,7 +352,7 @@
 .previewScroll td {
   padding: 8px 12px;
   text-align: left;
-  border-bottom: 1px solid var(--border-color, #e9ecef);
+  border-bottom: 1px solid var(--border-color);
 }
 
 .previewScroll th {
@@ -375,13 +375,13 @@
   gap: 12px;
   padding: 16px 20px;
   background: #ffffff;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid var(--border-color);
 }
 
 .inputContainer textarea {
   flex: 1;
   padding: 12px 16px;
-  border: 1px solid var(--border-color, #e9ecef);
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   font-size: 14px;
   font-family: inherit;

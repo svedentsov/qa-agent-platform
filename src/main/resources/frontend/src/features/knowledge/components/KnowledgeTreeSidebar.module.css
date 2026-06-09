@@ -102,7 +102,6 @@
 
 .itemActive {
   background-color: hsl(var(--accent));
-  view-transition-name: knowledge-active-tree-item;
 }
 
 .itemLabel {

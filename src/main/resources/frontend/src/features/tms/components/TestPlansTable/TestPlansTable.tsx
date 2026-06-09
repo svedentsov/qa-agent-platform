@@ -161,7 +161,7 @@ export const TestPlansTable: React.FC<TestPlansTableProps> = ({
 
             case 'status':
               return (
-                <Badge color={PlanStatusColors[plan.status]} size="sm">
+                <Badge color={PlanStatusColors[plan.status]} size="sm" className={styles.statusBadge}>
                   {PlanStatusLabels[plan.status]}
                 </Badge>
               );

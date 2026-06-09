@@ -67,7 +67,7 @@
   justify-content: center;
   gap: 7px;
   min-height: 38px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 0 12px;
   background: #ffffff;
@@ -92,7 +92,7 @@
 .toolTab {
   min-width: 0;
   min-height: 58px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 10px;
   background: #ffffff;
   color: #334155;
@@ -169,7 +169,7 @@
 
 .workspace,
 .panel {
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 10px;
   background: #ffffff;
 }
@@ -187,7 +187,7 @@
   gap: 12px;
   flex-wrap: wrap;
   padding: 14px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .workspaceHeader h2 {
@@ -265,7 +265,7 @@
 }
 
 .presetCard {
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   padding: 10px;
@@ -302,7 +302,7 @@
 }
 
 .summaryList div {
-  border-top: 1px solid #eef2f7;
+  border-top: 1px solid var(--border-color);
   padding-top: 9px;
 }
 
@@ -318,7 +318,7 @@
 }
 
 .historyItem {
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #f8fafc;
   padding: 10px;
@@ -340,7 +340,7 @@
 
 .emptyHistory {
   min-height: 92px;
-  border: 1px dashed #cbd5e1;
+  border: 1px dashed var(--border-color);
   border-radius: 8px;
   display: flex;
   align-items: center;

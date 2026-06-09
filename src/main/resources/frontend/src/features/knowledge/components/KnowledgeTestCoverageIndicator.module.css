@@ -60,7 +60,7 @@
   padding: 2px 8px;
   font-size: 11px;
   background-color: #f0f0f0;
-  border: 1px solid #ddd;
+  border: 1px solid var(--border-color);
   border-radius: 3px;
   cursor: pointer;
 }
@@ -95,7 +95,7 @@
   align-items: center;
   padding: 10px;
   background-color: white;
-  border: 1px solid #e0e0e0;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   margin-bottom: 8px;
 }

@@ -9,7 +9,8 @@
     gap: 4px;
     height: 40px;
     min-height: 40px;
-    width: 100%;
+    width: max-content;
+    min-width: 100%;
     padding: 0 16px;
     background: hsl(var(--background));
     border: 0;
@@ -19,6 +20,7 @@
     box-sizing: border-box;
     flex-shrink: 0;
     margin: 0;
+    overflow: visible;
 }
 
 .toolbarButton {
@@ -35,6 +37,7 @@
     cursor: pointer;
     transition: all 0.15s ease;
     position: relative;
+    flex: 0 0 36px;
 }
 
 .toolbarButton:hover {
@@ -64,12 +67,14 @@
     height: 24px;
     background: hsl(var(--border));
     margin: 0 8px;
+    flex: 0 0 1px;
 }
 
 /* Выпадающий список */
 
 .dropdown {
     position: relative;
+    flex: 0 0 auto;
 }
 
 .dropdownButton {
@@ -86,6 +91,7 @@
     cursor: pointer;
     transition: all 0.15s ease;
     width: 120px;
+    flex: 0 0 120px;
 }
 
 .dropdownButton:hover {

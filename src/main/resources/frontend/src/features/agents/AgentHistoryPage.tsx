@@ -1,13 +1,13 @@
 import React, { FC, useCallback, useEffect, useMemo, useState, useRef } from 'react';
-import { X, CheckCircle, XCircle, Clock, Bot, ExternalLink, FileText } from 'lucide-react';
+import { X, Bot, ExternalLink, FileText } from 'lucide-react';
 import { AgentExecutionHistoryDto } from '../../types';
 import { useAgentHistoryStore } from './useAgentHistoryStore';
 import { useThemeStore } from '../../state/useThemeStore';
 import { useDebounce } from '../../hooks/useDebounce';
 import { useRouter } from '../../hooks/useRouter';
+import { formatDateTime } from '../../utils/formatters';
 import { SectionHeader, SearchInput, Heading } from '../../components';
 import {
-  CHECKBOX_COLUMN_WIDTH,
   ColumnDef,
   DataTable,
   DataTableProps,
@@ -18,7 +18,6 @@ import styles from './AgentHistoryPage.module.css';
 import tableStyles from '../../components/table/styles/Table.module.css';
 
 const COLUMNS: ColumnDef<AgentExecutionHistoryDto>[] = [
-  { key: 'checkbox', label: '', width: CHECKBOX_COLUMN_WIDTH, sortable: false, visible: true, order: 0 },
   { key: 'agentName', label: 'Агент', width: 'minmax(180px, 1fr)', sortable: true, visible: true, order: 1 },
   { key: 'pipelineName', label: 'Пайплайн', width: 'minmax(150px, 1fr)', sortable: true, visible: true, order: 2 },
   { key: 'status', label: 'Статус', width: '100px', sortable: true, visible: true, order: 3, align: 'center' },
@@ -37,18 +36,6 @@ const formatDuration = (ms: number | null): string => {
   return `${minutes}m ${seconds}s`;
 };
 
-const formatDateTime = (dateStr: string | null): string => {
-  if (!dateStr) return '-';
-  const date = new Date(dateStr);
-  return date.toLocaleString('ru-RU', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-};
-
 const StatusBadge: FC<{ status: string }> = ({ status }) => {
   const statusClasses: Record<string, string> = {
     SUCCESS: styles.statusSuccess,
@@ -56,15 +43,8 @@ const StatusBadge: FC<{ status: string }> = ({ status }) => {
     RUNNING: styles.statusRunning,
   };
 
-  const icons: Record<string, React.ReactNode> = {
-    SUCCESS: <CheckCircle size={12} />,
-    FAILURE: <XCircle size={12} />,
-    RUNNING: <Clock size={12} />,
-  };
-
   return (
     <span className={`${styles.status} ${statusClasses[status] || ''}`}>
-      {icons[status]}
       {status}
     </span>
   );
@@ -274,7 +254,6 @@ export const AgentHistoryPage: FC = () => {
             case 'agentName':
               return (
                 <div className={styles.agentNameCell}>
-                  <Bot size={16} />
                   <span className={tableStyles.tableText}>{execution.agentName}</span>
                 </div>
               );

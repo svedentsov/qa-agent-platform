@@ -22,7 +22,6 @@ import {
   LIST_COMMANDS,
   SPECIAL_BLOCK_COMMANDS,
   LINK_CONTEXT_COMMANDS,
-  COMMENT_COMMANDS,
   type FormatCommand,
 } from '../constants';
 
@@ -405,16 +404,6 @@ export function FloatingTextFormatToolbarPlugin(): JSX.Element | null {
     }
   }, []);
 
-  // Добавление комментария (заглушка для будущего функционала)
-  const addComment = useCallback(() => {
-    const selection = window.getSelection();
-    if (selection) {
-      const text = selection.toString();
-      console.log('Add comment for:', text);
-      // TODO: Реализовать функционал комментариев
-    }
-  }, []);
-
   // Рендер тулбара для текстового контекста
   const renderTextContext = () => (
     <>
@@ -449,10 +438,6 @@ export function FloatingTextFormatToolbarPlugin(): JSX.Element | null {
         <ToolbarButton
           command={SPECIAL_BLOCK_COMMANDS.link}
           onClick={() => openLinkModal()}
-        />
-        <ToolbarButton
-          command={COMMENT_COMMANDS.addComment}
-          onClick={addComment}
         />
       </ButtonGroup>
     </>
@@ -492,15 +477,6 @@ export function FloatingTextFormatToolbarPlugin(): JSX.Element | null {
           command={TEXT_FORMAT_COMMANDS.italic}
           isActive={selectionInfo.hasFormat.italic}
           onClick={() => formatText('italic')}
-        />
-      </ButtonGroup>
-
-      <Separator />
-
-      <ButtonGroup label="Действия">
-        <ToolbarButton
-          command={COMMENT_COMMANDS.addComment}
-          onClick={addComment}
         />
       </ButtonGroup>
     </>

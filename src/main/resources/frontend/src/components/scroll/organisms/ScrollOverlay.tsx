@@ -11,8 +11,10 @@ interface ScrollOverlayProps extends HTMLAttributes<HTMLDivElement> {
   children: React.ReactNode;
   hidden?: boolean;
   hideHorizontalScrollbar?: boolean;
+  hideScrollbarsWhenIdle?: boolean;
   hideVerticalScrollbar?: boolean;
   horizontalOverlayOffsetX?: number;
+  keepScrollbarsVisible?: boolean;
   routeVerticalWheelToAncestor?: boolean;
   scrollRight?: boolean;
   verticalOverlayScope?: 'self' | 'parent';
@@ -37,6 +39,17 @@ interface ContainerRect {
   width: number;
   height: number;
 }
+
+const isPointInsideRect = (
+  x: number,
+  y: number,
+  rect: { top: number; left: number; right: number; bottom: number }
+): boolean => (
+  x >= rect.left
+  && x <= rect.right
+  && y >= rect.top
+  && y <= rect.bottom
+);
 
 const normalizeWheelDeltaValue = (delta: number, deltaMode: number, pageSize: number): number => {
   if (deltaMode === 1) {
@@ -84,8 +97,10 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
   className = '',
   hidden = false,
   hideHorizontalScrollbar = false,
+  hideScrollbarsWhenIdle = false,
   hideVerticalScrollbar = false,
   horizontalOverlayOffsetX = 0,
+  keepScrollbarsVisible = false,
   routeVerticalWheelToAncestor = false,
   scrollRight = true,
   verticalOverlayScope = 'self',
@@ -132,9 +147,20 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
     height: 0
   });
   const [isHovered, setIsHovered] = useState(false);
+  const [isPointerInsideHoverArea, setIsPointerInsideHoverArea] = useState(false);
   const [isScrollbarDragging, setIsScrollbarDragging] = useState(false);
+  const isPointerInsideHoverAreaRef = useRef(false);
 
   useImperativeHandle(forwardedRef, () => containerRef.current as HTMLDivElement, []);
+
+  const updatePointerInsideHoverArea = useCallback((isInside: boolean) => {
+    if (isPointerInsideHoverAreaRef.current === isInside) {
+      return;
+    }
+
+    isPointerInsideHoverAreaRef.current = isInside;
+    setIsPointerInsideHoverArea(isInside);
+  }, []);
 
   const getHorizontalScrollHost = useCallback((): HTMLElement | null => {
     if (!containerRef.current) return null;
@@ -312,6 +338,30 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
     };
   }, [updateScrollState, scheduleScrollStateUpdate, getHorizontalScrollHost, cancelHorizontalWheelAnimation]);
 
+  useEffect(() => {
+    if (!hideScrollbarsWhenIdle) {
+      updatePointerInsideHoverArea(false);
+      return undefined;
+    }
+
+    const handlePointerMove = (event: PointerEvent) => {
+      const container = containerRef.current;
+      const hoverTarget = verticalOverlayScope === 'parent'
+        ? container?.parentElement ?? container
+        : container;
+      updatePointerInsideHoverArea(hoverTarget ? isPointInsideRect(event.clientX, event.clientY, hoverTarget.getBoundingClientRect()) : false);
+    };
+    const handlePointerLeave = () => updatePointerInsideHoverArea(false);
+
+    window.addEventListener('pointermove', handlePointerMove, { passive: true });
+    window.addEventListener('pointerleave', handlePointerLeave);
+
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerleave', handlePointerLeave);
+    };
+  }, [hideScrollbarsWhenIdle, updatePointerInsideHoverArea, verticalOverlayScope]);
+
   const handleScroll = useCallback((scrollTop: number) => {
     if (containerRef.current) {
       containerRef.current.scrollTop = scrollTop;
@@ -453,13 +503,19 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
 
   const hasScroll = scrollState.scrollHeight > scrollState.clientHeight;
   const hasHorizontalScroll = scrollState.scrollWidth > scrollState.clientWidth;
-  const isOverlayActive = isHovered || isScrollbarDragging;
+  const isHoverActive = hideScrollbarsWhenIdle ? isPointerInsideHoverArea : isHovered;
+  const isOverlayActive = keepScrollbarsVisible || isHoverActive || isScrollbarDragging;
+  const overlayStateClass = isOverlayActive
+    ? styles.overlayVisible
+    : hideScrollbarsWhenIdle
+      ? styles.overlayHiddenIdle
+      : styles.overlayIdle;
   const horizontalOverlayWidth = Math.max(0, horizontalHostRect.width - horizontalOverlayOffsetX);
   const overlayLayer = (
     <>
       {!hidden && !hideVerticalScrollbar && hasScroll && (
         <div
-          className={`${styles.overlay} ${styles.overlayVertical} ${isOverlayActive ? styles.overlayVisible : styles.overlayIdle}`}
+          className={`${styles.overlay} ${styles.overlayVertical} ${overlayStateClass}`}
           onMouseEnter={() => setIsHovered(true)}
           onMouseLeave={() => setIsHovered(false)}
           onWheel={handleVerticalOverlayWheel}
@@ -485,7 +541,7 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
 
       {!hidden && !hideHorizontalScrollbar && hasHorizontalScroll && (
         <div
-          className={`${styles.overlay} ${styles.overlayHorizontal} ${isOverlayActive ? styles.overlayVisible : styles.overlayIdle}`}
+          className={`${styles.overlay} ${styles.overlayHorizontal} ${overlayStateClass}`}
           onMouseEnter={() => setIsHovered(true)}
           onMouseLeave={() => setIsHovered(false)}
           style={{

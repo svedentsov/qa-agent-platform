@@ -275,7 +275,7 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
                             trigger="contextmenu"
                         >
                             <div
-                                className={`${styles.itemCard} ${config.borderClass} ${selectedIds?.has(tc.id) ? styles.selected : ''} ${detailingIds?.has(tc.id) ? styles.detailing : ''}`}
+                                className={`${styles.itemCard} ${styles.openAiTileCard} ${config.borderClass} ${selectedIds?.has(tc.id) ? styles.selected : ''} ${detailingIds?.has(tc.id) ? styles.detailing : ''}`}
                                 onMouseDown={handleCardMouseDown(tc.id)}
                                 onMouseEnter={handleCardMouseEnter(tc.id)}
                                 onClick={(e) => {

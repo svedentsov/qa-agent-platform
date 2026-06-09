@@ -428,7 +428,7 @@ export const SourcesTab: React.FC<SourcesTabProps> = ({ projectId, onAttachSourc
                           <span
                             key={tc.id}
                             className={styles.metaPill}
-                            onClick={() => navigate(`/tms/test-cases/${tc.id}`)}
+                            onClick={() => navigate(`/tms/${tc.id}/edit`)}
                           >
                             #{tc.id.slice(0, 6)} {tc.title}
                           </span>

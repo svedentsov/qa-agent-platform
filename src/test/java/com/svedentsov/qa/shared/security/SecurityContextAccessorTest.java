@@ -41,12 +41,25 @@ class SecurityContextAccessorTest {
     }
 
     @Test
+    void shouldRunOperationAsExplicitBackgroundIdentity() {
+        SecurityContextAccessor strictAccessor = new SecurityContextAccessor("");
+
+        StepVerifier.create(strictAccessor.runAs("artifact-worker", strictAccessor.getCurrentUsername()))
+                .expectNext("artifact-worker")
+                .verifyComplete();
+
+        StepVerifier.create(strictAccessor.runAs("artifact-worker", strictAccessor.getCurrentAuthorities()))
+                .expectNext(List.of())
+                .verifyComplete();
+    }
+
+    @Test
     void shouldFailUsernameResolutionWhenIdentityAndFallbackAreMissing() {
         SecurityContextAccessor strictAccessor = new SecurityContextAccessor("");
 
         StepVerifier.create(strictAccessor.getCurrentUsername())
                 .expectErrorMatches(error -> error instanceof IllegalStateException
-                        && error.getMessage().contains("Current user identity is required"))
+                        && error.getMessage().contains("Требуется идентификатор текущего пользователя"))
                 .verify();
     }
 }

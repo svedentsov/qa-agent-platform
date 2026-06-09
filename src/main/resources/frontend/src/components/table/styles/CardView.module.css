@@ -45,9 +45,22 @@
     text-decoration: none;
 }
 
+.openAiTileCard {
+    border-color: var(--openai-tile-border);
+    transition:
+        opacity 0.2s ease,
+        border-color 0.15s cubic-bezier(0.4, 0, 0.2, 1),
+        box-shadow 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
 .itemCard:hover {
     border-color: hsl(var(--border-subtle));
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.openAiTileCard:hover {
+    border-color: var(--openai-tile-border-hover);
+    box-shadow: var(--openai-tile-shadow);
 }
 
 .itemCard.detailing {
@@ -62,6 +75,10 @@
 .itemCard.selected:hover {
     border: 1px solid hsl(var(--primary));
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.openAiTileCard.selected:hover {
+    box-shadow: var(--openai-tile-shadow);
 }
 
 .itemCard.queued {

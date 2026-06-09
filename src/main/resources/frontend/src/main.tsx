@@ -21,7 +21,14 @@ import { DocsPage } from './pages/DocsPage';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { IntegrationsPage } from './features/integrations/IntegrationsPage';
 import { ModelsPage } from './features/models';
-import { KnowledgeBasePage, KnowledgeEditorPage } from './features/knowledge';
+import {
+    KnowledgeBasePage,
+    KnowledgeArtifactAgentsPage,
+    KnowledgeDecompositionCategoriesPage,
+    KnowledgeDecompositionProfilesPage,
+    KnowledgeDecompositionRunHistoryPage,
+    KnowledgeEditorPage,
+} from './features/knowledge';
 import { TestCasesPage, DraftEditorPage, DraftDetailPage, TestCaseUnifiedPage } from './features/tms';
 import { DataToolsPage } from './features/tms/pages/DataToolsPage';
 import { PromptsPage } from './features/prompts';
@@ -280,6 +287,22 @@ const PageRouter = () => {
     }
 
     // Редактор страниц Базы знаний
+    if (pathname === '/knowledge/decomposition/runs') {
+        return <KnowledgeDecompositionRunHistoryPage />;
+    }
+
+    if (pathname === '/knowledge/decomposition/categories') {
+        return <KnowledgeDecompositionCategoriesPage />;
+    }
+
+    if (pathname === '/knowledge/decomposition/profiles') {
+        return <KnowledgeDecompositionProfilesPage />;
+    }
+
+    if (pathname === '/knowledge/artifact-agents') {
+        return <KnowledgeArtifactAgentsPage />;
+    }
+
     // Создание новой страницы: /knowledge/new
     if (pathname === '/knowledge/new') {
         return <KnowledgeEditorPage />;
@@ -320,6 +343,12 @@ const PageRouter = () => {
     // Просмотр черновика (путь вида /tms/drafts/{id} но не /edit)
     if (pathname.startsWith('/tms/drafts/') && !pathname.endsWith('/edit')) {
         return <DraftDetailPage />;
+    }
+
+    const legacyTestCasePathMatch = pathname.match(/^\/tms\/test-cases\/([^\/]+)(?:\/edit)?$/);
+    if (legacyTestCasePathMatch) {
+        navigate(`/tms/${legacyTestCasePathMatch[1]}/edit${search}`);
+        return null;
     }
 
     // Unified интерфейс тест-кейса (создание/редактирование)

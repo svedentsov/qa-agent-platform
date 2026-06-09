@@ -22,3 +22,7 @@ export { KnowledgeEditor, EditorToolbar, theme as editorTheme, MARKDOWN_TRANSFOR
 // Pages
 export { KnowledgeBasePage } from './pages/KnowledgeBasePage';
 export { default as KnowledgeEditorPage } from './pages/KnowledgeEditorPage';
+export { default as KnowledgeDecompositionRunHistoryPage } from './pages/KnowledgeDecompositionRunHistoryPage';
+export { default as KnowledgeDecompositionCategoriesPage } from './pages/KnowledgeDecompositionCategoriesPage';
+export { default as KnowledgeDecompositionProfilesPage } from './pages/KnowledgeDecompositionProfilesPage';
+export { default as KnowledgeArtifactAgentsPage } from './pages/KnowledgeArtifactAgentsPage';

@@ -31,7 +31,6 @@ import {
   AtSign,
   Hash,
   FileVideo,
-  MessageSquare,
   Copy,
   type LucideIcon,
 } from 'lucide-react';
@@ -402,25 +401,12 @@ export const CODE_CONTEXT_COMMANDS: Record<string, FormatCommand> = {
 };
 
 /**
- * Команды для комментариев/аннотаций
- */
-export const COMMENT_COMMANDS: Record<string, FormatCommand> = {
-  addComment: {
-    key: 'addComment',
-    label: 'Комментарий',
-    labelEn: 'Comment',
-    icon: MessageSquare,
-    keywords: ['comment', 'annotation', 'комментарий', 'примечание'],
-  },
-};
-
-/**
  * Группы кнопок для Floating Toolbar
  */
 export const FLOATING_TOOLBAR_GROUPS = {
   inlineFormat: ['bold', 'italic', 'underline', 'code'] as const,
   structure: ['bullet', 'number'] as const,
-  actions: ['link', 'addComment'] as const,
+  actions: ['link'] as const,
   linkContext: ['editLink', 'removeLink', 'openLink'] as const,
   codeContext: ['copyCode'] as const,
 } as const;
@@ -437,7 +423,6 @@ export function getCommand(key: string): FormatCommand | undefined {
     ALIGNMENT_COMMANDS[key] ||
     HISTORY_COMMANDS[key] ||
     LINK_CONTEXT_COMMANDS[key] ||
-    CODE_CONTEXT_COMMANDS[key] ||
-    COMMENT_COMMANDS[key]
+    CODE_CONTEXT_COMMANDS[key]
   );
 }

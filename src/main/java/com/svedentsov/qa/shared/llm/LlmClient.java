@@ -134,11 +134,21 @@ public class LlmClient {
             boolean isJson,
             boolean applySystemPrompt,
             Integer maxOutputTokens) {
+        return callChatWithTokenUsage(prompt, capability, isJson, applySystemPrompt, maxOutputTokens, null);
+    }
+
+    public Mono<TokenUsageResult> callChatWithTokenUsage(
+            Prompt prompt,
+            ModelCapability capability,
+            boolean isJson,
+            boolean applySystemPrompt,
+            Integer maxOutputTokens,
+            String modelNameOverride) {
         Mono<String> systemInstructionMono = applySystemPrompt
                 ? systemPromptAdvisor.getPersonalityInjection()
                 : Mono.just("");
 
-        return Mono.zip(llmRouterService.getModelFor(capability), systemInstructionMono)
+        return Mono.zip(llmRouterService.getModelFor(capability, modelNameOverride), systemInstructionMono)
                 .flatMap(tuple -> {
                     String modelName = tuple.getT1();
                     String systemInstruction = tuple.getT2();

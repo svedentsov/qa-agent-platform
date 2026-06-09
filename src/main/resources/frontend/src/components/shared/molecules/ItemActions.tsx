@@ -11,6 +11,7 @@ export interface ItemActionsProps {
   isHovered?: boolean;
   /** Дополнительный className */
   className?: string;
+  idleIcon?: React.ReactNode;
 }
 
 /**
@@ -22,6 +23,7 @@ export const ItemActions: React.FC<ItemActionsProps> = memo(({
   items,
   isHovered = false,
   className,
+  idleIcon,
 }) => {
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -50,19 +52,31 @@ export const ItemActions: React.FC<ItemActionsProps> = memo(({
 
   // Показываем кнопку при наведении или если меню открыто
   const showMoreButton = isHovered || isMenuOpen;
+  const showActionButton = showMoreButton || Boolean(idleIcon);
 
   return (
     <div className={`${styles.actions} ${className || ''}`}>
       <button
         ref={moreButtonRef}
         className={styles.moreButton}
-        style={{ opacity: showMoreButton ? 1 : 0 }}
+        data-project-sidebar-action-button="true"
+        data-visible={showActionButton ? 'true' : undefined}
+        data-has-idle-icon={idleIcon ? 'true' : undefined}
+        data-menu-open={isMenuOpen ? 'true' : undefined}
+        data-show-menu-icon={showMoreButton ? 'true' : undefined}
         onClick={handleMoreClick}
         aria-label="Действия"
         aria-haspopup="menu"
         aria-expanded={isMenuOpen}
       >
-        <MoreVertical size={16} />
+        {idleIcon && (
+          <span className={styles.idleIcon} data-project-sidebar-action-idle="true">
+            {idleIcon}
+          </span>
+        )}
+        <span className={styles.moreIcon} data-project-sidebar-action-menu="true">
+          <MoreVertical size={16} />
+        </span>
       </button>
 
       {isMenuOpen && createPortal(

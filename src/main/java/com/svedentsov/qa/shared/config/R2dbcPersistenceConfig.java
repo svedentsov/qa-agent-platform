@@ -58,6 +58,8 @@ import java.util.Optional;
         "com.svedentsov.qa.integrations.domain",
         "com.svedentsov.qa.knowledge.domain",
         "com.svedentsov.qa.knowledge.repository",
+        "com.svedentsov.qa.knowledge.analysis.repository",
+        "com.svedentsov.qa.knowledge.decomposition.repository",
         "com.svedentsov.qa.knowledge.traceability",
         "com.svedentsov.qa.tms.domain",
         "com.svedentsov.qa.tms.agent.domain.repository",

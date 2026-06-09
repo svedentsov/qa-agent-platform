@@ -6,6 +6,7 @@ import com.svedentsov.qa.knowledge.domain.KnowledgePage;
 import com.svedentsov.qa.knowledge.repository.KnowledgePageRepository;
 import com.svedentsov.qa.knowledge.repository.KnowledgePageTreeNodeRepository;
 import com.svedentsov.qa.shared.exception.ResourceNotFoundException;
+import io.r2dbc.postgresql.codec.Json;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.document.Document;
@@ -15,10 +16,14 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.HexFormat;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -29,6 +34,10 @@ import java.util.stream.Collectors;
 public class KnowledgeBaseService {
 
     private static final int MAX_PAGE_TITLE_LENGTH = 255;
+    private static final String STATUS_PENDING = "PENDING";
+    private static final String STATUS_INDEXING = "INDEXING";
+    private static final String STATUS_SUCCESS = "SUCCESS";
+    private static final String STATUS_FAILED = "FAILED";
     private static final String SOURCE_FRAGMENT_TYPE_FULL_FILE = "FULL_FILE";
     private static final String SOURCE_FRAGMENT_ID_FULL_FILE = "full-file";
     private static final Set<String> ALLOWED_REQUIREMENT_TYPES = Set.of(
@@ -83,6 +92,15 @@ public class KnowledgeBaseService {
                     if (page.getClassificationConfidence() != null) {
                         metadata.put("classification_confidence", page.getClassificationConfidence());
                     }
+                    if (page.getDecompositionCategoryId() != null) {
+                        metadata.put("decomposition_category_id", page.getDecompositionCategoryId().toString());
+                    }
+                    if (page.getDecompositionCategoryKey() != null) {
+                        metadata.put("decomposition_category_key", page.getDecompositionCategoryKey());
+                    }
+                    if (page.getArtifactPayloadJson() != null) {
+                        metadata.put("artifact_payload_json", page.getArtifactPayloadJson().asString());
+                    }
                     return new Document(page.getContent(), metadata);
                 });
     }
@@ -94,9 +112,12 @@ public class KnowledgeBaseService {
             Mono<KnowledgePage> pageToSave;
             if (page.getId() == null) {
                 page.setTitle(normalizedTitle);
-                page.setStatus("INDEXING");
+                page.setStatus(STATUS_PENDING);
+                page.setErrorMessage(null);
                 normalizeSourceMetadata(page);
                 normalizeClassificationMetadata(page);
+                normalizeCategoryMetadata(page);
+                normalizeSourceContentHash(page);
                 pageToSave = resolveSpaceId(page.getSpaceId())
                         .map(spaceId -> {
                             page.setSpaceId(spaceId);
@@ -108,10 +129,12 @@ public class KnowledgeBaseService {
                         .map(existing -> {
                             existing.setTitle(normalizedTitle);
                             existing.setContent(page.getContent());
-                            existing.setStatus("INDEXING");
+                            existing.setStatus(STATUS_PENDING);
                             existing.setErrorMessage(null);
                             mergeSourceMetadata(existing, page);
                             mergeClassificationMetadata(existing, page);
+                            mergeCategoryMetadata(existing, page);
+                            normalizeSourceContentHash(existing);
                             if (page.getChangeDescription() != null) {
                                 existing.setChangeDescription(page.getChangeDescription());
                             }
@@ -123,8 +146,7 @@ public class KnowledgeBaseService {
             }
 
             return pageToSave
-                    .flatMap(repository::save)
-                    .doOnSuccess(this::triggerBackgroundIndexing);
+                    .flatMap(repository::save);
         });
     }
 
@@ -156,6 +178,22 @@ public class KnowledgeBaseService {
         }
     }
 
+    private void normalizeCategoryMetadata(KnowledgePage page) {
+        if (page.getDecompositionCategoryKey() != null) {
+            page.setDecompositionCategoryKey(normalizeCategoryKey(page.getDecompositionCategoryKey()));
+        }
+        if (page.getArtifactPayloadJson() == null && page.getDecompositionCategoryKey() != null) {
+            page.setArtifactPayloadJson(Json.of("{}"));
+        }
+    }
+
+    private void normalizeSourceContentHash(KnowledgePage page) {
+        if (page == null || page.getContent() == null) {
+            return;
+        }
+        page.setSourceContentHash(sha256(page.getContent()));
+    }
+
     private void mergeSourceMetadata(KnowledgePage existing, KnowledgePage incoming) {
         if (!hasExplicitSourceMetadata(incoming)) {
             return;
@@ -168,7 +206,9 @@ public class KnowledgeBaseService {
         existing.setSourceFragmentType(incoming.getSourceFragmentType());
         existing.setSourcePath(incoming.getSourcePath());
         existing.setSourceOrder(incoming.getSourceOrder());
-        existing.setSourceContentHash(incoming.getSourceContentHash());
+        if (incoming.getSourceContentHash() != null) {
+            existing.setSourceContentHash(incoming.getSourceContentHash());
+        }
         existing.setDecompositionRunId(incoming.getDecompositionRunId());
         existing.setTestModelSource(incoming.getTestModelSource());
     }
@@ -183,6 +223,17 @@ public class KnowledgeBaseService {
         existing.setRequirementPriority(incoming.getRequirementPriority());
         existing.setClassificationConfidence(incoming.getClassificationConfidence());
         existing.setClassificationReason(incoming.getClassificationReason());
+    }
+
+    private void mergeCategoryMetadata(KnowledgePage existing, KnowledgePage incoming) {
+        if (!hasExplicitCategoryMetadata(incoming)) {
+            return;
+        }
+
+        normalizeCategoryMetadata(incoming);
+        existing.setDecompositionCategoryId(incoming.getDecompositionCategoryId());
+        existing.setDecompositionCategoryKey(incoming.getDecompositionCategoryKey());
+        existing.setArtifactPayloadJson(incoming.getArtifactPayloadJson());
     }
 
     private boolean hasExplicitSourceMetadata(KnowledgePage page) {
@@ -204,6 +255,22 @@ public class KnowledgeBaseService {
                 || page.getClassificationReason() != null;
     }
 
+    private boolean hasExplicitCategoryMetadata(KnowledgePage page) {
+        return page.getDecompositionCategoryId() != null
+                || page.getDecompositionCategoryKey() != null
+                || page.getArtifactPayloadJson() != null;
+    }
+
+    private String sha256(String value) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest((value == null ? "" : value).getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 algorithm is not available", e);
+        }
+    }
+
     @Transactional
     public Mono<KnowledgePage> updatePageTitle(UUID id, String title) {
         return Mono.defer(() -> {
@@ -212,12 +279,11 @@ public class KnowledgeBaseService {
                     .switchIfEmpty(Mono.error(new ResourceNotFoundException("Page not found: " + id)))
                     .map(existing -> {
                         existing.setTitle(normalizedTitle);
-                        existing.setStatus("INDEXING");
+                        existing.setStatus(STATUS_PENDING);
                         existing.setErrorMessage(null);
                         return existing;
                     })
-                    .flatMap(repository::save)
-                    .doOnSuccess(this::triggerBackgroundIndexing);
+                    .flatMap(repository::save);
         });
     }
 
@@ -270,6 +336,15 @@ public class KnowledgeBaseService {
         if (savedPage.getClassificationConfidence() != null) {
             metadata.put("classification_confidence", savedPage.getClassificationConfidence());
         }
+        if (savedPage.getDecompositionCategoryId() != null) {
+            metadata.put("decomposition_category_id", savedPage.getDecompositionCategoryId().toString());
+        }
+        if (savedPage.getDecompositionCategoryKey() != null) {
+            metadata.put("decomposition_category_key", savedPage.getDecompositionCategoryKey());
+        }
+        if (savedPage.getArtifactPayloadJson() != null) {
+            metadata.put("artifact_payload_json", savedPage.getArtifactPayloadJson().asString());
+        }
 
         IndexingRequest request = new IndexingRequest(
                 documentId,
@@ -279,11 +354,11 @@ public class KnowledgeBaseService {
         );
 
         indexingPipelineService.process(request)
-                .then(repository.updateStatus(savedPage.getId(), "SUCCESS", null))
+                .then(repository.updateStatus(savedPage.getId(), STATUS_SUCCESS, null))
                 .subscribeOn(Schedulers.boundedElastic())
                 .onErrorResume(e -> {
                     log.error("Indexing failed for page {}: {}", savedPage.getId(), e.getMessage());
-                    return repository.updateStatus(savedPage.getId(), "FAILED", e.getMessage());
+                    return repository.updateStatus(savedPage.getId(), STATUS_FAILED, e.getMessage());
                 })
                 .subscribe();
     }
@@ -294,6 +369,13 @@ public class KnowledgeBaseService {
         }
         String normalized = value.trim().toUpperCase(Locale.ROOT).replace('-', '_').replace(' ', '_');
         return allowedValues.contains(normalized) ? normalized : null;
+    }
+
+    private String normalizeCategoryKey(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.trim().toUpperCase(Locale.ROOT).replace('-', '_').replace(' ', '_');
     }
 
     private Mono<UUID> resolveSpaceId(UUID requestedSpaceId) {
@@ -324,7 +406,7 @@ public class KnowledgeBaseService {
                 .flatMapMany(pages -> {
                     List<Mono<KnowledgePage>> updateMonos = pages.stream()
                             .map(page -> {
-                                page.setStatus("INDEXING");
+                                page.setStatus(STATUS_INDEXING);
                                 page.setErrorMessage(null);
                                 return repository.save(page);
                             })

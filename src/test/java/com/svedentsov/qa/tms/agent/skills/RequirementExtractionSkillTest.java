@@ -245,6 +245,49 @@ class RequirementExtractionSkillTest {
                 .verifyComplete();
     }
 
+    @Test
+    void shouldSkipFragmentWhenLlmReturnsErrorObjectButPersistOtherRequirements() {
+        when(llmClient.callWithTemplateForJsonWithTokenUsage(
+                eq("requirement-extraction-prompt"),
+                anyMap(),
+                eq(ModelCapability.BALANCED),
+                eq(4096)
+        )).thenReturn(
+                Mono.just(new UnifiedLlmClient.TokenUsageResponse(requirementJson("First extracted requirement"), 100, 20)),
+                Mono.just(new UnifiedLlmClient.TokenUsageResponse("{\"error\":\"Could not find a part of the path 'D:\\\\Home\\\\Docs\\\\appsettings.json'.\"}", 110, 25)),
+                Mono.just(new UnifiedLlmClient.TokenUsageResponse(requirementJson("Second extracted requirement"), 110, 25))
+        );
+        when(persistenceService.saveRequirementsWithDeduplication(
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+                anyLong(),
+                anyLong(),
+                anyLong(),
+                any()
+        )).thenAnswer(invocation -> {
+            List<RequirementPersistenceService.RequirementItem> items = invocation.getArgument(0);
+            List<Requirement> saved = items.stream()
+                    .map(item -> Requirement.builder()
+                            .id(UUID.randomUUID())
+                            .title(item.title())
+                            .build())
+                    .toList();
+            return Mono.just(saved);
+        });
+
+        StepVerifier.create(skill.execute(context("A".repeat(25_000)), Map.of()))
+                .expectNextMatches(result ->
+                        result.isSuccess()
+                                && result.getAs("extractedCount", Integer.class) == 2
+                                && result.getListAs("requirementIds", String.class).size() == 2
+                                && result.getAs("skippedFragments", Integer.class) == 1)
+                .verifyComplete();
+    }
+
     private RequirementExtractionSkill.Context context(String documentContent) {
         return new RequirementExtractionSkill.Context(
                 UUID.randomUUID(),

@@ -1,0 +1,200 @@
+.page {
+    display: grid;
+    gap: 16px;
+    padding: 20px;
+}
+
+.header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.header h1 {
+    margin: 0;
+    color: hsl(var(--foreground));
+    font-size: 24px;
+    line-height: 1.2;
+}
+
+.header p {
+    margin: 6px 0 0;
+    color: hsl(var(--muted-foreground));
+    font-size: 13px;
+}
+
+.toolbar,
+.inline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.layout {
+    display: grid;
+    grid-template-columns: minmax(280px, 0.85fr) minmax(0, 1.7fr);
+    gap: 16px;
+    min-height: 0;
+}
+
+.panel {
+    display: grid;
+    align-content: start;
+    gap: 12px;
+    min-width: 0;
+    padding: 14px;
+    border: 1px solid hsl(var(--border));
+    border-radius: 8px;
+    background: hsl(var(--background));
+}
+
+.panel h2,
+.panel h3 {
+    margin: 0;
+    color: hsl(var(--foreground));
+    font-size: 15px;
+}
+
+.list {
+    display: grid;
+    gap: 8px;
+}
+
+.listButton,
+.runButton {
+    display: grid;
+    gap: 5px;
+    width: 100%;
+    border: 1px solid hsl(var(--border));
+    border-radius: 8px;
+    background: hsl(var(--background));
+    color: hsl(var(--foreground));
+    cursor: pointer;
+    padding: 10px;
+    text-align: left;
+}
+
+.listButtonActive,
+.runButtonActive {
+    border-color: hsl(var(--primary) / 0.55);
+    background: hsl(var(--primary) / 0.08);
+}
+
+.meta,
+.tagRow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    color: hsl(var(--muted-foreground));
+    font-size: 12px;
+}
+
+.tagRow span,
+.metric {
+    padding: 3px 6px;
+    border-radius: 4px;
+    background: hsl(var(--muted) / 0.45);
+    color: hsl(var(--muted-foreground));
+    font-size: 11px;
+}
+
+.formGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.field {
+    display: grid;
+    gap: 6px;
+    color: hsl(var(--muted-foreground));
+    font-size: 12px;
+}
+
+.input,
+.select,
+.textarea {
+    width: 100%;
+    min-height: 36px;
+    border: 1px solid hsl(var(--border));
+    border-radius: 6px;
+    background: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font: inherit;
+    font-size: 13px;
+    padding: 8px 10px;
+}
+
+.textarea {
+    min-height: 150px;
+    resize: vertical;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    line-height: 1.45;
+}
+
+.versionGrid,
+.diffGrid,
+.metricGrid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.diffGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.pre {
+    max-height: 220px;
+    overflow: auto;
+    margin: 0;
+    padding: 10px;
+    border: 1px solid hsl(var(--border));
+    border-radius: 6px;
+    background: hsl(var(--muted) / 0.25);
+    color: hsl(var(--foreground));
+    font-size: 12px;
+    line-height: 1.45;
+    white-space: pre-wrap;
+}
+
+.table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.table th,
+.table td {
+    border-bottom: 1px solid hsl(var(--border));
+    padding: 8px;
+    text-align: left;
+    vertical-align: top;
+}
+
+.table th {
+    color: hsl(var(--muted-foreground));
+    font-size: 11px;
+    text-transform: uppercase;
+}
+
+.error {
+    padding: 10px 12px;
+    border: 1px solid hsl(var(--destructive) / 0.25);
+    border-radius: 6px;
+    background: hsl(var(--destructive) / 0.08);
+    color: hsl(var(--destructive));
+    font-size: 13px;
+}
+
+@media (max-width: 1100px) {
+    .layout,
+    .formGrid,
+    .versionGrid,
+    .diffGrid,
+    .metricGrid {
+        grid-template-columns: 1fr;
+    }
+}

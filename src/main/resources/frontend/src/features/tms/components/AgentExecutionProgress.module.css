@@ -2,12 +2,12 @@
   padding: 16px;
   background: var(--bg-primary, #1a1a2e);
   border-radius: 12px;
-  border: 1px solid var(--border-color, #2a2a4a);
+  border: 1px solid var(--border-color);
   color: var(--text-primary, #e0e0e0);
 }
 
 .container.pending {
-  border-color: var(--border-color, #2a2a4a);
+  border-color: var(--border-color);
 }
 
 .container.running {
@@ -115,7 +115,7 @@
   width: 32px;
   height: 32px;
   background: var(--bg-secondary, #16213e);
-  border: 1px solid var(--border-color, #2a2a4a);
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   color: var(--text-secondary, #9ca3af);
   cursor: pointer;
@@ -273,7 +273,7 @@
   width: 24px;
   height: 24px;
   background: var(--bg-secondary, #16213e);
-  border: 2px solid var(--border-color, #2a2a4a);
+  border: 2px solid var(--border-color);
   border-radius: 50%;
   font-size: 11px;
   font-weight: 600;
@@ -354,7 +354,7 @@
   display: flex;
   gap: 16px;
   padding-top: 12px;
-  border-top: 1px solid var(--border-color, #2a2a4a);
+  border-top: 1px solid var(--border-color);
 }
 
 .timeInfo {

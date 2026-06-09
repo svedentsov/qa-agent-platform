@@ -58,7 +58,7 @@
 .secondaryButton,
 .resetButton {
   height: 34px;
-  border: 1px solid #d0d5dd;
+  border: 1px solid var(--border-color);
   background: #ffffff;
   color: #344054;
   border-radius: 7px;
@@ -101,7 +101,7 @@
 
 .kpiTile {
   min-height: 86px;
-  border: 1px solid #e4e7ec;
+  border: 1px solid var(--border-color);
   background: #ffffff;
   border-radius: 8px;
   padding: 12px 14px;
@@ -168,7 +168,7 @@
 .toggleControl {
   min-width: 0;
   min-height: 38px;
-  border: 1px solid #d0d5dd;
+  border: 1px solid var(--border-color);
   background: #ffffff;
   border-radius: 7px;
   display: flex;
@@ -224,7 +224,7 @@
 .riskLegend {
   grid-column: 1 / -1;
   min-height: 28px;
-  border: 1px solid #e4e7ec;
+  border: 1px solid var(--border-color);
   background: #ffffff;
   border-radius: 7px;
   padding: 0 10px;
@@ -324,7 +324,7 @@
 
 .validationMessage {
   margin: -2px 0 12px;
-  border: 1px solid #fecdca;
+  border: 1px solid var(--border-color);
   background: #fff1f3;
   color: #b42318;
   border-radius: 7px;
@@ -364,7 +364,7 @@
 
 .savedViewItem {
   height: 30px;
-  border: 1px solid #d0d5dd;
+  border: 1px solid var(--border-color);
   background: #ffffff;
   border-radius: 7px;
   display: inline-flex;
@@ -384,14 +384,14 @@
 }
 
 .savedViewItem button + button {
-  border-left: 1px solid #e4e7ec;
+  border-left: 1px solid var(--border-color);
   color: #667085;
 }
 
 .formulaPanel {
   min-height: 42px;
   margin: -2px 0 12px;
-  border: 1px solid #d0d5dd;
+  border: 1px solid var(--border-color);
   background: #ffffff;
   border-radius: 8px;
   padding: 9px 12px;
@@ -427,7 +427,7 @@
 .selectedCellPanel,
 .insightPanel,
 .settingsPanel {
-  border: 1px solid #e4e7ec;
+  border: 1px solid var(--border-color);
   background: #ffffff;
   border-radius: 8px;
 }
@@ -438,7 +438,7 @@
 
 .panelHeader {
   min-height: 48px;
-  border-bottom: 1px solid #e4e7ec;
+  border-bottom: 1px solid var(--border-color);
   padding: 10px 12px;
   display: flex;
   align-items: center;
@@ -504,8 +504,8 @@
 
 .matrixTable th,
 .matrixTable td {
-  border-right: 1px solid #e4e7ec;
-  border-bottom: 1px solid #e4e7ec;
+  border-right: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
   padding: 0;
   vertical-align: middle;
 }
@@ -695,7 +695,7 @@
 }
 
 .cellNoData {
-  border-left-color: #98a2b3;
+  border-left-color: var(--border-color);
   background: #fcfcfd;
   color: #475467;
 }
@@ -717,7 +717,7 @@
 .recommendationRail header {
   min-height: 50px;
   padding: 10px 12px;
-  border-bottom: 1px solid #e4e7ec;
+  border-bottom: 1px solid var(--border-color);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -728,14 +728,14 @@
   height: 38px;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  border-bottom: 1px solid #e4e7ec;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .railTabs span {
   display: grid;
   place-items: center;
   color: #667085;
-  border-right: 1px solid #e4e7ec;
+  border-right: 1px solid var(--border-color);
 }
 
 .railTabs span:last-child {
@@ -749,7 +749,7 @@
 
 .railSection {
   padding: 11px 12px 12px;
-  border-bottom: 1px solid #e4e7ec;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .railSection:last-child {
@@ -848,7 +848,7 @@
 .inlineIconButton {
   width: 28px;
   height: 28px;
-  border: 1px solid #d0d5dd;
+  border: 1px solid var(--border-color);
   background: #ffffff;
   color: #155eef;
   border-radius: 7px;
@@ -892,7 +892,7 @@
 .selectedCellGrid button {
   width: 100%;
   min-height: 42px;
-  border: 1px solid #e4e7ec;
+  border: 1px solid var(--border-color);
   background: #ffffff;
   border-radius: 7px;
   padding: 8px 10px;
@@ -940,7 +940,7 @@
 
 .formulaBreakdown span {
   min-height: 30px;
-  border: 1px solid #e4e7ec;
+  border: 1px solid var(--border-color);
   border-radius: 7px;
   padding: 6px 8px;
   display: flex;
@@ -1141,7 +1141,7 @@
 
 .settingsPanel header {
   min-height: 50px;
-  border-bottom: 1px solid #e4e7ec;
+  border-bottom: 1px solid var(--border-color);
   padding: 12px;
   display: flex;
   align-items: center;
@@ -1151,7 +1151,7 @@
 
 .settingsPanel header button {
   height: 30px;
-  border: 1px solid #d0d5dd;
+  border: 1px solid var(--border-color);
   background: #ffffff;
   color: #344054;
   border-radius: 7px;
@@ -1181,7 +1181,7 @@
 
 .densityPicker > div {
   height: 34px;
-  border: 1px solid #d0d5dd;
+  border: 1px solid var(--border-color);
   border-radius: 7px;
   padding: 3px;
   display: grid;
@@ -1206,7 +1206,7 @@
 
 .dimensionChecklist label {
   min-height: 44px;
-  border: 1px solid #e4e7ec;
+  border: 1px solid var(--border-color);
   border-radius: 7px;
   padding: 8px 10px;
   display: grid;

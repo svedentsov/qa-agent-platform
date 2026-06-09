@@ -16,6 +16,7 @@ export const TableHeader = <T,>({
 }: TableHeaderProps<T>) => {
   const safeColumns = columns ?? [];
   const visibleColumns = safeColumns.filter(col => col.visible).sort((a, b) => a.order - b.order);
+  const hasCheckboxColumn = visibleColumns.some(col => col.key === 'checkbox');
   
   // Найти первую колонку с данными (после чекбокса)
   const firstDataColumnKey = visibleColumns.find(col => col.key !== 'checkbox')?.key;
@@ -53,7 +54,7 @@ export const TableHeader = <T,>({
             sortable={col.sortable}
             sorted={sortState?.field === col.key}
             desc={sortState?.field === col.key ? sortState.desc : true}
-            isFirst={col.key === firstDataColumnKey}
+            isFirst={hasCheckboxColumn && col.key === firstDataColumnKey}
             hideSortIcon={col.hideSortIcon}
             onSort={() => onSort?.(col.key)}
           >

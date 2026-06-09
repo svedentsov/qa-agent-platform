@@ -17,7 +17,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -62,16 +62,17 @@ class KnowledgeBaseServiceTest {
             saved.setId(UUID.randomUUID());
             return Mono.just(saved);
         });
-        when(indexingPipelineService.process(any())).thenReturn(Mono.empty());
-        when(repository.updateStatus(any(), any(), isNull())).thenReturn(Mono.just(1));
 
         StepVerifier.create(service.savePage(page))
                 .assertNext(saved -> {
                     assertThat(saved.getSourceFileId()).isNull();
                     assertThat(saved.getSourceFragmentType()).isNull();
                     assertThat(saved.getTestModelSource()).isFalse();
+                    assertThat(saved.getStatus()).isEqualTo("PENDING");
                 })
                 .verifyComplete();
+
+        verify(indexingPipelineService, never()).process(any());
     }
 
     @Test
@@ -103,8 +104,6 @@ class KnowledgeBaseServiceTest {
 
         when(repository.findById(pageId)).thenReturn(Mono.just(existing));
         when(repository.save(any(KnowledgePage.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
-        when(indexingPipelineService.process(any())).thenReturn(Mono.empty());
-        when(repository.updateStatus(any(), any(), isNull())).thenReturn(Mono.just(1));
 
         StepVerifier.create(service.savePage(incoming))
                 .assertNext(saved -> {
@@ -125,6 +124,7 @@ class KnowledgeBaseServiceTest {
 
         ArgumentCaptor<KnowledgePage> savedCaptor = ArgumentCaptor.forClass(KnowledgePage.class);
         verify(repository).save(savedCaptor.capture());
-        assertThat(savedCaptor.getValue().getStatus()).isEqualTo("INDEXING");
+        assertThat(savedCaptor.getValue().getStatus()).isEqualTo("PENDING");
+        verify(indexingPipelineService, never()).process(any());
     }
 }

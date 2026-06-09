@@ -12,6 +12,7 @@ import styles from './styles/Traceability.module.css';
 interface StatusBadgeProps {
   status: RequirementStatus;
   size?: 'small' | 'medium';
+  className?: string;
 }
 
 interface TypeBadgeProps {
@@ -57,10 +58,12 @@ const getPriorityColor = (priority: RequirementPriority): string => {
   }
 };
 
-export const RequirementStatusBadge: React.FC<StatusBadgeProps> = ({ status, size = 'medium' }) => {
+const cx = (...classes: Array<string | undefined>) => classes.filter(Boolean).join(' ');
+
+export const RequirementStatusBadge: React.FC<StatusBadgeProps> = ({ status, size = 'medium', className = '' }) => {
   return (
     <span
-      className={`${styles.badge} ${styles[size]}`}
+      className={cx(styles.badge, styles[size], className)}
       style={{ backgroundColor: getStatusColor(status) }}
     >
       {getRequirementStatusLabel(status)}
@@ -71,7 +74,7 @@ export const RequirementStatusBadge: React.FC<StatusBadgeProps> = ({ status, siz
 export const RequirementTypeBadge: React.FC<TypeBadgeProps> = ({ type, size = 'medium' }) => {
   return (
     <span
-      className={`${styles.badge} ${styles[size]}`}
+      className={cx(styles.badge, styles[size])}
       style={{ backgroundColor: getTypeColor(type) }}
     >
       {getRequirementTypeLabel(type)}
@@ -82,7 +85,7 @@ export const RequirementTypeBadge: React.FC<TypeBadgeProps> = ({ type, size = 'm
 export const RequirementPriorityBadge: React.FC<PriorityBadgeProps> = ({ priority, size = 'medium' }) => {
   return (
     <span
-      className={`${styles.badge} ${styles[size]}`}
+      className={cx(styles.badge, styles[size])}
       style={{ backgroundColor: getPriorityColor(priority) }}
     >
       {getRequirementPriorityLabel(priority)}

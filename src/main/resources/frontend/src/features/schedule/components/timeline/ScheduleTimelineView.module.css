@@ -583,7 +583,7 @@
 }
 
 .card_neutral {
-    border-left-color: #94a3b8;
+    border-left-color: var(--border-color);
     background: #f8fafc;
 }
 
@@ -759,7 +759,7 @@
     grid-template-columns: 18px minmax(0, 1fr);
     gap: 8px;
     padding: 9px;
-    border: 1px solid #fecaca;
+    border: 1px solid var(--border-color);
     border-radius: 7px;
     background: #fef2f2;
     color: #991b1b;

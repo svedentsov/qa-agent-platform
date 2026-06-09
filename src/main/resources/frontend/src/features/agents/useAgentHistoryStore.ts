@@ -39,14 +39,14 @@ export const useAgentHistoryStore = create<AgentHistoryState>((set, get) => ({
     isLoading: false,
     error: null,
     page: 0,
-    pageSize: 20,
+    pageSize: 100,
     hasMore: true,
     searchTerm: '',
     selectedAgentName: null,
     testCaseId: null,
     sortState: { field: 'startedAt', desc: true },
 
-    fetchExecutions: async (page = 0, size = 20) => {
+    fetchExecutions: async (page = 0, size = 100) => {
         set({ isLoading: true, error: null, page, pageSize: size });
         try {
             const executions = await api.getAgentExecutions({ page, size });
@@ -126,7 +126,7 @@ export const useAgentHistoryStore = create<AgentHistoryState>((set, get) => ({
         return get().applySort(executions, get().sortState);
     },
 
-    fetchExecutionsByTestCase: async (testCaseId: string, page = 0, size = 20) => {
+    fetchExecutionsByTestCase: async (testCaseId: string, page = 0, size = 100) => {
         set({ isLoading: true, error: null, testCaseId, page, pageSize: size });
         try {
             const executions = await api.getAgentExecutionsByTestCase(testCaseId, { page, size });
@@ -162,7 +162,7 @@ export const useAgentHistoryStore = create<AgentHistoryState>((set, get) => ({
         isLoading: false,
         error: null,
         page: 0,
-        pageSize: 20,
+        pageSize: 100,
         hasMore: true,
         searchTerm: '',
         selectedAgentName: null,

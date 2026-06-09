@@ -81,7 +81,7 @@
 .refreshButton,
 .secondaryButton,
 .primaryButton {
-  border: 1px solid #d8e0ee;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #ffffff;
   color: #24324a;
@@ -109,7 +109,7 @@
   grid-template-columns: 2fr 1.3fr .9fr 1.15fr 1.5fr 1fr 1fr 1fr 1.2fr;
   min-height: 92px;
   overflow: hidden;
-  border: 1px solid #dbe3f1;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   padding: 16px 20px;
@@ -121,7 +121,7 @@
   flex-direction: column;
   justify-content: center;
   gap: 6px;
-  border-right: 1px solid #e5ecf6;
+  border-right: 1px solid var(--border-color);
   padding: 0 14px;
 }
 
@@ -171,7 +171,7 @@
 .diagnosticsPanel,
 .pipelineComparisonPanel {
   min-width: 0;
-  border: 1px solid #dbe3f1;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
 }
@@ -187,7 +187,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid #e5ecf6;
+  border-bottom: 1px solid var(--border-color);
   padding: 0 16px;
 }
 
@@ -208,7 +208,7 @@
 .iconButton {
   width: 32px;
   height: 32px;
-  border: 1px solid #d8e0ee;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #ffffff;
   color: #334155;
@@ -218,7 +218,7 @@
 .eventTools {
   display: grid;
   gap: 8px;
-  border-bottom: 1px solid #e5ecf6;
+  border-bottom: 1px solid var(--border-color);
   padding: 10px 12px;
 }
 
@@ -228,7 +228,7 @@
   align-items: center;
   gap: 6px;
   min-height: 32px;
-  border: 1px solid #d8e0ee;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   color: #64748b;
   padding: 0 9px;
@@ -251,7 +251,7 @@
 
 .eventFilters button {
   min-height: 26px;
-  border: 1px solid #d8e0ee;
+  border: 1px solid var(--border-color);
   border-radius: 5px;
   background: #ffffff;
   color: #334155;
@@ -354,7 +354,7 @@
 .eventFooter {
   display: flex;
   align-items: center;
-  border-top: 1px solid #e5ecf6;
+  border-top: 1px solid var(--border-color);
   color: #475569;
   font-size: 12px;
   padding: 0 16px;
@@ -384,7 +384,7 @@
 .timelineTabs {
   display: flex;
   align-items: center;
-  border-bottom: 1px solid #e5ecf6;
+  border-bottom: 1px solid var(--border-color);
   padding: 0 10px;
 }
 
@@ -510,7 +510,7 @@
   height: 0;
   border-top: 5px solid transparent;
   border-bottom: 5px solid transparent;
-  border-left: 7px solid #94a3b8;
+  border-left: 7px solid var(--border-color);
   content: "";
 }
 
@@ -619,7 +619,7 @@
 .counterBox {
   display: grid;
   gap: 6px;
-  border: 1px solid #dbe3f1;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   padding: 8px;
 }
@@ -639,7 +639,7 @@
 }
 
 .stepDetailsPanel {
-  border-top: 1px solid #e5ecf6;
+  border-top: 1px solid var(--border-color);
   background: #fbfdff;
 }
 
@@ -674,7 +674,7 @@
   min-width: 0;
   flex-direction: column;
   gap: 4px;
-  border: 1px solid #dbe3f1;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #ffffff;
   padding: 8px;
@@ -706,7 +706,7 @@
   align-items: center;
   justify-content: space-between;
   height: 38px;
-  border-bottom: 1px solid #e5ecf6;
+  border-bottom: 1px solid var(--border-color);
   padding: 0 16px;
 }
 
@@ -738,7 +738,7 @@
 
 .currentTaskProgress,
 .currentTaskEta {
-  border-left: 1px solid #e5ecf6;
+  border-left: 1px solid var(--border-color);
   padding-left: 16px;
 }
 
@@ -835,7 +835,7 @@
   min-width: 0;
   flex-direction: column;
   gap: 3px;
-  border: 1px solid #e5ecf6;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #fbfdff;
   padding: 8px;
@@ -880,7 +880,7 @@
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 8px;
-  border-top: 1px solid #e5ecf6;
+  border-top: 1px solid var(--border-color);
   padding-top: 6px;
 }
 
@@ -964,8 +964,8 @@
   min-width: 0;
   flex-direction: column;
   gap: 8px;
-  border-right: 1px solid #e5ecf6;
-  border-bottom: 1px solid #e5ecf6;
+  border-right: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
   padding: 12px;
 }
 
@@ -1045,7 +1045,7 @@
   min-width: 0;
   flex-direction: column;
   gap: 8px;
-  border: 1px solid #dbe3f1;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   padding: 12px;
@@ -1096,7 +1096,7 @@
 .decisionItem {
   display: grid;
   gap: 4px;
-  border-top: 1px solid #e5ecf6;
+  border-top: 1px solid var(--border-color);
   padding-top: 8px;
 }
 
@@ -1117,7 +1117,7 @@
 
 .comparisonRow {
   grid-template-columns: minmax(0, 1fr) auto auto;
-  border-top: 1px solid #e5ecf6;
+  border-top: 1px solid var(--border-color);
   padding-top: 8px;
 }
 
@@ -1239,7 +1239,7 @@
   width: min(460px, 100%);
   flex-direction: column;
   gap: 12px;
-  border: 1px solid #dbe3f1;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   padding: 14px;
@@ -1258,7 +1258,7 @@
   width: 100%;
   box-sizing: border-box;
   resize: vertical;
-  border: 1px solid #d8e0ee;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   color: #0f172a;
   font: inherit;
@@ -1283,7 +1283,7 @@
 .skeletonHeader,
 .skeletonMeta,
 .skeletonGrid {
-  border: 1px solid #dbe3f1;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
 }
@@ -1345,7 +1345,7 @@
 .recentRunCard {
   display: grid;
   gap: 12px;
-  border: 1px solid #dbe3f1;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   padding: 14px;
@@ -1446,7 +1446,7 @@
 
   .metaItem {
     min-height: 56px;
-    border-bottom: 1px solid #e5ecf6;
+    border-bottom: 1px solid var(--border-color);
   }
 
   .stepDetailsGrid {

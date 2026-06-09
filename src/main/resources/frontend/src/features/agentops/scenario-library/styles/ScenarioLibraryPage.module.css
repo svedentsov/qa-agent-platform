@@ -47,7 +47,7 @@
 .secondaryButton,
 .actionButton,
 .iconButton {
-  border: 1px solid #d0d5dd;
+  border: 1px solid var(--border-color);
   background: #ffffff;
   color: #344054;
   height: 34px;
@@ -117,7 +117,7 @@
 
 .savedViews button {
   height: 30px;
-  border: 1px solid #d0d5dd;
+  border: 1px solid var(--border-color);
   background: #ffffff;
   color: #344054;
   border-radius: 7px;
@@ -134,7 +134,7 @@
 .filterSelect,
 .attentionFilter {
   height: 38px;
-  border: 1px solid #d0d5dd;
+  border: 1px solid var(--border-color);
   background: #ffffff;
   border-radius: 7px;
   display: flex;
@@ -182,7 +182,7 @@
 
 .kpiTile {
   min-height: 74px;
-  border: 1px solid #e4e7ec;
+  border: 1px solid var(--border-color);
   background: #ffffff;
   border-radius: 7px;
   padding: 12px 14px;
@@ -227,7 +227,7 @@
 
 .tablePanel,
 .detailPanel {
-  border: 1px solid #e4e7ec;
+  border: 1px solid var(--border-color);
   background: #ffffff;
   border-radius: 8px;
   min-width: 0;
@@ -240,7 +240,7 @@
 .panelToolbar {
   min-height: 52px;
   padding: 10px 12px;
-  border-bottom: 1px solid #e4e7ec;
+  border-bottom: 1px solid var(--border-color);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -249,7 +249,7 @@
 
 .bulkBar {
   min-height: 42px;
-  border-bottom: 1px solid #e4e7ec;
+  border-bottom: 1px solid var(--border-color);
   background: #f8fbff;
   display: flex;
   align-items: center;
@@ -306,7 +306,7 @@
   padding: 0 10px;
   background: #f9fafb;
   color: #475467;
-  border-bottom: 1px solid #e4e7ec;
+  border-bottom: 1px solid var(--border-color);
   font-size: 11px;
   text-align: left;
   font-weight: 800;
@@ -351,7 +351,7 @@
 .packageTable td {
   height: 56px;
   padding: 8px 10px;
-  border-bottom: 1px solid #eaecf0;
+  border-bottom: 1px solid var(--border-color);
   color: #344054;
   font-size: 12px;
   vertical-align: middle;
@@ -467,7 +467,7 @@
 }
 
 .levelStack span {
-  border: 1px solid #d0d5dd;
+  border: 1px solid var(--border-color);
   border-radius: 5px;
   padding: 1px 5px;
   color: #475467;
@@ -550,7 +550,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-top: 1px solid #e4e7ec;
+  border-top: 1px solid var(--border-color);
   color: #667085;
   font-size: 12px;
 }
@@ -574,7 +574,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  border-bottom: 1px solid #e4e7ec;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .detailHeader h2 {
@@ -604,7 +604,7 @@
   align-items: stretch;
   gap: 4px;
   padding: 0 10px;
-  border-bottom: 1px solid #e4e7ec;
+  border-bottom: 1px solid var(--border-color);
   overflow-x: auto;
 }
 
@@ -649,7 +649,7 @@
 }
 
 .metricBox {
-  border: 1px solid #e4e7ec;
+  border: 1px solid var(--border-color);
   border-radius: 7px;
   padding: 10px;
   display: grid;
@@ -677,7 +677,7 @@
 .listSection,
 .timeline,
 .metricsPanel {
-  border: 1px solid #e4e7ec;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 12px;
   margin-bottom: 12px;
@@ -754,7 +754,7 @@
   display: grid;
   gap: 4px;
   min-height: 92px;
-  border: 1px solid #e4e7ec;
+  border: 1px solid var(--border-color);
   border-radius: 7px;
   background: #ffffff;
   padding: 10px;
@@ -813,7 +813,7 @@
 .qualityGrid input,
 .qualityGrid select {
   height: 32px;
-  border: 1px solid #d0d5dd;
+  border: 1px solid var(--border-color);
   border-radius: 7px;
   padding: 0 8px;
   min-width: 0;
@@ -859,7 +859,7 @@
 }
 
 .splitBand > div {
-  border: 1px solid #e4e7ec;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 12px;
   min-width: 0;
@@ -922,7 +922,7 @@
 
 .runForm input {
   height: 34px;
-  border: 1px solid #d0d5dd;
+  border: 1px solid var(--border-color);
   border-radius: 7px;
   padding: 0 10px;
   font-size: 12px;
@@ -953,7 +953,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 12px;
   padding: 11px 0;
-  border-bottom: 1px solid #eaecf0;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .scenarioItem:first-child,
@@ -1093,7 +1093,7 @@
 }
 
 .failureBlock {
-  border-top: 1px solid #eaecf0;
+  border-top: 1px solid var(--border-color);
   padding-top: 12px;
   display: grid;
   gap: 7px;
@@ -1110,7 +1110,7 @@
 
 .approvalSummary {
   min-height: 34px;
-  border: 1px solid #e4e7ec;
+  border: 1px solid var(--border-color);
   background: #f8fafc;
   border-radius: 7px;
   display: flex;

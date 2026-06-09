@@ -15,7 +15,7 @@
     margin: 0 16px 16px;
     overflow: hidden;
     background: #ffffff;
-    border: 1px solid #ececf1;
+    border: 1px solid var(--border-color);
     border-top: 0;
     border-radius: 0 0 12px 12px;
 }
@@ -38,7 +38,7 @@
 }
 
 .sourcePane {
-    border-right: 1px solid #ececf1;
+    border-right: 1px solid var(--border-color);
 }
 
 .paneHeader {
@@ -48,7 +48,7 @@
     padding: 0 16px;
     color: hsl(var(--muted-foreground));
     background: #ffffff;
-    border-bottom: 1px solid #ececf1;
+    border-bottom: 1px solid var(--border-color);
     font-size: 0.8125rem;
     font-weight: 600;
     line-height: 1.25rem;
@@ -103,9 +103,9 @@
     max-height: 280px;
     margin: 0 16px;
     background: #ffffff;
-    border-right: 1px solid #ececf1;
-    border-bottom: 1px solid #ececf1;
-    border-left: 1px solid #ececf1;
+    border-right: 1px solid var(--border-color);
+    border-bottom: 1px solid var(--border-color);
+    border-left: 1px solid var(--border-color);
 }
 
 .rawMarkdownHeader {
@@ -115,7 +115,7 @@
     padding: 0 16px;
     color: hsl(var(--muted-foreground));
     background: #ffffff;
-    border-bottom: 1px solid #ececf1;
+    border-bottom: 1px solid var(--border-color);
     font-size: 0.8125rem;
     font-weight: 600;
     line-height: 1.25rem;
@@ -151,6 +151,16 @@
     overflow: hidden;
 }
 
+.viewerWrapper {
+    background: hsl(var(--background));
+}
+
+.viewerScroll {
+    flex: 1;
+    min-width: 0;
+    background: hsl(var(--background));
+}
+
 .editorBodyWithToc {
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--table-of-contents-width, 220px);
@@ -176,7 +186,7 @@
     display: flex;
     flex-direction: column;
     background: hsl(var(--background));
-    overflow-x: hidden;
+    overflow-x: auto;
     overflow-y: auto;
     min-height: 0;
     height: 100%;
@@ -277,7 +287,7 @@
     .sourcePane {
         min-height: 36vh;
         border-right: 0;
-        border-bottom: 1px solid #ececf1;
+        border-bottom: 1px solid var(--border-color);
     }
 
     .previewSurface {

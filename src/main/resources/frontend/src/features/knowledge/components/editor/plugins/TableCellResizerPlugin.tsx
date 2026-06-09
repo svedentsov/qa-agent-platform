@@ -462,12 +462,20 @@ function TableCellResizer({ editor }: { editor: LexicalEditor }): JSX.Element {
 
 export default function TableCellResizerPlugin(): null | ReactPortal {
   const [editor] = useLexicalComposerContext();
+  const [isEditable, setIsEditable] = useState(() => editor.isEditable());
+
+  useEffect(() => {
+    setIsEditable(editor.isEditable());
+    return editor.registerEditableListener((editable) => {
+      setIsEditable(editable);
+    });
+  }, [editor]);
 
   return useMemo(
     () =>
-      editor.isEditable()
+      isEditable
         ? createPortal(<TableCellResizer editor={editor} />, document.body)
         : null,
-    [editor],
+    [editor, isEditable],
   );
 }

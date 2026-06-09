@@ -1,7 +1,7 @@
 .panel {
   background: white;
   border-radius: 12px;
-  border: 1px solid #e9ecef;
+  border: 1px solid var(--border-color);
   overflow: hidden;
 }
 
@@ -10,7 +10,7 @@
   align-items: center;
   gap: 12px;
   padding: 16px 20px;
-  border-bottom: 1px solid #e9ecef;
+  border-bottom: 1px solid var(--border-color);
   background: #f8f9fa;
 }
 
@@ -83,7 +83,7 @@
   justify-content: space-between;
   padding: 10px 16px;
   background: #e7f5ff;
-  border-bottom: 1px solid #d0ebff;
+  border-bottom: 1px solid var(--border-color);
   font-size: 13px;
   color: #1971c2;
 }
@@ -120,7 +120,7 @@
   gap: 12px;
   padding: 10px 16px;
   background: #f8f9fa;
-  border-bottom: 1px solid #e9ecef;
+  border-bottom: 1px solid var(--border-color);
   font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
@@ -133,7 +133,7 @@
   grid-template-columns: 40px 120px 1fr 100px 80px;
   gap: 12px;
   padding: 12px 16px;
-  border-bottom: 1px solid #f1f3f5;
+  border-bottom: 1px solid var(--border-color);
   align-items: center;
 }
 
@@ -269,7 +269,7 @@
   justify-content: space-between;
   align-items: center;
   padding: 16px 20px;
-  border-bottom: 1px solid #e9ecef;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .modalHeader h4 {
@@ -308,7 +308,7 @@
 .modalTextarea {
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid #ced4da;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   font-size: 14px;
   font-family: inherit;
@@ -326,14 +326,14 @@
   justify-content: flex-end;
   gap: 10px;
   padding: 16px 20px;
-  border-top: 1px solid #e9ecef;
+  border-top: 1px solid var(--border-color);
   background: #f8f9fa;
 }
 
 .modalCancelButton {
   padding: 8px 16px;
   background: white;
-  border: 1px solid #dee2e6;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   font-size: 14px;
   color: #495057;

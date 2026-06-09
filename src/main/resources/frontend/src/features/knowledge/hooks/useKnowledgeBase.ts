@@ -59,6 +59,7 @@ export function useKnowledgeBase(
     }, [selectedSpaceId, spacePageIds, spaceFileIds]);
 
     const unifiedItems = useMemo((): UnifiedItem[] => {
+        const filePageStatusByFileId = new Map<string, UnifiedItem['status']>();
         const pages: UnifiedItem[] = knowledgePages.map(p => ({
             id: p.id!,
             type: 'page',
@@ -79,6 +80,15 @@ export function useKnowledgeBase(
             spaceId: p.spaceId,
             originalItem: p
         }));
+        knowledgePages.forEach(page => {
+            if (!page.sourceFileId) {
+                return;
+            }
+            if (page.sourceFragmentType && page.sourceFragmentType !== 'FULL_FILE') {
+                return;
+            }
+            filePageStatusByFileId.set(page.sourceFileId, page.status || 'PENDING');
+        });
 
         const files: UnifiedItem[] = (filesPage?.content || []).map((f: FileDto) => ({
             id: f.id,
@@ -89,7 +99,7 @@ export function useKnowledgeBase(
             updatedAt: f.updatedAt,
             mimeType: f.mimeType,
             fileName: f.fileName,
-            status: reindexingIds.has(f.id) ? 'INDEXING' : 'SUCCESS',
+            status: reindexingIds.has(f.id) ? 'INDEXING' : (filePageStatusByFileId.get(f.id) ?? 'PENDING'),
             spaceId: f.spaceId,
             originalItem: f
         }));
@@ -155,9 +165,7 @@ export function useKnowledgeBase(
         if (statusFilter !== 'ALL') {
             filtered = filtered.filter(item => {
                 if (item.type === 'file') {
-                    if (statusFilter === 'SUCCESS') return item.status === 'SUCCESS';
-                    if (statusFilter === 'INDEXING') return item.status === 'INDEXING';
-                    return false;
+                    return item.status === statusFilter || (statusFilter === 'PENDING' && !item.status);
                 }
                 return item.status === statusFilter || (statusFilter === 'PENDING' && !item.status);
             });
@@ -184,7 +192,7 @@ export function useKnowledgeBase(
         return {
             totalPages: pages.length,
             totalFiles: files.length,
-            indexedCount: pages.filter(p => p.status === 'SUCCESS').length + files.length,
+            indexedCount: pages.filter(p => p.status === 'SUCCESS').length + files.filter(file => file.status === 'SUCCESS').length,
             errorCount: pages.filter(p => p.status === 'FAILED').length,
             totalSize: (filteredAndSortedItems.reduce((acc, i) => acc + i.size, 0) / 1024).toFixed(2)
         };

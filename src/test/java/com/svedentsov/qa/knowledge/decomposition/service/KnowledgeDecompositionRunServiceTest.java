@@ -1,5 +1,6 @@
 package com.svedentsov.qa.knowledge.decomposition.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.knowledge.agent.RequirementDecompositionOrchestrator;
 import com.svedentsov.qa.knowledge.decomposition.domain.KnowledgeDecompositionRun;
 import com.svedentsov.qa.knowledge.decomposition.dto.StartKnowledgeDecompositionRunRequest;
@@ -44,6 +45,9 @@ class KnowledgeDecompositionRunServiceTest {
     private RequirementDecompositionOrchestrator orchestrator;
 
     @Mock
+    private KnowledgeDecompositionProfileService profileService;
+
+    @Mock
     private SecurityContextAccessor securityContextAccessor;
 
     private KnowledgeDecompositionRunService service;
@@ -55,7 +59,9 @@ class KnowledgeDecompositionRunServiceTest {
                 fileMetadataRepository,
                 knowledgePageRepository,
                 orchestrator,
-                securityContextAccessor);
+                profileService,
+                securityContextAccessor,
+                new ObjectMapper());
         when(securityContextAccessor.getCurrentUsername()).thenReturn(Mono.just(USERNAME));
     }
 

@@ -20,7 +20,6 @@ public class RequirementFragmentDeduplicatorTool implements AgentTool<
         List<RequirementFragmentDeduplicatorTool.DeduplicatedFragment>> {
 
     public static final String NAME = "requirement-fragment-deduplicator-tool";
-    private static final String SOURCE_FRAGMENT_TYPE_REQUIREMENT = "REQUIREMENT";
 
     private final KnowledgePageRepository knowledgePageRepository;
 
@@ -55,11 +54,11 @@ public class RequirementFragmentDeduplicatorTool implements AgentTool<
                 ? knowledgePageRepository.findBySourceFileIdAndSourceFragmentId(fileId, fragment.sourceFragmentId())
                 : Mono.empty();
         Mono<KnowledgePage> byHash = hasText(fragment.contentHash())
-                ? knowledgePageRepository.findLatestBySourceFileIdAndSourceContentHash(fileId, fragment.contentHash())
+                ? findByFileHash(fileId, fragment)
                 : Mono.empty();
         Mono<KnowledgePage> byOrder = fragment.order() > 0
                 ? knowledgePageRepository.findLatestBySourceFileIdAndSourceFragmentTypeAndSourceOrder(
-                fileId, SOURCE_FRAGMENT_TYPE_REQUIREMENT, fragment.order())
+                fileId, sourceFragmentType(fragment), fragment.order())
                 : Mono.empty();
         return byFragmentId.switchIfEmpty(byHash).switchIfEmpty(byOrder);
     }
@@ -69,13 +68,39 @@ public class RequirementFragmentDeduplicatorTool implements AgentTool<
                 ? knowledgePageRepository.findBySourcePageIdAndSourceFragmentId(pageId, fragment.sourceFragmentId())
                 : Mono.empty();
         Mono<KnowledgePage> byHash = hasText(fragment.contentHash())
-                ? knowledgePageRepository.findLatestBySourcePageIdAndSourceContentHash(pageId, fragment.contentHash())
+                ? findByPageHash(pageId, fragment)
                 : Mono.empty();
         Mono<KnowledgePage> byOrder = fragment.order() > 0
                 ? knowledgePageRepository.findLatestBySourcePageIdAndSourceFragmentTypeAndSourceOrder(
-                pageId, SOURCE_FRAGMENT_TYPE_REQUIREMENT, fragment.order())
+                pageId, sourceFragmentType(fragment), fragment.order())
                 : Mono.empty();
         return byFragmentId.switchIfEmpty(byHash).switchIfEmpty(byOrder);
+    }
+
+    private String sourceFragmentType(RequirementFragment fragment) {
+        return hasText(fragment.fragmentType()) ? fragment.fragmentType() : "REQUIREMENT";
+    }
+
+    private Mono<KnowledgePage> findByFileHash(UUID fileId, RequirementFragment fragment) {
+        if (!hasText(fragment.categoryKey())) {
+            return knowledgePageRepository.findLatestBySourceFileIdAndSourceContentHash(fileId, fragment.contentHash());
+        }
+        return knowledgePageRepository.findLatestBySourceFileIdAndSourceContentHashAndCategoryKey(
+                        fileId,
+                        fragment.contentHash(),
+                        fragment.categoryKey())
+                .switchIfEmpty(knowledgePageRepository.findLatestBySourceFileIdAndSourceContentHash(fileId, fragment.contentHash()));
+    }
+
+    private Mono<KnowledgePage> findByPageHash(UUID pageId, RequirementFragment fragment) {
+        if (!hasText(fragment.categoryKey())) {
+            return knowledgePageRepository.findLatestBySourcePageIdAndSourceContentHash(pageId, fragment.contentHash());
+        }
+        return knowledgePageRepository.findLatestBySourcePageIdAndSourceContentHashAndCategoryKey(
+                        pageId,
+                        fragment.contentHash(),
+                        fragment.categoryKey())
+                .switchIfEmpty(knowledgePageRepository.findLatestBySourcePageIdAndSourceContentHash(pageId, fragment.contentHash()));
     }
 
     private boolean hasText(String value) {

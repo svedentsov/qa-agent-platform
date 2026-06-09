@@ -13,6 +13,10 @@ spring:
     allow-bean-definition-overriding: true
   lifecycle:
     timeout-per-shutdown-phase: 20s
+  task:
+    scheduling:
+      pool:
+        size: 8
   reactor:
     netty:
       resources:
@@ -254,6 +258,17 @@ app:
       FAST_RELIABLE: "gpt-oss:20b"
       BALANCED: "gpt-oss:20b"
       VISION: "gpt-oss:20b"
+    openai:
+      enabled: ${OPENAI_ENABLED:false}
+      base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1}
+      organization: ${OPENAI_ORGANIZATION:}
+      project: ${OPENAI_PROJECT:}
+      default-model: ${OPENAI_MODEL:}
+      models:
+        FASTEST: ${OPENAI_MODEL_FASTEST:${OPENAI_MODEL:}}
+        FAST_RELIABLE: ${OPENAI_MODEL_FAST_RELIABLE:${OPENAI_MODEL:}}
+        BALANCED: ${OPENAI_MODEL_BALANCED:${OPENAI_MODEL:}}
+        VISION: ${OPENAI_MODEL_VISION:${OPENAI_MODEL:}}
 
   ai-agent-testing:
     execution:
@@ -264,6 +279,20 @@ app:
       sequential-context-enrichment: true
       sequential-history-limit: 12
       adaptive-candidate-limit: 20
+
+  artifact-agent:
+    worker:
+      enabled: true
+      poll-delay-ms: 5000
+      batch-size: 4
+      stage-dispatch-size: 6
+      run-fetch-size: 6
+      run-concurrency: 2
+      stale-run-timeout-ms: 600000
+      stale-recovery-enabled: true
+      stale-recovery-delay-ms: 60000
+      stale-recovery-timeout-ms: 1800000
+      stale-recovery-batch-size: 10
 
   prompt:
     rag-template-path: "rag-prompt.ftl"
@@ -470,7 +499,7 @@ app:
     test-files:
       path: "src/test/java"
       scheduler:
-        enabled: true
+        enabled: false
         cron: "0 0 5 * * ?"
 
   knowledge-domains:
@@ -515,7 +544,7 @@ app:
 
   finops:
     quotas:
-      enabled: true
+      enabled: false
       default-tier: "free"
       tiers:
         free:

@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { FC, RefObject } from 'react';
 import { Loader2 } from 'lucide-react';
+import { ScrollOverlay } from '../../scroll';
 import { ProjectSidebarHeader, ProjectSidebarList } from '../molecules';
 import type { ProjectSidebarProps } from '../types';
 import styles from '../styles/ProjectSidebar.module.css';
@@ -49,6 +50,7 @@ export const ProjectSidebar: FC<ProjectSidebarProps> = ({
   className = '',
   contentRef: externalContentRef,
   onContentScroll,
+  variant = 'default',
 }) => {
   const internalContentRef = useRef<HTMLDivElement>(null);
   const contentRef = externalContentRef ?? internalContentRef;
@@ -58,6 +60,7 @@ export const ProjectSidebar: FC<ProjectSidebarProps> = ({
   const sidebarClasses = [
     styles.sidebar,
     isContentScrollable ? styles.isScrollable : '',
+    variant === 'docsTree' ? styles.docsTree : '',
     className,
   ].filter(Boolean).join(' ');
 
@@ -79,9 +82,11 @@ export const ProjectSidebar: FC<ProjectSidebarProps> = ({
         onCreate={onCreate}
       />
 
-      <div
+      <ScrollOverlay
         ref={contentRef}
-        className={`${styles.content} customScrollbar`}
+        className={styles.content}
+        hideHorizontalScrollbar
+        hideScrollbarsWhenIdle
         onScroll={onContentScroll}
       >
         {isLoading ? (
@@ -101,9 +106,10 @@ export const ProjectSidebar: FC<ProjectSidebarProps> = ({
             onMoveItem={onMoveItem}
             allowDropInto={allowDropInto}
             filterItem={filterItem}
+            variant={variant}
           />
         )}
-      </div>
+      </ScrollOverlay>
     </aside>
   );
 };

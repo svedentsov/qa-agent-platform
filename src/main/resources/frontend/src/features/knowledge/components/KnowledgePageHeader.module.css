@@ -1,9 +1,10 @@
 .knowledgePageHeader {
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: 8px;
     height: 48px;
     min-height: 48px;
+    max-height: 48px;
     padding: 0 16px;
     border-bottom: 1px solid hsl(var(--border));
     background-color: hsl(var(--background));
@@ -12,10 +13,20 @@
     z-index: 10;
     box-sizing: border-box;
     flex-shrink: 0;
+    flex-wrap: nowrap;
+    overflow: visible;
 }
 
 .spacesSlot {
-    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: visible;
+}
+
+.spacesSlot > * {
     min-width: 0;
 }
 
@@ -24,6 +35,20 @@
     align-items: center;
     justify-content: flex-end;
     gap: 8px;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    white-space: nowrap;
+    scrollbar-width: none;
+}
+
+.pageHeaderActions::-webkit-scrollbar {
+    display: none;
+}
+
+.pageHeaderActions > * {
     flex: 0 0 auto;
 }
 
@@ -34,18 +59,17 @@
     flex: 0 0 36px;
 }
 
+.homeButton {
+    flex: 0 0 36px;
+}
+
 @media (max-width: 1080px) {
     .knowledgePageHeader {
-        align-items: stretch;
-        flex-direction: column;
         gap: 8px;
-        height: auto;
-        padding: 8px 16px;
+        padding: 0 12px;
     }
 
     .pageHeaderActions {
-        justify-content: flex-start;
-        overflow-x: auto;
-        width: 100%;
+        justify-content: flex-end;
     }
 }

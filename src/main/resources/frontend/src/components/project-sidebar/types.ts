@@ -8,6 +8,8 @@ export interface ProjectSidebarMetric {
   icon?: ReactNode;
 }
 
+export type ProjectSidebarVariant = 'default' | 'docsTree';
+
 export interface ProjectSidebarItem {
   id: string;
   title: string;
@@ -18,7 +20,11 @@ export interface ProjectSidebarItem {
   iconAriaLabel?: string;
   iconAriaExpanded?: boolean;
   onIconClick?: () => void;
+  actionIcon?: ReactNode;
   trailingText?: ReactNode;
+  treeToggleLabel?: string;
+  treeToggleExpanded?: boolean;
+  onTreeToggle?: () => void;
   archived?: boolean;
   archivedLabel?: string;
   metrics?: ProjectSidebarMetric[];
@@ -64,4 +70,5 @@ export interface ProjectSidebarProps {
   className?: string;
   contentRef?: RefObject<HTMLDivElement>;
   onContentScroll?: () => void;
+  variant?: ProjectSidebarVariant;
 }

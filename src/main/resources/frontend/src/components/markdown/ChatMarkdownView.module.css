@@ -1,0 +1,119 @@
+.chatMessageContainer {
+    flex-grow: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 1rem 1.5rem;
+}
+
+.messagesWrapper {
+    max-width: 100%;
+    width: 100%;
+    margin: 0 auto;
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+.messagesWrapperCentered {
+    max-width: 100%;
+}
+
+.messageAnchor {
+    display: flow-root;
+    width: 100%;
+    min-width: 0;
+}
+
+.messageWrapper {
+    --message-opposite-gutter: clamp(0.75rem, 2vw, 2rem);
+    display: flex;
+    margin-bottom: 0.75rem;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    outline: none;
+    border-radius: var(--radius);
+}
+
+.messageWrapper.isEditing {
+    width: 100%;
+    max-width: 100%;
+}
+
+.user {
+    justify-content: flex-end;
+    margin-left: auto;
+    padding-left: var(--message-opposite-gutter);
+}
+
+.assistant {
+    justify-content: flex-start;
+    margin-right: auto;
+    max-width: 100%;
+    padding-right: var(--message-opposite-gutter);
+}
+
+.contentWrapper {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.messageWrapper:not(.isEditing) .contentWrapper {
+    width: 100%;
+    max-width: 100%;
+}
+
+.messageWrapper:not(.isEditing).user .contentWrapper {
+    align-self: flex-end;
+    align-items: flex-end;
+}
+
+.messageWrapper:not(.isEditing).assistant .contentWrapper {
+    align-self: flex-start;
+    align-items: flex-start;
+    width: 100%;
+    max-width: 100%;
+}
+
+.bubble {
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius);
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    line-height: var(--line-height-normal);
+    box-sizing: border-box;
+    max-width: 100%;
+}
+
+.userBubble {
+    width: fit-content;
+    max-width: 100%;
+    background-color: hsl(var(--accent));
+    color: hsl(var(--accent-foreground));
+    --chatgpt-fg-default: hsl(var(--accent-foreground));
+    --chatgpt-fg-muted: hsl(var(--accent-foreground) / 0.78);
+    --chatgpt-bg-default: transparent;
+    --chatgpt-bg-soft: hsl(var(--background) / 0.72);
+    --chatgpt-bg-inline-code: hsl(var(--background) / 0.68);
+    --chatgpt-border-default: hsl(var(--border-subtle));
+    --chatgpt-border-subtle: hsl(var(--border-subtle));
+    border-radius: var(--radius) 0.25rem var(--radius) var(--radius);
+    box-shadow:
+        0 3px 8px -5px hsl(var(--foreground) / 0.22),
+        0 1px 3px hsl(var(--foreground) / 0.08);
+}
+
+.messageWrapper:not(.isEditing).user .userBubble {
+    align-self: flex-end;
+}
+
+.assistantBubble {
+    background-color: transparent;
+    color: hsl(var(--foreground));
+    border: none;
+    padding: 0;
+    width: 100%;
+}

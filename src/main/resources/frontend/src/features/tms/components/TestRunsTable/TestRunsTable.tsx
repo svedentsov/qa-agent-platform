@@ -178,7 +178,7 @@ export const TestRunsTable: React.FC<TestRunsTableProps> = ({
 
             case 'status':
               return (
-                <Badge color={RunStatusColors[run.status]} size="sm">
+                <Badge color={RunStatusColors[run.status]} size="sm" className={styles.statusBadge}>
                   {getStatusIcon(run.status)}
                   <span style={{ marginLeft: '4px' }}>{RunStatusLabels[run.status]}</span>
                 </Badge>

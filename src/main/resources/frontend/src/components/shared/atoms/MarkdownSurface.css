@@ -580,6 +580,58 @@
     background: rgb(16 163 127 / 0.18);
 }
 
+.markdown-surface .editor-table {
+    width: max-content;
+    min-width: 100%;
+    max-width: none;
+    margin: 0.75rem 0 0.25rem;
+    table-layout: auto;
+    border: 1px solid hsl(var(--border));
+    border-collapse: separate;
+    border-spacing: 0;
+    border-radius: var(--radius);
+    background: hsl(var(--background));
+    overflow: hidden;
+}
+
+.markdown-surface .editor-table .editor-table-cell {
+    min-width: 110px;
+    height: 36px;
+    padding: 0 0.75rem;
+    vertical-align: middle;
+    white-space: nowrap;
+    word-break: normal;
+    overflow-wrap: normal;
+    border: 0;
+    border-right: 1px solid var(--chatgpt-table-border);
+    border-bottom: 1px solid var(--chatgpt-table-border);
+}
+
+.markdown-surface .editor-table .editor-table-cell:first-child {
+    min-width: 56px;
+}
+
+.markdown-surface .editor-table .editor-table-row > .editor-table-cell:last-child {
+    border-right: 0;
+}
+
+.markdown-surface .editor-table .editor-table-row:last-child > .editor-table-cell {
+    border-bottom: 0;
+}
+
+.markdown-surface .editor-table .editor-table-cell-header {
+    font-weight: 600 !important;
+    background: hsl(var(--muted) / 0.62);
+}
+
+.markdown-surface .editor-table .editor-table-row {
+    background-color: transparent;
+}
+
+.markdown-surface .editor-table .editor-table-row:nth-child(2n) {
+    background: hsl(var(--background));
+}
+
 .markdown-surface img,
 .markdown-surface .editor-image {
     box-sizing: content-box;
@@ -813,7 +865,7 @@
 
 .editor-table-cell-action-button {
     background: var(--chatgpt-bg-default, #ffffff);
-    border: 1px solid var(--chatgpt-border-default, #d9d9e3);
+    border: 1px solid var(--chatgpt-border-default, var(--border-color));
     border-radius: 6px;
     padding: 4px;
     cursor: pointer;
@@ -856,7 +908,7 @@
     height: 24px;
     padding: 4px;
     background: var(--chatgpt-bg-default, #ffffff);
-    border: 1px solid var(--chatgpt-border-default, #d9d9e3);
+    border: 1px solid var(--chatgpt-border-default, var(--border-color));
     border-radius: 6px;
     cursor: pointer;
 }
@@ -944,10 +996,15 @@
         width: calc(100% - 32px);
     }
 
-    .markdown-surface table,
-    .markdown-surface .editor-table {
+    .markdown-surface table {
         display: table;
         width: 100%;
+        min-width: 100%;
+    }
+
+    .markdown-surface .editor-table {
+        display: table;
+        width: max-content;
         min-width: 100%;
     }
 }

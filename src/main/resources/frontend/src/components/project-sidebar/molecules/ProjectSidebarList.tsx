@@ -1,5 +1,11 @@
-import type { DragEvent, FC, ReactNode } from 'react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import type {
+  DragEvent,
+  FC,
+  MouseEvent as ReactMouseEvent,
+  PointerEvent as ReactPointerEvent,
+  ReactNode,
+} from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ProjectSidebarItem } from './ProjectSidebarItem';
 import type {
   ProjectSidebarFilter,
@@ -8,10 +14,52 @@ import type {
   ProjectSidebarMoveHandler,
   ProjectSidebarReorderHandler,
   ProjectSidebarDropPlacement,
+  ProjectSidebarVariant,
 } from '../types';
 import styles from '../styles/ProjectSidebar.module.css';
 
 const END_DROP_TARGET_ID = '__project-sidebar-drop-end__';
+const ITEM_ID_DATA_ATTRIBUTE = 'data-project-sidebar-item-id';
+const ITEM_ID_SELECTOR = `[${ITEM_ID_DATA_ATTRIBUTE}]`;
+const RETAINED_HOVER_TTL_MS = 2000;
+
+let retainedHoveredItem: { id: string; expiresAt: number } | null = null;
+
+const getRetainedHoveredItemId = () => {
+  if (!retainedHoveredItem) {
+    return null;
+  }
+
+  if (retainedHoveredItem.expiresAt < Date.now()) {
+    retainedHoveredItem = null;
+    return null;
+  }
+
+  return retainedHoveredItem.id;
+};
+
+const retainHoveredItemId = (itemId: string | null) => {
+  retainedHoveredItem = itemId
+    ? { id: itemId, expiresAt: Date.now() + RETAINED_HOVER_TTL_MS }
+    : null;
+};
+
+const getItemIdAtPointerPosition = (pointerPosition: { x: number; y: number } | null) => {
+  if (
+    !pointerPosition ||
+    typeof document === 'undefined' ||
+    typeof document.elementFromPoint !== 'function'
+  ) {
+    return null;
+  }
+
+  const elementAtPointer = document.elementFromPoint(pointerPosition.x, pointerPosition.y);
+  const itemElement = elementAtPointer instanceof Element
+    ? elementAtPointer.closest<HTMLElement>(ITEM_ID_SELECTOR)
+    : null;
+
+  return itemElement?.dataset.projectSidebarItemId ?? null;
+};
 
 interface ProjectSidebarListProps {
   items: ProjectSidebarItemModel[];
@@ -25,6 +73,7 @@ interface ProjectSidebarListProps {
   onMoveItem?: ProjectSidebarMoveHandler;
   allowDropInto?: boolean;
   filterItem?: ProjectSidebarFilter;
+  variant?: ProjectSidebarVariant;
 }
 
 const reorderIds = (ids: string[], draggedId: string, dropTargetId: string | null) => {
@@ -115,12 +164,20 @@ export const ProjectSidebarList: FC<ProjectSidebarListProps> = ({
   onMoveItem,
   allowDropInto = false,
   filterItem,
+  variant = 'default',
 }) => {
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
   const [dragOverPlacement, setDragOverPlacement] = useState<ProjectSidebarDropPlacement | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [hoveredId, setHoveredId] = useState<string | null>(() => {
+    const retainedId = getRetainedHoveredItemId();
+    return retainedId && items.some((item) => item.id === retainedId) ? retainedId : null;
+  });
   const [orderedIds, setOrderedIds] = useState<string[]>(() => items.map((item) => item.id));
+  const listRef = useRef<HTMLUListElement>(null);
+  const lastPointerPositionRef = useRef<{ x: number; y: number } | null>(null);
+  const hoverSyncFrameRef = useRef<number | null>(null);
 
   const itemsSignature = useMemo(() => items.map((item) => item.id).join('|'), [items]);
   useEffect(() => {
@@ -153,6 +210,94 @@ export const ProjectSidebarList: FC<ProjectSidebarListProps> = ({
       ].some((value) => value.toLowerCase().includes(normalizedSearch));
     });
   }, [filterItem, isSearchActive, orderedItems, searchValue]);
+  const displayedItemsSignature = useMemo(
+    () => displayedItems.map((item) => item.id).join('|'),
+    [displayedItems]
+  );
+  const rememberPointerPosition = useCallback((
+    event: ReactPointerEvent<HTMLElement> | ReactMouseEvent<HTMLElement>
+  ) => {
+    lastPointerPositionRef.current = {
+      x: event.clientX,
+      y: event.clientY,
+    };
+  }, []);
+
+  const updateHoveredId = useCallback((nextHoveredId: string | null, retain = false) => {
+    if (retain || nextHoveredId === null) {
+      retainHoveredItemId(nextHoveredId);
+    }
+    setHoveredId(nextHoveredId);
+  }, []);
+
+  const syncHoveredIdFromPointerPosition = useCallback(() => {
+    const pointerPosition = lastPointerPositionRef.current;
+
+    if (
+      !pointerPosition ||
+      typeof document === 'undefined' ||
+      typeof document.elementFromPoint !== 'function'
+    ) {
+      return;
+    }
+
+    const nextHoveredId = getItemIdAtPointerPosition(pointerPosition);
+
+    updateHoveredId(nextHoveredId);
+  }, [updateHoveredId]);
+
+  const scheduleHoveredIdSync = useCallback(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+
+    if (hoverSyncFrameRef.current !== null) {
+      window.cancelAnimationFrame(hoverSyncFrameRef.current);
+    }
+
+    hoverSyncFrameRef.current = window.requestAnimationFrame(() => {
+      hoverSyncFrameRef.current = null;
+      syncHoveredIdFromPointerPosition();
+    });
+  }, [syncHoveredIdFromPointerPosition]);
+
+  useEffect(() => {
+    if (!hoveredId || displayedItems.some((item) => item.id === hoveredId)) {
+      return;
+    }
+
+    updateHoveredId(null);
+  }, [displayedItems, hoveredId, updateHoveredId]);
+
+  useLayoutEffect(() => {
+    syncHoveredIdFromPointerPosition();
+  }, [activeId, displayedItemsSignature, syncHoveredIdFromPointerPosition]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return undefined;
+    }
+
+    const handleWindowPointerMove = (event: PointerEvent) => {
+      lastPointerPositionRef.current = {
+        x: event.clientX,
+        y: event.clientY,
+      };
+      scheduleHoveredIdSync();
+    };
+
+    window.addEventListener('pointermove', handleWindowPointerMove);
+
+    return () => {
+      window.removeEventListener('pointermove', handleWindowPointerMove);
+    };
+  }, [scheduleHoveredIdSync]);
+
+  useEffect(() => () => {
+    if (hoverSyncFrameRef.current !== null) {
+      window.cancelAnimationFrame(hoverSyncFrameRef.current);
+    }
+  }, []);
 
   const resetDrag = useCallback(() => {
     setDraggedId(null);
@@ -160,6 +305,43 @@ export const ProjectSidebarList: FC<ProjectSidebarListProps> = ({
     setDragOverPlacement(null);
     setIsDragging(false);
   }, []);
+
+  const handleItemPointerEnter = useCallback((itemId: string, event: ReactPointerEvent<HTMLLIElement>) => {
+    rememberPointerPosition(event);
+    updateHoveredId(itemId);
+  }, [rememberPointerPosition, updateHoveredId]);
+
+  const handleItemPointerDown = useCallback((itemId: string, event: ReactPointerEvent<HTMLLIElement>) => {
+    rememberPointerPosition(event);
+    updateHoveredId(itemId);
+  }, [rememberPointerPosition, updateHoveredId]);
+
+  const handleItemPointerMove = useCallback((event: ReactPointerEvent<HTMLLIElement>) => {
+    rememberPointerPosition(event);
+  }, [rememberPointerPosition]);
+
+  const handleItemPointerLeave = useCallback((itemId: string, event: ReactPointerEvent<HTMLLIElement>) => {
+    rememberPointerPosition(event);
+
+    const nextHoveredId = getItemIdAtPointerPosition(lastPointerPositionRef.current);
+    if (nextHoveredId === itemId) {
+      updateHoveredId(itemId);
+      return;
+    }
+
+    updateHoveredId(nextHoveredId);
+    scheduleHoveredIdSync();
+  }, [rememberPointerPosition, scheduleHoveredIdSync, updateHoveredId]);
+
+  const handleItemMouseDown = useCallback((itemId: string, event: ReactMouseEvent<HTMLLIElement>) => {
+    rememberPointerPosition(event);
+    updateHoveredId(itemId);
+  }, [rememberPointerPosition, updateHoveredId]);
+
+  const handleSelect = useCallback((itemId: string) => {
+    updateHoveredId(itemId, true);
+    onSelect(itemId);
+  }, [onSelect, updateHoveredId]);
 
   const handleDragStart = useCallback((event: DragEvent<HTMLLIElement>, itemId: string) => {
     if (!canReorder) {
@@ -312,6 +494,7 @@ export const ProjectSidebarList: FC<ProjectSidebarListProps> = ({
   return (
     <div className={styles.listWrapper}>
       <ul
+        ref={listRef}
         className={[
           styles.list,
           isDragging ? styles.dragging : '',
@@ -321,31 +504,44 @@ export const ProjectSidebarList: FC<ProjectSidebarListProps> = ({
         onDragLeave={handleDragLeave}
         onDrop={(event) => handleMove(event, null, 'after')}
       >
-        {displayedItems.map((item) => (
-          <li
-            key={item.id}
-            data-highlight-id={item.id}
-            draggable={canReorder}
-            onDragStart={(event) => handleDragStart(event, item.id)}
-            onDragOver={(event) => handleItemDragOver(event, item)}
-            onDrop={(event) => handleItemDrop(event, item)}
-            onDragEnd={resetDrag}
-            className={[
-              styles.draggable,
-              draggedId === item.id ? styles.draggingItem : '',
-              dragOverId === item.id && dragOverPlacement === 'before' ? styles.dropIndicatorBefore : '',
-              dragOverId === item.id && dragOverPlacement === 'after' ? styles.dropIndicatorAfter : '',
-              dragOverId === item.id && dragOverPlacement === 'inside' ? styles.dropIndicatorInside : '',
-            ].filter(Boolean).join(' ')}
-          >
-            <ProjectSidebarItem
-              item={item}
-              isActive={item.id === activeId}
-              onSelect={onSelect}
-              onItemIntent={onItemIntent}
-            />
-          </li>
-        ))}
+        {displayedItems.map((item) => {
+          const isActive = item.id === activeId;
+          const shouldShowActionMenuIcon = item.id === hoveredId;
+
+          return (
+            <li
+              key={item.id}
+              data-highlight-id={item.id}
+              data-project-sidebar-item-id={item.id}
+              draggable={canReorder}
+              onPointerEnter={(event) => handleItemPointerEnter(item.id, event)}
+              onPointerDown={(event) => handleItemPointerDown(item.id, event)}
+              onPointerMove={handleItemPointerMove}
+              onPointerLeave={(event) => handleItemPointerLeave(item.id, event)}
+              onMouseDown={(event) => handleItemMouseDown(item.id, event)}
+              onDragStart={(event) => handleDragStart(event, item.id)}
+              onDragOver={(event) => handleItemDragOver(event, item)}
+              onDrop={(event) => handleItemDrop(event, item)}
+              onDragEnd={resetDrag}
+              className={[
+                styles.draggable,
+                draggedId === item.id ? styles.draggingItem : '',
+                dragOverId === item.id && dragOverPlacement === 'before' ? styles.dropIndicatorBefore : '',
+                dragOverId === item.id && dragOverPlacement === 'after' ? styles.dropIndicatorAfter : '',
+                dragOverId === item.id && dragOverPlacement === 'inside' ? styles.dropIndicatorInside : '',
+              ].filter(Boolean).join(' ')}
+            >
+              <ProjectSidebarItem
+                item={item}
+                isActive={isActive}
+                isHovered={shouldShowActionMenuIcon}
+                onSelect={handleSelect}
+                onItemIntent={onItemIntent}
+                variant={variant}
+              />
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

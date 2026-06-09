@@ -18,12 +18,15 @@
     gap: 16px;
     height: 48px;
     min-height: 48px;
+    max-height: 48px;
     margin: 0;
     padding: 0 16px;
     border-bottom: 1px solid hsl(var(--border));
     background: hsl(var(--background));
     box-sizing: border-box;
     flex-shrink: 0;
+    position: relative;
+    overflow: visible;
 }
 
 .documentHeaderEditing {
@@ -42,7 +45,7 @@
     align-items: center;
     min-width: 0;
     overflow: hidden;
-    flex: 1 1 auto;
+    flex: 1 1 0;
 }
 
 .toolbarSlot {
@@ -50,6 +53,13 @@
     align-items: center;
     width: 100%;
     min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+}
+
+.toolbarSlot::-webkit-scrollbar {
+    display: none;
 }
 
 .documentHeaderEditing .toolbarSlot :global([role="toolbar"]) {
@@ -75,16 +85,18 @@
     min-width: 0;
     flex-direction: column;
     gap: 2px;
+    overflow: hidden;
 }
 
 .fragmentMetadata {
     display: flex;
     min-width: 0;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: 4px;
     color: hsl(var(--muted-foreground));
     font-size: 11px;
     line-height: 1.2;
+    overflow: hidden;
 }
 
 .fragmentMetadata span {
@@ -99,8 +111,22 @@
     align-items: center;
     justify-content: flex-end;
     gap: 8px;
-    flex: 0 0 auto;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
     padding-top: 0;
+    white-space: nowrap;
+    scrollbar-width: none;
+}
+
+.headerActions::-webkit-scrollbar {
+    display: none;
+}
+
+.headerActions > * {
+    flex: 0 0 auto;
 }
 
 .headerActions > *:first-child {
@@ -188,25 +214,42 @@
     min-height: 0;
 }
 
+.editorWorkspace {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.editorMain {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    flex-direction: column;
+    overflow: hidden;
+}
+
 .editor {
     flex: 1;
     height: 100%;
 }
 
-@media (max-width: 1080px) {
+@media (max-width: 1500px) {
     .documentHeader {
-        align-items: stretch;
-        flex-direction: column;
         gap: 8px;
-        height: auto;
-        padding: 8px 16px;
+        padding: 0 12px;
     }
 
     .headerActions {
-        justify-content: flex-start;
-        overflow-x: auto;
-        width: 100%;
+        justify-content: flex-end;
     }
+
+    .editorWorkspace {
+        flex-direction: column;
+        overflow: auto;
+    }
+
 }
 
 .spinner {

@@ -14,6 +14,7 @@ import com.svedentsov.qa.web.domain.repository.FileMetadataRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.dao.DuplicateKeyException;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -24,7 +25,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -102,16 +102,12 @@ public class KnowledgePageTreeService {
 
     private Mono<Void> syncTree(UUID spaceId) {
         if (spaceId != null) {
-            return Mono.when(
-                    syncPageNodes(pageRepository.findBySpaceIdOrderByUpdatedAtDesc(spaceId)),
-                    syncFileNodes(fileRepository.findBySpaceIdOrderByCreatedAtDesc(spaceId))
-            ).then();
+            return syncPageNodes(pageRepository.findBySpaceIdOrderByUpdatedAtDesc(spaceId))
+                    .then(syncFileNodes(fileRepository.findBySpaceIdOrderByCreatedAtDesc(spaceId)));
         }
 
-        return Mono.when(
-                syncPageNodes(pageRepository.findAllByOrderByUpdatedAtDesc()),
-                syncFileNodes(fileRepository.findAllByOrderByCreatedAtDesc())
-        ).then();
+        return syncPageNodes(pageRepository.findAllByOrderByUpdatedAtDesc())
+                .then(syncFileNodes(fileRepository.findAllByOrderByCreatedAtDesc()));
     }
 
     private Mono<Void> syncPageNodes(Flux<KnowledgePage> pages) {
@@ -150,14 +146,8 @@ public class KnowledgePageTreeService {
 
     private Mono<KnowledgePageTreeNode> ensureItemNodeRecord(UUID spaceId, String itemType, UUID itemId, String title) {
         return treeRepository.findBySpaceIdAndItemTypeAndItemId(spaceId, itemType, itemId)
-                .switchIfEmpty(resolveSortOrder(spaceId, null, null)
-                        .flatMap(sortOrder -> treeRepository.save(KnowledgePageTreeNode.builder()
-                                .spaceId(spaceId)
-                                .itemType(itemType)
-                                .itemId(itemId)
-                                .title(title)
-                                .sortOrder(sortOrder)
-                                .build())));
+                .switchIfEmpty(Mono.defer(() -> resolveSortOrder(spaceId, null, null)
+                        .flatMap(sortOrder -> upsertTreeNode(spaceId, null, itemType, itemId, title, sortOrder))));
     }
 
     private Mono<KnowledgePageTreeNode> ensureChildItemNode(
@@ -169,27 +159,29 @@ public class KnowledgePageTreeService {
             Integer requestedSortOrder) {
 
         return treeRepository.findBySpaceIdAndItemTypeAndItemId(spaceId, itemType, itemId)
-                .flatMap(existing -> {
-                    if (Objects.equals(existing.getParentId(), parentId)) {
-                        return Mono.just(existing);
-                    }
-                    return resolveSortOrder(spaceId, parentId, requestedSortOrder)
-                            .flatMap(sortOrder -> treeRepository.moveNode(existing.getId(), parentId, sortOrder)
-                                    .thenReturn(existing))
-                            .map(moved -> {
-                                moved.setParentId(parentId);
-                                return moved;
-                            });
-                })
-                .switchIfEmpty(resolveSortOrder(spaceId, parentId, requestedSortOrder)
-                        .flatMap(sortOrder -> treeRepository.save(KnowledgePageTreeNode.builder()
-                                .spaceId(spaceId)
-                                .parentId(parentId)
-                                .itemType(itemType)
-                                .itemId(itemId)
-                                .title(title)
-                                .sortOrder(sortOrder)
-                                .build())));
+                .switchIfEmpty(Mono.defer(() -> resolveSortOrder(spaceId, parentId, requestedSortOrder)
+                        .flatMap(sortOrder -> upsertTreeNode(spaceId, parentId, itemType, itemId, title, sortOrder))));
+    }
+
+    private Mono<KnowledgePageTreeNode> upsertTreeNode(
+            UUID spaceId,
+            UUID parentId,
+            String itemType,
+            UUID itemId,
+            String title,
+            Integer sortOrder) {
+
+        return treeRepository.save(KnowledgePageTreeNode.builder()
+                        .spaceId(spaceId)
+                        .parentId(parentId)
+                        .itemType(itemType)
+                        .itemId(itemId)
+                        .title(title)
+                        .sortOrder(sortOrder)
+                        .build())
+                .onErrorResume(DuplicateKeyException.class, ex ->
+                        treeRepository.findBySpaceIdAndItemTypeAndItemId(spaceId, itemType, itemId)
+                                .switchIfEmpty(Mono.error(ex)));
     }
 
     private Mono<Optional<KnowledgePageTreeNode>> resolveSourceParentNode(UUID spaceId, KnowledgePage page) {

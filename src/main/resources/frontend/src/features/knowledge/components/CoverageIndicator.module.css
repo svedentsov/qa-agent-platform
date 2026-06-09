@@ -2,7 +2,7 @@
   padding: 16px;
   background: var(--bg-secondary, #16213e);
   border-radius: 10px;
-  border: 1px solid var(--border-color, #2a2a4a);
+  border: 1px solid var(--border-color);
 }
 
 .indicatorCompact {

@@ -14,6 +14,7 @@ import { ValidationBadge } from './ValidationBadge';
 import { GenerationMetrics } from './GenerationMetrics';
 import { useMessageActions } from '../hooks/useMessageActions';
 import styles from './ChatMessage.module.css';
+import chatViewStyles from '../../../components/markdown/ChatMarkdownView.module.css';
 
 export interface ChatMessageProps {
   sessionId: string;
@@ -79,8 +80,11 @@ export const ChatMessage: FC<ChatMessageProps> = memo((props) => {
 
   return (
     <>
-      <div className={`${styles.messageWrapper} ${isUser ? styles.user : styles.assistant} ${isEditing ? styles.isEditing : ''}`} tabIndex={-1}>
-        <div className={styles.contentWrapper}>
+      <div
+        className={`${styles.messageWrapper} ${chatViewStyles.messageWrapper} ${isUser ? `${styles.user} ${chatViewStyles.user}` : `${styles.assistant} ${chatViewStyles.assistant}`} ${isEditing ? `${styles.isEditing} ${chatViewStyles.isEditing}` : ''}`}
+        tabIndex={-1}
+      >
+        <div className={`${styles.contentWrapper} ${chatViewStyles.contentWrapper}`}>
           {!isUser && (
               <ThinkingThoughts message={effectiveMessage} />
           )}

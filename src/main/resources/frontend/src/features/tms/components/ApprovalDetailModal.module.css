@@ -6,7 +6,7 @@
   gap: 16px;
   padding: 16px 24px;
   background: #f8f9fa;
-  border-bottom: 1px solid #e9ecef;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .metaItem {
@@ -147,7 +147,7 @@
 
 .commentsSection {
   padding: 16px 24px;
-  border-top: 1px solid #e9ecef;
+  border-top: 1px solid var(--border-color);
 }
 
 .commentsSection label {
@@ -163,7 +163,7 @@
 .commentsSection textarea {
   width: 100%;
   padding: 12px;
-  border: 1px solid #dee2e6;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   font-size: 14px;
   font-family: inherit;
@@ -182,7 +182,7 @@
   justify-content: space-between;
   align-items: center;
   padding: 16px 24px;
-  border-top: 1px solid #e9ecef;
+  border-top: 1px solid var(--border-color);
   background: #f8f9fa;
 }
 
@@ -199,7 +199,7 @@
 .resolvedInfo {
   padding: 16px 24px;
   background: #f8f9fa;
-  border-top: 1px solid #e9ecef;
+  border-top: 1px solid var(--border-color);
 }
 
 .resolvedInfo p {

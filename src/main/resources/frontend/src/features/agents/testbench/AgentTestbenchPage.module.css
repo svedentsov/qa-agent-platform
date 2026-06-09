@@ -16,7 +16,7 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid #e2e7ef;
+  border-right: 1px solid var(--border-color);
   background: #f7f9fc;
 }
 
@@ -27,7 +27,7 @@
   align-items: center;
   gap: 10px;
   padding: 0 16px;
-  border-bottom: 1px solid #e2e7ef;
+  border-bottom: 1px solid var(--border-color);
   background: #ffffff;
 }
 
@@ -61,7 +61,7 @@
 .catalogSearch input {
   min-width: 0;
   height: 28px;
-  border: 1px solid #d9e0ea;
+  border: 1px solid var(--border-color);
   border-radius: 4px;
   padding: 0 10px;
   background: #ffffff;
@@ -86,7 +86,7 @@
   height: 28px;
   display: grid;
   place-items: center;
-  border: 1px solid #d9e0ea;
+  border: 1px solid var(--border-color);
   border-radius: 4px;
   background: #ffffff;
 }
@@ -180,7 +180,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid #e2e7ef;
+  border-bottom: 1px solid var(--border-color);
   background: #ffffff;
 }
 
@@ -275,7 +275,7 @@
 }
 
 .secondaryButton {
-  border: 1px solid #d7dee9;
+  border: 1px solid var(--border-color);
   background: #ffffff;
   color: #25324a;
 }
@@ -301,13 +301,13 @@
 .qualityPanel {
   min-height: 0;
   overflow: auto;
-  border: 1px solid #e2e7ef;
+  border: 1px solid var(--border-color);
   background: #ffffff;
 }
 
 .scenarioPanel section {
   padding: 12px;
-  border-bottom: 1px solid #e8edf4;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .scenarioPanel h2,
@@ -330,7 +330,7 @@
 .scenarioPanel input {
   width: 100%;
   height: 30px;
-  border: 1px solid #d9e0ea;
+  border: 1px solid var(--border-color);
   border-radius: 4px;
   box-sizing: border-box;
   padding: 0 9px;
@@ -343,7 +343,7 @@
   width: 100%;
   height: 30px;
   margin-top: 8px;
-  border: 1px solid #e2e7ef;
+  border: 1px solid var(--border-color);
   border-radius: 4px;
   background: #ffffff;
   color: #2563eb;
@@ -369,7 +369,7 @@
   height: 255px;
   margin: 8px 0 0;
   overflow: auto;
-  border: 1px solid #d9e0ea;
+  border: 1px solid var(--border-color);
   border-radius: 4px;
   padding: 10px;
   background: #ffffff;
@@ -392,7 +392,7 @@
   height: 30px;
   display: flex;
   align-items: center;
-  border: 1px solid #d9e0ea;
+  border: 1px solid var(--border-color);
   border-radius: 4px;
   padding: 0 9px;
   color: #25324a;
@@ -401,7 +401,7 @@
 
 .toolAccess button {
   height: 30px;
-  border: 1px solid #dbe7ff;
+  border: 1px solid var(--border-color);
   border-radius: 4px;
   padding: 0 9px;
   background: #eef4ff;
@@ -429,7 +429,7 @@
 
 .disclosure {
   margin-top: 14px;
-  border: 1px solid #e2e7ef;
+  border: 1px solid var(--border-color);
   border-radius: 4px;
   padding: 8px;
   color: #536176;
@@ -443,7 +443,7 @@
   align-items: flex-end;
   gap: 28px;
   padding: 0 14px;
-  border-bottom: 1px solid #e8edf4;
+  border-bottom: 1px solid var(--border-color);
   background: #ffffff;
 }
 
@@ -498,7 +498,7 @@
   height: 24px;
   display: inline-grid;
   place-items: center;
-  border: 1px solid #e2e7ef;
+  border: 1px solid var(--border-color);
   border-radius: 4px;
   padding: 0 8px;
   background: #f8fafc;
@@ -529,7 +529,7 @@
 }
 
 .codePanelLight {
-  border: 1px solid #d9e0ea;
+  border: 1px solid var(--border-color);
   background: #ffffff;
   color: #285f72;
 }
@@ -566,7 +566,7 @@
   grid-template-columns: 18px minmax(0, 1fr) 48px 126px;
   align-items: center;
   gap: 10px;
-  border: 1px solid #e2e7ef;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   padding: 8px 10px;
 }
@@ -597,7 +597,7 @@
 
 .outputTableShell {
   overflow: auto;
-  border: 1px solid #e2e7ef;
+  border: 1px solid var(--border-color);
   border-radius: 4px;
 }
 
@@ -609,7 +609,7 @@
 
 .outputTable th,
 .outputTable td {
-  border-bottom: 1px solid #e8edf4;
+  border-bottom: 1px solid var(--border-color);
   padding: 8px;
   overflow: hidden;
   text-align: left;
@@ -635,7 +635,7 @@
   grid-template-columns: 24px minmax(0, 1fr);
   align-items: center;
   gap: 10px;
-  border: 1px solid #e2e7ef;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #ffffff;
   color: #152033;
@@ -671,7 +671,7 @@
 .progressCard,
 .verdictPanel,
 .relatedArtifacts {
-  border: 1px solid #e2e7ef;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #ffffff;
   padding: 12px;
@@ -748,7 +748,7 @@
 }
 
 .qualityCard {
-  border: 1px solid #e2e7ef;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #ffffff;
 }
@@ -854,7 +854,7 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  border: 1px solid #e8edf4;
+  border: 1px solid var(--border-color);
   border-radius: 4px;
   padding: 8px;
 }
@@ -886,7 +886,7 @@
   grid-template-columns: 1fr 72px 48px;
   align-items: center;
   gap: 8px;
-  border: 1px solid #e8edf4;
+  border: 1px solid var(--border-color);
   border-radius: 4px;
   background: #ffffff;
   color: #152033;
@@ -944,7 +944,7 @@
   width: 420px;
   max-height: 360px;
   overflow: hidden;
-  border: 1px solid #d7dee9;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #ffffff;
 }
@@ -955,7 +955,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 0 12px;
-  border-bottom: 1px solid #e8edf4;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .compareDock pre {
@@ -992,12 +992,12 @@
   justify-content: space-between;
   gap: 8px;
   padding: 0 14px;
-  border-bottom: 1px solid #e8edf4;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .modal footer {
   justify-content: flex-end;
-  border-top: 1px solid #e8edf4;
+  border-top: 1px solid var(--border-color);
   border-bottom: 0;
 }
 

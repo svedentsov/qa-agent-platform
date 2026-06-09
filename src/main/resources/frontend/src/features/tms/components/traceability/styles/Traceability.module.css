@@ -89,7 +89,7 @@
 .spinner {
   width: 24px;
   height: 24px;
-  border: 2px solid var(--color-gray-200, #e5e7eb);
+  border: 2px solid var(--border-color);
   border-top-color: var(--color-primary, #3b82f6);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
@@ -249,7 +249,7 @@
 
 .linkedTestCard {
   background: var(--color-gray-50, #f9fafb);
-  border: 1px solid var(--color-gray-200, #e5e7eb);
+  border: 1px solid var(--openai-tile-border);
   border-radius: 6px;
   padding: 12px;
   margin-bottom: 8px;
@@ -320,7 +320,7 @@
 
 .buttonSecondary {
   background: var(--color-white, #ffffff);
-  border: 1px solid var(--color-gray-300, #d1d5db);
+  border: 1px solid var(--openai-tile-border);
   color: var(--color-gray-700, #374151);
 }
 
@@ -645,7 +645,7 @@
   width: 100%;
   padding: 10px 12px;
   font-size: 14px;
-  border: 1px solid var(--color-gray-300, #d1d5db);
+  border: 1px solid var(--openai-tile-border);
   border-radius: 6px;
   background: var(--color-white, #ffffff);
   color: var(--color-gray-900, #111827);
@@ -667,7 +667,7 @@
   width: 100%;
   padding: 10px 12px;
   font-size: 14px;
-  border: 1px solid var(--color-gray-300, #d1d5db);
+  border: 1px solid var(--openai-tile-border);
   border-radius: 6px;
   background: var(--color-white, #ffffff);
   color: var(--color-gray-900, #111827);
@@ -714,7 +714,7 @@
 .submitError {
   padding: 12px;
   background: #fef2f2;
-  border: 1px solid #fecaca;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   color: var(--color-danger, #ef4444);
   font-size: 13px;
@@ -743,7 +743,7 @@
   width: 100%;
   padding: 10px 12px;
   font-size: 14px;
-  border: 1px solid var(--color-gray-300, #d1d5db);
+  border: 1px solid var(--openai-tile-border);
   border-radius: 6px;
   background: var(--color-white, #ffffff);
   color: var(--color-gray-900, #111827);
@@ -803,7 +803,7 @@
   justify-content: space-between;
   padding: 12px;
   background: var(--color-gray-50, #f9fafb);
-  border: 1px solid var(--color-gray-200, #e5e7eb);
+  border: 1px solid var(--openai-tile-border);
   border-radius: 6px;
 }
 
@@ -910,7 +910,7 @@
   width: 100%;
   padding: 10px 12px 10px 38px;
   font-size: 14px;
-  border: 1px solid var(--color-gray-300, #d1d5db);
+  border: 1px solid var(--openai-tile-border);
   border-radius: 6px;
   background: var(--color-white, #ffffff);
   color: var(--color-gray-900, #111827);

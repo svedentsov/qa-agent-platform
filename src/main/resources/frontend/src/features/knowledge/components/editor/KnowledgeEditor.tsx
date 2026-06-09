@@ -53,6 +53,8 @@ import theme from './theme';
 import EditorToolbar from './EditorToolbar';
 import { ScrollOverlay } from '../../../../components/scroll';
 import { MARKDOWN_SURFACE_CLASS } from '../../../../components/shared/atoms';
+import { MarkdownRenderer } from '../../../chat/components/MarkdownRenderer';
+import chatViewStyles from '../../../../components/markdown/ChatMarkdownView.module.css';
 import {
   TableOfContents,
   type TableOfContentsItem,
@@ -508,12 +510,13 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
 
   const config = useMemo(() => ({
     ...editorConfig,
+    editable,
     editorState: initialContentRef.current
       ? () => {
           importMarkdownIntoEditor(initialContentRef.current);
         }
       : undefined,
-  }), []);
+  }), [editable]);
 
   const tableOfContentsEnabled = showTableOfContents || !editable;
   const shouldShowTableOfContents = tableOfContentsEnabled && !showRaw && tocHeadings.length > 1;
@@ -724,6 +727,44 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
     window.requestAnimationFrame(() => scrollToHeading(headingIdFromHash, 'auto'));
   }, [scrollToHeading, tableOfContentsEnabled, tocHeadings]);
 
+  if (!editable) {
+    return (
+      <div className={`${styles.editorWrapper} ${styles.viewerWrapper} ${className || ''}`}>
+        <div className={`${styles.editorBody} ${shouldShowTableOfContents ? styles.editorBodyWithToc : ''}`}>
+          <ScrollOverlay
+            ref={editorContainerRef}
+            className={`${chatViewStyles.chatMessageContainer} ${styles.viewerScroll}`}
+            data-knowledge-editor-scroll="true"
+            hideHorizontalScrollbar
+            verticalOverlayScope="parent"
+          >
+            <div className={chatViewStyles.messagesWrapper}>
+              <div className={chatViewStyles.messageAnchor}>
+                <div className={`${chatViewStyles.messageWrapper} ${chatViewStyles.assistant}`} tabIndex={-1}>
+                  <div className={chatViewStyles.contentWrapper}>
+                    <MarkdownRenderer
+                      className={`${chatViewStyles.bubble} ${chatViewStyles.assistantBubble}`}
+                      content={rawMarkdown}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </ScrollOverlay>
+
+          {shouldShowTableOfContents && (
+            <TableOfContents
+              className={styles.tableOfContentsSlot}
+              items={tocHeadings}
+              activeItemId={activeHeadingId}
+              onItemSelect={handleTocItemSelect}
+            />
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <LexicalComposer initialConfig={config}>
       <div className={`${styles.editorWrapper} ${className || ''}`}>
@@ -777,7 +818,7 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
             <UrlMatcherPlugin />
             <TabIndentationPlugin />
             <TablePlugin hasCellMerge={true} hasCellBackgroundColor={true} />
-            <TableCellResizerPlugin />
+            {editable && <TableCellResizerPlugin />}
             <EditablePlugin editable={editable} />
             <SyncPlugin
               onChange={onChange}

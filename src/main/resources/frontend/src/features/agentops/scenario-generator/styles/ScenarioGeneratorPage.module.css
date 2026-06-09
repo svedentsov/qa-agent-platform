@@ -80,13 +80,13 @@
 .detailsButton {
   background: #ffffff;
   color: #24304a;
-  border-color: #dbe2ef;
+  border-color: var(--border-color);
 }
 
 .secondaryButton:hover,
 .iconTextButton:hover,
 .detailsButton:hover {
-  border-color: #b9c4d8;
+  border-color: var(--border-color);
   background: #f9fbff;
 }
 
@@ -108,7 +108,7 @@
 .contextPanel,
 .contextPanelSkeleton {
   min-height: 118px;
-  border: 1px solid #dfe6f3;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
 }
@@ -161,7 +161,7 @@
 .badgeRow span,
 .footerMeta span,
 .typeBadge {
-  border: 1px solid #dfe6f3;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   padding: 3px 7px;
   background: #f8fafc;
@@ -181,7 +181,7 @@
   height: 17px;
   border-radius: 5px;
   background: #eef2ff;
-  border: 1px solid #c7d2fe;
+  border: 1px solid var(--border-color);
 }
 
 .miniStats {
@@ -243,7 +243,7 @@
 }
 
 .progressBanner {
-  border: 1px solid #c7d2fe;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 12px 14px;
   background: #f5f7ff;
@@ -291,7 +291,7 @@
 }
 
 .progressActions button {
-  border: 1px solid #c7d2fe;
+  border: 1px solid var(--border-color);
   border-radius: 7px;
   min-height: 32px;
   padding: 0 12px;
@@ -323,7 +323,7 @@
 }
 
 .toolbar {
-  border: 1px solid #dfe6f3;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   margin-bottom: 12px;
@@ -332,7 +332,7 @@
 
 .coverageMapPanel,
 .bulkActionBar {
-  border: 1px solid #dfe6f3;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   margin-bottom: 12px;
@@ -402,7 +402,7 @@
 }
 
 .bulkActionBar button {
-  border: 1px solid #dbe2ef;
+  border: 1px solid var(--border-color);
   border-radius: 7px;
   min-height: 34px;
   padding: 0 12px;
@@ -414,14 +414,14 @@
 }
 
 .bulkActionBar button:hover {
-  border-color: #b9c4d8;
+  border-color: var(--border-color);
   background: #f9fbff;
 }
 
 .tabs {
   display: flex;
   gap: 2px;
-  border-bottom: 1px solid #e6ebf4;
+  border-bottom: 1px solid var(--border-color);
   overflow-x: auto;
   padding: 0 10px;
 }
@@ -462,7 +462,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  border: 1px solid #dbe2ef;
+  border: 1px solid var(--border-color);
   border-radius: 7px;
   min-height: 36px;
   padding: 0 10px;
@@ -495,7 +495,7 @@
 .compactSelect,
 .sortSelect {
   min-height: 36px;
-  border: 1px solid #dbe2ef;
+  border: 1px solid var(--border-color);
   border-radius: 7px;
   padding: 0 10px;
   background: #ffffff;
@@ -519,7 +519,7 @@
   top: calc(100% + 8px);
   z-index: 30;
   width: 260px;
-  border: 1px solid #dfe6f3;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   box-shadow: 0 18px 50px rgba(15, 23, 42, 0.16);
@@ -534,7 +534,7 @@
   justify-content: space-between;
   gap: 8px;
   padding-bottom: 6px;
-  border-bottom: 1px solid #edf1f7;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .columnSettingsPopover strong {
@@ -578,7 +578,7 @@
 .viewSwitch {
   margin-left: auto;
   display: flex;
-  border: 1px solid #dbe2ef;
+  border: 1px solid var(--border-color);
   border-radius: 7px;
   overflow: hidden;
 }
@@ -598,7 +598,7 @@
 }
 
 .viewSwitch button + button {
-  border-left: 1px solid #dbe2ef;
+  border-left: 1px solid var(--border-color);
 }
 
 .viewActive {
@@ -620,7 +620,7 @@
 .scenarioCard {
   display: grid;
   grid-template-columns: 152px minmax(0, 1fr);
-  border: 1px solid #dfe6f3;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   overflow: hidden;
@@ -632,7 +632,7 @@
 
 .cardMetricsRail {
   padding: 12px 10px;
-  border-right: 1px solid #e6ebf4;
+  border-right: 1px solid var(--border-color);
   background: #fbfcff;
   display: grid;
   grid-template-columns: 30px minmax(0, 1fr);
@@ -706,7 +706,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  border-bottom: 1px solid #edf1f7;
+  border-bottom: 1px solid var(--border-color);
   padding-bottom: 10px;
 }
 
@@ -754,7 +754,7 @@ button.similarityPill:hover {
 }
 
 .cardActions button {
-  border: 1px solid #dbe2ef;
+  border: 1px solid var(--border-color);
   border-radius: 7px;
 }
 
@@ -774,7 +774,7 @@ button.similarityPill:hover {
   min-width: 0;
   min-height: 150px;
   padding: 12px;
-  border-right: 1px solid #edf1f7;
+  border-right: 1px solid var(--border-color);
 }
 
 .scenarioColumns section:last-child {
@@ -827,7 +827,7 @@ button.similarityPill:hover {
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  border-top: 1px solid #edf1f7;
+  border-top: 1px solid var(--border-color);
   padding-top: 10px;
 }
 
@@ -879,7 +879,7 @@ button.similarityPill:hover {
 
 .explainabilityPanel {
   margin-top: 10px;
-  border-top: 1px solid #edf1f7;
+  border-top: 1px solid var(--border-color);
   padding-top: 9px;
 }
 
@@ -899,7 +899,7 @@ button.similarityPill:hover {
 
 .explainabilityGrid section {
   min-width: 0;
-  border: 1px solid #edf1f7;
+  border: 1px solid var(--border-color);
   border-radius: 7px;
   padding: 10px;
   background: #fbfcff;
@@ -942,7 +942,7 @@ button.similarityPill:hover {
 .generationPanel {
   position: sticky;
   top: 16px;
-  border: 1px solid #dfe6f3;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   padding: 14px;
@@ -970,7 +970,7 @@ button.similarityPill:hover {
 }
 
 .iconButton {
-  border: 1px solid #dbe2ef;
+  border: 1px solid var(--border-color);
   border-radius: 7px;
 }
 
@@ -984,7 +984,7 @@ button.similarityPill:hover {
 
 .fieldLabel select {
   min-height: 38px;
-  border: 1px solid #dbe2ef;
+  border: 1px solid var(--border-color);
   border-radius: 7px;
   padding: 0 10px;
 }
@@ -992,7 +992,7 @@ button.similarityPill:hover {
 .feedbackTextarea {
   min-height: 82px;
   resize: vertical;
-  border: 1px solid #dbe2ef;
+  border: 1px solid var(--border-color);
   border-radius: 7px;
   padding: 9px 10px;
   color: #26324a;
@@ -1090,14 +1090,14 @@ button.similarityPill:hover {
 
 .sliderField input[type='number'] {
   min-height: 34px;
-  border: 1px solid #dbe2ef;
+  border: 1px solid var(--border-color);
   border-radius: 7px;
   padding: 0 8px;
   color: #26324a;
 }
 
 .additionalSettings {
-  border-top: 1px solid #edf1f7;
+  border-top: 1px solid var(--border-color);
   padding-top: 10px;
 }
 
@@ -1143,7 +1143,7 @@ button.similarityPill:hover {
 .inlineNumberField input {
   width: 100%;
   min-height: 34px;
-  border: 1px solid #dbe2ef;
+  border: 1px solid var(--border-color);
   border-radius: 7px;
   padding: 0 8px;
   color: #26324a;
@@ -1158,7 +1158,7 @@ button.similarityPill:hover {
 .previewBox {
   display: grid;
   gap: 7px;
-  border: 1px solid #dfe6f3;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #fbfcff;
   padding: 10px;
@@ -1181,7 +1181,7 @@ button.similarityPill:hover {
 .previewBox pre {
   max-height: 220px;
   overflow: auto;
-  border: 1px solid #e5ebf4;
+  border: 1px solid var(--border-color);
   border-radius: 7px;
   background: #ffffff;
   padding: 8px;
@@ -1217,7 +1217,7 @@ button.similarityPill:hover {
 
 .loadingList div {
   height: 210px;
-  border: 1px solid #dfe6f3;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: linear-gradient(90deg, #eef2f8, #f8fafc, #eef2f8);
   background-size: 200% 100%;
@@ -1226,7 +1226,7 @@ button.similarityPill:hover {
 
 .emptyState {
   min-height: 360px;
-  border: 1px dashed #c8d2e3;
+  border: 1px dashed var(--border-color);
   border-radius: 8px;
   display: grid;
   place-items: center;
@@ -1256,7 +1256,7 @@ button.similarityPill:hover {
 }
 
 .pagination button {
-  border: 1px solid #dbe2ef;
+  border: 1px solid var(--border-color);
   border-radius: 7px;
   min-height: 34px;
   padding: 0 14px;
@@ -1293,7 +1293,7 @@ button.similarityPill:hover {
   height: 100vh;
   display: flex;
   flex-direction: column;
-  border-left: 1px solid #dfe6f3;
+  border-left: 1px solid var(--border-color);
   background: #ffffff;
   box-shadow: 0 24px 80px rgba(15, 23, 42, 0.18);
 }
@@ -1306,7 +1306,7 @@ button.similarityPill:hover {
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  border-bottom: 1px solid #edf1f7;
+  border-bottom: 1px solid var(--border-color);
   background: #ffffff;
   padding: 16px;
 }
@@ -1331,7 +1331,7 @@ button.similarityPill:hover {
 }
 
 .drawerBadgeRow span {
-  border: 1px solid #dfe6f3;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #f8fafc;
   padding: 3px 7px;
@@ -1356,7 +1356,7 @@ button.similarityPill:hover {
 
 .drawerSummaryGrid div,
 .drawerSection {
-  border: 1px solid #dfe6f3;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
 }
@@ -1412,7 +1412,7 @@ button.similarityPill:hover {
 .jsonBlock {
   max-height: 260px;
   overflow: auto;
-  border: 1px solid #edf1f7;
+  border: 1px solid var(--border-color);
   border-radius: 7px;
   background: #fbfcff;
   padding: 10px;
@@ -1483,7 +1483,7 @@ button.similarityPill:hover {
 .similarityActions button,
 .drawerFooter button {
   min-height: 32px;
-  border: 1px solid #dbe2ef;
+  border: 1px solid var(--border-color);
   border-radius: 7px;
   background: #ffffff;
   color: #24304a;
@@ -1514,7 +1514,7 @@ button.similarityPill:hover {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  border-top: 1px solid #edf1f7;
+  border-top: 1px solid var(--border-color);
   background: #ffffff;
   padding: 12px 16px;
 }
@@ -1538,7 +1538,7 @@ button.similarityPill:hover {
 .reviewCommentField textarea {
   min-height: 38px;
   resize: vertical;
-  border: 1px solid #dbe2ef;
+  border: 1px solid var(--border-color);
   border-radius: 7px;
   padding: 8px;
   color: #26324a;
@@ -1570,7 +1570,7 @@ button.similarityPill:hover {
 
 .drawerSkeleton div {
   height: 96px;
-  border: 1px solid #dfe6f3;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: linear-gradient(90deg, #eef2f8, #f8fafc, #eef2f8);
   background-size: 200% 100%;
@@ -1686,7 +1686,7 @@ button.similarityPill:hover {
   .cardMetricsRail {
     grid-template-columns: 34px auto repeat(3, minmax(80px, 1fr));
     border-right: 0;
-    border-bottom: 1px solid #e6ebf4;
+    border-bottom: 1px solid var(--border-color);
   }
 
   .cardMetricsRail > div {
@@ -1704,7 +1704,7 @@ button.similarityPill:hover {
   .scenarioColumns section {
     min-height: auto;
     border-right: 0;
-    border-bottom: 1px solid #edf1f7;
+    border-bottom: 1px solid var(--border-color);
   }
 
   .scenarioColumns section:last-child {

@@ -25,6 +25,23 @@ public class RequirementFragmentReviewSkill {
             "USABILITY",
             "AVAILABILITY"
     );
+    private static final Set<String> ALLOWED_FRAGMENT_TYPES = Set.of(
+            "OVERVIEW",
+            "FEATURE_GOAL",
+            "BUSINESS_RULE",
+            "WORKFLOW",
+            "INTEGRATION_FLOW",
+            "INTEGRATION_EVENT",
+            "API_CONTRACT",
+            "CONFIGURATION",
+            "DATA_CONTRACT",
+            "TEST_DATA",
+            "DEPENDENCY",
+            "NON_FUNCTIONAL_REQUIREMENT",
+            "OPEN_QUESTION",
+            "REFERENCE",
+            "REQUIREMENT"
+    );
     private static final Set<String> ALLOWED_PRIORITIES = Set.of(
             "CRITICAL",
             "HIGH",
@@ -39,11 +56,11 @@ public class RequirementFragmentReviewSkill {
 
         for (RequirementFragment fragment : fragments == null ? List.<RequirementFragment>of() : fragments) {
             if (!hasText(fragment.title())) {
-                errors.add("Skipped fragment without title at order " + fragment.order());
+                errors.add("Пропущен фрагмент без заголовка с порядком " + fragment.order());
                 continue;
             }
             if (!hasText(fragment.content()) || fragment.content().trim().length() < MIN_CONTENT_LENGTH) {
-                errors.add("Skipped fragment with too little content: " + fragment.title());
+                errors.add("Пропущен фрагмент со слишком коротким содержимым: " + fragment.title());
                 continue;
             }
             accepted.add(normalize(fragment));
@@ -58,19 +75,26 @@ public class RequirementFragmentReviewSkill {
             title = title.substring(0, MAX_TITLE_LENGTH).trim();
         }
         double confidence = Math.max(0.0, Math.min(1.0, fragment.confidence()));
+        String requirementType = normalizeAllowed(fragment.requirementType(), ALLOWED_REQUIREMENT_TYPES, "FUNCTIONAL");
         return new RequirementFragment(
                 fragment.sourceFragmentId(),
+                fragment.categoryId(),
+                normalizeNullableKey(fragment.categoryKey()),
+                normalizeAllowed(fragment.fragmentType(), ALLOWED_FRAGMENT_TYPES, fragmentTypeFromRequirementType(requirementType)),
                 title,
                 fragment.content().trim(),
-                normalizeAllowed(fragment.requirementType(), ALLOWED_REQUIREMENT_TYPES, "FUNCTIONAL"),
+                requirementType,
                 normalizeAllowed(fragment.priority(), ALLOWED_PRIORITIES, "MEDIUM"),
                 confidence,
+                normalizeNullableScore(fragment.testabilityScore()),
+                normalizeNullableScore(fragment.riskScore()),
                 trimToNull(fragment.classificationReason()),
                 fragment.sourceSnippet(),
                 fragment.sourcePath(),
                 fragment.order(),
                 fragment.tags(),
-                fragment.contentHash()
+                fragment.contentHash(),
+                fragment.artifactPayload()
         );
     }
 
@@ -80,6 +104,26 @@ public class RequirementFragmentReviewSkill {
         }
         String normalized = value.trim().toUpperCase(Locale.ROOT).replace('-', '_').replace(' ', '_');
         return allowedValues.contains(normalized) ? normalized : fallback;
+    }
+
+    private String normalizeNullableKey(String value) {
+        return hasText(value)
+                ? value.trim().toUpperCase(Locale.ROOT).replace('-', '_').replace(' ', '_')
+                : null;
+    }
+
+    private String fragmentTypeFromRequirementType(String requirementType) {
+        return switch (normalizeAllowed(requirementType, ALLOWED_REQUIREMENT_TYPES, "FUNCTIONAL")) {
+            case "BUSINESS_RULE" -> "BUSINESS_RULE";
+            case "NON_FUNCTIONAL", "SECURITY", "PERFORMANCE", "USABILITY", "AVAILABILITY" ->
+                    "NON_FUNCTIONAL_REQUIREMENT";
+            case "CONSTRAINT" -> "DEPENDENCY";
+            default -> "REQUIREMENT";
+        };
+    }
+
+    private Double normalizeNullableScore(Double value) {
+        return value == null ? null : Math.max(0.0, Math.min(1.0, value));
     }
 
     private String trimToNull(String value) {

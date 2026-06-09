@@ -2,7 +2,7 @@
   padding: 16px;
   background: var(--bg-primary, #fff);
   border-radius: 8px;
-  border: 1px solid var(--border-color, #e0e0e0);
+  border: 1px solid var(--border-color);
 }
 
 .header {
@@ -11,7 +11,7 @@
   align-items: center;
   margin-bottom: 16px;
   padding-bottom: 12px;
-  border-bottom: 1px solid var(--border-color, #e0e0e0);
+  border-bottom: 1px solid var(--border-color);
 }
 
 .headerLeft {
@@ -40,7 +40,7 @@
   gap: 6px;
   padding: 6px 12px;
   background: transparent;
-  border: 1px solid var(--border-color, #e0e0e0);
+  border: 1px solid var(--border-color);
   border-radius: 4px;
   font-size: 13px;
   cursor: pointer;
@@ -100,7 +100,7 @@
 
 .compareSelect select {
   padding: 6px 12px;
-  border: 1px solid var(--border-color, #e0e0e0);
+  border: 1px solid var(--border-color);
   border-radius: 4px;
   font-size: 14px;
   min-width: 120px;
@@ -223,7 +223,7 @@
   padding: 12px;
   background: var(--bg-secondary, #f9f9f9);
   border-radius: 6px;
-  border: 1px solid var(--border-color, #eee);
+  border: 1px solid var(--border-color);
   transition: border-color 0.15s;
 }
 
@@ -293,7 +293,7 @@
 .versionContent {
   margin-top: 12px;
   padding-top: 12px;
-  border-top: 1px solid var(--border-color, #e0e0e0);
+  border-top: 1px solid var(--border-color);
 }
 
 .contentGrid {
@@ -365,7 +365,7 @@
   gap: 8px;
   margin-top: 12px;
   padding-top: 12px;
-  border-top: 1px solid var(--border-color, #e0e0e0);
+  border-top: 1px solid var(--border-color);
 }
 
 .restoreButton {
@@ -374,7 +374,7 @@
   gap: 6px;
   padding: 6px 12px;
   background: transparent;
-  border: 1px solid var(--border-color, #e0e0e0);
+  border: 1px solid var(--border-color);
   border-radius: 4px;
   font-size: 13px;
   cursor: pointer;

@@ -337,7 +337,12 @@ export const RootSidebar = () => {
     <aside className={styles.rootSidebar}>
       <SidebarHeader />
       <nav className={styles.nav}>
-        <ScrollOverlay className={styles.navScroll} hideVerticalScrollbar>
+        <ScrollOverlay
+          className={styles.navScroll}
+          hideHorizontalScrollbar
+          hideScrollbarsWhenIdle
+          verticalOverlayScope="parent"
+        >
           <ul ref={navRef} className={styles.navList} onKeyDown={handleNavKeyDown}>
             <li className={styles.highlight} style={highlightStyle} aria-hidden="true" />
             {navItems.map((item) => (

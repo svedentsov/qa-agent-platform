@@ -38,6 +38,7 @@ export const TableRow = <T,>({
 
   const safeColumns = columns ?? [];
   const visibleColumns = safeColumns.filter(col => col.visible).sort((a, b) => a.order - b.order);
+  const hasCheckboxColumn = visibleColumns.some(col => col.key === 'checkbox');
   
   // Найти первую колонку с данными (после чекбокса)
   const firstDataColumnKey = visibleColumns.find(col => col.key !== 'checkbox')?.key;
@@ -219,7 +220,7 @@ export const TableRow = <T,>({
             <div
               key={col.key}
               data-row-id={getItemId(item)}
-              className={`${styles.cell} ${col.key === firstDataColumnKey ? styles.cellFirst : ''} ${col.align === 'right' ? styles.cellRight : col.align === 'center' ? styles.cellCenter : ''} ${col.key === 'progress' ? styles.cellProgress : ''}`}
+              className={`${styles.cell} ${hasCheckboxColumn && col.key === firstDataColumnKey ? styles.cellFirst : ''} ${col.align === 'right' ? styles.cellRight : col.align === 'center' ? styles.cellCenter : ''} ${col.key === 'progress' ? styles.cellProgress : ''}`}
               onClick={handleRowClick}
               onMouseDown={handleMouseDown}
               onMouseEnter={handleMouseEnter}

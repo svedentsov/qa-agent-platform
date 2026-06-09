@@ -18,6 +18,7 @@ type BadgeType = 'status' | 'type' | 'priority';
 interface StatusBadgeProps {
   status: string;
   type?: BadgeType;
+  className?: string;
   plain?: boolean; // Если true, отображает просто текст без цветного выделения
 }
 
@@ -89,20 +90,20 @@ const getColor = (status: string, badgeType: BadgeType): string | undefined => {
 // Специализированный бейдж для TMS статусов, типов и приоритетов
 // ============================================
 
-export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, type = 'status', plain = false }) => {
+export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, type = 'status', plain = false, className = '' }) => {
   const color = getColor(status, type);
   
   // Если plain=true или цвет не найден, отображаем простой текст
   if (plain || !color) {
     return (
-      <span className={tableStyles.tableText}>
+      <span className={`${tableStyles.tableText} ${className}`}>
         {getLabel(status, type)}
       </span>
     );
   }
   
   return (
-    <Badge color={color} size="sm">
+    <Badge color={color} size="sm" className={className}>
       {getLabel(status, type)}
     </Badge>
   );

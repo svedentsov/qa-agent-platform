@@ -20,6 +20,25 @@
     justify-content: center;
 }
 
+.moreButton[data-visible="true"] {
+    opacity: 1;
+}
+
+.idleIcon,
+.moreIcon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.moreButton[data-has-idle-icon="true"]:not([data-show-menu-icon="true"]) .moreIcon {
+    display: none;
+}
+
+.moreButton[data-show-menu-icon="true"] .idleIcon {
+    display: none;
+}
+
 .moreButton:hover {
     background-color: hsl(var(--muted));
     color: hsl(var(--foreground));
@@ -35,7 +54,7 @@
     border: 1px solid hsl(var(--border-subtle));
     border-radius: var(--radius);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-    z-index: 9999;
+    z-index: 10020;
     min-width: 160px;
     overflow: hidden;
 }

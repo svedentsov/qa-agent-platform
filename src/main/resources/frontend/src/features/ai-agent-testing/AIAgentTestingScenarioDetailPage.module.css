@@ -97,7 +97,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid #d9e2ef;
+  border: 1px solid var(--border-color);
   background: #ffffff;
   color: #5e6b85;
   cursor: pointer;
@@ -155,7 +155,7 @@
 }
 
 .secondaryButton {
-  border: 1px solid #d9e2ef;
+  border: 1px solid var(--border-color);
   background: #ffffff;
   color: #0f1f3d;
   padding: 0 12px;
@@ -166,7 +166,7 @@
 .iconButtonLarge:hover,
 .primarySplit:hover,
 .favoriteButton:hover {
-  border-color: #b9c7db;
+  border-color: var(--border-color);
   background: #f8fafc;
 }
 
@@ -194,7 +194,7 @@
 .metaStrip {
   overflow: hidden;
   margin-bottom: 12px;
-  border: 1px solid #d9e2ef;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
 }
@@ -212,7 +212,7 @@
 .metaBottom {
   min-height: 64px;
   grid-template-columns: 1fr 1fr 1.5fr;
-  border-top: 1px solid #e6edf6;
+  border-top: 1px solid var(--border-color);
 }
 
 .metaCell {
@@ -221,7 +221,7 @@
   gap: 4px;
   min-width: 0;
   padding: 14px 18px;
-  border-right: 1px solid #e6edf6;
+  border-right: 1px solid var(--border-color);
 }
 
 .metaCell:last-child {
@@ -275,7 +275,7 @@
   width: fit-content;
   align-items: center;
   gap: 5px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   padding: 0 8px;
   font-size: 12px;
@@ -296,13 +296,13 @@
 }
 
 .statusDanger {
-  border-color: #fecaca;
+  border-color: var(--border-color);
   background: #fee2e2;
   color: #991b1b;
 }
 
 .statusMuted {
-  border-color: #e2e8f0;
+  border-color: var(--border-color);
   background: #f1f5f9;
   color: #475569;
 }
@@ -313,7 +313,7 @@
   gap: 24px;
   margin-bottom: 14px;
   overflow-x: auto;
-  border-bottom: 1px solid #d9e2ef;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .tabs button {
@@ -349,7 +349,7 @@
 .panel {
   overflow: hidden;
   margin-bottom: 12px;
-  border: 1px solid #d9e2ef;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
 }
@@ -361,7 +361,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 10px 14px;
-  border-bottom: 1px solid #e6edf6;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .panelHeader h2,
@@ -384,7 +384,7 @@
   display: inline-flex;
   min-height: 28px;
   align-items: center;
-  border: 1px solid #d9e2ef;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #ffffff;
   color: #5e6b85;
@@ -410,7 +410,7 @@
   max-height: 440px;
   overflow: auto;
   margin: 0;
-  border: 1px solid #edf2f7;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #f8fafc;
   color: #0f1f3d;
@@ -437,7 +437,7 @@
   min-height: 72px;
   align-items: center;
   justify-content: center;
-  border: 1px dashed #d9e2ef;
+  border: 1px dashed var(--border-color);
   border-radius: 8px;
   background: #f8fafc;
   color: #5e6b85;
@@ -481,7 +481,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  border: 1px solid #e6edf6;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #f8fafc;
   padding: 0 10px;
@@ -540,7 +540,7 @@
 
 .readinessGrid div {
   min-width: 0;
-  border: 1px solid #e6edf6;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #f8fafc;
   padding: 12px;
@@ -578,7 +578,7 @@
 }
 
 .sideCard {
-  border: 1px solid #d9e2ef;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   padding: 14px;
@@ -833,7 +833,7 @@
   gap: 4px 10px;
   align-items: end;
   margin-top: 12px;
-  border: 1px solid #e6edf6;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #f8fafc;
   padding: 10px;
@@ -882,7 +882,7 @@
 }
 
 .reviewSummary div {
-  border: 1px solid #e6edf6;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #f8fafc;
   padding: 10px;
@@ -911,7 +911,7 @@
 
 .previewTile {
   min-width: 0;
-  border: 1px solid #e6edf6;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   padding: 12px;
@@ -982,7 +982,7 @@
 .activeVersionRow,
 .diffRow {
   min-width: 0;
-  border: 1px solid #e6edf6;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   padding: 10px;
@@ -1083,7 +1083,7 @@
   width: 100%;
   height: 34px;
   margin-top: 10px;
-  border: 1px solid #d9e2ef;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #f1f5f9;
   color: #8a96ad;
@@ -1161,7 +1161,7 @@
   display: grid;
   min-height: 360px;
   place-items: center;
-  border: 1px solid #d9e2ef;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   padding: 32px;
@@ -1355,7 +1355,7 @@
 
   .metaCell {
     border-right: 0;
-    border-bottom: 1px solid #e6edf6;
+    border-bottom: 1px solid var(--border-color);
   }
 
   .metaCell:last-child {

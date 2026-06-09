@@ -33,12 +33,18 @@ public class UnifiedLlmClient {
 
     private final LlmClient legacyLlmClient;
     private final PromptService promptService;
+    private final LlmRouterService llmRouterService;
+    private final OpenAiResponsesClient openAiResponsesClient;
 
     public UnifiedLlmClient(
             LlmClient legacyLlmClient,
-            PromptService promptService) {
+            PromptService promptService,
+            LlmRouterService llmRouterService,
+            OpenAiResponsesClient openAiResponsesClient) {
         this.legacyLlmClient = legacyLlmClient;
         this.promptService = promptService;
+        this.llmRouterService = llmRouterService;
+        this.openAiResponsesClient = openAiResponsesClient;
     }
 
     // ==================== Simple String-based Calls ====================
@@ -64,7 +70,7 @@ public class UnifiedLlmClient {
     public Mono<String> call(String prompt, ModelCapability capability) {
         return legacyLlmClient.callChat(new Prompt(prompt), capability)
                 .map(Tuple2::getT1)
-                .doOnError(e -> log.error("LLM call failed: {}", e.getMessage()));
+                .doOnError(e -> log.error("Вызов LLM завершился ошибкой: {}", e.getMessage()));
     }
 
     /**
@@ -77,20 +83,20 @@ public class UnifiedLlmClient {
     public Mono<String> callForJson(String prompt, ModelCapability capability) {
         return legacyLlmClient.callChat(new Prompt(prompt), capability, true)
                 .map(Tuple2::getT1)
-                .doOnError(e -> log.error("LLM JSON call failed: {}", e.getMessage()));
+                .doOnError(e -> log.error("JSON-вызов LLM завершился ошибкой: {}", e.getMessage()));
     }
 
     /**
-     * Выполняет LLM запрос с обработкой ошибок и fallback значением.
+     * Выполняет LLM запрос с обработкой ошибок и резервным значением.
      *
      * @param prompt   промпт для LLM
      * @param fallback значение, возвращаемое при ошибке
-     * @return ответ LLM или fallback
+     * @return ответ LLM или резервное значение
      */
     public Mono<String> callWithFallback(String prompt, String fallback) {
         return call(prompt)
                 .onErrorResume(e -> {
-                    log.warn("LLM call failed, using fallback: {}", e.getMessage());
+                    log.warn("Вызов LLM завершился ошибкой, используется резервное значение: {}", e.getMessage());
                     return Mono.just(fallback);
                 });
     }
@@ -122,7 +128,7 @@ public class UnifiedLlmClient {
             ModelCapability capability) {
         return promptService.renderAsync(templateName, params)
                 .flatMap(prompt -> call(prompt, capability))
-                .doOnError(e -> log.error("LLM template call failed for {}: {}", templateName, e.getMessage()));
+                .doOnError(e -> log.error("Шаблонный вызов LLM завершился ошибкой для {}: {}", templateName, e.getMessage()));
     }
 
     /**
@@ -139,7 +145,7 @@ public class UnifiedLlmClient {
             ModelCapability capability) {
         return promptService.renderAsync(templateName, params)
                 .flatMap(prompt -> callForJson(prompt, capability))
-                .doOnError(e -> log.error("LLM template JSON call failed for {}: {}", templateName, e.getMessage()));
+                .doOnError(e -> log.error("Шаблонный JSON-вызов LLM завершился ошибкой для {}: {}", templateName, e.getMessage()));
     }
 
     /**
@@ -154,7 +160,7 @@ public class UnifiedLlmClient {
             String templateName,
             Map<String, Object> params,
             ModelCapability capability) {
-        return callWithTemplateForJsonWithTokenUsage(templateName, params, capability, null);
+        return callWithTemplateForJsonWithTokenUsage(templateName, params, capability, (Integer) null);
     }
 
     public Mono<TokenUsageResponse> callWithTemplateForJsonWithTokenUsage(
@@ -169,10 +175,54 @@ public class UnifiedLlmClient {
                                 response.promptTokens(),
                                 response.completionTokens()
                         )))
-                .doOnError(e -> log.error("LLM template JSON call with token usage failed for {}: {}", templateName, e.getMessage()));
+                .doOnError(e -> log.error("Шаблонный JSON-вызов LLM с учетом токенов завершился ошибкой для {}: {}", templateName, e.getMessage()));
     }
 
-    // ==================== Prompt Object Calls ====================
+    public Mono<TokenUsageResponse> callWithTemplateForJsonWithTokenUsage(
+            String templateName,
+            Map<String, Object> params,
+            ModelCapability capability,
+            LlmRequestOptions options) {
+        LlmRequestOptions safeOptions = options == null
+                ? LlmRequestOptions.ollama(true, false, null)
+                : options;
+
+        return promptService.renderAsync(templateName, params)
+                .flatMap(prompt -> safeOptions.isOpenAi()
+                        ? callOpenAiWithTokenUsage(prompt, capability, safeOptions)
+                        : legacyLlmClient.callChatWithTokenUsage(
+                                        new Prompt(prompt),
+                                        capability,
+                                        safeOptions.json(),
+                                        safeOptions.applySystemPrompt(),
+                                        safeOptions.maxOutputTokens(),
+                                        safeOptions.modelName())
+                                .map(response -> new TokenUsageResponse(
+                                        response.text(),
+                                        response.promptTokens(),
+                                        response.completionTokens()
+                                )))
+                .doOnError(e -> log.error("Шаблонный JSON-вызов LLM через поставщика {} завершился ошибкой для {}: {}",
+                        safeOptions.effectiveProvider(), templateName, e.getMessage()));
+    }
+
+    private Mono<TokenUsageResponse> callOpenAiWithTokenUsage(
+            String prompt,
+            ModelCapability capability,
+            LlmRequestOptions options) {
+        return llmRouterService.getOpenAiModelFor(capability, options.modelName())
+                .flatMap(model -> openAiResponsesClient.call(prompt, new OpenAiResponsesClient.OpenAiRequestOptions(
+                                model,
+                                options.json(),
+                                options.maxOutputTokens()))
+                        .map(response -> new TokenUsageResponse(
+                                response.text(),
+                                response.inputTokens(),
+                                response.outputTokens()
+                        )));
+    }
+
+    // ==================== Вызовы с объектом Prompt ====================
 
     /**
      * Выполняет LLM запрос с объектом Prompt.
@@ -183,7 +233,7 @@ public class UnifiedLlmClient {
      */
     public Mono<Tuple2<String, Prompt>> callWithPrompt(Prompt prompt, ModelCapability capability) {
         return legacyLlmClient.callChat(prompt, capability)
-                .doOnError(e -> log.error("LLM Prompt call failed: {}", e.getMessage()));
+                .doOnError(e -> log.error("Вызов LLM с Prompt завершился ошибкой: {}", e.getMessage()));
     }
 
     /**
@@ -195,7 +245,7 @@ public class UnifiedLlmClient {
      */
     public Mono<Tuple2<String, Prompt>> callWithPromptForJson(Prompt prompt, ModelCapability capability) {
         return legacyLlmClient.callChat(prompt, capability, true)
-                .doOnError(e -> log.error("LLM Prompt JSON call failed: {}", e.getMessage()));
+                .doOnError(e -> log.error("JSON-вызов LLM с Prompt завершился ошибкой: {}", e.getMessage()));
     }
 
     // ==================== Streaming Calls ====================
@@ -209,7 +259,7 @@ public class UnifiedLlmClient {
      */
     public Flux<String> stream(String prompt, ModelCapability capability) {
         return legacyLlmClient.streamChat(new Prompt(prompt), capability)
-                .doOnError(e -> log.error("LLM stream call failed: {}", e.getMessage()));
+                .doOnError(e -> log.error("Потоковый вызов LLM завершился ошибкой: {}", e.getMessage()));
     }
 
     /**
@@ -221,7 +271,7 @@ public class UnifiedLlmClient {
      */
     public Flux<String> streamWithPrompt(Prompt prompt, ModelCapability capability) {
         return legacyLlmClient.streamChat(prompt, capability)
-                .doOnError(e -> log.error("LLM Prompt stream failed: {}", e.getMessage()));
+                .doOnError(e -> log.error("Потоковый вызов LLM с Prompt завершился ошибкой: {}", e.getMessage()));
     }
 
     /**
@@ -233,7 +283,7 @@ public class UnifiedLlmClient {
      */
     public Flux<ChatResponse> streamChatResponse(Prompt prompt, ModelCapability capability) {
         return legacyLlmClient.streamChatResponse(prompt, capability, true)
-                .doOnError(e -> log.error("LLM ChatResponse stream failed: {}", e.getMessage()));
+                .doOnError(e -> log.error("Потоковый вызов LLM с ChatResponse завершился ошибкой: {}", e.getMessage()));
     }
 
     // ==================== Convenience Methods ====================
@@ -315,7 +365,7 @@ public class UnifiedLlmClient {
                         response.promptTokens(),
                         response.completionTokens()
                 ))
-                .doOnError(e -> log.error("LLM call with token usage failed: {}", e.getMessage()));
+                .doOnError(e -> log.error("Вызов LLM с учетом токенов завершился ошибкой: {}", e.getMessage()));
     }
 
     /**
@@ -332,7 +382,7 @@ public class UnifiedLlmClient {
             ModelCapability capability) {
         return promptService.renderAsync(templateName, params)
                 .flatMap(prompt -> callWithTokenUsage(prompt, capability))
-                .doOnError(e -> log.error("LLM template call with token usage failed for {}: {}", templateName, e.getMessage()));
+                .doOnError(e -> log.error("Шаблонный вызов LLM с учетом токенов завершился ошибкой для {}: {}", templateName, e.getMessage()));
     }
 
     /**

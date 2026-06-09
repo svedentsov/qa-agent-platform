@@ -34,6 +34,7 @@ export type {
   ProjectSidebarProps,
   ProjectSidebarReorderHandler,
   ProjectSidebarSelectHandler,
+  ProjectSidebarVariant,
 } from './project-sidebar';
 
 // Table of contents (Atomic Design)

@@ -9,6 +9,7 @@ import { ChatInput } from './components/ChatInput';
 import { ScrollOverlay } from '../../components/scroll/organisms/ScrollOverlay';
 import { useChatTurnMarkers } from './hooks/useChatTurnMarkers';
 import styles from './App.module.css';
+import chatViewStyles from '../../components/markdown/ChatMarkdownView.module.css';
 
 interface AppProps {
   sessionId: string;
@@ -25,7 +26,7 @@ export const App: FC<AppProps> = ({ sessionId }) => {
   const isLastMessage = (msgId: string) =>
       state.messages.length > 0 && state.messages[state.messages.length - 1].id === msgId;
 
-  const messagesWrapperClass = `${styles.messagesWrapper} ${contentLayout === 'centered' ? styles.messagesWrapperCentered : ''}`;
+  const messagesWrapperClass = `${styles.messagesWrapper} ${chatViewStyles.messagesWrapper} ${contentLayout === 'centered' ? `${styles.messagesWrapperCentered} ${chatViewStyles.messagesWrapperCentered}` : ''}`;
 
   return (
     <div
@@ -43,7 +44,7 @@ export const App: FC<AppProps> = ({ sessionId }) => {
       )}
 
       <ScrollOverlay
-        className={styles.chatMessageContainer}
+        className={`${styles.chatMessageContainer} ${chatViewStyles.chatMessageContainer}`}
         ref={refs.containerRef}
         hideHorizontalScrollbar
         verticalOverlayScope="parent"
@@ -79,7 +80,7 @@ export const App: FC<AppProps> = ({ sessionId }) => {
             <div
               key={msg.id}
               ref={node => turnNavigation.registerMessageNode(msg.id, node)}
-              className={styles.messageAnchor}
+              className={`${styles.messageAnchor} ${chatViewStyles.messageAnchor}`}
               data-chat-message-id={msg.id}
               data-chat-message-type={msg.type}
             >

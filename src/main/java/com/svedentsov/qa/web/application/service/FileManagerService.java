@@ -98,7 +98,7 @@ public class FileManagerService {
 
     private Mono<FileMetadata> updateExistingFile(FilePart filePart, FileMetadata metadata) {
         Path destinationFile = Paths.get(metadata.getFilePath());
-        return saveAndIndexFile(filePart, destinationFile, metadata);
+        return saveFileAndSyncKnowledgePage(filePart, destinationFile, metadata);
     }
 
     private Mono<FileMetadata> createNewFile(FilePart filePart, String username, String originalFilename, UUID spaceId) {
@@ -111,10 +111,10 @@ public class FileManagerService {
                 .mimeType(filePart.headers().getContentType().toString())
                 .spaceId(spaceId)
                 .build();
-        return saveAndIndexFile(filePart, destinationFile, metadata);
+        return saveFileAndSyncKnowledgePage(filePart, destinationFile, metadata);
     }
 
-    private Mono<FileMetadata> saveAndIndexFile(FilePart filePart, Path destination, FileMetadata metadata) {
+    private Mono<FileMetadata> saveFileAndSyncKnowledgePage(FilePart filePart, Path destination, FileMetadata metadata) {
         return filePart.transferTo(destination)
                 .then(Mono.fromCallable(() -> contentExtractionService.extractContent(destination, metadata.getMimeType()))
                         .subscribeOn(Schedulers.boundedElastic())
@@ -138,7 +138,7 @@ public class FileManagerService {
                                         .thenReturn(savedMetadata);
                             })
                             .doOnSuccess(savedMetadata ->
-                                    log.info("Файл {} сохранен. Страница базы знаний отправлена на индексацию.", savedMetadata.getFileName()));
+                                    log.info("Файл {} сохранен. Страница базы знаний ожидает ручной индексации.", savedMetadata.getFileName()));
                 });
     }
 
@@ -315,7 +315,7 @@ public class FileManagerService {
                         .then(upsertKnowledgePageFromFile(updatedMetadata, content))
                         .thenReturn(updatedMetadata))
                 .doOnSuccess(updatedMetadata ->
-                        log.info("Файл {} обновлен. Страница базы знаний отправлена на переиндексацию.", updatedMetadata.getFileName()));
+                        log.info("Файл {} обновлен. Страница базы знаний ожидает ручной переиндексации.", updatedMetadata.getFileName()));
         });
     }
 
@@ -336,7 +336,7 @@ public class FileManagerService {
                                 log.info("Файл {} отправлен на переиндексацию через страницу базы знаний...", metadata.getFileName());
                                 return removeLegacyFileIndex(metadata)
                                         .then(upsertKnowledgePageFromFile(metadata, content))
-                                        .then();
+                                        .flatMap(page -> knowledgeBaseService.reindexPages(List.of(page.getId())).then());
                             });
                 })
                 .then();

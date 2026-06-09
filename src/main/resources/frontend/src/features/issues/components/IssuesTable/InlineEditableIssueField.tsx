@@ -177,7 +177,7 @@ export const InlineEditableIssueField: React.FC<InlineEditableIssueFieldProps> =
 
   const renderValue = () => {
     if (field === 'status') {
-      return <StatusBadge status={currentValue as IssueStatus} size="sm" />;
+      return <StatusBadge status={currentValue as IssueStatus} size="sm" className={tableStyles.statusBadge} />;
     }
 
     if (field === 'type') {
@@ -187,11 +187,13 @@ export const InlineEditableIssueField: React.FC<InlineEditableIssueFieldProps> =
     return <span className={tableStyles.tableText}>{PRIORITY_LABELS[currentValue] || currentValue}</span>;
   };
 
+  const isPillField = field === 'status';
+
   return (
     <div className={styles.container} onClick={handleContainerClick}>
       <div
         ref={triggerRef}
-        className={`${styles.trigger} ${isOpen ? styles.open : ''} ${disabled ? styles.disabled : ''} ${isLoading ? styles.loading : ''}`}
+        className={`${styles.trigger} ${isPillField ? styles.pillTrigger : ''} ${isOpen ? styles.open : ''} ${disabled ? styles.disabled : ''} ${isLoading ? styles.loading : ''}`}
         onClick={handleToggle}
         onKeyDown={handleKeyDown}
         tabIndex={disabled ? -1 : 0}

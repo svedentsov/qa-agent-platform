@@ -135,6 +135,41 @@ class FileManagerServiceTest {
     }
 
     @Test
+    void reindexFileSynchronizesKnowledgePageAndTriggersManualPageReindex() {
+        UUID fileId = UUID.randomUUID();
+        UUID pageId = UUID.randomUUID();
+        Path existingPath = tempDir.resolve("manual-reindex.txt");
+        FileMetadata metadata = FileMetadata.builder()
+                .id(fileId)
+                .userName(USERNAME)
+                .fileName("manual-reindex.txt")
+                .filePath(existingPath.toString())
+                .mimeType(MIME_TYPE)
+                .fileSize(12L)
+                .build();
+
+        when(fileMetadataRepository.findById(fileId)).thenReturn(Mono.just(metadata));
+        when(contentExtractionService.extractContent(any(Path.class), eq(MIME_TYPE))).thenReturn("manual reindex text");
+        when(indexingPipelineService.delete(List.of(fileId.toString()))).thenReturn(Mono.just(0L));
+        when(knowledgePageRepository.findBySourceFileId(fileId)).thenReturn(Mono.empty());
+        when(knowledgeBaseService.savePage(any(KnowledgePage.class))).thenAnswer(invocation -> {
+            KnowledgePage page = invocation.getArgument(0);
+            page.setId(pageId);
+            return Mono.just(page);
+        });
+        when(knowledgeBaseService.reindexPages(List.of(pageId))).thenReturn(Flux.just(KnowledgePage.builder()
+                .id(pageId)
+                .status("INDEXING")
+                .build()));
+
+        StepVerifier.create(service.reindexFile(fileId))
+                .verifyComplete();
+
+        verify(knowledgeBaseService).savePage(any(KnowledgePage.class));
+        verify(knowledgeBaseService).reindexPages(List.of(pageId));
+    }
+
+    @Test
     void uploadFileCleansLegacyFileIndexWhenUpdatingExistingFile() {
         UUID fileId = UUID.randomUUID();
         UUID pageId = UUID.randomUUID();

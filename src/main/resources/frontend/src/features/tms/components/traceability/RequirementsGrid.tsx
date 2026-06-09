@@ -63,7 +63,7 @@ export const RequirementsGrid: React.FC<RequirementsGridProps> = ({
         const coverage = coverageScores[req.id] ?? 0;
         const isSelected = selectedIds?.has(req.id);
 
-        let cardClass = `${styles.requirementCard} ${cardStyles.itemCard}`;
+        let cardClass = `${styles.requirementCard} ${cardStyles.itemCard} ${cardStyles.openAiTileCard}`;
         if (isSelected) {
           cardClass += ` ${cardStyles.selected}`;
         }

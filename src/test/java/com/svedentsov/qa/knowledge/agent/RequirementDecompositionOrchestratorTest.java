@@ -1,5 +1,6 @@
 package com.svedentsov.qa.knowledge.agent;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.knowledge.agent.model.LoadedKnowledgeDocument;
 import com.svedentsov.qa.knowledge.agent.model.RequirementFragment;
 import com.svedentsov.qa.knowledge.agent.skills.KnowledgeRequirementExtractionSkill;
@@ -9,6 +10,7 @@ import com.svedentsov.qa.knowledge.agent.tools.RequirementFragmentDeduplicatorTo
 import com.svedentsov.qa.knowledge.agent.tools.RequirementFragmentUpsertTool;
 import com.svedentsov.qa.knowledge.decomposition.domain.KnowledgeDecompositionRun;
 import com.svedentsov.qa.knowledge.decomposition.repository.KnowledgeDecompositionRunRepository;
+import com.svedentsov.qa.knowledge.decomposition.service.KnowledgeDecompositionCategoryCatalogService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -20,6 +22,7 @@ import reactor.test.StepVerifier;
 import java.util.List;
 import java.util.UUID;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
@@ -46,6 +49,9 @@ class RequirementDecompositionOrchestratorTest {
     @Mock
     private RequirementFragmentUpsertTool upsertTool;
 
+    @Mock
+    private KnowledgeDecompositionCategoryCatalogService categoryCatalogService;
+
     private RequirementDecompositionOrchestrator orchestrator;
 
     @BeforeEach
@@ -56,8 +62,12 @@ class RequirementDecompositionOrchestratorTest {
                 extractionSkill,
                 reviewSkill,
                 deduplicatorTool,
-                upsertTool
+                upsertTool,
+                categoryCatalogService,
+                new ObjectMapper()
         );
+        when(categoryCatalogService.enrichConfig(any(), any()))
+                .thenAnswer(invocation -> Mono.just(invocation.getArgument(1)));
     }
 
     @Test

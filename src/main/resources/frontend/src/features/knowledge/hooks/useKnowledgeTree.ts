@@ -37,6 +37,7 @@ export function useKnowledgeTree(selectedSpaceId: string | null = null) {
     });
 
     const unifiedItems = useMemo((): UnifiedItem[] => {
+        const filePageStatusByFileId = new Map<string, UnifiedItem['status']>();
         const pages: UnifiedItem[] = knowledgePages.map(page => ({
             id: page.id!,
             type: 'page',
@@ -57,6 +58,15 @@ export function useKnowledgeTree(selectedSpaceId: string | null = null) {
             spaceId: page.spaceId,
             originalItem: page,
         }));
+        knowledgePages.forEach(page => {
+            if (!page.sourceFileId) {
+                return;
+            }
+            if (page.sourceFragmentType && page.sourceFragmentType !== 'FULL_FILE') {
+                return;
+            }
+            filePageStatusByFileId.set(page.sourceFileId, page.status || 'PENDING');
+        });
 
         const files: UnifiedItem[] = (filesPage?.content || []).map(file => ({
             id: file.id,
@@ -67,7 +77,7 @@ export function useKnowledgeTree(selectedSpaceId: string | null = null) {
             updatedAt: file.updatedAt,
             mimeType: file.mimeType,
             fileName: file.fileName,
-            status: 'SUCCESS',
+            status: filePageStatusByFileId.get(file.id) ?? 'PENDING',
             spaceId: file.spaceId,
             originalItem: file,
         }));
@@ -88,7 +98,7 @@ export function useKnowledgeTree(selectedSpaceId: string | null = null) {
                     ? {
                         ...sourceItem,
                         title: node.title || sourceItem.title,
-                        status: node.status || sourceItem.status,
+                        status: itemType === 'file' ? sourceItem.status : (node.status || sourceItem.status),
                         errorMessage: node.errorMessage || sourceItem.errorMessage,
                         size: node.size ?? sourceItem.size,
                         sourceFileId: node.sourceFileId ?? sourceItem.sourceFileId,

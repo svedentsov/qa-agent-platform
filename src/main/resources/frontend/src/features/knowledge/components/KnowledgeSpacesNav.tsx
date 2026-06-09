@@ -61,12 +61,6 @@ export const KnowledgeSpacesNav: React.FC<KnowledgeSpacesNavProps> = ({
   );
 
   useEffect(() => {
-    if (currentSpaceId || activeSpaces.length === 0) return;
-    const homeSpace = activeSpaces.find((space) => space.name === 'Home') ?? activeSpaces[0];
-    onSelectSpace(homeSpace.id);
-  }, [activeSpaces, currentSpaceId, onSelectSpace]);
-
-  useEffect(() => {
     if (!currentSpaceId || activeSpaces.some((space) => space.id === currentSpaceId)) return;
     onSelectSpace(activeSpaces[0]?.id ?? null);
   }, [activeSpaces, currentSpaceId, onSelectSpace]);
@@ -115,9 +109,9 @@ export const KnowledgeSpacesNav: React.FC<KnowledgeSpacesNavProps> = ({
           <Tooltip content="Редактировать пространства" position="bottom">
             <Button
               type="button"
-              variant="ghost"
-              size="small"
+              variant="secondary"
               icon={<Settings2 size={16} />}
+              iconOnly
               aria-label="Редактировать пространства"
               onClick={() => setIsManagerOpen(true)}
               className={styles.spaceSettingsButton}

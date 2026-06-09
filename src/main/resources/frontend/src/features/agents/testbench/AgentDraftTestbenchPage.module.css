@@ -18,7 +18,7 @@
   display: grid;
   grid-template-columns: 294px minmax(0, 1fr) 156px;
   align-items: center;
-  border-bottom: 1px solid #e5e9f0;
+  border-bottom: 1px solid var(--border-color);
   background: #ffffff;
 }
 
@@ -28,7 +28,7 @@
   align-items: center;
   gap: 10px;
   padding: 0 16px;
-  border-right: 1px solid #e5e9f0;
+  border-right: 1px solid var(--border-color);
 }
 
 .logoMark {
@@ -109,7 +109,7 @@
 .rightPanel {
   min-height: 0;
   overflow: auto;
-  border: 1px solid #e2e7ef;
+  border: 1px solid var(--border-color);
   background: #ffffff;
 }
 
@@ -126,7 +126,7 @@
 
 .panelSection {
   padding: 14px;
-  border-bottom: 1px solid #e8edf4;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .panelSection h2,
@@ -164,7 +164,7 @@
 .searchBox,
 .contextArea {
   width: 100%;
-  border: 1px solid #d9e0ea;
+  border: 1px solid var(--border-color);
   background: #ffffff;
   color: #172033;
   border-radius: 4px;
@@ -269,7 +269,7 @@
   overflow: auto;
   margin: 0;
   padding: 10px;
-  border: 1px solid #dfe5ee;
+  border: 1px solid var(--border-color);
   border-radius: 4px;
   background: #f8fafc;
   color: #1f2c43;
@@ -304,7 +304,7 @@
 .chip,
 .segmented button {
   height: 27px;
-  border: 1px solid #e1e6ee;
+  border: 1px solid var(--border-color);
   border-radius: 4px;
   background: #ffffff;
   color: #44536a;
@@ -318,7 +318,7 @@
 }
 
 .chipActive {
-  border-color: #cde8d8;
+  border-color: var(--border-color);
   color: #0b7a3b;
   background: #e9f8ef;
 }
@@ -367,7 +367,7 @@
 }
 
 .secondaryButton {
-  border: 1px solid #d7dee9;
+  border: 1px solid var(--border-color);
   background: #ffffff;
   color: #233049;
 }
@@ -415,7 +415,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 0 14px;
-  border-bottom: 1px solid #e8edf4;
+  border-bottom: 1px solid var(--border-color);
   background: #ffffff;
 }
 
@@ -497,7 +497,7 @@
   align-items: flex-end;
   gap: 22px;
   padding: 0 14px;
-  border-bottom: 1px solid #e8edf4;
+  border-bottom: 1px solid var(--border-color);
   background: #ffffff;
 }
 
@@ -548,7 +548,7 @@
   align-items: center;
   gap: 8px;
   padding: 7px 9px;
-  border: 1px solid #ffd4d4;
+  border: 1px solid var(--border-color);
   border-radius: 4px;
   background: #fff1f1;
   color: #b42323;
@@ -596,7 +596,7 @@
 
 .draftsBlock {
   min-height: 226px;
-  border-top: 1px solid #e8edf4;
+  border-top: 1px solid var(--border-color);
   padding: 12px;
 }
 
@@ -610,7 +610,7 @@
 
 .tableShell {
   overflow: auto;
-  border: 1px solid #e2e7ef;
+  border: 1px solid var(--border-color);
   border-radius: 4px;
 }
 
@@ -625,7 +625,7 @@
 .draftsTable td,
 .historyTable th,
 .historyTable td {
-  border-bottom: 1px solid #e8edf4;
+  border-bottom: 1px solid var(--border-color);
   padding: 8px 9px;
   text-align: left;
   vertical-align: middle;
@@ -762,7 +762,7 @@
 .metricCard {
   min-height: 56px;
   padding: 8px;
-  border: 1px solid #e2e7ef;
+  border: 1px solid var(--border-color);
   border-radius: 4px;
   background: #ffffff;
   box-sizing: border-box;
@@ -785,7 +785,7 @@
 
 .historyShell {
   overflow: auto;
-  border: 1px solid #e2e7ef;
+  border: 1px solid var(--border-color);
   border-radius: 4px;
 }
 
@@ -829,7 +829,7 @@
   overflow: auto;
   margin: 10px 0 0;
   padding: 9px;
-  border: 1px solid #e2e7ef;
+  border: 1px solid var(--border-color);
   border-radius: 4px;
   background: #f8fafc;
   color: #1f2c43;
@@ -864,7 +864,7 @@
   align-items: center;
   overflow: hidden;
   padding: 0 7px;
-  border: 1px solid #d7dee9;
+  border: 1px solid var(--border-color);
   border-radius: 4px;
   color: #334159;
   background: #f9fbfd;
@@ -894,7 +894,7 @@
   gap: 16px;
   margin: 12px;
   padding: 12px;
-  border: 1px solid #d8efe0;
+  border: 1px solid var(--border-color);
   border-radius: 4px;
   background: #eefaf3;
 }
@@ -917,7 +917,7 @@
   justify-content: center;
   min-height: 72px;
   padding: 16px;
-  border: 1px dashed #d4dce8;
+  border: 1px dashed var(--border-color);
   border-radius: 4px;
   color: #7b8798;
   text-align: center;

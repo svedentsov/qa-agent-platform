@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
     <title>QA Agent Platform</title>
 
     <#--
@@ -23,8 +24,8 @@
           Режим Production: подключаем скомпилированные и версионированные ассеты.
           Пути абсолютные, так как Spring Boot будет отдавать их из директории static.
         -->
-        <link rel="stylesheet" href="/assets/main.css?v=default-user-igor-20260603-v1">
-        <script type="module" defer src="/assets/main.js?v=default-user-igor-20260603-v1"></script>
+        <link rel="stylesheet" href="/assets/main.css">
+        <script type="module" defer src="/assets/main.js"></script>
     </#if>
 </head>
 <body>

@@ -1,6 +1,8 @@
 package com.svedentsov.qa.knowledge.api;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.knowledge.domain.KnowledgePage;
+import com.svedentsov.qa.knowledge.dto.KnowledgePageDto;
 import com.svedentsov.qa.knowledge.dto.UpdateKnowledgePageTitleRequest;
 import com.svedentsov.qa.knowledge.service.KnowledgeBaseService;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -19,31 +21,37 @@ import java.util.UUID;
 public class KnowledgeBaseController {
 
     private final KnowledgeBaseService service;
+    private final ObjectMapper objectMapper;
 
     @GetMapping
-    public Flux<KnowledgePage> list() {
-        return service.getAllPages();
+    public Flux<KnowledgePageDto> list() {
+        return service.getAllPages()
+                .map(this::toDto);
     }
 
     @GetMapping("/{id}")
-    public Mono<KnowledgePage> get(@PathVariable UUID id) {
-        return service.getPage(id);
+    public Mono<KnowledgePageDto> get(@PathVariable UUID id) {
+        return service.getPage(id)
+                .map(this::toDto);
     }
 
     @PostMapping
-    public Mono<KnowledgePage> save(@RequestBody KnowledgePage page) {
-        return service.savePage(page);
+    public Mono<KnowledgePageDto> save(@RequestBody KnowledgePage page) {
+        return service.savePage(page)
+                .map(this::toDto);
     }
 
     @PutMapping("/{id}")
-    public Mono<KnowledgePage> update(@PathVariable UUID id, @RequestBody KnowledgePage page) {
+    public Mono<KnowledgePageDto> update(@PathVariable UUID id, @RequestBody KnowledgePage page) {
         page.setId(id);
-        return service.savePage(page);
+        return service.savePage(page)
+                .map(this::toDto);
     }
 
     @PatchMapping("/{id}/title")
-    public Mono<KnowledgePage> updateTitle(@PathVariable UUID id, @RequestBody UpdateKnowledgePageTitleRequest request) {
-        return service.updatePageTitle(id, request == null ? null : request.getTitle());
+    public Mono<KnowledgePageDto> updateTitle(@PathVariable UUID id, @RequestBody UpdateKnowledgePageTitleRequest request) {
+        return service.updatePageTitle(id, request == null ? null : request.getTitle())
+                .map(this::toDto);
     }
 
     @DeleteMapping("/{id}")
@@ -52,7 +60,12 @@ public class KnowledgeBaseController {
     }
 
     @PostMapping("/reindex")
-    public Flux<KnowledgePage> reindexMultiple(@RequestBody List<UUID> ids) {
-        return service.reindexPages(ids);
+    public Flux<KnowledgePageDto> reindexMultiple(@RequestBody List<UUID> ids) {
+        return service.reindexPages(ids)
+                .map(this::toDto);
+    }
+
+    private KnowledgePageDto toDto(KnowledgePage page) {
+        return KnowledgePageDto.from(page, objectMapper);
     }
 }

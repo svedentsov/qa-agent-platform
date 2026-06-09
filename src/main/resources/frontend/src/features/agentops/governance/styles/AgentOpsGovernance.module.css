@@ -67,7 +67,7 @@
   align-items: center;
   gap: 8px;
   height: 36px;
-  border: 1px solid #d8e0ee;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #ffffff;
   color: #64748b;
@@ -85,7 +85,7 @@
 .signalContractSelect {
   height: 36px;
   min-width: 0;
-  border: 1px solid #d8e0ee;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #ffffff;
   color: #334155;
@@ -130,7 +130,7 @@
 .signalContractComparePanel,
 .signalContractInspector {
   min-width: 0;
-  border: 1px solid #dbe3f1;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
 }
@@ -149,7 +149,7 @@
 
 .signalContractTableHeader {
   min-height: 40px;
-  border-bottom: 1px solid #e5ebf5;
+  border-bottom: 1px solid var(--border-color);
   background: #f8fafc;
   color: #475569;
   font-size: 11px;
@@ -168,7 +168,7 @@
   width: 100%;
   min-height: 54px;
   border: 0;
-  border-bottom: 1px solid #edf1f7;
+  border-bottom: 1px solid var(--border-color);
   background: #ffffff;
   color: #334155;
   cursor: pointer;
@@ -301,7 +301,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid #e5ebf5;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
 }
 
@@ -311,7 +311,7 @@
   gap: 8px;
   align-items: center;
   min-height: 34px;
-  border-bottom: 1px solid #edf1f7;
+  border-bottom: 1px solid var(--border-color);
   color: #334155;
   font-size: 12px;
   padding: 0 10px;
@@ -345,7 +345,7 @@
   gap: 12px;
   align-items: start;
   min-height: 64px;
-  border-bottom: 1px solid #e5ebf5;
+  border-bottom: 1px solid var(--border-color);
   padding: 14px 16px;
 }
 
@@ -353,7 +353,7 @@
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   min-height: 42px;
-  border-bottom: 1px solid #e5ebf5;
+  border-bottom: 1px solid var(--border-color);
   padding: 0 12px;
 }
 
@@ -391,7 +391,7 @@
 
 .signalContractFieldHeader {
   min-height: 34px;
-  border: 1px solid #e5ebf5;
+  border: 1px solid var(--border-color);
   border-radius: 6px 6px 0 0;
   background: #f8fafc;
   color: #475569;
@@ -402,9 +402,9 @@
 
 .signalContractFieldRow {
   min-height: 36px;
-  border-right: 1px solid #e5ebf5;
-  border-bottom: 1px solid #e5ebf5;
-  border-left: 1px solid #e5ebf5;
+  border-right: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
+  border-left: 1px solid var(--border-color);
   color: #334155;
   font-size: 12px;
   padding: 0 10px;
@@ -422,7 +422,7 @@
   min-height: 420px;
   margin: 12px;
   overflow: auto;
-  border: 1px solid #e5ebf5;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #f8fafc;
   color: #0f172a;
@@ -472,7 +472,7 @@
   justify-content: center;
   gap: 7px;
   height: 32px;
-  border: 1px solid #d8e0ee;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #ffffff;
   color: #2563eb;
@@ -495,7 +495,7 @@
 .signalContractValidationList {
   display: flex;
   flex-direction: column;
-  border: 1px solid #e5ebf5;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   overflow: hidden;
 }
@@ -506,7 +506,7 @@
   gap: 8px;
   align-items: center;
   min-height: 38px;
-  border-bottom: 1px solid #edf1f7;
+  border-bottom: 1px solid var(--border-color);
   color: #334155;
   font-size: 12px;
   padding: 0 10px;
@@ -529,7 +529,7 @@
   grid-template-columns: 24px minmax(0, 1fr);
   gap: 8px;
   min-height: 68px;
-  border: 1px solid #e5ebf5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   color: #334155;
@@ -627,7 +627,7 @@
 .signalContractImpactedList {
   display: flex;
   flex-direction: column;
-  border: 1px solid #e5ebf5;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   overflow: hidden;
 }
@@ -638,7 +638,7 @@
   gap: 8px;
   align-items: center;
   min-height: 36px;
-  border-bottom: 1px solid #edf1f7;
+  border-bottom: 1px solid var(--border-color);
   padding: 0 10px;
 }
 
@@ -738,7 +738,7 @@
   align-items: center;
   min-width: 0;
   min-height: 84px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   color: #0f172a;
@@ -842,7 +842,7 @@
   gap: 10px;
   align-items: center;
   min-height: 84px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   padding: 12px;
@@ -872,7 +872,7 @@
   flex-direction: column;
   flex: 0 0 auto;
   min-height: 132px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-color);
   background: #ffffff;
 }
 
@@ -987,7 +987,7 @@
   justify-content: center;
   gap: 7px;
   min-height: 32px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #ffffff;
   color: #0f172a;
@@ -1008,7 +1008,7 @@
 
 .evidenceTraceButton:hover,
 .evidenceTraceIconButton:hover {
-  border-color: #94a3b8;
+  border-color: var(--border-color);
   background: #f8fafc;
 }
 
@@ -1071,7 +1071,7 @@
 .evidenceTraceTablePanel,
 .evidenceTraceInspector {
   min-width: 0;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
 }
@@ -1121,7 +1121,7 @@
 .evidenceTraceTableControls select,
 .evidenceTracePagination select {
   height: 32px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #ffffff;
   color: #0f172a;
@@ -1138,7 +1138,7 @@
   align-items: center;
   gap: 4px;
   height: 32px;
-  border: 1px solid #dbe3ef;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #f8fafc;
   padding: 3px;
@@ -1294,7 +1294,7 @@
   justify-content: center;
   width: 128px;
   min-height: 56px;
-  border: 1px dashed #cbd5e1;
+  border: 1px dashed var(--border-color);
   border-radius: 6px;
   padding: 8px;
   text-align: center;
@@ -1329,7 +1329,7 @@
   display: grid;
   gap: 3px;
   min-width: 0;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #f8fafc;
   padding: 8px;
@@ -1357,7 +1357,7 @@
   display: grid;
   gap: 8px;
   margin-top: 12px;
-  border: 1px solid #dbe3ef;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #ffffff;
   padding: 10px;
@@ -1411,7 +1411,7 @@
   align-items: center;
   min-height: 96px;
   margin-top: 16px;
-  border: 1px dashed #cbd5e1;
+  border: 1px dashed var(--border-color);
   border-radius: 6px;
   background: #f8fafc;
   color: #64748b;
@@ -1429,7 +1429,7 @@
   align-items: center;
   justify-content: space-between;
   height: 30px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-color);
   color: #475569;
   font-size: 11px;
   font-weight: 800;
@@ -1459,7 +1459,7 @@
   gap: 8px;
   align-items: start;
   min-height: 88px;
-  border: 1px solid #dbe3ef;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #ffffff;
   color: #0f172a;
@@ -1548,7 +1548,7 @@
   gap: 2px 8px;
   align-items: center;
   min-width: 210px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #ffffff;
   color: #0f172a;
@@ -1588,7 +1588,7 @@
 }
 
 .evidenceTraceObjectGraphMore {
-  border: 1px dashed #cbd5e1;
+  border: 1px dashed var(--border-color);
   border-radius: 6px;
   color: #64748b;
   font-size: 12px;
@@ -1612,7 +1612,7 @@
   gap: 8px;
   width: 240px;
   height: 32px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   padding: 0 10px;
   color: #64748b;
@@ -1641,7 +1641,7 @@
 
 .evidenceTraceTable th,
 .evidenceTraceTable td {
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--border-color);
   padding: 0 12px;
   color: #334155;
   font-size: 12px;
@@ -1858,7 +1858,7 @@
 }
 
 .evidenceTraceBadgeMissing {
-  border-color: #fecaca;
+  border-color: var(--border-color);
   background: #fef2f2;
   color: #b91c1c;
 }
@@ -1870,7 +1870,7 @@
 }
 
 .evidenceTraceBadgeNeutral {
-  border-color: #e2e8f0;
+  border-color: var(--border-color);
   background: #f8fafc;
   color: #475569;
 }
@@ -2021,7 +2021,7 @@
   display: flex;
   align-items: flex-end;
   min-height: 36px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-color);
   overflow-x: auto;
 }
 
@@ -2056,7 +2056,7 @@
   gap: 10px;
   align-items: center;
   min-height: 42px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   padding: 8px;
 }
@@ -2091,7 +2091,7 @@
   gap: 7px 10px;
   align-items: center;
   min-height: 48px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   padding: 8px;
 }
@@ -2130,7 +2130,7 @@
   gap: 8px;
   width: 100%;
   min-height: 54px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #ffffff;
   color: #0f172a;
@@ -2170,7 +2170,7 @@
 }
 
 .evidenceTraceTinyEmpty {
-  border: 1px dashed #cbd5e1;
+  border: 1px dashed var(--border-color);
   border-radius: 6px;
   padding: 10px;
   color: #64748b;
@@ -2181,14 +2181,14 @@
 .evidenceTraceSelectedObject {
   display: grid;
   gap: 10px;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid var(--border-color);
   padding-top: 14px;
 }
 
 .evidenceTraceGraphContext {
   display: grid;
   gap: 8px;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid var(--border-color);
   padding-top: 14px;
 }
 
@@ -2219,7 +2219,7 @@
   width: 100%;
   min-height: 72px;
   resize: vertical;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   padding: 9px;
   color: #0f172a;
@@ -2232,7 +2232,7 @@
 .evidenceTraceReviewInput {
   width: 100%;
   min-height: 32px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #ffffff;
   color: #0f172a;
@@ -2248,7 +2248,7 @@
 
 .evidenceTraceReviewActions button {
   min-height: 30px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #ffffff;
   color: #0f172a;
@@ -2303,7 +2303,7 @@
   gap: 8px;
   align-items: center;
   min-height: 42px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #ffffff;
   color: #0f172a;
@@ -2350,7 +2350,7 @@
   grid-template-columns: 18px minmax(0, 1fr);
   gap: 8px;
   align-items: start;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   padding: 8px;
 }
@@ -2386,7 +2386,7 @@
   place-items: center start;
   max-width: 760px;
   min-height: 120px;
-  border: 1px solid #fecaca;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #fef2f2;
   color: #b91c1c;
@@ -2396,7 +2396,7 @@
 .evidenceTraceSkeleton {
   position: relative;
   overflow: hidden;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
 }
@@ -2606,7 +2606,7 @@
     gap: 8px;
     align-items: center;
     min-height: 56px;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--border-color);
     border-radius: 8px;
     background: #ffffff;
     padding: 9px;
@@ -2697,7 +2697,7 @@
 .profileComparisonSkeletonRows {
   display: grid;
   gap: 12px;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid var(--border-color);
   padding: 16px;
 }
 
@@ -2722,7 +2722,7 @@
   gap: 8px;
   min-width: 0;
   min-height: 40px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   padding: 8px 10px;
@@ -2768,7 +2768,7 @@
   flex-direction: column;
   gap: 12px;
   min-width: 0;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   padding: 13px;
@@ -2810,7 +2810,7 @@
 .profileComparisonTablePanel,
 .profileComparisonAsidePanel {
   min-width: 0;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
 }
@@ -2830,7 +2830,7 @@
   min-width: 0;
   overflow-x: hidden;
   overflow-y: auto;
-  border-right: 1px solid #e2e8f0;
+  border-right: 1px solid var(--border-color);
   background: #f8fafc;
   scrollbar-width: thin;
 }
@@ -2843,7 +2843,7 @@
   min-height: 42px;
   border: 0;
   border-left: 2px solid transparent;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-color);
   background: transparent;
   color: #475569;
   padding: 0 12px;
@@ -2909,7 +2909,7 @@
 .profileComparisonTableWrap {
   max-width: 100%;
   overflow: auto;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid var(--border-color);
   scrollbar-gutter: stable both-edges;
   scrollbar-color: #cbd5e1 transparent;
   scrollbar-width: thin;
@@ -2927,8 +2927,8 @@
 
 .profileComparisonTable th,
 .profileComparisonTable td {
-  border-right: 1px solid #e2e8f0;
-  border-bottom: 1px solid #e2e8f0;
+  border-right: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
   padding: 11px 12px;
   vertical-align: top;
 }
@@ -3188,7 +3188,7 @@
 
 .profileComparisonInlineAlert {
   grid-template-columns: 18px minmax(0, 1fr);
-  border: 1px solid #fecaca;
+  border: 1px solid var(--border-color);
   background: #fff7f7;
   color: #991b1b;
   font-size: 12px;
@@ -3197,7 +3197,7 @@
 
 .profileComparisonEmptyPanel {
   justify-items: center;
-  border: 1px dashed #cbd5e1;
+  border: 1px dashed var(--border-color);
   background: #f8fafc;
   color: #64748b;
   text-align: center;
@@ -3239,7 +3239,7 @@
 
 .profileComparisonMetricTable th,
 .profileComparisonMetricTable td {
-  border-bottom: 1px solid #edf2f7;
+  border-bottom: 1px solid var(--border-color);
   padding: 7px 6px;
   text-align: right;
   vertical-align: middle;
@@ -3298,13 +3298,13 @@
   grid-template-columns: 26px minmax(0, 1fr) auto;
   gap: 8px;
   align-items: start;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 9px;
 }
 
 .profileComparisonGateItemFailed {
-  border-color: #fecaca;
+  border-color: var(--border-color);
   background: #fff7f7;
 }
 
@@ -3347,7 +3347,7 @@
   flex-direction: column;
   gap: 7px;
   min-width: 0;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 11px;
 }
@@ -3407,7 +3407,7 @@
   flex-direction: column;
   gap: 10px;
   min-width: 0;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   padding: 12px;
@@ -3453,7 +3453,7 @@
   grid-template-columns: 30px minmax(0, 1fr);
   gap: 9px;
   min-width: 0;
-  border: 1px solid #edf2f7;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 10px;
 }
@@ -3547,13 +3547,13 @@
     overflow-x: auto;
     overflow-y: hidden;
     border-right: 0;
-    border-bottom: 1px solid #e2e8f0;
+    border-bottom: 1px solid var(--border-color);
   }
 
   .profileComparisonSectionButton {
     flex: 0 0 auto;
     border-left: 0;
-    border-right: 1px solid #e2e8f0;
+    border-right: 1px solid var(--border-color);
     border-bottom: 0;
     padding: 0 12px;
     white-space: nowrap;
@@ -3656,7 +3656,7 @@
   gap: 10px;
   flex-wrap: wrap;
   margin: 0 0 2px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   padding: 10px;
@@ -3669,7 +3669,7 @@
   flex: 1 1 260px;
   min-width: 220px;
   min-height: 38px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   color: #64748b;
@@ -3713,7 +3713,7 @@
   flex-wrap: wrap;
   min-width: 0;
   margin-left: 0;
-  border-top: 1px solid #edf2f7;
+  border-top: 1px solid var(--border-color);
   padding-top: 10px;
 }
 
@@ -3722,7 +3722,7 @@
   max-width: 100%;
   max-height: min(720px, calc(100vh - 286px));
   min-width: 0;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   scrollbar-gutter: stable both-edges;
@@ -3769,8 +3769,8 @@
 
 .domainManagementTable th,
 .domainManagementTable td {
-  border-right: 1px solid #e2e8f0;
-  border-bottom: 1px solid #e2e8f0;
+  border-right: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
   padding: 10px 12px;
   vertical-align: middle;
 }
@@ -3931,7 +3931,7 @@
 .metricDomainsMain,
 .metricDomainsInspector {
   min-width: 0;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
 }
@@ -3952,7 +3952,7 @@
 .metricDomainsSummary div,
 .metricDomainsStatGrid div {
   min-width: 0;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 9px;
   background: #f8fafc;
@@ -4062,7 +4062,7 @@
   flex: 1 1 260px;
   min-width: 220px;
   min-height: 38px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 10px;
   background: #ffffff;
   color: #64748b;
@@ -4082,7 +4082,7 @@
 .metricDomainsTableWrap {
   overflow: auto;
   max-height: calc(100vh - 230px);
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
 }
 
@@ -4098,8 +4098,8 @@
 
 .metricDomainsTable th,
 .metricDomainsTable td {
-  border-right: 1px solid #e2e8f0;
-  border-bottom: 1px solid #e2e8f0;
+  border-right: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
   padding: 10px;
   vertical-align: middle;
 }
@@ -4242,7 +4242,7 @@
   justify-content: space-between;
   gap: 10px;
   padding: 14px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .metricDomainsInspectorTitle {
@@ -4274,7 +4274,7 @@
 .metricDomainsInspectorLoading {
   margin: 12px 14px 0;
   padding: 10px 12px;
-  border: 1px solid #dbeafe;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #eff6ff;
   color: #1d4ed8;
@@ -4297,7 +4297,7 @@
 
 .metricDomainsInspector .tabs {
   padding: 8px 14px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .metricDomainsInspectorBody {
@@ -4309,7 +4309,7 @@
 
 .metricDomainsSection {
   padding: 14px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .metricDomainsSection:last-child {
@@ -4346,7 +4346,7 @@
   justify-content: space-between;
   gap: 10px;
   min-height: 46px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 8px;
 }
@@ -4389,7 +4389,7 @@
 }
 
 .metricDomainsGroupRow {
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 9px;
 }
@@ -4452,7 +4452,7 @@
   gap: 2px;
   width: 100%;
   min-width: 0;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 7px 8px;
   background: #ffffff;
@@ -4474,7 +4474,7 @@
 
 .metricDomainsSimulationResult,
 .metricDomainsFormulaBox {
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 10px;
   background: #f8fafc;
@@ -4530,7 +4530,7 @@
 .metricDomainsEventRow {
   gap: 8px;
   min-height: 42px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 8px;
 }
@@ -4594,12 +4594,12 @@
   justify-content: space-between;
   gap: 12px;
   padding: 16px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .metricDomainsModal footer {
   justify-content: flex-end;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid var(--border-color);
   border-bottom: 0;
 }
 
@@ -4623,7 +4623,7 @@
 .metricDomainsFormGrid textarea {
   min-height: 78px;
   resize: vertical;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 10px;
   padding: 9px 10px;
   color: #0f172a;
@@ -4684,7 +4684,7 @@
   gap: 12px;
   max-height: calc(100vh - 116px);
   overflow: auto;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   padding: 12px;
@@ -4696,7 +4696,7 @@
   justify-content: space-between;
   gap: 10px;
   padding-bottom: 10px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .domainManagementInspectorHeader h2,
@@ -4780,7 +4780,7 @@
 .domainManagementFormula {
   display: grid;
   gap: 6px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #f8fafc;
   padding: 10px;
@@ -4895,7 +4895,7 @@
 .domainManagementThresholds {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   overflow: hidden;
 }
@@ -4904,7 +4904,7 @@
   display: grid;
   gap: 3px;
   padding: 9px;
-  border-right: 1px solid #e2e8f0;
+  border-right: 1px solid var(--border-color);
   text-align: center;
 }
 
@@ -4926,7 +4926,7 @@
   position: relative;
   display: grid;
   gap: 7px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   padding: 10px 10px 8px;
@@ -4997,7 +4997,7 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   padding: 9px;
@@ -5127,7 +5127,7 @@
   width: min(780px, 100%);
   height: 100%;
   overflow: auto;
-  border-left: 1px solid #dbe3f5;
+  border-left: 1px solid var(--border-color);
   background: #ffffff;
   padding: 18px;
   box-shadow: -16px 0 36px rgba(15, 23, 42, 0.16);
@@ -5174,7 +5174,7 @@
 .domainManagementFormGrid textarea {
   min-height: 96px;
   resize: vertical;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   color: #0f172a;
@@ -5190,7 +5190,7 @@
 .domainManagementEditorSection {
   display: grid;
   gap: 10px;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid var(--border-color);
   padding-top: 12px;
 }
 
@@ -5211,7 +5211,7 @@
 }
 
 .domainManagementValidationError {
-  border-color: #fecaca;
+  border-color: var(--border-color);
   background: #fef2f2;
   color: #b91c1c;
 }
@@ -5276,7 +5276,7 @@
   position: sticky;
   bottom: 0;
   margin-top: auto;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid var(--border-color);
   background: #ffffff;
   padding-top: 12px;
 }
@@ -5783,7 +5783,7 @@
   gap: 6px;
   flex: 0 0 auto;
   min-height: 28px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 7px;
   background: #f8fafc;
   color: #667085;
@@ -5812,7 +5812,7 @@
   justify-content: center;
   gap: 6px;
   min-height: 30px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   color: #344054;
@@ -5823,7 +5823,7 @@
 }
 
 .evaluationTopbarActions button:hover {
-  border-color: #d7deea;
+  border-color: var(--border-color);
   background: #f8fafc;
 }
 
@@ -5854,7 +5854,7 @@
   align-items: baseline;
   gap: 2px;
   min-height: 30px;
-  border: 1px solid var(--tone-border, #d0d5dd);
+  border: 1px solid var(--tone-border, var(--border-color));
   border-radius: 8px;
   background: var(--tone-bg, #f2f4f7);
   color: var(--tone, #475467);
@@ -5913,7 +5913,7 @@
   align-items: center;
   gap: 6px;
   height: 32px;
-  border: 1px solid #d9e1ee;
+  border: 1px solid var(--border-color);
   border-radius: 7px;
   padding: 0 8px;
   color: var(--eval-muted);
@@ -6043,7 +6043,7 @@
 .evaluationFilterList dd {
   overflow: hidden;
   min-height: 26px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   margin: 0;
   padding: 5px 7px;
@@ -6086,7 +6086,7 @@
   min-width: 0;
   min-height: 72px;
   border: 1px solid var(--eval-border);
-  border-left: 3px solid var(--tone, #98a2b3);
+  border-left: 3px solid var(--tone, var(--border-color));
   border-radius: 8px;
   background: #ffffff;
   padding: 8px 10px;
@@ -6140,7 +6140,7 @@
   justify-content: center;
   gap: 2px;
   min-width: 0;
-  border-right: 1px solid #edf1f7;
+  border-right: 1px solid var(--border-color);
   padding: 5px 8px;
 }
 
@@ -6218,7 +6218,7 @@
 
 .evaluationDenseTable th,
 .evaluationDenseTable td {
-  border-bottom: 1px solid #edf1f7;
+  border-bottom: 1px solid var(--border-color);
   padding: 7px 6px;
   text-align: left;
   vertical-align: middle;
@@ -6348,7 +6348,7 @@
   justify-content: center;
   gap: 4px;
   min-height: 92px;
-  border: 1px dashed #dbe3f5;
+  border: 1px dashed var(--border-color);
   border-radius: 8px;
   background: #fbfdff;
   color: #667085;
@@ -6455,7 +6455,7 @@
   align-items: center;
   width: 100%;
   min-height: 36px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 7px;
   background: #ffffff;
   padding: 7px 8px;
@@ -6519,7 +6519,7 @@
 }
 
 .evaluationPanelAction:disabled {
-  border-color: #e2e8f0;
+  border-color: var(--border-color);
   background: #f8fafc;
   color: #98a2b3;
   cursor: not-allowed;
@@ -6530,7 +6530,7 @@
   align-items: center;
   justify-content: center;
   min-height: 24px;
-  border: 1px solid var(--tone-border, #d0d5dd);
+  border: 1px solid var(--tone-border, var(--border-color));
   border-radius: 999px;
   background: var(--tone-bg, #f2f4f7);
   color: var(--tone, #475467);
@@ -6600,7 +6600,7 @@
 .evaluationTabActive {
   flex: 0 0 auto;
   min-height: 28px;
-  border: 1px solid #dce4f1;
+  border: 1px solid var(--border-color);
   border-radius: 7px;
   background: #ffffff;
   color: #344054;
@@ -6619,7 +6619,7 @@
 .evaluationJsonPreview {
   overflow: auto;
   max-height: 212px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 7px;
   margin: 0;
   background: #f8fafc;
@@ -6684,7 +6684,7 @@
   justify-content: center;
   gap: 4px;
   min-height: 76px;
-  border: 1px solid #edf1f7;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #fbfdff;
   padding: 10px;
@@ -6712,7 +6712,7 @@
   flex-direction: column;
   gap: 4px;
   min-width: 0;
-  border: 1px solid #edf1f7;
+  border: 1px solid var(--border-color);
   border-radius: 7px;
   padding: 8px;
 }
@@ -6778,7 +6778,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  border: 1px solid #edf1f7;
+  border: 1px solid var(--border-color);
   border-radius: 7px;
   padding: 9px;
 }
@@ -6828,7 +6828,7 @@
 }
 
 .evaluationBlockers {
-  border-top: 1px solid #edf1f7;
+  border-top: 1px solid var(--border-color);
   padding-top: 10px;
 }
 
@@ -6861,7 +6861,7 @@
 
 .evaluationFooterActions button {
   min-height: 32px;
-  border-color: #dbe3f5;
+  border-color: var(--border-color);
   color: #344054;
   background: #ffffff;
 }
@@ -6904,7 +6904,7 @@
 
   .evaluationBlockers {
     border-top: 0;
-    border-left: 1px solid #edf1f7;
+    border-left: 1px solid var(--border-color);
     padding-top: 0;
     padding-left: 10px;
   }
@@ -6965,7 +6965,7 @@
 
   .evaluationBlockers {
     border-left: 0;
-    border-top: 1px solid #edf1f7;
+    border-top: 1px solid var(--border-color);
     padding-left: 0;
     padding-top: 10px;
   }
@@ -7105,7 +7105,7 @@
   flex: 0 0 auto;
   height: 38px;
   min-height: 38px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 10px;
   padding: 0 12px;
   background: #ffffff;
@@ -7152,7 +7152,7 @@
   height: 38px !important;
   min-height: 38px !important;
   min-width: fit-content !important;
-  border: 1px solid #dbe3f5 !important;
+  border: 1px solid var(--border-color) !important;
   border-radius: 10px;
   padding: 0 12px !important;
   color: #334155 !important;
@@ -7200,7 +7200,7 @@
 
 .panel {
   background: #ffffff;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 12px;
   padding: 14px;
 }
@@ -7246,7 +7246,7 @@
 .input,
 .select {
   min-height: 38px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 10px;
   background: #ffffff;
   color: #0f172a;
@@ -7307,7 +7307,7 @@
   gap: 10px;
   min-width: 0;
   min-height: 66px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   padding: 10px;
@@ -7353,7 +7353,7 @@
   gap: 10px;
   flex-wrap: wrap;
   min-width: 0;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   padding: 12px;
@@ -7430,7 +7430,7 @@
   justify-content: center;
   width: 24px;
   height: 24px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 7px;
   color: #475569;
   background: #ffffff;
@@ -7517,7 +7517,7 @@
   display: flex;
   flex-direction: column;
   gap: 7px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   padding: 10px;
@@ -7618,7 +7618,7 @@
 .evaluationAlertsKpiCard,
 .evaluationAlertsKpiSkeleton {
   min-height: 116px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
 }
@@ -7721,7 +7721,7 @@
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #f8fafc;
   padding: 10px;
@@ -7807,7 +7807,7 @@
 .evaluationAlertsAckRow,
 .evaluationAlertsRuleRow {
   grid-template-columns: 20px minmax(0, 1fr) auto;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-color);
   padding: 0 0 8px;
 }
 
@@ -7888,7 +7888,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid var(--border-color);
   margin-top: 10px;
   padding-top: 10px;
 }
@@ -7962,7 +7962,7 @@
 .secondaryButton {
   color: #1e293b;
   background: #ffffff;
-  border-color: #dbe3f5;
+  border-color: var(--border-color);
 }
 
 .ghostButton {
@@ -7975,7 +7975,7 @@
   padding: 0;
   color: #334155;
   background: #ffffff;
-  border-color: #dbe3f5;
+  border-color: var(--border-color);
 }
 
 .primaryButton:disabled,
@@ -8013,7 +8013,7 @@
 .profileEditorActor {
   min-width: 150px;
   min-height: 38px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   color: #0f172a;
@@ -8024,7 +8024,7 @@
 .profileEditorIntro,
 .profileEditorSection,
 .profileEditorRailPanel {
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
 }
@@ -8062,7 +8062,7 @@
 .profileEditorFieldRow select,
 .profileEditorTable input {
   width: 100%;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   color: #0f172a;
@@ -8117,7 +8117,7 @@
   align-content: center;
   gap: 5px;
   min-height: 96px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   color: #0f172a;
@@ -8157,7 +8157,7 @@
   display: flex;
   gap: 4px;
   overflow-x: auto;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-color);
   margin: -14px -14px 0;
   padding: 0 10px;
 }
@@ -8187,7 +8187,7 @@
 
 .profileEditorTableWrap {
   overflow: auto;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
 }
 
@@ -8199,7 +8199,7 @@
 
 .profileEditorTable th,
 .profileEditorTable td {
-  border-bottom: 1px solid #edf2f7;
+  border-bottom: 1px solid var(--border-color);
   padding: 10px 12px;
   text-align: left;
   vertical-align: middle;
@@ -8286,7 +8286,7 @@
   grid-template-columns: 18px minmax(0, 1fr);
   gap: 10px;
   align-items: start;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 12px;
   color: #334155;
@@ -8328,7 +8328,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  border-top: 1px solid #edf2f7;
+  border-top: 1px solid var(--border-color);
   padding: 9px 0;
   color: #64748b;
   font-size: 12px;
@@ -8439,7 +8439,7 @@
 .trendsCompactSelect,
 .trendsComparePill {
   min-height: 34px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   color: #0f172a;
@@ -8516,7 +8516,7 @@
 
 .kpiTile {
   min-width: 0;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   padding: 12px;
@@ -8614,7 +8614,7 @@ button.kpiTile {
 }
 
 .levelCard {
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 12px;
   background: #ffffff;
@@ -8781,7 +8781,7 @@ button.kpiTile {
 
 .dataTable th,
 .dataTable td {
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-color);
   padding: 10px 11px;
   text-align: left;
   vertical-align: middle;
@@ -8840,7 +8840,7 @@ button.kpiTile {
   gap: 8px;
   min-width: 0;
   min-height: 42px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   color: #334155;
@@ -8883,7 +8883,7 @@ button.kpiTile {
   align-items: center;
   gap: 8px;
   min-height: 42px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   color: #64748b;
@@ -8914,7 +8914,7 @@ button.kpiTile {
   flex: 0 0 auto;
   max-width: 220px;
   min-height: 32px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 999px;
   background: #f8fafc;
   color: #475569;
@@ -8947,7 +8947,7 @@ button.kpiTile {
 .heatmapWrap {
   max-height: 520px;
   overflow: auto;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
 }
@@ -8961,7 +8961,7 @@ button.kpiTile {
 
 .heatmapTable th,
 .heatmapTable td {
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-color);
   padding: 7px;
   text-align: left;
   vertical-align: middle;
@@ -9072,7 +9072,7 @@ button.kpiTile {
 .heatmapCellNone {
   color: #334155;
   background: #f8fafc;
-  border-color: #e2e8f0;
+  border-color: var(--border-color);
 }
 
 .heatmapLegend {
@@ -9092,7 +9092,7 @@ button.kpiTile {
   height: 8px;
   border-radius: 999px;
   background: linear-gradient(90deg, #2563eb 0%, #dbeafe 28%, #f8fafc 50%, #fee2e2 72%, #ef4444 100%);
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
 }
 
 .heatmapLegend small {
@@ -9121,7 +9121,7 @@ button.kpiTile {
   align-items: center;
   gap: 5px;
   min-height: 28px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 999px;
   background: #f8fafc;
   color: #64748b;
@@ -9250,7 +9250,7 @@ button.kpiTile {
 .driftDeltaGrid div,
 .driftMetaGrid div {
   min-width: 0;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #f8fafc;
   padding: 9px;
@@ -9298,7 +9298,7 @@ button.kpiTile {
   gap: 8px;
   width: 100%;
   min-height: 40px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   color: #0f172a;
@@ -9317,7 +9317,7 @@ button.kpiTile {
 .driftStatGrid div,
 .sideListItem,
 .recommendationItem {
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #f8fafc;
   padding: 9px;
@@ -9545,7 +9545,7 @@ button.kpiTile {
   gap: 10px;
   align-items: center;
   padding: 8px 0;
-  border-bottom: 1px solid #eef2f7;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .contributorRow:last-child {
@@ -9614,7 +9614,7 @@ button.kpiTile {
 }
 
 .selectableCard {
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 12px;
   background: #ffffff;
   padding: 14px;
@@ -9671,7 +9671,7 @@ button.kpiTile {
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 10px;
   background: #ffffff;
   padding: 14px 16px;
@@ -9732,7 +9732,7 @@ button.kpiTile {
   display: flex;
   align-items: end;
   gap: 10px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 10px;
   background: #ffffff;
   padding: 10px;
@@ -9746,7 +9746,7 @@ button.kpiTile {
   display: flex;
   gap: 6px;
   overflow-x: auto;
-  border-bottom: 1px solid #dbe3f5;
+  border-bottom: 1px solid var(--border-color);
   padding: 0 4px;
 }
 
@@ -9767,7 +9767,7 @@ button.kpiTile {
   grid-template-columns: minmax(248px, 292px) minmax(0, 1fr) minmax(312px, 352px);
   gap: 0;
   align-items: start;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 10px;
   background: #ffffff;
   overflow: hidden;
@@ -9781,8 +9781,8 @@ button.kpiTile {
 }
 
 .modelRulesSurface {
-  border-left: 1px solid #e2e8f0;
-  border-right: 1px solid #e2e8f0;
+  border-left: 1px solid var(--border-color);
+  border-right: 1px solid var(--border-color);
   padding: 12px;
 }
 
@@ -9829,7 +9829,7 @@ button.kpiTile {
   align-items: center;
   gap: 8px;
   min-height: 36px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 0 10px;
   color: #64748b;
@@ -9849,7 +9849,7 @@ button.kpiTile {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   min-height: 36px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 2px;
 }
@@ -9876,7 +9876,7 @@ button.kpiTile {
 .policyRailItem {
   width: 100%;
   min-height: 64px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #ffffff;
   padding: 10px;
@@ -9994,7 +9994,7 @@ button.kpiTile {
   display: grid;
   gap: 10px;
   margin-bottom: 14px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #f8fafc;
   padding: 10px;
@@ -10054,20 +10054,20 @@ button.kpiTile {
 }
 
 .modelRulesSurfaceCompact .groupRuleTable tbody td {
-  border-top: 1px solid #e2e8f0;
-  border-bottom: 1px solid #e2e8f0;
+  border-top: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
   background: #ffffff;
   padding-top: 12px;
   padding-bottom: 12px;
 }
 
 .modelRulesSurfaceCompact .groupRuleTable tbody td:first-child {
-  border-left: 1px solid #e2e8f0;
+  border-left: 1px solid var(--border-color);
   border-radius: 8px 0 0 8px;
 }
 
 .modelRulesSurfaceCompact .groupRuleTable tbody td:last-child {
-  border-right: 1px solid #e2e8f0;
+  border-right: 1px solid var(--border-color);
   border-radius: 0 8px 8px 0;
 }
 
@@ -10131,9 +10131,9 @@ button.kpiTile {
   position: relative;
   top: -8px;
   border-top: 0;
-  border-right: 1px solid #e2e8f0;
-  border-bottom: 1px solid #e2e8f0;
-  border-left: 1px solid #e2e8f0;
+  border-right: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
+  border-left: 1px solid var(--border-color);
   border-radius: 0 0 8px 8px;
   background: #ffffff;
   padding: 0 10px 12px;
@@ -10151,7 +10151,7 @@ button.kpiTile {
 
 .groupChildTableWrap {
   overflow-x: auto;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
 }
@@ -10182,7 +10182,7 @@ button.kpiTile {
 
 .groupChildTable th,
 .groupChildTable td {
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-color);
   padding: 8px 9px;
   text-align: left;
   vertical-align: middle;
@@ -10204,7 +10204,7 @@ button.kpiTile {
   grid-template-columns: 30px minmax(220px, 1fr) auto;
   gap: 12px;
   align-items: center;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   padding: 8px;
@@ -10329,7 +10329,7 @@ button.kpiTile {
   width: 100%;
   min-width: 96px;
   min-height: 34px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   color: #0f172a;
@@ -10387,7 +10387,7 @@ button.kpiTile {
 
 .parameterTile {
   min-width: 0;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #f8fafc;
   padding: 12px;
@@ -10416,7 +10416,7 @@ button.kpiTile {
 .parameterValidation {
   display: grid;
   gap: 6px;
-  border: 1px solid #fecaca;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #fff7f7;
   color: #b91c1c;
@@ -10434,7 +10434,7 @@ button.kpiTile {
 
 .previewBlock {
   padding: 12px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .previewBlock:last-child {
@@ -10598,7 +10598,7 @@ button.kpiTile {
 
 .compareSummary {
   margin-top: 10px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #f8fafc;
   padding: 10px;
@@ -10643,8 +10643,8 @@ button.kpiTile {
   gap: 3px;
   height: 148px;
   margin-top: 12px;
-  border-left: 1px solid #e2e8f0;
-  border-bottom: 1px solid #e2e8f0;
+  border-left: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
   padding: 8px 0 0 8px;
 }
 
@@ -10668,7 +10668,7 @@ button.kpiTile {
 
 .formulaCode {
   margin-top: 10px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #f8fafc;
   color: #1d4ed8;
@@ -10693,7 +10693,7 @@ button.kpiTile {
 }
 
 .weightGroup {
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 10px;
 }
@@ -10719,7 +10719,7 @@ button.kpiTile {
 
 .verdictRangeRow {
   padding: 8px 0;
-  border-bottom: 1px solid #eef2f7;
+  border-bottom: 1px solid var(--border-color);
   color: #475569;
   font-size: 12px;
 }
@@ -10760,7 +10760,7 @@ button.kpiTile {
 
 .simulationCard {
   margin-top: 10px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #f8fafc;
   padding: 12px;
@@ -10788,7 +10788,7 @@ button.kpiTile {
 
 .ruleRow {
   padding: 8px 0;
-  border-top: 1px solid #eef2f7;
+  border-top: 1px solid var(--border-color);
 }
 
 .numericInput {
@@ -10796,7 +10796,7 @@ button.kpiTile {
   min-width: 64px;
   box-sizing: border-box;
   min-height: 34px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 0 8px;
   color: #0f172a;
@@ -10813,7 +10813,7 @@ button.kpiTile {
 }
 
 .formulaBox {
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 12px;
   background: #f8fafc;
   padding: 12px;
@@ -10847,7 +10847,7 @@ button.kpiTile {
 }
 
 .eventCard {
-  border: 1px solid #fee2e2;
+  border: 1px solid var(--border-color);
   border-radius: 10px;
   background: #fff7f7;
   padding: 10px;
@@ -10935,7 +10935,7 @@ button.kpiTile {
   align-self: start;
   max-height: calc(100vh - 132px);
   overflow: auto;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 10px;
   background: #ffffff;
   padding: 12px;
@@ -10943,7 +10943,7 @@ button.kpiTile {
 
 .catalogMain {
   min-width: 0;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 10px;
   background: #ffffff;
   padding: 12px;
@@ -10960,7 +10960,7 @@ button.kpiTile {
 .searchControl {
   flex: 1 1 260px;
   min-height: 38px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   color: #64748b;
@@ -10991,7 +10991,7 @@ button.kpiTile {
 
 .compactSelect select {
   min-height: 38px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   color: #0f172a;
@@ -11068,7 +11068,7 @@ button.kpiTile {
   justify-content: space-between;
   gap: 10px;
   padding-bottom: 12px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .drawerActions {
@@ -11090,12 +11090,12 @@ button.kpiTile {
   gap: 6px;
   overflow-x: auto;
   padding: 10px 0 12px;
-  border-bottom: 1px solid #eef2f7;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .drawerSection {
   padding: 12px 0;
-  border-bottom: 1px solid #eef2f7;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .drawerSection h3 {
@@ -11125,7 +11125,7 @@ button.kpiTile {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
   align-items: center;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #f8fafc;
   padding: 8px;
@@ -11155,7 +11155,7 @@ button.kpiTile {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #f8fafc;
   padding: 8px;
@@ -11189,11 +11189,11 @@ button.kpiTile {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   padding: 12px 0;
-  border-bottom: 1px solid #eef2f7;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .drawerThresholdGrid div {
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #f8fafc;
   padding: 8px;
@@ -11257,7 +11257,7 @@ button.kpiTile {
   align-items: end;
   gap: 10px;
   flex-wrap: wrap;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 10px;
   background: #ffffff;
   padding: 12px;
@@ -11290,7 +11290,7 @@ button.kpiTile {
   gap: 9px;
   align-items: center;
   min-height: 58px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   padding: 10px;
@@ -11345,7 +11345,7 @@ button.kpiTile {
 .metricValueInput {
   width: 112px;
   min-height: 32px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #ffffff;
   color: #0f172a;
@@ -11373,7 +11373,7 @@ button.kpiTile {
   min-width: 0;
   flex-direction: column;
   gap: 8px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #f8fafc;
   padding: 12px;
@@ -11467,7 +11467,7 @@ button.kpiTile {
   width: min(920px, 100%);
   max-height: min(86vh, 920px);
   overflow: auto;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
 }
@@ -11478,7 +11478,7 @@ button.kpiTile {
   justify-content: space-between;
   gap: 16px;
   padding: 18px 20px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .modalHeader h2 {
@@ -11524,7 +11524,7 @@ button.kpiTile {
   display: grid;
   gap: 12px;
   margin: 0 20px 18px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #f8fafc;
   padding: 14px;
@@ -11553,7 +11553,7 @@ button.kpiTile {
   display: grid;
   gap: 4px;
   min-width: 0;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   padding: 10px;
@@ -11607,7 +11607,7 @@ button.kpiTile {
   gap: 7px;
   max-height: 174px;
   overflow: auto;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #f8fafc;
   padding: 8px;
@@ -11618,7 +11618,7 @@ button.kpiTile {
   gap: 2px;
   min-width: 0;
   min-height: 44px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   color: #334155;
@@ -11680,14 +11680,14 @@ button.kpiTile {
   justify-content: flex-end;
   gap: 10px;
   padding: 16px 20px;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid var(--border-color);
   background: #ffffff;
 }
 
 .metricRelationsToggle {
   min-height: 38px;
   align-self: end;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 10px;
   padding: 0 10px;
   background: #ffffff;
@@ -11708,7 +11708,7 @@ button.kpiTile {
   position: relative;
   margin-inline: auto;
   overflow: hidden;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 10px;
   background:
     linear-gradient(90deg, rgba(15, 23, 42, 0.035) 1px, transparent 1px),
@@ -11786,7 +11786,7 @@ button.kpiTile {
   width: 172px;
   min-height: 96px;
   transform: translate(-50%, -50%);
-  border: 2px solid #dbe3f5;
+  border: 2px solid var(--border-color);
   border-radius: 8px;
   padding: 9px;
   background: #ffffff;
@@ -11848,7 +11848,7 @@ button.kpiTile {
   gap: 7px;
   flex-wrap: wrap;
   max-width: 440px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 8px;
   background: rgba(255, 255, 255, 0.92);
@@ -11963,7 +11963,7 @@ button.kpiTile {
   flex-direction: column;
   gap: 3px;
   max-width: 150px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 8px;
   background: #f8fafc;
@@ -11995,7 +11995,7 @@ button.kpiTile {
 }
 
 .mappingEquation {
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 10px;
   background: #f8fafc;
@@ -12014,7 +12014,7 @@ button.kpiTile {
 
 .mappingBand {
   min-width: 0;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 8px;
   background: #ffffff;
@@ -12070,7 +12070,7 @@ button.kpiTile {
   flex-direction: column;
   gap: 5px;
   min-width: 0;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 10px;
   background: #f8fafc;
@@ -12122,7 +12122,7 @@ button.kpiTile {
   flex-direction: column;
   gap: 5px;
   min-width: 0;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 10px;
   background: #ffffff;
@@ -12151,7 +12151,7 @@ button.kpiTile {
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr);
   gap: 9px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 10px;
   background: #ffffff;
@@ -12165,7 +12165,7 @@ button.kpiTile {
 }
 
 .ruleSignalCardActive {
-  border-color: #fecaca;
+  border-color: var(--border-color);
   background: #fff7f7;
 }
 
@@ -12219,7 +12219,7 @@ button.kpiTile {
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 1px;
   overflow: hidden;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 12px;
   background: #dbe3f5;
 }
@@ -12263,7 +12263,7 @@ button.kpiTile {
   grid-template-rows: auto auto;
   gap: 5px 8px;
   align-items: center;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   padding: 10px;
@@ -12409,7 +12409,7 @@ button.kpiTile {
   grid-template-columns: 26px minmax(0, 1fr) auto;
   gap: 8px;
   align-items: center;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 10px;
   background: #f8fafc;
   padding: 9px;
@@ -12488,7 +12488,7 @@ button.kpiTile {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
   align-items: center;
-  border-bottom: 1px solid #eef2f7;
+  border-bottom: 1px solid var(--border-color);
   padding-bottom: 7px;
 }
 
@@ -12524,7 +12524,7 @@ button.kpiTile {
   min-width: 0;
   flex-direction: column;
   gap: 4px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 10px;
   background: #f8fafc;
   padding: 9px;
@@ -12549,7 +12549,7 @@ button.kpiTile {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 16px;
   align-items: start;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   padding: 16px;
@@ -12604,7 +12604,7 @@ button.kpiTile {
   display: inline-flex;
   align-items: center;
   min-height: 26px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #f8fafc;
   color: #334155;
@@ -12655,7 +12655,7 @@ button.kpiTile {
 .metricRiskHeroMain,
 .metricRiskGate {
   min-width: 0;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   padding: 16px;
@@ -12743,7 +12743,7 @@ button.kpiTile {
   display: grid;
   align-content: start;
   gap: 8px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   padding: 12px;
@@ -12839,7 +12839,7 @@ button.kpiTile {
 
 .metricRiskThresholdToggle {
   min-height: 32px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #ffffff;
   padding: 0 8px;
@@ -12875,7 +12875,7 @@ button.kpiTile {
   display: grid;
   grid-template-rows: minmax(120px, 1fr) auto auto auto;
   gap: 8px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   padding: 10px;
@@ -12944,7 +12944,7 @@ button.kpiTile {
 .metricRiskLinkList button,
 .metricRiskList article {
   min-width: 0;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #f8fafc;
   padding: 10px;
@@ -12995,7 +12995,7 @@ button.kpiTile {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
   align-items: center;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   padding: 10px;
@@ -13298,8 +13298,8 @@ button.kpiTile {
 
 .signalCoverageMatrix th,
 .signalCoverageMatrix td {
-  border-bottom: 1px solid #e2e8f0;
-  border-right: 1px solid #edf2f7;
+  border-bottom: 1px solid var(--border-color);
+  border-right: 1px solid var(--border-color);
   padding: 0;
   text-align: left;
   vertical-align: middle;
@@ -13447,7 +13447,7 @@ button.kpiTile {
   grid-template-columns: 28px minmax(0, 1fr) auto;
   gap: 10px;
   align-items: center;
-  border: 1px solid #fecaca;
+  border: 1px solid var(--border-color);
   border-radius: 10px;
   background: #fff7f7;
   padding: 12px;
@@ -13507,7 +13507,7 @@ button.kpiTile {
 
 .domainUsageMatrix th,
 .domainUsageMatrix td {
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-color);
   padding: 10px;
   text-align: left;
   vertical-align: top;
@@ -13556,7 +13556,7 @@ button.kpiTile {
   min-height: 72px;
   gap: 4px;
   justify-items: start;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #f8fafc;
   color: #334155;
@@ -13606,7 +13606,7 @@ button.kpiTile {
 }
 
 .domainUsageCellNOTUSED {
-  border-color: #e2e8f0;
+  border-color: var(--border-color);
   background: #f8fafc;
   color: #64748b;
 }
@@ -13642,7 +13642,7 @@ button.kpiTile {
   min-height: 86px;
   width: 100%;
   resize: vertical;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   color: #0f172a;
@@ -13665,7 +13665,7 @@ button.kpiTile {
 }
 
 .signalCoverageCommentControl textarea {
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 10px;
   background: #ffffff;
   color: #0f172a;
@@ -13771,19 +13771,19 @@ button.kpiTile {
 .complianceCellFailed {
   color: #991b1b;
   background: #fee2e2;
-  border-color: #fecaca;
+  border-color: var(--border-color);
 }
 
 .complianceCellMuted {
   color: #475569;
   background: #f1f5f9;
-  border-color: #e2e8f0;
+  border-color: var(--border-color);
 }
 
 .complianceCellUnknown {
   color: #334155;
   background: #f8fafc;
-  border-color: #e2e8f0;
+  border-color: var(--border-color);
 }
 
 .complianceCheckStatus {
@@ -13949,8 +13949,8 @@ button.kpiTile {
   .modelRulesSurface {
     border-left: 0;
     border-right: 0;
-    border-top: 1px solid #e2e8f0;
-    border-bottom: 1px solid #e2e8f0;
+    border-top: 1px solid var(--border-color);
+    border-bottom: 1px solid var(--border-color);
   }
 }
 
@@ -15178,7 +15178,7 @@ button.kpiTile {
 .domainProfilesInspector,
 .domainProfilesMatrix,
 .domainProfilesCompare {
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
 }
@@ -15229,7 +15229,7 @@ button.kpiTile {
   align-items: center;
   gap: 8px;
   min-height: 36px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 0 10px;
   color: #64748b;
@@ -15282,7 +15282,7 @@ button.kpiTile {
   align-items: stretch;
   gap: 8px;
   min-height: 92px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   padding: 12px;
@@ -15357,7 +15357,7 @@ button.kpiTile {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 10px;
   color: #64748b;
@@ -15378,7 +15378,7 @@ button.kpiTile {
   align-items: flex-start;
   gap: 12px;
   padding: 14px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .domainProfilesMatrixHeader h2,
@@ -15421,7 +15421,7 @@ button.kpiTile {
   flex-direction: column;
   gap: 8px;
   width: 224px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   box-shadow: 0 18px 42px rgba(15, 23, 42, 0.16);
@@ -15474,7 +15474,7 @@ button.kpiTile {
 
 .domainProfilesTable th,
 .domainProfilesTable td {
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-color);
   padding: 10px 12px;
   color: #334155;
   font-size: 12px;
@@ -15537,7 +15537,7 @@ button.kpiTile {
 
 .domainProfilesInspectorSection {
   padding: 14px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .domainProfilesInspectorSection:last-child {
@@ -15578,7 +15578,7 @@ button.kpiTile {
   justify-content: space-between;
   gap: 8px;
   min-height: 34px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   color: #334155;
@@ -15603,7 +15603,7 @@ button.kpiTile {
 .domainProfilesConflictItem {
   display: grid;
   gap: 4px;
-  border: 1px solid #fecaca;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #fff7f7;
   padding: 10px;
@@ -15624,7 +15624,7 @@ button.kpiTile {
   max-height: 300px;
   overflow: auto;
   margin: 12px 0 0;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #f8fafc;
   padding: 10px;
@@ -15653,7 +15653,7 @@ button.kpiTile {
   align-items: center;
   gap: 8px;
   min-height: 56px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   padding: 8px 10px;
@@ -15695,7 +15695,7 @@ button.kpiTile {
   justify-content: center;
   gap: 7px;
   min-height: 36px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   color: #334155;
@@ -15739,7 +15739,7 @@ button.kpiTile {
 
 .formulaLabPanel {
   min-width: 0;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   padding: 14px;
@@ -15760,7 +15760,7 @@ button.kpiTile {
   gap: 10px;
   align-items: center;
   min-height: 64px;
-  border-bottom: 1px solid #edf2f7;
+  border-bottom: 1px solid var(--border-color);
   padding: 8px 0;
 }
 
@@ -15831,7 +15831,7 @@ button.kpiTile {
 
 .formulaLabTableWrap {
   overflow-x: auto;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
 }
 
@@ -15843,7 +15843,7 @@ button.kpiTile {
 
 .formulaLabTable th,
 .formulaLabTable td {
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-color);
   padding: 9px 10px;
   color: #334155;
   font-size: 12px;
@@ -15915,7 +15915,7 @@ button.kpiTile {
   display: grid;
   gap: 6px;
   min-height: 112px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 12px;
 }
@@ -15963,7 +15963,7 @@ button.kpiTile {
 .formulaLabGroupScores div {
   display: grid;
   gap: 3px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 8px;
 }
@@ -15987,7 +15987,7 @@ button.kpiTile {
   gap: 8px;
   align-items: center;
   margin-top: 10px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #f8fafc;
   padding: 8px;
@@ -16025,7 +16025,7 @@ button.kpiTile {
   align-items: center;
   gap: 8px;
   min-height: 34px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 7px 9px;
   color: #334155;
@@ -16124,7 +16124,7 @@ button.kpiTile {
   justify-content: space-between;
   gap: 12px;
   min-height: 58px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   padding: 10px 12px;
@@ -16179,7 +16179,7 @@ button.kpiTile {
 }
 
 .normalizationError {
-  border: 1px solid #fecaca;
+  border: 1px solid var(--border-color);
   background: #fef2f2;
   color: #b91c1c;
 }
@@ -16193,7 +16193,7 @@ button.kpiTile {
 .normalizationPrinciples article {
   gap: 10px;
   min-height: 78px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   padding: 14px;
@@ -16247,7 +16247,7 @@ button.kpiTile {
 .normalizationDistributionPanel,
 .normalizationInspectorCard {
   min-width: 0;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
 }
@@ -16283,8 +16283,8 @@ button.kpiTile {
 
 .normalizationTable th,
 .normalizationTable td {
-  border-right: 1px solid #e2e8f0;
-  border-bottom: 1px solid #e2e8f0;
+  border-right: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
   padding: 10px;
   vertical-align: middle;
 }
@@ -16362,7 +16362,7 @@ button.kpiTile {
   width: 100%;
   min-width: 0;
   margin-top: 6px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #ffffff;
   color: #0f172a;
@@ -16433,7 +16433,7 @@ button.kpiTile {
 
 .normalizationDistributionGrid article {
   min-width: 0;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   padding: 10px;
@@ -16463,7 +16463,7 @@ button.kpiTile {
   gap: 2px;
   height: 64px;
   margin-top: 8px;
-  border-bottom: 1px solid #dbe3f5;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .normalizationHistogram span {
@@ -16492,7 +16492,7 @@ button.kpiTile {
 .normalizationBottomCards article {
   gap: 10px;
   min-height: 74px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   padding: 12px;
@@ -16568,7 +16568,7 @@ button.kpiTile {
   width: 100%;
   min-height: 32px;
   box-sizing: border-box;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 0 8px;
   color: #0f172a;
@@ -16629,7 +16629,7 @@ button.kpiTile {
 
 .normalizationFormulaGuide code {
   display: block;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #f8fafc;
   color: #1e3a8a;
@@ -16651,7 +16651,7 @@ button.kpiTile {
   justify-content: space-between;
   gap: 8px;
   min-height: 34px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 7px 9px;
 }
@@ -16827,7 +16827,7 @@ button.kpiTile {
   place-items: center;
   gap: 10px;
   min-height: 320px;
-  border: 1px dashed #cbd5e1;
+  border: 1px dashed var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   color: #64748b;
@@ -16851,7 +16851,7 @@ button.kpiTile {
   justify-content: space-between;
   gap: 16px;
   min-width: 0;
-  border-bottom: 1px solid #dbe3f5;
+  border-bottom: 1px solid var(--border-color);
   padding: 0 0 12px;
 }
 
@@ -16917,7 +16917,7 @@ button.kpiTile {
   align-items: center;
   justify-content: center;
   gap: 7px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   color: #0f172a;
@@ -16936,7 +16936,7 @@ button.kpiTile {
 .failureButton:hover,
 .failureTextLink:hover,
 .failureIconButton:hover {
-  border-color: #94a3b8;
+  border-color: var(--border-color);
   background: #f8fafc;
 }
 
@@ -16979,7 +16979,7 @@ button.kpiTile {
   gap: 20px;
   min-width: 0;
   overflow-x: auto;
-  border-bottom: 1px solid #dbe3f5;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .failureTab {
@@ -17020,7 +17020,7 @@ button.kpiTile {
 .failureCard,
 .failurePanel {
   min-width: 0;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
 }
@@ -17143,7 +17143,7 @@ button.kpiTile {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #f8fafc;
   padding: 10px;
@@ -17165,7 +17165,7 @@ button.kpiTile {
 }
 
 .failureActual {
-  border-color: #fecaca;
+  border-color: var(--border-color);
   background: #fef2f2;
 }
 
@@ -17187,7 +17187,7 @@ button.kpiTile {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   overflow: hidden;
-  border: 1px solid #fecaca;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
 }
 
@@ -17300,7 +17300,7 @@ button.kpiTile {
   max-height: 214px;
   margin: 0;
   overflow: auto;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #f8fafc;
   color: #111827;
@@ -17334,7 +17334,7 @@ button.kpiTile {
 
 .failureRelatedTable th,
 .failureRelatedTable td {
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-color);
   padding: 9px 10px;
   text-align: left;
   vertical-align: top;
@@ -17374,7 +17374,7 @@ button.kpiTile {
 .failureSelect {
   width: 100%;
   min-height: 36px;
-  border: 1px solid #dbe3f5;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   color: #0f172a;
@@ -17395,7 +17395,7 @@ button.kpiTile {
   align-items: center;
   justify-content: center;
   min-height: 54px;
-  border: 1px dashed #cbd5e1;
+  border: 1px dashed var(--border-color);
   border-radius: 6px;
   background: #f8fafc;
   text-align: center;

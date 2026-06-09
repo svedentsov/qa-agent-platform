@@ -4,6 +4,7 @@ import com.svedentsov.qa.agent.finops.domain.LlmUsageTracker;
 import com.svedentsov.qa.agent.finops.domain.QuotaService;
 import com.svedentsov.qa.shared.exception.QuotaExceededException;
 import com.svedentsov.qa.shared.llm.model.LlmResponse;
+import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import com.svedentsov.qa.shared.tokenization.TokenizationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -25,16 +26,20 @@ import java.util.concurrent.atomic.AtomicReference;
 @Slf4j
 @RequiredArgsConstructor
 public class LlmGatewayAspect {
+    private static final String SYSTEM_ACTOR = "system";
+
     private final QuotaService quotaService;
     private final LlmUsageTracker usageTracker;
     private final TokenizationService tokenizationService;
+    private final SecurityContextAccessor securityContextAccessor;
 
     @Around("@annotation(com.svedentsov.qa.shared.llm.aop.LlmQuotaCheck)")
     public Object checkQuota(ProceedingJoinPoint joinPoint) throws Throwable {
-        String username = "anonymous_user";
         Prompt prompt = (Prompt) joinPoint.getArgs()[0];
         int promptTokens = tokenizationService.countTokens(prompt.getContents());
-        Mono<Boolean> quotaExceededMono = quotaService.isQuotaExceeded(username, promptTokens);
+        Mono<Boolean> quotaExceededMono = securityContextAccessor.getCurrentUsername()
+                .onErrorReturn(SYSTEM_ACTOR)
+                .flatMap(username -> quotaService.isQuotaExceeded(username, promptTokens));
         MethodSignature signature = (MethodSignature) joinPoint.getSignature();
         Class<?> returnType = signature.getReturnType();
         boolean returnsFlux = Flux.class.isAssignableFrom(returnType);
@@ -70,34 +75,43 @@ public class LlmGatewayAspect {
         String modelName = options.getModel();
         Object returnValue = joinPoint.proceed();
         if (returnValue instanceof Mono<?> mono) {
-            return mono.doOnSuccess(response -> {
+            return mono.flatMap(response -> {
                 if (response instanceof ChatResponse chatResponse) {
-                    track(modelName, new LlmResponse(null, chatResponse.getMetadata().getUsage(), null));
+                    return track(modelName, new LlmResponse(null, chatResponse.getMetadata().getUsage(), null))
+                            .thenReturn(response);
                 }
+                return Mono.just(response);
             });
         }
         if (returnValue instanceof Flux<?> flux) {
             @SuppressWarnings("unchecked")
             Flux<ChatResponse> chatResponseFlux = (Flux<ChatResponse>) flux;
-            final AtomicReference<ChatResponse> lastResponseRef = new AtomicReference<>();
-            return chatResponseFlux
-                    .doOnNext(lastResponseRef::set) // Сохраняем каждый чанк, последний останется
-                    .doFinally(signalType -> {
-                        ChatResponse lastResponse = lastResponseRef.get();
-                        if (lastResponse != null && lastResponse.getMetadata() != null && lastResponse.getMetadata().getUsage() != null) {
-                            track(modelName, new LlmResponse(null, lastResponse.getMetadata().getUsage(), null));
-                        }
+            return Flux.deferContextual(contextView -> {
+                final AtomicReference<ChatResponse> lastResponseRef = new AtomicReference<>();
+                return chatResponseFlux
+                        .doOnNext(lastResponseRef::set)
+                        .doFinally(signalType -> {
+                            ChatResponse lastResponse = lastResponseRef.get();
+                            if (lastResponse != null && lastResponse.getMetadata() != null && lastResponse.getMetadata().getUsage() != null) {
+                                track(modelName, new LlmResponse(null, lastResponse.getMetadata().getUsage(), null))
+                                        .contextWrite(context -> context.putAll(contextView))
+                                        .subscribe(
+                                                null,
+                                                error -> log.error("Аспект: не удалось асинхронно записать использование LLM.", error)
+                                        );
+                            }
                     });
+            });
         }
         return returnValue;
     }
 
-    private void track(String modelName, LlmResponse response) {
+    private Mono<Void> track(String modelName, LlmResponse response) {
         if (response != null && response.usage() != null) {
-            usageTracker.trackUsage(modelName, response).subscribe(
-                    null,
-                    error -> log.error("Аспект: не удалось асинхронно записать использование LLM.", error)
-            );
+            return usageTracker.trackUsage(modelName, response)
+                    .doOnError(error -> log.error("Аспект: не удалось записать использование LLM.", error))
+                    .onErrorResume(error -> Mono.empty());
         }
+        return Mono.empty();
     }
 }

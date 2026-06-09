@@ -6,7 +6,7 @@ export const formatFileSize = (bytes: number): string => {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
 };
 
-const safeParseDate = (dateInput: string | number | undefined): Date | null => {
+const safeParseDate = (dateInput: string | number | null | undefined): Date | null => {
   if (!dateInput) return null;
   let date: Date;
   if (typeof dateInput === 'number') {
@@ -18,14 +18,23 @@ const safeParseDate = (dateInput: string | number | undefined): Date | null => {
   return isNaN(date.getTime()) ? null : date;
 };
 
+const formatDateTimeParts = (date: Date, includeSeconds = false): string => {
+  const pad = (n: number) => n.toString().padStart(2, '0');
+  const datePart = `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()}`;
+  const timePart = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return includeSeconds ? `${datePart} ${timePart}:${pad(date.getSeconds())}` : `${datePart} ${timePart}`;
+};
+
+export const formatDateTime = (dateInput: string | number | null | undefined, fallback = '-'): string => {
+  const date = safeParseDate(dateInput);
+  return date ? formatDateTimeParts(date) : fallback;
+};
+
 export const formatDate = (dateString: string | undefined): string => {
   const date = safeParseDate(dateString);
   if (!date) return '';
   try {
-    return new Intl.DateTimeFormat('ru-RU', {
-      year: 'numeric', month: '2-digit', day: '2-digit',
-      hour: '2-digit', minute: '2-digit', second: '2-digit',
-    }).format(date);
+    return formatDateTimeParts(date);
   } catch (error) {
     return 'Неверная дата';
   }
@@ -34,8 +43,7 @@ export const formatDate = (dateString: string | undefined): string => {
 export const formatDateTimeFull = (dateString: string | undefined): string => {
   const date = safeParseDate(dateString);
   if (!date) return '—';
-  const pad = (n: number) => n.toString().padStart(2, '0');
-  return `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+  return formatDateTimeParts(date, true);
 };
 
 export const formatChatDateSmart = (dateString: string | undefined): string => {

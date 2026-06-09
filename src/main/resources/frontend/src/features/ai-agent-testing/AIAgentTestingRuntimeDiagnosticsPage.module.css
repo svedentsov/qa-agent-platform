@@ -84,7 +84,7 @@
 .filterSelect select {
   box-sizing: border-box;
   height: 36px;
-  border: 1px solid #dbe2ea;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #ffffff;
   color: #111827;
@@ -105,7 +105,7 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border: 1px solid #dbe2ea;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #ffffff;
   color: #111827;
@@ -159,7 +159,7 @@
   justify-content: center;
   min-height: 24px;
   padding: 0 10px;
-  border: 1px solid #dbe2ea;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #f8fafc;
   font-size: 12px;
@@ -172,7 +172,7 @@
   height: 44px;
   margin-top: 4px;
   overflow-x: auto;
-  border-bottom: 1px solid #dbe2ea;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .tabs button {
@@ -246,7 +246,7 @@
 .railPanel,
 .chartPanel {
   min-width: 0;
-  border: 1px solid #dbe2ea;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   box-shadow: 0 8px 20px rgb(15 23 42 / 0.04);
@@ -260,7 +260,7 @@
   gap: 12px;
   min-height: 56px;
   padding: 12px 16px;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .panelHeader h2,
@@ -398,7 +398,7 @@
   flex-direction: column;
   justify-content: space-between;
   padding: 12px;
-  border: 1px solid #dbe2ea;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #ffffff;
   cursor: pointer;
@@ -469,7 +469,7 @@
   height: 36px;
   gap: 8px;
   padding: 0 10px;
-  border: 1px solid #dbe2ea;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #ffffff;
 }
@@ -521,8 +521,8 @@
 .eventsTable th {
   height: 40px;
   padding: 0 10px;
-  border-top: 1px solid #e5e7eb;
-  border-bottom: 1px solid #e5e7eb;
+  border-top: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
   background: #f9fafb;
   color: #4b5563;
   font-size: 11px;
@@ -533,7 +533,7 @@
 .eventsTable td {
   height: 44px;
   padding: 6px 10px;
-  border-bottom: 1px solid #edf1f5;
+  border-bottom: 1px solid var(--border-color);
   color: #1f2937;
   font-size: 12px;
   line-height: 16px;
@@ -789,7 +789,7 @@
   gap: 10px;
   align-items: start;
   padding: 10px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #f8fafc;
 }
@@ -917,7 +917,7 @@
   min-height: 36px;
   margin: 12px 0 0 auto;
   padding: 0 12px;
-  border: 1px solid #dbe2ea;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   color: #334155;
@@ -942,7 +942,7 @@
   overflow: auto;
   padding: 18px;
   background: #ffffff;
-  border-left: 1px solid #dbe2ea;
+  border-left: 1px solid var(--border-color);
 }
 
 .drawerHeader {
@@ -968,7 +968,7 @@
   max-height: 62vh;
   margin: 18px 0 0;
   padding: 12px;
-  border: 1px solid #dbe2ea;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #f8fafc;
   color: #111827;
@@ -1014,7 +1014,7 @@
   place-items: center;
   min-height: 420px;
   padding: 24px;
-  border: 1px solid #dbe2ea;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
   color: #64748b;
@@ -1086,7 +1086,7 @@
 
 .statusPill.toneDanger,
 .statusPill .toneDanger {
-  border-color: #fecaca;
+  border-color: var(--border-color);
   background: #fef2f2;
 }
 

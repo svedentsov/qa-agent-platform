@@ -84,7 +84,9 @@
 
 .spaceSettingsButton {
     flex: 0 0 auto;
-    white-space: nowrap;
+    width: 36px;
+    height: 36px;
+    padding: 0;
 }
 
 .spinner {

@@ -6,6 +6,9 @@ export interface KnowledgePage {
     errorMessage?: string;
     sourceFileId?: string;
     sourcePageId?: string;
+    decompositionCategoryId?: string | null;
+    decompositionCategoryKey?: string | null;
+    artifactPayload?: Record<string, any>;
     sourceFragmentId?: string;
     sourceFragmentType?: string;
     sourcePath?: string;
@@ -65,8 +68,214 @@ export interface UpdateKnowledgePageTitleRequest {
     title: string;
 }
 
+export type KnowledgeDecompositionCategoryScope = 'GLOBAL' | 'SPACE' | 'PROJECT';
+
+export interface KnowledgeDecompositionCategory {
+    id: string;
+    key: string;
+    name: string;
+    description: string;
+    formationRules?: string | null;
+    outputTemplate?: Record<string, any>;
+    validationRules?: Record<string, any>;
+    matchingHints?: Record<string, any>;
+    examples?: any;
+    defaultFragmentType: string;
+    defaultRequirementType?: string | null;
+    defaultPriority?: string | null;
+    enabled: boolean;
+    sortOrder: number;
+    scopeType: KnowledgeDecompositionCategoryScope;
+    spaceId?: string | null;
+    projectId?: string | null;
+    createdAt?: string | null;
+    updatedAt?: string | null;
+}
+
+export interface KnowledgeDecompositionCategoryConflict {
+    categoryKey?: string | null;
+    categoryName?: string | null;
+    conflictType: string;
+    field: string;
+    value: string;
+    message: string;
+}
+
+export interface UpsertKnowledgeDecompositionCategoryRequest {
+    key: string;
+    name: string;
+    description: string;
+    formationRules?: string | null;
+    outputTemplate?: Record<string, any>;
+    validationRules?: Record<string, any>;
+    matchingHints?: Record<string, any>;
+    examples?: any;
+    defaultFragmentType: string;
+    defaultRequirementType?: string | null;
+    defaultPriority?: string | null;
+    enabled?: boolean;
+    sortOrder?: number | null;
+    scopeType?: KnowledgeDecompositionCategoryScope;
+    spaceId?: string | null;
+    projectId?: string | null;
+}
+
+export interface UpdateKnowledgeDecompositionCategoryEnabledRequest {
+    enabled: boolean;
+}
+
+export interface ReorderKnowledgeDecompositionCategoriesRequest {
+    categoryIds: string[];
+}
+
+export interface KnowledgeDecompositionCategoryValidationResult {
+    valid: boolean;
+    errors: string[];
+    warnings: string[];
+    fieldErrors?: Record<string, string[]>;
+    conflicts?: KnowledgeDecompositionCategoryConflict[];
+}
+
+export interface KnowledgeDecompositionCategorySimulationRequest {
+    text: string;
+    spaceId?: string | null;
+    projectId?: string | null;
+    payload?: Record<string, any>;
+}
+
+export interface KnowledgeDecompositionCategorySimulationResponse {
+    categoryKey?: string | null;
+    categoryName?: string | null;
+    score: number;
+    reason: string;
+    matchedKeywords: string[];
+    matchedPatterns: string[];
+    extractedPayload: Record<string, any>;
+    requiredFields: string[];
+    missingRequiredFields: string[];
+    warnings: string[];
+    conflicts: KnowledgeDecompositionCategoryConflict[];
+}
+
+export interface KnowledgeDecompositionCategoryDiff {
+    field: string;
+    currentValue?: any;
+    snapshotValue?: any;
+    changeType: 'ADDED' | 'REMOVED' | 'CHANGED' | string;
+}
+
+export interface KnowledgeDecompositionCategoryVersion {
+    versionId: string;
+    runId?: string | null;
+    source: 'CURRENT' | 'RUN_SNAPSHOT' | string;
+    label: string;
+    specVersion?: string | null;
+    specHash: string;
+    capturedAt?: string | null;
+    spec: Record<string, any>;
+    diffFromCurrent: KnowledgeDecompositionCategoryDiff[];
+}
+
+export interface KnowledgeDecompositionCategoryVersionHistory {
+    categoryId: string;
+    categoryKey: string;
+    currentSpecHash: string;
+    versions: KnowledgeDecompositionCategoryVersion[];
+}
+
+export interface RollbackKnowledgeDecompositionCategoryRequest {
+    runId: string;
+    specHash: string;
+}
+
+export interface SuggestKnowledgeDecompositionCategoryRequest {
+    categoryId?: string | null;
+    spaceId?: string | null;
+    seedText?: string | null;
+    goal?: string | null;
+}
+
+export interface KnowledgeDecompositionCategorySuggestionResponse {
+    suggestion: UpsertKnowledgeDecompositionCategoryRequest;
+    rationale: string[];
+    warnings: string[];
+    conflicts: KnowledgeDecompositionCategoryConflict[];
+}
+
+export interface KnowledgeDecompositionCategoryMetadata {
+    fragmentTypes: string[];
+    requirementTypes: string[];
+    priorities: string[];
+    scopeTypes: KnowledgeDecompositionCategoryScope[];
+}
+
+export type KnowledgeDecompositionProfileStatus = 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
+
+export interface KnowledgeDecompositionProfileVersion {
+    id: string;
+    profileId: string;
+    version: number;
+    status: KnowledgeDecompositionProfileStatus;
+    config: Record<string, any>;
+    createdBy?: string | null;
+    createdAt?: string | null;
+}
+
+export interface KnowledgeDecompositionProfile {
+    id: string;
+    name: string;
+    description?: string | null;
+    domain?: string | null;
+    status: KnowledgeDecompositionProfileStatus;
+    publishedVersionId?: string | null;
+    publishedVersion?: KnowledgeDecompositionProfileVersion | null;
+    createdBy?: string | null;
+    createdAt?: string | null;
+    updatedAt?: string | null;
+}
+
+export interface CreateKnowledgeDecompositionProfileRequest {
+    name: string;
+    description?: string | null;
+    domain?: string | null;
+    config?: Record<string, any>;
+    publish?: boolean;
+}
+
+export interface UpdateKnowledgeDecompositionProfileRequest {
+    name: string;
+    description?: string | null;
+    domain?: string | null;
+    status: KnowledgeDecompositionProfileStatus;
+}
+
+export interface CreateKnowledgeDecompositionProfileVersionRequest {
+    config: Record<string, any>;
+    publish?: boolean;
+}
+
+export interface CloneKnowledgeDecompositionProfileRequest {
+    name?: string | null;
+    publish?: boolean;
+}
+
 export type KnowledgeDecompositionSourceType = 'FILE' | 'PAGE';
 export type KnowledgeDecompositionRunStatus = 'QUEUED' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
+export type KnowledgeDecompositionRunMode = 'PREVIEW' | 'PERSIST' | 'REGENERATE' | 'GENERATE_DRAFTS' | 'REVIEW_ONLY';
+export type KnowledgeDecompositionQualityStatus = 'PASS' | 'PASS_WITH_WARNINGS' | 'REQUIRES_REVIEW' | 'FAIL';
+export type KnowledgeAgentLevel = 'L4_ORCHESTRATOR' | 'L3_SPECIALIST' | 'L2_TOOL';
+
+export interface KnowledgeAgentDefinition {
+    id: string;
+    configKey: string;
+    level: KnowledgeAgentLevel;
+    category: string;
+    name: string;
+    purpose: string;
+    output: string;
+    instruction: string;
+    enabledByDefault: boolean;
+}
 
 export interface KnowledgeDecompositionRun {
     id: string;
@@ -74,6 +283,11 @@ export interface KnowledgeDecompositionRun {
     sourceType: KnowledgeDecompositionSourceType;
     sourceId: string;
     spaceId?: string | null;
+    profileId?: string | null;
+    profileVersionId?: string | null;
+    runMode?: KnowledgeDecompositionRunMode;
+    previewOnly?: boolean;
+    generateDrafts?: boolean;
     status: KnowledgeDecompositionRunStatus;
     requestedBy?: string | null;
     totalFragments: number;
@@ -82,14 +296,918 @@ export interface KnowledgeDecompositionRun {
     skippedCount: number;
     errorCount: number;
     errorMessage?: string | null;
+    qualityStatus?: KnowledgeDecompositionQualityStatus | null;
+    qualityScore?: number | null;
+    tokenInput?: number;
+    tokenOutput?: number;
+    llmCostEstimate?: number | null;
+    categorySnapshotCount?: number;
+    categorySnapshotHash?: string | null;
+    categorySnapshot?: KnowledgeDecompositionRunCategorySnapshot[];
+    startedAt?: string | null;
+    completedAt?: string | null;
+    cancelledAt?: string | null;
+    approvedBy?: string | null;
+    approvedAt?: string | null;
+    createdAt?: string | null;
+    updatedAt?: string | null;
+}
+
+export interface KnowledgeDecompositionRunCategorySnapshot {
+    key: string;
+    name?: string | null;
+    defaultFragmentType?: string | null;
+    specVersion?: string | null;
+    specHash?: string | null;
+}
+
+export interface StartKnowledgeDecompositionRunRequest {
+    spaceId?: string | null;
+    previewOnly?: boolean;
+    generateDrafts?: boolean;
+    runMode?: KnowledgeDecompositionRunMode;
+    overrideConfig?: Record<string, any>;
+    profileId?: string | null;
+    profileVersionId?: string | null;
+}
+
+export interface KnowledgeAnalysisFragment {
+    id: string;
+    runId: string;
+    knowledgePageId?: string | null;
+    sourcePageId?: string | null;
+    sourceFileId?: string | null;
+    categoryId?: string | null;
+    categoryKey?: string | null;
+    fragmentId: string;
+    fragmentType: string;
+    title: string;
+    content: string;
+    sourcePath?: string | null;
+    sourceOrder?: number | null;
+    sourceSnippet?: string | null;
+    contentHash?: string | null;
+    testModelSource?: boolean;
+    priority?: string | null;
+    confidence?: number | null;
+    testabilityScore?: number | null;
+    riskScore?: number | null;
+    reviewStatus?: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'NEEDS_CHANGES';
+    metadata?: Record<string, any>;
+    artifactPayload?: Record<string, any>;
+    createdAt?: string | null;
+    updatedAt?: string | null;
+}
+
+export interface UpdateKnowledgeAnalysisFragmentReviewRequest {
+    reviewStatus?: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'NEEDS_CHANGES';
+    title?: string;
+    content?: string;
+    sourceSnippet?: string | null;
+    sourcePath?: string | null;
+    categoryId?: string | null;
+    categoryKey?: string | null;
+    fragmentType?: string;
+    priority?: string | null;
+    artifactPayload?: Record<string, any>;
+    testModelSource?: boolean;
+    confidence?: number | null;
+    testabilityScore?: number | null;
+    riskScore?: number | null;
+    reviewComment?: string | null;
+}
+
+export interface BulkReviewKnowledgeAnalysisFragmentsRequest {
+    fragmentIds?: string[];
+    reviewStatus: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'NEEDS_CHANGES';
+    reviewComment?: string | null;
+    categoryId?: string | null;
+    categoryKey?: string | null;
+    fragmentType?: string | null;
+    priority?: string | null;
+    testModelSource?: boolean | null;
+}
+
+export interface MergeKnowledgeAnalysisFragmentsRequest {
+    fragmentIds: string[];
+    title?: string | null;
+    content?: string | null;
+    categoryId?: string | null;
+    categoryKey?: string | null;
+    artifactPayload?: Record<string, any>;
+    reviewStatus?: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'NEEDS_CHANGES';
+    reviewComment?: string | null;
+}
+
+export interface SplitKnowledgeAnalysisFragmentPart {
+    title?: string | null;
+    content?: string | null;
+    sourceSnippet?: string | null;
+    sourcePath?: string | null;
+    categoryId?: string | null;
+    categoryKey?: string | null;
+    fragmentType?: string | null;
+    priority?: string | null;
+    artifactPayload?: Record<string, any>;
+}
+
+export interface SplitKnowledgeAnalysisFragmentRequest {
+    parts: SplitKnowledgeAnalysisFragmentPart[];
+    reviewStatus?: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'NEEDS_CHANGES';
+    reviewComment?: string | null;
+}
+
+export interface KnowledgeAnalysisFragmentRelation {
+    id: string;
+    runId: string;
+    sourceFragmentId: string;
+    targetFragmentId: string;
+    relationType: string;
+    confidence?: number | null;
+    reason?: string | null;
+    createdAt?: string | null;
+}
+
+export interface KnowledgeDecompositionRunEvent {
+    id: string;
+    runId: string;
+    stage: string;
+    status: string;
+    message?: string | null;
+    payload?: Record<string, any>;
+    createdAt?: string | null;
+}
+
+export interface KnowledgeDecompositionQualitySummary {
+    qualityStatus: KnowledgeDecompositionQualityStatus;
+    qualityScore: number;
+    totalFragments: number;
+    testModelSourceCount: number;
+    averageConfidence: number;
+    averageTestability: number;
+    averageRisk: number;
+    countsByType: Record<string, number>;
+    countsByCategory?: Record<string, number>;
+    missingCategoryCount?: number;
+    categoryValidationIssueCount?: number;
+    categoryQuality?: KnowledgeDecompositionCategoryQuality[];
+    reviewPendingCount?: number;
+    reviewAcceptedCount?: number;
+    reviewRejectedCount?: number;
+    needsChangesCount?: number;
+    highRiskCount?: number;
+    lowTestabilityCount?: number;
+    missingCitationCount?: number;
+    duplicateCount?: number;
+    duplicateRate?: number;
+    citationIntegrity?: number;
+    estimatedLlmCost?: number;
+    extractionMode?: string;
+    fallbackUsed?: boolean;
+    blockingIssues?: string[];
+    warnings: string[];
+    recommendations?: string[];
+}
+
+export interface KnowledgeDecompositionCategoryQuality {
+    categoryKey: string;
+    categoryName: string;
+    fragmentCount: number;
+    coverage: number;
+    averageConfidence: number;
+    averageTestability: number;
+    averageRisk: number;
+    weakConfidenceCount: number;
+    missingRequiredFieldCount: number;
+    issues: string[];
+    recommendations: string[];
+}
+
+export interface KnowledgeDecompositionQualityVerdict {
+    readinessStatus: 'READY_FOR_TEST_DESIGN' | 'READY_WITH_WARNINGS' | 'NEEDS_HUMAN_REVIEW' | 'BLOCKED' | string;
+    message: string;
+    readyForDraftGeneration: boolean;
+    readyForPersist: boolean;
+    recommendedActions: string[];
+}
+
+export interface KnowledgeDecompositionPerformanceGuardrails {
+    sourceCharacters: number;
+    actualFragments: number;
+    maxRecommendedFragments: number;
+    recommendedMaxSectionChars: number;
+    largeDocument: boolean;
+    exceedsFragmentLimit: boolean;
+    resumeRecommended: boolean;
+    warnings: string[];
+}
+
+export interface KnowledgeDecompositionAgentEvaluationRow {
+    agentKey: string;
+    agentName: string;
+    signalCount: number;
+    averageConfidence: number;
+    lowConfidenceCount: number;
+    warningCount: number;
+    verdict: string;
+}
+
+export interface KnowledgeDecompositionAgentEvaluationSummary {
+    agents: KnowledgeDecompositionAgentEvaluationRow[];
+    recommendations: string[];
+}
+
+export interface KnowledgeDecompositionGoldenDatasetEvaluation {
+    matchedDatasetId?: string | null;
+    matchedDatasetName?: string | null;
+    expectedTypeCoverage: number;
+    missingExpectedTypes: string[];
+    expectedCategoryCoverage?: number;
+    missingExpectedCategories?: string[];
+    duplicateRatePassed: boolean;
+    traceabilityPassed: boolean;
+    recommendations: string[];
+}
+
+export interface KnowledgeDecompositionPreviewRequest {
+    spaceId?: string | null;
+    overrideConfig?: Record<string, any>;
+    generateDrafts?: boolean;
+    profileId?: string | null;
+    profileVersionId?: string | null;
+}
+
+export interface KnowledgeDecompositionPreviewResponse {
+    run: KnowledgeDecompositionRun;
+    quality: KnowledgeDecompositionQualitySummary;
+    verdict?: KnowledgeDecompositionQualityVerdict | null;
+    performanceGuardrails?: KnowledgeDecompositionPerformanceGuardrails | null;
+    agentEvaluation?: KnowledgeDecompositionAgentEvaluationSummary | null;
+    goldenDatasetEvaluation?: KnowledgeDecompositionGoldenDatasetEvaluation | null;
+    fragments: KnowledgeAnalysisFragment[];
+    events: KnowledgeDecompositionRunEvent[];
+}
+
+export interface ArtifactAgentTemplate {
+    id: string;
+    key: string;
+    name: string;
+    description?: string | null;
+    artifactType: string;
+    inputPolicy?: Record<string, any>;
+    artifactContractId?: string | null;
+    reviewPolicy?: Record<string, any>;
+    publishPolicy?: Record<string, any>;
+    skillKeys?: string[];
+    validatorKeys?: string[];
+    enabled?: boolean;
+    scopeType?: string | null;
+    spaceId?: string | null;
+    projectId?: string | null;
+    createdBy?: string | null;
+    createdAt?: string | null;
+    updatedAt?: string | null;
+}
+
+export interface UpsertArtifactAgentTemplateRequest {
+    key?: string;
+    name?: string;
+    description?: string | null;
+    artifactType?: string;
+    artifactContractId?: string | null;
+    inputPolicy?: Record<string, any>;
+    reviewPolicy?: Record<string, any>;
+    publishPolicy?: Record<string, any>;
+    skillKeys?: string[];
+    validatorKeys?: string[];
+    enabled?: boolean;
+    scopeType?: string | null;
+    spaceId?: string | null;
+    projectId?: string | null;
+}
+
+export interface ArtifactAgentFeatureFlag {
+    key: string;
+    enabled: boolean;
+    description?: string | null;
+    metadata?: Record<string, any>;
+    updatedAt?: string | null;
+}
+
+export interface UpdateArtifactAgentFeatureFlagRequest {
+    enabled?: boolean;
+    metadata?: Record<string, any>;
+}
+
+export interface ArtifactAgentSkill {
+    id: string;
+    key: string;
+    name: string;
+    description?: string | null;
+    skillType: string;
+    inputContract?: Record<string, any>;
+    outputContract?: Record<string, any>;
+    status: string;
+    scopeType?: string | null;
+    spaceId?: string | null;
+    projectId?: string | null;
+    latestVersion?: ArtifactAgentSkillVersion | null;
+    createdAt?: string | null;
+    updatedAt?: string | null;
+}
+
+export interface ArtifactAgentSkillVersion {
+    id: string;
+    skillId: string;
+    version: string;
+    instruction: string;
+    examples?: any;
+    tests?: any;
+    changelog?: string | null;
+    status: string;
+    createdAt?: string | null;
+    updatedAt?: string | null;
+}
+
+export interface ArtifactAgentSkillVersionChangeReport {
+    skillId: string;
+    fromVersionId: string;
+    toVersionId: string;
+    fromVersion: string;
+    toVersion: string;
+    instructionChanged?: boolean;
+    examplesChanged?: boolean;
+    testsChanged?: boolean;
+    statusChanged?: boolean;
+    changelogChanged?: boolean;
+    changeCategories?: string[];
+    summary?: Record<string, any>;
+}
+
+export interface UpsertArtifactAgentSkillRequest {
+    key?: string;
+    name?: string;
+    description?: string | null;
+    skillType?: string;
+    inputContract?: Record<string, any>;
+    outputContract?: Record<string, any>;
+    status?: string;
+    scopeType?: string | null;
+    spaceId?: string | null;
+    projectId?: string | null;
+    version?: string;
+    instruction?: string | null;
+    examples?: any[];
+    tests?: any[];
+    changelog?: string | null;
+}
+
+export interface ArtifactAgentValidator {
+    id: string;
+    key: string;
+    name: string;
+    description?: string | null;
+    validatorType: string;
+    severity: string;
+    blocking?: boolean;
+    ruleConfig?: Record<string, any>;
+    inputContract?: Record<string, any>;
+    status: string;
+    scopeType?: string | null;
+    spaceId?: string | null;
+    projectId?: string | null;
+    createdAt?: string | null;
+    updatedAt?: string | null;
+}
+
+export interface UpsertArtifactAgentValidatorRequest {
+    key?: string;
+    name?: string;
+    description?: string | null;
+    validatorType?: string;
+    severity?: string;
+    blocking?: boolean;
+    ruleConfig?: Record<string, any>;
+    inputContract?: Record<string, any>;
+    status?: string;
+    scopeType?: string | null;
+    spaceId?: string | null;
+    projectId?: string | null;
+}
+
+export interface ArtifactAgentContract {
+    id: string;
+    artifactType: string;
+    schemaVersion: string;
+    jsonSchema?: Record<string, any>;
+    renderTemplate?: string | null;
+    examples?: any;
+    status: string;
+    createdAt?: string | null;
+    updatedAt?: string | null;
+}
+
+export interface ArtifactAgentRun {
+    id: string;
+    templateId: string;
+    artifactType: string;
+    idempotencyKey?: string | null;
+    sourceRefs?: any;
+    decompositionRunIds?: any;
+    selectedFragmentIds?: any;
+    skillSnapshot?: any;
+    validatorSnapshot?: any;
+    contractSnapshot?: Record<string, any>;
+    requestOptions?: Record<string, any>;
+    status: string;
+    qualityStatus?: string | null;
+    qualityScore?: number | null;
+    tokenInput?: number | null;
+    tokenOutput?: number | null;
+    costEstimate?: number | null;
+    errorMessage?: string | null;
+    startedAt?: string | null;
+    completedAt?: string | null;
+    requestedBy?: string | null;
+    createdAt?: string | null;
+    updatedAt?: string | null;
+}
+
+export interface StartArtifactDecompositionBatchRequest {
+    sourcePageId: string;
+    templateIds?: string[];
+    options?: Record<string, any>;
+}
+
+export interface ArtifactDecompositionBatchRun {
+    id: string;
+    batchId: string;
+    templateId: string;
+    templateKey?: string | null;
+    templateName?: string | null;
+    artifactType?: string | null;
+    ordinal: number;
+    runId?: string | null;
+    status: string;
+    errorMessage?: string | null;
+    createdAt?: string | null;
+    updatedAt?: string | null;
+}
+
+export interface ArtifactBatchStageTiming {
+    stage: string;
+    label: string;
+    startedAt?: string | null;
+    completedAt?: string | null;
+    durationSeconds?: number | null;
+    running?: boolean | null;
+}
+
+export interface ArtifactBatchTemplateTiming {
+    runId?: string | null;
+    templateKey?: string | null;
+    templateName?: string | null;
+    artifactType?: string | null;
+    status?: string | null;
+    queuedAt?: string | null;
+    startedAt?: string | null;
+    completedAt?: string | null;
+    queuedSeconds?: number | null;
+    durationSeconds?: number | null;
+    running?: boolean | null;
+}
+
+export interface ArtifactDecompositionBatch {
+    id: string;
+    sourcePageId: string;
+    sourcePageTitle?: string | null;
+    sourceContentHash?: string | null;
+    decompositionRunId?: string | null;
+    idempotencyKey?: string | null;
+    status: string;
+    stage?: string | null;
+    totalRuns: number;
+    queuedRuns: number;
+    runningRuns: number;
+    previewReadyRuns: number;
+    needsReviewRuns: number;
+    failedRuns: number;
+    cancelledRuns: number;
+    completedRuns?: number | null;
+    progressPercent?: number | null;
+    activeRunId?: string | null;
+    activeTemplateKey?: string | null;
+    activeTemplateName?: string | null;
+    activeArtifactType?: string | null;
+    lastActivityAt?: string | null;
+    elapsedSeconds?: number | null;
+    stale?: boolean | null;
+    staleSeconds?: number | null;
+    staleThresholdSeconds?: number | null;
+    activityLabel?: string | null;
+    stageTimings?: ArtifactBatchStageTiming[];
+    templateTimings?: ArtifactBatchTemplateTiming[];
+    averageRunSeconds?: number | null;
+    maxRunSeconds?: number | null;
+    runIds: string[];
+    items?: ArtifactDecompositionBatchRun[];
+    runs: ArtifactAgentRun[];
+    options?: Record<string, any>;
+    requestedBy?: string | null;
     startedAt?: string | null;
     completedAt?: string | null;
     createdAt?: string | null;
     updatedAt?: string | null;
 }
 
-export interface StartKnowledgeDecompositionRunRequest {
-    spaceId?: string | null;
+export interface ArtifactWorkerSettings {
+    enabled?: boolean | null;
+    legacyBatchSize?: number | null;
+    configuredStageDispatchSize?: number | null;
+    effectiveStageDispatchSize?: number | null;
+    configuredRunFetchSize?: number | null;
+    effectiveRunFetchSize?: number | null;
+    configuredRunConcurrency?: number | null;
+    effectiveRunConcurrency?: number | null;
+    dispatchInProgress?: boolean | null;
+    pollDelayMs?: number | null;
+    staleRecoveryEnabled?: boolean | null;
+    staleRecoveryTimeoutMs?: number | null;
+    staleRecoveryTimeoutSeconds?: number | null;
+    staleRecoveryDelayMs?: number | null;
+    staleRecoveryBatchSize?: number | null;
+    recoveryInProgress?: boolean | null;
+}
+
+export interface ArtifactBatchQualityReportStatusCount {
+    status: string;
+    count: number;
+}
+
+export interface ArtifactBatchQualityReportValidatorIssue {
+    validatorKey: string;
+    status: string;
+    severity: string;
+    count: number;
+}
+
+export interface ArtifactBatchQualityReportTemplateIssue {
+    templateKey: string;
+    artifactType: string;
+    status: string;
+    blockingIssues: number;
+    warnings: number;
+}
+
+export interface ArtifactBatchQualityReportReviewReason {
+    reasonKey: string;
+    label: string;
+    severity: string;
+    count: number;
+    validatorKeys: string[];
+}
+
+export interface ArtifactBatchQualityReportRunReason {
+    runId: string;
+    templateKey: string;
+    artifactType: string;
+    reasonKeys: string[];
+}
+
+export interface ArtifactBatchQualityReportRecoveryIssue {
+    runId: string;
+    templateKey: string;
+    artifactType: string;
+    status: string;
+    errorMessage: string;
+}
+
+export interface ArtifactBatchQualityReportComparison {
+    previousBatchId: string;
+    previousCreatedAt?: string | null;
+    previousStatus: string;
+    previousStage?: string | null;
+    previousTotalRuns: number;
+    previousPreviewReadyRuns: number;
+    previousNeedsReviewRuns: number;
+    previousFailedRuns: number;
+    previousAverageQualityScore: number;
+    previewReadyDelta: number;
+    needsReviewDelta: number;
+    failedDelta: number;
+    averageQualityScoreDelta: number;
+    newTopValidators: string[];
+    resolvedTopValidators: string[];
+}
+
+export interface ArtifactBatchQualityReport {
+    batchId: string;
+    sourcePageId: string;
+    sourcePageTitle?: string | null;
+    status: string;
+    stage?: string | null;
+    totalRuns: number;
+    previewReadyRuns: number;
+    needsReviewRuns: number;
+    failedRuns: number;
+    averageQualityScore: number;
+    statusCounts: ArtifactBatchQualityReportStatusCount[];
+    topValidators: ArtifactBatchQualityReportValidatorIssue[];
+    topTemplates: ArtifactBatchQualityReportTemplateIssue[];
+    reviewReasons: ArtifactBatchQualityReportReviewReason[];
+    runReasons: ArtifactBatchQualityReportRunReason[];
+    recoveryIssues: ArtifactBatchQualityReportRecoveryIssue[];
+    sourcePrepWarnings: string[];
+    comparison?: ArtifactBatchQualityReportComparison | null;
+    markdown: string;
+}
+
+export interface ArtifactAgentArtifact {
+    id: string;
+    runId: string;
+    templateId: string;
+    artifactType: string;
+    title: string;
+    status: string;
+    payload?: Record<string, any>;
+    renderedMarkdown?: string | null;
+    targetKnowledgePageId?: string | null;
+    createdBy?: string | null;
+    createdAt?: string | null;
+    updatedAt?: string | null;
+}
+
+export interface ArtifactAgentCitation {
+    id: string;
+    artifactId: string;
+    artifactFieldPath: string;
+    sourceType: string;
+    sourcePageId?: string | null;
+    sourceFileId?: string | null;
+    analysisFragmentId?: string | null;
+    sourceFragmentKey?: string | null;
+    sourcePath?: string | null;
+    sourceSnippet?: string | null;
+    confidence?: number | null;
+    createdAt?: string | null;
+}
+
+export interface ArtifactAgentValidationResult {
+    id: string;
+    runId: string;
+    artifactId: string;
+    validatorKey: string;
+    status: 'PASS' | 'WARN' | 'FAIL' | 'SKIPPED' | 'ERROR' | string;
+    severity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL' | string;
+    blocking?: boolean;
+    fieldPath?: string | null;
+    message?: string | null;
+    suggestedFix?: string | null;
+    evidence?: Record<string, any>;
+    metadata?: Record<string, any>;
+    createdAt?: string | null;
+}
+
+export interface ArtifactAgentRunEvent {
+    id: string;
+    runId: string;
+    stage: string;
+    status: string;
+    message?: string | null;
+    payload?: Record<string, any>;
+    createdAt?: string | null;
+}
+
+export interface ArtifactAgentReview {
+    id: string;
+    artifactId: string;
+    runId?: string | null;
+    reviewStatus: 'PENDING' | 'APPROVED' | 'REJECTED' | 'NEEDS_CHANGES' | string;
+    reviewer?: string | null;
+    comment?: string | null;
+    metadata?: Record<string, any>;
+    createdAt?: string | null;
+}
+
+export interface ArtifactAgentReviewRequest {
+    comment?: string | null;
+    metadata?: Record<string, any>;
+}
+
+export interface UpdateArtifactDraftRequest {
+    title?: string | null;
+    payload?: Record<string, any> | null;
+    renderedMarkdown?: string | null;
+    changeDescription?: string | null;
+}
+
+export interface ArtifactAgentRevision {
+    id: string;
+    artifactId: string;
+    runId?: string | null;
+    revisionNumber: number;
+    changeType: string;
+    title: string;
+    payload?: Record<string, any>;
+    renderedMarkdown?: string | null;
+    diffSummary?: Record<string, any>;
+    createdBy?: string | null;
+    createdAt?: string | null;
+}
+
+export interface ArtifactAgentDiff {
+    artifactId: string;
+    fromRevision: number;
+    toRevision: number;
+    titleChanged?: boolean;
+    markdownChanged?: boolean;
+    payloadAddedKeys?: string[];
+    payloadRemovedKeys?: string[];
+    payloadChangedKeys?: string[];
+    summary?: Record<string, any>;
+}
+
+export interface ArtifactAgentPublishedPageDiff {
+    artifactId: string;
+    knowledgePageId: string;
+    titleChanged?: boolean;
+    markdownChanged?: boolean;
+    payloadChanged?: boolean;
+    payloadAddedKeys?: string[];
+    payloadRemovedKeys?: string[];
+    payloadChangedKeys?: string[];
+    summary?: Record<string, any>;
+}
+
+export interface ArtifactAgentRunComparison {
+    fromRunId: string;
+    toRunId: string;
+    fromArtifactId: string;
+    toArtifactId: string;
+    titleChanged?: boolean;
+    markdownChanged?: boolean;
+    payloadAddedKeys?: string[];
+    payloadRemovedKeys?: string[];
+    payloadChangedKeys?: string[];
+    validationChangedKeys?: string[];
+    newValidationIssueKeys?: string[];
+    resolvedValidationIssueKeys?: string[];
+    skillSnapshotChangedKeys?: string[];
+    validatorSnapshotChangedKeys?: string[];
+    summary?: Record<string, any>;
+}
+
+export interface PublishArtifactRequest {
+    targetKnowledgePageId?: string | null;
+    title?: string | null;
+    approveIfNeeded?: boolean;
+    metadata?: Record<string, any>;
+}
+
+export interface ArtifactAgentPreviewRequest {
+    sourcePageIds: string[];
+    sourceFileIds?: string[];
+    sourceMode?: string;
+    options?: Record<string, any>;
+}
+
+export interface ArtifactAgentPreviewResponse {
+    run: ArtifactAgentRun;
+    artifact: ArtifactAgentArtifact;
+    validationResults: ArtifactAgentValidationResult[];
+    citations: ArtifactAgentCitation[];
+    events: ArtifactAgentRunEvent[];
+}
+
+export interface GenerateKnowledgeDecompositionDraftsRequest {
+    projectId?: string | null;
+    fragmentIds?: string[];
+    maxDraftsPerFragment?: number;
+    includePending?: boolean;
+    includeRejected?: boolean;
+    createTestCases?: boolean;
+}
+
+export interface KnowledgeDecompositionDraftItem {
+    id: string;
+    sourceFragmentId: string;
+    sourceFragmentKey?: string | null;
+    fragmentType: string;
+    sourcePath?: string | null;
+    title: string;
+    description: string;
+    priority: string;
+}
+
+export interface KnowledgeDecompositionTestStep {
+    order: number;
+    action: string;
+    testData?: string | null;
+    expectedResult?: string | null;
+}
+
+export interface KnowledgeDecompositionDraftReviewSummary {
+    verdict: 'PASS' | 'WARN' | 'NEEDS_REVIEW' | string;
+    score: number;
+    issues: string[];
+    recommendations: string[];
+}
+
+export interface KnowledgeDecompositionFullTestCaseDraft {
+    id: string;
+    sourceFragmentId: string;
+    sourceFragmentKey?: string | null;
+    fragmentType: string;
+    sourcePath?: string | null;
+    title: string;
+    description: string;
+    type: string;
+    priority: string;
+    preconditions: string;
+    steps: KnowledgeDecompositionTestStep[];
+    expectedResult: string;
+    testData: Record<string, any>;
+    review?: KnowledgeDecompositionDraftReviewSummary | null;
+    duplicateGroupId?: string | null;
+}
+
+export interface KnowledgeDecompositionDuplicateGroup {
+    id: string;
+    reason: string;
+    similarity: number;
+    testCaseIds: string[];
+}
+
+export interface KnowledgeDecompositionCoverageRow {
+    sourceFragmentId: string;
+    sourceFragmentKey?: string | null;
+    fragmentType: string;
+    sourcePath?: string | null;
+    reviewStatus?: string | null;
+    highRisk: boolean;
+    covered: boolean;
+    testCaseIds: string[];
+    gaps: string[];
+}
+
+export interface KnowledgeDecompositionCoverageMatrix {
+    sourceFragmentCount: number;
+    coveredFragmentCount: number;
+    uncoveredFragmentCount: number;
+    coveragePercentage: number;
+    rows: KnowledgeDecompositionCoverageRow[];
+}
+
+export interface KnowledgeDecompositionDraftGenerationResponse {
+    runId: string;
+    draftId?: string | null;
+    projectId?: string | null;
+    sourceFragmentCount: number;
+    draftItemCount: number;
+    fullTestCaseCount: number;
+    countsByFragmentType: Record<string, number>;
+    draftItems: KnowledgeDecompositionDraftItem[];
+    testCases: KnowledgeDecompositionFullTestCaseDraft[];
+    duplicateGroups: KnowledgeDecompositionDuplicateGroup[];
+    coverageMatrix: KnowledgeDecompositionCoverageMatrix;
+    createdTestCaseIds: string[];
+    warnings: string[];
+}
+
+export interface KnowledgeDecompositionRunExportResponse {
+    run: KnowledgeDecompositionRun;
+    quality: KnowledgeDecompositionQualitySummary;
+    fragments: KnowledgeAnalysisFragment[];
+    relations: KnowledgeAnalysisFragmentRelation[];
+    events: KnowledgeDecompositionRunEvent[];
+    exportMetadata: Record<string, any>;
+}
+
+export interface KnowledgeDecompositionRunFragmentChange {
+    fragmentId?: string | null;
+    title?: string | null;
+    fragmentType?: string | null;
+    sourcePath?: string | null;
+    changeReason: string;
+}
+
+export interface KnowledgeDecompositionRunComparisonResponse {
+    currentRunId: string;
+    baselineRunId: string;
+    currentFragmentCount: number;
+    baselineFragmentCount: number;
+    currentQualityScore: number;
+    baselineQualityScore: number;
+    qualityDelta: number;
+    addedCount: number;
+    removedCount: number;
+    changedCount: number;
+    unchangedCount: number;
+    added: KnowledgeDecompositionRunFragmentChange[];
+    removed: KnowledgeDecompositionRunFragmentChange[];
+    changed: KnowledgeDecompositionRunFragmentChange[];
+    currentCountsByType: Record<string, number>;
+    baselineCountsByType: Record<string, number>;
 }
 
 export interface Attachment {

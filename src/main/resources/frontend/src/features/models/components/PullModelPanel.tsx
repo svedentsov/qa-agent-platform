@@ -1,4 +1,5 @@
 import React, { FC, useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Download, CloudDownload } from 'lucide-react';
 import * as modelsApi from '../api/modelsApi';
 import toast from 'react-hot-toast';
@@ -50,7 +51,7 @@ export const PullModelPanel: FC<PullModelPanelProps> = ({ isOpen, onClose, onPul
         }
     };
 
-    return (
+    const panelContent = (
         <>
             <div className={`${styles.overlay} ${isOpen ? styles.visible : ''}`} onClick={onClose} />
             <div className={`${styles.panel} ${isOpen ? styles.open : ''}`}>
@@ -110,4 +111,6 @@ export const PullModelPanel: FC<PullModelPanelProps> = ({ isOpen, onClose, onPul
             </div>
         </>
     );
+
+    return createPortal(panelContent, document.body);
 };

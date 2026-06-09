@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { Archive, ArchiveRestore, CheckCircle, Clock, Edit, FileText, Folder, Trash } from 'lucide-react';
+import { Archive, ArchiveRestore, CheckCircle, Clock, Edit, FileText, Trash } from 'lucide-react';
 import { ProjectSidebar } from '../../../components/project-sidebar';
 import type { ProjectSidebarItem as ProjectSidebarModel } from '../../../components/project-sidebar';
 import * as api from '../api/testCaseApi';
@@ -122,7 +122,7 @@ export const ProjectListSidebar: React.FC<ProjectListSidebarProps> = ({
       description: project.description,
       archived: isArchived,
       archivedLabel: 'В архиве',
-      icon: <Folder size={16} />,
+      showIcon: false,
       trailingText: formatChatDateSmart(project.updatedAt),
       metrics: [
         {

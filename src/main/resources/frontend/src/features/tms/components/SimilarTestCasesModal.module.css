@@ -29,7 +29,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 20px 24px;
-  border-bottom: 1px solid var(--border-color, #2a2a4a);
+  border-bottom: 1px solid var(--border-color);
 }
 
 .header h2 {
@@ -63,7 +63,7 @@
 .spinner {
   width: 40px;
   height: 40px;
-  border: 3px solid var(--border-color, #2a2a4a);
+  border: 3px solid var(--border-color);
   border-top-color: var(--primary-color, #4f46e5);
   border-radius: 50%;
   animation: spin 1s linear infinite;
@@ -83,7 +83,7 @@
 .card {
   padding: 16px;
   border-radius: 8px;
-  border: 1px solid var(--border-color, #2a2a4a);
+  border: 1px solid var(--border-color);
   margin-bottom: 12px;
   background: var(--bg-secondary, #16213e);
   cursor: pointer;

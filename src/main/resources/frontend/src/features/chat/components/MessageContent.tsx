@@ -4,6 +4,7 @@ import { cleanLlmResponse } from '../../../utils/formatters';
 import { MessageEditor } from './MessageEditor';
 import { MarkdownRenderer } from './MarkdownRenderer';
 import styles from './ChatMessage.module.css';
+import chatViewStyles from '../../../components/markdown/ChatMarkdownView.module.css';
 
 interface MessageContentProps {
   message: Message;
@@ -32,12 +33,14 @@ export const MessageContent: FC<MessageContentProps> = React.memo(({
     return <MessageEditor initialText={message.text} onSave={onSave} onCancel={onCancel} />;
   }
 
-  const contentBubbleClass = isUser ? styles.userBubble : styles.assistantBubble;
+  const contentBubbleClass = isUser
+    ? `${styles.userBubble} ${chatViewStyles.userBubble}`
+    : `${styles.assistantBubble} ${chatViewStyles.assistantBubble}`;
   const errorClass = message.error ? styles.isError : '';
 
   return (
     <MarkdownRenderer
-      className={`${styles.bubble} ${contentBubbleClass} ${errorClass}`}
+      className={`${styles.bubble} ${chatViewStyles.bubble} ${contentBubbleClass} ${errorClass}`}
       content={displayContent}
       fallbackContent={message.error ? `**Ошибка:** ${message.error}` : ''}
       highlightTerm={highlightTerm}

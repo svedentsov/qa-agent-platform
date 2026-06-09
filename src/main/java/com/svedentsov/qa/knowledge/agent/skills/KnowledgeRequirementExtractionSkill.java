@@ -1,7 +1,10 @@
 package com.svedentsov.qa.knowledge.agent.skills;
 
 import com.svedentsov.qa.knowledge.agent.model.RequirementFragment;
+import com.svedentsov.qa.knowledge.agent.catalog.KnowledgeAgentCatalog;
 import com.svedentsov.qa.shared.llm.ModelCapability;
+import com.svedentsov.qa.shared.llm.LlmProvider;
+import com.svedentsov.qa.shared.llm.LlmRequestOptions;
 import com.svedentsov.qa.shared.llm.UnifiedLlmClient;
 import com.svedentsov.qa.shared.util.JsonExtractorUtil;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +23,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 @Slf4j
 @Component
@@ -31,25 +35,42 @@ public class KnowledgeRequirementExtractionSkill {
     private static final int MAX_DOCUMENT_CHARS_PER_LLM_CALL = 12_000;
     private static final int CHUNK_OVERLAP_CHARS = 800;
     private static final int MAX_OUTPUT_TOKENS = 4096;
+    private static final int FALLBACK_CONTENT_MAX_CHARS = 4_000;
+    private static final int FALLBACK_SNIPPET_MAX_CHARS = 240;
+    private static final Set<String> ALLOWED_FRAGMENT_TYPES = Set.of(
+            "OVERVIEW",
+            "FEATURE_GOAL",
+            "BUSINESS_RULE",
+            "WORKFLOW",
+            "INTEGRATION_FLOW",
+            "INTEGRATION_EVENT",
+            "API_CONTRACT",
+            "CONFIGURATION",
+            "DATA_CONTRACT",
+            "TEST_DATA",
+            "DEPENDENCY",
+            "NON_FUNCTIONAL_REQUIREMENT",
+            "OPEN_QUESTION",
+            "REFERENCE",
+            "REQUIREMENT"
+    );
 
     private final UnifiedLlmClient llmClient;
     private final JsonExtractorUtil jsonExtractorUtil;
+    private final KnowledgeAgentCatalog agentCatalog;
 
     public Mono<Result> execute(Context context) {
-        List<DocumentChunk> chunks = splitDocumentContent(context.documentContent());
+        ExtractionSettings settings = settings(context.config());
+        List<DocumentChunk> chunks = splitDocumentContent(context.documentContent(), settings);
         return Flux.fromIterable(chunks)
-                .concatMap(chunk -> extractChunk(context, chunk))
+                .concatMap(chunk -> extractChunk(context, chunk, settings))
                 .collectList()
                 .map(this::mergeChunkResults);
     }
 
-    private Mono<ChunkResult> extractChunk(Context context, DocumentChunk chunk) {
+    private Mono<ChunkResult> extractChunk(Context context, DocumentChunk chunk, ExtractionSettings settings) {
         long startedAt = System.currentTimeMillis();
-        return llmClient.callWithTemplateForJsonWithTokenUsage(
-                        TEMPLATE_NAME,
-                        buildTemplateParams(context, chunk),
-                        ModelCapability.BALANCED,
-                        MAX_OUTPUT_TOKENS)
+        return callExtractionLlm(context, chunk, settings)
                 .map(response -> {
                     try {
                         List<RequirementFragment> fragments = parseFragments(response.text(), chunk);
@@ -61,11 +82,11 @@ public class KnowledgeRequirementExtractionSkill {
                                 System.currentTimeMillis() - startedAt
                         );
                     } catch (Exception e) {
-                        log.warn("Could not parse requirement fragments for chunk {}/{}: {}",
+                        log.warn("Не удалось разобрать фрагменты требований для части {}/{}: {}",
                                 chunk.index(), chunk.total(), e.getMessage());
                         return new ChunkResult(
                                 List.of(),
-                                "Chunk " + chunk.index() + ": " + e.getMessage(),
+                                "Фрагмент " + chunk.index() + ": " + e.getMessage(),
                                 response.promptTokens(),
                                 response.completionTokens(),
                                 System.currentTimeMillis() - startedAt
@@ -74,11 +95,32 @@ public class KnowledgeRequirementExtractionSkill {
                 })
                 .onErrorResume(error -> Mono.just(new ChunkResult(
                         List.of(),
-                        "Chunk " + chunk.index() + ": " + error.getMessage(),
+                        "Фрагмент " + chunk.index() + ": " + error.getMessage(),
                         0,
                         0,
                         System.currentTimeMillis() - startedAt
                 )));
+    }
+
+    private Mono<UnifiedLlmClient.TokenUsageResponse> callExtractionLlm(
+            Context context,
+            DocumentChunk chunk,
+            ExtractionSettings settings) {
+
+        Map<String, Object> params = buildTemplateParams(context, chunk);
+        LlmRequestOptions options = llmOptions(context.config(), settings.maxOutputTokens());
+        if (options.effectiveProvider() == LlmProvider.OLLAMA && !hasText(options.modelName())) {
+            return llmClient.callWithTemplateForJsonWithTokenUsage(
+                    TEMPLATE_NAME,
+                    params,
+                    ModelCapability.BALANCED,
+                    settings.maxOutputTokens());
+        }
+        return llmClient.callWithTemplateForJsonWithTokenUsage(
+                TEMPLATE_NAME,
+                params,
+                ModelCapability.BALANCED,
+                options);
     }
 
     private Map<String, Object> buildTemplateParams(Context context, DocumentChunk chunk) {
@@ -89,13 +131,18 @@ public class KnowledgeRequirementExtractionSkill {
         params.put("documentContent", chunk.content());
         params.put("chunkIndex", chunk.index());
         params.put("chunkTotal", chunk.total());
+        params.put("granularity", context.config().getOrDefault("granularity", "HYBRID"));
+        params.put("fragmentTypes", context.config().getOrDefault("fragmentTypes", ALLOWED_FRAGMENT_TYPES));
+        params.put("decompositionCategories", context.config().getOrDefault("decompositionCategories", List.of()));
+        params.put("enabledAgents", agentCatalog.enabledAgentKeys(context.config()));
+        params.put("agentInstructions", agentCatalog.enabledAgentInstructions(context.config()));
         return params;
     }
 
     private List<RequirementFragment> parseFragments(String response, DocumentChunk chunk) {
         String json = jsonExtractorUtil.extractJsonBlock(response);
         if (json.isBlank()) {
-            throw new IllegalArgumentException("LLM response does not contain valid JSON");
+            return fallbackFragmentFromPlainText(response, chunk);
         }
 
         Map<String, Object> result = jsonExtractorUtil.parseToMap(json);
@@ -108,6 +155,50 @@ public class KnowledgeRequirementExtractionSkill {
             }
         }
         return fragments;
+    }
+
+    private List<RequirementFragment> fallbackFragmentFromPlainText(String response, DocumentChunk chunk) {
+        String content = normalizePlainTextResponse(response);
+        if (!hasText(content)) {
+            throw new IllegalArgumentException("Ответ LLM не содержит корректный JSON");
+        }
+
+        log.warn("Ответ LLM для части {}/{} не содержит JSON; результат сохранен как фрагмент для проверки",
+                chunk.index(), chunk.total());
+        String limitedContent = limit(content, FALLBACK_CONTENT_MAX_CHARS);
+        return List.of(new RequirementFragment(
+                null,
+                null,
+                "REQUIREMENT",
+                "REQUIREMENT",
+                "Неструктурированный результат декомпозиции, часть " + chunk.index(),
+                limitedContent,
+                "FUNCTIONAL",
+                "MEDIUM",
+                0.35,
+                null,
+                null,
+                "LLM вернул неструктурированный ответ без JSON; фрагмент сохранен для ручного рассмотрения.",
+                limit(firstNonEmptyLine(content), FALLBACK_SNIPPET_MAX_CHARS),
+                "chunk-" + chunk.index(),
+                0,
+                List.of("llm-non-json-fallback"),
+                null,
+                Map.of(
+                        "parseFallback", true,
+                        "fallbackReason", "LLM_RESPONSE_WITHOUT_JSON",
+                        "rawLlmResponse", limitedContent
+                )
+        ));
+    }
+
+    private String normalizePlainTextResponse(String response) {
+        if (response == null) {
+            return "";
+        }
+        return response
+                .replaceAll("(?i)```\\s*[a-z0-9_-]*\\R?", "")
+                .trim();
     }
 
     private List<Map<String, Object>> extractFragmentList(Map<String, Object> result, String json) {
@@ -156,19 +247,27 @@ public class KnowledgeRequirementExtractionSkill {
             return null;
         }
 
+        String fragmentType = normalizeFragmentType(extractString(raw, "fragmentType", "fragment_type", "analysisType", "semanticType"));
+        String categoryKey = normalizeCategoryKey(extractString(raw, "categoryKey", "category_key", "artifactCategory"));
         return new RequirementFragment(
                 null,
+                extractString(raw, "categoryId", "category_id", "decompositionCategoryId"),
+                categoryKey == null ? fragmentType : categoryKey,
+                fragmentType,
                 title.trim(),
                 content.trim(),
                 normalizeEnum(extractString(raw, "requirementType", "type", "category"), "FUNCTIONAL"),
                 normalizeEnum(extractString(raw, "priority"), "MEDIUM"),
                 parseConfidence(raw.get("confidence")),
+                parseNullableScore(raw.get("testabilityScore")),
+                parseNullableScore(raw.get("riskScore")),
                 extractString(raw, "classificationReason", "classification_reason", "rationale", "reason"),
                 extractString(raw, "sourceSnippet", "source_snippet", "snippet"),
                 defaultString(extractString(raw, "sourcePath", "source_path", "path"), "chunk-" + chunk.index()),
                 0,
                 extractTags(raw.get("tags")),
-                null
+                null,
+                extractArtifactPayload(raw.get("artifactPayload"))
         );
     }
 
@@ -193,7 +292,7 @@ public class KnowledgeRequirementExtractionSkill {
         for (int i = 0; i < fragments.size(); i++) {
             int order = i + 1;
             RequirementFragment fragment = fragments.get(i);
-            String hash = sha256(normalizeForHash(fragment.content()));
+            String hash = sha256(normalizeForHash(fragment.categoryKey()) + "\n" + normalizeForHash(fragment.content()));
             String fragmentId = buildFragmentId(fragment, order, hash);
             identified.add(fragment.withIdentity(order, fragmentId, hash));
         }
@@ -216,22 +315,22 @@ public class KnowledgeRequirementExtractionSkill {
         return "req-" + String.format(Locale.ROOT, "%04d", order) + "-" + base + "-" + hash.substring(0, 12);
     }
 
-    private List<DocumentChunk> splitDocumentContent(String content) {
+    private List<DocumentChunk> splitDocumentContent(String content, ExtractionSettings settings) {
         String safeContent = content == null ? "" : content;
-        if (safeContent.length() <= MAX_DOCUMENT_CHARS_PER_LLM_CALL) {
+        if (safeContent.length() <= settings.maxDocumentCharsPerLlmCall()) {
             return List.of(new DocumentChunk(safeContent, 1, 1));
         }
 
         List<String> rawChunks = new ArrayList<>();
         int start = 0;
         while (start < safeContent.length()) {
-            int hardEnd = Math.min(start + MAX_DOCUMENT_CHARS_PER_LLM_CALL, safeContent.length());
-            int end = chooseChunkEnd(safeContent, start, hardEnd);
+            int hardEnd = Math.min(start + settings.maxDocumentCharsPerLlmCall(), safeContent.length());
+            int end = chooseChunkEnd(safeContent, start, hardEnd, settings);
             rawChunks.add(safeContent.substring(start, end).trim());
             if (end >= safeContent.length()) {
                 break;
             }
-            start = Math.max(end - CHUNK_OVERLAP_CHARS, start + 1);
+            start = Math.max(end - settings.chunkOverlapChars(), start + 1);
         }
 
         List<DocumentChunk> chunks = new ArrayList<>();
@@ -241,11 +340,11 @@ public class KnowledgeRequirementExtractionSkill {
         return chunks;
     }
 
-    private int chooseChunkEnd(String content, int start, int hardEnd) {
+    private int chooseChunkEnd(String content, int start, int hardEnd, ExtractionSettings settings) {
         if (hardEnd >= content.length()) {
             return hardEnd;
         }
-        int minEnd = start + (MAX_DOCUMENT_CHARS_PER_LLM_CALL / 2);
+        int minEnd = start + (settings.maxDocumentCharsPerLlmCall() / 2);
         int paragraphEnd = content.lastIndexOf("\n\n", hardEnd);
         if (paragraphEnd > minEnd) {
             return paragraphEnd + 2;
@@ -278,6 +377,25 @@ public class KnowledgeRequirementExtractionSkill {
         return value.trim().toUpperCase(Locale.ROOT).replace('-', '_').replace(' ', '_');
     }
 
+    private String normalizeFragmentType(String value) {
+        String normalized = normalizeEnum(value, "");
+        return ALLOWED_FRAGMENT_TYPES.contains(normalized) ? normalized : null;
+    }
+
+    private String normalizeCategoryKey(String value) {
+        String normalized = normalizeEnum(value, "");
+        return hasText(normalized) ? normalized : null;
+    }
+
+    private Map<String, Object> extractArtifactPayload(Object rawPayload) {
+        if (!(rawPayload instanceof Map<?, ?> map)) {
+            return Map.of();
+        }
+        Map<String, Object> payload = new HashMap<>();
+        map.forEach((key, value) -> payload.put(String.valueOf(key), value));
+        return payload;
+    }
+
     private double parseConfidence(Object confidence) {
         if (confidence instanceof Number number) {
             double value = number.doubleValue();
@@ -292,6 +410,25 @@ public class KnowledgeRequirementExtractionSkill {
             }
         }
         return 0.7;
+    }
+
+    private Double parseNullableScore(Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof Number number) {
+            double parsed = number.doubleValue();
+            return Math.max(0.0, Math.min(1.0, parsed > 1.0 ? parsed / 100.0 : parsed));
+        }
+        if (value instanceof String str && !str.isBlank()) {
+            try {
+                double parsed = Double.parseDouble(str.trim());
+                return Math.max(0.0, Math.min(1.0, parsed > 1.0 ? parsed / 100.0 : parsed));
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+        return null;
     }
 
     private List<String> extractTags(Object rawTags) {
@@ -309,6 +446,107 @@ public class KnowledgeRequirementExtractionSkill {
 
     private String defaultString(String value, String fallback) {
         return hasText(value) ? value : fallback;
+    }
+
+    private String firstNonEmptyLine(String value) {
+        if (value == null) {
+            return "";
+        }
+        for (String line : value.split("\\R")) {
+            String trimmed = line.trim();
+            if (hasText(trimmed)) {
+                return trimmed;
+            }
+        }
+        return "";
+    }
+
+    private String limit(String value, int maxChars) {
+        if (value == null || value.length() <= maxChars) {
+            return value == null ? "" : value;
+        }
+        return value.substring(0, Math.max(0, maxChars)).trim();
+    }
+
+    private ExtractionSettings settings(Map<String, Object> config) {
+        Map<String, Object> extraction = nestedMap(config, "extraction");
+        Map<String, Object> structure = nestedMap(config, "structure");
+        int maxDocumentChars = intValue(
+                firstNonNull(
+                        extraction.get("maxDocumentCharsPerLlmCall"),
+                        extraction.get("maxChunkChars"),
+                        structure.get("maxSectionChars")),
+                MAX_DOCUMENT_CHARS_PER_LLM_CALL);
+        int overlap = intValue(
+                firstNonNull(
+                        extraction.get("chunkOverlapChars"),
+                        structure.get("chunkOverlapChars")),
+                CHUNK_OVERLAP_CHARS);
+        int maxOutputTokens = intValue(extraction.get("maxOutputTokens"), MAX_OUTPUT_TOKENS);
+        return new ExtractionSettings(
+                Math.max(2_000, maxDocumentChars),
+                Math.max(0, Math.min(overlap, Math.max(0, maxDocumentChars / 2))),
+                Math.max(512, maxOutputTokens)
+        );
+    }
+
+    private LlmRequestOptions llmOptions(Map<String, Object> config, int fallbackMaxOutputTokens) {
+        Map<String, Object> llm = nestedMap(config, "llm");
+        LlmProvider provider = LlmProvider.from(stringValue(firstNonNull(
+                llm.get("provider"),
+                config == null ? null : config.get("llmProvider"),
+                config == null ? null : config.get("provider"))));
+        String modelName = stringValue(firstNonNull(
+                llm.get("model"),
+                llm.get("modelName"),
+                config == null ? null : config.get("llmModel"),
+                config == null ? null : config.get("model")));
+        int maxOutputTokens = intValue(firstNonNull(
+                        llm.get("maxOutputTokens"),
+                        llm.get("max_output_tokens")),
+                fallbackMaxOutputTokens);
+        return new LlmRequestOptions(provider, modelName, true, false, Math.max(512, maxOutputTokens));
+    }
+
+    private Map<String, Object> nestedMap(Map<String, Object> config, String key) {
+        Object value = config == null ? null : config.get(key);
+        if (!(value instanceof Map<?, ?> map)) {
+            return Map.of();
+        }
+        Map<String, Object> result = new HashMap<>();
+        map.forEach((itemKey, itemValue) -> result.put(String.valueOf(itemKey), itemValue));
+        return result;
+    }
+
+    private Object firstNonNull(Object... values) {
+        for (Object value : values) {
+            if (value != null) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    private int intValue(Object value, int fallback) {
+        if (value instanceof Number number) {
+            return number.intValue();
+        }
+        if (value instanceof String string && !string.isBlank()) {
+            try {
+                return Integer.parseInt(string.trim());
+            } catch (NumberFormatException ignored) {
+                return fallback;
+            }
+        }
+        return fallback;
+    }
+
+    private String stringValue(Object value) {
+        if (value == null) {
+            return null;
+        }
+        String text = String.valueOf(value).trim();
+        return text.isBlank() ? null : text;
     }
 
     private boolean hasText(String value) {
@@ -330,7 +568,7 @@ public class KnowledgeRequirementExtractionSkill {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             return HexFormat.of().formatHex(digest.digest(value.getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 algorithm is not available", e);
+            throw new IllegalStateException("Алгоритм SHA-256 недоступен", e);
         }
     }
 
@@ -348,8 +586,12 @@ public class KnowledgeRequirementExtractionSkill {
 
     public record Context(
             String documentTitle,
-            String documentContent
+            String documentContent,
+            Map<String, Object> config
     ) {
+        public Context(String documentTitle, String documentContent) {
+            this(documentTitle, documentContent, Map.of());
+        }
     }
 
     public record Result(
@@ -358,6 +600,13 @@ public class KnowledgeRequirementExtractionSkill {
             long inputTokens,
             long outputTokens,
             long llmDurationMs
+    ) {
+    }
+
+    private record ExtractionSettings(
+            int maxDocumentCharsPerLlmCall,
+            int chunkOverlapChars,
+            int maxOutputTokens
     ) {
     }
 }

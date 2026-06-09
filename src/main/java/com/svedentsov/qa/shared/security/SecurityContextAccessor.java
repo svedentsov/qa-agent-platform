@@ -48,11 +48,19 @@ public class SecurityContextAccessor {
         return getCurrentUsername();
     }
 
+    public <T> Mono<T> runAs(String username, Mono<T> operation) {
+        return resolveActor(username)
+                .flatMap(actor -> operation.contextWrite(context -> context.put(
+                        RequestIdentity.CONTEXT_KEY,
+                        new RequestIdentity(actor, actor, List.of(), List.of())
+                )));
+    }
+
     private Mono<String> configuredDefaultUsername() {
         if (hasText(defaultUsername)) {
             return Mono.just(defaultUsername);
         }
-        return Mono.error(new IllegalStateException("Current user identity is required"));
+        return Mono.error(new IllegalStateException("Требуется идентификатор текущего пользователя"));
     }
 
     private Mono<RequestIdentity> currentIdentity() {

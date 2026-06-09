@@ -11,6 +11,7 @@ import {
 import { RequirementStatusBadge } from './RequirementStatusBadge';
 import traceabilityStyles from './styles/Traceability.module.css';
 import styles from '../../../../components/table/styles/InlineEditableSelect.module.css';
+import tableStyles from '../../../../components/table/styles/Table.module.css';
 
 type FieldType = 'type' | 'priority' | 'status';
 
@@ -151,23 +152,25 @@ export const InlineEditableRequirementField: React.FC<InlineEditableRequirementF
 
   const renderValue = () => {
     if (field === 'status') {
-      return <RequirementStatusBadge status={currentValue as RequirementStatus} size="small" />;
+      return <RequirementStatusBadge status={currentValue as RequirementStatus} size="small" className={tableStyles.statusBadge} />;
     }
     if (field === 'type') {
       return <span className={traceabilityStyles.typeBadge}>{getRequirementTypeLabel(currentValue as RequirementType)}</span>;
     }
     return (
-      <span className={`${traceabilityStyles.priorityBadge} ${traceabilityStyles[(currentValue || 'MEDIUM').toLowerCase()]}`}>
+      <span className={`${tableStyles.priorityBadge} ${traceabilityStyles.priorityBadge} ${traceabilityStyles[(currentValue || 'MEDIUM').toLowerCase()]}`}>
         {getRequirementPriorityLabel(currentValue as RequirementPriority)}
       </span>
     );
   };
 
+  const isPillField = field === 'status' || field === 'priority';
+
   return (
     <div className={styles.container} onClick={handleContainerClick}>
       <div
         ref={triggerRef}
-        className={`${styles.trigger} ${isLoading ? styles.loading : ''}`}
+        className={`${styles.trigger} ${isPillField ? styles.pillTrigger : ''} ${isLoading ? styles.loading : ''}`}
         onClick={handleToggle}
         tabIndex={0}
         role="button"

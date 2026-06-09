@@ -125,7 +125,7 @@
     overflow: hidden;
     overscroll-behavior: auto;
     background: #f7f7f8;
-    border: 1px solid #d9d9d9;
+    border: 1px solid var(--border-color);
     border-radius: 22px;
     box-shadow: none;
 }
@@ -185,7 +185,7 @@
     flex-direction: column;
     overflow: hidden;
     background: #ffffff;
-    border: 1px solid rgb(0 0 0 / 0.05);
+    border: 1px solid var(--border-color);
     border-radius: 999px;
     box-shadow: 0 2px 8px rgb(0 0 0 / 0.08);
 }
@@ -204,7 +204,7 @@
 }
 
 .previewZoomButton + .previewZoomButton {
-    border-top: 1px solid rgb(0 0 0 / 0.06);
+    border-top: 1px solid var(--border-color);
 }
 
 .previewZoomButton:hover:not(:disabled) {
@@ -396,7 +396,7 @@
     flex-direction: column;
     overflow: hidden;
     background: #ffffff;
-    border: 1px solid rgb(0 0 0 / 0.04);
+    border: 1px solid var(--border-color);
     border-radius: 999px;
     box-shadow: 0 2px 8px rgb(0 0 0 / 0.08);
 }
@@ -415,7 +415,7 @@
 }
 
 .editorZoomButton + .editorZoomButton {
-    border-top: 1px solid rgb(0 0 0 / 0.06);
+    border-top: 1px solid var(--border-color);
 }
 
 .editorZoomButton:hover:not(:disabled) {

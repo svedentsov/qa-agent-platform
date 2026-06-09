@@ -36,6 +36,11 @@
   opacity: 0.15;
 }
 
+.overlayHiddenIdle {
+  opacity: 0;
+  pointer-events: none;
+}
+
 .overlayVisible {
   opacity: 1;
 }

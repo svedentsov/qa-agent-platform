@@ -30,7 +30,9 @@ public class KnowledgePage {
     private String changeDescription;
     private UUID sourceFileId;
     private UUID sourcePageId;
+    private UUID decompositionCategoryId;
     private String sourceFragmentId;
+    private String decompositionCategoryKey;
     private String sourceFragmentType;
     private String sourcePath;
     private Integer sourceOrder;
@@ -41,6 +43,7 @@ public class KnowledgePage {
     private String requirementPriority;
     private Double classificationConfidence;
     private String classificationReason;
+    private io.r2dbc.postgresql.codec.Json artifactPayloadJson;
 
     @CreatedDate
     private OffsetDateTime createdAt;

@@ -110,6 +110,348 @@ describe('ProjectSidebar', () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
+  it('shows an action icon until row hover swaps it for the actions menu button', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    const onOpen = vi.fn();
+    const treeItems: ProjectSidebarItem[] = [
+      {
+        id: 'tree-parent',
+        title: 'Tree parent',
+        href: '/projects/tree-parent',
+        showIcon: false,
+        actionIcon: <span data-testid="tree-parent-action-icon" />,
+        actions: [
+          {
+            key: 'open',
+            label: 'Open',
+            onClick: onOpen,
+          },
+        ],
+      },
+    ];
+
+    const view = renderSidebar({
+      items: treeItems,
+      activeId: null,
+      onSelect,
+    });
+
+    const idleIcon = screen.getByTestId('tree-parent-action-icon');
+    const actionButton = document.querySelector('[data-project-sidebar-action-button]') as HTMLButtonElement;
+
+    expect(idleIcon).toBeTruthy();
+    expect(idleIcon.closest('[data-project-sidebar-action-idle]')).toBeTruthy();
+    expect(actionButton.querySelector('[data-project-sidebar-action-menu]')).toBeTruthy();
+    expect(actionButton.getAttribute('data-show-menu-icon')).toBeNull();
+
+    await user.hover(screen.getByRole('link', { name: /Tree parent/i }));
+
+    expect(actionButton.getAttribute('data-show-menu-icon')).toBe('true');
+
+    view.rerender(
+      <ProjectSidebar
+        title="Projects"
+        items={treeItems}
+        activeId="tree-parent"
+        searchValue=""
+        onSearchChange={() => {}}
+        onSelect={onSelect}
+      />
+    );
+
+    expect(actionButton.getAttribute('data-show-menu-icon')).toBe('true');
+
+    await user.click(actionButton);
+
+    expect(screen.getByRole('button', { name: 'Open' })).toBeTruthy();
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it('keeps the actions menu icon when a clicked row becomes active under the pointer', () => {
+    const onSelect = vi.fn();
+    const treeItems: ProjectSidebarItem[] = [
+      {
+        id: 'tree-parent',
+        title: 'Tree parent',
+        href: '/projects/tree-parent',
+        showIcon: false,
+        actionIcon: <span data-testid="tree-parent-action-icon" />,
+        actions: [
+          {
+            key: 'open',
+            label: 'Open',
+            onClick: vi.fn(),
+          },
+        ],
+      },
+    ];
+
+    const view = renderSidebar({
+      items: treeItems,
+      activeId: null,
+      onSelect,
+    });
+    const actionButton = document.querySelector('[data-project-sidebar-action-button]') as HTMLButtonElement;
+    const link = screen.getByRole('link', { name: /Tree parent/i });
+
+    expect(actionButton.getAttribute('data-show-menu-icon')).toBeNull();
+
+    fireEvent.mouseDown(link, { clientX: 24, clientY: 24 });
+    fireEvent.click(link);
+
+    expect(onSelect).toHaveBeenCalledWith('tree-parent');
+
+    view.rerender(
+      <ProjectSidebar
+        title="Projects"
+        items={treeItems}
+        activeId="tree-parent"
+        searchValue=""
+        onSearchChange={() => {}}
+        onSelect={onSelect}
+      />
+    );
+
+    expect(actionButton.getAttribute('data-show-menu-icon')).toBe('true');
+  });
+
+  it('returns to the idle action icon when the active row loses hover', () => {
+    const treeItems: ProjectSidebarItem[] = [
+      {
+        id: 'tree-parent-idle',
+        title: 'Tree parent',
+        href: '/projects/tree-parent',
+        showIcon: false,
+        actionIcon: <span data-testid="tree-parent-action-icon" />,
+        actions: [
+          {
+            key: 'open',
+            label: 'Open',
+            onClick: vi.fn(),
+          },
+        ],
+      },
+    ];
+
+    renderSidebar({
+      items: treeItems,
+      activeId: 'tree-parent-idle',
+    });
+
+    const listItem = screen.getByRole('listitem');
+    const actionButton = document.querySelector('[data-project-sidebar-action-button]') as HTMLButtonElement;
+
+    expect(actionButton.getAttribute('data-show-menu-icon')).toBeNull();
+
+    fireEvent.pointerEnter(listItem, { clientX: 24, clientY: 24 });
+
+    expect(actionButton.getAttribute('data-show-menu-icon')).toBe('true');
+
+    fireEvent.pointerLeave(listItem, { clientX: 640, clientY: 640 });
+
+    expect(actionButton.getAttribute('data-show-menu-icon')).toBeNull();
+  });
+
+  it('keeps the actions menu icon when pointer leave fires while the row is still under the cursor', () => {
+    const treeItems: ProjectSidebarItem[] = [
+      {
+        id: 'tree-parent',
+        title: 'Tree parent',
+        href: '/projects/tree-parent',
+        showIcon: false,
+        actionIcon: <span data-testid="tree-parent-action-icon" />,
+        actions: [
+          {
+            key: 'open',
+            label: 'Open',
+            onClick: vi.fn(),
+          },
+        ],
+      },
+    ];
+
+    renderSidebar({
+      items: treeItems,
+      activeId: 'tree-parent',
+    });
+
+    const listItem = screen.getByRole('listitem');
+    const actionButton = document.querySelector('[data-project-sidebar-action-button]') as HTMLButtonElement;
+    const originalElementFromPoint = document.elementFromPoint;
+
+    fireEvent.pointerEnter(listItem, { clientX: 24, clientY: 24 });
+
+    expect(actionButton.getAttribute('data-show-menu-icon')).toBe('true');
+
+    Object.defineProperty(document, 'elementFromPoint', {
+      configurable: true,
+      value: vi.fn(() => listItem),
+    });
+
+    try {
+      fireEvent.pointerLeave(listItem, { clientX: 24, clientY: 24 });
+
+      expect(actionButton.getAttribute('data-show-menu-icon')).toBe('true');
+    } finally {
+      Object.defineProperty(document, 'elementFromPoint', {
+        configurable: true,
+        value: originalElementFromPoint,
+      });
+    }
+  });
+
+  it('returns to the idle action icon when the pointer moves outside the active row', async () => {
+    const treeItems: ProjectSidebarItem[] = [
+      {
+        id: 'tree-parent',
+        title: 'Tree parent',
+        href: '/projects/tree-parent',
+        showIcon: false,
+        actionIcon: <span data-testid="tree-parent-action-icon" />,
+        actions: [
+          {
+            key: 'open',
+            label: 'Open',
+            onClick: vi.fn(),
+          },
+        ],
+      },
+    ];
+
+    renderSidebar({
+      items: treeItems,
+      activeId: 'tree-parent',
+    });
+
+    const actionButton = document.querySelector('[data-project-sidebar-action-button]') as HTMLButtonElement;
+    const originalElementFromPoint = document.elementFromPoint;
+
+    fireEvent.pointerEnter(screen.getByRole('listitem'), { clientX: 24, clientY: 24 });
+
+    expect(actionButton.getAttribute('data-show-menu-icon')).toBe('true');
+
+    Object.defineProperty(document, 'elementFromPoint', {
+      configurable: true,
+      value: vi.fn(() => document.body),
+    });
+
+    try {
+      fireEvent.pointerMove(window, { clientX: 640, clientY: 640 });
+
+      await waitFor(() => {
+        expect(actionButton.getAttribute('data-show-menu-icon')).toBeNull();
+      });
+    } finally {
+      Object.defineProperty(document, 'elementFromPoint', {
+        configurable: true,
+        value: originalElementFromPoint,
+      });
+    }
+  });
+
+  it('retains the clicked action menu icon across a sidebar remount', () => {
+    const onSelect = vi.fn();
+    const treeItems: ProjectSidebarItem[] = [
+      {
+        id: 'tree-parent',
+        title: 'Tree parent',
+        href: '/projects/tree-parent',
+        showIcon: false,
+        actionIcon: <span data-testid="tree-parent-action-icon" />,
+        actions: [
+          {
+            key: 'open',
+            label: 'Open',
+            onClick: vi.fn(),
+          },
+        ],
+      },
+    ];
+
+    const view = renderSidebar({
+      items: treeItems,
+      activeId: null,
+      onSelect,
+    });
+    const link = screen.getByRole('link', { name: /Tree parent/i });
+
+    fireEvent.mouseDown(link, { clientX: 24, clientY: 24 });
+    fireEvent.click(link);
+    view.unmount();
+
+    renderSidebar({
+      items: treeItems,
+      activeId: 'tree-parent',
+      onSelect,
+    });
+
+    const actionButton = document.querySelector('[data-project-sidebar-action-button]') as HTMLButtonElement;
+
+    expect(actionButton.getAttribute('data-show-menu-icon')).toBe('true');
+  });
+
+  it('syncs the hovered action row from the current pointer position after active item changes', async () => {
+    const onSelect = vi.fn();
+    const treeItems: ProjectSidebarItem[] = [
+      {
+        id: 'source',
+        title: 'Source page',
+        href: '/projects/source',
+        showIcon: false,
+        actionIcon: <span data-testid="source-action-icon" />,
+        actions: [{ key: 'open-source', label: 'Open source', onClick: vi.fn() }],
+      },
+      {
+        id: 'target',
+        title: 'Target page',
+        href: '/projects/target',
+        showIcon: false,
+        actionIcon: <span data-testid="target-action-icon" />,
+        actions: [{ key: 'open-target', label: 'Open target', onClick: vi.fn() }],
+      },
+    ];
+
+    const view = renderSidebar({
+      items: treeItems,
+      activeId: 'source',
+      onSelect,
+    });
+    const listItems = screen.getAllByRole('listitem');
+    const sourceLink = screen.getByRole('link', { name: /Source page/i });
+    const targetActionButton = listItems[1].querySelector('[data-project-sidebar-action-button]') as HTMLButtonElement;
+    const originalElementFromPoint = document.elementFromPoint;
+
+    fireEvent.mouseDown(sourceLink, { clientX: 24, clientY: 24 });
+
+    Object.defineProperty(document, 'elementFromPoint', {
+      configurable: true,
+      value: vi.fn(() => listItems[1]),
+    });
+
+    try {
+      view.rerender(
+        <ProjectSidebar
+          title="Projects"
+          items={treeItems}
+          activeId="target"
+          searchValue=""
+          onSearchChange={() => {}}
+          onSelect={onSelect}
+        />
+      );
+
+      await waitFor(() => {
+        expect(targetActionButton.getAttribute('data-show-menu-icon')).toBe('true');
+      });
+    } finally {
+      Object.defineProperty(document, 'elementFromPoint', {
+        configurable: true,
+        value: originalElementFromPoint,
+      });
+    }
+  });
+
   it('syncs the visible order when the items prop is reordered after refetch', () => {
     const { rerender } = renderSidebar();
 

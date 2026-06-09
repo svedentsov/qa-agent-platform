@@ -8,4 +8,5 @@ export type {
   ProjectSidebarProps,
   ProjectSidebarReorderHandler,
   ProjectSidebarSelectHandler,
+  ProjectSidebarVariant,
 } from './types';

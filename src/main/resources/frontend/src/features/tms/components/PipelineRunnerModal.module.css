@@ -61,7 +61,7 @@
 .numberInput {
   width: 80px;
   padding: 8px 12px;
-  border: 1px solid #ced4da;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   font-size: 14px;
 }
@@ -170,7 +170,7 @@
   align-items: center;
   padding: 6px 0;
   font-size: 12px;
-  border-bottom: 1px solid #e9ecef;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .eventItem:last-child {
@@ -192,14 +192,14 @@
   justify-content: flex-end;
   gap: 12px;
   padding: 16px 24px;
-  border-top: 1px solid #e9ecef;
+  border-top: 1px solid var(--border-color);
   background: #f8f9fa;
 }
 
 .cancelButton,
 .closeButtonFooter {
   padding: 10px 20px;
-  border: 1px solid #dee2e6;
+  border: 1px solid var(--border-color);
   background: white;
   border-radius: 8px;
   font-size: 14px;

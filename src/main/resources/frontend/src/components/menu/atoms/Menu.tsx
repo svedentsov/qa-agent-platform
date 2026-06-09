@@ -1,6 +1,8 @@
-import React, { useEffect, useRef, useCallback } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import styles from '../styles/Menu.module.css';
+
+const VIEWPORT_PADDING = 8;
 
 export interface MenuProps {
   /** Открыто ли меню */
@@ -31,6 +33,7 @@ export const Menu: React.FC<MenuProps> = ({
   className,
 }) => {
   const menuRef = useRef<HTMLDivElement>(null);
+  const [adjustedPosition, setAdjustedPosition] = useState(position);
 
   // Закрытие при клике вне меню
   useEffect(() => {
@@ -62,6 +65,27 @@ export const Menu: React.FC<MenuProps> = ({
     };
   }, [isOpen, onClose]);
 
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+
+    const menu = menuRef.current;
+    if (!menu) return;
+
+    const rect = menu.getBoundingClientRect();
+    const maxLeft = Math.max(VIEWPORT_PADDING, window.innerWidth - rect.width - VIEWPORT_PADDING);
+    const maxTop = Math.max(VIEWPORT_PADDING, window.innerHeight - rect.height - VIEWPORT_PADDING);
+    const nextPosition = {
+      top: Math.min(Math.max(VIEWPORT_PADDING, position.top), maxTop),
+      left: Math.min(Math.max(VIEWPORT_PADDING, position.left), maxLeft),
+    };
+
+    setAdjustedPosition((currentPosition) => (
+      currentPosition.top === nextPosition.top && currentPosition.left === nextPosition.left
+        ? currentPosition
+        : nextPosition
+    ));
+  }, [children, isOpen, minWidth, position.left, position.top]);
+
   // Фокус на меню при открытии не нужен - убираем обводку
   // useEffect(() => {
   //   if (isOpen && menuRef.current) {
@@ -76,8 +100,8 @@ export const Menu: React.FC<MenuProps> = ({
       ref={menuRef}
       className={`${styles.menu} ${className || ''}`}
       style={{
-        top: position.top,
-        left: position.left,
+        top: adjustedPosition.top,
+        left: adjustedPosition.left,
         minWidth: `${minWidth}px`,
       }}
       role="menu"

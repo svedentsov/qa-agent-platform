@@ -2,7 +2,7 @@
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    padding: 0.75rem 0.5rem;
+    padding: 0.5rem 0.5rem;
     border-radius: var(--radius);
     color: hsl(var(--muted-foreground));
     background-color: transparent;
@@ -10,7 +10,7 @@
     text-decoration: none;
     font-size: var(--font-size-sm);
     font-weight: 500;
-    height: 40px;
+    height: 36px;
     box-sizing: border-box;
     width: 100%;
     border: none;

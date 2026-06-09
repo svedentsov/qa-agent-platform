@@ -37,10 +37,50 @@
 
 .knowledgeTransitionContent {
     contain: layout paint;
+    isolation: isolate;
+    will-change: opacity;
 }
 
 .knowledgeTransitionSidebar {
     contain: layout paint;
+}
+
+:global(.knowledge-route-transition-exit) .knowledgeTransitionContent {
+    pointer-events: none;
+    animation: knowledgeRouteContentOut 120ms ease-in both;
+}
+
+:global(.knowledge-route-transition-enter) .knowledgeTransitionContent {
+    animation: knowledgeRouteContentIn 180ms ease-out both;
+}
+
+@keyframes knowledgeRouteContentOut {
+    from {
+        opacity: 1;
+    }
+    to {
+        opacity: 0;
+    }
+}
+
+@keyframes knowledgeRouteContentIn {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .knowledgeTransitionContent {
+        will-change: auto;
+    }
+
+    :global(.knowledge-route-transition-exit) .knowledgeTransitionContent,
+    :global(.knowledge-route-transition-enter) .knowledgeTransitionContent {
+        animation: none;
+    }
 }
 
 .loadingState {

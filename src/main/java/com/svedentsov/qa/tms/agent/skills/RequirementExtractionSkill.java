@@ -111,10 +111,15 @@ public class RequirementExtractionSkill extends AbstractSkill<RequirementExtract
 
                     try {
                         ParsedRequirements parsed = parseRequirementsResponse(response.text(), chunk);
+                        String parseError = parsed.parseError();
                         List<RequirementPersistenceService.RequirementItem> items = parsed.requirementsData().stream()
                                 .map(this::createRequirementItem)
                                 .filter(Objects::nonNull)
                                 .toList();
+                        if (parseError != null && !parseError.isBlank()) {
+                            log.warn("Skipping fragment {}/{} after model-reported extraction error: {}",
+                                    chunk.index(), chunk.total(), parseError);
+                        }
 
                         return new ChunkExtractionResult(
                                 items,
@@ -122,7 +127,7 @@ public class RequirementExtractionSkill extends AbstractSkill<RequirementExtract
                                 response.promptTokens(),
                                 response.completionTokens(),
                                 durationMs,
-                                null
+                                parseError
                         );
                     } catch (Exception e) {
                         log.warn("Skipping fragment {}/{} after invalid LLM response: {}",
@@ -183,15 +188,21 @@ public class RequirementExtractionSkill extends AbstractSkill<RequirementExtract
             log.debug("Parsed result keys={}", result.keySet());
 
             if (result.containsKey("error")) {
-                throw new IllegalArgumentException("LLM could not extract requirements for fragment "
-                        + chunk.index() + ": " + result.get("error"));
+                String errorMessage = String.valueOf(result.get("error"));
+                log.warn("LLM returned error for fragment {}/{}: {}", chunk.index(), chunk.total(), errorMessage);
+                return new ParsedRequirements(
+                        List.of(),
+                        "LLM returned extraction error: " + errorMessage,
+                        "LLM could not extract requirements for fragment "
+                                + chunk.index() + ": " + errorMessage
+                );
             }
             if (result.containsKey("requirements") || result.containsKey("data")) {
                 List<Map<String, Object>> requirementsData = extractRequirementsList(result);
                 String summary = extractSummary(result);
                 log.info("Found {} candidate requirements in fragment {}/{}",
                         requirementsData.size(), chunk.index(), chunk.total());
-                return new ParsedRequirements(requirementsData, summary);
+                return new ParsedRequirements(requirementsData, summary, null);
             }
             if (isRequirementObject(result)) {
                 List<Map<String, Object>> requirementsData = extractRequirementObjectsFromPartialResponse(jsonResponse);
@@ -202,14 +213,16 @@ public class RequirementExtractionSkill extends AbstractSkill<RequirementExtract
                             requirementsData.size(), chunk.index(), chunk.total());
                     return new ParsedRequirements(
                             requirementsData,
-                            "Extraction completed from a partially valid LLM response"
+                            "Extraction completed from a partially valid LLM response",
+                            null
                     );
                 }
                 log.warn("LLM response for fragment {}/{} was reduced to a single requirement object; salvaging it",
                         chunk.index(), chunk.total());
                 return new ParsedRequirements(
                         List.of(result),
-                        "Extraction completed from a partial LLM response"
+                        "Extraction completed from a partial LLM response",
+                        null
                 );
             }
         }
@@ -230,7 +243,7 @@ public class RequirementExtractionSkill extends AbstractSkill<RequirementExtract
                 requirementsData.size(), chunk.index(), chunk.total());
         log.info("Found {} candidate requirements in fragment {}/{}",
                 requirementsData.size(), chunk.index(), chunk.total());
-        return new ParsedRequirements(requirementsData, summary);
+        return new ParsedRequirements(requirementsData, summary, null);
     }
 
     private List<Map<String, Object>> extractRequirementObjectsFromPartialResponse(String jsonResponse) {
@@ -455,6 +468,8 @@ public class RequirementExtractionSkill extends AbstractSkill<RequirementExtract
         if (fragmentErrors != null && !fragmentErrors.isEmpty()) {
             details.put("skippedFragments", fragmentErrors.size());
             details.put("fragmentErrors", fragmentErrors);
+            details.put("fragmentErrorCounts", fragmentErrors.stream()
+                    .collect(Collectors.groupingBy(error -> error, Collectors.counting())));
         }
         return details;
     }
@@ -725,7 +740,11 @@ public class RequirementExtractionSkill extends AbstractSkill<RequirementExtract
     private record DocumentChunk(String content, int index, int total) {
     }
 
-    private record ParsedRequirements(List<Map<String, Object>> requirementsData, String summary) {
+    private record ParsedRequirements(
+            List<Map<String, Object>> requirementsData,
+            String summary,
+            String parseError
+    ) {
     }
 
     private record ChunkExtractionResult(

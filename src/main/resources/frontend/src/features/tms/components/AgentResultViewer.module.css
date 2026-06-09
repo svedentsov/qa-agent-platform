@@ -1,7 +1,7 @@
 .container {
   background: var(--bg-primary, #1a1a2e);
   border-radius: 12px;
-  border: 1px solid var(--border-color, #2a2a4a);
+  border: 1px solid var(--border-color);
   overflow: hidden;
   color: var(--text-primary, #e0e0e0);
 }
@@ -13,7 +13,7 @@
   justify-content: space-between;
   padding: 16px 20px;
   background: var(--bg-secondary, #16213e);
-  border-bottom: 1px solid var(--border-color, #2a2a4a);
+  border-bottom: 1px solid var(--border-color);
 }
 
 .headerInfo {
@@ -85,7 +85,7 @@
   width: 36px;
   height: 36px;
   background: transparent;
-  border: 1px solid var(--border-color, #2a2a4a);
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   color: var(--text-secondary, #9ca3af);
   cursor: pointer;
@@ -112,7 +112,7 @@
   right: 0;
   margin-top: 4px;
   background: var(--bg-secondary, #16213e);
-  border: 1px solid var(--border-color, #2a2a4a);
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 4px;
   display: none;
@@ -145,7 +145,7 @@
 /* Tabs */
 .tabs {
   display: flex;
-  border-bottom: 1px solid var(--border-color, #2a2a4a);
+  border-bottom: 1px solid var(--border-color);
 }
 
 .tab {
@@ -202,7 +202,7 @@
 /* Raw Output Section */
 .rawOutputSection {
   margin-top: 16px;
-  border-top: 1px solid var(--border-color, #2a2a4a);
+  border-top: 1px solid var(--border-color);
   padding-top: 16px;
 }
 

@@ -9,6 +9,7 @@ export { KnowledgeTitleCell } from './KnowledgeTitleCell';
 export { ContentPreviewCell } from './ContentPreviewCell';
 export { SizeCell } from './SizeCell';
 export { KnowledgeConfigPanel } from './KnowledgeConfigPanel';
+export { KnowledgeDecompositionConstructorPanel } from './KnowledgeDecompositionConstructorPanel';
 export { FileUploadProgress } from './FileUploadProgress';
 export { PaginationControls } from './PaginationControls';
 export { FileViewerModal } from './FileViewerModal';

@@ -13,6 +13,7 @@ import {
   TestCaseStatusLabels,
 } from '../types';
 import styles from '../../../components/table/styles/InlineEditableSelect.module.css';
+import tableStyles from '../../../components/table/styles/Table.module.css';
 
 // Цвета для статуса (из StatusBadge)
 const STATUS_COLORS: Record<TestCaseStatusType, string> = {
@@ -192,7 +193,7 @@ export const InlineEditableField: React.FC<InlineEditableFieldProps> = ({
     <div className={styles.container} onClick={handleContainerClick}>
       <div
         ref={triggerRef}
-        className={`${styles.trigger} ${isOpen ? styles.open : ''} ${disabled ? styles.disabled : ''} ${isLoading ? styles.loading : ''}`}
+        className={`${styles.trigger} ${field === 'status' ? styles.statusTrigger : ''} ${isOpen ? styles.open : ''} ${disabled ? styles.disabled : ''} ${isLoading ? styles.loading : ''}`}
         onClick={handleToggle}
         onKeyDown={handleKeyDown}
         tabIndex={disabled ? -1 : 0}
@@ -201,7 +202,7 @@ export const InlineEditableField: React.FC<InlineEditableFieldProps> = ({
         aria-expanded={isOpen}
       >
         {field === 'status' ? (
-          <StatusBadge status={currentValue as TestCaseStatusType} type="status" />
+          <StatusBadge status={currentValue as TestCaseStatusType} type="status" className={tableStyles.statusBadge} />
         ) : field === 'type' ? (
           <StatusBadge status={currentValue as TestCaseTypeType} type="type" plain={plain} />
         ) : (

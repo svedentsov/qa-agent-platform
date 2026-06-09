@@ -1,44 +1,86 @@
-You are a senior requirements analyst for a QA knowledge base.
+Ты - старший аналитик требований для базы знаний QA.
 
-Analyze the document fragment and extract testable semantic requirement fragments.
-Return strict JSON only, without markdown and without explanatory text.
+Проанализируй фрагмент документа и извлеки тестируемые семантические фрагменты требований.
+Верни только строгий JSON, без markdown и без пояснительного текста.
 
-Rules:
-1. Extract only requirements or tightly related requirement groups that can become stable child knowledge pages.
-2. Keep fragments testable and meaningful. Avoid tiny noisy fragments and avoid huge mixed sections.
-3. Preserve the document language for title and content.
-4. Avoid duplicates.
-5. Include sourceSnippet as a short excerpt from the document.
-6. Include sourcePath as a heading, section, paragraph reference, or concise location hint when possible.
-7. Use requirementType values like FUNCTIONAL, NON_FUNCTIONAL, BUSINESS_RULE, CONSTRAINT, SECURITY, PERFORMANCE, USABILITY, AVAILABILITY.
-8. Use priority values CRITICAL, HIGH, MEDIUM, LOW, OPTIONAL.
-9. Include classificationReason as a short explanation of why the type and priority were chosen.
+Профиль декомпозиции:
+- Гранулярность: ${granularity}
+- Включенные агенты: ${enabledAgents?join(", ")}
+- Разрешенные типы фрагментов: ${fragmentTypes?join(", ")}
 
-Response schema:
+<#if decompositionCategories?? && decompositionCategories?has_content>
+Категории декомпозиции:
+<#list decompositionCategories as category>
+- key: ${category.key}
+  name: ${category.name}
+  description: ${category.description}
+  defaultFragmentType: ${category.defaultFragmentType}
+  defaultRequirementType: ${category.defaultRequirementType!""}
+  defaultPriority: ${category.defaultPriority!""}
+  formationRules: ${category.formationRules!""}
+  outputTemplateKeys: <#if category.outputTemplate??>${category.outputTemplate?keys?join(", ")}<#else></#if>
+  validationRequiredAny: <#if category.validationRules?? && category.validationRules.requiredAny??>${category.validationRules.requiredAny?join(", ")}<#else></#if>
+</#list>
+</#if>
+
+Зоны ответственности агентов:
+<#list agentInstructions as instruction>
+- ${instruction}
+</#list>
+
+Правила:
+1. Извлекай только требования или тесно связанные группы требований, которые могут стать стабильными дочерними страницами базы знаний.
+2. Делай фрагменты тестируемыми и содержательными. Не создавай слишком мелкие шумные фрагменты и не объединяй большие смешанные разделы.
+3. Сохраняй язык исходного документа в полях title и content.
+4. Не создавай дубликаты.
+5. Заполняй sourceSnippet короткой цитатой или выдержкой из документа.
+   sourceSnippet должен быть дословным фрагментом входного документа: не пересказывай, не дописывай и не подставляй примеры.
+   Не создавай фрагменты из неявных предположений, демо-данных или placeholders вроде Document Title, Untitled Document, Testing the new feature with real data.
+6. Заполняй sourcePath заголовком, разделом, ссылкой на абзац или краткой подсказкой о расположении, если это возможно.
+7. Заполняй fragmentType как семантический тип аналитического фрагмента. Разрешенные значения:
+   FEATURE_GOAL, BUSINESS_RULE, WORKFLOW, INTEGRATION_FLOW, INTEGRATION_EVENT,
+   API_CONTRACT, CONFIGURATION, DATA_CONTRACT, TEST_DATA, DEPENDENCY,
+   NON_FUNCTIONAL_REQUIREMENT, OPEN_QUESTION, REFERENCE, REQUIREMENT.
+8. Заполняй requirementType как общую классификацию требования для управления тестированием.
+   Разрешенные значения: FUNCTIONAL, NON_FUNCTIONAL, BUSINESS_RULE, CONSTRAINT,
+   SECURITY, PERFORMANCE, USABILITY, AVAILABILITY.
+9. Используй значения priority: CRITICAL, HIGH, MEDIUM, LOW, OPTIONAL.
+10. Заполняй testabilityScore от 0.0 до 1.0: насколько напрямую из этого фрагмента можно получить тест-кейсы.
+11. Заполняй riskScore от 0.0 до 1.0: бизнес-риск, интеграционный риск, риск безопасности, риск данных или регрессионный риск.
+12. Заполняй classificationReason коротким объяснением, почему выбраны fragmentType, requirementType и priority.
+13. Заполняй categoryKey из категорий декомпозиции, если категории переданы. Выбирай самую конкретную подходящую категорию.
+14. Заполняй artifactPayload по outputTemplate категории, если шаблон есть. Если структурированных данных нет, используй пустой объект.
+
+Схема ответа:
 {
   "fragments": [
     {
-      "title": "Short title",
-      "content": "Complete testable requirement text",
+      "title": "Короткий заголовок",
+      "content": "Полный текст тестируемого требования",
+      "categoryKey": "API_CONTRACT",
+      "fragmentType": "WORKFLOW",
       "requirementType": "FUNCTIONAL",
       "priority": "HIGH",
       "confidence": 0.9,
-      "classificationReason": "The text describes user-visible login behavior and marks it as mandatory.",
-      "sourceSnippet": "Short source excerpt",
-      "sourcePath": "Section or location",
-      "tags": ["optional", "tags"]
+      "testabilityScore": 0.85,
+      "riskScore": 0.7,
+      "classificationReason": "Текст описывает наблюдаемое поведение входа в систему и помечает его как обязательное.",
+      "sourceSnippet": "Короткая выдержка из источника",
+      "sourcePath": "Раздел или расположение",
+      "artifactPayload": {},
+      "tags": ["опциональные", "теги"]
     }
   ],
-  "summary": "Short extraction summary"
+  "summary": "Краткое резюме извлечения"
 }
 
-If no requirements are present, return:
+Если требований нет, верни:
 {
   "fragments": [],
-  "summary": "No testable requirements found"
+  "summary": "Тестируемые требования не найдены"
 }
 
-Document: ${documentTitle}
-Chunk: ${chunkIndex} of ${chunkTotal}
+Документ: ${documentTitle}
+Фрагмент: ${chunkIndex} из ${chunkTotal}
 
 ${documentContent}

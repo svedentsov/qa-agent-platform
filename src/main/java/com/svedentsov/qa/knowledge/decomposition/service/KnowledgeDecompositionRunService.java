@@ -1,5 +1,8 @@
 package com.svedentsov.qa.knowledge.decomposition.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.knowledge.agent.RequirementDecompositionOrchestrator;
 import com.svedentsov.qa.knowledge.decomposition.domain.KnowledgeDecompositionRun;
 import com.svedentsov.qa.knowledge.decomposition.dto.KnowledgeDecompositionRunDto;
@@ -12,12 +15,19 @@ import com.svedentsov.qa.shared.exception.ResourceNotFoundException;
 import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import com.svedentsov.qa.web.domain.model.FileMetadata;
 import com.svedentsov.qa.web.domain.repository.FileMetadataRepository;
+import io.r2dbc.postgresql.codec.Json;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
+import java.io.IOException;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 
 @Slf4j
@@ -29,7 +39,9 @@ public class KnowledgeDecompositionRunService {
     private final FileMetadataRepository fileMetadataRepository;
     private final KnowledgePageRepository knowledgePageRepository;
     private final RequirementDecompositionOrchestrator orchestrator;
+    private final KnowledgeDecompositionProfileService profileService;
     private final SecurityContextAccessor securityContextAccessor;
+    private final ObjectMapper objectMapper;
 
     public Mono<KnowledgeDecompositionRunDto> startRun(
             UUID fileId,
@@ -41,10 +53,10 @@ public class KnowledgeDecompositionRunService {
                 .flatMap(userName -> loadAllowedFile(fileId, requestedSpaceId, userName)
                         .flatMap(file -> runRepository.findActiveBySource(KnowledgeDecompositionRun.SOURCE_TYPE_FILE, fileId)
                                 .map(run -> new StartResult(run, false))
-                                .switchIfEmpty(Mono.defer(() -> createFileRun(file, userName)
+                                .switchIfEmpty(Mono.defer(() -> createFileRun(file, userName, request)
                                         .map(run -> new StartResult(run, true))))))
                 .map(result -> new StartResponse(
-                        KnowledgeDecompositionRunDto.from(result.run()),
+                        toDto(result.run()),
                         result.run(),
                         result.created()))
                 .doOnNext(response -> {
@@ -65,10 +77,10 @@ public class KnowledgeDecompositionRunService {
                 .flatMap(userName -> loadAllowedPage(pageId, requestedSpaceId)
                         .flatMap(page -> runRepository.findActiveBySource(KnowledgeDecompositionRun.SOURCE_TYPE_PAGE, pageId)
                                 .map(run -> new StartResult(run, false))
-                                .switchIfEmpty(Mono.defer(() -> createPageRun(page, userName)
+                                .switchIfEmpty(Mono.defer(() -> createPageRun(page, userName, request)
                                         .map(run -> new StartResult(run, true))))))
                 .map(result -> new StartResponse(
-                        KnowledgeDecompositionRunDto.from(result.run()),
+                        toDto(result.run()),
                         result.run(),
                         result.created()))
                 .doOnNext(response -> {
@@ -84,7 +96,7 @@ public class KnowledgeDecompositionRunService {
                 .flatMap(userName -> runRepository.findById(runId)
                         .switchIfEmpty(Mono.error(new ResourceNotFoundException("Decomposition run not found: " + runId)))
                         .flatMap(run -> validateRunSource(run, userName).thenReturn(run)))
-                .map(KnowledgeDecompositionRunDto::from);
+                .map(this::toDto);
     }
 
     public Mono<KnowledgeDecompositionRunDto> getLatestRun(UUID fileId) {
@@ -93,7 +105,7 @@ public class KnowledgeDecompositionRunService {
                         .then(runRepository.findLatestBySource(KnowledgeDecompositionRun.SOURCE_TYPE_FILE, fileId))
                         .switchIfEmpty(Mono.error(new ResourceNotFoundException(
                                 "Decomposition run not found for file: " + fileId))))
-                .map(KnowledgeDecompositionRunDto::from);
+                .map(this::toDto);
     }
 
     public Mono<KnowledgeDecompositionRunDto> getLatestPageRun(UUID pageId) {
@@ -102,7 +114,34 @@ public class KnowledgeDecompositionRunService {
                         .then(runRepository.findLatestBySource(KnowledgeDecompositionRun.SOURCE_TYPE_PAGE, pageId))
                         .switchIfEmpty(Mono.error(new ResourceNotFoundException(
                                 "Decomposition run not found for page: " + pageId))))
-                .map(KnowledgeDecompositionRunDto::from);
+                .map(this::toDto);
+    }
+
+    public Flux<KnowledgeDecompositionRunDto> listPageRuns(UUID pageId) {
+        return securityContextAccessor.getCurrentUsername()
+                .flatMapMany(userName -> loadAllowedPage(pageId, null)
+                        .thenMany(runRepository.findBySourceOrderByCreatedAtDesc(
+                                KnowledgeDecompositionRun.SOURCE_TYPE_PAGE,
+                                pageId)))
+                .map(this::toDto);
+    }
+
+    public Flux<KnowledgeDecompositionRunDto> listFileRuns(UUID fileId) {
+        return securityContextAccessor.getCurrentUsername()
+                .flatMapMany(userName -> loadAllowedFile(fileId, null, userName)
+                        .thenMany(runRepository.findBySourceOrderByCreatedAtDesc(
+                                KnowledgeDecompositionRun.SOURCE_TYPE_FILE,
+                                fileId)))
+                .map(this::toDto);
+    }
+
+    public Flux<KnowledgeDecompositionRunDto> listRecentRuns(int limit) {
+        int safeLimit = Math.max(1, Math.min(200, limit <= 0 ? 50 : limit));
+        return securityContextAccessor.getCurrentUsername()
+                .flatMapMany(userName -> runRepository.findRecent(safeLimit)
+                        .concatMap(run -> validateRunSource(run, userName)
+                                .thenReturn(toDto(run))
+                                .onErrorResume(error -> Mono.empty())));
     }
 
     private Mono<FileMetadata> loadAllowedFile(UUID fileId, UUID requestedSpaceId, String userName) {
@@ -141,26 +180,123 @@ public class KnowledgeDecompositionRunService {
         return loadAllowedFile(sourceId, run.getSpaceId(), userName).then();
     }
 
-    private Mono<KnowledgeDecompositionRun> createFileRun(FileMetadata file, String requestedBy) {
-        KnowledgeDecompositionRun run = KnowledgeDecompositionRun.builder()
-                .fileId(file.getId())
-                .sourceType(KnowledgeDecompositionRun.SOURCE_TYPE_FILE)
-                .sourceId(file.getId())
-                .spaceId(file.getSpaceId())
-                .requestedBy(requestedBy)
-                .build();
-        return runRepository.save(run);
+    private Mono<KnowledgeDecompositionRun> createFileRun(
+            FileMetadata file,
+            String requestedBy,
+            StartKnowledgeDecompositionRunRequest request) {
+        return resolveRunProfile(request)
+                .flatMap(profile -> {
+                    KnowledgeDecompositionRun run = KnowledgeDecompositionRun.builder()
+                            .fileId(file.getId())
+                            .sourceType(KnowledgeDecompositionRun.SOURCE_TYPE_FILE)
+                            .sourceId(file.getId())
+                            .spaceId(file.getSpaceId())
+                            .profileId(profile.profileId())
+                            .profileVersionId(profile.profileVersionId())
+                            .runMode(resolveRunMode(request, KnowledgeDecompositionRun.RUN_MODE_PERSIST))
+                            .previewOnly(request != null && request.isPreviewOnly())
+                            .generateDrafts(request != null && request.shouldGenerateDrafts())
+                            .configJson(configJson(profile.config()))
+                            .requestedBy(requestedBy)
+                            .build();
+                    return runRepository.save(run);
+                });
     }
 
-    private Mono<KnowledgeDecompositionRun> createPageRun(KnowledgePage page, String requestedBy) {
-        KnowledgeDecompositionRun run = KnowledgeDecompositionRun.builder()
-                .fileId(null)
-                .sourceType(KnowledgeDecompositionRun.SOURCE_TYPE_PAGE)
-                .sourceId(page.getId())
-                .spaceId(page.getSpaceId())
-                .requestedBy(requestedBy)
-                .build();
-        return runRepository.save(run);
+    private Mono<KnowledgeDecompositionRun> createPageRun(
+            KnowledgePage page,
+            String requestedBy,
+            StartKnowledgeDecompositionRunRequest request) {
+        return resolveRunProfile(request)
+                .flatMap(profile -> {
+                    KnowledgeDecompositionRun run = KnowledgeDecompositionRun.builder()
+                            .fileId(null)
+                            .sourceType(KnowledgeDecompositionRun.SOURCE_TYPE_PAGE)
+                            .sourceId(page.getId())
+                            .spaceId(page.getSpaceId())
+                            .profileId(profile.profileId())
+                            .profileVersionId(profile.profileVersionId())
+                            .runMode(resolveRunMode(request, KnowledgeDecompositionRun.RUN_MODE_PERSIST))
+                            .previewOnly(request != null && request.isPreviewOnly())
+                            .generateDrafts(request != null && request.shouldGenerateDrafts())
+                            .configJson(configJson(profile.config()))
+                            .requestedBy(requestedBy)
+                            .build();
+                    return runRepository.save(run);
+                });
+    }
+
+    private String resolveRunMode(StartKnowledgeDecompositionRunRequest request, String fallback) {
+        if (request == null || request.runMode() == null || request.runMode().isBlank()) {
+            return request != null && request.isPreviewOnly()
+                    ? KnowledgeDecompositionRun.RUN_MODE_PREVIEW
+                    : fallback;
+        }
+        return request.runMode().trim().toUpperCase(java.util.Locale.ROOT);
+    }
+
+    private Mono<RunProfileSelection> resolveRunProfile(StartKnowledgeDecompositionRunRequest request) {
+        Map<String, Object> overrides = request == null || request.overrideConfig() == null
+                ? Map.of()
+                : request.overrideConfig();
+        if (request == null || request.profileId() == null) {
+            return Mono.just(new RunProfileSelection(null, null, overrides));
+        }
+        return profileService.resolveProfileVersion(request.profileId(), request.profileVersionId())
+                .map(profile -> new RunProfileSelection(
+                        profile.profileId(),
+                        profile.profileVersionId(),
+                        mergeConfig(profile.config(), overrides)));
+    }
+
+    private Json configJson(Map<String, Object> config) {
+        try {
+            return Json.of(objectMapper.writeValueAsString(config == null ? Map.of() : config));
+        } catch (JsonProcessingException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Конфигурация декомпозиции не является JSON-совместимой.", e);
+        }
+    }
+
+    private Map<String, Object> mergeConfig(Map<String, Object> base, Map<String, Object> overrides) {
+        Map<String, Object> merged = new LinkedHashMap<>();
+        if (base != null) {
+            merged.putAll(base);
+        }
+        if (overrides == null || overrides.isEmpty()) {
+            return merged;
+        }
+        overrides.forEach((key, value) -> {
+            Object current = merged.get(key);
+            if (current instanceof Map<?, ?> currentMap && value instanceof Map<?, ?> valueMap) {
+                merged.put(key, mergeConfig(castMap(currentMap), castMap(valueMap)));
+            } else {
+                merged.put(key, value);
+            }
+        });
+        return merged;
+    }
+
+    private Map<String, Object> castMap(Map<?, ?> map) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        map.forEach((key, value) -> result.put(String.valueOf(key), value));
+        return result;
+    }
+
+    private KnowledgeDecompositionRunDto toDto(KnowledgeDecompositionRun run) {
+        return KnowledgeDecompositionRunDto.from(run, configFromJson(run.getConfigJson()));
+    }
+
+    private Map<String, Object> configFromJson(Json json) {
+        if (json == null || json.asString() == null || json.asString().isBlank()) {
+            return Map.of();
+        }
+        try {
+            Map<String, Object> config = objectMapper.readValue(json.asString(), new TypeReference<>() {
+            });
+            return new LinkedHashMap<>(config);
+        } catch (IOException ignored) {
+            return Map.of();
+        }
     }
 
     private void launchRun(KnowledgeDecompositionRun run) {
@@ -177,5 +313,8 @@ public class KnowledgeDecompositionRunService {
     }
 
     private record StartResponse(KnowledgeDecompositionRunDto dto, KnowledgeDecompositionRun run, boolean created) {
+    }
+
+    private record RunProfileSelection(UUID profileId, UUID profileVersionId, Map<String, Object> config) {
     }
 }

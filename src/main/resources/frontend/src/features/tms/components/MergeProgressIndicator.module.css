@@ -40,7 +40,7 @@
   align-items: center;
   justify-content: center;
   background: #fff;
-  border: 2px solid #e5e7eb;
+  border: 2px solid var(--border-color);
   color: #6b7280;
   transition: all 0.3s ease;
 }

@@ -1,0 +1,149 @@
+{
+  "name": "table-description-page-payments",
+  "artifactType": "TABLE_DESCRIPTION_PAGE",
+  "sourcePage": {
+    "title": "Table: payments",
+    "content": "Payments table stores captured payment operations.\n\n| Column | Type | Description |\n|---|---|---|\n| payment_id | UUID | Unique payment identifier. |\n| amount | DECIMAL | Payment amount in minor units. |\n| status | VARCHAR | Current processing status. |"
+  },
+  "expectedPayload": {
+    "tableName": "payments",
+    "businessPurpose": "Payments table stores captured payment operations.",
+    "sourceSystem": "",
+    "columns": [
+      {
+        "name": "payment_id",
+        "type": "UUID",
+        "required": false,
+        "description": "Unique payment identifier.",
+        "businessMeaning": "",
+        "constraints": [],
+        "examples": [],
+        "sourceCitationIds": []
+      },
+      {
+        "name": "amount",
+        "type": "DECIMAL",
+        "required": false,
+        "description": "Payment amount in minor units.",
+        "businessMeaning": "",
+        "constraints": [],
+        "examples": [],
+        "sourceCitationIds": []
+      },
+      {
+        "name": "status",
+        "type": "VARCHAR",
+        "required": false,
+        "description": "Current processing status.",
+        "businessMeaning": "",
+        "constraints": [],
+        "examples": [],
+        "sourceCitationIds": []
+      }
+    ],
+    "keys": [],
+    "relations": [],
+    "validationRules": [],
+    "usageExamples": [],
+    "risks": [],
+    "openQuestions": [],
+    "sourceCitationIds": []
+  },
+  "expectedMarkdownContains": [
+    "# Описание таблицы: payments",
+    "## Назначение",
+    "| payment_id | UUID | нет | Unique payment identifier. |  |",
+    "## Источники"
+  ],
+  "expectedValidationResults": [
+    {
+      "validatorKey": "source-grounded-citation-validator",
+      "status": "PASS",
+      "severity": "HIGH",
+      "blocking": true,
+      "fieldPath": "citations"
+    },
+    {
+      "validatorKey": "unsupported-placeholder-validator",
+      "status": "PASS",
+      "severity": "HIGH",
+      "blocking": true,
+      "fieldPath": null
+    },
+    {
+      "validatorKey": "required-fields-validator",
+      "status": "PASS",
+      "severity": "HIGH",
+      "blocking": true,
+      "fieldPath": null
+    },
+    {
+      "validatorKey": "citation-coverage-validator",
+      "status": "PASS",
+      "severity": "HIGH",
+      "blocking": true,
+      "fieldPath": null
+    },
+    {
+      "validatorKey": "no-unsupported-facts-validator",
+      "status": "PASS",
+      "severity": "CRITICAL",
+      "blocking": true,
+      "fieldPath": null
+    },
+    {
+      "validatorKey": "columns-completeness-validator",
+      "status": "PASS",
+      "severity": "HIGH",
+      "blocking": true,
+      "fieldPath": "columns"
+    },
+    {
+      "validatorKey": "duplicate-section-validator",
+      "status": "PASS",
+      "severity": "MEDIUM",
+      "blocking": false,
+      "fieldPath": null
+    },
+    {
+      "validatorKey": "open-questions-validator",
+      "status": "PASS",
+      "severity": "MEDIUM",
+      "blocking": false,
+      "fieldPath": "openQuestions"
+    },
+    {
+      "validatorKey": "format-contract-validator",
+      "status": "WARN",
+      "severity": "MEDIUM",
+      "blocking": false,
+      "fieldPath": "renderedMarkdown"
+    },
+    {
+      "validatorKey": "conflict-with-source-validator",
+      "status": "PASS",
+      "severity": "CRITICAL",
+      "blocking": true,
+      "fieldPath": null
+    },
+    {
+      "validatorKey": "manual-edit-conflict-validator",
+      "status": "PASS",
+      "severity": "HIGH",
+      "blocking": true,
+      "fieldPath": null
+    },
+    {
+      "validatorKey": "publish-policy-validator",
+      "status": "SKIPPED",
+      "severity": "MEDIUM",
+      "blocking": false,
+      "fieldPath": "artifact.status"
+    }
+  ],
+  "expectedRun": {
+    "status": "PREVIEW_READY",
+    "qualityStatus": "PASS_WITH_WARNINGS",
+    "qualityScore": 0.88
+  }
+}

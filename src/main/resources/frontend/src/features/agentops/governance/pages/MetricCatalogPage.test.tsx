@@ -353,15 +353,15 @@ describe('MetricCatalogPage', () => {
 
     renderPage();
 
-    expect(await screen.findByRole('button', { name: 'Все метрики 3' })).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Качество ответов 1' }));
+    expect(await screen.findByRole('button', { name: 'Все метрики, 3' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Качество ответов, 1' }));
 
     await waitFor(() => {
       expect(agentOpsGovernanceApi.searchMetricCatalog).toHaveBeenCalledWith(
         expect.objectContaining({ groupCode: 'quality' })
       );
     });
-    expect(screen.getByRole('button', { name: 'Все метрики 3' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Все метрики, 3' })).toBeTruthy();
   });
   it('renders operational detail tabs from extended metric detail', async () => {
     const user = userEvent.setup();

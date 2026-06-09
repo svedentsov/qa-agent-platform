@@ -1,5 +1,7 @@
 package com.svedentsov.qa.knowledge.agent;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.knowledge.agent.model.LoadedKnowledgeDocument;
 import com.svedentsov.qa.knowledge.agent.skills.KnowledgeRequirementExtractionSkill;
 import com.svedentsov.qa.knowledge.agent.skills.RequirementFragmentReviewSkill;
@@ -8,6 +10,8 @@ import com.svedentsov.qa.knowledge.agent.tools.RequirementFragmentDeduplicatorTo
 import com.svedentsov.qa.knowledge.agent.tools.RequirementFragmentUpsertTool;
 import com.svedentsov.qa.knowledge.decomposition.domain.KnowledgeDecompositionRun;
 import com.svedentsov.qa.knowledge.decomposition.repository.KnowledgeDecompositionRunRepository;
+import com.svedentsov.qa.knowledge.decomposition.service.KnowledgeDecompositionCategoryCatalogService;
+import io.r2dbc.postgresql.codec.Json;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -15,7 +19,9 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 @Slf4j
@@ -31,6 +37,8 @@ public class RequirementDecompositionOrchestrator {
     private final RequirementFragmentReviewSkill reviewSkill;
     private final RequirementFragmentDeduplicatorTool deduplicatorTool;
     private final RequirementFragmentUpsertTool upsertTool;
+    private final KnowledgeDecompositionCategoryCatalogService categoryCatalogService;
+    private final ObjectMapper objectMapper;
 
     public Mono<KnowledgeDecompositionRun> execute(KnowledgeDecompositionRun run) {
         return runRepository.markRunning(run.getId())
@@ -45,16 +53,25 @@ public class RequirementDecompositionOrchestrator {
             KnowledgeDecompositionRun run,
             LoadedKnowledgeDocument document) {
 
-        return extractionSkill.execute(new KnowledgeRequirementExtractionSkill.Context(
-                        document.title(),
-                        document.content()))
-                .flatMap(extraction -> reviewSkill.execute(extraction.fragments())
-                        .flatMap(review -> deduplicatorTool.execute(new RequirementFragmentDeduplicatorTool.Request(
-                                        sourceType(run),
-                                        sourceId(run),
-                                        review.acceptedFragments()))
-                                .flatMap(deduplicated -> upsertFragments(run, deduplicated)
-                                        .flatMap(upserts -> completeRun(run, extraction, review, upserts)))));
+        return categoryCatalogService.enrichConfig(run.getSpaceId(), configFromRun(run))
+                .map(config -> categoryCatalogService.limitCategoriesForPrompt(
+                        config,
+                        document.title() + "\n" + document.content()))
+                .flatMap(config -> {
+                    run.setConfigJson(Json.of(toJson(config)));
+                    return runRepository.save(run).thenReturn(config);
+                })
+                .flatMap(config -> extractionSkill.execute(new KnowledgeRequirementExtractionSkill.Context(
+                                document.title(),
+                                document.content(),
+                                config))
+                        .flatMap(extraction -> reviewSkill.execute(extraction.fragments())
+                                .flatMap(review -> deduplicatorTool.execute(new RequirementFragmentDeduplicatorTool.Request(
+                                                sourceType(run),
+                                                sourceId(run),
+                                                review.acceptedFragments()))
+                                        .flatMap(deduplicated -> upsertFragments(run, deduplicated)
+                                                .flatMap(upserts -> completeRun(run, extraction, review, upserts))))));
     }
 
     private Mono<List<RequirementFragmentUpsertTool.Result>> upsertFragments(
@@ -147,5 +164,29 @@ public class RequirementDecompositionOrchestrator {
             return run.getSourceId();
         }
         return run.getFileId();
+    }
+
+    private Map<String, Object> configFromRun(KnowledgeDecompositionRun run) {
+        Json json = run == null ? null : run.getConfigJson();
+        if (json == null || json.asString() == null || json.asString().isBlank()) {
+            return Map.of();
+        }
+        try {
+            Map<String, Object> config = objectMapper.readValue(json.asString(), new TypeReference<>() {
+            });
+            return new LinkedHashMap<>(config);
+        } catch (Exception error) {
+            log.warn("Knowledge decomposition run {} has invalid config_json; falling back to catalog defaults",
+                    run == null ? null : run.getId(), error);
+            return Map.of();
+        }
+    }
+
+    private String toJson(Object value) {
+        try {
+            return objectMapper.writeValueAsString(value);
+        } catch (Exception error) {
+            throw new IllegalStateException("Не удалось сохранить effective config декомпозиции", error);
+        }
     }
 }

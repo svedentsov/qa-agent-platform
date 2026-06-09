@@ -1,11 +1,10 @@
-import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ExternalLink, Folder, FolderOpen, GitBranch, Loader2, Pencil, Plus, Save, TextCursorInput, Trash2 } from 'lucide-react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ExternalLink, GitBranch, Loader2, Pencil, Plus, Save, TextCursorInput, Trash2 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { Button, ModalOverlay } from '../../../components';
 import { ProjectSidebar } from '../../../components/project-sidebar';
 import type { ProjectSidebarFilter, ProjectSidebarItem, ProjectSidebarMoveHandler } from '../../../components/project-sidebar';
-import { formatChatDateSmart, formatFileSize } from '../../../utils/formatters';
 import { useKnowledgeRouteTransition } from '../hooks/useKnowledgeRouteTransition';
 import { useKnowledgeStore } from '../store/useKnowledgeStore';
 import { UnifiedItem } from '../types';
@@ -15,19 +14,13 @@ import * as knowledgeApi from '../api/knowledgeApi';
 import styles from './KnowledgeTreeSidebar.module.css';
 
 const TREE_SCROLL_STORAGE_PREFIX = 'knowledge-tree-scroll:';
+const TREE_COLLAPSED_STORAGE_PREFIX = 'knowledge-tree-collapsed:';
 const TREE_SORT_STEP = 10;
 const MAX_PAGE_TITLE_LENGTH = 255;
 const PAGE_TITLE_TOO_LONG_MESSAGE = 'Название не должно быть длиннее 255 символов';
 const DECOMPOSITION_FINAL_STATUSES = new Set(['COMPLETED', 'FAILED', 'CANCELLED']);
 const DECOMPOSITION_POLL_INTERVAL_MS = 2500;
 const DECOMPOSITION_MAX_POLLS = 60;
-
-const STATUS_LABELS: Record<NonNullable<UnifiedItem['status']>, string> = {
-  PENDING: 'Ожидает',
-  INDEXING: 'Индексируется',
-  SUCCESS: 'Готово',
-  FAILED: 'Ошибка',
-};
 
 interface KnowledgeTreeSidebarProps {
   currentSpaceId?: string | null;
@@ -42,6 +35,37 @@ interface KnowledgeTreeSidebarProps {
 const toSidebarId = (item: UnifiedItem) => item.treeNodeId ? `tree:${item.treeNodeId}` : `${item.type}:${item.id}`;
 const getNodeParentId = (item?: UnifiedItem | null) => item?.parentTreeNodeId ?? null;
 const wait = (ms: number) => new Promise(resolve => window.setTimeout(resolve, ms));
+
+const readCollapsedTreeNodeIds = (storageKey: string) => {
+  try {
+    const storedValue = sessionStorage.getItem(storageKey);
+    if (!storedValue) {
+      return new Set<string>();
+    }
+
+    const parsedValue: unknown = JSON.parse(storedValue);
+    if (!Array.isArray(parsedValue)) {
+      return new Set<string>();
+    }
+
+    return new Set(parsedValue.filter((value): value is string => typeof value === 'string'));
+  } catch {
+    return new Set<string>();
+  }
+};
+
+const saveCollapsedTreeNodeIds = (storageKey: string, collapsedIds: Set<string>) => {
+  try {
+    if (collapsedIds.size === 0) {
+      sessionStorage.removeItem(storageKey);
+      return;
+    }
+
+    sessionStorage.setItem(storageKey, JSON.stringify(Array.from(collapsedIds)));
+  } catch {
+    // Ignore unavailable storage.
+  }
+};
 
 const buildSiblingNodeOrder = (
   items: UnifiedItem[],
@@ -83,9 +107,15 @@ export const KnowledgeTreeSidebar: React.FC<KnowledgeTreeSidebarProps> = ({
   const [isRenamingPage, setIsRenamingPage] = useState(false);
   const [decomposingItemId, setDecomposingItemId] = useState<string | null>(null);
   const [deletingPageId, setDeletingPageId] = useState<string | null>(null);
-  const [collapsedTreeNodeIds, setCollapsedTreeNodeIds] = useState<Set<string>>(() => new Set());
   const contentRef = useRef<HTMLDivElement>(null);
-  const treeScrollStorageKey = `${TREE_SCROLL_STORAGE_PREFIX}${currentSpaceId ?? 'all'}`;
+  const treeStorageScope = currentSpaceId ?? 'all';
+  const treeScrollStorageKey = `${TREE_SCROLL_STORAGE_PREFIX}${treeStorageScope}`;
+  const treeCollapsedStorageKey = `${TREE_COLLAPSED_STORAGE_PREFIX}${treeStorageScope}`;
+  const [collapsedTreeState, setCollapsedTreeState] = useState(() => ({
+    storageKey: treeCollapsedStorageKey,
+    ids: readCollapsedTreeNodeIds(treeCollapsedStorageKey),
+  }));
+  const collapsedTreeNodeIds = collapsedTreeState.ids;
 
   const visibleItems = useMemo(() => {
     if (items.some((item) => item.treeNodeId)) {
@@ -114,7 +144,7 @@ export const KnowledgeTreeSidebar: React.FC<KnowledgeTreeSidebarProps> = ({
     return byFileId;
   }, [visibleItems]);
 
-  const pageNodeIdsWithPageChildren = useMemo(() => {
+  const pageNodeIdsWithChildren = useMemo(() => {
     const parentNodeIds = new Set<string>();
 
     visibleItems.forEach((item) => {
@@ -154,14 +184,14 @@ export const KnowledgeTreeSidebar: React.FC<KnowledgeTreeSidebarProps> = ({
   }, [collapsedTreeNodeIds, parentByTreeNodeId, visibleItems]);
 
   const toggleTreeNodeCollapsed = useCallback((treeNodeId: string) => {
-    setCollapsedTreeNodeIds((currentIds) => {
-      const nextIds = new Set(currentIds);
+    setCollapsedTreeState((currentState) => {
+      const nextIds = new Set(currentState.ids);
       if (nextIds.has(treeNodeId)) {
         nextIds.delete(treeNodeId);
       } else {
         nextIds.add(treeNodeId);
       }
-      return nextIds;
+      return { ...currentState, ids: nextIds };
     });
   }, []);
 
@@ -439,23 +469,8 @@ export const KnowledgeTreeSidebar: React.FC<KnowledgeTreeSidebarProps> = ({
 
   const sidebarItems = useMemo<ProjectSidebarItem[]>(() => {
     return displayedItems.map((item) => {
-      const status = item.status ? STATUS_LABELS[item.status] : 'Готово';
-      const typeLabel = item.testModelSource
-        ? 'Фрагмент'
-        : item.type === 'page' ? 'Страница' : item.type === 'file' ? 'Файл' : 'Раздел';
-      const fragmentMetadata = item.testModelSource
-        ? [
-          getRequirementTypeLabel(item.requirementType),
-          getRequirementPriorityLabel(item.requirementPriority),
-        ].filter(Boolean).join(' · ')
-        : '';
-      const description = item.type === 'folder'
-        ? typeLabel
-        : item.type === 'file'
-          ? `${typeLabel} · ${formatFileSize(item.size)} · ${status}`
-          : [typeLabel, fragmentMetadata, status].filter(Boolean).join(' · ');
-      const hasNestedPages = item.type === 'page'
-        && Boolean(item.treeNodeId && pageNodeIdsWithPageChildren.has(item.treeNodeId));
+      const hasNestedItems = item.type === 'page'
+        && Boolean(item.treeNodeId && pageNodeIdsWithChildren.has(item.treeNodeId));
       const isCollapsed = Boolean(item.treeNodeId && collapsedTreeNodeIds.has(item.treeNodeId));
       const isStartingDecomposition = decomposingItemId === item.id;
       const isDeletingPage = deletingPageId === item.id;
@@ -536,25 +551,18 @@ export const KnowledgeTreeSidebar: React.FC<KnowledgeTreeSidebarProps> = ({
         id: toSidebarId(item),
         title: item.title,
         href: getOpenHref(item),
-        description,
-        icon: hasNestedPages
-          ? isCollapsed ? <Folder size={16} /> : <FolderOpen size={16} />
-          : undefined,
-        iconAriaLabel: hasNestedPages
-          ? `${isCollapsed ? 'Показать' : 'Скрыть'} подстраницы: ${item.title}`
-          : undefined,
-        iconAriaExpanded: hasNestedPages ? !isCollapsed : undefined,
-        onIconClick: hasNestedPages && item.treeNodeId
-          ? () => toggleTreeNodeCollapsed(item.treeNodeId!)
-          : undefined,
-        showIcon: hasNestedPages,
+        showIcon: false,
         depth: item.treeDepth ?? 0,
         canHaveChildren: item.type !== 'file',
-        trailingText: formatChatDateSmart(item.updatedAt ?? item.createdAt),
+        treeToggleLabel: hasNestedItems ? (isCollapsed ? 'Показать вложения' : 'Скрыть вложения') : undefined,
+        treeToggleExpanded: hasNestedItems ? !isCollapsed : undefined,
+        onTreeToggle: hasNestedItems && item.treeNodeId
+          ? () => toggleTreeNodeCollapsed(item.treeNodeId!)
+          : undefined,
         actions,
       };
     });
-  }, [collapsedTreeNodeIds, creatingSubpageNodeId, decomposingItemId, deletingPageId, displayedItems, getEditHref, getOpenHref, handleCreateSubpage, handleDeletePage, handleOpenRenamePageModal, handleOpenTreeItem, handleStartDecomposition, navigateWithTransition, pageNodeIdsWithPageChildren, showEditActions, toggleTreeNodeCollapsed, warmTreeItem]);
+  }, [collapsedTreeNodeIds, creatingSubpageNodeId, decomposingItemId, deletingPageId, displayedItems, getEditHref, getOpenHref, handleCreateSubpage, handleDeletePage, handleOpenRenamePageModal, handleOpenTreeItem, handleStartDecomposition, navigateWithTransition, pageNodeIdsWithChildren, showEditActions, toggleTreeNodeCollapsed, warmTreeItem]);
 
   const itemBySidebarId = useMemo(() => {
     return new Map(visibleItems.map((item) => [toSidebarId(item), item]));
@@ -582,8 +590,17 @@ export const KnowledgeTreeSidebar: React.FC<KnowledgeTreeSidebarProps> = ({
     const item = itemBySidebarId.get(sidebarId);
     if (item) {
       handleOpenTreeItem(item);
+
+      if (
+        sidebarId === activeSidebarId
+        && item.type === 'page'
+        && item.treeNodeId
+        && pageNodeIdsWithChildren.has(item.treeNodeId)
+      ) {
+        toggleTreeNodeCollapsed(item.treeNodeId);
+      }
     }
-  }, [handleOpenTreeItem, itemBySidebarId]);
+  }, [activeSidebarId, handleOpenTreeItem, itemBySidebarId, pageNodeIdsWithChildren, toggleTreeNodeCollapsed]);
 
   const handleItemIntent = useCallback((sidebarId: string) => {
     const item = itemBySidebarId.get(sidebarId);
@@ -690,6 +707,25 @@ export const KnowledgeTreeSidebar: React.FC<KnowledgeTreeSidebarProps> = ({
     ].some((value) => value.toLowerCase().includes(normalizedSearch));
   }, [itemBySidebarId]);
 
+  useEffect(() => {
+    if (collapsedTreeState.storageKey === treeCollapsedStorageKey) {
+      return;
+    }
+
+    setCollapsedTreeState({
+      storageKey: treeCollapsedStorageKey,
+      ids: readCollapsedTreeNodeIds(treeCollapsedStorageKey),
+    });
+  }, [collapsedTreeState.storageKey, treeCollapsedStorageKey]);
+
+  useEffect(() => {
+    if (collapsedTreeState.storageKey !== treeCollapsedStorageKey) {
+      return;
+    }
+
+    saveCollapsedTreeNodeIds(treeCollapsedStorageKey, collapsedTreeNodeIds);
+  }, [collapsedTreeNodeIds, collapsedTreeState.storageKey, treeCollapsedStorageKey]);
+
   const saveTreeScrollPosition = useCallback(() => {
     const element = contentRef.current;
     if (!element) return;
@@ -727,6 +763,7 @@ export const KnowledgeTreeSidebar: React.FC<KnowledgeTreeSidebarProps> = ({
     <>
       <ProjectSidebar
       className={className}
+      variant="docsTree"
       title="Страницы"
       items={sidebarItems}
       activeId={activeSidebarId}

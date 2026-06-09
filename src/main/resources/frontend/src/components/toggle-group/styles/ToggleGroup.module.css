@@ -53,7 +53,7 @@
 
 .toggleButton:focus-visible {
     z-index: 10;
-    border-color: var(--color-ring, #a1a1aa);
+    border-color: var(--color-ring, var(--border-color));
     box-shadow: 0 0 0 3px var(--color-ring, rgba(161, 161, 170, 0.5));
 }
 

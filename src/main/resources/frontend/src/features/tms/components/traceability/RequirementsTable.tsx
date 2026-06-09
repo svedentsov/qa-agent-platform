@@ -13,6 +13,7 @@ import { RequirementStatusBadge } from './RequirementStatusBadge';
 import { InlineEditableRequirementField } from './InlineEditableRequirementField';
 import { naturalSortCompare } from '../../../../utils/formatters';
 import styles from './styles/Traceability.module.css';
+import tableStyles from '../../../../components/table/styles/Table.module.css';
 
 // Функции для перевода типа и приоритета на русский
 const getRequirementTypeLabel = (type: string | undefined): string => {
@@ -233,7 +234,7 @@ export const RequirementsTable: React.FC<RequirementsTableProps> = ({
                   onUpdate={onUpdateField}
                 />
               ) : (
-                <span className={`${styles.priorityBadge} ${styles[req.priority?.toLowerCase() || 'medium']}`}>
+                <span className={`${tableStyles.priorityBadge} ${styles.priorityBadge} ${styles[req.priority?.toLowerCase() || 'medium']}`}>
                   {getRequirementPriorityLabel(req.priority)}
                 </span>
               );
@@ -247,7 +248,7 @@ export const RequirementsTable: React.FC<RequirementsTableProps> = ({
                   onUpdate={onUpdateField}
                 />
               ) : (
-                <RequirementStatusBadge status={req.status} size="small" />
+                <RequirementStatusBadge status={req.status} size="small" className={tableStyles.statusBadge} />
               );
 
             case 'coverage': {

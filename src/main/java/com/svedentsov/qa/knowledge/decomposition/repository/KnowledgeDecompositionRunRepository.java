@@ -9,6 +9,7 @@ import org.springframework.stereotype.Repository;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 
 @Repository
@@ -35,10 +36,39 @@ public interface KnowledgeDecompositionRunRepository extends ReactiveCrudReposit
 
     @Query("""
             SELECT * FROM knowledge_decomposition_runs
+            WHERE source_type = :sourceType
+              AND source_id = :sourceId
+              AND status = 'COMPLETED'
+            ORDER BY created_at DESC
+            LIMIT 1
+            """)
+    Mono<KnowledgeDecompositionRun> findLatestCompletedBySource(
+            @Param("sourceType") String sourceType,
+            @Param("sourceId") UUID sourceId);
+
+    @Query("""
+            SELECT * FROM knowledge_decomposition_runs
             WHERE file_id = :fileId
             ORDER BY created_at DESC
             """)
     Flux<KnowledgeDecompositionRun> findByFileIdOrderByCreatedAtDesc(@Param("fileId") UUID fileId);
+
+    @Query("""
+            SELECT * FROM knowledge_decomposition_runs
+            WHERE source_type = :sourceType
+              AND source_id = :sourceId
+            ORDER BY created_at DESC
+            """)
+    Flux<KnowledgeDecompositionRun> findBySourceOrderByCreatedAtDesc(
+            @Param("sourceType") String sourceType,
+            @Param("sourceId") UUID sourceId);
+
+    @Query("""
+            SELECT * FROM knowledge_decomposition_runs
+            ORDER BY created_at DESC
+            LIMIT :limit
+            """)
+    Flux<KnowledgeDecompositionRun> findRecent(@Param("limit") int limit);
 
     @Query("""
             SELECT * FROM knowledge_decomposition_runs
@@ -87,6 +117,25 @@ public interface KnowledgeDecompositionRunRepository extends ReactiveCrudReposit
             @Param("skippedCount") Integer skippedCount,
             @Param("errorCount") Integer errorCount,
             @Param("errorMessage") String errorMessage);
+
+    @Modifying
+    @Query("""
+            UPDATE knowledge_decomposition_runs
+            SET quality_status = :qualityStatus,
+                quality_score = :qualityScore,
+                token_input = :tokenInput,
+                token_output = :tokenOutput,
+                llm_cost_estimate = :llmCostEstimate,
+                updated_at = NOW()
+            WHERE id = :id
+            """)
+    Mono<Integer> updateQuality(
+            @Param("id") UUID id,
+            @Param("qualityStatus") String qualityStatus,
+            @Param("qualityScore") Double qualityScore,
+            @Param("tokenInput") Long tokenInput,
+            @Param("tokenOutput") Long tokenOutput,
+            @Param("llmCostEstimate") BigDecimal llmCostEstimate);
 
     @Modifying
     @Query("""

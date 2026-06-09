@@ -2,49 +2,77 @@ import { useCallback } from 'react';
 import { flushSync } from 'react-dom';
 import { useRouter } from '../../../hooks/useRouter';
 
-type ViewTransition = {
-    finished: Promise<void>;
-    ready: Promise<void>;
-    updateCallbackDone: Promise<void>;
-    skipTransition: () => void;
+const FALLBACK_EXIT_CLASS = 'knowledge-route-transition-exit';
+const FALLBACK_ENTER_CLASS = 'knowledge-route-transition-enter';
+const FALLBACK_EXIT_MS = 120;
+const FALLBACK_ENTER_MS = 180;
+
+let exitTimer: number | null = null;
+let enterTimer: number | null = null;
+
+const getTransitionRoot = () => document.documentElement;
+
+const clearFallbackTimers = () => {
+    if (exitTimer !== null) {
+        window.clearTimeout(exitTimer);
+        exitTimer = null;
+    }
+    if (enterTimer !== null) {
+        window.clearTimeout(enterTimer);
+        enterTimer = null;
+    }
 };
 
-type DocumentWithViewTransition = Document & {
-    startViewTransition?: (callback: () => void | Promise<void>) => ViewTransition;
+const clearTransitionClasses = () => {
+    const root = getTransitionRoot();
+    root.classList.remove(FALLBACK_EXIT_CLASS, FALLBACK_ENTER_CLASS);
 };
 
-const supportsViewTransitions = () => {
-    const transitionDocument = document as DocumentWithViewTransition;
-    const prefersReducedMotion = typeof window.matchMedia === 'function'
-        ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
-        : false;
-
-    return (
-        typeof transitionDocument.startViewTransition === 'function' &&
-        !prefersReducedMotion
-    );
-};
+const prefersReducedMotion = () => (
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+);
 
 export function useKnowledgeRouteTransition() {
-    const { navigate } = useRouter();
+    const { navigate, pathname, search } = useRouter();
 
     const navigateWithTransition = useCallback((path: string | null) => {
-        if (!supportsViewTransitions()) {
+        const targetPath = path ?? '/chat';
+        if (targetPath === `${pathname}${search}`) {
+            return;
+        }
+
+        if (typeof window === 'undefined' || prefersReducedMotion()) {
             navigate(path);
             return;
         }
 
-        const transitionDocument = document as DocumentWithViewTransition;
-        const transition = transitionDocument.startViewTransition?.(() => {
-            flushSync(() => {
-                navigate(path);
-            });
-        });
+        clearFallbackTimers();
+        clearTransitionClasses();
 
-        void transition?.finished.catch(() => undefined);
+        const root = getTransitionRoot();
+        root.classList.add(FALLBACK_EXIT_CLASS);
+
+        exitTimer = window.setTimeout(() => {
+            flushSync(() => navigate(path));
+            root.classList.remove(FALLBACK_EXIT_CLASS);
+            root.classList.add(FALLBACK_ENTER_CLASS);
+
+            enterTimer = window.setTimeout(() => {
+                root.classList.remove(FALLBACK_ENTER_CLASS);
+                enterTimer = null;
+            }, FALLBACK_ENTER_MS);
+            exitTimer = null;
+        }, FALLBACK_EXIT_MS);
+    }, [navigate, pathname, search]);
+
+    const navigateImmediately = useCallback((path: string | null) => {
+        clearFallbackTimers();
+        clearTransitionClasses();
+        navigate(path);
     }, [navigate]);
 
     return {
         navigateWithTransition,
+        navigateImmediately,
     };
 }

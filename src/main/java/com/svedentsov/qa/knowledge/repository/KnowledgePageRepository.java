@@ -180,6 +180,19 @@ public interface KnowledgePageRepository extends ReactiveCrudRepository<Knowledg
 
     @Query("""
             SELECT * FROM knowledge_pages
+            WHERE source_file_id = :sourceFileId
+              AND source_content_hash = :sourceContentHash
+              AND decomposition_category_key = :categoryKey
+            ORDER BY updated_at DESC
+            LIMIT 1
+            """)
+    Mono<KnowledgePage> findLatestBySourceFileIdAndSourceContentHashAndCategoryKey(
+            @Param("sourceFileId") UUID sourceFileId,
+            @Param("sourceContentHash") String sourceContentHash,
+            @Param("categoryKey") String categoryKey);
+
+    @Query("""
+            SELECT * FROM knowledge_pages
             WHERE source_page_id = :sourcePageId
               AND source_content_hash = :sourceContentHash
             ORDER BY updated_at DESC
@@ -188,6 +201,19 @@ public interface KnowledgePageRepository extends ReactiveCrudRepository<Knowledg
     Mono<KnowledgePage> findLatestBySourcePageIdAndSourceContentHash(
             @Param("sourcePageId") UUID sourcePageId,
             @Param("sourceContentHash") String sourceContentHash);
+
+    @Query("""
+            SELECT * FROM knowledge_pages
+            WHERE source_page_id = :sourcePageId
+              AND source_content_hash = :sourceContentHash
+              AND decomposition_category_key = :categoryKey
+            ORDER BY updated_at DESC
+            LIMIT 1
+            """)
+    Mono<KnowledgePage> findLatestBySourcePageIdAndSourceContentHashAndCategoryKey(
+            @Param("sourcePageId") UUID sourcePageId,
+            @Param("sourceContentHash") String sourceContentHash,
+            @Param("categoryKey") String categoryKey);
 
     @Query("""
             SELECT * FROM knowledge_pages
