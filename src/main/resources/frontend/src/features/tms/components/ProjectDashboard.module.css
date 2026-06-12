@@ -3,8 +3,8 @@
 .dashboard {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
-  margin: 1rem 1.5rem 2rem;
+  gap: var(--density-gap);
+  margin: var(--density-gap) var(--page-side-padding) 2rem;
   padding: 0;
 }
 
@@ -14,7 +14,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 2rem 1.5rem;
+  padding: 2rem var(--page-side-padding);
   text-align: center;
   color: hsl(var(--muted-foreground));
   min-height: 50vh;

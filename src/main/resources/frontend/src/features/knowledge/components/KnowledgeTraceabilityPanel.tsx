@@ -18,9 +18,7 @@ import {
   getRelationsForKnowledgePage,
   deleteRelation,
   autoLinkKnowledgePage,
-  getCoverageStats,
-  KnowledgeTestRelation,
-  PageCoverageMetrics
+  KnowledgeTestRelation
 } from '../api/knowledgeTraceabilityApi';
 import { useRouter } from '../../../hooks/useRouter';
 import styles from './KnowledgeTraceabilityPanel.module.css';
@@ -53,19 +51,11 @@ export const KnowledgeTraceabilityPanel: React.FC<KnowledgeTraceabilityPanelProp
     enabled: !!knowledgePageId
   });
 
-  // Загрузка статистики покрытия
-  const { data: coverageStats } = useQuery<PageCoverageMetrics>({
-    queryKey: ['coverage-stats', knowledgePageId],
-    queryFn: () => getCoverageStats(knowledgePageId),
-    enabled: !!knowledgePageId
-  });
-
   // Мутация для автоматического связывания
   const autoLinkMutation = useMutation({
     mutationFn: () => autoLinkKnowledgePage(knowledgePageId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['traceability', 'relations', knowledgePageId] });
-      queryClient.invalidateQueries({ queryKey: ['coverage-stats', knowledgePageId] });
     }
   });
 
@@ -74,7 +64,6 @@ export const KnowledgeTraceabilityPanel: React.FC<KnowledgeTraceabilityPanelProp
     mutationFn: (relationId: string) => deleteRelation(relationId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['traceability', 'relations', knowledgePageId] });
-      queryClient.invalidateQueries({ queryKey: ['coverage-stats', knowledgePageId] });
     }
   });
 
@@ -167,27 +156,6 @@ export const KnowledgeTraceabilityPanel: React.FC<KnowledgeTraceabilityPanelProp
           </button>
         </div>
       </div>
-
-      {/* Индикатор покрытия */}
-      {coverageStats && (
-        <div className={styles.coverageInfo}>
-          <div className={styles.coverageStats}>
-            <span className={styles.coverageValue}>
-              {Math.round(coverageStats.coverageScore * 100)}%
-            </span>
-            <span className={styles.coverageLabel}>покрытие</span>
-          </div>
-          <div className={styles.coverageBar}>
-            <div
-              className={styles.coverageFill}
-              style={{ width: `${coverageStats.coverageScore * 100}%` }}
-            />
-          </div>
-          <div className={styles.testCount}>
-            {coverageStats.totalTestCases} тестов
-          </div>
-        </div>
-      )}
 
       {/* Список связей */}
       {relations.length === 0 ? (

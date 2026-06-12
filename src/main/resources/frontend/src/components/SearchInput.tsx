@@ -1,5 +1,5 @@
 import { forwardRef } from 'react';
-import type { CSSProperties, InputHTMLAttributes, KeyboardEvent } from 'react';
+import type { InputHTMLAttributes, KeyboardEvent } from 'react';
 import { Search, X } from 'lucide-react';
 import styles from './SearchInput.module.css';
 
@@ -33,8 +33,6 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(({
       isAlwaysHighlighted && value ? styles.wrapperHighlighted : ''
   ].filter(Boolean).join(' ');
 
-  const inputStyle: CSSProperties = size === 'small' ? { height: '36px' } : {};
-
   return (
     <div className={wrapperClasses}>
       <Search className={styles.searchIcon} size={16} aria-hidden="true" />
@@ -43,7 +41,6 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(({
         type="text"
         placeholder={placeholder}
         className={styles.searchInput}
-        style={inputStyle}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={handleKeyDown}

@@ -11,10 +11,10 @@
 .header {
     display: flex;
     align-items: center;
-    gap: 1rem;
+    gap: var(--density-gap);
     width: 100%;
     box-sizing: border-box;
-    padding: 0 1.5rem;
+    padding: 0 var(--page-side-padding);
     height: 48px;
     min-height: 48px;
     border-bottom: 1px solid hsl(var(--border-subtle));
@@ -28,7 +28,7 @@
 .headerContent {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: var(--density-gap);
     flex: 1 1 auto;
     min-width: 0;
 }
@@ -71,8 +71,8 @@
 .headerFilters {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    margin-left: 0.75rem;
+    gap: var(--density-gap);
+    margin-left: var(--density-gap);
     min-width: 0;
 }
 
@@ -94,7 +94,7 @@
 .actions {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: var(--density-gap);
     margin-left: auto;
     flex: 0 0 auto;
 }
@@ -146,8 +146,8 @@
 
 .statsRow {
     display: flex;
-    gap: 1rem;
-    padding: 1rem 1.5rem;
+    gap: var(--density-gap);
+    padding: var(--density-gap) var(--page-side-padding);
     border-bottom: 1px solid hsl(var(--border-subtle));
     flex-shrink: 0;
     flex-wrap: wrap;
@@ -200,14 +200,14 @@
 .content {
     flex: 1;
     overflow: auto;
-    padding: 1rem 1.5rem;
+    padding: var(--density-gap) var(--page-side-padding);
     min-width: 0;
 }
 
 .dashboard {
     display: flex;
     flex-direction: column;
-    gap: 1rem;
+    gap: var(--density-gap);
     min-width: 0;
 }
 

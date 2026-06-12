@@ -445,7 +445,9 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
         getRequirementPriorityLabel(req.priority),
       ].some(value => value?.toLowerCase().includes(query));
 
-      const matchesStatus = !filters.status || req.status === filters.status;
+      const matchesStatus = !filters.status ||
+        req.status === filters.status ||
+        (filters.status === 'DRAFT' && (req.status === 'NEW' || req.status === 'REJECTED'));
       const matchesType = !filters.type || req.type === filters.type;
       const matchesPriority = !filters.priority || req.priority === filters.priority;
       const matchesCoverage = matchesCoverageFilter(coverage, filters.coverage);
@@ -632,7 +634,7 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
         description: req.description,
         type: req.type,
         priority: req.priority,
-        status: 'NEW',
+        status: 'DRAFT',
         sourceType: 'MANUAL',
         metadata: req.metadata,
       });
@@ -660,7 +662,7 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
           description: req.description,
           type: req.type,
           priority: req.priority,
-          status: 'NEW',
+          status: 'DRAFT',
           sourceType: 'MANUAL',
           metadata: req.metadata,
         });
@@ -1129,6 +1131,7 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
                   onEdit={handleEditRequirement}
                   onApprove={handleApprove}
                   onReject={handleReject}
+                  onUpdateField={handleUpdateRequirementField}
                 />
               </ScrollOverlay>
             ) : (

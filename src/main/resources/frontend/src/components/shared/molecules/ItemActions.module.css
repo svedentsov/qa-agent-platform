@@ -8,8 +8,8 @@
     background: none;
     border: none;
     padding: 4px;
-    width: 24px;
-    height: 24px;
+    width: var(--button-square-size);
+    height: var(--button-height);
     cursor: pointer;
     border-radius: var(--radius);
     color: hsl(var(--muted-foreground));

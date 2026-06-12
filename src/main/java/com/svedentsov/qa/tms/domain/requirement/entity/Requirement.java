@@ -81,7 +81,7 @@ public class Requirement {
      */
     @Column("status")
     @Builder.Default
-    private RequirementStatus status = RequirementStatus.NEW;
+    private RequirementStatus status = RequirementStatus.DRAFT;
 
     /**
      * Дополнительные метаданные в JSON формате
@@ -143,7 +143,7 @@ public class Requirement {
      * Отклоняет требование.
      */
     public void reject() {
-        this.status = RequirementStatus.REJECTED;
+        this.status = RequirementStatus.DRAFT;
         this.updatedAt = OffsetDateTime.now();
     }
 
@@ -151,14 +151,14 @@ public class Requirement {
      * Проверяет, является ли требование новым (не рассмотренным).
      */
     public boolean isNew() {
-        return status == RequirementStatus.NEW;
+        return status == RequirementStatus.DRAFT || status == RequirementStatus.NEW;
     }
 
     /**
      * Проверяет, является ли требование утверждённым.
      */
     public boolean isApproved() {
-        return status == RequirementStatus.APPROVED;
+        return status == RequirementStatus.APPROVED || status == RequirementStatus.ACTIVE;
     }
 
     // ==================== Enums ====================
@@ -192,8 +192,14 @@ public class Requirement {
      * Статус жизненного цикла требования.
      */
     public enum RequirementStatus {
+        DRAFT,
+        DETAILING,
+        EDITING,
+        PENDING_APPROVAL,
+        APPROVED,
+        ACTIVE,
+        ARCHIVED,
         NEW,       // Новое, не рассмотренное
-        APPROVED,  // Утверждено
         REJECTED   // Отклонено
     }
 

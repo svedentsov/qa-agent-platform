@@ -1,11 +1,11 @@
 .page {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--density-gap);
   height: 100%;
   min-width: 0;
   overflow: auto;
-  padding: 20px;
+  padding: var(--density-gap);
   background: var(--page-background-color);
 }
 
@@ -13,7 +13,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--density-gap);
   flex-wrap: wrap;
 }
 
@@ -161,7 +161,7 @@
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 330px;
-  gap: 16px;
+  gap: var(--density-gap);
   align-items: start;
   min-height: 0;
   flex: 0 0 auto;
@@ -184,7 +184,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--density-gap);
   flex-wrap: wrap;
   padding: 14px;
   border-bottom: 1px solid var(--border-color);
@@ -231,7 +231,7 @@
 .sideRail {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--density-gap);
   min-width: 0;
   flex: 0 0 auto;
 }
@@ -372,7 +372,7 @@
 
 @media (max-width: 820px) {
   .page {
-    padding: 14px;
+    padding: var(--density-gap);
   }
 
   .pageTitle {

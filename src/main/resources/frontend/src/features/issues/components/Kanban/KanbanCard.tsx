@@ -101,6 +101,7 @@ export const KanbanCard: React.FC<KanbanCardProps> = ({
       ref={isDragging ? undefined : setNodeRef}
       style={style}
       className={`${styles.card} ${isSorting ? styles.draggingSource : ''} ${isDragging ? styles.dragOverlay : ''}`}
+      data-button-height="auto"
       {...(!isDragging ? attributes : {})}
       {...(!isDragging ? listeners : {})}
     >

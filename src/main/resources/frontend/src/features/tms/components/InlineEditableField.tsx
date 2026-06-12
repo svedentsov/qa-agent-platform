@@ -68,6 +68,7 @@ interface InlineEditableFieldProps {
   onUpdate: (testCaseId: string, field: FieldType, value: string) => Promise<void>;
   onSuccess?: () => void;
   disabled?: boolean;
+  hidePillBorder?: boolean;
   plain?: boolean; // Если true, отображает просто текст без цветного выделения (для type и priority)
 }
 
@@ -78,6 +79,7 @@ export const InlineEditableField: React.FC<InlineEditableFieldProps> = ({
   onUpdate,
   onSuccess,
   disabled = false,
+  hidePillBorder = false,
   plain = false,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -189,6 +191,8 @@ export const InlineEditableField: React.FC<InlineEditableFieldProps> = ({
     e.stopPropagation();
   }, []);
 
+  const auxiliaryPillClassName = `${tableStyles.statusBadge} ${hidePillBorder ? tableStyles.borderlessPill : ''}`;
+
   return (
     <div className={styles.container} onClick={handleContainerClick}>
       <div
@@ -204,9 +208,9 @@ export const InlineEditableField: React.FC<InlineEditableFieldProps> = ({
         {field === 'status' ? (
           <StatusBadge status={currentValue as TestCaseStatusType} type="status" className={tableStyles.statusBadge} />
         ) : field === 'type' ? (
-          <StatusBadge status={currentValue as TestCaseTypeType} type="type" plain={plain} />
+          <StatusBadge status={currentValue as TestCaseTypeType} type="type" plain={plain} className={auxiliaryPillClassName} />
         ) : (
-          <StatusBadge status={currentValue as PriorityType} type="priority" plain={plain} />
+          <StatusBadge status={currentValue as PriorityType} type="priority" plain={plain} className={auxiliaryPillClassName} />
         )}
       </div>
 

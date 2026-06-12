@@ -12,7 +12,7 @@
     grid-template-columns: minmax(0, 1fr);
     min-height: 0;
     height: 100%;
-    margin: 0 16px 16px;
+    margin: 0 var(--page-side-padding) var(--density-gap);
     overflow: hidden;
     background: #ffffff;
     border: 1px solid var(--border-color);
@@ -45,7 +45,7 @@
     display: flex;
     align-items: center;
     min-height: 44px;
-    padding: 0 16px;
+    padding: 0 var(--page-side-padding);
     color: hsl(var(--muted-foreground));
     background: #ffffff;
     border-bottom: 1px solid var(--border-color);
@@ -101,7 +101,7 @@
     flex-direction: column;
     min-height: 180px;
     max-height: 280px;
-    margin: 0 16px;
+    margin: 0 var(--page-side-padding);
     background: #ffffff;
     border-right: 1px solid var(--border-color);
     border-bottom: 1px solid var(--border-color);
@@ -112,7 +112,7 @@
     display: flex;
     align-items: center;
     min-height: 36px;
-    padding: 0 16px;
+    padding: 0 var(--page-side-padding);
     color: hsl(var(--muted-foreground));
     background: #ffffff;
     border-bottom: 1px solid var(--border-color);

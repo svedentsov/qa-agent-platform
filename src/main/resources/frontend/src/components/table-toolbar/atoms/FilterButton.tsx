@@ -99,6 +99,7 @@ export const FilterButton: React.FC<FilterButtonProps> = ({
                 <button
                     type="button"
                     className={`${styles.badge} ${onClearFilters ? styles.clearableBadge : ''}`}
+                    data-button-height="auto"
                     aria-label="Сбросить фильтры"
                     title="Сбросить фильтры"
                     onClick={handleClearFilters}

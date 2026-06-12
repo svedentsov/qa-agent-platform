@@ -3,13 +3,10 @@
  */
 import { api as coreApi } from '../../../api';
 import {
-    BulkReviewKnowledgeAnalysisFragmentsRequest,
     CreatePageTreeNodeRequest,
     FileDto,
     KnowledgeAgentDefinition,
     KnowledgeAgentLevel,
-    KnowledgeAnalysisFragment,
-    KnowledgeAnalysisFragmentRelation,
     KnowledgeDecompositionCategory,
     KnowledgeDecompositionCategoryMetadata,
     KnowledgeDecompositionCategorySimulationRequest,
@@ -50,26 +47,14 @@ import {
     UpsertArtifactAgentTemplateRequest,
     UpsertArtifactAgentSkillRequest,
     UpsertArtifactAgentValidatorRequest,
-    GenerateKnowledgeDecompositionDraftsRequest,
-    KnowledgeDecompositionDraftGenerationResponse,
-    KnowledgeDecompositionPreviewRequest,
-    KnowledgeDecompositionPreviewResponse,
-    KnowledgeDecompositionRun,
-    KnowledgeDecompositionRunComparisonResponse,
-    KnowledgeDecompositionRunEvent,
-    KnowledgeDecompositionRunExportResponse,
     KnowledgePage,
     KnowledgePageTreeNode,
-    MergeKnowledgeAnalysisFragmentsRequest,
     MovePageTreeNodeRequest,
     Page,
     ReorderKnowledgeDecompositionCategoriesRequest,
     RollbackKnowledgeDecompositionCategoryRequest,
     SuggestKnowledgeDecompositionCategoryRequest,
-    SplitKnowledgeAnalysisFragmentRequest,
-    StartKnowledgeDecompositionRunRequest,
     UpdateKnowledgeDecompositionCategoryEnabledRequest,
-    UpdateKnowledgeAnalysisFragmentReviewRequest,
     UpdateKnowledgePageTitleRequest,
     UpsertKnowledgeDecompositionCategoryRequest,
 } from '../../../types';
@@ -165,28 +150,6 @@ export const reindexKnowledgePages = (ids: string[]): Promise<void> => {
  */
 export const reindexFile = (fileId: string): Promise<void> => {
     return coreApi.reindexFile(fileId);
-};
-
-export const startFileDecompositionRun = (
-    fileId: string,
-    request?: StartKnowledgeDecompositionRunRequest,
-): Promise<KnowledgeDecompositionRun> => {
-    return coreApi.startFileDecompositionRun(fileId, request);
-};
-
-export const startPageDecompositionRun = (
-    pageId: string,
-    request?: StartKnowledgeDecompositionRunRequest,
-): Promise<KnowledgeDecompositionRun> => {
-    return coreApi.startPageDecompositionRun(pageId, request);
-};
-
-export const getKnowledgeDecompositionRun = (runId: string): Promise<KnowledgeDecompositionRun> => {
-    return coreApi.getKnowledgeDecompositionRun(runId);
-};
-
-export const getKnowledgeDecompositionRuns = (limit = 50): Promise<KnowledgeDecompositionRun[]> => {
-    return coreApi.getKnowledgeDecompositionRuns(limit);
 };
 
 export const getKnowledgeAgentCatalog = (level?: KnowledgeAgentLevel): Promise<KnowledgeAgentDefinition[]> => {
@@ -549,107 +512,4 @@ export const cloneKnowledgeDecompositionProfile = (
     request?: CloneKnowledgeDecompositionProfileRequest,
 ): Promise<KnowledgeDecompositionProfile> => {
     return coreApi.cloneKnowledgeDecompositionProfile(profileId, request);
-};
-
-export const exportKnowledgeDecompositionRun = (runId: string): Promise<KnowledgeDecompositionRunExportResponse> => {
-    return coreApi.exportKnowledgeDecompositionRun(runId);
-};
-
-export const compareKnowledgeDecompositionRuns = (
-    runId: string,
-    baselineRunId: string,
-): Promise<KnowledgeDecompositionRunComparisonResponse> => {
-    return coreApi.compareKnowledgeDecompositionRuns(runId, baselineRunId);
-};
-
-export const getPageDecompositionRuns = (pageId: string): Promise<KnowledgeDecompositionRun[]> => {
-    return coreApi.getPageDecompositionRuns(pageId);
-};
-
-export const getFileDecompositionRuns = (fileId: string): Promise<KnowledgeDecompositionRun[]> => {
-    return coreApi.getFileDecompositionRuns(fileId);
-};
-
-export const getLatestFileDecompositionRun = (fileId: string): Promise<KnowledgeDecompositionRun> => {
-    return coreApi.getLatestFileDecompositionRun(fileId);
-};
-
-export const getLatestPageDecompositionRun = (pageId: string): Promise<KnowledgeDecompositionRun> => {
-    return coreApi.getLatestPageDecompositionRun(pageId);
-};
-
-export const previewPageDecompositionRun = (
-    pageId: string,
-    request?: KnowledgeDecompositionPreviewRequest,
-): Promise<KnowledgeDecompositionPreviewResponse> => {
-    return coreApi.previewPageDecompositionRun(pageId, request);
-};
-
-export const getKnowledgeDecompositionRunFragments = (runId: string): Promise<KnowledgeAnalysisFragment[]> => {
-    return coreApi.getKnowledgeDecompositionRunFragments(runId);
-};
-
-export const getKnowledgeDecompositionRunEvents = (runId: string): Promise<KnowledgeDecompositionRunEvent[]> => {
-    return coreApi.getKnowledgeDecompositionRunEvents(runId);
-};
-
-export const updateKnowledgeDecompositionFragmentReview = (
-    runId: string,
-    fragmentId: string,
-    request: UpdateKnowledgeAnalysisFragmentReviewRequest,
-): Promise<KnowledgeDecompositionPreviewResponse> => {
-    return coreApi.updateKnowledgeDecompositionFragmentReview(runId, fragmentId, request);
-};
-
-export const bulkReviewKnowledgeDecompositionFragments = (
-    runId: string,
-    request: BulkReviewKnowledgeAnalysisFragmentsRequest,
-): Promise<KnowledgeDecompositionPreviewResponse> => {
-    return coreApi.bulkReviewKnowledgeDecompositionFragments(runId, request);
-};
-
-export const mergeKnowledgeDecompositionFragments = (
-    runId: string,
-    request: MergeKnowledgeAnalysisFragmentsRequest,
-): Promise<KnowledgeDecompositionPreviewResponse> => {
-    return coreApi.mergeKnowledgeDecompositionFragments(runId, request);
-};
-
-export const splitKnowledgeDecompositionFragment = (
-    runId: string,
-    fragmentId: string,
-    request: SplitKnowledgeAnalysisFragmentRequest,
-): Promise<KnowledgeDecompositionPreviewResponse> => {
-    return coreApi.splitKnowledgeDecompositionFragment(runId, fragmentId, request);
-};
-
-export const getKnowledgeDecompositionRunRelations = (runId: string): Promise<KnowledgeAnalysisFragmentRelation[]> => {
-    return coreApi.getKnowledgeDecompositionRunRelations(runId);
-};
-
-export const rebuildKnowledgeDecompositionRunRelations = (runId: string): Promise<KnowledgeAnalysisFragmentRelation[]> => {
-    return coreApi.rebuildKnowledgeDecompositionRunRelations(runId);
-};
-
-export const generateKnowledgeDecompositionDrafts = (
-    runId: string,
-    request?: GenerateKnowledgeDecompositionDraftsRequest,
-): Promise<KnowledgeDecompositionDraftGenerationResponse> => {
-    return coreApi.generateKnowledgeDecompositionDrafts(runId, request);
-};
-
-export const retryKnowledgeDecompositionRun = (runId: string): Promise<KnowledgeDecompositionPreviewResponse> => {
-    return coreApi.retryKnowledgeDecompositionRun(runId);
-};
-
-export const approveKnowledgeDecompositionRun = (runId: string): Promise<KnowledgeDecompositionRun> => {
-    return coreApi.approveKnowledgeDecompositionRun(runId);
-};
-
-export const cancelKnowledgeDecompositionRun = (runId: string): Promise<KnowledgeDecompositionRun> => {
-    return coreApi.cancelKnowledgeDecompositionRun(runId);
-};
-
-export const persistPreviewDecompositionRun = (runId: string): Promise<KnowledgeDecompositionRun> => {
-    return coreApi.persistPreviewDecompositionRun(runId);
 };

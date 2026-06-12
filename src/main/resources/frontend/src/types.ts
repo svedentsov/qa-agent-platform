@@ -1342,6 +1342,8 @@ export interface ServerMessageDto {
   promptUsages?: PromptUsage[];
 }
 
+export type ChatInteractionMode = 'CHAT' | 'AGENT';
+
 export interface Message {
   id: string;
   taskId?: string;
@@ -1363,6 +1365,7 @@ export interface Message {
   isStreaming?: boolean;
   fileIds?: string[];
   modelName?: string;
+  interactionMode?: ChatInteractionMode;
 }
 
 export type UniversalStreamResponse =
@@ -1723,6 +1726,7 @@ export interface MatrixStatistics {
 // System Metrics types
 export interface SystemMetricsResponse {
     cpuUsage: number;
+    cpuTemperature?: number | null;
     memory: MemoryInfo;
     gpu: GpuInfo | null;
 }

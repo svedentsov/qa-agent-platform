@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import {
   RequirementPriority,
   RequirementStatus,
+  RequirementWorkflowStatuses,
   RequirementType,
   getRequirementPriorityLabel,
   getRequirementStatusLabel,
@@ -35,7 +36,7 @@ const PRIORITY_OPTIONS: Option[] = (
 }));
 
 const STATUS_OPTIONS: Option[] = (
-  ['NEW', 'APPROVED', 'REJECTED'] as RequirementStatus[]
+  RequirementWorkflowStatuses as readonly RequirementStatus[]
 ).map((value) => ({
   value,
   label: getRequirementStatusLabel(value),
@@ -67,6 +68,8 @@ interface InlineEditableRequirementFieldProps {
   field: FieldType;
   value: string;
   onUpdate: (requirementId: string, field: FieldType, value: string) => Promise<void>;
+  plain?: boolean;
+  hidePillBorder?: boolean;
 }
 
 export const InlineEditableRequirementField: React.FC<InlineEditableRequirementFieldProps> = ({
@@ -74,6 +77,8 @@ export const InlineEditableRequirementField: React.FC<InlineEditableRequirementF
   field,
   value,
   onUpdate,
+  plain = false,
+  hidePillBorder = false,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -154,8 +159,27 @@ export const InlineEditableRequirementField: React.FC<InlineEditableRequirementF
     if (field === 'status') {
       return <RequirementStatusBadge status={currentValue as RequirementStatus} size="small" className={tableStyles.statusBadge} />;
     }
+    const plainPillClassName = `${tableStyles.tableText} ${tableStyles.statusBadge} ${hidePillBorder ? tableStyles.borderlessPill : ''}`;
     if (field === 'type') {
-      return <span className={traceabilityStyles.typeBadge}>{getRequirementTypeLabel(currentValue as RequirementType)}</span>;
+      if (plain) {
+        return (
+          <span className={plainPillClassName}>
+            {getRequirementTypeLabel(currentValue as RequirementType)}
+          </span>
+        );
+      }
+      return (
+        <span className={`${tableStyles.tablePill} ${traceabilityStyles.typeBadge} ${traceabilityStyles[(currentValue || 'FUNCTIONAL').toLowerCase()]}`}>
+          {getRequirementTypeLabel(currentValue as RequirementType)}
+        </span>
+      );
+    }
+    if (plain) {
+      return (
+        <span className={plainPillClassName}>
+          {getRequirementPriorityLabel(currentValue as RequirementPriority)}
+        </span>
+      );
     }
     return (
       <span className={`${tableStyles.priorityBadge} ${traceabilityStyles.priorityBadge} ${traceabilityStyles[(currentValue || 'MEDIUM').toLowerCase()]}`}>
@@ -164,7 +188,7 @@ export const InlineEditableRequirementField: React.FC<InlineEditableRequirementF
     );
   };
 
-  const isPillField = field === 'status' || field === 'priority';
+  const isPillField = field === 'status' || field === 'type' || field === 'priority';
 
   return (
     <div className={styles.container} onClick={handleContainerClick}>

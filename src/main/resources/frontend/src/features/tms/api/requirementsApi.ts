@@ -21,9 +21,21 @@ export type RequirementPriority =
   | 'LOW' 
   | 'OPTIONAL';
 
-export type RequirementStatus = 
-  | 'NEW' 
-  | 'APPROVED' 
+export const RequirementWorkflowStatuses = [
+  'DRAFT',
+  'DETAILING',
+  'EDITING',
+  'PENDING_APPROVAL',
+  'APPROVED',
+  'ACTIVE',
+  'ARCHIVED'
+] as const;
+
+export type RequirementWorkflowStatus = typeof RequirementWorkflowStatuses[number];
+
+export type RequirementStatus =
+  | RequirementWorkflowStatus
+  | 'NEW'
   | 'REJECTED';
 
 export type SourceType = 
@@ -449,9 +461,15 @@ export function getRequirementPriorityLabel(priority: RequirementPriority): stri
 
 export function getRequirementStatusLabel(status: RequirementStatus): string {
   const labels: Record<RequirementStatus, string> = {
-    NEW: 'Новое',
-    APPROVED: 'Утверждено',
-    REJECTED: 'Отклонено'
+    DRAFT: 'Черновик',
+    DETAILING: 'Детализация',
+    EDITING: 'В работе',
+    PENDING_APPROVAL: 'На ревью',
+    APPROVED: 'Одобрен',
+    ACTIVE: 'Активен',
+    ARCHIVED: 'Архивирован',
+    NEW: 'Черновик',
+    REJECTED: 'Черновик'
   };
   return labels[status] || status;
 }

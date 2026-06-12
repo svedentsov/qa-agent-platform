@@ -23,7 +23,7 @@
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  margin: 16px;
+  margin: var(--density-gap) var(--page-side-padding);
   background: hsl(var(--card));
   border: 1px solid hsl(var(--border-subtle));
   border-radius: var(--radius);
@@ -34,7 +34,7 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  margin: 16px;
+  margin: var(--density-gap) var(--page-side-padding);
   padding: 0;
 }
 
@@ -45,8 +45,8 @@
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 1rem;
-  margin: 16px 16px 0;
+  gap: var(--density-gap);
+  margin: var(--density-gap) var(--page-side-padding) 0;
   padding: 0;
 }
 
@@ -60,7 +60,7 @@
 .toolbarRight {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--density-gap);
   flex-wrap: wrap;
 }
 
@@ -402,7 +402,8 @@
 }
 
 .cardTitle {
-  margin-right: 12px;
+  margin-right: 0;
+  max-width: 100%;
 }
 
 .cardBadges {
@@ -427,6 +428,54 @@
 .metaLabel {
   color: hsl(var(--muted-foreground));
   opacity: 0.75;
+}
+
+.typeBadge {
+  background: hsl(var(--primary) / 0.08);
+  color: hsl(var(--foreground));
+  border-color: hsl(var(--primary) / 0.28);
+}
+
+.typeBadge.functional {
+  background: hsl(221 83% 92%);
+  color: hsl(221 83% 34%);
+  border-color: hsl(221 83% 72%);
+}
+
+.typeBadge.non_functional {
+  background: hsl(262 83% 94%);
+  color: hsl(262 70% 38%);
+  border-color: hsl(262 83% 76%);
+}
+
+.typeBadge.business_rule {
+  background: hsl(142 71% 90%);
+  color: hsl(142 76% 27%);
+  border-color: hsl(142 71% 70%);
+}
+
+.typeBadge.constraint {
+  background: hsl(25 95% 90%);
+  color: hsl(25 95% 33%);
+  border-color: hsl(25 95% 72%);
+}
+
+.typeBadge.security {
+  background: hsl(0 84% 92%);
+  color: hsl(0 74% 38%);
+  border-color: hsl(0 84% 76%);
+}
+
+.typeBadge.performance {
+  background: hsl(199 89% 92%);
+  color: hsl(199 89% 30%);
+  border-color: hsl(199 89% 72%);
+}
+
+.typeBadge.usability {
+  background: hsl(330 81% 93%);
+  color: hsl(330 72% 36%);
+  border-color: hsl(330 81% 75%);
 }
 
 .priorityBadge {
@@ -464,7 +513,7 @@
 }
 
 .cardDescription {
-  margin-bottom: 2px;
+  margin-bottom: 0;
 }
 
 .coverageSection {

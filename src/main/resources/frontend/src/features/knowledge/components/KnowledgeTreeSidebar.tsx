@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ExternalLink, GitBranch, Loader2, Pencil, Plus, Save, TextCursorInput, Trash2 } from 'lucide-react';
+import { ExternalLink, Loader2, Pencil, Plus, Save, TextCursorInput, Trash2 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { Button, ModalOverlay } from '../../../components';
@@ -18,9 +18,6 @@ const TREE_COLLAPSED_STORAGE_PREFIX = 'knowledge-tree-collapsed:';
 const TREE_SORT_STEP = 10;
 const MAX_PAGE_TITLE_LENGTH = 255;
 const PAGE_TITLE_TOO_LONG_MESSAGE = 'Название не должно быть длиннее 255 символов';
-const DECOMPOSITION_FINAL_STATUSES = new Set(['COMPLETED', 'FAILED', 'CANCELLED']);
-const DECOMPOSITION_POLL_INTERVAL_MS = 2500;
-const DECOMPOSITION_MAX_POLLS = 60;
 
 interface KnowledgeTreeSidebarProps {
   currentSpaceId?: string | null;
@@ -34,7 +31,6 @@ interface KnowledgeTreeSidebarProps {
 
 const toSidebarId = (item: UnifiedItem) => item.treeNodeId ? `tree:${item.treeNodeId}` : `${item.type}:${item.id}`;
 const getNodeParentId = (item?: UnifiedItem | null) => item?.parentTreeNodeId ?? null;
-const wait = (ms: number) => new Promise(resolve => window.setTimeout(resolve, ms));
 
 const readCollapsedTreeNodeIds = (storageKey: string) => {
   try {
@@ -105,7 +101,6 @@ export const KnowledgeTreeSidebar: React.FC<KnowledgeTreeSidebarProps> = ({
   const [renameTitle, setRenameTitle] = useState('');
   const [renameError, setRenameError] = useState('');
   const [isRenamingPage, setIsRenamingPage] = useState(false);
-  const [decomposingItemId, setDecomposingItemId] = useState<string | null>(null);
   const [deletingPageId, setDeletingPageId] = useState<string | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const treeStorageScope = currentSpaceId ?? 'all';
@@ -203,76 +198,6 @@ export const KnowledgeTreeSidebar: React.FC<KnowledgeTreeSidebarProps> = ({
       queryClient.invalidateQueries({ queryKey: ['space-pages'] }),
     ]);
   }, [queryClient]);
-
-  const hasGeneratedFragments = useCallback((item: UnifiedItem) => {
-    if (item.type === 'file') {
-      return visibleItems.some(candidate => (
-        candidate.type === 'page'
-        && candidate.sourceFileId === item.id
-        && candidate.testModelSource
-      ));
-    }
-
-    if (item.type === 'page') {
-      return visibleItems.some(candidate => (
-        candidate.type === 'page'
-        && candidate.sourcePageId === item.id
-        && candidate.testModelSource
-      ));
-    }
-
-    return false;
-  }, [visibleItems]);
-
-  const pollDecompositionRun = useCallback(async (runId: string, title: string) => {
-    for (let attempt = 0; attempt < DECOMPOSITION_MAX_POLLS; attempt += 1) {
-      await wait(DECOMPOSITION_POLL_INTERVAL_MS);
-      const run = await knowledgeApi.getKnowledgeDecompositionRun(runId);
-      if (!DECOMPOSITION_FINAL_STATUSES.has(run.status)) {
-        continue;
-      }
-
-      await refreshKnowledgeQueries();
-      if (run.status === 'COMPLETED') {
-        toast.success(`Декомпозиция завершена: ${title}. Создано ${run.createdCount}, обновлено ${run.updatedCount}, ошибок ${run.errorCount}`);
-      } else {
-        toast.error(run.errorMessage || `Декомпозиция не завершилась: ${title}`);
-      }
-      return;
-    }
-  }, [refreshKnowledgeQueries]);
-
-  const handleStartDecomposition = useCallback(async (item: UnifiedItem) => {
-    if (item.type === 'folder') {
-      return;
-    }
-
-    if (hasGeneratedFragments(item)) {
-      const shouldContinue = window.confirm(
-        'У источника уже есть дочерние страницы требований. Повторный запуск обновит или дополнит их без создания дубликатов.'
-      );
-      if (!shouldContinue) {
-        return;
-      }
-    }
-
-    setDecomposingItemId(item.id);
-    try {
-      const request = { spaceId: item.spaceId ?? currentSpaceId ?? null };
-      const run = item.type === 'file'
-        ? await knowledgeApi.startFileDecompositionRun(item.id, request)
-        : await knowledgeApi.startPageDecompositionRun(item.id, request);
-
-      toast.success('Декомпозиция запущена');
-      await refreshKnowledgeQueries();
-      void pollDecompositionRun(run.id, item.title);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Не удалось запустить декомпозицию';
-      toast.error(message);
-    } finally {
-      setDecomposingItemId(null);
-    }
-  }, [currentSpaceId, hasGeneratedFragments, pollDecompositionRun, refreshKnowledgeQueries]);
 
   const getOpenHref = useCallback((item: UnifiedItem) => {
     if (item.type === 'folder') {
@@ -472,7 +397,6 @@ export const KnowledgeTreeSidebar: React.FC<KnowledgeTreeSidebarProps> = ({
       const hasNestedItems = item.type === 'page'
         && Boolean(item.treeNodeId && pageNodeIdsWithChildren.has(item.treeNodeId));
       const isCollapsed = Boolean(item.treeNodeId && collapsedTreeNodeIds.has(item.treeNodeId));
-      const isStartingDecomposition = decomposingItemId === item.id;
       const isDeletingPage = deletingPageId === item.id;
       const itemActions = item.type === 'folder'
         ? []
@@ -493,17 +417,6 @@ export const KnowledgeTreeSidebar: React.FC<KnowledgeTreeSidebarProps> = ({
             },
           ]
             : []),
-          {
-            key: 'decompose',
-            label: isStartingDecomposition ? 'Запуск...' : 'Декомпозировать',
-            icon: isStartingDecomposition
-              ? <Loader2 size={14} className={styles.spinner} />
-              : <GitBranch size={14} />,
-            onClick: () => {
-              void handleStartDecomposition(item);
-            },
-            disabled: isStartingDecomposition,
-          },
           {
             key: 'edit',
             label: 'Редактировать',
@@ -562,7 +475,7 @@ export const KnowledgeTreeSidebar: React.FC<KnowledgeTreeSidebarProps> = ({
         actions,
       };
     });
-  }, [collapsedTreeNodeIds, creatingSubpageNodeId, decomposingItemId, deletingPageId, displayedItems, getEditHref, getOpenHref, handleCreateSubpage, handleDeletePage, handleOpenRenamePageModal, handleOpenTreeItem, handleStartDecomposition, navigateWithTransition, pageNodeIdsWithChildren, showEditActions, toggleTreeNodeCollapsed, warmTreeItem]);
+  }, [collapsedTreeNodeIds, creatingSubpageNodeId, deletingPageId, displayedItems, getEditHref, getOpenHref, handleCreateSubpage, handleDeletePage, handleOpenRenamePageModal, handleOpenTreeItem, navigateWithTransition, pageNodeIdsWithChildren, showEditActions, toggleTreeNodeCollapsed, warmTreeItem]);
 
   const itemBySidebarId = useMemo(() => {
     return new Map(visibleItems.map((item) => [toSidebarId(item), item]));

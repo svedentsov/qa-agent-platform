@@ -40,7 +40,7 @@
   display: flex;
   min-height: 0;
   min-width: 0;
-  padding: 1rem 16px 16px;
+  padding: var(--density-gap);
   box-sizing: border-box;
 }
 

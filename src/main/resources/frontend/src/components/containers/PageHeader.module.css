@@ -3,10 +3,10 @@
 .pageHeader {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: var(--density-gap);
   width: 100%;
   box-sizing: border-box;
-  padding: 0 1.5rem;
+  padding: 0 var(--page-side-padding);
   height: 48px;
   min-height: 48px;
   border-bottom: 1px solid hsl(var(--border-subtle));
@@ -23,7 +23,7 @@
 .headerContent {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--density-gap);
   flex: 0 0 auto;
 }
 
@@ -43,7 +43,7 @@
 
 .headerBadges {
   display: flex;
-  gap: 8px;
+  gap: var(--density-gap);
 }
 
 .headerSubtitle {
@@ -66,6 +66,6 @@
 .headerActions {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--density-gap);
   margin-left: auto;
 }

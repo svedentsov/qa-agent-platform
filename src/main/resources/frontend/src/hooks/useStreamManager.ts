@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { Message, ThinkingStep, ChatSession, PromptUsage } from '../types';
+import { Message, ThinkingStep, ChatSession, PromptUsage, ChatInteractionMode } from '../types';
 import { streamChatResponse } from '../api';
 import { useNotificationStore } from '../state/notificationStore';
 import { useSessionStore } from '../state/sessionStore';
@@ -22,7 +22,8 @@ export function useStreamManager() {
     knowledgePageIds?: string[],
     parentMessageId?: string,
     promptUsages?: PromptUsage[],
-    modelName?: string
+    modelName?: string,
+    interactionMode?: ChatInteractionMode
   ) => {
     const abortController = startStreamInStore(assistantMessageId, sessionId);
     let collectedThinkingSteps: ThinkingStep[] = [];
@@ -33,10 +34,11 @@ export function useStreamManager() {
       createdAt: new Date().toISOString(),
       isStreaming: false,
       parentId: parentMessageId ? parentMessageId : (historyForContext.length > 0 ? historyForContext[historyForContext.length - 1].id : undefined),
+      interactionMode,
     };
 
     try {
-      for await (const event of streamChatResponse(query, sessionId, abortController.signal, historyForContext, fileIds, knowledgePageIds, parentMessageId, promptUsages, modelName)) {
+      for await (const event of streamChatResponse(query, sessionId, abortController.signal, historyForContext, fileIds, knowledgePageIds, parentMessageId, promptUsages, modelName, interactionMode)) {
         switch (event.type) {
             case 'task_started':
                 finalMessage.taskId = event.taskId;

@@ -7,8 +7,8 @@
 }
 
 .chatInputForm {
-    width: calc(100% - 32px);
-    margin: 0 16px 16px;
+    width: calc(100% - (2 * var(--page-side-padding)));
+    margin: 0 var(--page-side-padding) var(--density-gap);
     display: flex;
     flex-direction: column;
 }
@@ -26,20 +26,31 @@
 }
 
 .inputWrapper {
-    --composer-action-inset: 0.5rem;
+    --composer-background: hsl(var(--background));
     --composer-border-color: var(--openai-tile-border, #cdcdcd);
     --composer-border-color-hover: var(--openai-tile-border-hover, #8f8f8f);
     --composer-border-color-active: #5f5f5f;
     --composer-shadow: 0 8px 24px rgb(0 0 0 / 0.07), 0 1px 2px rgb(0 0 0 / 0.04);
     --composer-shadow-hover: 0 10px 28px rgb(0 0 0 / 0.08), 0 1px 3px rgb(0 0 0 / 0.05);
+    --composer-control-border: #d1d9e0;
+    --composer-control-border-soft: rgb(209 217 224 / 0.7);
+    --composer-control-foreground: #59636e;
+    --composer-control-foreground-strong: #25292e;
+    --composer-control-hover-background: hsl(var(--accent));
+    --composer-font-family: "Mona Sans VF", -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+    --composer-button-height: 32px;
+    --composer-button-square-size: var(--composer-button-height);
+    --button-height: var(--composer-button-height);
+    --button-square-size: var(--composer-button-square-size);
     flex-grow: 1;
     display: flex;
     flex-direction: column;
-    background-color: hsl(var(--background));
+    background-color: var(--composer-background);
     border: 1px solid var(--composer-border-color);
-    border-radius: var(--radius);
-    min-height: 52px;
+    border-radius: 12px;
+    min-height: 80px;
     box-sizing: border-box;
+    font-family: var(--composer-font-family);
     position: relative;
     overflow: visible;
     box-shadow: var(--composer-shadow);
@@ -47,38 +58,56 @@
 }
 
 .inputWrapper:hover {
-    background-color: hsl(var(--background));
+    background-color: var(--composer-background);
     border-color: var(--composer-border-color-hover);
+    box-shadow: var(--composer-shadow-hover);
 }
 
 .inputWrapper:active,
 .inputWrapper:focus-within {
-    background-color: hsl(var(--background));
+    background-color: var(--composer-background);
     border-color: var(--composer-border-color-active);
+    box-shadow: var(--composer-shadow);
 }
 
 :global(:root[data-color-mode="dark"]) .inputWrapper {
+    --composer-background: hsl(var(--background));
+    --composer-border-color: hsl(var(--border));
+    --composer-border-color-hover: hsl(var(--muted-foreground));
+    --composer-border-color-active: hsl(var(--foreground) / 0.45);
     --composer-shadow: 0 10px 28px rgb(0 0 0 / 0.28), 0 1px 2px rgb(0 0 0 / 0.2);
     --composer-shadow-hover: 0 12px 32px rgb(0 0 0 / 0.32), 0 1px 3px rgb(0 0 0 / 0.24);
+    --composer-control-border: hsl(var(--border));
+    --composer-control-border-soft: hsl(var(--border-subtle));
+    --composer-control-foreground: hsl(var(--muted-foreground));
+    --composer-control-foreground-strong: hsl(var(--foreground));
+    --composer-control-hover-background: hsl(var(--accent));
 }
 
 .editableArea {
     flex: 1;
-    padding: 0.85rem 1rem;
-    min-height: 20px;
+    padding: 8px;
+    min-height: 24px;
     max-height: min(16rem, 35vh);
     overflow-y: auto;
-    color: hsl(var(--muted-foreground));
-    font-family: var(--font-family-sans);
-    font-size: var(--font-size-base);
-    line-height: 1.5;
+    color: hsl(var(--foreground));
+    font-family: var(--composer-font-family);
+    font-size: 16px;
+    font-weight: var(--font-weight-normal);
+    line-height: 24px;
     outline: none;
     word-break: break-word;
+    border-radius: 11px 11px 0 0;
 }
 
 .editableArea[contenteditable=true]:empty:before {
-    content: attr(placeholder);
-    color: hsl(var(--muted-foreground));
+    content: attr(data-placeholder);
+    color: var(--composer-control-foreground);
+    font-family: var(--composer-font-family);
+    font-size: 16px;
+    font-weight: var(--font-weight-normal);
+    line-height: 24px;
+    opacity: 1;
     pointer-events: none;
     display: block;
 }
@@ -180,7 +209,7 @@
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 0.4rem;
+    gap: 8px;
     min-width: 0;
     padding: 0;
 }
@@ -190,16 +219,20 @@
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    background-color: hsl(var(--accent));
-    border: 1px solid hsl(var(--border-subtle));
+    background-color: transparent;
+    border: 1px solid var(--composer-control-border-soft);
     border-radius: 6px;
-    padding: 0 0.5rem;
-    height: 26px;
-    font-size: 0.75rem;
+    padding: 0 12px;
+    height: 32px;
+    color: var(--composer-control-foreground);
+    font-family: var(--composer-font-family);
+    font-size: 14px;
+    font-weight: var(--font-weight-medium);
+    line-height: 21px;
 }
 
 .contextPill {
-    color: hsl(var(--muted-foreground));
+    color: var(--composer-control-foreground);
 }
 
 .contextPill svg {
@@ -231,31 +264,40 @@
 }
 
 .submitButton {
-    display: flex;
+    display: inline-grid;
     align-items: center;
     justify-content: center;
+    place-items: center;
     flex-shrink: 0;
-    height: 36px;
-    width: 36px;
-    background-color: hsl(var(--primary));
-    color: hsl(var(--primary-foreground));
-    border: 1px solid hsl(var(--border-subtle));
-    border-radius: var(--radius);
+    height: var(--button-height);
+    width: var(--button-square-size);
+    padding: 0;
+    background-color: #000;
+    color: #fff;
+    border: 1px solid #000;
+    border-radius: 6px;
     cursor: pointer;
-    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
-    transition: background-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+    font-family: var(--composer-font-family);
+    font-size: 14px;
+    font-weight: var(--font-weight-medium);
+    line-height: 21px;
+    box-shadow: none;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .submitButton:not(:disabled):hover {
-    background-color: hsl(var(--primary) / 0.9);
-    transform: scale(1.06);
+    background-color: #1f2328;
+    border-color: #1f2328;
+    color: #fff;
 }
 
 .submitButton:disabled {
-    background-color: hsl(var(--secondary));
-    color: hsl(var(--muted-foreground));
-    box-shadow: none;
+    background-color: #000;
+    border-color: #000;
+    color: #fff;
     cursor: not-allowed;
+    opacity: 0.35;
+    box-shadow: none;
 }
 
 .submitTooltip {
@@ -267,10 +309,14 @@
 .toolbarRow {
     display: flex;
     align-items: center;
-    gap: 0.25rem;
-    padding: 0.25rem var(--composer-action-inset) var(--composer-action-inset) 0.5rem;
-    background-color: hsl(var(--background));
-    border-radius: 0 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px);
+    box-sizing: border-box;
+    height: calc(var(--button-height) + 8px);
+    min-height: calc(var(--button-height) + 8px);
+    gap: 8px;
+    padding: 0 8px 8px;
+    background-color: transparent;
+    border-radius: 0 0 11px 11px;
+    font-family: var(--composer-font-family);
 }
 
 .toolbarSpacer {
@@ -310,27 +356,80 @@
 }
 
 .toolbarButton {
-    display: flex;
+    display: inline-grid;
     align-items: center;
     justify-content: center;
-    width: 36px;
-    height: 36px;
-    color: hsl(var(--muted-foreground));
-    border: none;
+    place-items: center;
+    width: var(--button-square-size);
+    height: var(--button-height);
+    padding: 0;
+    color: var(--composer-control-foreground);
+    border: 1px solid var(--composer-control-border);
     background: transparent;
     cursor: pointer;
-    transition: color 0.2s, background-color 0.2s;
+    font-family: var(--composer-font-family);
+    font-size: 14px;
+    font-weight: var(--font-weight-medium);
+    line-height: 21px;
+    transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
     border-radius: 6px;
+    box-shadow: rgb(31 35 40 / 0.04) 0 1px 0 0;
 }
 
 .toolbarButton:hover:not(:disabled) {
-    color: hsl(var(--foreground));
-    background-color: hsl(var(--accent));
+    color: var(--composer-control-foreground-strong);
+    background-color: var(--composer-control-hover-background);
+    border-color: var(--composer-control-border-soft);
 }
 
 .toolbarButton:disabled {
     opacity: 0.5;
     cursor: not-allowed;
+}
+
+.modeToggleButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    gap: 8px;
+    height: var(--button-height);
+    min-width: 0;
+    padding: 0 12px;
+    color: var(--composer-control-foreground-strong);
+    border: 1px solid var(--composer-control-border-soft);
+    background: transparent;
+    cursor: pointer;
+    font-family: var(--composer-font-family);
+    font-size: 14px;
+    font-weight: var(--font-weight-medium);
+    line-height: 21px;
+    transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    border-radius: 6px;
+    box-shadow: rgb(31 35 40 / 0.04) 0 1px 0 0;
+}
+
+.modeToggleButton:hover:not(:disabled),
+.modeToggleButtonActive {
+    color: var(--composer-control-foreground-strong);
+    background-color: var(--composer-control-hover-background);
+    border-color: var(--composer-control-border-soft);
+}
+
+.modeToggleButton:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.modeToggleButton span {
+    white-space: nowrap;
+}
+
+.toolbarButton svg,
+.submitButton svg,
+.modeToggleButton svg {
+    width: 16px;
+    height: 16px;
 }
 
 .modelSelector {
@@ -342,28 +441,29 @@
 .modelButton {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
-    gap: 0.25rem;
+    justify-content: space-between;
+    gap: 4px;
     max-width: min(16rem, 30vw);
-    height: 36px;
-    padding: 0 0.35rem;
-    border: 0;
-    border-radius: 8px;
+    height: var(--button-height);
+    padding: 0 12px;
+    border: 1px solid transparent;
+    border-radius: 6px;
     background-color: transparent;
-    color: hsl(var(--muted-foreground));
+    color: var(--composer-control-foreground);
     cursor: pointer;
-    font-family: var(--font-family-sans);
-    font-size: var(--font-size-base);
-    font-weight: var(--font-weight-normal);
-    line-height: 1.5;
+    font-family: var(--composer-font-family);
+    font-size: 14px;
+    font-weight: var(--font-weight-medium);
+    line-height: 21px;
     box-shadow: none;
-    transition: color 0.15s ease;
+    transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .modelButton:hover:not(:disabled),
 .modelButtonActive {
-    background-color: transparent;
-    color: hsl(var(--muted-foreground));
+    background-color: var(--composer-control-hover-background);
+    border-color: var(--composer-control-border-soft);
+    color: var(--composer-control-foreground-strong);
     box-shadow: none;
 }
 
@@ -387,30 +487,16 @@
     line-height: inherit;
 }
 
-.modelChevronOpen {
-    transform: rotate(180deg);
-}
-
-.modelButton svg {
-    flex-shrink: 0;
-    color: hsl(var(--muted-foreground));
-    transition: color 0.15s ease, transform 0.15s ease;
-}
-
-.modelButton:hover:not(:disabled) svg,
-.modelButtonActive svg {
-    color: hsl(var(--muted-foreground));
-}
-
 .submitButtonSlot {
     display: inline-flex;
     flex: 0 0 auto;
+    height: var(--button-height);
 }
 
 @media (max-width: 720px) {
     .chatInputForm {
-        width: calc(100% - 32px);
-        margin-bottom: 16px;
+        width: calc(100% - (2 * var(--page-side-padding)));
+        margin-bottom: var(--density-gap);
     }
 
     .editableArea {
@@ -418,7 +504,7 @@
     }
 
     .toolbarRow {
-        gap: 0.125rem;
+        gap: 8px;
     }
 
     .composerStatus {
@@ -427,9 +513,9 @@
 
     .modelButton {
         max-width: 7rem;
-        height: 36px;
-        padding-inline: 0.5rem;
-        font-size: var(--font-size-base);
+        height: var(--button-height);
+        padding-inline: 12px;
+        font-size: 14px;
     }
 
 }

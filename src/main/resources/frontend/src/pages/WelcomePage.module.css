@@ -1,5 +1,5 @@
 .welcomeContainer {
-    padding: 2rem;
+    padding: var(--density-gap);
     text-align: center;
     color: hsl(var(--muted-foreground));
     display: flex;

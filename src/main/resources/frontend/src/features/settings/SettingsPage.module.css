@@ -10,7 +10,7 @@
     width: 240px;
     background-color: hsl(var(--secondary) / 0.5);
     border-right: 1px solid hsl(var(--border));
-    padding: 1.5rem 0.75rem;
+    padding: var(--density-gap);
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
@@ -75,7 +75,7 @@
 }
 
 .contentWrapper {
-    padding: 2rem 3rem;
+    padding: var(--density-gap);
     max-width: 1000px;
     box-sizing: border-box;
 }
@@ -83,7 +83,7 @@
 .panel {
     display: flex;
     flex-direction: column;
-    gap: 2rem;
+    gap: var(--density-gap);
     max-width: 800px;
     animation: fadeIn 0.3s ease-out;
 }

@@ -114,6 +114,7 @@ export const PromptPickerMenu: FC<PromptPickerMenuProps> = ({
                         <button
                             type="button"
                             className={selectionPopoverStyles.clearButton}
+                            data-button-height="auto"
                             onMouseDown={(event: MouseEvent<HTMLButtonElement>) => event.preventDefault()}
                             onClick={() => onSearchTermChange('')}
                             aria-label="Очистить поиск"
@@ -130,6 +131,7 @@ export const PromptPickerMenu: FC<PromptPickerMenuProps> = ({
                         key={prompt.id}
                         type="button"
                         className={`${selectionPopoverStyles.item} ${selectedPrompt?.id === prompt.id ? selectionPopoverStyles.itemActive : ''}`}
+                        data-button-height="auto"
                         onMouseEnter={() => setSelectedPromptId(prompt.id)}
                         onClick={() => onSelectPrompt(prompt)}
                         role="option"

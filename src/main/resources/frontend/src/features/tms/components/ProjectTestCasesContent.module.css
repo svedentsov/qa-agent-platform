@@ -45,10 +45,10 @@
     justify-content: space-between;
     height: 48px;
     min-height: 48px;
-    padding: 0 1.5rem;
+    padding: 0 var(--page-side-padding);
     border-bottom: 1px solid hsl(var(--border-subtle));
     background-color: hsl(var(--background));
-    gap: 1rem;
+    gap: var(--density-gap);
     position: sticky;
     top: 0;
     z-index: 10;
@@ -67,6 +67,23 @@
     font-weight: 600;
     color: hsl(var(--foreground));
     white-space: nowrap;
+}
+
+.pageTabs {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.container .pageTabs.pageTabs {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.pageTabs::-webkit-scrollbar {
+    display: none;
 }
 
 /* Tabs styles moved to components/Tabs.module.css */
@@ -223,7 +240,7 @@
 .testCasesListContainer {
     display: flex;
     flex-direction: column;
-    gap: 1.5rem;
+    gap: var(--density-gap);
     flex: 1;
     min-height: 0;
     overflow: hidden;
@@ -255,15 +272,15 @@
     justify-content: space-between;
     align-items: center;
     flex-wrap: wrap;
-    gap: 1rem;
-    margin-bottom: 1rem;
-    padding: 0 1.5rem;
+    gap: var(--density-gap);
+    margin-bottom: var(--density-gap);
+    padding: 0 var(--page-side-padding);
 }
 
 .searchFilterContainer {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: var(--density-gap);
 }
 
 /* Header Actions Left - aligned with page title */
@@ -349,13 +366,15 @@
 }
 
 .searchInput {
-    padding: 0.5rem 2rem 0.5rem 2.5rem;
+    height: var(--search-height);
+    padding: 0 2rem 0 2.5rem;
     border: 1px solid hsl(var(--border-subtle));
     border-radius: var(--radius);
     background: hsl(var(--background));
     color: hsl(var(--foreground));
     font-size: 0.875rem;
     width: 250px;
+    box-sizing: border-box;
     transition: border-color 0.2s, box-shadow 0.2s;
 }
 
@@ -459,11 +478,11 @@
     background: hsl(var(--card));
     border: 1px solid hsl(var(--border-subtle));
     border-radius: var(--radius);
-    padding: 1rem;
-    margin: 0 1.5rem 1rem;
+    padding: var(--density-gap);
+    margin: 0 var(--page-side-padding) var(--density-gap);
     display: flex;
     flex-direction: column;
-    gap: 1rem;
+    gap: var(--density-gap);
 }
 
 .filterGroup {
@@ -638,9 +657,9 @@
 .tableWrapper {
     flex: 1;
     min-height: 0;
-    margin: 16px;
-    width: calc(100% - 32px);
-    max-width: calc(100% - 32px);
+    margin: var(--density-gap) var(--page-side-padding);
+    width: calc(100% - (var(--page-side-padding) * 2));
+    max-width: calc(100% - (var(--page-side-padding) * 2));
     background: hsl(var(--card));
     border: 1px solid hsl(var(--border-subtle));
     border-radius: var(--radius);
@@ -653,7 +672,7 @@
     overflow: hidden;
     display: flex;
     flex-direction: column;
-    margin: 16px;
+    margin: var(--density-gap) 0;
 }
 
 .testCaseCard {
@@ -717,7 +736,7 @@
     color: hsl(var(--muted-foreground));
     background: hsl(var(--background));
     min-height: 40vh;
-    margin: 16px;
+    margin: var(--density-gap) var(--page-side-padding);
     border: 1px solid hsl(var(--border-subtle));
     border-radius: var(--radius);
 }

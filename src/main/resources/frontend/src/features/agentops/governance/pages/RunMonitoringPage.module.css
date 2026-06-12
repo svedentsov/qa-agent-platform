@@ -1,7 +1,7 @@
 .monitorPage {
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr);
-  gap: 12px;
+  gap: var(--density-gap);
   min-height: calc(100vh - 40px);
   color: #0f172a;
 }
@@ -9,7 +9,7 @@
 .topHeader {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--density-gap);
   min-height: 56px;
 }
 

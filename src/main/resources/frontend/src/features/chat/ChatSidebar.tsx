@@ -16,6 +16,8 @@ interface ChatSidebarProps {
   currentSessionId: string | null;
 }
 
+let savedChatSidebarScrollTop = 0;
+
 const useScrollDetection = (ref: RefObject<HTMLElement>): boolean => {
     const [isScrollable, setIsScrollable] = React.useState(false);
     useLayoutEffect(() => {
@@ -43,6 +45,42 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
   const contentRef = useRef<HTMLDivElement>(null);
   const isContentScrollable = useScrollDetection(contentRef);
 
+  const saveSidebarScrollPosition = useCallback(() => {
+    const element = contentRef.current;
+    if (!element || debouncedSearchTerm.trim()) {
+      return;
+    }
+    savedChatSidebarScrollTop = element.scrollTop;
+  }, [debouncedSearchTerm]);
+
+  useLayoutEffect(() => {
+    const element = contentRef.current;
+    if (!element || debouncedSearchTerm.trim() || isLoading) {
+      return;
+    }
+
+    const frameId = requestAnimationFrame(() => {
+      const maxScrollTop = Math.max(0, element.scrollHeight - element.clientHeight);
+      element.scrollTop = Math.min(savedChatSidebarScrollTop, maxScrollTop);
+    });
+
+    return () => cancelAnimationFrame(frameId);
+  }, [debouncedSearchTerm, isLoading, sessions.length]);
+
+  useLayoutEffect(() => {
+    const element = contentRef.current;
+    if (!element) {
+      return;
+    }
+
+    element.addEventListener('scroll', saveSidebarScrollPosition, { passive: true });
+
+    return () => {
+      saveSidebarScrollPosition();
+      element.removeEventListener('scroll', saveSidebarScrollPosition);
+    };
+  }, [saveSidebarScrollPosition]);
+
   const activeSessionIds = useMemo(() => {
       const ids = new Set<string>();
       activeStreams.forEach((taskState) => {
@@ -58,8 +96,9 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
   }, [createChat, navigate, setSearchTerm]);
 
   const handleNavigation = useCallback((sessionId: string) => {
+    saveSidebarScrollPosition();
     navigate(`/chat?sessionId=${sessionId}`);
-  }, [navigate]);
+  }, [navigate, saveSidebarScrollPosition]);
 
   const handleDelete = useCallback((sessionId: string) => {
     if (window.confirm(`Вы уверены, что хотите удалить этот чат?`)) {
@@ -107,7 +146,11 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
         />
       </div>
 
-      <ScrollOverlay ref={contentRef} className={styles.sidebarContent}>
+      <ScrollOverlay
+        ref={contentRef}
+        className={styles.sidebarContent}
+        hideScrollbarsWhenIdle
+      >
         <ChatList
           sessions={sessions}
           isLoading={isLoading}

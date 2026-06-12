@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { v4 as uuidv4 } from 'uuid';
-import { Message, ChatSession, PromptUsage } from '../types';
+import { Message, ChatSession, PromptUsage, ChatInteractionMode } from '../types';
 import { useStreamManager } from './useStreamManager';
 import { useStreamingStore } from '../state/streamingStore';
 import { useFileSelectionStore } from '../state/useFileSelectionStore';
@@ -33,7 +33,7 @@ const useFileAttachment = (sessionId: string) => {
 const useMessageSender = (sessionId: string) => {
     const queryClient = useQueryClient();
     const { startStream, stopStream } = useStreamManager();
-    const sendMessage = useCallback((inputText: string, fileIds?: string[], knowledgePageIds?: string[], promptUsages?: PromptUsage[], modelName?: string) => {
+    const sendMessage = useCallback((inputText: string, fileIds?: string[], knowledgePageIds?: string[], promptUsages?: PromptUsage[], modelName?: string, interactionMode: ChatInteractionMode = 'CHAT') => {
         const userMessage: Message = {
             id: uuidv4(),
             type: 'user',
@@ -41,7 +41,8 @@ const useMessageSender = (sessionId: string) => {
             createdAt: new Date().toISOString(),
             fileIds,
             promptUsages,
-            modelName
+            modelName,
+            interactionMode
         };
 
         const assistantMessage: Message = {
@@ -76,7 +77,7 @@ const useMessageSender = (sessionId: string) => {
             });
         });
 
-        startStream(sessionId, inputText, assistantMessage.id, [...(queryClient.getQueryData<Message[]>(['messages', sessionId]) || []).slice(0, -1), userMessage], fileIds, knowledgePageIds, undefined, promptUsages, modelName);
+        startStream(sessionId, inputText, assistantMessage.id, [...(queryClient.getQueryData<Message[]>(['messages', sessionId]) || []).slice(0, -1), userMessage], fileIds, knowledgePageIds, undefined, promptUsages, modelName, interactionMode);
     }, [queryClient, sessionId, startStream]);
 
     const regenerateMessage = useCallback((messageToRegenerate: Message, currentMessages: Message[]) => {
@@ -127,7 +128,7 @@ const useMessageSender = (sessionId: string) => {
         queryClient.setQueryData<Message[]>(['messages', sessionId], (old = []) => [...old, newAssistantMessage]);
 
         const modelName = userMessage.modelName ?? (messageToRegenerate.type === 'assistant' ? messageToRegenerate.generationStats?.model : undefined);
-        startStream(sessionId, userMessage.text, newAssistantMessage.id, historySlice, userMessage.fileIds, undefined, parentMessageId, userMessage.promptUsages, modelName);
+        startStream(sessionId, userMessage.text, newAssistantMessage.id, historySlice, userMessage.fileIds, undefined, parentMessageId, userMessage.promptUsages, modelName, userMessage.interactionMode);
     }, [queryClient, sessionId, startStream]);
 
     return { sendMessage, regenerateMessage, stopStream };

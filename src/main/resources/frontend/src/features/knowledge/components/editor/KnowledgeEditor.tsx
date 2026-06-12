@@ -2,7 +2,7 @@
  * Основной компонент WYSIWYG редактора для Базы знаний.
  * Использует Lexical 0.21.0 с классическим Plugin API.
  */
-import React, { FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { FC, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { LexicalComposer } from '@lexical/react/LexicalComposer';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
@@ -94,6 +94,7 @@ const TOC_SCROLL_OFFSET = 24;
 const TOC_ACTIVE_OFFSET = 32;
 const TOC_BOTTOM_EDGE_THRESHOLD = 2;
 const EDITOR_SCROLL_CONTAINER_SELECTOR = '[data-knowledge-editor-scroll="true"]';
+const INITIAL_VIEWPORT_RESET_DELAYS_MS = [0, 80, 240, 500, 1_000, 1_800];
 type TocHeadingItem = Omit<TableOfContentsItem, 'level'> & { level: number };
 
 function normalizeCodeFenceStartMatch(startMatch: Array<string>): Array<string> {
@@ -104,6 +105,16 @@ function normalizeCodeFenceStartMatch(startMatch: Array<string>): Array<string> 
 
 function getContentSurface(scrollContainer: HTMLElement): HTMLElement {
   return scrollContainer.querySelector<HTMLElement>('[contenteditable]') ?? scrollContainer;
+}
+
+function resetScrollContainerToStart(scrollContainer: HTMLElement | null): void {
+  if (!scrollContainer) {
+    return;
+  }
+
+  scrollContainer.scrollTo({ left: 0, top: 0 });
+  scrollContainer.scrollLeft = 0;
+  scrollContainer.scrollTop = 0;
 }
 
 function getTocHeadingElements(scrollContainer: HTMLElement): HTMLHeadingElement[] {
@@ -302,10 +313,12 @@ function importMarkdownIntoEditor(markdown: string): void {
   const normalizedMarkdown = normalizeImportedMarkdownContent(markdown);
   if (normalizedMarkdown.trim()) {
     $convertFromMarkdownString(normalizedMarkdown, MARKDOWN_TRANSFORMERS);
+    root.selectStart();
     return;
   }
 
   root.append($createParagraphNode());
+  root.selectStart();
 }
 
 const SyncPlugin: FC<{
@@ -531,21 +544,45 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
 
   const getScrollContainer = useCallback(() => {
     const editorElement = editorContainerRef.current;
-    if (!editorElement) {
-      return null;
+
+    if (editorElement) {
+      return editorElement.matches(EDITOR_SCROLL_CONTAINER_SELECTOR)
+        ? editorElement
+        : editorElement.querySelector<HTMLElement>(EDITOR_SCROLL_CONTAINER_SELECTOR);
     }
 
-    return editorElement.matches(EDITOR_SCROLL_CONTAINER_SELECTOR)
-      ? editorElement
-      : editorElement.querySelector<HTMLElement>(EDITOR_SCROLL_CONTAINER_SELECTOR);
+    return document.querySelector<HTMLElement>(EDITOR_SCROLL_CONTAINER_SELECTOR);
   }, []);
 
-  useEffect(() => {
-    const frameId = window.requestAnimationFrame(() => {
-      getScrollContainer()?.scrollTo({ left: 0, top: 0 });
+  useLayoutEffect(() => {
+    if (!editable) {
+      return undefined;
+    }
+
+    let disposed = false;
+    const frameIds: number[] = [];
+    const timeoutIds: number[] = [];
+
+    const resetViewport = () => {
+      if (!disposed) {
+        resetScrollContainerToStart(getScrollContainer());
+      }
+    };
+
+    resetViewport();
+    frameIds.push(window.requestAnimationFrame(() => {
+      resetViewport();
+      frameIds.push(window.requestAnimationFrame(resetViewport));
+    }));
+    INITIAL_VIEWPORT_RESET_DELAYS_MS.forEach((delay) => {
+      timeoutIds.push(window.setTimeout(resetViewport, delay));
     });
 
-    return () => window.cancelAnimationFrame(frameId);
+    return () => {
+      disposed = true;
+      frameIds.forEach((frameId) => window.cancelAnimationFrame(frameId));
+      timeoutIds.forEach((timeoutId) => window.clearTimeout(timeoutId));
+    };
   }, [editable, getScrollContainer]);
 
   const refreshTableOfContents = useCallback(() => {
@@ -736,6 +773,7 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
             className={`${chatViewStyles.chatMessageContainer} ${styles.viewerScroll}`}
             data-knowledge-editor-scroll="true"
             hideHorizontalScrollbar
+            scrollRight={false}
             verticalOverlayScope="parent"
           >
             <div className={chatViewStyles.messagesWrapper}>
@@ -785,6 +823,7 @@ const KnowledgeEditor: FC<KnowledgeEditorProps> = ({
             ref={editorContainerRef}
             className={`${styles.editorContainer} ${styles.editorInner}`}
             data-knowledge-editor-scroll="true"
+            scrollRight={false}
             verticalOverlayScope={shouldShowTableOfContents ? 'parent' : 'self'}
           >
             {showPageTitle && (

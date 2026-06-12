@@ -1,13 +1,13 @@
 .page {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--density-gap);
   box-sizing: border-box;
   height: 100%;
   width: 100%;
   min-width: 0;
   overflow: auto;
-  padding: 20px;
+  padding: var(--density-gap) var(--page-side-padding);
   background: var(--page-background-color);
 }
 
@@ -136,7 +136,7 @@
 }
 
 .signalContractTablePanel {
-  overflow: hidden;
+  overflow: auto;
 }
 
 .signalContractTableHeader,
@@ -145,6 +145,7 @@
   grid-template-columns: minmax(220px, 1.6fr) 74px 58px 72px minmax(120px, 1fr) 70px 76px 116px 86px 92px;
   align-items: center;
   gap: 8px;
+  min-width: 1080px;
 }
 
 .signalContractTableHeader {
@@ -166,7 +167,9 @@
 
 .signalContractRow {
   width: 100%;
-  min-height: 54px;
+  height: auto !important;
+  min-height: 54px !important;
+  max-height: none !important;
   border: 0;
   border-bottom: 1px solid var(--border-color);
   background: #ffffff;
@@ -8839,7 +8842,9 @@ button.kpiTile {
   align-items: center;
   gap: 8px;
   min-width: 0;
-  min-height: 42px;
+  height: auto !important;
+  min-height: 42px !important;
+  max-height: none !important;
   border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #ffffff;
@@ -11784,7 +11789,9 @@ button.kpiTile {
   flex-direction: column;
   gap: 4px;
   width: 172px;
-  min-height: 96px;
+  height: auto !important;
+  min-height: 96px !important;
+  max-height: none !important;
   transform: translate(-50%, -50%);
   border: 2px solid var(--border-color);
   border-radius: 8px;
@@ -13553,7 +13560,9 @@ button.kpiTile {
 .domainUsageCell {
   display: grid;
   width: 132px;
-  min-height: 72px;
+  height: auto !important;
+  min-height: 72px !important;
+  max-height: none !important;
   gap: 4px;
   justify-items: start;
   border: 1px solid var(--border-color);
@@ -14001,7 +14010,7 @@ button.kpiTile {
 
 @media (max-width: 720px) {
   .page {
-    padding: 14px;
+    padding: var(--density-gap) var(--page-side-padding);
   }
 
   .pageTitle {
@@ -14081,10 +14090,10 @@ button.kpiTile {
 .inspectorPage {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--density-gap);
   min-height: 100%;
   overflow: auto;
-  padding: 20px 24px 24px;
+  padding: var(--density-gap) var(--page-side-padding);
   background: hsl(var(--background));
 }
 
@@ -16739,12 +16748,12 @@ button.kpiTile {
 
 @media (max-width: 640px) {
   .page {
-    padding: 16px 14px;
+    padding: var(--density-gap) var(--page-side-padding);
   }
 
   .pageHeader {
     align-items: stretch;
-    gap: 12px;
+    gap: var(--density-gap);
   }
 
   .titleBlock,

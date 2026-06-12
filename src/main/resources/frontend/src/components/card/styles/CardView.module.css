@@ -23,15 +23,16 @@
 .gridScroll {
     flex: 1;
     min-height: 0;
+    box-sizing: border-box;
+    padding: 0 var(--page-side-padding);
     overflow-y: auto;
     overflow-x: hidden;
 }
 
 .itemCard {
     display: flex;
-    gap: 16px;
-    padding: 16px;
-    padding-left: 13px;
+    gap: 12px;
+    padding: 14px;
     background: hsl(var(--background));
     border: 1px solid hsl(var(--border-subtle));
     border-radius: var(--radius);
@@ -153,6 +154,7 @@
     gap: 8px;
     flex: 1;
     min-width: 0;
+    overflow: hidden;
 }
 
 .enrichmentMessage {
@@ -185,15 +187,17 @@
     flex: 1;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
     min-width: 0;
 }
 
 .itemHeader {
     display: flex;
+    align-items: center;
     justify-content: space-between;
-    align-items: flex-start;
-    gap: 12px;
+    gap: 8px 12px;
+    margin-block: -2px;
+    min-width: 0;
 }
 
 .itemTitle {
@@ -205,8 +209,19 @@
     cursor: pointer;
     transition: color 0.15s;
     text-decoration: none;
-    display: inline;
-    width: fit-content;
+    display: block;
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: clip;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-size: 100% 100%;
+    mask-size: 100% 100%;
 }
 
 .itemTitle:hover {
@@ -216,7 +231,7 @@
 
 .itemTags {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     gap: 6px;
     flex-shrink: 0;
@@ -235,13 +250,13 @@
 }
 
 .stepsSection {
-    margin-top: 4px;
+    margin-top: 0;
 }
 
 .stepsList {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 6px;
 }
 
 .stepItem {
@@ -281,16 +296,20 @@
 .itemFooter {
     display: flex;
     justify-content: space-between;
-    align-items: center;
-    margin-top: 8px;
-    gap: 16px;
+    align-items: flex-start;
+    margin-top: 0;
+    padding-top: 10px;
+    border-top: 1px solid hsl(var(--border-subtle));
+    gap: 8px 16px;
     flex-wrap: wrap;
 }
 
 .footerLeft {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 6px 12px;
+    flex-wrap: wrap;
+    min-width: 0;
 }
 
 .footerRight {
@@ -321,8 +340,12 @@
 }
 
 .metaInfo {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     font-size: 12px;
     color: hsl(var(--muted-foreground));
+    line-height: 1.35;
 }
 
 .metaLabel {
@@ -514,7 +537,7 @@
 }
 
 @media (max-width: 768px) {
-    .grid {
+    .gridScroll {
         padding: 0 1rem;
     }
 

@@ -5,12 +5,13 @@ import styles from './SidebarButton.module.css';
 import tooltipStyles from './shared/tooltip.module.css';
 
 interface SidebarButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  icon: ReactNode;
+  icon?: ReactNode;
   label: string;
   isActive?: boolean;
+  isSubItem?: boolean;
 }
 
-export const SidebarButton: FC<SidebarButtonProps> = ({ icon, label, isActive, ...props }) => {
+export const SidebarButton: FC<SidebarButtonProps> = ({ icon, label, isActive, isSubItem, ...props }) => {
   const isCollapsed = useSidebarStore(state => state.isCollapsed);
   const [showTooltip, setShowTooltip] = useState(false);
   const [tooltipPos, setTooltipPos] = useState({ top: 0, left: 0 });
@@ -65,14 +66,15 @@ export const SidebarButton: FC<SidebarButtonProps> = ({ icon, label, isActive, .
     <>
       <button
         ref={containerRef}
-        className={`${styles.button} ${isActive ? styles.active : ''}`}
+        className={`${styles.button} ${isActive ? styles.active : ''} ${isSubItem ? styles.subItem : ''}`}
         aria-label={label}
         aria-current={isActive ? 'page' : undefined}
+        data-button-height="auto"
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
         {...props}
       >
-        <span className={styles.icon}>{icon}</span>
+        {!isSubItem && <span className={styles.icon}>{icon}</span>}
         <span className={styles.label}>{label}</span>
       </button>
       

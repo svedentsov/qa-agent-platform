@@ -1,6 +1,6 @@
 .page {
   min-height: 100%;
-  padding: 24px 28px 20px;
+  padding: var(--density-gap);
   color: hsl(var(--foreground));
   background: hsl(var(--background));
 }
@@ -8,7 +8,7 @@
 .contentGrid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 16px;
+  gap: var(--density-gap);
   align-items: start;
 }
 
@@ -39,9 +39,9 @@
 .header {
   display: flex;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--density-gap);
   min-height: 70px;
-  padding: 16px 18px;
+  padding: var(--density-gap);
 }
 
 .headerText {
@@ -965,7 +965,7 @@ button:disabled {
 
 @media (max-width: 767px) {
   .page {
-    padding: 16px;
+    padding: var(--density-gap);
   }
 
   .header,

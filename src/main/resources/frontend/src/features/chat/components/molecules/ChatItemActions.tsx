@@ -73,6 +73,8 @@ export const ChatItemActions: React.FC<ChatItemActionsProps> = memo(({
         aria-label="Действия"
         aria-haspopup="menu"
         aria-expanded={isMenuOpen}
+        data-button-height="auto"
+        data-button-width="auto"
       >
         <MoreVertical size={16} />
       </button>

@@ -1,6 +1,7 @@
 package com.svedentsov.qa.chat.api.dto;
 
 import com.svedentsov.qa.orchestration.dto.UniversalRequest;
+import com.svedentsov.qa.orchestration.dto.InteractionMode;
 import com.svedentsov.qa.orchestration.dto.PromptUsageDto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
@@ -27,7 +28,10 @@ public record ChatRequest(
 
         @Schema(description = "Опциональное имя LLM-модели для выполнения запроса")
         @Size(max = 128)
-        String modelName
+        String modelName,
+
+        @Schema(description = "Режим обработки сообщения. CHAT - обычный чат, AGENT - агентский workflow")
+        InteractionMode mode
 ) {
     public UniversalRequest toUniversalRequest() {
         return new UniversalRequest(
@@ -41,7 +45,8 @@ public record ChatRequest(
                 null,
                 null,
                 this.promptUsages,
-                this.modelName
+                this.modelName,
+                this.mode
         );
     }
 }

@@ -2,13 +2,13 @@
   min-height: 100%;
   background: #f8fafc;
   color: #0f172a;
-  padding: 16px 16px 20px;
+  padding: var(--density-gap);
 }
 
 .header {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 16px;
+  gap: var(--density-gap);
   min-height: 82px;
   align-items: start;
 }
@@ -66,11 +66,11 @@
 .filterBar {
   display: grid;
   grid-template-columns: minmax(180px, 220px) minmax(120px, 140px) minmax(190px, 220px) minmax(150px, 180px) minmax(130px, 160px) 40px;
-  gap: 12px;
+  gap: var(--density-gap);
   align-items: end;
   min-height: 56px;
-  margin-top: 10px;
-  padding: 10px 12px;
+  margin-top: var(--density-gap);
+  padding: var(--density-gap);
   border: 1px solid var(--border-color);
   border-radius: 6px;
   background: #ffffff;
@@ -836,7 +836,7 @@
 
 @media (max-width: 480px) {
   .page {
-    padding: 10px;
+    padding: var(--density-gap);
   }
 
   .filterBar,

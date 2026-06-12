@@ -6,7 +6,7 @@ import styles from './SystemMetricsWidget.module.css';
 const REFRESH_INTERVAL_MS = 1000;
 const STORAGE_KEY = 'systemMetricsWidget_collapsed';
 
-export const SystemMetricsWidget: React.FC = () => {
+const SystemMetricsWidgetComponent: React.FC = () => {
     const [metrics, setMetrics] = useState<SystemMetricsResponse | null>(null);
     const [error, setError] = useState<boolean>(false);
     const [isCollapsed, setIsCollapsed] = useState<boolean>(() => {
@@ -47,6 +47,14 @@ export const SystemMetricsWidget: React.FC = () => {
         return `${usedMb}/${totalMb} MB`;
     };
 
+    const formatCpuValue = (usagePercent: number, temperature?: number | null): string => {
+        const formattedUsage = `${usagePercent.toFixed(1)}%`;
+        if (typeof temperature !== 'number' || !Number.isFinite(temperature)) {
+            return formattedUsage;
+        }
+        return `${formattedUsage} ${temperature.toFixed(0)}°C`;
+    };
+
     const toggleCollapse = useCallback(() => {
         setIsCollapsed(prev => {
             const newValue = !prev;
@@ -59,6 +67,7 @@ export const SystemMetricsWidget: React.FC = () => {
         <div className={styles.collapseButtonContainer}>
             <button 
                 className={`${styles.collapseButton} ${hasError ? styles.connectionError : ''}`}
+                data-button-height="auto"
                 onClick={toggleCollapse}
                 title={hasError ? "Нет связи с сервером" : isCollapsed ? "Развернуть" : "Свернуть"}
                 aria-controls="system-metrics-panel"
@@ -102,7 +111,9 @@ export const SystemMetricsWidget: React.FC = () => {
                     <div className={styles.metricContent}>
                         <div className={styles.metricHeader}>
                             <span className={styles.metricLabel}>CPU</span>
-                            <span className={styles.metricValue}>{metrics.cpuUsage.toFixed(1)}%</span>
+                            <span className={styles.metricValue}>
+                                {formatCpuValue(metrics.cpuUsage, metrics.cpuTemperature)}
+                            </span>
                         </div>
                         <div className={styles.progressBar}>
                             <div 
@@ -157,3 +168,5 @@ export const SystemMetricsWidget: React.FC = () => {
         </div>
     );
 };
+
+export const SystemMetricsWidget = React.memo(SystemMetricsWidgetComponent);

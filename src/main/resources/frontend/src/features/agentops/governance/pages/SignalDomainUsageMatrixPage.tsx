@@ -255,7 +255,7 @@ export const SignalDomainUsageMatrixPage: React.FC = () => {
                           const selected = selectedCell?.signalCode === cell.signalCode && canonicalDomainCode(selectedCell.domainCode) === cell.domainCode;
                           return (
                             <td key={item.code}>
-                              <button type="button" className={cellClassName(cell, selected)} onClick={() => chooseCell(cell)}>
+                              <button type="button" data-button-height="auto" className={cellClassName(cell, selected)} onClick={() => chooseCell(cell)}>
                                 <strong>{statusLabel(cell.usageStatus)}</strong>
                                 <span>{cellOriginLabel(cell)}</span>
                                 {cell.inconsistencyCodes.length ? <AlertTriangle size={14} /> : null}

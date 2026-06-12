@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, ReactNode } from 'react';
 import {
   Activity,
@@ -64,9 +64,10 @@ const isGroup = (item: NavEntry): item is NavGroup => 'children' in item;
 interface NavItemProps extends NavLeaf {
   isActive: boolean;
   isKeyboardHidden?: boolean;
+  isSubItem?: boolean;
 }
 
-const NavItem = ({ href, label, icon, isActive, isKeyboardHidden }: NavItemProps) => {
+const NavItem = ({ href, label, icon, isActive, isKeyboardHidden, isSubItem }: NavItemProps) => {
   const { navigate, pathname } = useRouter();
   const isTestCaseFormDirty = useTestCasesStore((state) => state.isTestCaseFormDirty);
 
@@ -108,6 +109,7 @@ const NavItem = ({ href, label, icon, isActive, isKeyboardHidden }: NavItemProps
         icon={icon}
         label={label}
         isActive={isActive}
+        isSubItem={isSubItem}
         onClick={handleClick}
         onAuxClick={handleAuxClick}
         data-sidebar-nav-item="true"
@@ -135,6 +137,8 @@ const NavGroupItem = ({ group, isActive, isOpen, isCollapsed, activeNavId, onTog
       aria-expanded={isOpen}
       aria-controls={`${group.id}-items`}
       data-sidebar-nav-item="true"
+      data-highlight-id={group.id}
+      data-button-height="auto"
     >
       <span className={styles.groupIcon}>{group.icon}</span>
       <span className={styles.groupLabel}>{group.label}</span>
@@ -143,7 +147,7 @@ const NavGroupItem = ({ group, isActive, isOpen, isCollapsed, activeNavId, onTog
     {isOpen && (
       <ul id={`${group.id}-items`} className={styles.subNavList}>
         {group.children.map((child) => (
-          <NavItem key={child.href} {...child} isActive={activeNavId === child.href} isKeyboardHidden={isCollapsed} />
+          <NavItem key={child.href} {...child} isActive={activeNavId === child.href} isKeyboardHidden={isCollapsed} isSubItem />
         ))}
       </ul>
     )}
@@ -153,6 +157,9 @@ const NavGroupItem = ({ group, isActive, isOpen, isCollapsed, activeNavId, onTog
 export const RootSidebar = () => {
   const { pathname } = useRouter();
   const isCollapsed = useSidebarStore((state) => state.isCollapsed);
+  const openGroupIds = useSidebarStore((state) => state.openGroupIds);
+  const toggleSidebarGroup = useSidebarStore((state) => state.toggleGroup);
+  const openSidebarGroups = useSidebarStore((state) => state.openGroups);
   const navRef = useRef<HTMLUListElement>(null);
   const navItems: NavEntry[] = useMemo(() => [
     { href: '/chat', label: 'Чаты', icon: <MessageSquare size={20} /> },
@@ -261,37 +268,37 @@ export const RootSidebar = () => {
       if (aiTestingContextRoute && !ids.includes('ai-agent-testing')) {
         ids.push('ai-agent-testing');
       }
+      if (!activeNavId && pathname.startsWith('/agentops/') && !ids.includes('metrics')) {
+        ids.push('metrics');
+      }
       return ids;
     },
     [activeNavId, navItems, pathname]
   );
 
-  const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set(activeGroupIds));
+  const openGroups = useMemo(
+    () => new Set([...openGroupIds, ...activeGroupIds]),
+    [activeGroupIds, openGroupIds]
+  );
 
   useEffect(() => {
     if (activeGroupIds.length === 0) {
       return;
     }
-    setOpenGroups((current) => {
-      const next = new Set(current);
-      activeGroupIds.forEach((id) => next.add(id));
-      return next;
-    });
-  }, [activeGroupIds]);
+    openSidebarGroups(activeGroupIds);
+  }, [activeGroupIds, openSidebarGroups]);
 
   const openGroupKey = Array.from(openGroups).sort().join('|');
-  const highlightStyle = useSlidingHighlight(navRef, activeNavId, { direction: 'vertical' }, [openGroupKey]);
+  const activeHighlightId = activeNavId ?? activeGroupIds[0] ?? null;
+  const highlightStyle = useSlidingHighlight(
+    navRef,
+    activeHighlightId,
+    { direction: 'vertical', cacheKey: 'root-sidebar' },
+    [openGroupKey]
+  );
 
   const toggleGroup = (groupId: string) => {
-    setOpenGroups((current) => {
-      const next = new Set(current);
-      if (next.has(groupId)) {
-        next.delete(groupId);
-      } else {
-        next.add(groupId);
-      }
-      return next;
-    });
+    toggleSidebarGroup(groupId);
   };
 
   const getKeyboardNavButtons = useCallback(() => {

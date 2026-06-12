@@ -39,7 +39,8 @@ class PromptUsageContractTest {
                 List.of(),
                 List.of(),
                 List.of(usage),
-                "llama3.1:8b"
+                "llama3.1:8b",
+                null
         );
 
         ChatRequest chatRequest = request.toChatRequest();

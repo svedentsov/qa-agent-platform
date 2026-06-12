@@ -27,7 +27,7 @@
     min-width: 0;
     width: 100%;
     display: flex;
-    gap: 16px;
+    gap: var(--density-gap);
     overflow: hidden;
     background-color: var(--page-background-color);
 }
@@ -48,12 +48,12 @@
     flex: 1;
     min-height: 0;
     min-width: 0;
-    width: calc(100% - 32px);
-    max-width: calc(100% - 32px);
+    width: calc(100% - (2 * var(--page-side-padding)));
+    max-width: calc(100% - (2 * var(--page-side-padding)));
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
-    margin: 16px;
+    margin: var(--density-gap) var(--page-side-padding);
     background: hsl(var(--card));
     border: 1px solid hsl(var(--border-subtle));
     border-radius: var(--radius);
@@ -63,12 +63,12 @@
     flex: 1;
     min-height: 0;
     min-width: 0;
-    width: calc(100% - 32px);
-    max-width: calc(100% - 32px);
+    width: calc(100% - (2 * var(--page-side-padding)));
+    max-width: calc(100% - (2 * var(--page-side-padding)));
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
-    margin: 16px;
+    margin: var(--density-gap) var(--page-side-padding);
 }
 
 

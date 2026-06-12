@@ -11,13 +11,13 @@
   max-width: 1480px;
   min-height: 100%;
   margin: 0 auto;
-  padding: 20px 24px 32px;
+  padding: var(--density-gap);
 }
 
 .header {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 16px;
+  gap: var(--density-gap);
   align-items: center;
   min-height: 76px;
 }
@@ -1107,7 +1107,7 @@
 
 @media (max-width: 1180px) {
   .content {
-    padding: 16px;
+    padding: var(--density-gap);
   }
 
   .layoutGrid {
@@ -1156,7 +1156,7 @@
 
 @media (max-width: 720px) {
   .content {
-    padding: 12px;
+    padding: var(--density-gap);
   }
 
   .header {

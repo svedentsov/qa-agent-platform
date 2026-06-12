@@ -222,7 +222,7 @@ public class RequirementPersistenceService {
                 .type(RequirementParsingUtil.parseType(item.type()))
                 .priority(RequirementParsingUtil.parsePriority(item.priority()))
                 .confidence(RequirementParsingUtil.parseConfidence(item.confidence()))
-                .status(Requirement.RequirementStatus.NEW)
+                .status(Requirement.RequirementStatus.DRAFT)
                 .inputTokens(inputTokens)
                 .outputTokens(outputTokens)
                 .generationDurationMs(generationDurationMs)

@@ -355,6 +355,7 @@ const ContractTable: React.FC<ContractTableProps> = ({ contracts, selectedId, lo
         <button
           key={contract.id}
           type="button"
+          data-button-height="auto"
           className={`${styles.signalContractRow} ${selectedId === contract.id ? styles.signalContractRowSelected : ''}`}
           onClick={() => onSelect(contract)}
         >

@@ -10,13 +10,13 @@
   width: 100%;
   max-width: 1440px;
   margin: 0 auto;
-  padding: 20px 24px 28px;
+  padding: var(--density-gap);
 }
 
 .header {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 18px;
+  gap: var(--density-gap);
   align-items: start;
   min-height: 72px;
 }
@@ -209,9 +209,9 @@
 .workspace {
   display: grid;
   grid-template-columns: minmax(280px, 360px) minmax(0, 1fr) minmax(280px, 340px);
-  gap: 14px;
+  gap: var(--density-gap);
   align-items: start;
-  margin-top: 14px;
+  margin-top: var(--density-gap);
 }
 
 .leftColumn,
@@ -761,7 +761,7 @@
 
 @media (max-width: 900px) {
   .content {
-    padding: 16px;
+    padding: var(--density-gap);
   }
 
   .header,

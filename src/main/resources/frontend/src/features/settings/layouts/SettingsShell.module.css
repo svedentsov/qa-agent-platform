@@ -10,10 +10,10 @@
     width: 260px;
     background-color: hsl(var(--secondary) / 0.3);
     border-right: 1px solid hsl(var(--border));
-    padding: 1.5rem 1rem;
+    padding: var(--density-gap);
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: var(--density-gap);
     flex-shrink: 0;
     overflow-y: auto;
     scrollbar-gutter: auto;
@@ -80,15 +80,15 @@
 .contentWrapper {
     max-width: 900px;
     width: 100%;
-    padding: 2rem 3rem; /* Паддинги теперь здесь */
+    padding: var(--density-gap);
     animation: fadeIn 0.2s ease-out;
     flex-grow: 1; /* Растягиваем, чтобы футер всегда был внизу */
     box-sizing: border-box;
 }
 
 .pageHeader {
-    margin-bottom: 2rem;
-    padding-bottom: 1rem;
+    margin-bottom: var(--density-gap);
+    padding-bottom: var(--density-gap);
     border-bottom: 1px solid hsl(var(--border));
 }
 

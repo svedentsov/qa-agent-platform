@@ -9,7 +9,7 @@
   width: 100%;
   max-width: 100%;
   overflow-x: hidden;
-  padding: 24px 32px 20px;
+  padding: var(--density-gap);
 }
 
 .breadcrumbs {
@@ -17,7 +17,7 @@
   min-height: 24px;
   align-items: center;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: var(--density-gap);
   color: #5e6b85;
   font-size: 12px;
   font-weight: 500;
@@ -49,8 +49,8 @@
   min-height: 48px;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 14px;
+  gap: var(--density-gap);
+  margin-bottom: var(--density-gap);
 }
 
 .titleBlock {
@@ -1240,7 +1240,7 @@
 
 @media (max-width: 1439px) {
   .content {
-    padding: 20px 24px;
+    padding: var(--density-gap);
   }
 
   .metaTop {
@@ -1263,7 +1263,7 @@
 
 @media (max-width: 1199px) {
   .content {
-    padding: 16px;
+    padding: var(--density-gap);
   }
 
   .titleRow h1 {
@@ -1301,7 +1301,7 @@
 
 @media (max-width: 767px) {
   .content {
-    padding: 12px;
+    padding: var(--density-gap);
   }
 
   .titleRow {

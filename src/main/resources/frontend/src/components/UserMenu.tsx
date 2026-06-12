@@ -55,6 +55,7 @@ export const UserMenu: FC = memo(() => {
         <button
             ref={triggerRef}
             className={`${styles.userButton} ${isOpen ? styles.active : ''}`}
+            data-button-height="auto"
             onClick={() => setIsOpen(!isOpen)}
             aria-label="Меню пользователя"
             aria-expanded={isOpen}

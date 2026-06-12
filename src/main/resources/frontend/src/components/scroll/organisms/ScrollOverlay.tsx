@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { ScrollBar, ScrollMarker } from '../molecules/ScrollBar';
 import styles from './ScrollOverlay.module.css';
 
-const SCROLLBAR_SIZE = 10;
+const SCROLLBAR_SIZE = 8;
 const PIXELS_PER_LINE = 16;
 const MAX_HORIZONTAL_WHEEL_STEP = 72;
 

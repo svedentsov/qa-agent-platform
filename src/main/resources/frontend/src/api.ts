@@ -3,6 +3,7 @@ import {
     ServerMessageDto,
     UniversalStreamResponse,
     Message,
+    ChatInteractionMode,
     FileDto,
     Page,
     AgentDefinition,
@@ -15,10 +16,6 @@ import {
     OllamaModel,
     OllamaModelDetails,
     KnowledgePage,
-    KnowledgeAnalysisFragment,
-    KnowledgeAnalysisFragmentRelation,
-    KnowledgeDecompositionRunComparisonResponse,
-    KnowledgeDecompositionRunExportResponse,
     KnowledgeAgentDefinition,
     KnowledgeAgentLevel,
     KnowledgeDecompositionCategory,
@@ -61,24 +58,13 @@ import {
     UpsertArtifactAgentTemplateRequest,
     UpsertArtifactAgentSkillRequest,
     UpsertArtifactAgentValidatorRequest,
-    GenerateKnowledgeDecompositionDraftsRequest,
-    KnowledgeDecompositionDraftGenerationResponse,
-    KnowledgeDecompositionPreviewRequest,
-    KnowledgeDecompositionPreviewResponse,
-    KnowledgeDecompositionRun,
-    KnowledgeDecompositionRunEvent,
     KnowledgePageTreeNode,
     CreatePageTreeNodeRequest,
     MovePageTreeNodeRequest,
-    BulkReviewKnowledgeAnalysisFragmentsRequest,
-    MergeKnowledgeAnalysisFragmentsRequest,
-    SplitKnowledgeAnalysisFragmentRequest,
-    UpdateKnowledgeAnalysisFragmentReviewRequest,
     UpdateKnowledgePageTitleRequest,
     ReorderKnowledgeDecompositionCategoriesRequest,
     RollbackKnowledgeDecompositionCategoryRequest,
     SuggestKnowledgeDecompositionCategoryRequest,
-    StartKnowledgeDecompositionRunRequest,
     UpdateKnowledgeDecompositionCategoryEnabledRequest,
     UpsertKnowledgeDecompositionCategoryRequest,
     AgentExecutionHistoryDto,
@@ -418,24 +404,6 @@ export const api = {
         headers: { 'Content-Type': 'text/plain' }
     })),
     reindexFile: (fileId: string) => handleApi(() => apiClientVoid(`/files/${fileId}/reindex`, { method: 'POST' })),
-    startFileDecompositionRun: (fileId: string, request?: StartKnowledgeDecompositionRunRequest) => handleApi(() =>
-        apiClient<KnowledgeDecompositionRun>(`/files/${fileId}/decomposition-runs`, {
-            method: 'POST',
-            body: JSON.stringify(request ?? {})
-        })
-    ),
-    startPageDecompositionRun: (pageId: string, request?: StartKnowledgeDecompositionRunRequest) => handleApi(() =>
-        apiClient<KnowledgeDecompositionRun>(`/knowledge-base/${pageId}/decomposition-runs`, {
-            method: 'POST',
-            body: JSON.stringify(request ?? {})
-        })
-    ),
-    getKnowledgeDecompositionRun: (runId: string) => handleApi(() =>
-        apiClient<KnowledgeDecompositionRun>(`/knowledge/decomposition-runs/${runId}`)
-    ),
-    getKnowledgeDecompositionRuns: (limit = 50) => handleApi(() =>
-        apiClient<KnowledgeDecompositionRun[]>(`/knowledge/decomposition-runs?limit=${encodeURIComponent(String(limit))}`)
-    ),
     getKnowledgeAgentCatalog: (level?: KnowledgeAgentLevel) => handleApi(() => {
         const suffix = level ? `?level=${encodeURIComponent(level)}` : '';
         return apiClient<KnowledgeAgentDefinition[]>(`/knowledge/agents/catalog${suffix}`);
@@ -797,111 +765,6 @@ export const api = {
             body: JSON.stringify(request ?? {})
         })
     ),
-    exportKnowledgeDecompositionRun: (runId: string) => handleApi(() =>
-        apiClient<KnowledgeDecompositionRunExportResponse>(`/knowledge/decomposition-runs/${runId}/export`)
-    ),
-    compareKnowledgeDecompositionRuns: (runId: string, baselineRunId: string) => handleApi(() =>
-        apiClient<KnowledgeDecompositionRunComparisonResponse>(`/knowledge/decomposition-runs/${runId}/compare/${baselineRunId}`)
-    ),
-    getFileDecompositionRuns: (fileId: string) => handleApi(() =>
-        apiClient<KnowledgeDecompositionRun[]>(`/files/${fileId}/decomposition-runs`)
-    ),
-    getPageDecompositionRuns: (pageId: string) => handleApi(() =>
-        apiClient<KnowledgeDecompositionRun[]>(`/knowledge-base/${pageId}/decomposition-runs`)
-    ),
-    getLatestFileDecompositionRun: (fileId: string) => handleApi(() =>
-        apiClient<KnowledgeDecompositionRun>(`/files/${fileId}/decomposition-runs/latest`)
-    ),
-    getLatestPageDecompositionRun: (pageId: string) => handleApi(() =>
-        apiClient<KnowledgeDecompositionRun>(`/knowledge-base/${pageId}/decomposition-runs/latest`)
-    ),
-    previewPageDecompositionRun: (pageId: string, request?: KnowledgeDecompositionPreviewRequest) => handleApi(() =>
-        apiClient<KnowledgeDecompositionPreviewResponse>(`/knowledge-base/${pageId}/decomposition-runs/preview`, {
-            method: 'POST',
-            body: JSON.stringify(request ?? {})
-        })
-    ),
-    getKnowledgeDecompositionRunFragments: (runId: string) => handleApi(() =>
-        apiClient<KnowledgeAnalysisFragment[]>(`/knowledge/decomposition-runs/${runId}/fragments`)
-    ),
-    getKnowledgeDecompositionRunEvents: (runId: string) => handleApi(() =>
-        apiClient<KnowledgeDecompositionRunEvent[]>(`/knowledge/decomposition-runs/${runId}/events`)
-    ),
-    updateKnowledgeDecompositionFragmentReview: (
-        runId: string,
-        fragmentId: string,
-        request: UpdateKnowledgeAnalysisFragmentReviewRequest
-    ) => handleApi(() =>
-        apiClient<KnowledgeDecompositionPreviewResponse>(`/knowledge/decomposition-runs/${runId}/fragments/${fragmentId}`, {
-            method: 'PATCH',
-            body: JSON.stringify(request)
-        })
-    ),
-    bulkReviewKnowledgeDecompositionFragments: (
-        runId: string,
-        request: BulkReviewKnowledgeAnalysisFragmentsRequest
-    ) => handleApi(() =>
-        apiClient<KnowledgeDecompositionPreviewResponse>(`/knowledge/decomposition-runs/${runId}/fragments/bulk-review`, {
-            method: 'POST',
-            body: JSON.stringify(request)
-        })
-    ),
-    mergeKnowledgeDecompositionFragments: (
-        runId: string,
-        request: MergeKnowledgeAnalysisFragmentsRequest
-    ) => handleApi(() =>
-        apiClient<KnowledgeDecompositionPreviewResponse>(`/knowledge/decomposition-runs/${runId}/fragments/merge`, {
-            method: 'POST',
-            body: JSON.stringify(request)
-        })
-    ),
-    splitKnowledgeDecompositionFragment: (
-        runId: string,
-        fragmentId: string,
-        request: SplitKnowledgeAnalysisFragmentRequest
-    ) => handleApi(() =>
-        apiClient<KnowledgeDecompositionPreviewResponse>(`/knowledge/decomposition-runs/${runId}/fragments/${fragmentId}/split`, {
-            method: 'POST',
-            body: JSON.stringify(request)
-        })
-    ),
-    getKnowledgeDecompositionRunRelations: (runId: string) => handleApi(() =>
-        apiClient<KnowledgeAnalysisFragmentRelation[]>(`/knowledge/decomposition-runs/${runId}/relations`)
-    ),
-    rebuildKnowledgeDecompositionRunRelations: (runId: string) => handleApi(() =>
-        apiClient<KnowledgeAnalysisFragmentRelation[]>(`/knowledge/decomposition-runs/${runId}/relations/rebuild`, {
-            method: 'POST'
-        })
-    ),
-    generateKnowledgeDecompositionDrafts: (
-        runId: string,
-        request?: GenerateKnowledgeDecompositionDraftsRequest
-    ) => handleApi(() =>
-        apiClient<KnowledgeDecompositionDraftGenerationResponse>(`/knowledge/decomposition-runs/${runId}/generate-drafts`, {
-            method: 'POST',
-            body: JSON.stringify(request ?? {})
-        })
-    ),
-    retryKnowledgeDecompositionRun: (runId: string) => handleApi(() =>
-        apiClient<KnowledgeDecompositionPreviewResponse>(`/knowledge/decomposition-runs/${runId}/retry`, {
-            method: 'POST'
-        })
-    ),
-    approveKnowledgeDecompositionRun: (runId: string) => handleApi(() =>
-        apiClient<KnowledgeDecompositionRun>(`/knowledge/decomposition-runs/${runId}/approve`, {
-            method: 'POST'
-        })
-    ),
-    cancelKnowledgeDecompositionRun: (runId: string) => handleApi(() =>
-        apiClient<KnowledgeDecompositionRun>(`/knowledge/decomposition-runs/${runId}/cancel`, {
-            method: 'POST'
-        })
-    ),
-    persistPreviewDecompositionRun: (runId: string) => handleApi(() =>
-        apiClient<KnowledgeDecompositionRun>(`/knowledge/decomposition-runs/${runId}/persist-preview`, {
-            method: 'POST'
-        })
-    ),
     generateTestsFromFile: (fileId: string, request: GenerateTestsFromFileRequest) => handleApi(() => 
         apiClient<GeneratedTestCaseResponse>(`/files/${fileId}/generate-tests`, {
             method: 'POST',
@@ -1165,7 +1028,8 @@ export async function* streamChatResponse(
     knowledgePageIds?: string[],
     parentMessageId?: string,
     promptUsages?: PromptUsage[],
-    modelName?: string
+    modelName?: string,
+    mode?: ChatInteractionMode
 ): AsyncGenerator<UniversalStreamResponse, void, undefined> {
     const historyDto = history
         .filter(m => m.text && m.text.trim().length > 0)
@@ -1186,7 +1050,8 @@ export async function* streamChatResponse(
             knowledgePageIds,
             parentMessageId,
             promptUsages,
-            modelName: modelName || undefined
+            modelName: modelName || undefined,
+            mode: mode || undefined
         }),
         signal,
     });

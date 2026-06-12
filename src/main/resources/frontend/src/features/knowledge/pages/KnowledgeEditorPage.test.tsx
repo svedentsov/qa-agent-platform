@@ -9,6 +9,7 @@ const editorMockState = vi.hoisted(() => ({
     page: null as null | { id: string; title: string; content: string; spaceId?: string | null },
     title: '',
     content: '',
+    renderCount: 0,
 }));
 
 const routeTransitionMock = vi.hoisted(() => ({
@@ -44,6 +45,7 @@ vi.mock('../components/editor', async () => {
         canEditTitle?: boolean;
         onTitleChange?: (title: string) => void;
     }) => {
+        editorMockState.renderCount += 1;
         const editorRef = React.useRef<HTMLTextAreaElement>(null);
 
         React.useEffect(() => {
@@ -87,33 +89,10 @@ vi.mock('../components/KnowledgeTreeSidebar', () => ({
     KnowledgeTreeSidebar: () => null,
 }));
 
-vi.mock('../components/KnowledgePageHeader', () => ({
-    KnowledgePageHeader: () => <div data-testid="knowledge-page-header" />,
-}));
-
-vi.mock('../components/KnowledgeDecompositionConstructorPanel', async () => {
-    const React = await import('react');
-
-    return {
-        KnowledgeDecompositionConstructorPanel: ({ isOpen }: { isOpen: boolean }) => (
-            isOpen
-                ? React.createElement('div', { role: 'dialog', 'aria-label': 'Декомпозиция' }, 'Модальное окно декомпозиции')
-                : null
-        ),
-    };
-});
-
 vi.mock('../hooks/useKnowledgeTree', () => ({
     useKnowledgeTree: () => ({
         items: [],
         isLoading: false,
-    }),
-}));
-
-vi.mock('../hooks/useFileUpload', () => ({
-    useFileUpload: () => ({
-        uploads: [],
-        uploadFilesAsync: vi.fn(),
     }),
 }));
 
@@ -177,17 +156,31 @@ describe('KnowledgeEditorPage', () => {
         editorMockState.page = null;
         editorMockState.title = '';
         editorMockState.content = '';
+        editorMockState.renderCount = 0;
         routeTransitionMock.navigateWithTransition.mockClear();
     });
 
-    it('does not show the page title block in edit mode', () => {
+    it('shows an editable document header title in edit mode', async () => {
+        const user = userEvent.setup();
         editorMockState.title = 'Static edit title';
 
         renderPage(<KnowledgeEditorPage pageId="page-1" itemType="page" />);
 
+        const titleInput = screen.getByRole('textbox', { name: 'Название страницы' }) as HTMLInputElement;
+        expect(titleInput.value).toBe('Static edit title');
+        expect(screen.getByRole('button', { name: 'Назад' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Сохранить' })).toBeTruthy();
+        expect(screen.queryByTestId('knowledge-page-header')).toBeNull();
         expect(screen.queryByRole('heading', { level: 1, name: 'Static edit title' })).toBeNull();
-        expect(screen.getAllByRole('textbox')).toHaveLength(1);
+        expect(screen.getAllByRole('textbox')).toHaveLength(2);
         expect(screen.getByTestId('knowledge-editor')).toBeTruthy();
+        const editorRenderCountAfterMount = editorMockState.renderCount;
+
+        await user.clear(titleInput);
+        await user.type(titleInput, 'Updated edit title');
+
+        expect(titleInput.value).toBe('Updated edit title');
+        expect(editorMockState.renderCount).toBe(editorRenderCountAfterMount);
     });
 
     it('shows an existing empty page as empty content', () => {
@@ -231,26 +224,7 @@ describe('KnowledgeEditorPage', () => {
         const title = screen.getByRole('heading', { level: 1, name: 'Header page title' });
         expect(title).toBeTruthy();
         expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-        expect(screen.queryByRole('button', { name: 'Конструктор' })).toBeNull();
         expect(screen.getByRole('button', { name: 'Артефактный агент' })).toBeTruthy();
-        expect(screen.getByRole('button', { name: 'Декомпозировать' })).toBeTruthy();
-    });
-
-    it('keeps the knowledge page header in edit mode', () => {
-        renderPage(<KnowledgeEditorPage pageId="page-1" itemType="page" />);
-
-        expect(screen.getByTestId('knowledge-page-header')).toBeTruthy();
-    });
-
-    it('opens the decomposition modal from the combined action', async () => {
-        const user = userEvent.setup();
-        editorMockState.title = 'Header page title';
-
-        renderPage(<KnowledgeEditorPage pageId="page-1" readOnly />);
-
-        await user.click(screen.getByRole('button', { name: 'Декомпозировать' }));
-
-        expect(screen.getByRole('dialog', { name: 'Декомпозиция' })).toBeTruthy();
     });
 
     it('starts page content editing from view mode', async () => {

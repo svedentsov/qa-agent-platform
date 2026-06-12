@@ -1,6 +1,5 @@
 package com.svedentsov.qa.knowledge.traceability.api;
 
-import com.svedentsov.qa.knowledge.service.KnowledgeCoverageAnalyzer;
 import com.svedentsov.qa.knowledge.traceability.AutoTraceabilityService;
 import com.svedentsov.qa.knowledge.traceability.KnowledgeTestRelation;
 import com.svedentsov.qa.knowledge.traceability.KnowledgeTraceabilityService;
@@ -32,7 +31,6 @@ public class KnowledgeTraceabilityController {
     private final KnowledgeTraceabilityService traceabilityService;
     private final TraceabilityMatrixService matrixService;
     private final AutoTraceabilityService autoTraceabilityService;
-    private final KnowledgeCoverageAnalyzer coverageAnalyzer;
 
     /**
      * Создать связь между документом знаний и тест-кейсом
@@ -182,48 +180,5 @@ public class KnowledgeTraceabilityController {
             @RequestParam(required = false) UUID projectId) {
         return autoTraceabilityService.autoLinkAllUncoveredPages(projectId)
                 .map(count -> ResponseEntity.ok(count));
-    }
-
-    // === Анализ покрытия ===
-
-    /**
-     * Получить статистику покрытия документа
-     */
-    @GetMapping("/knowledge/{knowledgePageId}/coverage-stats")
-    @Operation(summary = "Статистика покрытия документа",
-            description = "Получить метрики покрытия документа тест-кейсами")
-    public Mono<KnowledgeCoverageAnalyzer.PageCoverageMetrics> getCoverageStats(
-            @Parameter(description = "ID документа знаний") @PathVariable UUID knowledgePageId) {
-        return coverageAnalyzer.calculatePageCoverage(knowledgePageId);
-    }
-
-    /**
-     * Получить общий отчёт о покрытии
-     */
-    @GetMapping("/coverage/report")
-    @Operation(summary = "Общий отчёт о покрытии",
-            description = "Получить полный отчёт о покрытии всех документов тестами")
-    public Mono<KnowledgeCoverageAnalyzer.CoverageReport> getCoverageReport() {
-        return coverageAnalyzer.calculateOverallCoverage();
-    }
-
-    /**
-     * Найти непокрытые документы
-     */
-    @GetMapping("/coverage/gaps")
-    @Operation(summary = "Непокрытые документы",
-            description = "Найти документы без тестового покрытия")
-    public Flux<KnowledgeCoverageAnalyzer.CoverageGap> findCoverageGaps() {
-        return coverageAnalyzer.findCoverageGaps();
-    }
-
-    /**
-     * Приоритизация документов по рискам
-     */
-    @GetMapping("/coverage/priorities")
-    @Operation(summary = "Приоритизация по рискам",
-            description = "Получить приоритизированный список документов для генерации тестов")
-    public Mono<java.util.List<KnowledgeCoverageAnalyzer.PrioritizedPage>> prioritizeByRisk() {
-        return coverageAnalyzer.prioritizeByRisk();
     }
 }

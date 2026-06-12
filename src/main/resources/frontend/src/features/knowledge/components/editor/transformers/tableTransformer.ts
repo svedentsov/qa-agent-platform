@@ -77,7 +77,7 @@ export const TABLE: ElementTransformer = {
     return output.join('\n');
   },
   regExp: TABLE_ROW_REG_EXP,
-  replace: (parentNode, _1, match) => {
+  replace: (parentNode, _1, match, isImport) => {
     // Header row divider
     if (TABLE_ROW_DIVIDER_REG_EXP.test(match[0])) {
       const table = parentNode.getPreviousSibling();
@@ -157,17 +157,21 @@ export const TABLE: ElementTransformer = {
     }
 
     const previousSibling = parentNode.getPreviousSibling();
+    let targetTable = table;
     if (
       $isTableNode(previousSibling) &&
       getTableColumnsSize(previousSibling) === maxCells
     ) {
       previousSibling.append(...table.getChildren());
+      targetTable = previousSibling;
       parentNode.remove();
     } else {
       parentNode.replace(table);
     }
 
-    table.selectEnd();
+    if (!isImport) {
+      targetTable.selectEnd();
+    }
   },
   type: 'element',
 };

@@ -173,14 +173,14 @@
 
 /* Только иконка */
 .iconOnly {
-    width: 36px;
-    height: 36px;
+    width: var(--button-square-size);
+    height: var(--button-square-size);
     padding: 0;
 }
 
 /* С текстом */
 .withText {
-    height: 36px;
+    height: var(--button-height);
     padding: 0 0.75rem;
     gap: 0.5rem;
 }

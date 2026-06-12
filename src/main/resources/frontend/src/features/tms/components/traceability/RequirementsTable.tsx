@@ -70,8 +70,8 @@ interface RequirementsTableProps {
 const DEFAULT_COLUMNS: ColumnDef<RequirementDto>[] = [
   { key: 'checkbox', label: '', width: CHECKBOX_COLUMN_WIDTH, sortable: false, visible: true, order: 0 },
   { key: 'title', label: 'Название', width: 'minmax(200px, 2fr)', sortable: true, visible: true, order: 1 },
-  { key: 'type', label: 'Тип', width: '120px', sortable: true, visible: true, order: 2 },
-  { key: 'priority', label: 'Приоритет', width: '100px', sortable: true, visible: true, order: 3 },
+  { key: 'type', label: 'Тип', width: '160px', sortable: true, visible: true, order: 2 },
+  { key: 'priority', label: 'Приоритет', width: '130px', sortable: true, visible: true, order: 3 },
   { key: 'status', label: 'Статус', width: '110px', sortable: true, visible: true, order: 4 },
   { key: 'coverage', label: 'Покрытие', width: '100px', sortable: true, visible: true, order: 5 },
   { key: 'links', label: 'Связи', width: '80px', sortable: true, visible: true, order: 6 },
@@ -218,9 +218,11 @@ export const RequirementsTable: React.FC<RequirementsTableProps> = ({
                   field="type"
                   value={req.type}
                   onUpdate={onUpdateField}
+                  plain
+                  hidePillBorder
                 />
               ) : (
-                <span className={styles.typeBadge}>
+                <span className={`${tableStyles.tableText} ${tableStyles.statusBadge} ${tableStyles.borderlessPill}`}>
                   {getRequirementTypeLabel(req.type)}
                 </span>
               );
@@ -232,9 +234,11 @@ export const RequirementsTable: React.FC<RequirementsTableProps> = ({
                   field="priority"
                   value={req.priority}
                   onUpdate={onUpdateField}
+                  plain
+                  hidePillBorder
                 />
               ) : (
-                <span className={`${tableStyles.priorityBadge} ${styles.priorityBadge} ${styles[req.priority?.toLowerCase() || 'medium']}`}>
+                <span className={`${tableStyles.tableText} ${tableStyles.statusBadge} ${tableStyles.borderlessPill}`}>
                   {getRequirementPriorityLabel(req.priority)}
                 </span>
               );

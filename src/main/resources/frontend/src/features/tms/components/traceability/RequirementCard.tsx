@@ -122,7 +122,7 @@ export const RequirementCard: React.FC<RequirementCardProps> = ({
       )}
 
       <div className={styles.cardActions}>
-        {requirement.status === 'NEW' && (
+        {(requirement.status === 'DRAFT' || requirement.status === 'NEW') && (
           <>
             <button
               className={`${styles.button} ${styles.buttonSmall} ${styles.buttonPrimary}`}

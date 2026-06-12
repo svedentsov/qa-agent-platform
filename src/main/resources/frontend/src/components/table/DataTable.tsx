@@ -390,7 +390,8 @@ export const DataTable = <T,>({
   }
 
   return (
-    <div
+    <ScrollOverlay
+      ref={tableContainerRef}
       className={`${styles.tableContainer} ${className}`}
       onMouseDown={handleTableContainerMouseDown}
       onMouseMove={handleMouseMove}
@@ -410,8 +411,7 @@ export const DataTable = <T,>({
       {/* Generation Row */}
       {generationRow?.isVisible && generationRow.content}
 
-      <ScrollOverlay
-        ref={tableContainerRef}
+      <div
         className={`${styles.tableContent} ${isDragSelecting ? styles.dragSelecting : ''}`}
         style={{ gridTemplateColumns, width: tableWidth }}
         onMouseDown={handleTableContentMouseDown}
@@ -445,7 +445,7 @@ export const DataTable = <T,>({
             />
           );
         })}
-      </ScrollOverlay>
+      </div>
 
       {/* Selection Rectangle */}
       {isDragSelecting && createPortal(
@@ -456,7 +456,7 @@ export const DataTable = <T,>({
         />,
         document.body
       )}
-    </div>
+    </ScrollOverlay>
   );
 };
 

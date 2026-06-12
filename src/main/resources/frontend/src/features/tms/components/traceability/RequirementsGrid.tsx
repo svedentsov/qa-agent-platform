@@ -1,8 +1,9 @@
 import React from 'react';
 import { RequirementDto, RequirementLinkDto } from '../../api/requirementsApi';
+import { InlineEditableRequirementField } from './InlineEditableRequirementField';
 import { RequirementStatusBadge } from './RequirementStatusBadge';
 import styles from './styles/Traceability.module.css';
-import cardStyles from '../../../../components/table/styles/CardView.module.css';
+import cardStyles from '../../../../components/card/styles/CardView.module.css';
 
 const getRequirementTypeLabel = (type: string | undefined): string => {
   switch (type) {
@@ -38,6 +39,7 @@ interface RequirementsGridProps {
   onEdit?: (requirement: RequirementDto) => void;
   onApprove?: (id: string) => void;
   onReject?: (id: string) => void;
+  onUpdateField?: (requirementId: string, field: 'type' | 'priority' | 'status', value: string) => Promise<void>;
 }
 
 export const RequirementsGrid: React.FC<RequirementsGridProps> = ({
@@ -47,6 +49,7 @@ export const RequirementsGrid: React.FC<RequirementsGridProps> = ({
   selectedIds,
   onSelectRow,
   onEdit,
+  onUpdateField,
 }) => {
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
@@ -81,45 +84,77 @@ export const RequirementsGrid: React.FC<RequirementsGridProps> = ({
             }}
           >
             <div className={cardStyles.itemContent}>
-              <div className={styles.cardRow}>
-                <h4 className={`${styles.cardTitle} ${cardStyles.itemTitle}`} title={req.title}>
-                  {req.title}
-                </h4>
-              </div>
+              <div className={cardStyles.itemHeader}>
+                <div className={cardStyles.titleRow}>
+                  <h4 className={`${styles.cardTitle} ${cardStyles.itemTitle}`} title={req.title}>
+                    {req.title}
+                  </h4>
+                </div>
 
-              <div className={styles.cardRow}>
-                <p className={`${styles.cardDescription} ${cardStyles.itemDescription}`}>
-                  {req.description
-                    ? (req.description.length > 140 ? `${req.description.substring(0, 140)}...` : req.description)
-                    : 'Без описания'}
-                </p>
-              </div>
-
-              <div className={`${styles.cardRow} ${styles.cardFooter}`}>
-                <div className={cardStyles.footerLeft}>
+                <div className={cardStyles.itemTags}>
+                  {onUpdateField ? (
+                    <>
+                      <InlineEditableRequirementField
+                        requirementId={req.id}
+                        field="type"
+                        value={req.type}
+                        onUpdate={onUpdateField}
+                      />
+                      <InlineEditableRequirementField
+                        requirementId={req.id}
+                        field="priority"
+                        value={req.priority}
+                        onUpdate={onUpdateField}
+                      />
+                      <InlineEditableRequirementField
+                        requirementId={req.id}
+                        field="status"
+                        value={req.status}
+                        onUpdate={onUpdateField}
+                      />
+                    </>
+                  ) : (
+                    <>
                   <span className={cardStyles.metaInfo}>
-                    <span className={cardStyles.metaLabel}>Статус:</span>{' '}
+                    <span className={cardStyles.metaLabel}>Статус:</span>
                     <span className={styles.footerValue}>
                       <RequirementStatusBadge status={req.status} size="small" />
                     </span>
                   </span>
                   <span className={cardStyles.metaInfo}>
-                    <span className={cardStyles.metaLabel}>Тип:</span> {getRequirementTypeLabel(req.type)}
+                    <span className={cardStyles.metaLabel}>Тип:</span>
+                    {getRequirementTypeLabel(req.type)}
                   </span>
                   <span className={cardStyles.metaInfo}>
-                    <span className={cardStyles.metaLabel}>Приоритет:</span>{' '}
+                    <span className={cardStyles.metaLabel}>Приоритет:</span>
                     <span className={`${styles.priorityBadge} ${styles[req.priority?.toLowerCase() || 'medium']}`}>
                       {getRequirementPriorityLabel(req.priority)}
                     </span>
                   </span>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <p className={`${styles.cardDescription} ${cardStyles.itemDescription}`}>
+                {req.description
+                  ? (req.description.length > 140 ? `${req.description.substring(0, 140)}...` : req.description)
+                  : 'Без описания'}
+              </p>
+
+              <div className={cardStyles.itemFooter}>
+                <div className={cardStyles.footerLeft}>
                   <span className={cardStyles.metaInfo}>
-                    <span className={cardStyles.metaLabel}>Покрытие:</span> {coverage.toFixed(0)}%
+                    <span className={cardStyles.metaLabel}>Покрытие:</span>
+                    {coverage.toFixed(0)}%
                   </span>
                   <span className={cardStyles.metaInfo}>
-                    <span className={cardStyles.metaLabel}>Связанные тест-кейсы:</span> {links.length}
+                    <span className={cardStyles.metaLabel}>Связанные тест-кейсы:</span>
+                    {links.length}
                   </span>
                   <span className={`${cardStyles.metaInfo} ${styles.footerDate}`}>
-                    <span className={cardStyles.metaLabel}>Создан:</span> {formatDate(req.createdAt)}
+                    <span className={cardStyles.metaLabel}>Создан:</span>
+                    {formatDate(req.createdAt)}
                   </span>
                 </div>
               </div>

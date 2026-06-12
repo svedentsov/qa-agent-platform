@@ -23,12 +23,12 @@
 }
 
 .overlayVertical {
-  width: 10px;
+  width: 8px;
   z-index: 10001;
 }
 
 .overlayHorizontal {
-  height: 10px;
+  height: 8px;
   z-index: 9999;
 }
 

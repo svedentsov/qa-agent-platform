@@ -659,6 +659,7 @@ export const TrendsDriftPage: React.FC = () => {
                     <button
                       key={metricCode}
                       type="button"
+                      data-button-height="auto"
                       className={`${styles.metricLegendChip} ${active ? styles.metricLegendChipActive : ''}`}
                       onClick={() => setSelectedMetricCode(metricCode)}
                       aria-pressed={active}

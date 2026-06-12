@@ -2,25 +2,17 @@
  * Страница редактора страницы/файла Базы знаний
  */
 import React, { FC, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Save, Loader2, Edit, GitBranch, SlidersHorizontal, Sparkles } from 'lucide-react';
-import { useQueryClient } from '@tanstack/react-query';
-import toast from 'react-hot-toast';
+import { ArrowLeft, Save, Loader2, Edit, Sparkles } from 'lucide-react';
 import { Button } from '../../../components';
-import type { StartKnowledgeDecompositionRunRequest } from '../../../types';
 import { KnowledgeEditor } from '../components/editor';
 import { useKnowledgeEditor } from '../hooks/useKnowledgeEditor';
 import { useKnowledgeTree } from '../hooks/useKnowledgeTree';
 import { useKnowledgeRouteTransition } from '../hooks/useKnowledgeRouteTransition';
-import { useFileUpload } from '../hooks/useFileUpload';
 import { KnowledgeTreeSidebar } from '../components/KnowledgeTreeSidebar';
-import { KnowledgeDecompositionConstructorPanel } from '../components/KnowledgeDecompositionConstructorPanel';
 import { KnowledgeArtifactAgentPanel } from '../components/KnowledgeArtifactAgentPanel';
-import { KnowledgePageHeader } from '../components/KnowledgePageHeader';
-import { FileUploadProgress } from '../components/FileUploadProgress';
 import { useKnowledgeStore } from '../store/useKnowledgeStore';
 import { UnifiedItem } from '../types';
 import { getClassificationConfidenceLabel, getRequirementPriorityLabel, getRequirementTypeLabel } from '../utils/requirementMetadata';
-import * as knowledgeApi from '../api/knowledgeApi';
 import sharedStyles from '../styles/shared.module.css';
 import styles from './KnowledgeEditorPage.module.css';
 
@@ -32,35 +24,13 @@ interface KnowledgeEditorPageProps {
     readOnly?: boolean;
 }
 
-const DECOMPOSITION_FINAL_STATUSES = new Set(['COMPLETED', 'FAILED', 'CANCELLED']);
-const DECOMPOSITION_POLL_INTERVAL_MS = 2500;
-const DECOMPOSITION_MAX_POLLS = 60;
-const DECOMPOSITION_STATUS_LABELS: Record<string, string> = {
-    QUEUED: 'в очереди',
-    RUNNING: 'выполняется',
-    COMPLETED: 'завершена',
-    FAILED: 'ошибка',
-    CANCELLED: 'отменена',
-};
-
-const formatDecompositionStatus = (status: string) => DECOMPOSITION_STATUS_LABELS[status] ?? status;
-const wait = (ms: number) => new Promise(resolve => window.setTimeout(resolve, ms));
-
 const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, itemType = 'page', fileName, readOnly = false }) => {
     const { navigateWithTransition } = useKnowledgeRouteTransition();
-    const queryClient = useQueryClient();
     const [showSaveConfirmation, setShowSaveConfirmation] = useState(false);
-    const [isStartingDecomposition, setIsStartingDecomposition] = useState(false);
-    const [decompositionStatus, setDecompositionStatus] = useState<string | null>(null);
-    const [isConstructorOpen, setIsConstructorOpen] = useState(false);
     const [isArtifactAgentOpen, setIsArtifactAgentOpen] = useState(false);
-    const fileInputRef = useRef<HTMLInputElement | null>(null);
     const handleSaveRef = useRef<(contentOverride?: string) => Promise<void>>(async () => undefined);
-    const [toolbarPortalTarget, setToolbarPortalTarget] = useState<HTMLDivElement | null>(null);
     
     const selectedSpaceId = useKnowledgeStore((state) => state.selectedSpaceId);
-    const setSelectedSpaceId = useKnowledgeStore((state) => state.setSelectedSpaceId);
-    const { uploads, uploadFilesAsync } = useFileUpload();
     
     const {
         page,
@@ -71,6 +41,7 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
         isDirty,
         error,
         itemType: currentItemType,
+        setTitle,
         setContent,
         save,
         create,
@@ -78,92 +49,6 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
     const { items: treeItems, isLoading: isTreeLoading } = useKnowledgeTree(selectedSpaceId);
     const isNewPage = currentItemType === 'page' && !pageId && !fileId;
 
-    const refreshKnowledgeQueries = useCallback(async () => {
-        await Promise.all([
-            queryClient.invalidateQueries({ queryKey: ['knowledge-pages'] }),
-            queryClient.invalidateQueries({ queryKey: ['knowledge-page-tree'] }),
-            queryClient.invalidateQueries({ queryKey: ['knowledgeSpaces'] }),
-            queryClient.invalidateQueries({ queryKey: ['space-pages'] }),
-        ]);
-    }, [queryClient]);
-
-    const hasGeneratedFragments = useMemo(() => {
-        if (currentItemType === 'file' && fileId) {
-            return treeItems.some(item => (
-                item.type === 'page'
-                && item.sourceFileId === fileId
-                && item.testModelSource
-            ));
-        }
-
-        if (currentItemType === 'page' && pageId) {
-            return treeItems.some(item => (
-                item.type === 'page'
-                && item.sourcePageId === pageId
-                && item.testModelSource
-            ));
-        }
-
-        return false;
-    }, [currentItemType, fileId, pageId, treeItems]);
-
-    const pollDecompositionRun = useCallback(async (runId: string) => {
-        for (let attempt = 0; attempt < DECOMPOSITION_MAX_POLLS; attempt += 1) {
-            await wait(DECOMPOSITION_POLL_INTERVAL_MS);
-            const run = await knowledgeApi.getKnowledgeDecompositionRun(runId);
-            setDecompositionStatus(run.status);
-            if (!DECOMPOSITION_FINAL_STATUSES.has(run.status)) {
-                continue;
-            }
-
-            await refreshKnowledgeQueries();
-            if (run.status === 'COMPLETED') {
-                toast.success(`Декомпозиция завершена. Создано ${run.createdCount}, обновлено ${run.updatedCount}, ошибок ${run.errorCount}`);
-            } else {
-                toast.error(run.errorMessage || 'Декомпозиция завершилась с ошибкой');
-            }
-            return;
-        }
-    }, [refreshKnowledgeQueries]);
-
-    const handleStartDecomposition = useCallback(async (overrideRequest?: StartKnowledgeDecompositionRunRequest) => {
-        if ((currentItemType === 'file' && !fileId) || (currentItemType === 'page' && !pageId)) {
-            return;
-        }
-
-        if (hasGeneratedFragments) {
-            const shouldContinue = window.confirm(
-                'У источника уже есть дочерние страницы требований. Повторный запуск обновит или дополнит их без создания дубликатов.'
-            );
-            if (!shouldContinue) {
-                return;
-            }
-        }
-
-        setIsStartingDecomposition(true);
-        setDecompositionStatus('QUEUED');
-        try {
-            const request: StartKnowledgeDecompositionRunRequest = {
-                ...overrideRequest,
-                spaceId: overrideRequest?.spaceId ?? page?.spaceId ?? selectedSpaceId ?? null,
-            };
-            const run = currentItemType === 'file'
-                ? await knowledgeApi.startFileDecompositionRun(fileId!, request)
-                : await knowledgeApi.startPageDecompositionRun(pageId!, request);
-
-            setDecompositionStatus(run.status);
-            toast.success('Декомпозиция запущена');
-            await refreshKnowledgeQueries();
-            void pollDecompositionRun(run.id);
-        } catch (error) {
-            const message = error instanceof Error ? error.message : 'Не удалось запустить декомпозицию';
-            setDecompositionStatus(null);
-            toast.error(message);
-        } finally {
-            setIsStartingDecomposition(false);
-        }
-    }, [currentItemType, fileId, hasGeneratedFragments, page?.spaceId, pageId, pollDecompositionRun, refreshKnowledgeQueries, selectedSpaceId]);
-    
     // Обработчик сохранения
     const handleSave = useCallback(async (contentOverride?: string) => {
         if (readOnly) {
@@ -190,6 +75,10 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
     const handleContentChange = useCallback((newContent: string) => {
         setContent(newContent);
     }, [setContent]);
+
+    const handleTitleChange = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
+        setTitle(event.currentTarget.value);
+    }, [setTitle]);
     
     const handleEditorSave = useCallback((markdown: string) => {
         handleSaveRef.current(markdown);
@@ -204,38 +93,6 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
             'У вас есть несохранённые изменения. Вы уверены, что хотите покинуть страницу?'
         );
     }, [isDirty, readOnly]);
-
-    const handleSelectSpace = useCallback((spaceId: string | null) => {
-        setSelectedSpaceId(spaceId);
-    }, [setSelectedSpaceId]);
-
-    const handleOpenSpaceList = useCallback((spaceId: string | null) => {
-        if (!canLeaveDocument()) return;
-
-        setSelectedSpaceId(spaceId);
-        navigateWithTransition('/knowledge');
-    }, [canLeaveDocument, navigateWithTransition, setSelectedSpaceId]);
-
-    const handleOpenAnalytics = useCallback(() => {
-        if (!canLeaveDocument()) return;
-        navigateWithTransition('/knowledge?view=dashboard');
-    }, [canLeaveDocument, navigateWithTransition]);
-
-    const handleCreatePage = useCallback(() => {
-        if (!canLeaveDocument()) return;
-        navigateWithTransition('/knowledge/new');
-    }, [canLeaveDocument, navigateWithTransition]);
-
-    const handleUploadFile = useCallback(() => {
-        fileInputRef.current?.click();
-    }, []);
-
-    const handleFileInputChange = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
-        if (event.target.files && event.target.files.length > 0) {
-            uploadFilesAsync(Array.from(event.target.files), selectedSpaceId);
-            event.target.value = '';
-        }
-    }, [selectedSpaceId, uploadFilesAsync]);
 
     const backPath = useMemo(() => {
         if (!readOnly) {
@@ -321,9 +178,9 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
         navigateWithTransition(`/knowledge/${item.id}`);
     }, [isDirty, navigateWithTransition, readOnly, treeItems]);
     
-    const titleInputIdentity = useMemo(
-        () => isNewPage ? 'page:new' : `${currentItemType}:${pageId || fileId || 'new'}`,
-        [currentItemType, pageId, fileId, isNewPage]
+    const editorIdentity = useMemo(
+        () => `${readOnly ? 'view' : 'edit'}:${isNewPage ? 'page:new' : `${currentItemType}:${pageId || fileId || 'new'}`}`,
+        [currentItemType, pageId, fileId, isNewPage, readOnly]
     );
     const editorInitialContent = useMemo(() => {
         if (isNewPage) {
@@ -338,7 +195,11 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
     }, [content, currentItemType, isNewPage, page]);
     const documentHeaderTitle = isNewPage
         ? 'Название страницы'
-        : title || (itemType === 'file' ? fileName || 'Файл' : 'Название страницы');
+        : title || (currentItemType === 'file' ? fileName || 'Файл' : 'Название страницы');
+    const documentTitlePlaceholder = currentItemType === 'file' ? 'Файл' : 'Название страницы';
+    const showEditorPageTitle = currentItemType === 'file' && !readOnly;
+    const editorPageTitle = showEditorPageTitle ? title : undefined;
+    const editorPageTitlePlaceholder = showEditorPageTitle ? documentTitlePlaceholder : undefined;
     const fragmentMetadata = useMemo(() => {
         if (!page?.testModelSource) {
             return [];
@@ -350,8 +211,6 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
             confidence ? `AI ${confidence}` : null,
         ].filter((value): value is string => Boolean(value));
     }, [page?.classificationConfidence, page?.requirementPriority, page?.requirementType, page?.testModelSource]);
-    const showKnowledgePageHeader = !readOnly;
-
     return (
         <div className={sharedStyles.pageContainer}>
             <div className={sharedStyles.layout}>
@@ -371,19 +230,6 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
                     className={`${sharedStyles.content} ${sharedStyles.knowledgeTransitionContent}`}
                     data-knowledge-transition-content="true"
                 >
-                    {uploads.length > 0 && <FileUploadProgress uploads={uploads} />}
-
-                    {showKnowledgePageHeader && (
-                        <KnowledgePageHeader
-                            currentSpaceId={selectedSpaceId}
-                            onSelectSpace={handleSelectSpace}
-                            onOpenSpace={handleOpenSpaceList}
-                            onAnalyticsClick={handleOpenAnalytics}
-                            onCreatePage={handleCreatePage}
-                            onUploadFiles={handleUploadFile}
-                        />
-                    )}
-
                     <div className={styles.pageContainer}>
                         <div className={`${styles.documentHeader} ${!readOnly ? styles.documentHeaderEditing : ''}`}>
                             <div className={styles.headerTitle}>
@@ -398,21 +244,21 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
                                             </div>
                                         )}
                                     </div>
-                                ) : (
-                                    <div
-                                        ref={setToolbarPortalTarget}
-                                        className={styles.toolbarSlot}
+                                ) : currentItemType === 'page' ? (
+                                    <input
+                                        className={styles.documentTitleInput}
+                                        value={title}
+                                        onChange={handleTitleChange}
+                                        placeholder={documentTitlePlaceholder}
+                                        aria-label={documentTitlePlaceholder}
                                     />
+                                ) : (
+                                    <h1 className={styles.documentTitle}>{documentHeaderTitle}</h1>
                                 )}
                             </div>
                             {!readOnly && isDirty && (
                                 <div className={styles.documentStatusBubble} role="status" aria-live="polite">
                                     Несохранённые изменения
-                                </div>
-                            )}
-                            {readOnly && decompositionStatus && !DECOMPOSITION_FINAL_STATUSES.has(decompositionStatus) && (
-                                <div className={styles.documentStatusBubble} role="status" aria-live="polite">
-                                    Декомпозиция: {formatDecompositionStatus(decompositionStatus)}
                                 </div>
                             )}
                             <div className={styles.headerActions}>
@@ -436,26 +282,6 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
                                             disabled={isLoading}
                                         >
                                             Артефактный агент
-                                        </Button>
-                                    )}
-                                    {readOnly && currentItemType === 'page' && pageId && (
-                                        <Button
-                                            variant="secondary"
-                                            icon={<SlidersHorizontal size={16} />}
-                                            onClick={() => setIsConstructorOpen(true)}
-                                            disabled={isLoading}
-                                        >
-                                            Декомпозировать
-                                        </Button>
-                                    )}
-                                    {readOnly && currentItemType === 'file' && fileId && (
-                                        <Button
-                                            variant="secondary"
-                                            icon={isStartingDecomposition ? <Loader2 size={16} className={styles.spinner} /> : <GitBranch size={16} />}
-                                            onClick={() => void handleStartDecomposition()}
-                                            disabled={isStartingDecomposition || isLoading}
-                                        >
-                                            {isStartingDecomposition ? 'Запуск...' : 'Декомпозировать'}
                                         </Button>
                                     )}
                                     {readOnly && ((currentItemType === 'file' && fileId) || (currentItemType === 'page' && pageId)) && (
@@ -497,33 +323,21 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
                                         <div className={styles.editorMain}>
                                             <div className={styles.editorContainer}>
                                                 <KnowledgeEditor
-                                            key={titleInputIdentity}
+                                            key={editorIdentity}
                                             initialContent={editorInitialContent}
                                             onChange={handleContentChange}
                                             onSave={readOnly ? undefined : handleEditorSave}
                                             editable={!readOnly}
-                                            showTableOfContents={readOnly && !isConstructorOpen}
-                                            showPageTitle={currentItemType === 'file' && !readOnly}
-                                            pageTitle={title}
-                                            pageTitlePlaceholder={itemType === 'file' ? 'Файл' : 'Название страницы'}
+                                            showTableOfContents={readOnly}
+                                            showPageTitle={showEditorPageTitle}
+                                            pageTitle={editorPageTitle}
+                                            pageTitlePlaceholder={editorPageTitlePlaceholder}
                                             canEditTitle={false}
-                                            toolbarPortalTarget={readOnly ? undefined : toolbarPortalTarget}
                                                     className={styles.editor}
                                                 />
                                             </div>
                                         </div>
 
-                                        {readOnly && currentItemType === 'page' && pageId && (
-                                            <KnowledgeDecompositionConstructorPanel
-                                                pageId={pageId}
-                                                spaceId={page?.spaceId ?? selectedSpaceId ?? null}
-                                                isOpen={isConstructorOpen}
-                                                isPersisting={isStartingDecomposition}
-                                                onClose={() => setIsConstructorOpen(false)}
-                                                onPersist={handleStartDecomposition}
-                                                onPersistedPreview={refreshKnowledgeQueries}
-                                            />
-                                        )}
                                         {readOnly && currentItemType === 'page' && pageId && (
                                             <KnowledgeArtifactAgentPanel
                                                 pageId={pageId}
@@ -536,14 +350,6 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
                             )}
                         </div>
                     </div>
-
-                    <input
-                        ref={fileInputRef}
-                        type="file"
-                        style={{ display: 'none' }}
-                        onChange={handleFileInputChange}
-                        multiple
-                    />
                 </div>
             </div>
         </div>

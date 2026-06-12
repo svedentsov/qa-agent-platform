@@ -12,7 +12,6 @@ const renderHeader = (overrides: Partial<ComponentProps<typeof KnowledgePageHead
   const props: ComponentProps<typeof KnowledgePageHeader> = {
     currentSpaceId: 'space-1',
     onSelectSpace: vi.fn(),
-    onAnalyticsClick: vi.fn(),
     onCreatePage: vi.fn(),
     onUploadFiles: vi.fn(),
     ...overrides,
@@ -49,13 +48,4 @@ describe('KnowledgePageHeader', () => {
     expect(props.onSelectSpace).not.toHaveBeenCalled();
   });
 
-  it('opens decomposition profiles when profiles button is clicked', async () => {
-    const user = userEvent.setup();
-    const onProfilesClick = vi.fn();
-    renderHeader({ onProfilesClick });
-
-    await user.click(screen.getByRole('button', { name: 'Профили декомпозиции' }));
-
-    expect(onProfilesClick).toHaveBeenCalledTimes(1);
-  });
 });

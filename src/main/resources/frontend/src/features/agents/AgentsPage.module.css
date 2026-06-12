@@ -1,9 +1,9 @@
 .tableWrapper {
   flex: 1 1 auto;
   min-height: 0;
-  margin: 16px;
-  width: calc(100% - 32px);
-  max-width: calc(100% - 32px);
+  margin: var(--density-gap) var(--page-side-padding);
+  width: calc(100% - (2 * var(--page-side-padding)));
+  max-width: calc(100% - (2 * var(--page-side-padding)));
   background: hsl(var(--card));
   border: 1px solid hsl(var(--border-subtle));
   border-radius: var(--radius);
@@ -114,8 +114,8 @@
 
 @media (max-width: 1180px) {
   .tableWrapper {
-    margin-right: 16px;
-    width: calc(100% - 32px);
-    max-width: calc(100% - 32px);
+    margin-right: var(--page-side-padding);
+    width: calc(100% - (2 * var(--page-side-padding)));
+    max-width: calc(100% - (2 * var(--page-side-padding)));
   }
 }

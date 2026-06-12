@@ -53,7 +53,14 @@ export function useKnowledgeRouteTransition() {
         root.classList.add(FALLBACK_EXIT_CLASS);
 
         exitTimer = window.setTimeout(() => {
-            flushSync(() => navigate(path));
+            try {
+                flushSync(() => navigate(path));
+            } catch (error) {
+                root.classList.remove(FALLBACK_EXIT_CLASS, FALLBACK_ENTER_CLASS);
+                exitTimer = null;
+                throw error;
+            }
+
             root.classList.remove(FALLBACK_EXIT_CLASS);
             root.classList.add(FALLBACK_ENTER_CLASS);
 

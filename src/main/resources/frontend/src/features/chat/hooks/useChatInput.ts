@@ -2,7 +2,7 @@ import { useRef, KeyboardEvent, ClipboardEvent, useCallback, useEffect, useMemo,
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { api } from '@/api';
-import { AgentDefinition, KnowledgePage, PromptUsage } from '@/types';
+import { AgentDefinition, KnowledgePage, PromptUsage, ChatInteractionMode } from '@/types';
 import { UserPrompt, PromptVariable } from '@/features/prompts/types';
 import * as promptApi from '@/features/prompts/api/promptApi';
 import { useAutocompleteMenu } from './useAutocompleteMenu';
@@ -14,7 +14,7 @@ export type PromptInsertMode = 'insert' | 'replace' | 'send';
 export type PromptQuickFilter = 'all' | 'popular' | 'recent' | 'category' | 'withoutVariables';
 
 interface UseChatInputProps {
-    onSendMessage: (text: string, fileIds?: string[], knowledgePageIds?: string[], promptUsages?: PromptUsage[], modelName?: string) => void;
+    onSendMessage: (text: string, fileIds?: string[], knowledgePageIds?: string[], promptUsages?: PromptUsage[], modelName?: string, interactionMode?: ChatInteractionMode) => void;
     onUpload: (file: File) => void;
     onClearSelection: () => void;
     selectedFileIds: Set<string>;
@@ -126,6 +126,7 @@ export const useChatInput = ({
     const [promptPickerSearch, setPromptPickerSearch] = useState('');
     const [inputLength, setInputLength] = useState(0);
     const [mentionCounts, setMentionCounts] = useState<MentionCounts>({ agentMentions: 0, knowledgeMentions: 0 });
+    const [interactionMode, setInteractionMode] = useState<ChatInteractionMode>('CHAT');
 
     const { data: agents = [] } = useQuery({
         queryKey: ['agents-list'],
@@ -378,7 +379,7 @@ export const useChatInput = ({
         const promptUsage = buildPromptUsage(prompt, renderedContent, variables, 'send');
         incrementPromptUsage(prompt.id);
         pushMessageHistory(renderedContent);
-        onSendMessage(renderedContent, Array.from(selectedFileIds), [], [promptUsage], selectedModelName || undefined);
+        onSendMessage(renderedContent, Array.from(selectedFileIds), [], [promptUsage], selectedModelName || undefined, interactionMode);
         editorRef.current && (editorRef.current.innerHTML = '');
         setInputLength(0);
         setMentionCounts({ agentMentions: 0, knowledgeMentions: 0 });
@@ -387,7 +388,7 @@ export const useChatInput = ({
         programmaticPromptTriggerRef.current = null;
         promptInsertRangeRef.current = null;
         onClearSelection();
-    }, [buildPromptUsage, incrementPromptUsage, onClearSelection, onSendMessage, pushMessageHistory, selectedFileIds, selectedModelName]);
+    }, [buildPromptUsage, incrementPromptUsage, interactionMode, onClearSelection, onSendMessage, pushMessageHistory, selectedFileIds, selectedModelName]);
 
     const insertPromptText = useCallback((prompt: UserPrompt, renderedContent: string, variables: Record<string, unknown>) => {
         if (promptInsertMode === 'send') {
@@ -663,7 +664,7 @@ export const useChatInput = ({
             insertMode: prompt.insertMode,
         }));
 
-        onSendMessage(text, Array.from(selectedFileIds), pageIds, promptUsages, selectedModelName || undefined);
+        onSendMessage(text, Array.from(selectedFileIds), pageIds, promptUsages, selectedModelName || undefined, interactionMode);
         pushMessageHistory(text);
 
         editor.innerHTML = '';
@@ -767,6 +768,8 @@ export const useChatInput = ({
         knowledgeMentionCount: mentionCounts.knowledgeMentions,
         promptUsageCount: usedPromptDrafts.length,
         queryLimit: CHAT_QUERY_LIMIT,
+        interactionMode,
+        toggleInteractionMode: () => setInteractionMode(mode => mode === 'CHAT' ? 'AGENT' : 'CHAT'),
         isOverLimit,
         isUploading,
         isStreaming: isLoading,

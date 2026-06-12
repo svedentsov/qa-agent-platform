@@ -321,6 +321,7 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
                     activeOption={activeTab}
                     onChange={handleTabChange}
                     persistState={false}
+                    className={styles.pageTabs}
                 />
             </SectionHeader>
 

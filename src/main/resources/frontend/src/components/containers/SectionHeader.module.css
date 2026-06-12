@@ -21,7 +21,7 @@
 .sectionHeaderPage {
   height: 48px;
   min-height: 48px;
-  padding: 0 16px;
+  padding: 0 var(--page-side-padding);
   border-bottom: 1px solid hsl(var(--border));
   background-color: hsl(var(--background));
   margin-bottom: 0;
@@ -30,6 +30,7 @@
   z-index: 10;
   box-sizing: border-box;
   justify-content: flex-start;
+  gap: var(--density-gap);
 }
 
 /* Область заголовка - слева */

@@ -11,7 +11,7 @@
   overflow-x: auto;
   overflow-y: auto;
   min-height: 200px;
-  margin-bottom: 24px;
+  margin-bottom: var(--density-gap);
   min-width: 0;
   scrollbar-gutter: auto;
   overscroll-behavior: none;
@@ -78,8 +78,8 @@
   align-items: center;
   justify-content: center;
   padding: 0 !important;
-  width: 36px;
-  min-width: 36px;
+  width: var(--table-row-height);
+  min-width: var(--table-row-height);
 }
 
 .checkbox {
@@ -153,12 +153,13 @@
   background-color: hsl(var(--background));
   color: hsl(var(--muted-foreground));
   font-size: 0.8rem;
-  padding: 0.5rem 0.75rem;
+  padding: 0 0.75rem;
   border-bottom: 1px solid hsl(var(--border-subtle));
   display: flex;
   align-items: center;
   white-space: nowrap;
-  height: 36px;
+  height: var(--table-row-height);
+  line-height: 1.25;
   box-sizing: border-box;
   cursor: default;
   user-select: none;
@@ -231,8 +232,8 @@
    ============================================ */
 .cell {
   position: relative;
-  height: 36px;
-  padding: 0.5rem 0.75rem;
+  height: var(--table-row-height);
+  padding: 0 0.75rem;
   border-bottom: 1px solid hsl(var(--border-subtle));
   display: flex;
   align-items: center;
@@ -276,8 +277,8 @@
 }
 
 .tableRow > div {
-  height: 36px;
-  padding: 0.5rem 0.75rem;
+  height: var(--table-row-height);
+  padding: 0 0.75rem;
   border-bottom: 1px solid hsl(var(--border-subtle));
   display: flex;
   align-items: center;
@@ -368,8 +369,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: var(--button-square-size);
+  height: var(--button-square-size);
   background: transparent;
   border: none;
   border-radius: var(--radius);
@@ -941,6 +942,11 @@
   text-transform: none;
   white-space: nowrap;
   vertical-align: middle;
+}
+
+.borderlessPill,
+.borderlessPill.borderlessPill {
+  border-color: transparent;
 }
 
 /* ============================================

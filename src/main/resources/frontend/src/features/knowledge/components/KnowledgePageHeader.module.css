@@ -1,11 +1,11 @@
 .knowledgePageHeader {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--density-gap);
     height: 48px;
     min-height: 48px;
     max-height: 48px;
-    padding: 0 16px;
+    padding: 0 var(--page-side-padding);
     border-bottom: 1px solid hsl(var(--border));
     background-color: hsl(var(--background));
     position: sticky;
@@ -20,7 +20,7 @@
 .spacesSlot {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--density-gap);
     flex: 1 1 0;
     min-width: 0;
     overflow: visible;
@@ -34,7 +34,7 @@
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: 8px;
+    gap: var(--density-gap);
     flex: 0 1 auto;
     min-width: 0;
     max-width: 100%;
@@ -65,8 +65,8 @@
 
 @media (max-width: 1080px) {
     .knowledgePageHeader {
-        gap: 8px;
-        padding: 0 12px;
+        gap: var(--density-gap);
+        padding: 0 var(--page-side-padding);
     }
 
     .pageHeaderActions {

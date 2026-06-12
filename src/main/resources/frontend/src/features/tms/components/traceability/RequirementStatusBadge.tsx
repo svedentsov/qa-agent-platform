@@ -1,4 +1,5 @@
 import React from 'react';
+import { Badge } from '../../../../components/elements/Badge';
 import {
   RequirementStatus,
   RequirementType,
@@ -27,10 +28,23 @@ interface PriorityBadgeProps {
 
 const getStatusColor = (status: RequirementStatus): string => {
   switch (status) {
-    case 'NEW': return 'var(--color-warning, #f59e0b)';
-    case 'APPROVED': return 'var(--color-success, #10b981)';
-    case 'REJECTED': return 'var(--color-danger, #ef4444)';
-    default: return 'var(--color-gray-500, #6b7280)';
+    case 'DRAFT':
+    case 'NEW':
+    case 'REJECTED':
+      return 'hsl(220, 9%, 85%)';
+    case 'DETAILING':
+      return 'hsl(221, 83%, 90%)';
+    case 'EDITING':
+      return 'hsl(25, 95%, 88%)';
+    case 'PENDING_APPROVAL':
+      return 'hsl(38, 92%, 88%)';
+    case 'APPROVED':
+    case 'ACTIVE':
+      return 'hsl(142, 71%, 88%)';
+    case 'ARCHIVED':
+      return 'hsl(220, 9%, 80%)';
+    default:
+      return 'hsl(220, 9%, 85%)';
   }
 };
 
@@ -62,12 +76,9 @@ const cx = (...classes: Array<string | undefined>) => classes.filter(Boolean).jo
 
 export const RequirementStatusBadge: React.FC<StatusBadgeProps> = ({ status, size = 'medium', className = '' }) => {
   return (
-    <span
-      className={cx(styles.badge, styles[size], className)}
-      style={{ backgroundColor: getStatusColor(status) }}
-    >
+    <Badge color={getStatusColor(status)} size={size === 'small' ? 'sm' : 'md'} className={className}>
       {getRequirementStatusLabel(status)}
-    </span>
+    </Badge>
   );
 };
 

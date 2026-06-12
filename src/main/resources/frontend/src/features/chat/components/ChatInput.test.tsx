@@ -122,11 +122,20 @@ describe('ChatInput', () => {
     it('exposes accessible toolbar actions for prompt workflows', () => {
         renderInput();
 
+        expect(screen.getByRole('button', { name: 'Переключить режим: сейчас чат' })).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Прикрепить файл' })).toBeTruthy();
         expect(screen.getByRole('button', { name: /Выбрать модель/ })).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Упомянуть источник знаний' })).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Вставить промпт' })).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Отправить запрос' })).toBeTruthy();
+    });
+
+    it('uses a Russian Copilot-style placeholder for the composer', () => {
+        renderInput();
+
+        const editor = screen.getByRole('textbox', { name: 'Спросите что угодно или введите @, чтобы добавить контекст' });
+
+        expect(editor.getAttribute('data-placeholder')).toBe('Спросите что угодно или введите @, чтобы добавить контекст');
     });
 
     it('places the model selector directly before the send button', () => {
@@ -137,6 +146,67 @@ describe('ChatInput', () => {
         const sendButton = screen.getByRole('button', { name: 'Отправить запрос' });
 
         expect(toolbarButtons.indexOf(sendButton)).toBe(toolbarButtons.indexOf(modelButton) + 1);
+    });
+
+    it('renders the model selector as text without a chevron icon', () => {
+        renderInput();
+
+        const modelButton = screen.getByRole('button', { name: /Выбрать модель/ });
+
+        expect(modelButton.querySelector('svg')).toBeNull();
+        expect(modelButton.textContent).toContain('Авто');
+    });
+
+    it('places attach file immediately after prompt insertion with a plus icon', () => {
+        renderInput();
+
+        const toolbarButtons = screen.getAllByRole('button');
+        const promptButton = screen.getByRole('button', { name: 'Вставить промпт' });
+        const attachButton = screen.getByRole('button', { name: 'Прикрепить файл' });
+        const attachIcon = attachButton.querySelector('svg');
+
+        expect(toolbarButtons.indexOf(attachButton)).toBe(toolbarButtons.indexOf(promptButton) + 1);
+        expect(attachIcon?.classList.contains('lucide-plus')).toBe(true);
+    });
+
+    it('uses an upward arrow icon for message submission', () => {
+        renderInput();
+
+        const sendButton = screen.getByRole('button', { name: 'Отправить запрос' });
+        const sendIcon = sendButton.querySelector('svg');
+
+        expect(sendIcon?.classList.contains('lucide-arrow-up')).toBe(true);
+    });
+
+    it('places the mode switch immediately before the knowledge mention button', () => {
+        renderInput();
+
+        const toolbarButtons = screen.getAllByRole('button');
+        const modeButton = screen.getByRole('button', { name: 'Переключить режим: сейчас чат' });
+        const knowledgeButton = screen.getByRole('button', { name: 'Упомянуть источник знаний' });
+
+        expect(toolbarButtons.indexOf(knowledgeButton)).toBe(toolbarButtons.indexOf(modeButton) + 1);
+    });
+
+    it('defaults to chat mode and sends agent mode after toggling', () => {
+        const onSendMessage = vi.fn();
+        renderInput({ onSendMessage });
+
+        const modeButton = screen.getByRole('button', { name: 'Переключить режим: сейчас чат' });
+        expect(modeButton.getAttribute('aria-pressed')).toBe('false');
+        expect(modeButton.textContent).toContain('Чат');
+
+        fireEvent.click(modeButton);
+
+        const agentModeButton = screen.getByRole('button', { name: 'Переключить режим: сейчас агент' });
+        expect(agentModeButton.getAttribute('aria-pressed')).toBe('true');
+        expect(agentModeButton.textContent).toContain('Агент');
+
+        const editor = screen.getByRole('textbox');
+        setEditorText(editor, 'Run the agent workflow');
+        fireEvent.keyDown(editor, { key: 'Enter' });
+
+        expect(onSendMessage).toHaveBeenCalledWith('Run the agent workflow', [], [], [], undefined, 'AGENT');
     });
 
     it('sends the selected model name with the submitted message', async () => {
@@ -176,7 +246,7 @@ describe('ChatInput', () => {
         setEditorText(editor, 'Explain coverage gaps');
         fireEvent.keyDown(editor, { key: 'Enter' });
 
-        expect(onSendMessage).toHaveBeenCalledWith('Explain coverage gaps', [], [], [], 'llama3.2:latest');
+        expect(onSendMessage).toHaveBeenCalledWith('Explain coverage gaps', [], [], [], 'llama3.2:latest', 'CHAT');
         expect(window.localStorage.getItem('chat.selectedModelName')).toBe('llama3.2:latest');
     });
 
@@ -193,7 +263,7 @@ describe('ChatInput', () => {
         setEditorText(editor, 'Use the default model');
         fireEvent.keyDown(editor, { key: 'Enter' });
 
-        expect(onSendMessage).toHaveBeenCalledWith('Use the default model', [], [], [], undefined);
+        expect(onSendMessage).toHaveBeenCalledWith('Use the default model', [], [], [], undefined, 'CHAT');
     });
 
     it('clears a stored embedding model because it cannot be used for chat generation', async () => {
@@ -220,7 +290,7 @@ describe('ChatInput', () => {
         setEditorText(editor, 'Use auto model');
         fireEvent.keyDown(editor, { key: 'Enter' });
 
-        expect(onSendMessage).toHaveBeenCalledWith('Use auto model', [], [], [], undefined);
+        expect(onSendMessage).toHaveBeenCalledWith('Use auto model', [], [], [], undefined, 'CHAT');
     });
 
     it('keeps the composer container free from conditional elevation classes', () => {
@@ -331,6 +401,16 @@ describe('ChatInput', () => {
         });
     });
 
+    it('lets prompt picker options use auto height instead of compact toolbar height', async () => {
+        promptApiMocks.getAllPrompts.mockResolvedValue([makePrompt()]);
+        renderInput();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Вставить промпт' }));
+        const options = await screen.findAllByRole('option');
+
+        expect(options[0].getAttribute('data-button-height')).toBe('auto');
+    });
+
     it('shows a search clear button only when the prompt search has text', async () => {
         promptApiMocks.getAllPrompts.mockResolvedValue([makePrompt()]);
         renderInput();
@@ -342,6 +422,7 @@ describe('ChatInput', () => {
         fireEvent.change(searchInput, { target: { value: 'аудит' } });
 
         const clearButton = await screen.findByRole('button', { name: 'Очистить поиск' });
+        expect(clearButton.getAttribute('data-button-height')).toBe('auto');
         fireEvent.click(clearButton);
 
         expect(searchInput.value).toBe('');

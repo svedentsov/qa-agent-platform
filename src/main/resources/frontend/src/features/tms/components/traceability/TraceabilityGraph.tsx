@@ -59,11 +59,15 @@ const LINK_COLORS: Record<string, string> = {
 };
 
 const STATUS_COLORS: Record<string, string> = {
-    APPROVED: '#10b981',
-    NEW: '#f59e0b',
     DRAFT: '#6b7280',
-    ACTIVE: '#3b82f6',
-    REJECTED: '#ef4444',
+    DETAILING: '#3b82f6',
+    EDITING: '#f97316',
+    PENDING_APPROVAL: '#f59e0b',
+    APPROVED: '#10b981',
+    ACTIVE: '#10b981',
+    ARCHIVED: '#6b7280',
+    NEW: '#6b7280',
+    REJECTED: '#6b7280',
 };
 
 export const TraceabilityGraph: React.FC<TraceabilityGraphProps> = ({

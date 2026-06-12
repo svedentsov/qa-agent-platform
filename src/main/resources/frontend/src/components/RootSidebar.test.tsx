@@ -2,6 +2,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RouterProvider } from '../hooks/useRouter';
+import { useSidebarStore } from '../state/useSidebarStore';
 import { RootSidebar } from './RootSidebar';
 
 vi.mock('./SystemMetricsWidget', () => ({
@@ -25,6 +26,7 @@ describe('Клавиатурная навигация RootSidebar', () => {
 
   beforeEach(() => {
     window.localStorage.clear();
+    useSidebarStore.setState({ isCollapsed: false, openGroupIds: [] });
     window.history.pushState({}, '', '/chat');
   });
 

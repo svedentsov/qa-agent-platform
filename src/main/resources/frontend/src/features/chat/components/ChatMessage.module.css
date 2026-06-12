@@ -24,7 +24,7 @@
     justify-content: flex-start;
     margin-right: auto;
     max-width: 100%;
-    padding-right: var(--message-opposite-gutter);
+    padding-inline: 0;
 }
 
 .contentWrapper {
@@ -64,15 +64,16 @@
 .userBubble {
     width: fit-content;
     max-width: 100%;
-    background-color: hsl(var(--accent));
-    color: hsl(var(--accent-foreground));
-    --chatgpt-fg-default: hsl(var(--accent-foreground));
-    --chatgpt-fg-muted: hsl(var(--accent-foreground) / 0.78);
+    padding: 0.45rem 0.875rem;
+    background-color: #000;
+    color: #fff;
+    --chatgpt-fg-default: #fff;
+    --chatgpt-fg-muted: rgb(255 255 255 / 0.78);
     --chatgpt-bg-default: transparent;
-    --chatgpt-bg-soft: hsl(var(--background) / 0.72);
-    --chatgpt-bg-inline-code: hsl(var(--background) / 0.68);
-    --chatgpt-border-default: hsl(var(--border-subtle));
-    --chatgpt-border-subtle: hsl(var(--border-subtle));
+    --chatgpt-bg-soft: rgb(255 255 255 / 0.12);
+    --chatgpt-bg-inline-code: rgb(255 255 255 / 0.16);
+    --chatgpt-border-default: rgb(255 255 255 / 0.18);
+    --chatgpt-border-subtle: rgb(255 255 255 / 0.18);
     border-radius: var(--radius) 0.25rem var(--radius) var(--radius);
     box-shadow:
         0 3px 8px -5px hsl(var(--foreground) / 0.22),

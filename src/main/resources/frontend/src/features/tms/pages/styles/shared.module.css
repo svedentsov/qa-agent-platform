@@ -1,5 +1,5 @@
 .page-container {
-  padding: 24px;
+  padding: var(--density-gap) var(--page-side-padding);
   max-width: 1200px;
   margin: 0 auto;
 }
@@ -7,10 +7,10 @@
 .page-header {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: var(--density-gap);
   width: 100%;
   box-sizing: border-box;
-  padding: 0 16px;
+  padding: 0 var(--page-side-padding);
   height: 48px;
   min-height: 48px;
   border-bottom: 1px solid hsl(var(--border-subtle));
@@ -24,8 +24,10 @@
 .header-content {
   display: flex;
   align-items: center;
-  gap: 12px;
-  flex: 0 0 auto;
+  gap: var(--density-gap);
+  flex: 0 1 208px;
+  min-width: 0;
+  max-width: 35%;
 }
 
 .header-content h1 {
@@ -34,6 +36,8 @@
   font-weight: 600;
   color: hsl(var(--foreground));
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .header-badges {
@@ -44,8 +48,27 @@
 .header-actions {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--density-gap);
   margin-left: auto;
+  flex: 0 0 auto;
+}
+
+.header-tab-list {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.header-tab-list::-webkit-scrollbar {
+  display: none;
+}
+
+.page-header .header-tab-list > button {
+  flex: 0 0 auto;
+  padding-left: var(--page-side-padding);
+  padding-right: var(--page-side-padding);
 }
 
 /* Navigation Controls */

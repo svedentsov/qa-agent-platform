@@ -782,8 +782,8 @@
   max-height: 48px;
   display: flex;
   align-items: center;
-  gap: 1rem;
-  padding: 0 16px;
+  gap: var(--density-gap);
+  padding: 0 var(--page-side-padding);
   background: hsl(var(--background));
   border-bottom: 1px solid hsl(var(--border-subtle));
   box-sizing: border-box;

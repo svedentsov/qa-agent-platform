@@ -55,7 +55,7 @@ class ChatApplicationServiceTest {
         UUID sessionId = UUID.randomUUID();
         UUID taskId = UUID.randomUUID();
         ChatSession session = ChatSession.builder().sessionId(sessionId).build();
-        ChatRequest request = new ChatRequest("question", sessionId, null, null, null);
+        ChatRequest request = new ChatRequest("question", sessionId, null, null, null, null);
         AtomicBoolean saveSubscribed = new AtomicBoolean(false);
 
         ChatApplicationService service = new ChatApplicationService(

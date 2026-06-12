@@ -47,7 +47,7 @@ public interface RequirementRepository extends ReactiveCrudRepository<Requiremen
     @Query("""
             SELECT r.* FROM requirements r
             WHERE r.project_id = :projectId
-            AND r.status = 'APPROVED'
+            AND r.status IN ('APPROVED', 'ACTIVE')
             AND r.id NOT IN (
                 SELECT DISTINCT rtl.requirement_id 
                 FROM requirement_test_case_links rtl 
@@ -64,7 +64,7 @@ public interface RequirementRepository extends ReactiveCrudRepository<Requiremen
             SELECT DISTINCT r.* FROM requirements r
             JOIN requirement_test_case_links rtl ON r.id = rtl.requirement_id
             WHERE r.project_id = :projectId
-            AND r.status = 'APPROVED'
+            AND r.status IN ('APPROVED', 'ACTIVE')
             AND rtl.is_active = true
             ORDER BY r.created_at DESC
             """)

@@ -37,10 +37,10 @@
 
 /* Тулбар */
 .toolbar {
-    padding: 1rem 1.5rem;
+    padding: var(--density-gap);
     display: flex;
     align-items: center;
-    gap: 1rem;
+    gap: var(--density-gap);
     border-bottom: 1px solid hsl(var(--border));
     background-color: hsl(var(--background));
 }

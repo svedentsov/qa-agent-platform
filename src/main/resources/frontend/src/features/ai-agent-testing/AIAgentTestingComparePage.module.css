@@ -9,7 +9,7 @@
   box-sizing: border-box;
   width: 100%;
   min-height: 100%;
-  padding: 24px 28px 28px;
+  padding: var(--density-gap);
 }
 
 .header {
@@ -17,7 +17,7 @@
   min-height: 92px;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 18px;
+  gap: var(--density-gap);
 }
 
 .titleStack {
@@ -1307,7 +1307,7 @@
 
 @media (max-width: 1280px) {
   .content {
-    padding: 22px 22px 28px;
+    padding: var(--density-gap);
   }
 
   .contextStrip {
@@ -1330,7 +1330,7 @@
 
 @media (max-width: 767px) {
   .content {
-    padding: 16px 12px 24px;
+    padding: var(--density-gap);
   }
 
   .header {

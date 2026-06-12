@@ -55,7 +55,10 @@ public record UniversalRequest(
 
         @Schema(description = "Опциональное имя LLM-модели для выполнения запроса")
         @Size(max = 128)
-        String modelName
+        String modelName,
+
+        @Schema(description = "Режим обработки сообщения. CHAT - обычный чат, AGENT - агентский workflow")
+        InteractionMode mode
 ) {
 
     public AgentContext toAgentContext() {
@@ -70,6 +73,7 @@ public record UniversalRequest(
         if (knowledgePageIds != null) payload.put("knowledgePageIds", knowledgePageIds);
         if (promptUsages != null) payload.put("promptUsages", promptUsages);
         if (modelName != null) payload.put("modelName", modelName);
+        if (mode != null) payload.put("mode", mode.name());
         return new AgentContext(payload);
     }
 
@@ -87,7 +91,7 @@ public record UniversalRequest(
     }
 
     public ChatRequest toChatRequest() {
-        return new ChatRequest(this.query, this.sessionId, this.parentMessageId, this.promptUsages, this.modelName);
+        return new ChatRequest(this.query, this.sessionId, this.parentMessageId, this.promptUsages, this.modelName, this.mode);
     }
 
     public CodeGenerationRequest toCodeGenerationRequest() {

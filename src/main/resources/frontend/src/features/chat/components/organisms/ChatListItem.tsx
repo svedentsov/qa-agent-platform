@@ -125,6 +125,7 @@ export const ChatListItem: React.FC<ChatListItemProps> = memo(({
         onMouseLeave={onMouseLeave}
         className={itemClasses}
         role="button"
+        data-button-height="auto"
         tabIndex={0}
         aria-current={isActive ? 'page' : undefined}
       >

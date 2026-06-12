@@ -89,18 +89,30 @@ public final class RequirementParsingUtil {
 
     private static Map<String, Requirement.RequirementStatus> createStatusMapping() {
         Map<String, Requirement.RequirementStatus> map = new HashMap<>();
-        map.put("NEW", Requirement.RequirementStatus.NEW);
-        map.put("НОВЫЙ", Requirement.RequirementStatus.NEW);
-        map.put("НОВОЕ", Requirement.RequirementStatus.NEW);
-        map.put("НОВАЯ", Requirement.RequirementStatus.NEW);
+        map.put("DRAFT", Requirement.RequirementStatus.DRAFT);
+        map.put("ЧЕРНОВИК", Requirement.RequirementStatus.DRAFT);
+        map.put("DETAILING", Requirement.RequirementStatus.DETAILING);
+        map.put("ДЕТАЛИЗАЦИЯ", Requirement.RequirementStatus.DETAILING);
+        map.put("EDITING", Requirement.RequirementStatus.EDITING);
+        map.put("В_РАБОТЕ", Requirement.RequirementStatus.EDITING);
+        map.put("PENDING_APPROVAL", Requirement.RequirementStatus.PENDING_APPROVAL);
+        map.put("НА_РЕВЬЮ", Requirement.RequirementStatus.PENDING_APPROVAL);
+        map.put("ACTIVE", Requirement.RequirementStatus.ACTIVE);
+        map.put("АКТИВЕН", Requirement.RequirementStatus.ACTIVE);
+        map.put("ARCHIVED", Requirement.RequirementStatus.ARCHIVED);
+        map.put("АРХИВИРОВАН", Requirement.RequirementStatus.ARCHIVED);
+        map.put("NEW", Requirement.RequirementStatus.DRAFT);
+        map.put("НОВЫЙ", Requirement.RequirementStatus.DRAFT);
+        map.put("НОВОЕ", Requirement.RequirementStatus.DRAFT);
+        map.put("НОВАЯ", Requirement.RequirementStatus.DRAFT);
         map.put("APPROVED", Requirement.RequirementStatus.APPROVED);
         map.put("УТВЕРЖДЁН", Requirement.RequirementStatus.APPROVED);
         map.put("УТВЕРЖДЕНО", Requirement.RequirementStatus.APPROVED);
         map.put("УТВЕРЖДЕНА", Requirement.RequirementStatus.APPROVED);
-        map.put("REJECTED", Requirement.RequirementStatus.REJECTED);
-        map.put("ОТКЛОНЁН", Requirement.RequirementStatus.REJECTED);
-        map.put("ОТКЛОНЕНО", Requirement.RequirementStatus.REJECTED);
-        map.put("ОТКЛОНЕНА", Requirement.RequirementStatus.REJECTED);
+        map.put("REJECTED", Requirement.RequirementStatus.DRAFT);
+        map.put("ОТКЛОНЁН", Requirement.RequirementStatus.DRAFT);
+        map.put("ОТКЛОНЕНО", Requirement.RequirementStatus.DRAFT);
+        map.put("ОТКЛОНЕНА", Requirement.RequirementStatus.DRAFT);
         return map;
     }
 
@@ -173,11 +185,11 @@ public final class RequirementParsingUtil {
      * Парсит строковое значение статуса в enum.
      *
      * @param value строковое значение (может быть null)
-     * @return статус, по умолчанию NEW
+     * @return статус, по умолчанию DRAFT
      */
     public static Requirement.RequirementStatus parseStatus(String value) {
         if (value == null || value.isBlank()) {
-            return Requirement.RequirementStatus.NEW;
+            return Requirement.RequirementStatus.DRAFT;
         }
 
         String normalized = normalize(value);
@@ -193,8 +205,8 @@ public final class RequirementParsingUtil {
             }
         }
 
-        log.debug("Неизвестный статус требования: '{}', используется NEW", value);
-        return Requirement.RequirementStatus.NEW;
+        log.debug("Неизвестный статус требования: '{}', используется DRAFT", value);
+        return Requirement.RequirementStatus.DRAFT;
     }
 
     /**

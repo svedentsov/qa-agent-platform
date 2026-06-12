@@ -15,10 +15,11 @@
 }
 
 .input {
-    height: 36px;
+    height: var(--search-height);
     width: 100%;
     min-width: 200px;
     padding: 0 0.625rem 0 2.25rem;
+    box-sizing: border-box;
     background: hsl(var(--background));
     border: 1px solid hsl(var(--border-subtle));
     border-radius: var(--radius);

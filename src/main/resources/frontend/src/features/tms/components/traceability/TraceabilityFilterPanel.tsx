@@ -1,5 +1,6 @@
 import React from 'react';
 import { FilterControlsPanel, FilterField, FilterSelect } from '../../../../components/table-toolbar';
+import { RequirementWorkflowStatuses, getRequirementStatusLabel } from '../../api/requirementsApi';
 
 export interface TraceabilityFilters {
   status: string | null;
@@ -33,9 +34,9 @@ export const TraceabilityFilterPanel: React.FC<TraceabilityFilterPanelProps> = (
         onChange={e => onFilterChange('status', e.target.value || null)}
       >
         <option value="">Все статусы</option>
-        <option value="NEW">Новое</option>
-        <option value="APPROVED">Утверждено</option>
-        <option value="REJECTED">Отклонено</option>
+        {RequirementWorkflowStatuses.map(status => (
+          <option key={status} value={status}>{getRequirementStatusLabel(status)}</option>
+        ))}
       </FilterSelect>
     </FilterField>
 

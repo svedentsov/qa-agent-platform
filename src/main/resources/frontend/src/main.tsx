@@ -24,9 +24,6 @@ import { ModelsPage } from './features/models';
 import {
     KnowledgeBasePage,
     KnowledgeArtifactAgentsPage,
-    KnowledgeDecompositionCategoriesPage,
-    KnowledgeDecompositionProfilesPage,
-    KnowledgeDecompositionRunHistoryPage,
     KnowledgeEditorPage,
 } from './features/knowledge';
 import { TestCasesPage, DraftEditorPage, DraftDetailPage, TestCaseUnifiedPage } from './features/tms';
@@ -191,6 +188,59 @@ const PageSuspense: React.FC<{ children: React.ReactNode }> = ({ children }) => 
     </React.Suspense>
 );
 
+type AppErrorBoundaryProps = {
+    children: React.ReactNode;
+    onRecover?: () => void;
+};
+
+type AppErrorBoundaryState = {
+    error: Error | null;
+};
+
+class AppErrorBoundary extends React.Component<AppErrorBoundaryProps, AppErrorBoundaryState> {
+    state: AppErrorBoundaryState = {
+        error: null,
+    };
+
+    static getDerivedStateFromError(error: Error): AppErrorBoundaryState {
+        return { error };
+    }
+
+    componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
+        document.documentElement.classList.remove('knowledge-route-transition-exit', 'knowledge-route-transition-enter');
+        console.error('Application render error:', error, errorInfo);
+    }
+
+    private handleRecover = () => {
+        this.setState({ error: null });
+        this.props.onRecover?.();
+    };
+
+    private handleReload = () => {
+        window.location.reload();
+    };
+
+    render() {
+        if (!this.state.error) {
+            return this.props.children;
+        }
+
+        return (
+            <div className="app-error-state" role="alert">
+                <div className="app-error-state__content">
+                    <h1>Не удалось отобразить страницу</h1>
+                    <p>Интерфейс столкнулся с ошибкой рендера. Можно вернуться в базу знаний или обновить страницу.</p>
+                    <pre>{this.state.error.message}</pre>
+                    <div className="app-error-state__actions">
+                        <button type="button" onClick={this.handleRecover}>Вернуться в базу знаний</button>
+                        <button type="button" onClick={this.handleReload}>Обновить</button>
+                    </div>
+                </div>
+            </div>
+        );
+    }
+}
+
 const PageRouter = () => {
     const { pathname, search, navigate } = useRouter();
 
@@ -287,18 +337,6 @@ const PageRouter = () => {
     }
 
     // Редактор страниц Базы знаний
-    if (pathname === '/knowledge/decomposition/runs') {
-        return <KnowledgeDecompositionRunHistoryPage />;
-    }
-
-    if (pathname === '/knowledge/decomposition/categories') {
-        return <KnowledgeDecompositionCategoriesPage />;
-    }
-
-    if (pathname === '/knowledge/decomposition/profiles') {
-        return <KnowledgeDecompositionProfilesPage />;
-    }
-
     if (pathname === '/knowledge/artifact-agents') {
         return <KnowledgeArtifactAgentsPage />;
     }
@@ -399,6 +437,16 @@ const PageRouter = () => {
     return <WelcomePage />;
 };
 
+const PageContentBoundary = () => {
+    const { pathname, search, navigate } = useRouter();
+
+    return (
+        <AppErrorBoundary key={`${pathname}${search}`} onRecover={() => navigate('/knowledge')}>
+            <PageRouter />
+        </AppErrorBoundary>
+    );
+};
+
 const AppLayout = () => {
     usePrefetchPages();
     return (
@@ -406,7 +454,7 @@ const AppLayout = () => {
             <RootSidebar />
             <div className="main-content-area">
                 <main className="page-content">
-                    <PageRouter />
+                    <PageContentBoundary />
                 </main>
             </div>
         </div>
@@ -416,7 +464,7 @@ const AppLayout = () => {
 const AppShell = () => {
     const { pathname } = useRouter();
     const isFullScreenWorkbench = pathname.startsWith('/agents/') && pathname.endsWith('/testbench');
-    return isFullScreenWorkbench ? <PageRouter /> : <AppLayout />;
+    return isFullScreenWorkbench ? <PageContentBoundary /> : <AppLayout />;
 };
 
 const AppRoot = () => {

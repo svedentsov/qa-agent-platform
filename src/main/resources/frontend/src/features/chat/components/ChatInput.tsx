@@ -1,5 +1,5 @@
 import { FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Send, Square, Paperclip, Loader2, Bot, Book, X, FileText, AtSign, Library, ChevronDown, Check } from 'lucide-react';
+import { ArrowUp, Square, Plus, Loader2, Bot, Book, X, FileText, AtSign, Library, Check, MessageCircle } from 'lucide-react';
 import { ScrollToBottomButton } from '../../../components/ScrollToBottomButton';
 import { Tooltip } from '../../../components/Tooltip';
 import { useChatInput } from '../hooks/useChatInput';
@@ -7,13 +7,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/api';
 import { SelectionPopover, selectionPopoverStyles } from '@/components/shared/molecules';
 import { useClickOutside } from '@/hooks/useClickOutside';
-import { FileDto, OllamaModel, PromptUsage } from '@/types';
+import { ChatInteractionMode, FileDto, OllamaModel, PromptUsage } from '@/types';
 import { PromptVariableDialog } from './PromptVariableDialog';
 import { PromptPickerMenu } from './PromptPickerMenu';
 import styles from './ChatInput.module.css';
 
 interface ChatInputProps {
-    onSendMessage: (text: string, fileIds?: string[], knowledgePageIds?: string[], promptUsages?: PromptUsage[], modelName?: string) => void;
+    onSendMessage: (text: string, fileIds?: string[], knowledgePageIds?: string[], promptUsages?: PromptUsage[], modelName?: string, interactionMode?: ChatInteractionMode) => void;
     onStopGenerating: () => void;
     onUpload: (file: File) => void;
     isLoading: boolean;
@@ -26,6 +26,7 @@ interface ChatInputProps {
 }
 
 const MODEL_SELECTION_STORAGE_KEY = 'chat.selectedModelName';
+const CHAT_INPUT_PLACEHOLDER = 'Спросите что угодно или введите @, чтобы добавить контекст';
 
 interface ModelOption {
     value: string;
@@ -105,6 +106,7 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
     const {
         editorRef, fileInputRef, inputLength, agentMentionCount, knowledgeMentionCount, promptUsageCount,
         queryLimit, isOverLimit, isSendDisabled, sendDisabledReason, isStreaming,
+        interactionMode, toggleInteractionMode,
         handleAttachClick, handleInput, handlePaste, handleKeyDown, submitMessage,
         mentionState, knowledgeState, promptState, toggleKnowledgeMenu,
         openPromptMenu, promptDialog, closePromptDialog, renderPendingPrompt
@@ -194,22 +196,28 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
                                 onInput={handleInput}
                                 onPaste={handlePaste}
                                 onKeyDown={handleKeyDown}
-                                data-placeholder="Type your message..."
+                                data-placeholder={CHAT_INPUT_PLACEHOLDER}
                                 role="textbox"
+                                aria-label={CHAT_INPUT_PLACEHOLDER}
                                 aria-multiline={true}
                             />
                         </div>
                         <div className={styles.toolbarRow}>
-                            <Tooltip content="Прикрепить файл" position="top">
+                            <Tooltip
+                                content={interactionMode === 'CHAT' ? 'Режим чата' : 'Агентский режим'}
+                                position="top"
+                            >
                                 <button
                                     type="button"
-                                    className={styles.toolbarButton}
-                                    onClick={handleAttachClick}
-                                    disabled={isLoading || isUploading}
-                                    aria-label="Прикрепить файл"
-                                    title="Прикрепить файл"
+                                    className={`${styles.modeToggleButton} ${interactionMode === 'AGENT' ? styles.modeToggleButtonActive : ''}`}
+                                    onClick={toggleInteractionMode}
+                                    disabled={isLoading}
+                                    aria-label={`Переключить режим: сейчас ${interactionMode === 'CHAT' ? 'чат' : 'агент'}`}
+                                    aria-pressed={interactionMode === 'AGENT'}
+                                    title={interactionMode === 'CHAT' ? 'Режим чата' : 'Агентский режим'}
                                 >
-                                    {isUploading ? <Loader2 size={18} className="animate-spin" /> : <Paperclip size={18} />}
+                                    {interactionMode === 'CHAT' ? <MessageCircle size={18} /> : <Bot size={18} />}
+                                    <span>{interactionMode === 'CHAT' ? 'Чат' : 'Агент'}</span>
                                 </button>
                             </Tooltip>
                             <Tooltip content="Упомянуть источник знаний" position="top">
@@ -273,6 +281,18 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
                                     title="Вставить промпт"
                                 >
                                     <Library size={18} />
+                                </button>
+                            </Tooltip>
+                            <Tooltip content="Прикрепить файл" position="top">
+                                <button
+                                    type="button"
+                                    className={styles.toolbarButton}
+                                    onClick={handleAttachClick}
+                                    disabled={isLoading || isUploading}
+                                    aria-label="Прикрепить файл"
+                                    title="Прикрепить файл"
+                                >
+                                    {isUploading ? <Loader2 size={18} className="animate-spin" /> : <Plus size={18} />}
                                 </button>
                             </Tooltip>
                             {hasContextPills && (
@@ -346,7 +366,6 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
                                         title={`Модель: ${selectedModel.label}`}
                                     >
                                         <span className={styles.modelButtonText}>{selectedModel.label}</span>
-                                        <ChevronDown size={14} className={isModelMenuOpen ? styles.modelChevronOpen : ''} />
                                     </button>
                                 </Tooltip>
                                 {isModelMenuOpen && (
@@ -397,7 +416,7 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
                                         aria-label={isStreaming ? "Остановить генерацию" : "Отправить запрос"}
                                         title={typeof submitTooltipContent === 'string' ? submitTooltipContent : 'Отправить запрос'}
                                     >
-                                        {isStreaming ? <Square size={18} fill="currentColor" /> : <Send size={18} />}
+                                        {isStreaming ? <Square size={18} fill="currentColor" /> : <ArrowUp size={18} />}
                                     </button>
                                 </Tooltip>
                             </div>

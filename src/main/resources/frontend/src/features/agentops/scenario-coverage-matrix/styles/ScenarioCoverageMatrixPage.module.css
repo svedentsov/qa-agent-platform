@@ -3,7 +3,7 @@
   height: 100%;
   min-height: 100%;
   overflow: auto;
-  padding: 22px 24px 28px;
+  padding: var(--density-gap);
   background: #f7f9fc;
   color: #101828;
 }
@@ -12,8 +12,8 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 18px;
-  margin-bottom: 14px;
+  gap: var(--density-gap);
+  margin-bottom: var(--density-gap);
 }
 
 .breadcrumb {
@@ -414,7 +414,7 @@
 .workspace {
   display: grid;
   grid-template-columns: minmax(720px, 1fr) minmax(280px, 320px);
-  gap: 10px;
+  gap: var(--density-gap);
   align-items: start;
 }
 
@@ -1318,7 +1318,7 @@
 
 @media (max-width: 760px) {
   .page {
-    padding: 16px;
+    padding: var(--density-gap);
   }
 
   .kpiGrid,

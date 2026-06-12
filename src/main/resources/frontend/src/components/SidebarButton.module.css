@@ -28,6 +28,15 @@
     color: hsl(var(--foreground));
 }
 
+.button.subItem {
+    gap: 0;
+    padding-left: calc(20px + 1.5rem);
+}
+
+.button.subItem .label {
+    margin-left: 0;
+}
+
 .icon {
     flex-shrink: 0;
     display: flex;

@@ -522,6 +522,7 @@ export const MetricRelationsGraph: React.FC<MetricRelationsGraphProps> = ({
             <button
               key={node.metricCode}
               type="button"
+              data-button-height="auto"
               title="Перетащить карточку"
               className={`${styles.graphNode} ${isSelected ? styles.graphNodeSelected : ''} ${isDragging ? styles.graphNodeDragging : ''}`}
               style={{

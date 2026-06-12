@@ -10,7 +10,65 @@ interface HighlightStyle {
 
 interface SlidingHighlightOptions {
   direction?: 'horizontal' | 'vertical';
+  cacheKey?: string;
 }
+
+type MeasuredHighlightStyle = Omit<HighlightStyle, 'transition'>;
+
+const HIGHLIGHT_TRANSITION =
+  'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), width 0.3s cubic-bezier(0.4, 0, 0.2, 1), height 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease';
+
+const cachedHighlightStyles = new Map<string, MeasuredHighlightStyle>();
+
+const escapeHighlightId = (value: string) => {
+  return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+};
+
+const scheduleAfterNextPaint = (callback: () => void) => {
+  if (typeof window === 'undefined') {
+    callback();
+    return () => {};
+  }
+
+  let cancelled = false;
+  let firstFrame = 0;
+  let secondFrame = 0;
+  const fallback = window.setTimeout(() => {
+    if (!cancelled) {
+      cancelled = true;
+      callback();
+    }
+  }, 80);
+
+  const run = () => {
+    if (cancelled) {
+      return;
+    }
+    cancelled = true;
+    window.clearTimeout(fallback);
+    callback();
+  };
+
+  if (typeof window.requestAnimationFrame !== 'function') {
+    window.clearTimeout(fallback);
+    const timeout = window.setTimeout(run, 0);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeout);
+    };
+  }
+
+  firstFrame = window.requestAnimationFrame(() => {
+    secondFrame = window.requestAnimationFrame(run);
+  });
+
+  return () => {
+    cancelled = true;
+    window.clearTimeout(fallback);
+    window.cancelAnimationFrame(firstFrame);
+    window.cancelAnimationFrame(secondFrame);
+  };
+};
 
 export function useSlidingHighlight(
   containerRef: RefObject<HTMLElement>,
@@ -18,62 +76,83 @@ export function useSlidingHighlight(
   options: SlidingHighlightOptions = {},
   dependencies: any[] = []
 ): HighlightStyle {
-  const { direction = 'horizontal' } = options;
-  // Используем ref вместо state для isInitialLoad, чтобы избежать ре-рендеров
-  // и сохранить состояние между навигациями
-  const isInitialLoadRef = useRef(true);
-  const [style, setStyle] = useState<HighlightStyle>({ transform: '', opacity: 0 });
+  const { direction = 'horizontal', cacheKey } = options;
+  const cachedStyle = cacheKey ? cachedHighlightStyles.get(cacheKey) : undefined;
+  const initialCachedStyleRef = useRef(cachedStyle);
+  const hasMeasuredInitialPositionRef = useRef(false);
+  const [style, setStyle] = useState<HighlightStyle>(
+    cachedStyle ? { ...cachedStyle, transition: 'none' } : { transform: '', opacity: 0, transition: 'none' }
+  );
 
-  const recalculatePosition = useCallback(() => {
-    requestAnimationFrame(() => {
-        const container = containerRef.current;
-        if (!container || !activeItemId) {
-          setStyle(s => ({ ...s, opacity: 0 }));
-          return;
-        }
+  const measurePosition = useCallback((): MeasuredHighlightStyle | null => {
+    const container = containerRef.current;
+    if (!container || !activeItemId) {
+      return null;
+    }
 
-        const activeButton = container.querySelector(`[data-highlight-id="${activeItemId}"]`) as HTMLElement;
+    const activeButton = container.querySelector(
+      `[data-highlight-id="${escapeHighlightId(activeItemId)}"]`
+    ) as HTMLElement | null;
 
-        if (activeButton) {
-          // Получаем computed стили контейнера для учёта padding
-          const containerStyle = window.getComputedStyle(container);
-          const paddingLeft = parseFloat(containerStyle.paddingLeft) || 0;
-          const paddingTop = parseFloat(containerStyle.paddingTop) || 0;
-          
-          // Вычисляем позицию относительно контейнера с учётом padding
-          const containerRect = container.getBoundingClientRect();
-          const buttonRect = activeButton.getBoundingClientRect();
-          
-          const offsetX = buttonRect.left - containerRect.left;
-          const offsetY = buttonRect.top - containerRect.top;
-          
-          const newStyle: Omit<HighlightStyle, 'transition'> = {
-            opacity: 1,
-            transform: direction === 'horizontal'
-              ? `translateX(${offsetX}px)`
-              : `translateY(${offsetY}px)`,
-            ...(direction === 'horizontal' && { width: `${activeButton.offsetWidth}px` }),
-            ...(direction === 'vertical' && { height: `${activeButton.offsetHeight}px` }),
-          };
+    if (!activeButton) {
+      return null;
+    }
 
-          if (isInitialLoadRef.current) {
-            setStyle({ ...newStyle, transition: 'none' });
-            setTimeout(() => { isInitialLoadRef.current = false; }, 50);
-          } else {
-            const transitionProperty = direction === 'horizontal' ? 'width' : 'height';
-            setStyle({
-              ...newStyle,
-              transition: `transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), ${transitionProperty} 0.3s cubic-bezier(0.4, 0, 0.2, 1)`,
-            });
-          }
-        } else {
-          setStyle(s => ({ ...s, opacity: 0 }));
-        }
-    });
+    const containerRect = container.getBoundingClientRect();
+    const buttonRect = activeButton.getBoundingClientRect();
+    const offsetX = buttonRect.left - containerRect.left;
+    const offsetY = buttonRect.top - containerRect.top;
+
+    return {
+      opacity: 1,
+      transform: direction === 'horizontal'
+        ? `translateX(${offsetX}px)`
+        : `translate(${offsetX}px, ${offsetY}px)`,
+      ...(direction === 'horizontal' && { width: `${activeButton.offsetWidth}px` }),
+      ...(direction === 'vertical' && {
+        width: `${activeButton.offsetWidth}px`,
+        height: `${activeButton.offsetHeight}px`,
+      }),
+    };
   }, [containerRef, activeItemId, direction]);
 
+  const commitStyle = useCallback((nextStyle: MeasuredHighlightStyle, transition = HIGHLIGHT_TRANSITION) => {
+    setStyle({ ...nextStyle, transition });
+    if (cacheKey) {
+      cachedHighlightStyles.set(cacheKey, nextStyle);
+    }
+  }, [cacheKey]);
+
+  const recalculatePosition = useCallback((deferCachedInitialAnimation = false) => {
+    const nextStyle = measurePosition();
+
+    if (!nextStyle) {
+      hasMeasuredInitialPositionRef.current = true;
+      setStyle((current) => ({ ...current, opacity: 0, transition: HIGHLIGHT_TRANSITION }));
+      return () => {};
+    }
+
+    if (!hasMeasuredInitialPositionRef.current) {
+      hasMeasuredInitialPositionRef.current = true;
+
+      if (!initialCachedStyleRef.current) {
+        commitStyle(nextStyle, 'none');
+        return () => {};
+      }
+
+      if (deferCachedInitialAnimation) {
+        return scheduleAfterNextPaint(() => {
+          commitStyle(nextStyle);
+        });
+      }
+    }
+
+    commitStyle(nextStyle);
+    return () => {};
+  }, [commitStyle, measurePosition]);
+
   useLayoutEffect(() => {
-    recalculatePosition();
+    const cancelInitialUpdate = recalculatePosition(Boolean(initialCachedStyleRef.current));
     const container = containerRef.current;
     let resizeObserver: ResizeObserver | null = null;
 
@@ -85,6 +164,7 @@ export function useSlidingHighlight(
     }
 
     return () => {
+        cancelInitialUpdate();
         if (resizeObserver) {
             resizeObserver.disconnect();
         }

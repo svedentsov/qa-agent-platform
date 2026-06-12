@@ -117,7 +117,7 @@ export const RequirementEditor: React.FC<RequirementEditorProps> = ({
           description: formData.description.trim() || undefined,
           type: formData.type,
           priority: formData.priority,
-          status: 'NEW',
+          status: 'DRAFT',
           sourceType: 'MANUAL',
         });
       }

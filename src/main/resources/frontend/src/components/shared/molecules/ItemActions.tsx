@@ -59,6 +59,8 @@ export const ItemActions: React.FC<ItemActionsProps> = memo(({
       <button
         ref={moreButtonRef}
         className={styles.moreButton}
+        data-button-height="auto"
+        data-button-width="auto"
         data-project-sidebar-action-button="true"
         data-visible={showActionButton ? 'true' : undefined}
         data-has-idle-icon={idleIcon ? 'true' : undefined}

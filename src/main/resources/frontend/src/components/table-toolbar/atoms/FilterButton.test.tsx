@@ -22,6 +22,8 @@ describe('FilterButton', () => {
         );
 
         const clearButton = screen.getByRole('button', { name: 'Сбросить фильтры' });
+        expect(clearButton.getAttribute('data-button-height')).toBe('auto');
+
         fireEvent.click(clearButton);
 
         expect(onClearFilters).toHaveBeenCalledTimes(1);

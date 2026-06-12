@@ -2,6 +2,7 @@ package com.svedentsov.qa.orchestration;
 
 import com.svedentsov.qa.agent.routing.QueryIntent;
 import com.svedentsov.qa.orchestration.dto.MessageDto;
+import com.svedentsov.qa.orchestration.dto.InteractionMode;
 import com.svedentsov.qa.orchestration.dto.UniversalRequest;
 import com.svedentsov.qa.orchestration.dto.UniversalResponse;
 import com.svedentsov.qa.orchestration.handlers.IntentHandler;
@@ -42,7 +43,7 @@ public class UniversalFacade {
 
         return dialogManager.getHistoryForRequest(request)
                 .map(history -> enrichRequestWithHistory(request, history))
-                .flatMap(enrichedRequest -> intentRouter.determineIntent(enrichedRequest)
+                .flatMap(enrichedRequest -> determineIntent(enrichedRequest)
                         .map(this::findHandlerByIntent));
     }
 
@@ -62,6 +63,20 @@ public class UniversalFacade {
                         .orElseThrow(() -> new IllegalStateException("No default handler found")));
     }
 
+    private Mono<QueryIntent> determineIntent(UniversalRequest request) {
+        if (request.mode() == InteractionMode.CHAT) {
+            return Mono.just(QueryIntent.CHITCHAT);
+        }
+        if (request.mode() == InteractionMode.AGENT) {
+            return Mono.just(isDirectInvocation(request) ? QueryIntent.DIRECT_INVOCATION : QueryIntent.AGENT_WORKFLOW);
+        }
+        return intentRouter.determineIntent(request);
+    }
+
+    private boolean isDirectInvocation(UniversalRequest request) {
+        return request.query() != null && request.query().trim().startsWith("/");
+    }
+
     private UniversalRequest enrichRequestWithHistory(UniversalRequest request, List<MessageDto> history) {
         return new UniversalRequest(
                 request.query(),
@@ -74,7 +89,8 @@ public class UniversalFacade {
                 request.fileIds(),
                 request.knowledgePageIds(),
                 request.promptUsages(),
-                request.modelName()
+                request.modelName(),
+                request.mode()
         );
     }
 }

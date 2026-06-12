@@ -225,10 +225,10 @@
     justify-content: space-between;
     height: 48px;
     min-height: 48px;
-    padding: 0 1.5rem;
+    padding: 0 var(--page-side-padding);
     border-bottom: 1px solid hsl(var(--border));
     background-color: hsl(var(--background));
-    gap: 1rem;
+    gap: var(--density-gap);
     position: sticky;
     top: 0;
     z-index: 10;
@@ -253,7 +253,7 @@
 .pageHeaderActions {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: var(--density-gap);
 }
 
 /* Primary Black Button - как на странице Тестирование */

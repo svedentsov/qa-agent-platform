@@ -273,6 +273,7 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
                   value={testCase.type}
                   onUpdate={handleFieldUpdate}
                   onSuccess={onFieldUpdateSuccess}
+                  hidePillBorder
                   plain
                 />
               );
@@ -285,6 +286,7 @@ export const TestCasesTable: React.FC<TestCasesTableProps> = ({
                   value={testCase.priority}
                   onUpdate={handleFieldUpdate}
                   onSuccess={onFieldUpdateSuccess}
+                  hidePillBorder
                   plain
                 />
               );

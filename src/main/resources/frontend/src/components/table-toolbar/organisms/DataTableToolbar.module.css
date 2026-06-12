@@ -5,22 +5,22 @@
     justify-content: space-between;
     align-items: center;
     flex-wrap: wrap;
-    gap: 1rem;
-    margin: 16px 16px 0;
+    gap: var(--density-gap);
+    margin: var(--density-gap) var(--page-side-padding) 0;
     padding: 0;
 }
 
 .left {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--density-gap);
     flex-wrap: wrap;
 }
 
 .right {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: var(--density-gap);
     flex-wrap: wrap;
 }
 

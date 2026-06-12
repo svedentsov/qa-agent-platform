@@ -85,7 +85,7 @@ public class RequirementService {
                 .type(Requirement.RequirementType.valueOf(dto.type()))
                 .priority(Requirement.RequirementPriority.valueOf(dto.priority()))
                 .sourceType(Requirement.SourceType.MANUAL)
-                .status(Requirement.RequirementStatus.NEW)
+                .status(Requirement.RequirementStatus.DRAFT)
                 .createdBy(createdBy)
                 .build();
 

@@ -85,4 +85,29 @@ describe('useKnowledgeRouteTransition', () => {
     expect(routerMock.navigate).toHaveBeenCalledWith('/knowledge/page-2');
     expect(document.documentElement.className).toBe('');
   });
+
+  it('clears transition classes when navigation throws', () => {
+    const { result } = renderHook(() => useKnowledgeRouteTransition());
+    routerMock.navigate.mockImplementationOnce(() => {
+      throw new Error('route render failed');
+    });
+
+    act(() => {
+      result.current.navigateWithTransition('/knowledge/page-2');
+    });
+
+    let thrownError: unknown;
+    try {
+      act(() => {
+        vi.advanceTimersByTime(120);
+      });
+    } catch (error) {
+      thrownError = error;
+    }
+
+    expect(thrownError).toBeInstanceOf(Error);
+    expect((thrownError as Error).message).toBe('route render failed');
+    expect(document.documentElement.classList.contains('knowledge-route-transition-exit')).toBe(false);
+    expect(document.documentElement.classList.contains('knowledge-route-transition-enter')).toBe(false);
+  });
 });

@@ -9,8 +9,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 36px;
-    height: 36px;
+    width: var(--button-square-size);
+    height: var(--button-square-size);
     padding: 0;
     background: hsl(var(--background));
     border: 1px solid hsl(var(--border-subtle));

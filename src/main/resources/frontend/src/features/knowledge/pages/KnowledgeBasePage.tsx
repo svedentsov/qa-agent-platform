@@ -19,20 +19,11 @@ import { GenerateTestsModal } from '../components/GenerateTestsModal';
 import { LinkToProjectModal } from '../components/LinkToProjectModal';
 import { KnowledgeTreeSidebar } from '../components/KnowledgeTreeSidebar';
 import { KnowledgePageHeader } from '../components/KnowledgePageHeader';
-import { KnowledgeCoverageDashboard } from '../components/KnowledgeCoverageDashboard';
 import { useKnowledgeStore } from '../store/useKnowledgeStore';
 import { UnifiedItem } from '../types';
 import { FileDto } from '../../../types';
 import sharedStyles from '../styles/shared.module.css';
 import styles from './KnowledgeBasePage.module.css';
-
-const getInitialViewMode = (): 'list' | 'dashboard' => {
-    if (typeof window === 'undefined') {
-        return 'list';
-    }
-
-    return new URLSearchParams(window.location.search).get('view') === 'dashboard' ? 'dashboard' : 'list';
-};
 
 export const KnowledgeBasePage: FC = () => {
     const { navigateWithTransition } = useKnowledgeRouteTransition();
@@ -49,7 +40,6 @@ export const KnowledgeBasePage: FC = () => {
     const [generateTestsItems, setGenerateTestsItems] = useState<UnifiedItem[]>([]);
     const [isLinkToProjectModalOpen, setIsLinkToProjectModalOpen] = useState(false);
     const [linkToProjectItem, setLinkToProjectItem] = useState<UnifiedItem | null>(null);
-    const [viewMode, setViewMode] = useState<'list' | 'dashboard'>(() => getInitialViewMode());
     const [showFilters, setShowFilters] = useState(false);
 
     const {
@@ -268,21 +258,13 @@ export const KnowledgeBasePage: FC = () => {
                     <KnowledgePageHeader
                         currentSpaceId={selectedSpaceId}
                         onSelectSpace={handleSelectSpace}
-                        analyticsActive={viewMode === 'dashboard'}
-                        onAnalyticsClick={() => setViewMode(viewMode === 'list' ? 'dashboard' : 'list')}
                         onArtifactAgentsClick={() => navigateWithTransition('/knowledge/artifact-agents')}
-                        onCategoriesClick={() => navigateWithTransition('/knowledge/decomposition/categories')}
-                        onProfilesClick={() => navigateWithTransition('/knowledge/decomposition/profiles')}
                         onConfigClick={() => setIsConfigOpen(true)}
                         onCreatePage={() => navigateWithTransition('/knowledge/new')}
                         onUploadFiles={handleUploadFile}
                     />
 
                     <div className={sharedStyles.contentInner}>
-                        {/* Coverage Dashboard View */}
-                        {viewMode === 'dashboard' ? (
-                            <KnowledgeCoverageDashboard />
-                        ) : (
                         <>
                         {/* Toolbar with bulk actions */}
                         <DataTableToolbar
@@ -399,7 +381,6 @@ export const KnowledgeBasePage: FC = () => {
 
                         
                         </>
-                        )}
                     </div>
 
                     <KnowledgeConfigPanel isOpen={isConfigOpen} onClose={() => setIsConfigOpen(false)} />
