@@ -5,7 +5,6 @@ package com.svedentsov.qa.web.api.dto;
  */
 public record SystemMetricsResponse(
         double cpuUsage,
-        Double cpuTemperature,
         MemoryInfo memory,
         GpuInfo gpu
 ) {

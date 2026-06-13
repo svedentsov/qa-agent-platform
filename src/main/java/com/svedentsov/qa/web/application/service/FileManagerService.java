@@ -285,9 +285,7 @@ public class FileManagerService {
                     if (!metadata.getUserName().equals(username)) {
                         return Mono.error(new AccessDeniedException("Доступ запрещен."));
                     }
-                    return Mono.fromCallable(() ->
-                            contentExtractionService.extractContent(Path.of(metadata.getFilePath()), metadata.getMimeType())
-                    ).subscribeOn(Schedulers.boundedElastic());
+                    return loadFileContent(metadata);
                 }));
     }
 
@@ -329,9 +327,7 @@ public class FileManagerService {
                     if (!metadata.getUserName().equals(username)) {
                         return Mono.error(new AccessDeniedException("Доступ запрещен."));
                     }
-                    return Mono.fromCallable(() ->
-                                    contentExtractionService.extractContent(Path.of(metadata.getFilePath()), metadata.getMimeType())
-                            ).subscribeOn(Schedulers.boundedElastic())
+                    return loadFileContent(metadata)
                             .flatMap(content -> {
                                 log.info("Файл {} отправлен на переиндексацию через страницу базы знаний...", metadata.getFileName());
                                 return removeLegacyFileIndex(metadata)
@@ -364,6 +360,45 @@ public class FileManagerService {
     @Transactional(readOnly = true)
     public Flux<FileMetadata> getFilesByProject(UUID projectId) {
         return fileMetadataRepository.findByProjectId(projectId);
+    }
+
+    private Mono<String> loadFileContent(FileMetadata metadata) {
+        return extractContentFromDisk(metadata)
+                .onErrorResume(error -> isMissingFileError(error)
+                        ? loadCachedKnowledgePageContent(metadata, error)
+                        : Mono.error(error));
+    }
+
+    private Mono<String> extractContentFromDisk(FileMetadata metadata) {
+        return Mono.fromCallable(() ->
+                        contentExtractionService.extractContent(Path.of(metadata.getFilePath()), metadata.getMimeType())
+                )
+                .subscribeOn(Schedulers.boundedElastic());
+    }
+
+    private Mono<String> loadCachedKnowledgePageContent(FileMetadata metadata, Throwable originalError) {
+        if (metadata.getId() == null) {
+            return Mono.error(originalError);
+        }
+
+        return knowledgePageRepository.findBySourceFileId(metadata.getId())
+                .flatMap(page -> Mono.justOrEmpty(page.getContent()))
+                .doOnNext(content -> log.warn(
+                        "File {} is missing on disk, using cached knowledge page content",
+                        metadata.getFileName()
+                ))
+                .switchIfEmpty(Mono.error(originalError));
+    }
+
+    private boolean isMissingFileError(Throwable error) {
+        Throwable current = error;
+        while (current != null) {
+            if (current instanceof java.nio.file.NoSuchFileException) {
+                return true;
+            }
+            current = current.getCause();
+        }
+        return false;
     }
 
     private void validateFile(FilePart filePart) {

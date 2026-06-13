@@ -29,11 +29,10 @@ describe('SystemMetricsWidget', () => {
         expect(collapseButton.getAttribute('data-button-height')).toBe('auto');
     });
 
-    it('shows CPU temperature next to usage when it is available', async () => {
+    it('shows CPU usage without processor temperature', async () => {
         window.localStorage.setItem('systemMetricsWidget_collapsed', 'false');
         vi.mocked(api.getSystemMetrics).mockResolvedValue({
             cpuUsage: 30.4,
-            cpuTemperature: 61.2,
             memory: {
                 usedMb: 1024,
                 totalMb: 2048,
@@ -45,7 +44,7 @@ describe('SystemMetricsWidget', () => {
         render(<SystemMetricsWidget />);
 
         await waitFor(() => {
-            expect(screen.getByText('30.4% 61°C')).toBeTruthy();
+            expect(screen.getByText('30.4%')).toBeTruthy();
         });
     });
 });

@@ -42,10 +42,14 @@ import {
     ArtifactAgentRun,
     ArtifactAgentRunComparison,
     ArtifactAgentRunEvent,
+    ArtifactGoldenDataset,
+    ArtifactGoldenEvaluation,
+    ArtifactRunInspector,
     ArtifactAgentRevision,
     ArtifactAgentDiff,
     ArtifactAgentPublishedPageDiff,
     ArtifactAgentFeatureFlag,
+    ArtifactAgentReadinessReport,
     ArtifactAgentSkill,
     ArtifactAgentSkillVersion,
     ArtifactAgentSkillVersionChangeReport,
@@ -411,6 +415,9 @@ export const api = {
     getArtifactAgentTemplates: () => handleApi(() =>
         apiClient<ArtifactAgentTemplate[]>('/knowledge/artifact-agent/templates')
     ),
+    getArtifactAgentReadinessReport: () => handleApi(() =>
+        apiClient<ArtifactAgentReadinessReport>('/knowledge/artifact-agent/readiness')
+    ),
     createArtifactAgentTemplate: (request: UpsertArtifactAgentTemplateRequest) => handleApi(() =>
         apiClient<ArtifactAgentTemplate>('/knowledge/artifact-agent/templates', {
             method: 'POST',
@@ -477,6 +484,9 @@ export const api = {
     ),
     getArtifactAgentContracts: () => handleApi(() =>
         apiClient<ArtifactAgentContract[]>('/knowledge/artifact-agent/contracts')
+    ),
+    getArtifactGoldenDatasets: () => handleApi(() =>
+        apiClient<ArtifactGoldenDataset[]>('/knowledge/artifact-agent/golden-datasets')
     ),
     getArtifactAgentFeatureFlags: () => handleApi(() =>
         apiClient<ArtifactAgentFeatureFlag[]>('/knowledge/artifact-agent/feature-flags')
@@ -549,9 +559,18 @@ export const api = {
     getArtifactAgentRun: (runId: string) => handleApi(() =>
         apiClient<ArtifactAgentRun>(`/knowledge/artifact-agent/runs/${runId}`)
     ),
+    getArtifactAgentRunInspector: (runId: string) => handleApi(() =>
+        apiClient<ArtifactRunInspector>(`/knowledge/artifact-agent/runs/${runId}/inspector`)
+    ),
     getArtifactAgentRunEvents: (runId: string) => handleApi(() =>
         apiClient<ArtifactAgentRunEvent[]>(`/knowledge/artifact-agent/runs/${runId}/events`)
     ),
+    evaluateArtifactGoldenRun: (runId: string, datasetId?: string) => handleApi(() => {
+        const query = datasetId ? `?datasetId=${encodeURIComponent(datasetId)}` : '';
+        return apiClient<ArtifactGoldenEvaluation>(`/knowledge/artifact-agent/runs/${runId}/golden-evaluation${query}`, {
+            method: 'POST'
+        });
+    }),
     compareArtifactAgentRuns: (fromRunId: string, toRunId: string) => handleApi(() =>
         apiClient<ArtifactAgentRunComparison>(
             `/knowledge/artifact-agent/runs/compare?fromRunId=${encodeURIComponent(fromRunId)}&toRunId=${encodeURIComponent(toRunId)}`

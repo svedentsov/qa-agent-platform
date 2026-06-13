@@ -214,7 +214,8 @@ public class UnifiedLlmClient {
                 .flatMap(model -> openAiResponsesClient.call(prompt, new OpenAiResponsesClient.OpenAiRequestOptions(
                                 model,
                                 options.json(),
-                                options.maxOutputTokens()))
+                                options.maxOutputTokens(),
+                                options.structuredOutputSchema()))
                         .map(response -> new TokenUsageResponse(
                                 response.text(),
                                 response.inputTokens(),

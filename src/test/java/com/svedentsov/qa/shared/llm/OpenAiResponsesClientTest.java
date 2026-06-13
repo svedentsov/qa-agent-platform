@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.reactive.function.client.WebClient;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -29,6 +30,36 @@ class OpenAiResponsesClientTest {
         assertThat(body.get("input").toString())
                 .contains("input_text")
                 .contains("Верни фрагменты");
+    }
+
+    @Test
+    void buildsResponsesApiJsonSchemaRequest() {
+        OpenAiResponsesClient client = client();
+        Map<String, Object> schema = new LinkedHashMap<>();
+        schema.put("type", "object");
+        schema.put("properties", Map.of("payload", Map.of("type", "object", "additionalProperties", false)));
+        schema.put("required", java.util.List.of("payload"));
+        schema.put("additionalProperties", false);
+
+        Map<String, Object> body = client.buildRequestBody(
+                "Return an artifact.",
+                new OpenAiResponsesClient.OpenAiRequestOptions(
+                        "gpt-4.1-mini",
+                        true,
+                        2048,
+                        new JsonSchemaResponseFormat("artifact_agent_test", schema, true)));
+
+        assertThat(body)
+                .containsEntry("model", "gpt-4.1-mini")
+                .containsEntry("store", false)
+                .containsEntry("max_output_tokens", 2048);
+        assertThat(body.get("text"))
+                .isEqualTo(Map.of("format", Map.of(
+                        "type", "json_schema",
+                        "name", "artifact_agent_test",
+                        "schema", schema,
+                        "strict", true
+                )));
     }
 
     @Test

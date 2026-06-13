@@ -127,6 +127,7 @@ public class ArtifactDtoMapper {
     }
 
     public ArtifactValidatorDto toDto(ArtifactValidator validator) {
+        var ruleConfig = jsonMapper.toMap(validator.getRuleConfigJson());
         return new ArtifactValidatorDto(
                 validator.getId(),
                 validator.getKey(),
@@ -135,7 +136,11 @@ public class ArtifactDtoMapper {
                 validator.getValidatorType(),
                 validator.getSeverity(),
                 validator.getBlocking(),
-                jsonMapper.toMap(validator.getRuleConfigJson()),
+                ArtifactValidationGatePolicy.profile(
+                        validator.getKey(),
+                        ruleConfig,
+                        Boolean.TRUE.equals(validator.getBlocking())),
+                ruleConfig,
                 jsonMapper.toMap(validator.getInputContractJson()),
                 validator.getStatus(),
                 validator.getScopeType(),

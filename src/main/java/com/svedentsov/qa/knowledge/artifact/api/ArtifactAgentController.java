@@ -1,6 +1,7 @@
 package com.svedentsov.qa.knowledge.artifact.api;
 
 import com.svedentsov.qa.knowledge.artifact.dto.AgentTemplateDto;
+import com.svedentsov.qa.knowledge.artifact.dto.ArtifactAgentReadinessReportDto;
 import com.svedentsov.qa.knowledge.artifact.dto.ArtifactAgentFeatureFlagDto;
 import com.svedentsov.qa.knowledge.artifact.dto.ArtifactBatchQualityReportDto;
 import com.svedentsov.qa.knowledge.artifact.dto.ArtifactCitationDto;
@@ -8,6 +9,8 @@ import com.svedentsov.qa.knowledge.artifact.dto.ArtifactDecompositionBatchDto;
 import com.svedentsov.qa.knowledge.artifact.dto.ArtifactDiffDto;
 import com.svedentsov.qa.knowledge.artifact.dto.ArtifactContractDto;
 import com.svedentsov.qa.knowledge.artifact.dto.ArtifactDto;
+import com.svedentsov.qa.knowledge.artifact.dto.ArtifactGoldenDatasetDto;
+import com.svedentsov.qa.knowledge.artifact.dto.ArtifactGoldenEvaluationDto;
 import com.svedentsov.qa.knowledge.artifact.dto.ArtifactPublishedPageDiffDto;
 import com.svedentsov.qa.knowledge.artifact.dto.ArtifactReviewDto;
 import com.svedentsov.qa.knowledge.artifact.dto.ArtifactRevisionDto;
@@ -15,6 +18,7 @@ import com.svedentsov.qa.knowledge.artifact.dto.ArtifactReviewRequest;
 import com.svedentsov.qa.knowledge.artifact.dto.ArtifactRunComparisonDto;
 import com.svedentsov.qa.knowledge.artifact.dto.ArtifactRunDto;
 import com.svedentsov.qa.knowledge.artifact.dto.ArtifactRunEventDto;
+import com.svedentsov.qa.knowledge.artifact.dto.ArtifactRunInspectorDto;
 import com.svedentsov.qa.knowledge.artifact.dto.ArtifactRunPreviewRequest;
 import com.svedentsov.qa.knowledge.artifact.dto.ArtifactRunPreviewResponse;
 import com.svedentsov.qa.knowledge.artifact.dto.ArtifactSkillDto;
@@ -34,8 +38,10 @@ import com.svedentsov.qa.knowledge.artifact.service.ArtifactAgentRolloutService;
 import com.svedentsov.qa.knowledge.artifact.service.ArtifactBatchQualityReportService;
 import com.svedentsov.qa.knowledge.artifact.service.ArtifactDecompositionBatchService;
 import com.svedentsov.qa.knowledge.artifact.service.ArtifactEvaluationService;
+import com.svedentsov.qa.knowledge.artifact.service.ArtifactGoldenEvaluationService;
 import com.svedentsov.qa.knowledge.artifact.service.ArtifactLifecycleService;
 import com.svedentsov.qa.knowledge.artifact.service.ArtifactRevisionService;
+import com.svedentsov.qa.knowledge.artifact.service.ArtifactRunInspectorService;
 import com.svedentsov.qa.knowledge.artifact.service.ArtifactRunOrchestratorService;
 import com.svedentsov.qa.knowledge.artifact.service.ArtifactRunPreviewService;
 import com.svedentsov.qa.knowledge.artifact.service.ArtifactRunWorkerService;
@@ -71,6 +77,8 @@ public class ArtifactAgentController {
     private final ArtifactRevisionService revisionService;
     private final ArtifactAgentRolloutService rolloutService;
     private final ArtifactEvaluationService evaluationService;
+    private final ArtifactGoldenEvaluationService goldenEvaluationService;
+    private final ArtifactRunInspectorService runInspectorService;
     private final ArtifactDecompositionBatchService decompositionBatchService;
     private final ArtifactBatchQualityReportService batchQualityReportService;
     private final ArtifactRunWorkerService workerService;
@@ -115,6 +123,18 @@ public class ArtifactAgentController {
     @Operation(summary = "Получить активные контракты артефактов")
     public Flux<ArtifactContractDto> listContracts() {
         return catalogService.listContracts();
+    }
+
+    @GetMapping("/readiness")
+    @Operation(summary = "Get artifact-agent readiness and schema coverage")
+    public Mono<ResponseEntity<ArtifactAgentReadinessReportDto>> readiness() {
+        return catalogService.readinessReport().map(ResponseEntity::ok);
+    }
+
+    @GetMapping("/golden-datasets")
+    @Operation(summary = "List artifact-agent golden datasets")
+    public Flux<ArtifactGoldenDatasetDto> listGoldenDatasets() {
+        return goldenEvaluationService.listDatasets();
     }
 
     @GetMapping("/feature-flags")
@@ -294,6 +314,12 @@ public class ArtifactAgentController {
         return previewService.getRun(runId).map(ResponseEntity::ok);
     }
 
+    @GetMapping("/runs/{runId}/inspector")
+    @Operation(summary = "Inspect artifact-agent run trace, snapshots and diagnostics")
+    public Mono<ResponseEntity<ArtifactRunInspectorDto>> inspectRun(@PathVariable UUID runId) {
+        return runInspectorService.inspect(runId).map(ResponseEntity::ok);
+    }
+
     @GetMapping("/runs/compare")
     @Operation(summary = "Сравнить два запуска артефактного агента")
     public Mono<ResponseEntity<ArtifactRunComparisonDto>> compareRuns(
@@ -301,6 +327,15 @@ public class ArtifactAgentController {
             @RequestParam UUID toRunId) {
 
         return evaluationService.compareRuns(fromRunId, toRunId).map(ResponseEntity::ok);
+    }
+
+    @PostMapping("/runs/{runId}/golden-evaluation")
+    @Operation(summary = "Evaluate an artifact-agent run against a golden dataset")
+    public Mono<ResponseEntity<ArtifactGoldenEvaluationDto>> evaluateGoldenRun(
+            @PathVariable UUID runId,
+            @RequestParam(required = false) String datasetId) {
+
+        return goldenEvaluationService.evaluateRun(runId, datasetId).map(ResponseEntity::ok);
     }
 
     @GetMapping("/runs/{runId}/events")

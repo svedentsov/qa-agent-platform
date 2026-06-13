@@ -677,6 +677,21 @@ const eventPayloadSummary = (event: ArtifactAgentRunEvent) => {
     if (payload.qualityStatus) {
         details.push(`Quality gate: ${payload.qualityStatus}${qualityScore !== null ? ` ${scoreLabel(qualityScore)}` : ''}`);
     }
+    if (payload.responseFormat) {
+        details.push(`Response: ${payload.responseFormat}`);
+    }
+    if (payload.contractFieldCount) {
+        details.push(`Schema fields: ${payload.contractFieldCount}`);
+    }
+    if (payload.skillOutputContractCount) {
+        details.push(`Skill schemas: ${payload.skillOutputContractCount}`);
+    }
+    if (payload.datasetId) {
+        details.push(`Golden: ${payload.datasetId}`);
+    }
+    if (payload.verdict) {
+        details.push(`Verdict: ${payload.verdict}${typeof payload.score === 'number' ? ` ${scoreLabel(payload.score)}` : ''}`);
+    }
     if (payload.reason) {
         details.push(`Причина: ${payload.reason}`);
     }

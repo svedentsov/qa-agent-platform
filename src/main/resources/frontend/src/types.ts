@@ -670,6 +670,7 @@ export interface ArtifactAgentValidator {
     validatorType: string;
     severity: string;
     blocking?: boolean;
+    gateProfile?: ArtifactValidatorGateProfile | null;
     ruleConfig?: Record<string, any>;
     inputContract?: Record<string, any>;
     status: string;
@@ -678,6 +679,59 @@ export interface ArtifactAgentValidator {
     projectId?: string | null;
     createdAt?: string | null;
     updatedAt?: string | null;
+}
+
+export interface ArtifactValidatorGateProfile {
+    validationMode: string;
+    gateMode: string;
+    draftQuality?: boolean | null;
+    reviewGate?: boolean | null;
+    publishGate?: boolean | null;
+    publishOnly?: boolean | null;
+    blocksPreview?: boolean | null;
+    blocksReview?: boolean | null;
+    blocksPublish?: boolean | null;
+}
+
+export interface ArtifactAgentReadinessSummary {
+    totalTemplates: number;
+    readyTemplates: number;
+    warningTemplates: number;
+    blockedTemplates: number;
+    missingContractSchemas: number;
+    missingSkillOutputContracts: number;
+    missingBlockingValidators: number;
+    missingDraftGates: number;
+    missingReviewGates: number;
+    missingPublishGates: number;
+    strictSchemaTemplates: number;
+}
+
+export interface ArtifactAgentTemplateReadiness {
+    templateId: string;
+    templateKey: string;
+    templateName: string;
+    artifactType: string;
+    status: string;
+    score: number;
+    strictSchemaReady: boolean;
+    responseFormat: string;
+    contractFieldCount: number;
+    selectedSkillCount: number;
+    skillsWithOutputContract: number;
+    selectedValidatorCount: number;
+    blockingValidatorCount: number;
+    draftGateCount: number;
+    reviewGateCount: number;
+    publishGateCount: number;
+    issues: string[];
+    warnings: string[];
+}
+
+export interface ArtifactAgentReadinessReport {
+    generatedAt: string;
+    summary: ArtifactAgentReadinessSummary;
+    templates: ArtifactAgentTemplateReadiness[];
 }
 
 export interface UpsertArtifactAgentValidatorRequest {
@@ -976,6 +1030,82 @@ export interface ArtifactAgentRunEvent {
     message?: string | null;
     payload?: Record<string, any>;
     createdAt?: string | null;
+}
+
+export interface ArtifactRunStageTrace {
+    stage: string;
+    status: string;
+    message?: string | null;
+    createdAt?: string | null;
+    durationFromPreviousMs?: number | null;
+    durationToNextMs?: number | null;
+    payload?: Record<string, any>;
+}
+
+export interface ArtifactRunTraceSummary {
+    responseFormat: string;
+    contractFieldCount: number;
+    skillCount: number;
+    skillOutputContractCount: number;
+    validatorCount: number;
+    blockingValidatorCount: number;
+    eventCount: number;
+    lastStage?: string | null;
+    goldenVerdict?: string | null;
+    goldenScore?: number | null;
+    totalDurationMs?: number | null;
+}
+
+export interface ArtifactRunInspector {
+    run: ArtifactAgentRun;
+    artifact?: ArtifactAgentArtifact | null;
+    validationResults: ArtifactAgentValidationResult[];
+    citations: ArtifactAgentCitation[];
+    events: ArtifactAgentRunEvent[];
+    traceSummary: ArtifactRunTraceSummary;
+    stageTimeline: ArtifactRunStageTrace[];
+}
+
+export interface ArtifactGoldenValidationExpectation {
+    validatorKey: string;
+    status: string;
+    severity?: string | null;
+    blocking?: boolean | null;
+    fieldPath?: string | null;
+}
+
+export interface ArtifactGoldenDataset {
+    id: string;
+    name: string;
+    artifactType: string;
+    sourcePage?: Record<string, any>;
+    expectedPayload?: Record<string, any>;
+    expectedMarkdownContains?: string[];
+    expectedValidationResults?: ArtifactGoldenValidationExpectation[];
+    expectedRun?: Record<string, any>;
+}
+
+export interface ArtifactGoldenEvaluation {
+    runId: string;
+    artifactId: string;
+    datasetId: string;
+    datasetName: string;
+    artifactType: string;
+    verdict: string;
+    score: number;
+    payloadMatchScore: number;
+    missingPayloadKeys: string[];
+    changedPayloadKeys: string[];
+    markdownCoverage: number;
+    missingMarkdownFragments: string[];
+    validationCoverage: number;
+    missingValidationResults: string[];
+    changedValidationResults: string[];
+    runStatusMatched?: boolean | null;
+    qualityStatusMatched?: boolean | null;
+    qualityScorePassed?: boolean | null;
+    recommendations: string[];
+    summary?: Record<string, any>;
 }
 
 export interface ArtifactAgentReview {
@@ -1726,7 +1856,6 @@ export interface MatrixStatistics {
 // System Metrics types
 export interface SystemMetricsResponse {
     cpuUsage: number;
-    cpuTemperature?: number | null;
     memory: MemoryInfo;
     gpu: GpuInfo | null;
 }

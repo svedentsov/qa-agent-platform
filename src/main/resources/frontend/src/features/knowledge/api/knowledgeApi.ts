@@ -35,6 +35,10 @@ import {
     ArtifactAgentRun,
     ArtifactAgentRunComparison,
     ArtifactAgentRunEvent,
+    ArtifactGoldenDataset,
+    ArtifactGoldenEvaluation,
+    ArtifactRunInspector,
+    ArtifactAgentReadinessReport,
     ArtifactAgentSkill,
     ArtifactAgentSkillVersion,
     ArtifactAgentSkillVersionChangeReport,
@@ -160,6 +164,10 @@ export const getArtifactAgentTemplates = (): Promise<ArtifactAgentTemplate[]> =>
     return coreApi.getArtifactAgentTemplates();
 };
 
+export const getArtifactAgentReadinessReport = (): Promise<ArtifactAgentReadinessReport> => {
+    return coreApi.getArtifactAgentReadinessReport();
+};
+
 export const createArtifactAgentTemplate = (
     request: UpsertArtifactAgentTemplateRequest,
 ): Promise<ArtifactAgentTemplate> => {
@@ -229,6 +237,10 @@ export const disableArtifactAgentValidator = (validatorId: string): Promise<void
 
 export const getArtifactAgentContracts = (): Promise<ArtifactAgentContract[]> => {
     return coreApi.getArtifactAgentContracts();
+};
+
+export const getArtifactGoldenDatasets = (): Promise<ArtifactGoldenDataset[]> => {
+    return coreApi.getArtifactGoldenDatasets();
 };
 
 export const getArtifactAgentFeatureFlags = (): Promise<ArtifactAgentFeatureFlag[]> => {
@@ -305,8 +317,19 @@ export const getArtifactAgentRun = (runId: string): Promise<ArtifactAgentRun> =>
     return coreApi.getArtifactAgentRun(runId);
 };
 
+export const getArtifactAgentRunInspector = (runId: string): Promise<ArtifactRunInspector> => {
+    return coreApi.getArtifactAgentRunInspector(runId);
+};
+
 export const getArtifactAgentRunEvents = (runId: string): Promise<ArtifactAgentRunEvent[]> => {
     return coreApi.getArtifactAgentRunEvents(runId);
+};
+
+export const evaluateArtifactGoldenRun = (
+    runId: string,
+    datasetId?: string,
+): Promise<ArtifactGoldenEvaluation> => {
+    return coreApi.evaluateArtifactGoldenRun(runId, datasetId);
 };
 
 export const compareArtifactAgentRuns = (fromRunId: string, toRunId: string): Promise<ArtifactAgentRunComparison> => {

@@ -59,6 +59,33 @@ public class ArtifactRunOrchestratorService {
                 .flatMap(run -> previewService.executeQueuedRun(run.id()));
     }
 
+    private Map<String, Object> skillSnapshot(ArtifactSkill skill) {
+        Map<String, Object> snapshot = new LinkedHashMap<>();
+        snapshot.put("key", skill == null ? "" : skill.getKey());
+        snapshot.put("name", skill == null ? "" : skill.getName());
+        snapshot.put("type", skill == null ? "" : skill.getSkillType());
+        snapshot.put("status", skill == null ? "" : skill.getStatus());
+        snapshot.put("inputContract", skill == null || skill.getInputContractJson() == null
+                ? "{}"
+                : skill.getInputContractJson().asString());
+        snapshot.put("outputContract", skill == null || skill.getOutputContractJson() == null
+                ? "{}"
+                : skill.getOutputContractJson().asString());
+        return snapshot;
+    }
+
+    private Map<String, Object> contractSnapshot(ArtifactContract contract) {
+        Map<String, Object> snapshot = new LinkedHashMap<>();
+        snapshot.put("artifactType", contract == null ? "" : contract.getArtifactType());
+        snapshot.put("schemaVersion", contract == null ? "" : contract.getSchemaVersion());
+        snapshot.put("status", contract == null ? "" : contract.getStatus());
+        Map<String, Object> jsonSchema = contract == null ? Map.of() : jsonMapper.toMap(contract.getJsonSchemaJson());
+        if (!jsonSchema.isEmpty()) {
+            snapshot.put("jsonSchema", jsonSchema);
+        }
+        return snapshot;
+    }
+
     @Transactional
     public Mono<ArtifactRunDto> enqueuePreview(UUID templateId, ArtifactRunPreviewRequest request) {
         String idempotencyKey = idempotencyKey(request);
@@ -174,6 +201,7 @@ public class ArtifactRunOrchestratorService {
                             ArtifactContract contract = tuple.getT3();
                             List<ArtifactSkill> skills = tuple.getT4();
                             List<ArtifactValidator> validators = tuple.getT5();
+                            requireContractJsonSchema(template, contract);
                             Map<String, Object> effectiveRequestOptions = requestOptions(template, request);
                             ArtifactRun run = ArtifactRun.builder()
                                     .templateId(template.getId())
@@ -187,11 +215,7 @@ public class ArtifactRunOrchestratorService {
                                     .decompositionRunIdsJson(jsonMapper.toJson(decompositionRunIdStrings(effectiveRequestOptions)))
                                     .selectedFragmentIdsJson(jsonMapper.toJson(List.of()))
                                     .skillSnapshotJson(jsonMapper.toJson(skills.stream()
-                                            .map(skill -> Map.of(
-                                                    "key", skill.getKey(),
-                                                    "name", skill.getName(),
-                                                    "type", skill.getSkillType(),
-                                                    "status", skill.getStatus()))
+                                            .map(this::skillSnapshot)
                                             .toList()))
                                     .validatorSnapshotJson(jsonMapper.toJson(validators.stream()
                                             .map(validator -> Map.of(
@@ -200,10 +224,7 @@ public class ArtifactRunOrchestratorService {
                                                     "severity", validator.getSeverity(),
                                                     "blocking", Boolean.TRUE.equals(validator.getBlocking())))
                                             .toList()))
-                                    .contractSnapshotJson(jsonMapper.toJson(Map.of(
-                                            "artifactType", contract.getArtifactType(),
-                                            "schemaVersion", contract.getSchemaVersion(),
-                                            "status", contract.getStatus())))
+                                    .contractSnapshotJson(jsonMapper.toJson(contractSnapshot(contract)))
                                     .requestOptionsJson(jsonMapper.toJson(effectiveRequestOptions))
                                     .status(ArtifactRun.STATUS_QUEUED)
                                     .requestedBy(actor)
@@ -227,6 +248,21 @@ public class ArtifactRunOrchestratorService {
                                                             "validatorKeys", validators.stream().map(ArtifactValidator::getKey).toList())))
                                             .thenReturn(dtoMapper.toDto(savedRun)));
                         }));
+    }
+
+    private void requireContractJsonSchema(AgentTemplate template, ArtifactContract contract) {
+        Map<String, Object> jsonSchema = contract == null ? Map.of() : jsonMapper.toMap(contract.getJsonSchemaJson());
+        if (ArtifactSchemaCoverage.hasUsablePayloadSchema(jsonSchema)) {
+            return;
+        }
+        String templateKey = template == null ? "" : defaultString(template.getKey());
+        String artifactType = template == null ? "" : defaultString(template.getArtifactType());
+        String contractId = contract == null || contract.getId() == null ? "" : contract.getId().toString();
+        throw new IllegalStateException(
+                "Artifact schema coverage gate failed: template=" + templateKey
+                        + ", artifactType=" + artifactType
+                        + ", contractId=" + contractId
+                        + " must define jsonSchema.properties before OpenAI json_schema generation.");
     }
 
     private Mono<AgentTemplate> loadTemplate(UUID templateId) {

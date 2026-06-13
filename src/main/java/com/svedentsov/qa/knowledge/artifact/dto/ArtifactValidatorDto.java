@@ -12,6 +12,7 @@ public record ArtifactValidatorDto(
         String validatorType,
         String severity,
         Boolean blocking,
+        ArtifactValidatorGateProfileDto gateProfile,
         Map<String, Object> ruleConfig,
         Map<String, Object> inputContract,
         String status,

@@ -20,6 +20,7 @@ import com.svedentsov.qa.knowledge.artifact.dto.ArtifactRunDto;
 import com.svedentsov.qa.knowledge.artifact.dto.ArtifactRunEventDto;
 import com.svedentsov.qa.knowledge.artifact.dto.ArtifactRunPreviewRequest;
 import com.svedentsov.qa.knowledge.artifact.dto.ArtifactRunPreviewResponse;
+import com.svedentsov.qa.knowledge.artifact.dto.ArtifactValidatorGateProfileDto;
 import com.svedentsov.qa.knowledge.artifact.repository.AgentTemplateRepository;
 import com.svedentsov.qa.knowledge.artifact.repository.ArtifactCitationRepository;
 import com.svedentsov.qa.knowledge.artifact.repository.ArtifactContractRepository;
@@ -40,6 +41,7 @@ import com.svedentsov.qa.knowledge.repository.KnowledgePageRepository;
 import com.svedentsov.qa.shared.exception.ResourceNotFoundException;
 import com.svedentsov.qa.shared.llm.LlmProvider;
 import com.svedentsov.qa.shared.llm.LlmRequestOptions;
+import com.svedentsov.qa.shared.llm.JsonSchemaResponseFormat;
 import com.svedentsov.qa.shared.llm.ModelCapability;
 import com.svedentsov.qa.shared.llm.UnifiedLlmClient;
 import com.svedentsov.qa.shared.security.SecurityContextAccessor;
@@ -108,9 +110,6 @@ public class ArtifactRunPreviewService {
     private static final int MIN_GROUNDED_CITATION_SNIPPET_LENGTH = 16;
     private static final String REQUEST_OPTION_SOURCE_INVENTORY = "sourceInventory";
     private static final String REQUEST_OPTION_SOURCE_INVENTORY_ID = "sourceInventoryId";
-    private static final String VALIDATION_MODE_DRAFT_PREVIEW = "DRAFT_PREVIEW";
-    private static final String VALIDATION_MODE_REVIEW_GATE = "REVIEW_GATE";
-    private static final String VALIDATION_MODE_PUBLISH_GATE = "PUBLISH_GATE";
     private static final List<String> UNSUPPORTED_PLACEHOLDER_PHRASES = List.of(
             "Document Title",
             "Untitled Document",
@@ -596,6 +595,8 @@ public class ArtifactRunPreviewService {
                 .concatMap(snapshot -> {
                     String key = valueAsString(snapshot.get("key"), null);
                     String versionLabel = valueAsString(snapshot.get("version"), null);
+                    String inputContractJson = valueAsString(snapshot.get("inputContract"), null);
+                    String outputContractJson = valueAsString(snapshot.get("outputContract"), null);
                     if (!hasText(key)) {
                         return Mono.empty();
                     }
@@ -605,8 +606,8 @@ public class ArtifactRunPreviewService {
                                         ? skillVersionRepository.findBySkillIdAndVersion(skill.getId(), versionLabel)
                                         : skillVersionRepository.findLatestActiveBySkillId(skill.getId());
                                 return version
-                                        .map(activeVersion -> new ArtifactSkillExecution(skill, activeVersion))
-                                        .switchIfEmpty(Mono.just(new ArtifactSkillExecution(skill, null)));
+                                        .map(activeVersion -> new ArtifactSkillExecution(skill, activeVersion, inputContractJson, outputContractJson))
+                                        .switchIfEmpty(Mono.just(new ArtifactSkillExecution(skill, null, inputContractJson, outputContractJson)));
                             });
                 })
                 .collectList();
@@ -1043,15 +1044,24 @@ public class ArtifactRunPreviewService {
                                 "severity", validator.getSeverity(),
                                 "blocking", validator.getBlocking()))
                         .toList()))
-                .contractSnapshotJson(jsonMapper.toJson(Map.of(
-                        "artifactType", contract.getArtifactType(),
-                        "schemaVersion", contract.getSchemaVersion(),
-                        "status", contract.getStatus())))
+                .contractSnapshotJson(jsonMapper.toJson(contractSnapshot(contract)))
                 .requestOptionsJson(jsonMapper.toJson(requestOptions))
                 .status(ArtifactRun.STATUS_QUEUED)
                 .requestedBy(actor)
                 .build();
         return runRepository.save(run);
+    }
+
+    private Map<String, Object> contractSnapshot(ArtifactContract contract) {
+        Map<String, Object> snapshot = new LinkedHashMap<>();
+        snapshot.put("artifactType", contract == null ? "" : contract.getArtifactType());
+        snapshot.put("schemaVersion", contract == null ? "" : contract.getSchemaVersion());
+        snapshot.put("status", contract == null ? "" : contract.getStatus());
+        Map<String, Object> jsonSchema = contract == null ? Map.of() : jsonMapper.toMap(contract.getJsonSchemaJson());
+        if (!jsonSchema.isEmpty()) {
+            snapshot.put("jsonSchema", jsonSchema);
+        }
+        return snapshot;
     }
 
     private Mono<ArtifactRun> markRunRunning(ArtifactRun run) {
@@ -9890,21 +9900,31 @@ public class ArtifactRunPreviewService {
             String suggestedFix,
             Map<String, Object> evidence) {
 
-        String validationMode = validationModeFor(validatorKey);
-        boolean publishOnly = VALIDATION_MODE_PUBLISH_GATE.equals(validationMode);
+        ArtifactValidatorGateProfileDto gateProfile = ArtifactValidationGatePolicy.profile(validatorKey, evidence, blocking);
+        String validationMode = gateProfile.validationMode();
+        boolean publishOnly = Boolean.TRUE.equals(gateProfile.publishOnly());
         Map<String, Object> normalizedEvidence = new LinkedHashMap<>();
         if (evidence != null) {
             normalizedEvidence.putAll(evidence);
         }
         normalizedEvidence.putIfAbsent("validationMode", validationMode);
+        normalizedEvidence.putIfAbsent("gateMode", gateProfile.gateMode());
         normalizedEvidence.putIfAbsent("publishOnly", publishOnly);
+        normalizedEvidence.putIfAbsent("blocksPreview", gateProfile.blocksPreview());
+        normalizedEvidence.putIfAbsent("blocksReview", gateProfile.blocksReview());
+        normalizedEvidence.putIfAbsent("blocksPublish", gateProfile.blocksPublish());
 
         Map<String, Object> metadata = new LinkedHashMap<>();
         metadata.put("validationMode", validationMode);
         metadata.put("phase", validationMode);
+        metadata.put("gateMode", gateProfile.gateMode());
         metadata.put("publishOnly", publishOnly);
-        metadata.put("draftQuality", !publishOnly);
-        metadata.put("reviewGate", VALIDATION_MODE_REVIEW_GATE.equals(validationMode));
+        metadata.put("draftQuality", gateProfile.draftQuality());
+        metadata.put("reviewGate", gateProfile.reviewGate());
+        metadata.put("publishGate", gateProfile.publishGate());
+        metadata.put("blocksPreview", gateProfile.blocksPreview());
+        metadata.put("blocksReview", gateProfile.blocksReview());
+        metadata.put("blocksPublish", gateProfile.blocksPublish());
 
         return ArtifactValidationResult.builder()
                 .runId(run.getId())
@@ -10043,7 +10063,8 @@ public class ArtifactRunPreviewService {
 
         ArtifactGenerationSettings settings = artifactGenerationSettings(template.getArtifactType(), config);
         Map<String, Object> params = artifactGenerationParams(template, page, run, bundle, skills, settings, sourceInventory);
-        LlmRequestOptions options = llmOptions(config, settings.maxOutputTokens());
+        LlmRequestOptions baseOptions = llmOptions(config, settings.maxOutputTokens());
+        LlmRequestOptions options = withArtifactResponseSchema(template, run, skills, baseOptions);
         Mono<UnifiedLlmClient.TokenUsageResponse> response = options.effectiveProvider() == LlmProvider.OLLAMA && !hasText(options.modelName())
                 ? llmClient.callWithTemplateForJsonWithTokenUsage(
                 "artifact-agent-generation-prompt",
@@ -10342,19 +10363,11 @@ public class ArtifactRunPreviewService {
     }
 
     private boolean affectsDraftQuality(ArtifactValidationResult result) {
-        return !VALIDATION_MODE_PUBLISH_GATE.equals(validationModeFor(result == null ? null : result.getValidatorKey()));
+        return !ArtifactValidationGatePolicy.PUBLISH_GATE.equals(validationModeFor(result == null ? null : result.getValidatorKey()));
     }
 
     private String validationModeFor(String validatorKey) {
-        String key = validatorKey == null ? "" : validatorKey.toLowerCase(Locale.ROOT);
-        if (key.contains("publish-policy")) {
-            return VALIDATION_MODE_PUBLISH_GATE;
-        }
-        if (key.contains("manual-edit-conflict") || key.contains("open-questions")
-                || key.contains("manual") || key.contains("review")) {
-            return VALIDATION_MODE_REVIEW_GATE;
-        }
-        return VALIDATION_MODE_DRAFT_PREVIEW;
+        return ArtifactValidationGatePolicy.validationModeFor(validatorKey);
     }
 
     private Map<String, Object> artifactGenerationParams(
@@ -25037,6 +25050,236 @@ public class ArtifactRunPreviewService {
         return new LlmRequestOptions(provider, modelName, true, false, Math.max(512, maxOutputTokens));
     }
 
+    private LlmRequestOptions withArtifactResponseSchema(
+            AgentTemplate template,
+            ArtifactRun run,
+            List<ArtifactSkillExecution> skills,
+            LlmRequestOptions options) {
+        if (options == null || !options.isOpenAi()) {
+            return options;
+        }
+        JsonSchemaResponseFormat schema = artifactResponseSchema(template, run, skills);
+        return schema == null ? options : options.withStructuredOutputSchema(schema);
+    }
+
+    private JsonSchemaResponseFormat artifactResponseSchema(
+            AgentTemplate template,
+            ArtifactRun run,
+            List<ArtifactSkillExecution> skills) {
+        Map<String, Object> contractSnapshot = run == null ? Map.of() : jsonMapper.toMap(run.getContractSnapshotJson());
+        Map<String, Object> payloadSchema = new LinkedHashMap<>(mapValue(contractSnapshot.get("jsonSchema")));
+        if (payloadSchema.isEmpty()) {
+            return null;
+        }
+        mergeSkillPayloadSchemas(payloadSchema, skills);
+
+        Map<String, Object> properties = new LinkedHashMap<>();
+        properties.put("payload", normalizeOpenAiStrictSchema(payloadSchema));
+        properties.put("markdown", Map.of("type", "string"));
+        properties.put("citations", citationArrayJsonSchema());
+
+        Map<String, Object> responseSchema = new LinkedHashMap<>();
+        responseSchema.put("type", "object");
+        responseSchema.put("properties", properties);
+        responseSchema.put("required", List.of("payload", "markdown", "citations"));
+        responseSchema.put("additionalProperties", false);
+        return new JsonSchemaResponseFormat(
+                artifactResponseSchemaName(template, run),
+                normalizeOpenAiStrictSchema(responseSchema),
+                true);
+    }
+
+    private void mergeSkillPayloadSchemas(Map<String, Object> payloadSchema, List<ArtifactSkillExecution> skills) {
+        if (payloadSchema == null || payloadSchema.isEmpty() || skills == null || skills.isEmpty()) {
+            return;
+        }
+        for (ArtifactSkillExecution skill : skills) {
+            mergeJsonSchema(payloadSchema, outputContractPayloadSchema(skill));
+        }
+    }
+
+    private Map<String, Object> outputContractPayloadSchema(ArtifactSkillExecution skill) {
+        if (skill == null || !hasText(skill.outputContractJson())) {
+            return Map.of();
+        }
+        Map<String, Object> outputContract = jsonExtractorUtil.parseToMap(skill.outputContractJson());
+        if (outputContract.isEmpty()) {
+            return Map.of();
+        }
+        for (String key : List.of("payloadSchema", "artifactSchema", "jsonSchema", "schema", "payload")) {
+            Map<String, Object> nestedSchema = mapValue(outputContract.get(key));
+            if (!nestedSchema.isEmpty()) {
+                return nestedSchema;
+            }
+        }
+        Map<String, Object> properties = mapValue(outputContract.get("properties"));
+        if (!properties.isEmpty() || outputContract.containsKey("required")
+                || "object".equals(valueAsString(outputContract.get("type"), ""))) {
+            return outputContract;
+        }
+        return Map.of();
+    }
+
+    private void mergeJsonSchema(Map<String, Object> target, Map<String, Object> addition) {
+        if (target == null || addition == null || addition.isEmpty()) {
+            return;
+        }
+        addition.forEach((key, value) -> {
+            if ("properties".equals(key)) {
+                Map<String, Object> targetProperties = new LinkedHashMap<>(mapValue(target.get("properties")));
+                mapValue(value).forEach((propertyName, propertySchema) -> {
+                    Object current = targetProperties.get(propertyName);
+                    if (current instanceof Map<?, ?> && propertySchema instanceof Map<?, ?>) {
+                        Map<String, Object> mergedProperty = new LinkedHashMap<>(mapValue(current));
+                        mergeJsonSchema(mergedProperty, mapValue(propertySchema));
+                        targetProperties.put(propertyName, mergedProperty);
+                    } else {
+                        targetProperties.put(propertyName, copyJsonSchemaValue(propertySchema));
+                    }
+                });
+                target.put("properties", targetProperties);
+            } else if ("required".equals(key)) {
+                target.put("required", mergeRequiredFields(target.get("required"), value));
+            } else if (!List.of("$schema", "$id").contains(key)) {
+                target.put(key, copyJsonSchemaValue(value));
+            }
+        });
+    }
+
+    private Map<String, Object> citationArrayJsonSchema() {
+        Map<String, Object> citationProperties = new LinkedHashMap<>();
+        citationProperties.put("fieldPath", Map.of("type", "string"));
+        citationProperties.put("sourceFragmentId", Map.of("type", "string"));
+        citationProperties.put("confidence", Map.of(
+                "type", "number",
+                "minimum", 0,
+                "maximum", 1
+        ));
+
+        Map<String, Object> citation = new LinkedHashMap<>();
+        citation.put("type", "object");
+        citation.put("properties", citationProperties);
+        citation.put("required", List.of("fieldPath", "sourceFragmentId", "confidence"));
+        citation.put("additionalProperties", false);
+
+        Map<String, Object> array = new LinkedHashMap<>();
+        array.put("type", "array");
+        array.put("items", citation);
+        return array;
+    }
+
+    private Map<String, Object> normalizeOpenAiStrictSchema(Map<String, Object> schema) {
+        Map<String, Object> normalized = copyJsonSchemaMap(schema);
+        for (String unsupported : List.of("allOf", "not", "dependentRequired", "dependentSchemas", "if", "then", "else", "$schema", "$id")) {
+            normalized.remove(unsupported);
+        }
+
+        Object items = normalized.get("items");
+        if (items instanceof Map<?, ?>) {
+            normalized.put("items", normalizeOpenAiStrictSchema(mapValue(items)));
+        } else if (items instanceof List<?> list) {
+            normalized.put("items", list.stream()
+                    .map(this::normalizeJsonSchemaValue)
+                    .toList());
+        }
+
+        Object anyOf = normalized.get("anyOf");
+        if (anyOf instanceof List<?> list) {
+            normalized.put("anyOf", list.stream()
+                    .map(this::normalizeJsonSchemaValue)
+                    .toList());
+        }
+
+        Map<String, Object> properties = mapValue(normalized.get("properties"));
+        if (!properties.isEmpty()) {
+            Map<String, Object> normalizedProperties = new LinkedHashMap<>();
+            properties.forEach((name, propertySchema) -> normalizedProperties.put(name, normalizeJsonSchemaValue(propertySchema)));
+            normalized.put("properties", normalizedProperties);
+            normalized.putIfAbsent("type", "object");
+        }
+
+        if (isObjectSchema(normalized) || normalized.containsKey("properties")) {
+            Map<String, Object> normalizedProperties = new LinkedHashMap<>(mapValue(normalized.get("properties")));
+            normalized.put("properties", normalizedProperties);
+            normalized.put("required", new ArrayList<>(normalizedProperties.keySet()));
+            normalized.put("additionalProperties", false);
+        }
+        return normalized;
+    }
+
+    private Object normalizeJsonSchemaValue(Object value) {
+        if (value instanceof Map<?, ?> map) {
+            return normalizeOpenAiStrictSchema(mapValue(map));
+        }
+        if (value instanceof List<?> list) {
+            return list.stream()
+                    .map(this::normalizeJsonSchemaValue)
+                    .toList();
+        }
+        return value;
+    }
+
+    private Map<String, Object> copyJsonSchemaMap(Map<String, Object> schema) {
+        Map<String, Object> copy = new LinkedHashMap<>();
+        if (schema == null) {
+            return copy;
+        }
+        schema.forEach((key, value) -> copy.put(key, copyJsonSchemaValue(value)));
+        return copy;
+    }
+
+    private Object copyJsonSchemaValue(Object value) {
+        if (value instanceof Map<?, ?> map) {
+            Map<String, Object> copy = new LinkedHashMap<>();
+            map.forEach((key, mapValue) -> copy.put(String.valueOf(key), copyJsonSchemaValue(mapValue)));
+            return copy;
+        }
+        if (value instanceof List<?> list) {
+            return list.stream()
+                    .map(this::copyJsonSchemaValue)
+                    .toList();
+        }
+        return value;
+    }
+
+    private boolean isObjectSchema(Map<String, Object> schema) {
+        Object type = schema == null ? null : schema.get("type");
+        if ("object".equals(type)) {
+            return true;
+        }
+        return type instanceof List<?> list && list.stream().anyMatch("object"::equals);
+    }
+
+    private List<String> mergeRequiredFields(Object current, Object addition) {
+        Set<String> merged = new LinkedHashSet<>();
+        merged.addAll(requiredFieldNames(current));
+        merged.addAll(requiredFieldNames(addition));
+        return new ArrayList<>(merged);
+    }
+
+    private List<String> requiredFieldNames(Object value) {
+        if (!(value instanceof List<?> list)) {
+            return List.of();
+        }
+        return list.stream()
+                .map(item -> valueAsString(item, null))
+                .filter(this::hasText)
+                .toList();
+    }
+
+    private String artifactResponseSchemaName(AgentTemplate template, ArtifactRun run) {
+        String source = firstNonBlank(
+                template == null ? null : template.getKey(),
+                template == null ? null : template.getArtifactType(),
+                run == null ? null : run.getArtifactType(),
+                "artifact");
+        String normalized = source.toLowerCase(Locale.ROOT)
+                .replaceAll("[^a-z0-9_]+", "_")
+                .replaceAll("^_+|_+$", "");
+        String name = "artifact_agent_" + defaultString(normalized, "artifact");
+        return name.length() <= 64 ? name : name.substring(0, 64);
+    }
+
     private Map<String, Object> mergeConfig(Map<String, Object> base, Map<String, Object> overrides) {
         Map<String, Object> merged = new LinkedHashMap<>();
         if (base != null) {
@@ -25828,8 +26071,34 @@ public class ArtifactRunPreviewService {
 
     private record ArtifactSkillExecution(
             ArtifactSkill skill,
-            ArtifactSkillVersion version
+            ArtifactSkillVersion version,
+            String inputContractJson,
+            String outputContractJson
     ) {
+        ArtifactSkillExecution(ArtifactSkill skill, ArtifactSkillVersion version) {
+            this(skill, version, contractJson(skill == null ? null : skill.getInputContractJson()),
+                    contractJson(skill == null ? null : skill.getOutputContractJson()));
+        }
+
+        ArtifactSkillExecution {
+            inputContractJson = hasContractJson(inputContractJson)
+                    ? inputContractJson
+                    : contractJson(skill == null ? null : skill.getInputContractJson());
+            outputContractJson = hasContractJson(outputContractJson)
+                    ? outputContractJson
+                    : contractJson(skill == null ? null : skill.getOutputContractJson());
+        }
+
+        private static boolean hasContractJson(String value) {
+            return value != null && !value.isBlank();
+        }
+
+        private static String contractJson(Json json) {
+            return json == null || json.asString() == null || json.asString().isBlank()
+                    ? "{}"
+                    : json.asString();
+        }
+
         boolean hasVersion() {
             return version != null;
         }
@@ -25848,6 +26117,8 @@ public class ArtifactRunPreviewService {
             snapshot.put("name", skill == null ? "" : skill.getName());
             snapshot.put("type", skill == null ? "" : skill.getSkillType());
             snapshot.put("status", skill == null ? "" : skill.getStatus());
+            snapshot.put("inputContract", inputContractJson);
+            snapshot.put("outputContract", outputContractJson);
             if (version != null) {
                 snapshot.put("version", version.getVersion());
                 snapshot.put("versionId", version.getId() == null ? "" : version.getId().toString());
@@ -25864,8 +26135,8 @@ public class ArtifactRunPreviewService {
             payload.put("name", skill == null ? "" : skill.getName());
             payload.put("type", skill == null ? "" : skill.getSkillType());
             payload.put("description", skill == null ? "" : skill.getDescription());
-            payload.put("inputContract", skill == null ? Map.of() : skill.getInputContractJson().asString());
-            payload.put("outputContract", skill == null ? Map.of() : skill.getOutputContractJson().asString());
+            payload.put("inputContract", inputContractJson);
+            payload.put("outputContract", outputContractJson);
             payload.put("version", versionLabel());
             payload.put("instruction", version == null ? "" : version.getInstruction());
             payload.put("examples", version == null ? "[]" : version.getExamplesJson().asString());

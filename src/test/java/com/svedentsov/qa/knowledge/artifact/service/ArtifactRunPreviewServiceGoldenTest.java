@@ -35,6 +35,7 @@ import com.svedentsov.qa.knowledge.domain.KnowledgePage;
 import com.svedentsov.qa.knowledge.repository.KnowledgePageRepository;
 import com.svedentsov.qa.shared.llm.LlmProvider;
 import com.svedentsov.qa.shared.llm.LlmRequestOptions;
+import com.svedentsov.qa.shared.llm.JsonSchemaResponseFormat;
 import com.svedentsov.qa.shared.llm.ModelCapability;
 import com.svedentsov.qa.shared.llm.UnifiedLlmClient;
 import com.svedentsov.qa.shared.security.SecurityContextAccessor;
@@ -64,7 +65,6 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyIterable;
-import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.lenient;
@@ -559,6 +559,39 @@ class ArtifactRunPreviewServiceGoldenTest {
                 .id(contractId)
                 .artifactType(template.getArtifactType())
                 .schemaVersion("1.0")
+                .jsonSchemaJson(Json.of("""
+                        {
+                          "required": ["tableName", "businessPurpose", "columns", "openQuestions", "sourceCitationIds"],
+                          "properties": {
+                            "tableName": { "type": "string" },
+                            "businessPurpose": { "type": "string" },
+                            "sourceSystem": { "type": "string" },
+                            "columns": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "name": { "type": "string" },
+                                  "type": { "type": "string" },
+                                  "required": { "type": "boolean" },
+                                  "description": { "type": "string" },
+                                  "businessMeaning": { "type": "string" },
+                                  "constraints": { "type": "array" },
+                                  "examples": { "type": "array" },
+                                  "sourceCitationIds": { "type": "array" }
+                                }
+                              }
+                            },
+                            "keys": { "type": "array" },
+                            "relations": { "type": "array" },
+                            "validationRules": { "type": "array" },
+                            "usageExamples": { "type": "array" },
+                            "risks": { "type": "array" },
+                            "openQuestions": { "type": "array" },
+                            "sourceCitationIds": { "type": "array" }
+                          }
+                        }
+                        """))
                 .status(ArtifactContract.STATUS_STABLE)
                 .build();
         KnowledgePage sourcePage = KnowledgePage.builder()
@@ -573,7 +606,20 @@ class ArtifactRunPreviewServiceGoldenTest {
                 .skillType(ArtifactSkill.TYPE_FORMATION)
                 .status(ArtifactContract.STATUS_STABLE)
                 .inputContractJson(Json.of("{\"requires\":[\"sourceFragments\"]}"))
-                .outputContractJson(Json.of("{\"patchFields\":[\"payload\",\"markdown\",\"citations\"]}"))
+                .outputContractJson(Json.of("""
+                        {
+                          "patchFields": ["payload", "markdown", "citations"],
+                          "payloadSchema": {
+                            "properties": {
+                              "sourceSystem": {
+                                "type": "string",
+                                "description": "Source system identified by the artifact skill."
+                              }
+                            },
+                            "required": ["sourceSystem"]
+                          }
+                        }
+                        """))
                 .build();
         ArtifactSkillVersion version = ArtifactSkillVersion.builder()
                 .id(skillVersionId)
@@ -636,10 +682,7 @@ class ArtifactRunPreviewServiceGoldenTest {
                 eq("artifact-agent-generation-prompt"),
                 any(),
                 eq(ModelCapability.BALANCED),
-                argThat((LlmRequestOptions options) -> options.provider() == LlmProvider.OPENAI
-                        && "real-artifact-model".equals(options.modelName())
-                        && options.json()
-                        && options.maxOutputTokens() == 2048)))
+                any(LlmRequestOptions.class)))
                 .thenReturn(Mono.just(new UnifiedLlmClient.TokenUsageResponse(llmResponse, 321, 123)));
         when(runRepository.save(any(ArtifactRun.class))).thenAnswer(invocation -> {
             ArtifactRun run = invocation.getArgument(0);
@@ -705,6 +748,43 @@ class ArtifactRunPreviewServiceGoldenTest {
                     assertThat(response.validationResults()).allMatch(result -> ArtifactValidationResult.STATUS_PASS.equals(result.status()));
                 })
                 .verifyComplete();
+
+        ArgumentCaptor<LlmRequestOptions> optionsCaptor = ArgumentCaptor.forClass(LlmRequestOptions.class);
+        verify(llmClient).callWithTemplateForJsonWithTokenUsage(
+                eq("artifact-agent-generation-prompt"),
+                any(),
+                eq(ModelCapability.BALANCED),
+                optionsCaptor.capture());
+        LlmRequestOptions capturedOptions = optionsCaptor.getValue();
+        assertThat(capturedOptions.provider()).isEqualTo(LlmProvider.OPENAI);
+        assertThat(capturedOptions.modelName()).isEqualTo("real-artifact-model");
+        assertThat(capturedOptions.json()).isTrue();
+        assertThat(capturedOptions.maxOutputTokens()).isEqualTo(2048);
+        assertThat(capturedOptions.hasStructuredOutputSchema()).isTrue();
+
+        JsonSchemaResponseFormat responseFormat = capturedOptions.structuredOutputSchema();
+        assertThat(responseFormat.name()).isEqualTo("artifact_agent_table_description_page");
+        assertThat(responseFormat.strict()).isTrue();
+        Map<String, Object> responseSchema = responseFormat.schema();
+        assertThat(responseSchema)
+                .containsEntry("type", "object")
+                .containsEntry("additionalProperties", false);
+        assertThat(listValue(responseSchema.get("required"))).contains("payload", "markdown", "citations");
+        Map<String, Object> responseProperties = mapValue(responseSchema.get("properties"));
+        Map<String, Object> payloadSchema = mapValue(responseProperties.get("payload"));
+        assertThat(payloadSchema)
+                .containsEntry("type", "object")
+                .containsEntry("additionalProperties", false);
+        assertThat(listValue(payloadSchema.get("required")))
+                .contains("tableName", "businessPurpose", "columns", "sourceSystem");
+        Map<String, Object> payloadProperties = mapValue(payloadSchema.get("properties"));
+        assertThat(mapValue(payloadProperties.get("sourceSystem")))
+                .containsEntry("description", "Source system identified by the artifact skill.");
+        Map<String, Object> columnItems = mapValue(mapValue(payloadProperties.get("columns")).get("items"));
+        assertThat(columnItems).containsEntry("additionalProperties", false);
+        assertThat(listValue(columnItems.get("required"))).contains("name", "description", "sourceCitationIds");
+        Map<String, Object> citationItems = mapValue(mapValue(responseProperties.get("citations")).get("items"));
+        assertThat(citationItems).containsEntry("additionalProperties", false);
     }
 
     @Test

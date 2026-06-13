@@ -6,9 +6,13 @@ import com.svedentsov.qa.knowledge.artifact.domain.ArtifactSkillVersion;
 import com.svedentsov.qa.knowledge.artifact.domain.ArtifactValidator;
 import com.svedentsov.qa.knowledge.artifact.dto.AgentTemplateDto;
 import com.svedentsov.qa.knowledge.artifact.dto.ArtifactContractDto;
+import com.svedentsov.qa.knowledge.artifact.dto.ArtifactAgentReadinessReportDto;
+import com.svedentsov.qa.knowledge.artifact.dto.ArtifactAgentReadinessSummaryDto;
+import com.svedentsov.qa.knowledge.artifact.dto.ArtifactAgentTemplateReadinessDto;
 import com.svedentsov.qa.knowledge.artifact.dto.ArtifactSkillDto;
 import com.svedentsov.qa.knowledge.artifact.dto.ArtifactSkillVersionDto;
 import com.svedentsov.qa.knowledge.artifact.dto.ArtifactValidatorDto;
+import com.svedentsov.qa.knowledge.artifact.dto.ArtifactValidatorGateProfileDto;
 import com.svedentsov.qa.knowledge.artifact.dto.CreateAgentTemplateRequest;
 import com.svedentsov.qa.knowledge.artifact.dto.UpsertArtifactSkillRequest;
 import com.svedentsov.qa.knowledge.artifact.dto.UpsertArtifactValidatorRequest;
@@ -26,9 +30,13 @@ import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -292,6 +300,252 @@ public class ArtifactAgentCatalogService {
     public Flux<ArtifactContractDto> listContracts() {
         return contractRepository.findActiveOrderByArtifactType()
                 .map(dtoMapper::toDto);
+    }
+
+    public Mono<ArtifactAgentReadinessReportDto> readinessReport() {
+        return Mono.zip(
+                        listTemplates().collectList(),
+                        skillRepository.findActiveOrderByName()
+                                .map(dtoMapper::toDto)
+                                .collectList(),
+                        validatorRepository.findActiveOrderByName()
+                                .map(dtoMapper::toDto)
+                                .collectList(),
+                        listContracts().collectList()
+                )
+                .map(tuple -> {
+                    List<ArtifactAgentTemplateReadinessDto> templates = tuple.getT1().stream()
+                            .map(template -> templateReadiness(template, tuple.getT2(), tuple.getT3(), tuple.getT4()))
+                            .toList();
+                    return new ArtifactAgentReadinessReportDto(readinessSummary(templates), templates);
+                });
+    }
+
+    private ArtifactAgentReadinessSummaryDto readinessSummary(List<ArtifactAgentTemplateReadinessDto> templates) {
+        int ready = countByStatus(templates, "READY");
+        int warning = countByStatus(templates, "WARNING");
+        int blocked = countByStatus(templates, "BLOCKED");
+        int missingContractSchemas = (int) templates.stream()
+                .filter(template -> !template.strictSchemaReady())
+                .count();
+        int missingSkillOutputContracts = templates.stream()
+                .mapToInt(template -> Math.max(0, template.selectedSkillCount() - template.skillsWithOutputContract()))
+                .sum();
+        int missingBlockingValidators = (int) templates.stream()
+                .filter(template -> template.blockingValidatorCount() == 0)
+                .count();
+        int missingDraftGates = (int) templates.stream()
+                .filter(template -> template.draftGateCount() == 0)
+                .count();
+        int missingReviewGates = (int) templates.stream()
+                .filter(template -> template.reviewGateCount() == 0)
+                .count();
+        int missingPublishGates = (int) templates.stream()
+                .filter(template -> template.publishGateCount() == 0)
+                .count();
+        int strictSchemaTemplates = (int) templates.stream()
+                .filter(ArtifactAgentTemplateReadinessDto::strictSchemaReady)
+                .count();
+        return new ArtifactAgentReadinessSummaryDto(
+                templates.size(),
+                ready,
+                warning,
+                blocked,
+                missingContractSchemas,
+                missingSkillOutputContracts,
+                missingBlockingValidators,
+                missingDraftGates,
+                missingReviewGates,
+                missingPublishGates,
+                strictSchemaTemplates
+        );
+    }
+
+    private ArtifactAgentTemplateReadinessDto templateReadiness(
+            AgentTemplateDto template,
+            List<ArtifactSkillDto> skills,
+            List<ArtifactValidatorDto> validators,
+            List<ArtifactContractDto> contracts) {
+
+        List<ArtifactSkillDto> selectedSkills = selectedSkills(template, skills);
+        List<ArtifactValidatorDto> selectedValidators = selectedValidators(template, validators);
+        ArtifactContractDto contract = resolveContract(template, contracts);
+
+        boolean strictSchemaReady = contract != null
+                && ArtifactSchemaCoverage.hasUsablePayloadSchema(contract.jsonSchema());
+        int contractFieldCount = contract == null ? 0 : ArtifactSchemaCoverage.propertyCount(contract.jsonSchema());
+        int skillsWithOutputContract = (int) selectedSkills.stream()
+                .filter(skill -> ArtifactSchemaCoverage.hasOutputContractPayloadSchema(skill.outputContract()))
+                .count();
+        int blockingValidatorCount = (int) selectedValidators.stream()
+                .filter(this::isBlockingGate)
+                .count();
+        int draftGateCount = (int) selectedValidators.stream()
+                .filter(validator -> Boolean.TRUE.equals(gateProfile(validator).blocksPreview()))
+                .count();
+        int reviewGateCount = (int) selectedValidators.stream()
+                .filter(validator -> Boolean.TRUE.equals(gateProfile(validator).reviewGate()))
+                .count();
+        int publishGateCount = (int) selectedValidators.stream()
+                .filter(validator -> Boolean.TRUE.equals(gateProfile(validator).publishGate()))
+                .count();
+
+        List<String> issues = new ArrayList<>();
+        List<String> warnings = new ArrayList<>();
+        if (contract == null) {
+            issues.add("No active artifact contract is bound to the template.");
+        } else if (!strictSchemaReady) {
+            issues.add("Artifact contract must define jsonSchema.properties for OpenAI json_schema generation.");
+        }
+        if (selectedSkills.isEmpty()) {
+            issues.add("Template has no enabled skills bound.");
+        }
+        if (selectedValidators.isEmpty()) {
+            issues.add("Template has no enabled checks bound.");
+        }
+        if (blockingValidatorCount == 0) {
+            issues.add("Template has no blocking validation gate.");
+        }
+        if (draftGateCount == 0) {
+            issues.add("Template has no draft preview blocking gate.");
+        }
+        if (reviewGateCount == 0) {
+            warnings.add("Template has no explicit review gate checks.");
+        }
+        if (publishGateCount == 0) {
+            warnings.add("Template has no explicit publish gate checks.");
+        }
+        if (!selectedSkills.isEmpty() && skillsWithOutputContract < selectedSkills.size()) {
+            warnings.add("Some selected skills do not expose outputContract payload schema fragments.");
+        }
+
+        String status = !issues.isEmpty() ? "BLOCKED" : warnings.isEmpty() ? "READY" : "WARNING";
+        int score = readinessScore(issues, warnings, strictSchemaReady, selectedSkills, selectedValidators, blockingValidatorCount);
+        return new ArtifactAgentTemplateReadinessDto(
+                template.id(),
+                template.key(),
+                template.name(),
+                template.artifactType(),
+                status,
+                score,
+                strictSchemaReady,
+                strictSchemaReady ? "json_schema" : "json_object_risk",
+                contractFieldCount,
+                selectedSkills.size(),
+                skillsWithOutputContract,
+                selectedValidators.size(),
+                blockingValidatorCount,
+                draftGateCount,
+                reviewGateCount,
+                publishGateCount,
+                List.copyOf(issues),
+                List.copyOf(warnings)
+        );
+    }
+
+    private int readinessScore(
+            List<String> issues,
+            List<String> warnings,
+            boolean strictSchemaReady,
+            List<ArtifactSkillDto> selectedSkills,
+            List<ArtifactValidatorDto> selectedValidators,
+            int blockingValidatorCount) {
+
+        int passed = 0;
+        if (strictSchemaReady) {
+            passed++;
+        }
+        if (!selectedSkills.isEmpty()) {
+            passed++;
+        }
+        if (!selectedValidators.isEmpty()) {
+            passed++;
+        }
+        if (blockingValidatorCount > 0) {
+            passed++;
+        }
+        int score = Math.round((passed / 4.0f) * 100.0f) - warnings.size() * 5 - issues.size() * 5;
+        return Math.max(0, Math.min(100, score));
+    }
+
+    private List<ArtifactSkillDto> selectedSkills(AgentTemplateDto template, List<ArtifactSkillDto> skills) {
+        Set<String> selectedKeys = normalizedKeys(template.skillKeys());
+        if (selectedKeys.isEmpty()) {
+            return List.of();
+        }
+        return skills.stream()
+                .filter(skill -> selectedKeys.contains(normalizeOptionalKey(skill.key())))
+                .toList();
+    }
+
+    private List<ArtifactValidatorDto> selectedValidators(AgentTemplateDto template, List<ArtifactValidatorDto> validators) {
+        Set<String> selectedKeys = normalizedKeys(template.validatorKeys());
+        if (selectedKeys.isEmpty()) {
+            return List.of();
+        }
+        return validators.stream()
+                .filter(validator -> selectedKeys.contains(normalizeOptionalKey(validator.key())))
+                .toList();
+    }
+
+    private ArtifactContractDto resolveContract(AgentTemplateDto template, List<ArtifactContractDto> contracts) {
+        if (template.artifactContractId() != null) {
+            return contracts.stream()
+                    .filter(contract -> Objects.equals(contract.id(), template.artifactContractId()))
+                    .findFirst()
+                    .orElse(null);
+        }
+        return contracts.stream()
+                .filter(contract -> equalsIgnoreCase(contract.artifactType(), template.artifactType()))
+                .findFirst()
+                .orElse(null);
+    }
+
+    private boolean isBlockingGate(ArtifactValidatorDto validator) {
+        return Boolean.TRUE.equals(gateProfile(validator).blocksPreview())
+                || Boolean.TRUE.equals(gateProfile(validator).blocksReview())
+                || Boolean.TRUE.equals(gateProfile(validator).blocksPublish());
+    }
+
+    private ArtifactValidatorGateProfileDto gateProfile(ArtifactValidatorDto validator) {
+        if (validator.gateProfile() != null) {
+            return validator.gateProfile();
+        }
+        return ArtifactValidationGatePolicy.profile(
+                validator.key(),
+                validator.ruleConfig(),
+                Boolean.TRUE.equals(validator.blocking()));
+    }
+
+    private int countByStatus(List<ArtifactAgentTemplateReadinessDto> templates, String status) {
+        return (int) templates.stream()
+                .filter(template -> status.equals(template.status()))
+                .count();
+    }
+
+    private Set<String> normalizedKeys(List<String> keys) {
+        if (keys == null || keys.isEmpty()) {
+            return Set.of();
+        }
+        Set<String> normalized = new LinkedHashSet<>();
+        keys.stream()
+                .filter(this::hasText)
+                .map(this::normalizeOptionalKey)
+                .forEach(normalized::add);
+        return normalized;
+    }
+
+    private String normalizeOptionalKey(String key) {
+        return key == null
+                ? ""
+                : key.trim()
+                .toLowerCase(Locale.ROOT)
+                .replace('_', '-')
+                .replace(' ', '-');
+    }
+
+    private boolean equalsIgnoreCase(String left, String right) {
+        return left != null && right != null && left.equalsIgnoreCase(right);
     }
 
     private Mono<AgentTemplateDto> toTemplateDtoWithBindings(AgentTemplate template) {

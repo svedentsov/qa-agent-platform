@@ -35,6 +35,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -135,11 +136,33 @@ class ArtifactRunOrchestratorServiceTest {
         assertThat(jsonMapper.toObject(savedRun.getSkillSnapshotJson()).toString()).contains("table-writer");
         assertThat(jsonMapper.toObject(savedRun.getValidatorSnapshotJson()).toString()).contains("required-fields");
         assertThat(jsonMapper.toMap(savedRun.getContractSnapshotJson())).containsEntry("schemaVersion", "1.0");
+        assertThat(jsonMapper.toMap(savedRun.getContractSnapshotJson())).containsKey("jsonSchema");
 
         ArgumentCaptor<ArtifactRunEvent> eventCaptor = ArgumentCaptor.forClass(ArtifactRunEvent.class);
         verify(eventRepository, org.mockito.Mockito.times(4)).save(eventCaptor.capture());
         assertThat(eventCaptor.getAllValues().stream().map(ArtifactRunEvent::getStage))
                 .containsExactly("RUN_CREATED", "SOURCE_REQUESTED", "SKILL_SELECTION", "CONTRACT_BINDING");
+    }
+
+    @Test
+    void enqueuePreviewRejectsContractWithoutJsonSchemaProperties() {
+        UUID templateId = UUID.randomUUID();
+        UUID contractId = UUID.randomUUID();
+        UUID pageId = UUID.randomUUID();
+        ArtifactRunPreviewRequest request = request(pageId, "request-no-schema");
+        stubCatalog(templateId, contractId, pageId, false);
+        when(runRepository.findFirstByTemplateIdAndIdempotencyKey(templateId, "request-no-schema")).thenReturn(Mono.empty());
+
+        StepVerifier.create(service.enqueuePreview(templateId, request))
+                .expectErrorSatisfies(error -> {
+                    assertThat(error).isInstanceOf(IllegalStateException.class);
+                    assertThat(error.getMessage()).contains("schema coverage gate failed");
+                    assertThat(error.getMessage()).contains("jsonSchema.properties");
+                })
+                .verify();
+
+        verify(runRepository, never()).save(any(ArtifactRun.class));
+        verify(eventRepository, never()).save(any(ArtifactRunEvent.class));
     }
 
     @Test
@@ -262,6 +285,10 @@ class ArtifactRunOrchestratorServiceTest {
     }
 
     private void stubCatalog(UUID templateId, UUID contractId, UUID pageId) {
+        stubCatalog(templateId, contractId, pageId, true);
+    }
+
+    private void stubCatalog(UUID templateId, UUID contractId, UUID pageId, boolean withContractSchema) {
         AgentTemplate template = AgentTemplate.builder()
                 .id(templateId)
                 .key("table-description-page")
@@ -284,6 +311,15 @@ class ArtifactRunOrchestratorServiceTest {
                 .id(contractId)
                 .artifactType("TABLE_DESCRIPTION_PAGE")
                 .schemaVersion("1.0")
+                .jsonSchemaJson(Json.of(withContractSchema ? """
+                        {
+                          "properties": {
+                            "tableName": { "type": "string" },
+                            "businessPurpose": { "type": "string" }
+                          },
+                          "required": ["tableName"]
+                        }
+                        """ : "{}"))
                 .status(ArtifactContract.STATUS_STABLE)
                 .build();
         KnowledgePage page = KnowledgePage.builder()

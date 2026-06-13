@@ -6,6 +6,11 @@
     background: hsl(var(--background));
 }
 
+:global(main.page-content) > .page {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+}
+
 .page :global(button:not([class*="listItem"])) {
     height: 32px;
     min-height: 32px;
@@ -42,6 +47,82 @@
 .headerTitle span {
     color: hsl(var(--muted-foreground));
     font-size: 12px;
+}
+
+.headerTabs {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 100%;
+    height: var(--button-height);
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.headerTabs::-webkit-scrollbar {
+    display: none;
+}
+
+.headerTab,
+.headerTabActive {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    flex: 0 0 auto;
+    height: var(--button-height);
+    min-width: 0;
+    padding: 0 12px;
+    border: 1px solid hsl(var(--border-subtle));
+    border-radius: 0;
+    background: hsl(var(--secondary));
+    color: hsl(var(--muted-foreground));
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    outline: none;
+    transition: color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.headerTab:first-of-type,
+.headerTabActive:first-of-type {
+    border-top-left-radius: var(--radius);
+    border-bottom-left-radius: var(--radius);
+}
+
+.headerTab:last-of-type,
+.headerTabActive:last-of-type {
+    border-top-right-radius: var(--radius);
+    border-bottom-right-radius: var(--radius);
+}
+
+.headerTab:not(:first-of-type),
+.headerTabActive:not(:first-of-type) {
+    border-left-width: 0;
+}
+
+.headerTab:hover,
+.headerTabActive:hover {
+    background: hsl(var(--background));
+    color: hsl(var(--foreground));
+}
+
+.headerTab:focus-visible,
+.headerTabActive:focus-visible {
+    z-index: 2;
+    border-color: hsl(var(--ring));
+    box-shadow: 0 0 0 3px hsl(var(--ring) / 0.14);
+}
+
+.headerTabActive {
+    background: hsl(var(--background));
+    color: hsl(var(--foreground));
+    z-index: 1;
 }
 
 .insightsBar {
@@ -106,16 +187,229 @@
     overflow-wrap: anywhere;
 }
 
+.safetyDashboard {
+    display: grid;
+    gap: 9px;
+    flex: 0 0 auto;
+    padding: 10px var(--page-side-padding);
+    border-bottom: 1px solid hsl(var(--border));
+    background: hsl(var(--muted) / 0.28);
+}
+
+.safetyDashboardHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-width: 0;
+}
+
+.safetyDashboardHeader > div {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.safetyDashboardHeader svg {
+    color: hsl(var(--primary));
+}
+
+.safetyDashboardHeader strong {
+    color: hsl(var(--foreground));
+    font-size: 13px;
+    font-weight: 760;
+}
+
+.safetyDashboardHeader span {
+    color: hsl(var(--muted-foreground));
+    font-size: 11px;
+    overflow-wrap: anywhere;
+}
+
+.safetyStatus {
+    flex: 0 0 auto;
+    min-width: 72px;
+    padding: 4px 8px;
+    border: 1px solid hsl(var(--border));
+    border-radius: 999px;
+    text-align: center;
+    font-size: 11px;
+    line-height: 1.1;
+}
+
+.safetyStatusReady {
+    border-color: hsl(142 64% 38% / 0.45);
+    color: hsl(142 64% 32%);
+    background: hsl(142 64% 42% / 0.10);
+}
+
+.safetyStatusWarning,
+.safetyStatusLocal {
+    border-color: hsl(var(--warning) / 0.45);
+    color: hsl(var(--warning));
+    background: hsl(var(--warning) / 0.10);
+}
+
+.safetyStatusBlocked {
+    border-color: hsl(var(--destructive) / 0.45);
+    color: hsl(var(--destructive));
+    background: hsl(var(--destructive) / 0.10);
+}
+
+.safetyDashboardGrid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 7px;
+}
+
+.safetyMetricOk,
+.safetyMetricWarn {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 7px;
+    align-items: center;
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px 9px;
+    border: 1px solid hsl(var(--border));
+    border-radius: 7px;
+    background: hsl(var(--background));
+}
+
+.safetyMetricOk svg {
+    color: hsl(142 64% 34%);
+}
+
+.safetyMetricWarn {
+    border-color: hsl(var(--warning) / 0.42);
+    background: hsl(var(--warning) / 0.08);
+}
+
+.safetyMetricWarn svg {
+    color: hsl(var(--warning));
+}
+
+.safetyMetricOk div,
+.safetyMetricWarn div {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+}
+
+.safetyMetricOk span,
+.safetyMetricWarn span {
+    color: hsl(var(--muted-foreground));
+    font-size: 11px;
+    line-height: 1.2;
+}
+
+.safetyMetricOk strong,
+.safetyMetricWarn strong {
+    color: hsl(var(--foreground));
+    font-size: 12px;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+}
+
+.selectedReadinessStrip {
+    display: grid;
+    grid-template-columns: minmax(120px, 1fr) auto auto;
+    gap: 8px;
+    align-items: center;
+    min-width: 0;
+    padding: 7px 9px;
+    border: 1px solid hsl(var(--border));
+    border-radius: 7px;
+    background: hsl(var(--background));
+    color: hsl(var(--muted-foreground));
+    font-size: 11px;
+}
+
+.selectedReadinessStrip strong {
+    color: hsl(var(--foreground));
+    font-size: 12px;
+}
+
+.selectedReadinessStrip small {
+    color: hsl(var(--muted-foreground));
+    font-size: 11px;
+}
+
+.readinessAttentionList {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 7px;
+}
+
+.readinessAttentionList article {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+    padding: 8px 9px;
+    border: 1px solid hsl(var(--border));
+    border-radius: 7px;
+    background: hsl(var(--background));
+}
+
+.readinessAttentionList strong {
+    color: hsl(var(--foreground));
+    font-size: 11px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.readinessAttentionList span,
+.readinessAttentionList small {
+    color: hsl(var(--muted-foreground));
+    font-size: 10px;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
 .layout {
     display: grid;
-    grid-template-columns: 270px minmax(0, 1fr) minmax(320px, 350px);
+    grid-template-columns: 270px minmax(0, 1fr);
     min-height: 0;
     flex: 1 1 auto;
 }
 
+.historyLayout {
+    display: block;
+    min-height: 0;
+    flex: 1 1 auto;
+    overflow: auto;
+    padding: 14px var(--page-side-padding);
+    background: hsl(var(--background));
+}
+
+.statisticsLayout {
+    display: grid;
+    align-content: start;
+    gap: 12px;
+    min-height: 0;
+    flex: 1 1 auto;
+    overflow: auto;
+    padding: 14px var(--page-side-padding);
+    background: hsl(var(--background));
+}
+
+.statisticsLayout .insightsBar {
+    padding: 0;
+    border-bottom: 0;
+    background: transparent;
+}
+
+.statisticsLayout .safetyDashboard {
+    padding: 12px;
+    border: 1px solid hsl(var(--border));
+    border-radius: 7px;
+    background: hsl(var(--card));
+}
+
 .listPane,
-.builderPane,
-.catalogPane {
+.builderPane {
     min-height: 0;
     overflow: auto;
     padding: 14px;
@@ -267,16 +561,39 @@
 }
 
 .sidebarList {
+    gap: 0;
     min-height: 0;
     overflow: auto;
     padding-right: 2px;
+}
+
+.sidebarList > .listItem,
+.sidebarList > .listItemActive {
+    border-radius: 0;
+}
+
+.sidebarList > .listItem:not(:first-child),
+.sidebarList > .listItemActive:not(:first-child) {
+    margin-top: -1px;
+}
+
+.sidebarList > .listItem:first-child,
+.sidebarList > .listItemActive:first-child {
+    border-top-left-radius: 6px;
+    border-top-right-radius: 6px;
+}
+
+.sidebarList > .listItem:last-child,
+.sidebarList > .listItemActive:last-child {
+    border-bottom-right-radius: 6px;
+    border-bottom-left-radius: 6px;
 }
 
 .listItem,
 .listItemActive {
     display: grid;
     gap: 4px;
-    min-height: 58px;
+    min-height: 72px;
     width: 100%;
     padding: 9px 10px;
     border: 1px solid hsl(var(--border));
@@ -382,6 +699,234 @@
     font-weight: 750;
     line-height: 1.25;
     overflow-wrap: anywhere;
+}
+
+.agentPassport,
+.releasePanel,
+.readinessPanel,
+.schemaPreviewPanel,
+.qualityGatePanel {
+    display: grid;
+    gap: 10px;
+    margin-bottom: 12px;
+    padding: 10px;
+    border: 1px solid hsl(var(--border));
+    border-radius: 6px;
+    background: hsl(var(--card));
+}
+
+.passportHeader {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: center;
+    min-width: 0;
+    color: hsl(var(--foreground));
+    font-size: 12px;
+    font-weight: 750;
+}
+
+.passportHeader span {
+    min-width: 0;
+    color: hsl(var(--muted-foreground));
+    font-size: 11px;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+
+.roleGrid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.roleGrid article {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+    min-height: 58px;
+    padding: 8px;
+    border: 1px solid hsl(var(--border));
+    border-radius: 6px;
+    background: hsl(var(--background));
+}
+
+.roleGrid span,
+.roleGrid small {
+    color: hsl(var(--muted-foreground));
+    font-size: 11px;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+.roleGrid strong {
+    color: hsl(var(--foreground));
+    font-size: 12px;
+    font-weight: 750;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+.assemblyFlow {
+    display: grid;
+    grid-template-columns: repeat(13, max-content);
+    gap: 5px;
+    align-items: center;
+    overflow-x: auto;
+    padding-bottom: 2px;
+}
+
+.assemblyStepReady,
+.assemblyStepWarn {
+    display: grid;
+    gap: 2px;
+    min-width: 94px;
+    min-height: 45px;
+    padding: 7px 8px;
+    border: 1px solid hsl(var(--success) / 0.28);
+    border-radius: 6px;
+    background: hsl(var(--success) / 0.08);
+}
+
+.assemblyStepWarn {
+    border-color: hsl(var(--warning) / 0.38);
+    background: hsl(var(--warning) / 0.08);
+}
+
+.assemblyStepReady span,
+.assemblyStepWarn span {
+    color: hsl(var(--muted-foreground));
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.assemblyStepReady strong,
+.assemblyStepWarn strong {
+    color: hsl(var(--foreground));
+    font-size: 11px;
+    font-weight: 750;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+.assemblyConnector {
+    color: hsl(var(--muted-foreground));
+    font-size: 13px;
+    font-weight: 800;
+}
+
+.readinessGrid {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.readinessPanel,
+.schemaPreviewPanel {
+    margin-bottom: 0;
+    min-width: 0;
+}
+
+.readinessList {
+    display: grid;
+    gap: 6px;
+}
+
+.readinessItemOk,
+.readinessItemWarn {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 7px;
+    align-items: center;
+    min-height: 30px;
+    padding: 6px 7px;
+    border-radius: 6px;
+    background: hsl(var(--success) / 0.08);
+    color: hsl(var(--success));
+}
+
+.readinessItemWarn {
+    background: hsl(var(--warning) / 0.08);
+    color: hsl(var(--warning));
+}
+
+.readinessItemOk span,
+.readinessItemWarn span,
+.readinessItemOk strong,
+.readinessItemWarn strong {
+    min-width: 0;
+    font-size: 11px;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+.readinessItemOk span,
+.readinessItemWarn span {
+    color: hsl(var(--foreground));
+    font-weight: 700;
+}
+
+.readinessItemOk strong,
+.readinessItemWarn strong {
+    color: hsl(var(--muted-foreground));
+    font-weight: 650;
+}
+
+.preflightWarnings {
+    display: grid;
+    gap: 5px;
+    padding-top: 8px;
+    border-top: 1px solid hsl(var(--border));
+}
+
+.preflightWarnings span {
+    color: hsl(var(--warning));
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.schemaPreviewPanel pre {
+    max-height: 280px;
+    margin: 0;
+    overflow: auto;
+    padding: 9px;
+    border: 1px solid hsl(var(--border));
+    border-radius: 6px;
+    background: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font-size: 11px;
+    line-height: 1.45;
+}
+
+.qualityGateTable {
+    display: grid;
+    grid-template-columns: minmax(130px, 1.2fr) minmax(70px, 0.6fr) minmax(70px, 0.6fr) minmax(95px, 0.8fr) minmax(80px, 0.65fr) minmax(70px, 0.5fr);
+    gap: 1px;
+    overflow-x: auto;
+    border: 1px solid hsl(var(--border));
+    border-radius: 6px;
+    background: hsl(var(--border));
+}
+
+.qualityGateTable > span,
+.qualityGateTable > strong {
+    min-width: 0;
+    min-height: 30px;
+    padding: 7px 8px;
+    background: hsl(var(--background));
+    color: hsl(var(--muted-foreground));
+    font-size: 11px;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+.qualityGateTable > strong {
+    color: hsl(var(--foreground));
+    font-weight: 750;
 }
 
 .formGrid,
@@ -542,20 +1087,32 @@
     font-size: 12px;
 }
 
-.flagsBox {
+.releasePanel {
     display: grid;
-    gap: 8px;
-    margin-bottom: 14px;
+    gap: 10px;
     padding: 10px;
     border: 1px solid hsl(var(--border));
     border-radius: 6px;
     background: hsl(var(--card));
 }
 
+.releaseFlagsGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 8px;
+    min-width: 0;
+}
+
 .flagRow {
     display: flex;
     align-items: flex-start;
     gap: 8px;
+    min-width: 0;
+    min-height: 46px;
+    padding: 8px;
+    border: 1px solid hsl(var(--border));
+    border-radius: 6px;
+    background: hsl(var(--background));
     color: hsl(var(--foreground));
     font-size: 12px;
     line-height: 1.35;
@@ -593,10 +1150,23 @@
     background: hsl(var(--card));
 }
 
+.runHistoryStandalone {
+    max-width: 1280px;
+    margin: 0 auto;
+}
+
+.runHistoryStandalone > .field {
+    max-width: 360px;
+}
+
 .runHistoryList {
     display: grid;
     gap: 8px;
     min-height: 0;
+}
+
+.runHistoryStandalone .runHistoryList {
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
 }
 
 .runHistoryItem {
@@ -647,6 +1217,36 @@
     color: hsl(var(--muted-foreground));
     font-size: 11px;
     line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.runSignalGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+    min-width: 0;
+}
+
+.runSignalGrid span {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+    padding: 6px;
+    border: 1px solid hsl(var(--border));
+    border-radius: 6px;
+    background: hsl(var(--card));
+    color: hsl(var(--muted-foreground));
+    font-size: 10px;
+    font-weight: 650;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+.runSignalGrid strong {
+    color: hsl(var(--foreground));
+    font-size: 11px;
+    font-weight: 750;
+    line-height: 1.25;
     overflow-wrap: anywhere;
 }
 
@@ -799,18 +1399,46 @@
     to { transform: rotate(360deg); }
 }
 
+@media (max-width: 1320px) {
+    .header {
+        height: auto;
+        min-height: 88px;
+        flex-wrap: wrap;
+        align-content: center;
+        padding: 6px var(--page-side-padding);
+    }
+
+    .headerTitle {
+        flex: 1 1 auto;
+    }
+
+    .headerTabs {
+        order: 3;
+        flex: 1 0 100%;
+        width: 100%;
+    }
+}
+
 @media (max-width: 1180px) {
     .insightsBar {
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
-    .layout {
-        grid-template-columns: 240px minmax(0, 1fr);
+    .safetyDashboardGrid,
+    .readinessAttentionList {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
-    .catalogPane {
-        grid-column: 1 / -1;
-        border-top: 1px solid hsl(var(--border));
+    .roleGrid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .readinessGrid {
+        grid-template-columns: 1fr;
+    }
+
+    .layout {
+        grid-template-columns: 240px minmax(0, 1fr);
     }
 }
 
@@ -827,9 +1455,35 @@
         width: 100%;
     }
 
+    .headerTabs {
+        width: 100%;
+    }
+
+    .headerTab,
+    .headerTabActive {
+        flex: 0 0 auto;
+    }
+
     .insightsBar {
         grid-template-columns: 1fr;
         padding: 10px 12px;
+    }
+
+    .statisticsLayout {
+        padding: 12px;
+    }
+
+    .statisticsLayout .insightsBar {
+        padding: 0;
+    }
+
+    .safetyDashboard {
+        padding: 10px 12px;
+    }
+
+    .safetyDashboardHeader {
+        align-items: flex-start;
+        flex-direction: column;
     }
 
     .layout,
@@ -839,8 +1493,26 @@
     .sourceChoiceGrid,
     .versionReportControls,
     .reportGrid,
+    .safetyDashboardGrid,
+    .selectedReadinessStrip,
+    .readinessAttentionList,
+    .releaseFlagsGrid,
+    .roleGrid,
+    .readinessGrid,
     .workspaceSummary,
     .workspaceSummaryWarning {
+        grid-template-columns: 1fr;
+    }
+
+    .passportHeader {
+        grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .passportHeader span {
+        grid-column: 1 / -1;
+    }
+
+    .runSignalGrid {
         grid-template-columns: 1fr;
     }
 

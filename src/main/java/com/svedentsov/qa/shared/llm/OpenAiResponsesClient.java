@@ -53,7 +53,7 @@ public class OpenAiResponsesClient {
 
     Map<String, Object> buildRequestBody(String prompt, OpenAiRequestOptions options) {
         OpenAiRequestOptions safeOptions = options == null
-                ? new OpenAiRequestOptions(null, false, null)
+                ? new OpenAiRequestOptions(null, false, null, null)
                 : options;
         if (!hasText(safeOptions.model())) {
             throw new ProcessingException("Модель OpenAI не настроена для вызова во время выполнения.");
@@ -72,12 +72,25 @@ public class OpenAiResponsesClient {
         if (safeOptions.maxOutputTokens() != null && safeOptions.maxOutputTokens() > 0) {
             body.put("max_output_tokens", safeOptions.maxOutputTokens());
         }
-        if (safeOptions.json()) {
+        if (safeOptions.hasJsonSchema()) {
+            body.put("text", Map.of(
+                    "format", jsonSchemaFormat(safeOptions.jsonSchema())
+            ));
+        } else if (safeOptions.json()) {
             body.put("text", Map.of(
                     "format", Map.of("type", "json_object")
             ));
         }
         return body;
+    }
+
+    private Map<String, Object> jsonSchemaFormat(JsonSchemaResponseFormat schema) {
+        Map<String, Object> format = new LinkedHashMap<>();
+        format.put("type", "json_schema");
+        format.put("name", schema.name());
+        format.put("schema", schema.schema());
+        format.put("strict", schema.strict());
+        return format;
     }
 
     OpenAiResponse parseResponse(JsonNode root) {
@@ -182,7 +195,19 @@ public class OpenAiResponsesClient {
         return value != null && !value.isBlank();
     }
 
-    public record OpenAiRequestOptions(String model, boolean json, Integer maxOutputTokens) {
+    public record OpenAiRequestOptions(
+            String model,
+            boolean json,
+            Integer maxOutputTokens,
+            JsonSchemaResponseFormat jsonSchema
+    ) {
+        public OpenAiRequestOptions(String model, boolean json, Integer maxOutputTokens) {
+            this(model, json, maxOutputTokens, null);
+        }
+
+        boolean hasJsonSchema() {
+            return jsonSchema != null && jsonSchema.isUsable();
+        }
     }
 
     public record OpenAiResponse(String text, long inputTokens, long outputTokens) {

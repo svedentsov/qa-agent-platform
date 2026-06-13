@@ -6,6 +6,7 @@ import com.svedentsov.qa.knowledge.domain.KnowledgePage;
 import com.svedentsov.qa.knowledge.repository.KnowledgePageRepository;
 import com.svedentsov.qa.knowledge.repository.KnowledgePageTreeNodeRepository;
 import com.svedentsov.qa.knowledge.service.KnowledgeBaseService;
+import com.svedentsov.qa.shared.exception.ProcessingException;
 import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import com.svedentsov.qa.web.domain.model.FileMetadata;
 import com.svedentsov.qa.web.domain.repository.FileMetadataRepository;
@@ -25,6 +26,7 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -132,6 +134,33 @@ class FileManagerServiceTest {
         assertThat(pageCaptor.getValue().getTestModelSource()).isFalse();
         assertThat(pageCaptor.getValue().getContent()).isEqualTo("extracted text");
         verifyNoInteractions(indexingPipelineService);
+    }
+
+    @Test
+    void getFileContentFallsBackToKnowledgePageWhenStoredFileIsMissing() {
+        UUID fileId = UUID.randomUUID();
+        Path missingPath = tempDir.resolve("missing-guide.docx");
+        FileMetadata metadata = FileMetadata.builder()
+                .id(fileId)
+                .userName(USERNAME)
+                .fileName("missing-guide.docx")
+                .filePath(missingPath.toString())
+                .mimeType("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+                .fileSize(42L)
+                .build();
+        KnowledgePage cachedPage = KnowledgePage.builder()
+                .sourceFileId(fileId)
+                .content("cached extracted content")
+                .build();
+
+        when(fileMetadataRepository.findById(fileId)).thenReturn(Mono.just(metadata));
+        when(contentExtractionService.extractContent(any(Path.class), eq(metadata.getMimeType())))
+                .thenThrow(new ProcessingException("failed", new NoSuchFileException(missingPath.toString())));
+        when(knowledgePageRepository.findBySourceFileId(fileId)).thenReturn(Mono.just(cachedPage));
+
+        StepVerifier.create(service.getFileContent(fileId))
+                .expectNext("cached extracted content")
+                .verifyComplete();
     }
 
     @Test

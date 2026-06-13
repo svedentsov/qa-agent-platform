@@ -47,13 +47,6 @@ const SystemMetricsWidgetComponent: React.FC = () => {
         return `${usedMb}/${totalMb} MB`;
     };
 
-    const formatCpuValue = (usagePercent: number, temperature?: number | null): string => {
-        const formattedUsage = `${usagePercent.toFixed(1)}%`;
-        if (typeof temperature !== 'number' || !Number.isFinite(temperature)) {
-            return formattedUsage;
-        }
-        return `${formattedUsage} ${temperature.toFixed(0)}°C`;
-    };
 
     const toggleCollapse = useCallback(() => {
         setIsCollapsed(prev => {
@@ -112,7 +105,7 @@ const SystemMetricsWidgetComponent: React.FC = () => {
                         <div className={styles.metricHeader}>
                             <span className={styles.metricLabel}>CPU</span>
                             <span className={styles.metricValue}>
-                                {formatCpuValue(metrics.cpuUsage, metrics.cpuTemperature)}
+                                {metrics.cpuUsage.toFixed(1)}%
                             </span>
                         </div>
                         <div className={styles.progressBar}>
