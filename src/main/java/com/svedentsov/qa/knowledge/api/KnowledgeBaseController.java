@@ -3,6 +3,7 @@ package com.svedentsov.qa.knowledge.api;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.knowledge.domain.KnowledgePage;
 import com.svedentsov.qa.knowledge.dto.KnowledgePageDto;
+import com.svedentsov.qa.knowledge.dto.UpdateKnowledgePageSpaceRequest;
 import com.svedentsov.qa.knowledge.dto.UpdateKnowledgePageTitleRequest;
 import com.svedentsov.qa.knowledge.service.KnowledgeBaseService;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -51,6 +52,12 @@ public class KnowledgeBaseController {
     @PatchMapping("/{id}/title")
     public Mono<KnowledgePageDto> updateTitle(@PathVariable UUID id, @RequestBody UpdateKnowledgePageTitleRequest request) {
         return service.updatePageTitle(id, request == null ? null : request.getTitle())
+                .map(this::toDto);
+    }
+
+    @PatchMapping("/{id}/space")
+    public Mono<KnowledgePageDto> updateSpace(@PathVariable UUID id, @RequestBody UpdateKnowledgePageSpaceRequest request) {
+        return service.updatePageSpace(id, request == null ? null : request.spaceId())
                 .map(this::toDto);
     }
 

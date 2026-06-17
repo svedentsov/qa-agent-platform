@@ -25,19 +25,6 @@ interface KnowledgeSpacesNavProps {
   onOpenSpace?: (spaceId: string | null) => void;
 }
 
-const FALLBACK_HOME_SPACE_ID = '__home_fallback__';
-const FALLBACK_HOME_SPACE: KnowledgeSpace = {
-  id: FALLBACK_HOME_SPACE_ID,
-  name: 'Home',
-  description: 'Базовое пространство знаний',
-  status: 'ACTIVE',
-  sortOrder: 0,
-  createdBy: '',
-  createdAt: '',
-  updatedAt: '',
-  totalItems: 0,
-};
-
 export const KnowledgeSpacesNav: React.FC<KnowledgeSpacesNavProps> = ({
   currentSpaceId,
   onSelectSpace,
@@ -53,11 +40,6 @@ export const KnowledgeSpacesNav: React.FC<KnowledgeSpacesNavProps> = ({
   const activeSpaces = useMemo(
     () => spaces.filter((space) => space.status === 'ACTIVE'),
     [spaces]
-  );
-
-  const visibleActiveSpaces = useMemo(
-    () => activeSpaces.length > 0 ? activeSpaces : [FALLBACK_HOME_SPACE],
-    [activeSpaces]
   );
 
   useEffect(() => {
@@ -78,18 +60,15 @@ export const KnowledgeSpacesNav: React.FC<KnowledgeSpacesNavProps> = ({
     <>
       <div className={styles.spacesNavShell}>
         <nav className={styles.spacesNav} aria-label="Пространства базы знаний">
-          {visibleActiveSpaces.map((space) => {
-            const isFallbackSpace = space.id === FALLBACK_HOME_SPACE_ID;
-            const isActive = isFallbackSpace
-              ? (!currentSpaceId || activeSpaces.length === 0)
-              : space.id === currentSpaceId;
+          {activeSpaces.map((space) => {
+            const isActive = space.id === currentSpaceId;
 
             return (
               <button
                 key={space.id}
                 type="button"
                 className={`${styles.spaceTab} ${isActive ? styles.active : ''}`}
-                onClick={() => handleSpaceTabClick(isFallbackSpace ? null : space.id)}
+                onClick={() => handleSpaceTabClick(space.id)}
                 title={space.name}
               >
                 {space.name === 'Home' && <Home size={16} strokeWidth={1.8} />}
@@ -158,11 +137,6 @@ const KnowledgeSpacesManager: React.FC<KnowledgeSpacesManagerProps> = ({
   const activeSpaces = useMemo(
     () => spaces.filter((space) => space.status === 'ACTIVE'),
     [spaces]
-  );
-
-  const displayedActiveSpaces = useMemo(
-    () => activeSpaces.length > 0 ? activeSpaces : [FALLBACK_HOME_SPACE],
-    [activeSpaces]
   );
 
   const archivedSpaces = useMemo(
@@ -247,8 +221,7 @@ const KnowledgeSpacesManager: React.FC<KnowledgeSpacesManagerProps> = ({
   }, [handleFormClose, onSelectSpace, refreshSpaces]);
 
   const renderSpace = (space: KnowledgeSpace) => {
-    const isFallbackSpace = space.id === FALLBACK_HOME_SPACE_ID;
-    const isActive = isFallbackSpace ? (!currentSpaceId || activeSpaces.length === 0) : space.id === currentSpaceId;
+    const isActive = space.id === currentSpaceId;
     const isArchived = space.status === 'ARCHIVED';
     const isMutating =
       archiveMutation.variables === space.id && archiveMutation.isPending ||
@@ -260,7 +233,7 @@ const KnowledgeSpacesManager: React.FC<KnowledgeSpacesManagerProps> = ({
         <button
           type="button"
           className={styles.managerSelect}
-          onClick={() => onSelectSpace(isFallbackSpace ? null : space.id)}
+          onClick={() => onSelectSpace(space.id)}
           disabled={isArchived}
         >
           <span className={styles.managerIcon}>
@@ -273,9 +246,7 @@ const KnowledgeSpacesManager: React.FC<KnowledgeSpacesManagerProps> = ({
         </button>
 
         <div className={styles.managerActions}>
-          {isFallbackSpace ? (
-            <span className={styles.managerActionsPlaceholder} />
-          ) : isMutating ? (
+          {isMutating ? (
             <span className={styles.rowSpinner}>
               <Loader2 size={16} className={styles.spinner} />
             </span>
@@ -361,9 +332,9 @@ const KnowledgeSpacesManager: React.FC<KnowledgeSpacesManagerProps> = ({
             <>
               <section className={styles.managerSection}>
                 <div className={styles.managerSectionTitle}>Активные</div>
-                {displayedActiveSpaces.length > 0 ? (
+                {activeSpaces.length > 0 ? (
                   <ul className={styles.managerList}>
-                    {displayedActiveSpaces.map(renderSpace)}
+                    {activeSpaces.map(renderSpace)}
                   </ul>
                 ) : (
                   <div className={styles.managerEmpty}>Пространств пока нет</div>

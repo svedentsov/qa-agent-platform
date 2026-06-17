@@ -52,4 +52,12 @@ public class PiiRedactionService {
         }
         return redactedText;
     }
+
+    public boolean isEnabled() {
+        return properties.isEnabled();
+    }
+
+    public int patternCount() {
+        return compiledPatterns == null ? 0 : compiledPatterns.size();
+    }
 }

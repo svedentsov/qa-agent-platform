@@ -8,6 +8,7 @@
   height: 100%;
   width: 100%;
   background-color: hsl(var(--background));
+  border-radius: 0;
   overflow-x: auto;
   overflow-y: auto;
   min-height: 200px;
@@ -159,6 +160,7 @@
   align-items: center;
   white-space: nowrap;
   height: var(--table-row-height);
+  min-height: var(--table-row-height);
   line-height: 1.25;
   box-sizing: border-box;
   cursor: default;
@@ -233,6 +235,7 @@
 .cell {
   position: relative;
   height: var(--table-row-height);
+  min-height: var(--table-row-height);
   padding: 0 0.75rem;
   border-bottom: 1px solid hsl(var(--border-subtle));
   display: flex;
@@ -278,6 +281,7 @@
 
 .tableRow > div {
   height: var(--table-row-height);
+  min-height: var(--table-row-height);
   padding: 0 0.75rem;
   border-bottom: 1px solid hsl(var(--border-subtle));
   display: flex;

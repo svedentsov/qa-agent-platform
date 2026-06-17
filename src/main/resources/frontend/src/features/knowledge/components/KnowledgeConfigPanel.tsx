@@ -153,6 +153,10 @@ export const KnowledgeConfigPanel: FC<KnowledgeConfigPanelProps> = ({
     const getValue = (key: string) => draftSettings[key] ?? DEFAULT_VALUES[key] ?? '';
     const isSaving = saveMutation.isPending;
 
+    if (!isOpen) {
+        return null;
+    }
+
     return (
         <>
             <div className={`${styles.overlay} ${isOpen ? styles.visible : ''}`} onClick={onClose} />

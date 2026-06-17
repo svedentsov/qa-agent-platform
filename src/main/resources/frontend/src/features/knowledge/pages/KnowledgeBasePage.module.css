@@ -28,11 +28,12 @@
     flex: 1;
     min-height: 0;
     margin: var(--density-gap) var(--page-side-padding) !important;
+    box-sizing: border-box;
     width: calc(100% - (2 * var(--page-side-padding)));
     max-width: calc(100% - (2 * var(--page-side-padding)));
     background: hsl(var(--card));
     border: 1px solid hsl(var(--border-subtle));
-    border-radius: var(--radius);
+    border-radius: 0;
 }
 
 /* Dropdown Menu для кнопки Создать */

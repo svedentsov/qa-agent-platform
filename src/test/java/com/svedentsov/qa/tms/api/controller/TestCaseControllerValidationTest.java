@@ -106,6 +106,7 @@ class TestCaseControllerValidationTest {
 
         webTestClient.patch()
                 .uri("/api/v1/tms/quick-edit")
+                .header("X-User-Name", "system")
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue("""
                         {
@@ -191,6 +192,7 @@ class TestCaseControllerValidationTest {
 
         webTestClient.post()
                 .uri("/api/v1/tms/projects/{projectId}/test-cases/import", projectId)
+                .header("X-User-Name", "system")
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(Map.of(
                         "projectId", requestProjectId.toString(),

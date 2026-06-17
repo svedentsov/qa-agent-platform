@@ -1,10 +1,21 @@
+.userButtonShell {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    border-radius: var(--radius);
+    position: relative;
+}
+
 .userButton {
     display: flex;
     align-items: center;
     gap: 0.75rem;
+    flex: 1 1 auto;
     width: 100%;
-    height: var(--button-height);
-    padding: 0 0.5rem;
+    min-width: 0;
+    height: var(--sidebar-control-size, var(--button-height));
+    padding: 0;
     background: transparent;
     border: none;
     border-radius: var(--radius);
@@ -17,9 +28,15 @@
     position: relative;
 }
 
+.active {
+    background-color: hsl(var(--accent));
+}
+
 .userAvatar {
-    width: 36px;
-    height: 36px;
+    position: relative;
+    z-index: 1;
+    width: var(--sidebar-control-size, var(--button-height));
+    height: var(--sidebar-control-size, var(--button-height));
     box-sizing: border-box;
     border-radius: var(--radius);
     background-color: hsl(var(--secondary));
@@ -160,8 +177,33 @@
 }
 
 /* Свёрнутое состояние sidebar */
-:global(html.sidebar-collapsed) .userButton {
+:global(html.sidebar-collapsed) .userButtonShell {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    margin: 0;
     justify-content: flex-start;
+}
+
+:global(html.sidebar-collapsed) .userButton {
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    gap: 0;
+    justify-content: flex-start;
+    overflow: visible;
+}
+
+:global(html.sidebar-collapsed) .userButton::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--density-gap) * -1);
+    right: calc(var(--density-gap) * -1);
 }
 
 :global(html.sidebar-collapsed) .userInfo {
@@ -191,8 +233,39 @@
 
 :global(html.sidebar-collapsed) .userAvatar {
     /* Сохраняем пропорции аватара в свёрнутом состоянии */
-    width: 36px !important;
-    height: 36px !important;
-    min-width: 36px !important;
+    width: var(--sidebar-control-size, var(--button-height)) !important;
+    height: var(--sidebar-control-size, var(--button-height)) !important;
+    min-width: var(--sidebar-control-size, var(--button-height)) !important;
     flex-shrink: 0 !important;
+}
+
+@media (max-width: 640px) {
+    .userButtonShell {
+        width: 100%;
+        min-width: 0;
+        max-width: none;
+        margin: 0;
+        justify-content: flex-start;
+    }
+
+    .userButton {
+        flex: 1 1 auto;
+        width: 100%;
+        min-width: 0;
+        max-width: none;
+        margin: 0;
+        padding: 0;
+        gap: 0;
+        justify-content: flex-start;
+        overflow: visible;
+    }
+
+    .userButton::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: calc(var(--density-gap) * -1);
+        right: calc(var(--density-gap) * -1);
+    }
 }

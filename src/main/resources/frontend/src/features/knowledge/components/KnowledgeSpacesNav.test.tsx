@@ -82,6 +82,18 @@ describe('KnowledgeSpacesNav', () => {
     expect(onSelectSpace).not.toHaveBeenCalled();
   });
 
+  it('does not render a fallback Home space when no spaces exist', async () => {
+    vi.mocked(api.getSpaces).mockResolvedValue([]);
+
+    renderNav({ currentSpaceId: null });
+
+    await waitFor(() => {
+      expect(api.getSpaces).toHaveBeenCalled();
+    });
+
+    expect(screen.queryByRole('button', { name: 'Home' })).toBeNull();
+  });
+
   it('selects a space when its tab is clicked', async () => {
     const user = userEvent.setup();
     const onSelectSpace = vi.fn();

@@ -9,6 +9,7 @@ import {
     LucideIcon
 } from 'lucide-react';
 import { Popover } from './Popover';
+import { SystemMetricsWidget } from './SystemMetricsWidget';
 import { useUserStore } from '../state/useUserStore';
 import { useRouter } from '../hooks/useRouter';
 import styles from './UserMenu.module.css';
@@ -52,29 +53,32 @@ export const UserMenu: FC = memo(() => {
     };
 
     const trigger = (
-        <button
-            ref={triggerRef}
-            className={`${styles.userButton} ${isOpen ? styles.active : ''}`}
-            data-button-height="auto"
-            onClick={() => setIsOpen(!isOpen)}
-            aria-label="Меню пользователя"
-            aria-expanded={isOpen}
-            aria-haspopup="menu"
-        >
-            <div className={styles.userAvatar}>
-                {displayUser.avatarUrl ? (
-                    <img src={displayUser.avatarUrl} alt={displayUser.name} style={{ borderRadius: 'inherit' }} />
-                ) : (
-                    displayUser.initials
-                )}
-            </div>
-            <div className={`${styles.userInfo} userInfo`}>
-                <div className={`${styles.userInfoContent} userInfoContent`}>
-                    <span className={styles.userName}>{displayUser.name}</span>
-                    <span className={styles.userEmail}>{displayUser.email}</span>
+        <div className={`${styles.userButtonShell} ${isOpen ? styles.active : ''}`}>
+            <button
+                ref={triggerRef}
+                className={styles.userButton}
+                data-button-height="auto"
+                onClick={() => setIsOpen(!isOpen)}
+                aria-label="Меню пользователя"
+                aria-expanded={isOpen}
+                aria-haspopup="menu"
+            >
+                <div className={styles.userAvatar}>
+                    {displayUser.avatarUrl ? (
+                        <img src={displayUser.avatarUrl} alt={displayUser.name} style={{ borderRadius: 'inherit' }} />
+                    ) : (
+                        displayUser.initials
+                    )}
                 </div>
-            </div>
-        </button>
+                <div className={`${styles.userInfo} userInfo`}>
+                    <div className={`${styles.userInfoContent} userInfoContent`}>
+                        <span className={styles.userName}>{displayUser.name}</span>
+                        <span className={styles.userEmail}>{displayUser.email}</span>
+                    </div>
+                </div>
+            </button>
+            <SystemMetricsWidget inline />
+        </div>
     );
 
     const menuContent = (

@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+﻿import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -224,7 +224,6 @@ describe('KnowledgeEditorPage', () => {
         const title = screen.getByRole('heading', { level: 1, name: 'Header page title' });
         expect(title).toBeTruthy();
         expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-        expect(screen.getByRole('button', { name: 'Артефактный агент' })).toBeTruthy();
     });
 
     it('starts page content editing from view mode', async () => {

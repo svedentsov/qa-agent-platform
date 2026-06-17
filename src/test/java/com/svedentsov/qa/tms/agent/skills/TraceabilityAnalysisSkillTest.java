@@ -142,12 +142,11 @@ class TraceabilityAnalysisSkillTest {
                 .id(fragmentId)
                 .title("Login requirement fragment")
                 .content("User must log in with a valid password.")
-                .testModelSource(true)
                 .build();
 
         when(testCaseRepository.findAllByProjectIdOrderByCreatedAtDesc(projectId))
                 .thenReturn(Flux.just(testCase));
-        when(knowledgePageRepository.findTraceabilityCandidatePages()).thenReturn(Flux.just(fragment));
+        when(knowledgePageRepository.findAllByOrderByUpdatedAtDesc()).thenReturn(Flux.just(fragment));
         when(llmClient.callWithTemplateForJsonWithTokenUsage(
                 eq("traceability-analysis-prompt"),
                 any(),
@@ -180,7 +179,7 @@ class TraceabilityAnalysisSkillTest {
                 .assertNext(result -> assertThat(result.isSuccess()).isTrue())
                 .verifyComplete();
 
-        verify(knowledgePageRepository).findTraceabilityCandidatePages();
+        verify(knowledgePageRepository).findAllByOrderByUpdatedAtDesc();
         verify(knowledgePageRepository, never()).findAll();
         verify(llmClient).callWithTemplateForJsonWithTokenUsage(
                 eq("traceability-analysis-prompt"),

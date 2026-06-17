@@ -5,6 +5,7 @@ import com.svedentsov.qa.knowledge.domain.KnowledgePageTreeNode;
 import com.svedentsov.qa.knowledge.dto.KnowledgePageTreeNodeDto;
 import com.svedentsov.qa.knowledge.repository.KnowledgePageRepository;
 import com.svedentsov.qa.knowledge.repository.KnowledgePageTreeNodeRepository;
+import com.svedentsov.qa.web.domain.model.FileMetadata;
 import com.svedentsov.qa.web.domain.repository.FileMetadataRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,12 +16,10 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
-import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyIterable;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -36,9 +35,6 @@ class KnowledgePageTreeServiceTest {
     @Mock
     private FileMetadataRepository fileRepository;
 
-    @Mock
-    private KnowledgeSpaceService spaceService;
-
     private KnowledgePageTreeService service;
 
     @BeforeEach
@@ -46,100 +42,115 @@ class KnowledgePageTreeServiceTest {
         service = new KnowledgePageTreeService(
                 treeRepository,
                 pageRepository,
-                fileRepository,
-                spaceService
+                fileRepository
         );
     }
 
     @Test
-    void getTreePreservesManualThirdLevelParentForSourcedPage() {
+    void getTreePlacesImportedPageUnderSourceFile() {
         UUID spaceId = UUID.randomUUID();
-        UUID sourcePageId = UUID.randomUUID();
-        UUID manualParentPageId = UUID.randomUUID();
-        UUID childPageId = UUID.randomUUID();
-        UUID sourceNodeId = UUID.randomUUID();
-        UUID manualParentNodeId = UUID.randomUUID();
-        UUID childNodeId = UUID.randomUUID();
+        UUID fileId = UUID.randomUUID();
+        UUID pageId = UUID.randomUUID();
+        UUID fileNodeId = UUID.randomUUID();
+        UUID pageNodeId = UUID.randomUUID();
 
-        KnowledgePage sourcePage = KnowledgePage.builder()
-                .id(sourcePageId)
+        FileMetadata file = FileMetadata.builder()
+                .id(fileId)
                 .spaceId(spaceId)
-                .title("Source")
+                .fileName("requirements.md")
+                .fileSize(128L)
                 .build();
-        KnowledgePage manualParentPage = KnowledgePage.builder()
-                .id(manualParentPageId)
+        KnowledgePage page = KnowledgePage.builder()
+                .id(pageId)
                 .spaceId(spaceId)
-                .sourcePageId(sourcePageId)
-                .title("Manual parent")
-                .build();
-        KnowledgePage childPage = KnowledgePage.builder()
-                .id(childPageId)
-                .spaceId(spaceId)
-                .sourcePageId(sourcePageId)
-                .title("Child")
+                .sourceFileId(fileId)
+                .title("requirements.md")
+                .content("content")
                 .build();
 
-        KnowledgePageTreeNode sourceNode = KnowledgePageTreeNode.builder()
-                .id(sourceNodeId)
+        KnowledgePageTreeNode fileNode = KnowledgePageTreeNode.builder()
+                .id(fileNodeId)
                 .spaceId(spaceId)
-                .itemType(KnowledgePageTreeService.TYPE_PAGE)
-                .itemId(sourcePageId)
-                .title("Source")
+                .itemType(KnowledgePageTreeService.TYPE_FILE)
+                .itemId(fileId)
+                .title("requirements.md")
                 .sortOrder(0)
                 .build();
-        KnowledgePageTreeNode manualParentNode = KnowledgePageTreeNode.builder()
-                .id(manualParentNodeId)
+        KnowledgePageTreeNode pageNode = KnowledgePageTreeNode.builder()
+                .id(pageNodeId)
                 .spaceId(spaceId)
-                .parentId(sourceNodeId)
+                .parentId(fileNodeId)
                 .itemType(KnowledgePageTreeService.TYPE_PAGE)
-                .itemId(manualParentPageId)
-                .title("Manual parent")
+                .itemId(pageId)
+                .title("requirements.md")
                 .sortOrder(10)
                 .build();
-        KnowledgePageTreeNode childNode = KnowledgePageTreeNode.builder()
-                .id(childNodeId)
-                .spaceId(spaceId)
-                .parentId(manualParentNodeId)
-                .itemType(KnowledgePageTreeService.TYPE_PAGE)
-                .itemId(childPageId)
-                .title("Child")
-                .sortOrder(0)
-                .build();
 
-        when(pageRepository.findBySpaceIdOrderByUpdatedAtDesc(spaceId))
-                .thenReturn(Flux.just(sourcePage, manualParentPage, childPage));
-        when(fileRepository.findBySpaceIdOrderByCreatedAtDesc(spaceId)).thenReturn(Flux.empty());
-        when(pageRepository.findById(sourcePageId)).thenReturn(Mono.just(sourcePage));
-        when(treeRepository.findBySpaceIdAndItemTypeAndItemId(spaceId, KnowledgePageTreeService.TYPE_PAGE, sourcePageId))
-                .thenReturn(Mono.just(sourceNode));
-        when(treeRepository.findBySpaceIdAndItemTypeAndItemId(spaceId, KnowledgePageTreeService.TYPE_PAGE, manualParentPageId))
-                .thenReturn(Mono.just(manualParentNode));
-        when(treeRepository.findBySpaceIdAndItemTypeAndItemId(spaceId, KnowledgePageTreeService.TYPE_PAGE, childPageId))
-                .thenReturn(Mono.just(childNode));
+        when(pageRepository.findBySpaceIdOrderByUpdatedAtDesc(spaceId)).thenReturn(Flux.just(page));
+        when(fileRepository.findBySpaceIdOrderByCreatedAtDesc(spaceId)).thenReturn(Flux.just(file));
+        when(fileRepository.findById(fileId)).thenReturn(Mono.just(file));
+        when(treeRepository.findBySpaceIdAndItemTypeAndItemId(spaceId, KnowledgePageTreeService.TYPE_FILE, fileId))
+                .thenReturn(Mono.just(fileNode));
+        when(treeRepository.findBySpaceIdAndItemTypeAndItemId(spaceId, KnowledgePageTreeService.TYPE_PAGE, pageId))
+                .thenReturn(Mono.just(pageNode));
         when(treeRepository.findBySpaceIdOrderByParentIdAscSortOrderAscTitleAsc(spaceId))
-                .thenReturn(Flux.just(sourceNode, manualParentNode, childNode));
-        when(pageRepository.findAllById(anyIterable()))
-                .thenReturn(Flux.just(sourcePage, manualParentPage, childPage));
+                .thenReturn(Flux.just(fileNode, pageNode));
+        when(pageRepository.findAllById(anyIterable())).thenReturn(Flux.just(page));
+        when(fileRepository.findAllById(anyIterable())).thenReturn(Flux.just(file));
 
         StepVerifier.create(service.getTree(spaceId).collectList())
                 .assertNext(roots -> {
                     assertThat(roots).hasSize(1);
                     KnowledgePageTreeNodeDto root = roots.get(0);
-                    assertThat(root.getId()).isEqualTo(sourceNodeId);
-
-                    List<KnowledgePageTreeNodeDto> rootChildren = root.getChildren();
-                    assertThat(rootChildren).hasSize(1);
-                    KnowledgePageTreeNodeDto manualParent = rootChildren.get(0);
-                    assertThat(manualParent.getId()).isEqualTo(manualParentNodeId);
-                    assertThat(manualParent.getParentId()).isEqualTo(sourceNodeId);
-
-                    assertThat(manualParent.getChildren()).hasSize(1);
-                    KnowledgePageTreeNodeDto child = manualParent.getChildren().get(0);
-                    assertThat(child.getId()).isEqualTo(childNodeId);
-                    assertThat(child.getParentId()).isEqualTo(manualParentNodeId);
+                    assertThat(root.getId()).isEqualTo(fileNodeId);
+                    assertThat(root.getChildren()).hasSize(1);
+                    assertThat(root.getChildren().get(0).getId()).isEqualTo(pageNodeId);
                 })
                 .verifyComplete();
+    }
 
-        verify(treeRepository, never()).moveNode(childNodeId, sourceNodeId, 0);
+    @Test
+    void getTreeDoesNotAssignDefaultSpaceToUnboundPages() {
+        UUID pageId = UUID.randomUUID();
+        KnowledgePage unboundPage = KnowledgePage.builder()
+                .id(pageId)
+                .title("Unbound page")
+                .build();
+
+        when(pageRepository.findAllByOrderByUpdatedAtDesc()).thenReturn(Flux.just(unboundPage));
+        when(fileRepository.findAllByOrderByCreatedAtDesc()).thenReturn(Flux.empty());
+        when(treeRepository.deleteByItemTypeAndItemId(KnowledgePageTreeService.TYPE_PAGE, pageId))
+                .thenReturn(Mono.just(1));
+        when(treeRepository.findAllByOrderBySpaceIdAscParentIdAscSortOrderAscTitleAsc())
+                .thenReturn(Flux.empty());
+
+        StepVerifier.create(service.getTree(null).collectList())
+                .assertNext(nodes -> assertThat(nodes).isEmpty())
+                .verifyComplete();
+
+        verify(treeRepository).deleteByItemTypeAndItemId(KnowledgePageTreeService.TYPE_PAGE, pageId);
+    }
+
+    @Test
+    void getTreeDoesNotAssignDefaultSpaceToUnboundFiles() {
+        UUID fileId = UUID.randomUUID();
+        FileMetadata unboundFile = FileMetadata.builder()
+                .id(fileId)
+                .fileName("requirements.docx")
+                .fileSize(128L)
+                .build();
+
+        when(pageRepository.findAllByOrderByUpdatedAtDesc()).thenReturn(Flux.empty());
+        when(fileRepository.findAllByOrderByCreatedAtDesc()).thenReturn(Flux.just(unboundFile));
+        when(treeRepository.deleteByItemTypeAndItemId(KnowledgePageTreeService.TYPE_FILE, fileId))
+                .thenReturn(Mono.just(1));
+        when(treeRepository.findAllByOrderBySpaceIdAscParentIdAscSortOrderAscTitleAsc())
+                .thenReturn(Flux.empty());
+
+        StepVerifier.create(service.getTree(null).collectList())
+                .assertNext(nodes -> assertThat(nodes).isEmpty())
+                .verifyComplete();
+
+        verify(treeRepository).deleteByItemTypeAndItemId(KnowledgePageTreeService.TYPE_FILE, fileId);
     }
 }

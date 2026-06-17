@@ -1,16 +1,14 @@
 import React from 'react';
 import { FilterControlsPanel, FilterField, FilterSelect } from '../../../components/table-toolbar';
-import { DateFilter, RequirementTypeFilter, SortBy, SortDirection, TypeFilter } from '../types';
+import { DateFilter, SortBy, SortDirection, TypeFilter } from '../types';
 
 interface KnowledgeFilterPanelProps {
   typeFilter: TypeFilter;
-  requirementTypeFilter: RequirementTypeFilter;
   dateFilter: DateFilter;
   statusFilter: string;
   sortBy: SortBy;
   sortDirection: SortDirection;
   onTypeFilterChange: (value: TypeFilter) => void;
-  onRequirementTypeFilterChange: (value: RequirementTypeFilter) => void;
   onDateFilterChange: (value: DateFilter) => void;
   onStatusFilterChange: (value: string) => void;
   onSortByChange: (value: SortBy) => void;
@@ -24,27 +22,13 @@ const STATUS_OPTIONS = [
   { value: 'PENDING', label: 'Ожидание' },
 ];
 
-const REQUIREMENT_TYPE_OPTIONS: { value: RequirementTypeFilter; label: string }[] = [
-  { value: 'FUNCTIONAL', label: 'Функциональные' },
-  { value: 'NON_FUNCTIONAL', label: 'Нефункциональные' },
-  { value: 'BUSINESS_RULE', label: 'Бизнес-правила' },
-  { value: 'CONSTRAINT', label: 'Ограничения' },
-  { value: 'SECURITY', label: 'Безопасность' },
-  { value: 'PERFORMANCE', label: 'Производительность' },
-  { value: 'USABILITY', label: 'Юзабилити' },
-  { value: 'AVAILABILITY', label: 'Доступность' },
-  { value: 'UNCLASSIFIED', label: 'Без классификации' },
-];
-
 export const KnowledgeFilterPanel: React.FC<KnowledgeFilterPanelProps> = ({
   typeFilter,
-  requirementTypeFilter,
   dateFilter,
   statusFilter,
   sortBy,
   sortDirection,
   onTypeFilterChange,
-  onRequirementTypeFilterChange,
   onDateFilterChange,
   onStatusFilterChange,
   onSortByChange,
@@ -59,18 +43,6 @@ export const KnowledgeFilterPanel: React.FC<KnowledgeFilterPanelProps> = ({
         <option value="ALL">Все типы</option>
         <option value="page">Страницы</option>
         <option value="file">Файлы</option>
-      </FilterSelect>
-    </FilterField>
-
-    <FilterField label="Тип требования" wide>
-      <FilterSelect
-        value={requirementTypeFilter}
-        onChange={e => onRequirementTypeFilterChange(e.target.value as RequirementTypeFilter)}
-      >
-        <option value="ALL">Все требования</option>
-        {REQUIREMENT_TYPE_OPTIONS.map(option => (
-          <option key={option.value} value={option.value}>{option.label}</option>
-        ))}
       </FilterSelect>
     </FilterField>
 

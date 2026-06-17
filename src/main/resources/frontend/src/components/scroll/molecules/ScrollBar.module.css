@@ -47,7 +47,7 @@
   display: block;
   width: 10px;
   height: 10px;
-  border-radius: 999px;
+  border-radius: 0;
   background: currentColor;
   opacity: 0.72;
   transition: opacity 0.15s ease, background-color 0.15s ease;
@@ -60,7 +60,7 @@
 
 .marker:focus-visible {
   outline: none;
-  border-radius: 999px;
+  border-radius: 0;
 }
 
 .markerActive {

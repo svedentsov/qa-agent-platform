@@ -1,4 +1,4 @@
-import {
+﻿import {
     ChatSession,
     ServerMessageDto,
     UniversalStreamResponse,
@@ -16,61 +16,13 @@ import {
     OllamaModel,
     OllamaModelDetails,
     KnowledgePage,
-    KnowledgeAgentDefinition,
-    KnowledgeAgentLevel,
-    KnowledgeDecompositionCategory,
-    KnowledgeDecompositionCategoryMetadata,
-    KnowledgeDecompositionCategorySimulationRequest,
-    KnowledgeDecompositionCategorySimulationResponse,
-    KnowledgeDecompositionCategorySuggestionResponse,
-    KnowledgeDecompositionCategoryValidationResult,
-    KnowledgeDecompositionCategoryVersionHistory,
-    CloneKnowledgeDecompositionProfileRequest,
-    CreateKnowledgeDecompositionProfileRequest,
-    CreateKnowledgeDecompositionProfileVersionRequest,
-    KnowledgeDecompositionProfile,
-    KnowledgeDecompositionProfileVersion,
-    UpdateKnowledgeDecompositionProfileRequest,
-    ArtifactAgentContract,
-    ArtifactBatchQualityReport,
-    ArtifactDecompositionBatch,
-    ArtifactWorkerSettings,
-    ArtifactAgentPreviewRequest,
-    ArtifactAgentPreviewResponse,
-    ArtifactAgentReview,
-    ArtifactAgentReviewRequest,
-    ArtifactAgentRun,
-    ArtifactAgentRunComparison,
-    ArtifactAgentRunEvent,
-    ArtifactGoldenDataset,
-    ArtifactGoldenEvaluation,
-    ArtifactRunInspector,
-    ArtifactAgentRevision,
-    ArtifactAgentDiff,
-    ArtifactAgentPublishedPageDiff,
-    ArtifactAgentFeatureFlag,
-    ArtifactAgentReadinessReport,
-    ArtifactAgentSkill,
-    ArtifactAgentSkillVersion,
-    ArtifactAgentSkillVersionChangeReport,
-    ArtifactAgentTemplate,
-    ArtifactAgentValidator,
-    PublishArtifactRequest,
-    StartArtifactDecompositionBatchRequest,
-    UpdateArtifactDraftRequest,
-    UpdateArtifactAgentFeatureFlagRequest,
-    UpsertArtifactAgentTemplateRequest,
-    UpsertArtifactAgentSkillRequest,
-    UpsertArtifactAgentValidatorRequest,
     KnowledgePageTreeNode,
     CreatePageTreeNodeRequest,
     MovePageTreeNodeRequest,
+    UpdateFileMimeTypeRequest,
+    UpdateFileSpaceRequest,
+    UpdateKnowledgePageSpaceRequest,
     UpdateKnowledgePageTitleRequest,
-    ReorderKnowledgeDecompositionCategoriesRequest,
-    RollbackKnowledgeDecompositionCategoryRequest,
-    SuggestKnowledgeDecompositionCategoryRequest,
-    UpdateKnowledgeDecompositionCategoryEnabledRequest,
-    UpsertKnowledgeDecompositionCategoryRequest,
     AgentExecutionHistoryDto,
     AgentExecutionStats,
     PipelineDefinition,
@@ -124,6 +76,21 @@ class ApiError extends Error {
         super(message || `Ошибка API: ${status}`);
         this.name = 'ApiError';
     }
+}
+
+function apiErrorMessage(responseBody: any, fallback: string): string {
+    const candidates = [
+        responseBody?.detail,
+        responseBody?.message,
+        responseBody?.error,
+        responseBody?.title,
+    ];
+    for (const candidate of candidates) {
+        if (typeof candidate === 'string' && candidate.trim()) {
+            return candidate.trim();
+        }
+    }
+    return fallback;
 }
 
 function splitIdentityValues(value?: string | string[] | null): string[] {
@@ -193,7 +160,7 @@ async function baseApiClient(endpoint: string, options?: RequestInit): Promise<R
         } catch {
             errorJson = {message: errorBody};
         }
-        throw new ApiError(response.status, errorJson, `Ошибка HTTP при запросе ${endpoint}`);
+        throw new ApiError(response.status, errorJson, apiErrorMessage(errorJson, `Ошибка HTTP при запросе ${endpoint}`));
     }
     return response;
 }
@@ -335,7 +302,7 @@ export const api = {
         return { data: response };
     },
     delete: async <T = any>(endpoint: string, options?: ApiRequestOptions): Promise<{ data: T }> => {
-        const response = await handleApi(() => apiClient<T>(endpoint, { 
+        const response = await handleApi(() => apiClient<T>(endpoint, {
             method: 'DELETE',
             signal: options?.signal,
             headers: options?.headers
@@ -407,402 +374,34 @@ export const api = {
         body: content,
         headers: { 'Content-Type': 'text/plain' }
     })),
+    updateFileSpace: (fileId: string, data: UpdateFileSpaceRequest) => handleApi(() => apiClient<FileDto>(`/files/${fileId}/space`, {
+        method: 'PATCH',
+        body: JSON.stringify(data)
+    })),
+    updateFileMimeType: (fileId: string, data: UpdateFileMimeTypeRequest) => handleApi(() => apiClient<FileDto>(`/files/${fileId}/mime-type`, {
+        method: 'PATCH',
+        body: JSON.stringify(data)
+    })),
     reindexFile: (fileId: string) => handleApi(() => apiClientVoid(`/files/${fileId}/reindex`, { method: 'POST' })),
-    getKnowledgeAgentCatalog: (level?: KnowledgeAgentLevel) => handleApi(() => {
-        const suffix = level ? `?level=${encodeURIComponent(level)}` : '';
-        return apiClient<KnowledgeAgentDefinition[]>(`/knowledge/agents/catalog${suffix}`);
-    }),
-    getArtifactAgentTemplates: () => handleApi(() =>
-        apiClient<ArtifactAgentTemplate[]>('/knowledge/artifact-agent/templates')
-    ),
-    getArtifactAgentReadinessReport: () => handleApi(() =>
-        apiClient<ArtifactAgentReadinessReport>('/knowledge/artifact-agent/readiness')
-    ),
-    createArtifactAgentTemplate: (request: UpsertArtifactAgentTemplateRequest) => handleApi(() =>
-        apiClient<ArtifactAgentTemplate>('/knowledge/artifact-agent/templates', {
-            method: 'POST',
-            body: JSON.stringify(request)
-        })
-    ),
-    updateArtifactAgentTemplate: (templateId: string, request: UpsertArtifactAgentTemplateRequest) => handleApi(() =>
-        apiClient<ArtifactAgentTemplate>(`/knowledge/artifact-agent/templates/${templateId}`, {
-            method: 'PUT',
-            body: JSON.stringify(request)
-        })
-    ),
-    getArtifactAgentSkills: () => handleApi(() =>
-        apiClient<ArtifactAgentSkill[]>('/knowledge/artifact-agent/skills')
-    ),
-    getArtifactAgentSkillVersions: (skillId: string) => handleApi(() =>
-        apiClient<ArtifactAgentSkillVersion[]>(`/knowledge/artifact-agent/skills/${skillId}/versions`)
-    ),
-    getArtifactAgentSkillVersionReport: (skillId: string, fromVersion?: string | null, toVersion?: string | null) => handleApi(() => {
-        const params = new URLSearchParams();
-        if (fromVersion) {
-            params.set('fromVersion', fromVersion);
-        }
-        if (toVersion) {
-            params.set('toVersion', toVersion);
-        }
-        const query = params.toString();
-        return apiClient<ArtifactAgentSkillVersionChangeReport>(
-            `/knowledge/artifact-agent/skills/${skillId}/versions/report${query ? `?${query}` : ''}`
-        );
-    }),
-    createArtifactAgentSkill: (request: UpsertArtifactAgentSkillRequest) => handleApi(() =>
-        apiClient<ArtifactAgentSkill>('/knowledge/artifact-agent/skills', {
-            method: 'POST',
-            body: JSON.stringify(request)
-        })
-    ),
-    updateArtifactAgentSkill: (skillId: string, request: UpsertArtifactAgentSkillRequest) => handleApi(() =>
-        apiClient<ArtifactAgentSkill>(`/knowledge/artifact-agent/skills/${skillId}`, {
-            method: 'PUT',
-            body: JSON.stringify(request)
-        })
-    ),
-    disableArtifactAgentSkill: (skillId: string) => handleApi(() =>
-        apiClientVoid(`/knowledge/artifact-agent/skills/${skillId}`, { method: 'DELETE' })
-    ),
-    getArtifactAgentValidators: () => handleApi(() =>
-        apiClient<ArtifactAgentValidator[]>('/knowledge/artifact-agent/validators')
-    ),
-    createArtifactAgentValidator: (request: UpsertArtifactAgentValidatorRequest) => handleApi(() =>
-        apiClient<ArtifactAgentValidator>('/knowledge/artifact-agent/validators', {
-            method: 'POST',
-            body: JSON.stringify(request)
-        })
-    ),
-    updateArtifactAgentValidator: (validatorId: string, request: UpsertArtifactAgentValidatorRequest) => handleApi(() =>
-        apiClient<ArtifactAgentValidator>(`/knowledge/artifact-agent/validators/${validatorId}`, {
-            method: 'PUT',
-            body: JSON.stringify(request)
-        })
-    ),
-    disableArtifactAgentValidator: (validatorId: string) => handleApi(() =>
-        apiClientVoid(`/knowledge/artifact-agent/validators/${validatorId}`, { method: 'DELETE' })
-    ),
-    getArtifactAgentContracts: () => handleApi(() =>
-        apiClient<ArtifactAgentContract[]>('/knowledge/artifact-agent/contracts')
-    ),
-    getArtifactGoldenDatasets: () => handleApi(() =>
-        apiClient<ArtifactGoldenDataset[]>('/knowledge/artifact-agent/golden-datasets')
-    ),
-    getArtifactAgentFeatureFlags: () => handleApi(() =>
-        apiClient<ArtifactAgentFeatureFlag[]>('/knowledge/artifact-agent/feature-flags')
-    ),
-    updateArtifactAgentFeatureFlag: (key: string, request: UpdateArtifactAgentFeatureFlagRequest) => handleApi(() =>
-        apiClient<ArtifactAgentFeatureFlag>(`/knowledge/artifact-agent/feature-flags/${encodeURIComponent(key)}`, {
-            method: 'PUT',
-            body: JSON.stringify(request)
-        })
-    ),
-    previewArtifactAgentRun: (templateId: string, request: ArtifactAgentPreviewRequest) => handleApi(() =>
-        apiClient<ArtifactAgentPreviewResponse>(`/knowledge/artifact-agent/templates/${templateId}/runs/preview`, {
-            method: 'POST',
-            body: JSON.stringify(request)
-        })
-    ),
-    enqueueArtifactAgentRun: (templateId: string, request: ArtifactAgentPreviewRequest) => handleApi(() =>
-        apiClient<ArtifactAgentRun>(`/knowledge/artifact-agent/templates/${templateId}/runs/queue`, {
-            method: 'POST',
-            body: JSON.stringify(request)
-        })
-    ),
-    startArtifactDecompositionBatch: (request: StartArtifactDecompositionBatchRequest) => handleApi(() =>
-        apiClient<ArtifactDecompositionBatch>('/knowledge/artifact-agent/decomposition-batches', {
-            method: 'POST',
-            body: JSON.stringify(request)
-        })
-    ),
-    getArtifactDecompositionBatches: (sourcePageId?: string, limit: number = 10) => handleApi(() => {
-        const params = new URLSearchParams({ limit: String(limit) });
-        if (sourcePageId) {
-            params.set('sourcePageId', sourcePageId);
-        }
-        return apiClient<ArtifactDecompositionBatch[]>(`/knowledge/artifact-agent/decomposition-batches?${params.toString()}`);
-    }),
-    getArtifactDecompositionBatch: (batchId: string) => handleApi(() =>
-        apiClient<ArtifactDecompositionBatch>(`/knowledge/artifact-agent/decomposition-batches/${batchId}`)
-    ),
-    getArtifactDecompositionBatchQualityReport: (batchId: string) => handleApi(() =>
-        apiClient<ArtifactBatchQualityReport>(`/knowledge/artifact-agent/decomposition-batches/${batchId}/quality-report`)
-    ),
-    getArtifactAgentWorkerSettings: () => handleApi(() =>
-        apiClient<ArtifactWorkerSettings>('/knowledge/artifact-agent/worker-settings')
-    ),
-    cancelArtifactDecompositionBatch: (batchId: string) => handleApi(() =>
-        apiClient<ArtifactDecompositionBatch>(`/knowledge/artifact-agent/decomposition-batches/${batchId}/cancel`, {
-            method: 'POST'
-        })
-    ),
-    resumeArtifactDecompositionBatch: (batchId: string) => handleApi(() =>
-        apiClient<ArtifactDecompositionBatch>(`/knowledge/artifact-agent/decomposition-batches/${batchId}/resume`, {
-            method: 'POST'
-        })
-    ),
-    retryFailedArtifactDecompositionBatch: (batchId: string) => handleApi(() =>
-        apiClient<ArtifactDecompositionBatch>(`/knowledge/artifact-agent/decomposition-batches/${batchId}/retry-failed`, {
-            method: 'POST'
-        })
-    ),
-    getArtifactAgentRunPreview: (runId: string) => handleApi(() =>
-        apiClient<ArtifactAgentPreviewResponse>(`/knowledge/artifact-agent/runs/${runId}/preview`)
-    ),
-    getArtifactAgentRuns: (templateId?: string, limit: number = 30) => handleApi(() => {
-        const params = new URLSearchParams({ limit: String(limit) });
-        if (templateId) {
-            params.set('templateId', templateId);
-        }
-        return apiClient<ArtifactAgentRun[]>(`/knowledge/artifact-agent/runs?${params.toString()}`);
-    }),
-    getArtifactAgentRun: (runId: string) => handleApi(() =>
-        apiClient<ArtifactAgentRun>(`/knowledge/artifact-agent/runs/${runId}`)
-    ),
-    getArtifactAgentRunInspector: (runId: string) => handleApi(() =>
-        apiClient<ArtifactRunInspector>(`/knowledge/artifact-agent/runs/${runId}/inspector`)
-    ),
-    getArtifactAgentRunEvents: (runId: string) => handleApi(() =>
-        apiClient<ArtifactAgentRunEvent[]>(`/knowledge/artifact-agent/runs/${runId}/events`)
-    ),
-    evaluateArtifactGoldenRun: (runId: string, datasetId?: string) => handleApi(() => {
-        const query = datasetId ? `?datasetId=${encodeURIComponent(datasetId)}` : '';
-        return apiClient<ArtifactGoldenEvaluation>(`/knowledge/artifact-agent/runs/${runId}/golden-evaluation${query}`, {
-            method: 'POST'
-        });
-    }),
-    compareArtifactAgentRuns: (fromRunId: string, toRunId: string) => handleApi(() =>
-        apiClient<ArtifactAgentRunComparison>(
-            `/knowledge/artifact-agent/runs/compare?fromRunId=${encodeURIComponent(fromRunId)}&toRunId=${encodeURIComponent(toRunId)}`
-        )
-    ),
-    validateArtifactAgentRun: (runId: string) => handleApi(() =>
-        apiClient<ArtifactAgentPreviewResponse>(`/knowledge/artifact-agent/runs/${runId}/validate`, {
-            method: 'POST'
-        })
-    ),
-    retryArtifactAgentRun: (runId: string) => handleApi(() =>
-        apiClient<ArtifactAgentPreviewResponse>(`/knowledge/artifact-agent/runs/${runId}/retry`, {
-            method: 'POST'
-        })
-    ),
-    resumeArtifactAgentRun: (runId: string) => handleApi(() =>
-        apiClient<ArtifactAgentRun>(`/knowledge/artifact-agent/runs/${runId}/resume`, {
-            method: 'POST'
-        })
-    ),
-    cancelArtifactAgentRunState: (runId: string) => handleApi(() =>
-        apiClient<ArtifactAgentRun>(`/knowledge/artifact-agent/runs/${runId}/cancel-run`, {
-            method: 'POST'
-        })
-    ),
-    cancelArtifactAgentRun: (runId: string) => handleApi(() =>
-        apiClient<ArtifactAgentPreviewResponse>(`/knowledge/artifact-agent/runs/${runId}/cancel`, {
-            method: 'POST'
-        })
-    ),
-    updateArtifactAgentDraft: (runId: string, request: UpdateArtifactDraftRequest) => handleApi(() =>
-        apiClient<ArtifactAgentPreviewResponse>(`/knowledge/artifact-agent/runs/${runId}/artifact`, {
-            method: 'PUT',
-            body: JSON.stringify(request)
-        })
-    ),
-    getArtifactAgentRevisions: (artifactId: string) => handleApi(() =>
-        apiClient<ArtifactAgentRevision[]>(`/knowledge/artifact-agent/artifacts/${artifactId}/revisions`)
-    ),
-    getArtifactAgentRevisionDiff: (artifactId: string, fromRevision: number, toRevision: number) => handleApi(() =>
-        apiClient<ArtifactAgentDiff>(
-            `/knowledge/artifact-agent/artifacts/${artifactId}/diff?fromRevision=${encodeURIComponent(String(fromRevision))}&toRevision=${encodeURIComponent(String(toRevision))}`
-        )
-    ),
-    getArtifactAgentPublishedPageDiff: (artifactId: string) => handleApi(() =>
-        apiClient<ArtifactAgentPublishedPageDiff>(`/knowledge/artifact-agent/artifacts/${artifactId}/published-page-diff`)
-    ),
-    getArtifactAgentRunReviews: (runId: string) => handleApi(() =>
-        apiClient<ArtifactAgentReview[]>(`/knowledge/artifact-agent/runs/${runId}/reviews`)
-    ),
-    approveArtifactAgentRun: (runId: string, request?: ArtifactAgentReviewRequest) => handleApi(() =>
-        apiClient<ArtifactAgentPreviewResponse>(`/knowledge/artifact-agent/runs/${runId}/approve`, {
-            method: 'POST',
-            body: JSON.stringify(request ?? {})
-        })
-    ),
-    requestArtifactAgentRunChanges: (runId: string, request?: ArtifactAgentReviewRequest) => handleApi(() =>
-        apiClient<ArtifactAgentPreviewResponse>(`/knowledge/artifact-agent/runs/${runId}/request-changes`, {
-            method: 'POST',
-            body: JSON.stringify(request ?? {})
-        })
-    ),
-    rejectArtifactAgentRun: (runId: string, request?: ArtifactAgentReviewRequest) => handleApi(() =>
-        apiClient<ArtifactAgentPreviewResponse>(`/knowledge/artifact-agent/runs/${runId}/reject`, {
-            method: 'POST',
-            body: JSON.stringify(request ?? {})
-        })
-    ),
-    publishArtifactAgentRun: (runId: string, request?: PublishArtifactRequest) => handleApi(() =>
-        apiClient<ArtifactAgentPreviewResponse>(`/knowledge/artifact-agent/runs/${runId}/publish`, {
-            method: 'POST',
-            body: JSON.stringify(request ?? {})
-        })
-    ),
-    getKnowledgeDecompositionCategories: (params?: {
-        spaceId?: string | null;
-        projectId?: string | null;
-        includeDisabled?: boolean;
-    }) => handleApi(() => {
-        const queryParams = new URLSearchParams();
-        if (params?.spaceId) {
-            queryParams.set('spaceId', params.spaceId);
-        }
-        if (params?.projectId) {
-            queryParams.set('projectId', params.projectId);
-        }
-        if (params?.includeDisabled !== undefined) {
-            queryParams.set('includeDisabled', String(params.includeDisabled));
-        }
-        const query = queryParams.toString();
-        return apiClient<KnowledgeDecompositionCategory[]>(
-            `/knowledge/decomposition-categories${query ? `?${query}` : ''}`
-        );
-    }),
-    getKnowledgeDecompositionCategory: (id: string) => handleApi(() =>
-        apiClient<KnowledgeDecompositionCategory>(`/knowledge/decomposition-categories/${id}`)
-    ),
-    getKnowledgeDecompositionCategoryMetadata: () => handleApi(() =>
-        apiClient<KnowledgeDecompositionCategoryMetadata>('/knowledge/decomposition-categories/metadata')
-    ),
-    suggestKnowledgeDecompositionCategory: (request: SuggestKnowledgeDecompositionCategoryRequest) => handleApi(() =>
-        apiClient<KnowledgeDecompositionCategorySuggestionResponse>('/knowledge/decomposition-categories/suggest', {
-            method: 'POST',
-            body: JSON.stringify(request)
-        })
-    ),
-    createKnowledgeDecompositionCategory: (request: UpsertKnowledgeDecompositionCategoryRequest) => handleApi(() =>
-        apiClient<KnowledgeDecompositionCategory>('/knowledge/decomposition-categories', {
-            method: 'POST',
-            body: JSON.stringify(request)
-        })
-    ),
-    updateKnowledgeDecompositionCategory: (
-        id: string,
-        request: UpsertKnowledgeDecompositionCategoryRequest
-    ) => handleApi(() =>
-        apiClient<KnowledgeDecompositionCategory>(`/knowledge/decomposition-categories/${id}`, {
-            method: 'PUT',
-            body: JSON.stringify(request)
-        })
-    ),
-    updateKnowledgeDecompositionCategoryEnabled: (
-        id: string,
-        request: UpdateKnowledgeDecompositionCategoryEnabledRequest
-    ) => handleApi(() =>
-        apiClient<KnowledgeDecompositionCategory>(`/knowledge/decomposition-categories/${id}/enabled`, {
-            method: 'PATCH',
-            body: JSON.stringify(request)
-        })
-    ),
-    getKnowledgeDecompositionCategoryVersions: (id: string, limit = 80) => handleApi(() =>
-        apiClient<KnowledgeDecompositionCategoryVersionHistory>(
-            `/knowledge/decomposition-categories/${id}/versions?limit=${encodeURIComponent(String(limit))}`
-        )
-    ),
-    rollbackKnowledgeDecompositionCategory: (
-        id: string,
-        request: RollbackKnowledgeDecompositionCategoryRequest
-    ) => handleApi(() =>
-        apiClient<KnowledgeDecompositionCategory>(`/knowledge/decomposition-categories/${id}/rollback`, {
-            method: 'POST',
-            body: JSON.stringify(request)
-        })
-    ),
-    deleteKnowledgeDecompositionCategory: (id: string) => handleApi(() =>
-        apiClientVoid(`/knowledge/decomposition-categories/${id}`, { method: 'DELETE' })
-    ),
-    reorderKnowledgeDecompositionCategories: (request: ReorderKnowledgeDecompositionCategoriesRequest) => handleApi(() =>
-        apiClient<KnowledgeDecompositionCategory[]>('/knowledge/decomposition-categories/reorder', {
-            method: 'POST',
-            body: JSON.stringify(request)
-        })
-    ),
-    validateKnowledgeDecompositionCategory: (request: UpsertKnowledgeDecompositionCategoryRequest) => handleApi(() =>
-        apiClient<KnowledgeDecompositionCategoryValidationResult>('/knowledge/decomposition-categories/validate', {
-            method: 'POST',
-            body: JSON.stringify(request)
-        })
-    ),
-    simulateKnowledgeDecompositionCategory: (request: KnowledgeDecompositionCategorySimulationRequest) => handleApi(() =>
-        apiClient<KnowledgeDecompositionCategorySimulationResponse>('/knowledge/decomposition-categories/simulate', {
-            method: 'POST',
-            body: JSON.stringify(request)
-        })
-    ),
-    getKnowledgeDecompositionProfiles: () => handleApi(() =>
-        apiClient<KnowledgeDecompositionProfile[]>('/knowledge/decomposition-profiles')
-    ),
-    getKnowledgeDecompositionProfileVersions: (profileId: string) => handleApi(() =>
-        apiClient<KnowledgeDecompositionProfileVersion[]>(`/knowledge/decomposition-profiles/${profileId}/versions`)
-    ),
-    deleteKnowledgeDecompositionProfile: (profileId: string) => handleApi(() =>
-        apiClientVoid(`/knowledge/decomposition-profiles/${profileId}`, { method: 'DELETE' })
-    ),
-    createKnowledgeDecompositionProfile: (request: CreateKnowledgeDecompositionProfileRequest) => handleApi(() =>
-        apiClient<KnowledgeDecompositionProfile>('/knowledge/decomposition-profiles', {
-            method: 'POST',
-            body: JSON.stringify(request)
-        })
-    ),
-    updateKnowledgeDecompositionProfile: (
-        profileId: string,
-        request: UpdateKnowledgeDecompositionProfileRequest
-    ) => handleApi(() =>
-        apiClient<KnowledgeDecompositionProfile>(`/knowledge/decomposition-profiles/${profileId}`, {
-            method: 'PUT',
-            body: JSON.stringify(request)
-        })
-    ),
-    createKnowledgeDecompositionProfileVersion: (
-        profileId: string,
-        request: CreateKnowledgeDecompositionProfileVersionRequest
-    ) => handleApi(() =>
-        apiClient<KnowledgeDecompositionProfile>(`/knowledge/decomposition-profiles/${profileId}/versions`, {
-            method: 'POST',
-            body: JSON.stringify(request)
-        })
-    ),
-    publishKnowledgeDecompositionProfileVersion: (profileId: string, versionId: string) => handleApi(() =>
-        apiClient<KnowledgeDecompositionProfile>(
-            `/knowledge/decomposition-profiles/${profileId}/versions/${versionId}/publish`,
-            { method: 'POST' }
-        )
-    ),
-    cloneKnowledgeDecompositionProfile: (
-        profileId: string,
-        request?: CloneKnowledgeDecompositionProfileRequest
-    ) => handleApi(() =>
-        apiClient<KnowledgeDecompositionProfile>(`/knowledge/decomposition-profiles/${profileId}/clone`, {
-            method: 'POST',
-            body: JSON.stringify(request ?? {})
-        })
-    ),
-    generateTestsFromFile: (fileId: string, request: GenerateTestsFromFileRequest) => handleApi(() => 
+        generateTestsFromFile: (fileId: string, request: GenerateTestsFromFileRequest) => handleApi(() =>
         apiClient<GeneratedTestCaseResponse>(`/files/${fileId}/generate-tests`, {
             method: 'POST',
             body: JSON.stringify(request)
         })
     ),
-    linkFileToProject: (fileId: string, projectId: string | null) => handleApi(() => 
+    linkFileToProject: (fileId: string, projectId: string | null) => handleApi(() =>
         apiClient<FileDto>(`/files/${fileId}/project`, {
             method: 'PUT',
             body: projectId ? JSON.stringify(projectId) : null
         })
     ),
-    unlinkFileFromProject: (fileId: string) => handleApi(() => 
+    unlinkFileFromProject: (fileId: string) => handleApi(() =>
         apiClient<FileDto>(`/files/${fileId}/project`, {
             method: 'PUT',
             body: JSON.stringify(null)
         })
     ),
-    getFilesByProject: (projectId: string) => handleApi(() => 
+    getFilesByProject: (projectId: string) => handleApi(() =>
         apiClient<FileDto[]>(`/files/by-project/${projectId}`)
     ),
 
@@ -899,6 +498,10 @@ export const api = {
         method: 'PATCH',
         body: JSON.stringify(data)
     })),
+    updateKnowledgePageSpace: (id: string, data: UpdateKnowledgePageSpaceRequest) => handleApi(() => apiClient<KnowledgePage>(`/knowledge-base/${id}/space`, {
+        method: 'PATCH',
+        body: JSON.stringify(data)
+    })),
     deleteKnowledgePage: (id: string) => handleApi(() => apiClientVoid(`/knowledge-base/${id}`, {method: 'DELETE'})),
     reindexKnowledgePages: (ids: string[]) => handleApi(() => apiClient<KnowledgePage[]>('/knowledge-base/reindex', {
         method: 'POST',
@@ -939,7 +542,7 @@ export const api = {
         queryParams.append('size', (params.size ?? 20).toString());
         return handleApi(() => apiClient<AgentExecutionHistoryDto[]>(`/agent-executions?${queryParams.toString()}`));
     },
-    getAgentExecutionById: (id: string) => 
+    getAgentExecutionById: (id: string) =>
         handleApi(() => apiClient<AgentExecutionHistoryDto>(`/agent-executions/${id}`)),
     getAgentExecutionHistory: (agentName: string, limit: number = 50) =>
         handleApi(() => apiClient<AgentExecutionHistoryDto[]>(`/agent-executions/agent/${agentName}?limit=${limit}`)),
@@ -959,7 +562,7 @@ export const api = {
     },
 
     // Pipelines API
-    getPipelines: () => 
+    getPipelines: () =>
         handleApi(() => apiClient<PipelineDefinition[]>('/pipelines')),
     getPipelineByName: (name: string) =>
         handleApi(() => apiClient<PipelineDefinition>(`/pipelines/${name}`)),
@@ -1076,3 +679,5 @@ export async function* streamChatResponse(
     });
     yield* processSSEResponse(response);
 }
+
+

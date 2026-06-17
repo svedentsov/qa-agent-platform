@@ -127,11 +127,6 @@ class FileManagerServiceTest {
         ArgumentCaptor<KnowledgePage> pageCaptor = ArgumentCaptor.forClass(KnowledgePage.class);
         verify(knowledgeBaseService).savePage(pageCaptor.capture());
         assertThat(pageCaptor.getValue().getSourceFileId()).isEqualTo(fileId);
-        assertThat(pageCaptor.getValue().getSourceFragmentId()).isEqualTo("full-file");
-        assertThat(pageCaptor.getValue().getSourceFragmentType()).isEqualTo("FULL_FILE");
-        assertThat(pageCaptor.getValue().getSourceOrder()).isZero();
-        assertThat(pageCaptor.getValue().getSourceContentHash()).hasSize(64);
-        assertThat(pageCaptor.getValue().getTestModelSource()).isFalse();
         assertThat(pageCaptor.getValue().getContent()).isEqualTo("extracted text");
         verifyNoInteractions(indexingPipelineService);
     }
@@ -232,11 +227,65 @@ class FileManagerServiceTest {
         verify(indexingPipelineService, never()).process(any());
         assertThat(existingPage.getContent()).isEqualTo("updated text");
         assertThat(existingPage.getTitle()).isEqualTo("guide.txt");
-        assertThat(existingPage.getSourceFragmentId()).isEqualTo("full-file");
-        assertThat(existingPage.getSourceFragmentType()).isEqualTo("FULL_FILE");
-        assertThat(existingPage.getSourceOrder()).isZero();
-        assertThat(existingPage.getSourceContentHash()).hasSize(64);
-        assertThat(existingPage.getTestModelSource()).isFalse();
+        assertThat(existingPage.getSourceFileId()).isEqualTo(fileId);
+    }
+
+    @Test
+    void updateFileSpaceMovesMetadataPagesAndDropsOldTreeNodes() {
+        UUID fileId = UUID.randomUUID();
+        UUID spaceId = UUID.randomUUID();
+        UUID importedPageId = UUID.randomUUID();
+        UUID fragmentPageId = UUID.randomUUID();
+        FileMetadata metadata = FileMetadata.builder()
+                .id(fileId)
+                .userName(USERNAME)
+                .fileName("space-guide.txt")
+                .mimeType(MIME_TYPE)
+                .build();
+        KnowledgePage importedPage = KnowledgePage.builder()
+                .id(importedPageId)
+                .sourceFileId(fileId)
+                .build();
+        KnowledgePage fragmentPage = KnowledgePage.builder()
+                .id(fragmentPageId)
+                .sourceFileId(fileId)
+                .build();
+
+        when(fileMetadataRepository.findById(fileId)).thenReturn(Mono.just(metadata));
+        when(fileMetadataRepository.save(any(FileMetadata.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        when(knowledgePageRepository.findAllBySourceFileId(fileId)).thenReturn(Flux.just(importedPage, fragmentPage));
+        when(knowledgePageRepository.save(any(KnowledgePage.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        when(treeNodeRepository.deleteByItemTypeAndItemId("FILE", fileId)).thenReturn(Mono.just(1));
+        when(treeNodeRepository.deleteByItemTypeAndItemId("PAGE", importedPageId)).thenReturn(Mono.just(1));
+        when(treeNodeRepository.deleteByItemTypeAndItemId("PAGE", fragmentPageId)).thenReturn(Mono.just(1));
+
+        StepVerifier.create(service.updateFileSpace(fileId, spaceId))
+                .assertNext(updated -> assertThat(updated.getSpaceId()).isEqualTo(spaceId))
+                .verifyComplete();
+
+        assertThat(importedPage.getSpaceId()).isEqualTo(spaceId);
+        assertThat(fragmentPage.getSpaceId()).isEqualTo(spaceId);
+        verify(treeNodeRepository).deleteByItemTypeAndItemId("FILE", fileId);
+        verify(treeNodeRepository).deleteByItemTypeAndItemId("PAGE", importedPageId);
+        verify(treeNodeRepository).deleteByItemTypeAndItemId("PAGE", fragmentPageId);
+    }
+
+    @Test
+    void updateFileMimeTypeUpdatesMetadata() {
+        UUID fileId = UUID.randomUUID();
+        FileMetadata metadata = FileMetadata.builder()
+                .id(fileId)
+                .userName(USERNAME)
+                .fileName("guide.txt")
+                .mimeType("application/octet-stream")
+                .build();
+
+        when(fileMetadataRepository.findById(fileId)).thenReturn(Mono.just(metadata));
+        when(fileMetadataRepository.save(any(FileMetadata.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+
+        StepVerifier.create(service.updateFileMimeType(fileId, MIME_TYPE))
+                .assertNext(updated -> assertThat(updated.getMimeType()).isEqualTo(MIME_TYPE))
+                .verifyComplete();
     }
 
     @Test
@@ -259,12 +308,10 @@ class FileManagerServiceTest {
         KnowledgePage importedPage = KnowledgePage.builder()
                 .id(importedPageId)
                 .sourceFileId(fileId)
-                .sourceFragmentType("FULL_FILE")
                 .build();
         KnowledgePage fragmentPage = KnowledgePage.builder()
                 .id(fragmentPageId)
                 .sourceFileId(fileId)
-                .sourceFragmentType("REQUIREMENT")
                 .build();
 
         when(fileMetadataRepository.findAllById(fileIds)).thenReturn(Flux.just(metadata));

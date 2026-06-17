@@ -2,6 +2,8 @@ package com.svedentsov.qa.web.api.controller;
 
 import com.svedentsov.qa.web.api.dto.GenerateTestsFromFileRequest;
 import com.svedentsov.qa.web.api.dto.GeneratedTestCaseResponse;
+import com.svedentsov.qa.web.api.dto.UpdateFileMimeTypeRequest;
+import com.svedentsov.qa.web.api.dto.UpdateFileSpaceRequest;
 import com.svedentsov.qa.web.application.service.FileManagerService;
 import com.svedentsov.qa.web.application.service.FileTestGenerationService;
 import com.svedentsov.qa.web.domain.model.FileMetadata;
@@ -76,6 +78,27 @@ public class FileManagerController {
             @PathVariable UUID fileId,
             @RequestBody String content) {
         return fileManagerService.updateFileContent(fileId, content)
+                .map(ResponseEntity::ok)
+                .defaultIfEmpty(ResponseEntity.notFound().build());
+    }
+
+    @PatchMapping("/{fileId}/space")
+    @Operation(summary = "Обновить пространство файла")
+    public Mono<ResponseEntity<FileMetadata>> updateFileSpace(
+            @PathVariable UUID fileId,
+            @RequestBody(required = false) UpdateFileSpaceRequest request) {
+        UUID spaceId = request == null ? null : request.spaceId();
+        return fileManagerService.updateFileSpace(fileId, spaceId)
+                .map(ResponseEntity::ok)
+                .defaultIfEmpty(ResponseEntity.notFound().build());
+    }
+
+    @PatchMapping("/{fileId}/mime-type")
+    @Operation(summary = "Обновить тип файла")
+    public Mono<ResponseEntity<FileMetadata>> updateFileMimeType(
+            @PathVariable UUID fileId,
+            @RequestBody UpdateFileMimeTypeRequest request) {
+        return fileManagerService.updateFileMimeType(fileId, request == null ? null : request.mimeType())
                 .map(ResponseEntity::ok)
                 .defaultIfEmpty(ResponseEntity.notFound().build());
     }

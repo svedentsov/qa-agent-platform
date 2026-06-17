@@ -62,14 +62,44 @@ export const ChatList: React.FC<ChatListProps> = memo(({
   const [orderedSessions, setOrderedSessions] = useState<ChatSession[]>(() => [...sessions]);
 
   // Синхронизация с пропсами
-  const prevSessionsLengthRef = useRef(sessions.length);
   useEffect(() => {
-    if (sessions.length !== prevSessionsLengthRef.current ||
-      (sessions.length > 0 && orderedSessions.length === 0)) {
-      prevSessionsLengthRef.current = sessions.length;
-      setOrderedSessions([...sessions]);
+    if (isDragging) {
+      return;
     }
-  }, [sessions]);
+
+    setOrderedSessions((currentSessions) => {
+      if (sessions.length === 0) {
+        return currentSessions.length === 0 ? currentSessions : [];
+      }
+
+      if (currentSessions.length === 0) {
+        return [...sessions];
+      }
+
+      const latestById = new Map(sessions.map(session => [session.sessionId, session]));
+      const hasDifferentMembership =
+        currentSessions.length !== sessions.length ||
+        currentSessions.some(session => !latestById.has(session.sessionId));
+
+      if (hasDifferentMembership) {
+        return [...sessions];
+      }
+
+      let hasUpdates = false;
+      const mergedSessions = currentSessions.map((session) => {
+        const latestSession = latestById.get(session.sessionId);
+
+        if (latestSession && latestSession !== session) {
+          hasUpdates = true;
+          return latestSession;
+        }
+
+        return session;
+      });
+
+      return hasUpdates ? mergedSessions : currentSessions;
+    });
+  }, [isDragging, sessions]);
 
   // Фильтрация по поиску
   const displaySessions = useMemo(() => {

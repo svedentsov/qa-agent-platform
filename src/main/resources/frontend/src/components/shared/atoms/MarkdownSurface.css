@@ -525,6 +525,7 @@
     font-size: 0.875em;
     line-height: 1.7143;
     border: 1px solid var(--chatgpt-table-border);
+    border-radius: 0;
 }
 
 .markdown-surface table th,
@@ -536,7 +537,9 @@
 .markdown-surface table td,
 .markdown-surface .editor-table-cell {
     min-width: 75px;
-    padding: 0.625rem 0.75rem;
+    height: 32px;
+    padding: 0.25rem 0.75rem;
+    box-sizing: border-box;
     vertical-align: top;
     overflow-wrap: anywhere;
     border: 1px solid var(--chatgpt-table-border);
@@ -544,14 +547,15 @@
 
 .markdown-surface table th,
 .markdown-surface .editor-table-cell-header {
-    padding-top: 0.5rem;
-    padding-bottom: 0.5rem;
+    padding-top: 0.25rem;
+    padding-bottom: 0.25rem;
     line-height: 1rem;
     background-color: var(--chatgpt-table-header-bg);
 }
 
 .markdown-surface table tr,
 .markdown-surface .editor-table-row {
+    height: 32px;
     background-color: transparent;
 }
 
@@ -589,15 +593,16 @@
     border: 1px solid hsl(var(--border));
     border-collapse: separate;
     border-spacing: 0;
-    border-radius: var(--radius);
+    border-radius: 0;
     background: hsl(var(--background));
     overflow: hidden;
 }
 
 .markdown-surface .editor-table .editor-table-cell {
     min-width: 110px;
-    height: 36px;
+    height: 32px;
     padding: 0 0.75rem;
+    box-sizing: border-box;
     vertical-align: middle;
     white-space: nowrap;
     word-break: normal;

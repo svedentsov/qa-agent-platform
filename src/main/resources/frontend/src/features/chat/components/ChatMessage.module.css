@@ -101,7 +101,7 @@
     color: hsl(var(--foreground));
     background: hsl(var(--background));
     border: 1px solid hsl(var(--border));
-    border-radius: var(--radius);
+    border-radius: 0;
 }
 
 .markdownTableFrame::before,
@@ -219,14 +219,20 @@
     border: 0 !important;
     border-collapse: separate;
     border-spacing: 0;
+    border-radius: 0;
+}
+
+.markdownTableFrame :global(table tr) {
+    height: 32px;
 }
 
 .markdownTableFrame :global(table th),
 .markdownTableFrame :global(table td) {
     min-width: 110px;
     max-width: clamp(14rem, 28vw, 32rem);
-    height: 36px;
-    padding: 0.5rem 0.75rem;
+    height: 32px;
+    padding: 0.25rem 0.75rem;
+    box-sizing: border-box;
     vertical-align: top;
     white-space: normal;
     word-break: normal;

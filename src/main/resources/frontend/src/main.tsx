@@ -23,7 +23,6 @@ import { IntegrationsPage } from './features/integrations/IntegrationsPage';
 import { ModelsPage } from './features/models';
 import {
     KnowledgeBasePage,
-    KnowledgeArtifactAgentsPage,
     KnowledgeEditorPage,
 } from './features/knowledge';
 import { TestCasesPage, DraftEditorPage, DraftDetailPage, TestCaseUnifiedPage } from './features/tms';
@@ -337,10 +336,6 @@ const PageRouter = () => {
     }
 
     // Редактор страниц Базы знаний
-    if (pathname === '/knowledge/artifact-agents') {
-        return <KnowledgeArtifactAgentsPage />;
-    }
-
     // Создание новой страницы: /knowledge/new
     if (pathname === '/knowledge/new') {
         return <KnowledgeEditorPage />;

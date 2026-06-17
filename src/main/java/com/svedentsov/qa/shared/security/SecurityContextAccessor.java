@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
 import java.util.List;
+import java.util.Locale;
 
 @Component
 public class SecurityContextAccessor {
@@ -49,11 +50,24 @@ public class SecurityContextAccessor {
     }
 
     public <T> Mono<T> runAs(String username, Mono<T> operation) {
+        return runAs(username, List.of(), operation);
+    }
+
+    public <T> Mono<T> runAs(String username, List<String> authorities, Mono<T> operation) {
         return resolveActor(username)
-                .flatMap(actor -> operation.contextWrite(context -> context.put(
-                        RequestIdentity.CONTEXT_KEY,
-                        new RequestIdentity(actor, actor, List.of(), List.of())
-                )));
+                .flatMap(actor -> {
+                    List<String> normalizedAuthorities = normalizeAuthorities(authorities);
+                    List<String> roles = normalizedAuthorities.stream()
+                            .filter(this::isRoleAuthority)
+                            .toList();
+                    List<String> permissions = normalizedAuthorities.stream()
+                            .filter(authority -> !isRoleAuthority(authority))
+                            .toList();
+                    return operation.contextWrite(context -> context.put(
+                            RequestIdentity.CONTEXT_KEY,
+                            new RequestIdentity(actor, actor, roles, permissions)
+                    ));
+                });
     }
 
     private Mono<String> configuredDefaultUsername() {
@@ -71,5 +85,20 @@ public class SecurityContextAccessor {
 
     private boolean hasText(String value) {
         return value != null && !value.isBlank();
+    }
+
+    private List<String> normalizeAuthorities(List<String> authorities) {
+        if (authorities == null || authorities.isEmpty()) {
+            return List.of();
+        }
+        return authorities.stream()
+                .filter(this::hasText)
+                .map(value -> value.trim().toUpperCase(Locale.ROOT))
+                .distinct()
+                .toList();
+    }
+
+    private boolean isRoleAuthority(String authority) {
+        return authority != null && authority.startsWith("ROLE_");
     }
 }

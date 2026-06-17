@@ -17,6 +17,7 @@ interface ScrollOverlayProps extends HTMLAttributes<HTMLDivElement> {
   keepScrollbarsVisible?: boolean;
   routeVerticalWheelToAncestor?: boolean;
   scrollRight?: boolean;
+  verticalOverlayOffsetX?: number;
   verticalOverlayScope?: 'self' | 'parent';
   verticalMarkers?: ScrollMarker[];
   onVerticalMarkerClick?: (marker: ScrollMarker) => void;
@@ -103,6 +104,7 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
   keepScrollbarsVisible = false,
   routeVerticalWheelToAncestor = false,
   scrollRight = true,
+  verticalOverlayOffsetX = 0,
   verticalOverlayScope = 'self',
   verticalMarkers = [],
   onVerticalMarkerClick,
@@ -521,7 +523,7 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
           onWheel={handleVerticalOverlayWheel}
           style={{
             top: verticalOverlayRect.top,
-            left: verticalOverlayRect.right - SCROLLBAR_SIZE,
+            left: verticalOverlayRect.right - SCROLLBAR_SIZE + verticalOverlayOffsetX,
             height: verticalOverlayRect.height,
           }}
           data-scrollbar-dragging={isScrollbarDragging ? 'true' : undefined}

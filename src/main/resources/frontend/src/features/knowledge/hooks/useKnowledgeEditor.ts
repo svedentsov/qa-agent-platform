@@ -251,7 +251,7 @@ export function useKnowledgeEditor(options: UseKnowledgeEditorOptions = {}): Use
         const result = await createMutation.mutateAsync({
             title: titleRef.current || 'Новая страница',
             content: contentRef.current,
-            spaceId: selectedSpaceId ?? undefined,
+            spaceId: selectedSpaceId ?? null,
         });
         return result.id ?? null;
     }, [createMutation, itemType, selectedSpaceId]);

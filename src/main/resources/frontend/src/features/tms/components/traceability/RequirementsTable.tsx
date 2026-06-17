@@ -219,10 +219,9 @@ export const RequirementsTable: React.FC<RequirementsTableProps> = ({
                   value={req.type}
                   onUpdate={onUpdateField}
                   plain
-                  hidePillBorder
                 />
               ) : (
-                <span className={`${tableStyles.tableText} ${tableStyles.statusBadge} ${tableStyles.borderlessPill}`}>
+                <span className={tableStyles.tableText}>
                   {getRequirementTypeLabel(req.type)}
                 </span>
               );
@@ -235,10 +234,9 @@ export const RequirementsTable: React.FC<RequirementsTableProps> = ({
                   value={req.priority}
                   onUpdate={onUpdateField}
                   plain
-                  hidePillBorder
                 />
               ) : (
-                <span className={`${tableStyles.tableText} ${tableStyles.statusBadge} ${tableStyles.borderlessPill}`}>
+                <span className={tableStyles.tableText}>
                   {getRequirementPriorityLabel(req.priority)}
                 </span>
               );

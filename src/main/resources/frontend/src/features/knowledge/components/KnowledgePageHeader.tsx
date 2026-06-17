@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bot, FileText, Home, Settings, Upload } from 'lucide-react';
+import { FileText, Home, Settings, Upload } from 'lucide-react';
 import { Button } from '../../../components';
 import { KnowledgeSpacesNav } from './KnowledgeSpacesNav';
 import styles from './KnowledgePageHeader.module.css';
@@ -8,7 +8,6 @@ interface KnowledgePageHeaderProps {
   currentSpaceId: string | null;
   onSelectSpace: (spaceId: string | null) => void;
   onOpenSpace?: (spaceId: string | null) => void;
-  onArtifactAgentsClick?: () => void;
   onConfigClick?: () => void;
   onCreatePage: () => void;
   onUploadFiles: () => void;
@@ -19,7 +18,6 @@ export const KnowledgePageHeader: React.FC<KnowledgePageHeaderProps> = ({
   currentSpaceId,
   onSelectSpace,
   onOpenSpace,
-  onArtifactAgentsClick,
   onConfigClick,
   onCreatePage,
   onUploadFiles,
@@ -53,17 +51,6 @@ export const KnowledgePageHeader: React.FC<KnowledgePageHeaderProps> = ({
         />
       </div>
       <div className={styles.pageHeaderActions}>
-        {onArtifactAgentsClick && (
-          <Button
-            className={styles.headerIconButton}
-            variant="secondary"
-            onClick={onArtifactAgentsClick}
-            title="Артефактные агенты"
-            aria-label="Артефактные агенты"
-            icon={<Bot size={18} />}
-            iconOnly
-          />
-        )}
         {onConfigClick && (
           <Button
             className={styles.headerIconButton}

@@ -10,6 +10,8 @@ export { TableColumnSettings } from './molecules/TableColumnSettings';
 export { ActionsMenu } from './molecules/ActionsMenu';
 export { MiniProgress } from './molecules/MiniProgress';
 export type { MiniProgressProps, EnrichmentStatus } from './molecules/MiniProgress';
+export { InlineEditableSelect } from './molecules/InlineEditableSelect';
+export type { InlineEditableSelectOption, InlineEditableSelectProps } from './molecules/InlineEditableSelect';
 
 // Atoms
 export { TableCheckbox } from './atoms/TableCheckbox';

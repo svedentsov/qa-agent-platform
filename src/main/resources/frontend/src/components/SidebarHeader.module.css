@@ -1,5 +1,5 @@
 .headerContainer {
-    padding: 0 0.5rem 0.5rem 0.5rem;
+    padding: 0;
 }
 
 .headerButton {
@@ -7,16 +7,18 @@
     align-items: center;
     gap: 0.75rem;
     width: 100%;
-    padding: 0.75rem 0.5rem;
+    padding: 0;
     background-color: transparent;
     border: none;
     border-radius: var(--radius);
     color: hsl(var(--foreground));
     box-sizing: border-box;
-    min-height: 60px;
+    height: var(--sidebar-control-size, var(--button-height));
+    min-height: var(--sidebar-control-size, var(--button-height));
     cursor: pointer;
     text-align: left;
     text-decoration: none;
+    position: relative;
     transition: background-color 0.2s ease-in-out;
 }
 
@@ -29,9 +31,11 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 36px;
-    min-width: 36px;
-    height: 36px;
+    position: relative;
+    z-index: 1;
+    width: var(--sidebar-control-size, var(--button-height));
+    min-width: var(--sidebar-control-size, var(--button-height));
+    height: var(--sidebar-control-size, var(--button-height));
     border-radius: var(--radius);
     background-color: hsl(var(--primary));
     color: hsl(var(--primary-foreground));
@@ -97,7 +101,48 @@
     clip-path: inset(0 100% 0 0);
 }
 
+:global(html.sidebar-collapsed) .headerButton {
+    gap: 0;
+    justify-content: flex-start;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+}
+
+:global(html.sidebar-collapsed) .headerButton::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--density-gap) * -1);
+    right: calc(var(--density-gap) * -1);
+}
+
 :global(html.sidebar-collapsed) .logoBox {
-    width: 36px;
-    height: 36px;
+    width: var(--sidebar-control-size, var(--button-height));
+    height: var(--sidebar-control-size, var(--button-height));
+    margin: 0;
+}
+
+@media (max-width: 640px) {
+    .headerButton {
+        gap: 0;
+        justify-content: flex-start;
+        width: 100%;
+        margin: 0;
+        padding: 0;
+    }
+
+    .headerButton::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: calc(var(--density-gap) * -1);
+        right: calc(var(--density-gap) * -1);
+    }
+
+    .logoBox {
+        margin: 0;
+    }
 }

@@ -6,7 +6,6 @@ import com.svedentsov.qa.knowledge.dto.KnowledgeSpaceDto;
 import com.svedentsov.qa.knowledge.repository.KnowledgeSpaceRepository;
 import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Flux;
@@ -20,44 +19,22 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class KnowledgeSpaceService {
 
-    private static final String DEFAULT_SPACE_NAME = "Home";
-
     private final KnowledgeSpaceRepository spaceRepository;
     private final SecurityContextAccessor securityContextAccessor;
-    @Value("${app.knowledge.bootstrap-actor:platform-bootstrap}")
-    private String bootstrapActor;
 
     public Flux<KnowledgeSpaceDto> getAllSpaces() {
-        return ensureDefaultSpace()
-                .thenMany(spaceRepository.findAllOrdered())
+        return spaceRepository.findAllOrdered()
                 .flatMap(this::enrichWithStats);
     }
 
     public Flux<KnowledgeSpaceDto> getActiveSpaces() {
-        return ensureDefaultSpace()
-                .thenMany(spaceRepository.findByStatusOrdered("ACTIVE"))
+        return spaceRepository.findByStatusOrdered("ACTIVE")
                 .flatMap(this::enrichWithStats);
     }
 
     public Mono<KnowledgeSpaceDto> getSpace(UUID id) {
         return spaceRepository.findById(id)
                 .flatMap(this::enrichWithStats);
-    }
-
-    public Mono<KnowledgeSpace> ensureDefaultSpace() {
-        return spaceRepository.findByName(DEFAULT_SPACE_NAME)
-                .switchIfEmpty(spaceRepository.findAllOrdered().next())
-                .switchIfEmpty(Mono.defer(() ->
-                    spaceRepository.save(KnowledgeSpace.builder()
-                            .name(DEFAULT_SPACE_NAME)
-                            .description("Базовое пространство знаний")
-                            .status("ACTIVE")
-                            .sortOrder(0)
-                            .createdBy(bootstrapActor)
-                            .createdAt(OffsetDateTime.now())
-                            .updatedAt(OffsetDateTime.now())
-                            .build())
-                ));
     }
 
     @Transactional

@@ -15,13 +15,7 @@ export interface UnifiedItem {
     mimeType?: string;
     fileName?: string;
     sourceFileId?: string;
-    sourcePageId?: string;
-    sourceFragmentType?: string;
-    testModelSource?: boolean;
-    requirementType?: string;
-    requirementPriority?: string;
-    classificationConfidence?: number;
-    spaceId?: string;
+    spaceId?: string | null;
     treeNodeId?: string;
     parentTreeNodeId?: string | null;
     treeDepth?: number;
@@ -30,7 +24,6 @@ export interface UnifiedItem {
 }
 
 export type TypeFilter = 'ALL' | 'page' | 'file';
-export type RequirementTypeFilter = 'ALL' | 'FUNCTIONAL' | 'NON_FUNCTIONAL' | 'BUSINESS_RULE' | 'CONSTRAINT' | 'SECURITY' | 'PERFORMANCE' | 'USABILITY' | 'AVAILABILITY' | 'UNCLASSIFIED';
 export type DateFilter = 'ALL' | 'today' | '7days' | '30days';
 export type SortBy = 'title' | 'size' | 'date';
 export type SortDirection = 'asc' | 'desc';
@@ -39,7 +32,6 @@ export interface FilterState {
     typeFilter: TypeFilter;
     dateFilter: DateFilter;
     statusFilter: string;
-    requirementTypeFilter: RequirementTypeFilter;
     sortBy: SortBy;
     sortDirection: SortDirection;
 }

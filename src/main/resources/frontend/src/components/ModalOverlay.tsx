@@ -1,4 +1,5 @@
 import React, { ReactNode, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import styles from './ModalOverlay.module.css';
 
 interface ModalOverlayProps {
@@ -57,7 +58,11 @@ export const ModalOverlay: React.FC<ModalOverlayProps> = ({
     return null;
   }
 
-  return (
+  if (typeof document === 'undefined') {
+    return null;
+  }
+
+  const overlay = (
     <div 
       className={`${styles.overlay} ${className}`}
       onClick={onClose}
@@ -104,6 +109,8 @@ export const ModalOverlay: React.FC<ModalOverlayProps> = ({
       </div>
     </div>
   );
+
+  return createPortal(overlay, document.body);
 };
 
 export default ModalOverlay;

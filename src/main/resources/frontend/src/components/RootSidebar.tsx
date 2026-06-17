@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, ReactNode } from 'react';
 import {
   Activity,
@@ -40,7 +40,6 @@ import { useSidebarStore } from '../state/useSidebarStore';
 import { SidebarButton } from './SidebarButton';
 import { UserMenu } from './UserMenu';
 import { SidebarHeader } from './SidebarHeader';
-import { SystemMetricsWidget } from './SystemMetricsWidget';
 import { ScrollOverlay } from './scroll/organisms/ScrollOverlay';
 import styles from './RootSidebar.module.css';
 
@@ -129,7 +128,7 @@ interface NavGroupItemProps {
 }
 
 const NavGroupItem = ({ group, isActive, isOpen, isCollapsed, activeNavId, onToggle }: NavGroupItemProps) => (
-  <li className={styles.navGroup}>
+  <li className={styles.navGroup} data-highlight-id={group.id}>
     <button
       type="button"
       className={`${styles.groupButton} ${isActive ? styles.groupButtonActive : ''}`}
@@ -137,7 +136,6 @@ const NavGroupItem = ({ group, isActive, isOpen, isCollapsed, activeNavId, onTog
       aria-expanded={isOpen}
       aria-controls={`${group.id}-items`}
       data-sidebar-nav-item="true"
-      data-highlight-id={group.id}
       data-button-height="auto"
     >
       <span className={styles.groupIcon}>{group.icon}</span>
@@ -160,7 +158,9 @@ export const RootSidebar = () => {
   const openGroupIds = useSidebarStore((state) => state.openGroupIds);
   const toggleSidebarGroup = useSidebarStore((state) => state.toggleGroup);
   const openSidebarGroups = useSidebarStore((state) => state.openGroups);
+  const navScrollRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLUListElement>(null);
+  const [navScrollEdges, setNavScrollEdges] = useState({ top: false, bottom: false });
   const navItems: NavEntry[] = useMemo(() => [
     { href: '/chat', label: 'Чаты', icon: <MessageSquare size={20} /> },
     { href: '/knowledge', label: 'База знаний', icon: <BookOpen size={20} /> },
@@ -277,25 +277,70 @@ export const RootSidebar = () => {
   );
 
   const openGroups = useMemo(
-    () => new Set([...openGroupIds, ...activeGroupIds]),
-    [activeGroupIds, openGroupIds]
+    () => (isCollapsed ? new Set<string>() : new Set(openGroupIds)),
+    [isCollapsed, openGroupIds]
   );
 
-  useEffect(() => {
-    if (activeGroupIds.length === 0) {
+  useLayoutEffect(() => {
+    if (isCollapsed || activeGroupIds.length === 0) {
       return;
     }
     openSidebarGroups(activeGroupIds);
-  }, [activeGroupIds, openSidebarGroups]);
+  }, [activeGroupIds, isCollapsed, openSidebarGroups]);
 
   const openGroupKey = Array.from(openGroups).sort().join('|');
-  const activeHighlightId = activeNavId ?? activeGroupIds[0] ?? null;
+  const activeGroupId = activeGroupIds[0] ?? null;
+  const shouldHighlightGroup = isCollapsed || (activeGroupId !== null && !openGroups.has(activeGroupId));
+  const activeHighlightId = shouldHighlightGroup
+    ? (activeGroupIds[0] ?? activeNavId ?? null)
+    : (activeNavId ?? activeGroupIds[0] ?? null);
   const highlightStyle = useSlidingHighlight(
     navRef,
     activeHighlightId,
     { direction: 'vertical', cacheKey: 'root-sidebar' },
-    [openGroupKey]
+    [openGroupKey, isCollapsed]
   );
+
+  const updateNavScrollEdges = useCallback(() => {
+    const scrollElement = navScrollRef.current;
+
+    if (!scrollElement) {
+      setNavScrollEdges((current) => (
+        current.top || current.bottom ? { top: false, bottom: false } : current
+      ));
+      return;
+    }
+
+    const maxScrollTop = scrollElement.scrollHeight - scrollElement.clientHeight;
+    const hasOverflow = maxScrollTop > 1;
+    const nextEdges = {
+      top: hasOverflow && scrollElement.scrollTop > 1,
+      bottom: hasOverflow && scrollElement.scrollTop < maxScrollTop - 1,
+    };
+
+    setNavScrollEdges((current) => (
+      current.top === nextEdges.top && current.bottom === nextEdges.bottom
+        ? current
+        : nextEdges
+    ));
+  }, []);
+
+  useLayoutEffect(() => {
+    updateNavScrollEdges();
+
+    const scrollElement = navScrollRef.current;
+    if (!scrollElement || typeof ResizeObserver === 'undefined') {
+      return undefined;
+    }
+
+    const resizeObserver = new ResizeObserver(updateNavScrollEdges);
+    resizeObserver.observe(scrollElement);
+    if (navRef.current) {
+      resizeObserver.observe(navRef.current);
+    }
+
+    return () => resizeObserver.disconnect();
+  }, [activeHighlightId, isCollapsed, openGroupKey, updateNavScrollEdges]);
 
   const toggleGroup = (groupId: string) => {
     toggleSidebarGroup(groupId);
@@ -343,11 +388,16 @@ export const RootSidebar = () => {
   return (
     <aside className={styles.rootSidebar}>
       <SidebarHeader />
-      <nav className={styles.nav}>
+      <nav
+        className={`${styles.nav} ${navScrollEdges.top ? styles.navScrolledTop : ''} ${navScrollEdges.bottom ? styles.navScrolledBottom : ''}`}
+      >
         <ScrollOverlay
+          ref={navScrollRef}
           className={styles.navScroll}
           hideHorizontalScrollbar
           hideScrollbarsWhenIdle
+          onScroll={updateNavScrollEdges}
+          verticalOverlayOffsetX={0}
           verticalOverlayScope="parent"
         >
           <ul ref={navRef} className={styles.navList} onKeyDown={handleNavKeyDown}>
@@ -371,7 +421,6 @@ export const RootSidebar = () => {
         </ScrollOverlay>
       </nav>
       <div className={styles.sidebarFooter}>
-        <SystemMetricsWidget />
         <UserMenu />
       </div>
     </aside>

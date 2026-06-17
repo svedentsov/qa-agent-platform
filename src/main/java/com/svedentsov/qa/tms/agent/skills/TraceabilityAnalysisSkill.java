@@ -334,15 +334,15 @@ public class TraceabilityAnalysisSkill implements AgentSkill<TraceabilityAnalysi
 
     private Flux<RequirementCandidate> loadRequirementCandidates(UUID projectId, List<String> requirementTypes) {
         Flux<RequirementCandidate> knowledgePages = hasRequirementType(requirementTypes, "KNOWLEDGE_PAGE")
-                ? knowledgePageRepository.findTraceabilityCandidatePages()
+                ? knowledgePageRepository.findAllByOrderByUpdatedAtDesc()
                 .map(page -> new RequirementCandidate(
                         page.getId(),
                         page.getTitle(),
                         truncateContent(page.getContent(), 500),
                         "KNOWLEDGE_PAGE",
-                        page.getRequirementType(),
-                        page.getRequirementPriority(),
-                        page.getClassificationConfidence()
+                        null,
+                        null,
+                        null
                 ))
                 : Flux.empty();
 

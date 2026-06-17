@@ -155,9 +155,6 @@ export interface TraceabilityMatrixDto {
 export interface KnowledgePageRow {
   id: string;
   title: string;
-  requirementType?: string;
-  requirementPriority?: string;
-  classificationConfidence?: number;
   linkedTestCasesCount: number;
   coveragePercentage: number;
   lastModified?: string;

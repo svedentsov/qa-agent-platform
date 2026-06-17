@@ -49,20 +49,11 @@ export function useKnowledgeTree(selectedSpaceId: string | null = null) {
             createdAt: page.createdAt,
             updatedAt: page.updatedAt,
             sourceFileId: page.sourceFileId,
-            sourcePageId: page.sourcePageId,
-            sourceFragmentType: page.sourceFragmentType,
-            testModelSource: page.testModelSource,
-            requirementType: page.requirementType,
-            requirementPriority: page.requirementPriority,
-            classificationConfidence: page.classificationConfidence,
             spaceId: page.spaceId,
             originalItem: page,
         }));
         knowledgePages.forEach(page => {
             if (!page.sourceFileId) {
-                return;
-            }
-            if (page.sourceFragmentType && page.sourceFragmentType !== 'FULL_FILE') {
                 return;
             }
             filePageStatusByFileId.set(page.sourceFileId, page.status || 'PENDING');
@@ -102,12 +93,6 @@ export function useKnowledgeTree(selectedSpaceId: string | null = null) {
                         errorMessage: node.errorMessage || sourceItem.errorMessage,
                         size: node.size ?? sourceItem.size,
                         sourceFileId: node.sourceFileId ?? sourceItem.sourceFileId,
-                        sourcePageId: node.sourcePageId ?? sourceItem.sourcePageId,
-                        sourceFragmentType: node.sourceFragmentType ?? sourceItem.sourceFragmentType,
-                        testModelSource: node.testModelSource ?? sourceItem.testModelSource,
-                        requirementType: node.requirementType ?? sourceItem.requirementType,
-                        requirementPriority: node.requirementPriority ?? sourceItem.requirementPriority,
-                        classificationConfidence: node.classificationConfidence ?? sourceItem.classificationConfidence,
                     }
                     : {
                         id: node.itemId || node.id,
@@ -119,12 +104,6 @@ export function useKnowledgeTree(selectedSpaceId: string | null = null) {
                         createdAt: node.createdAt,
                         updatedAt: node.updatedAt,
                         sourceFileId: node.sourceFileId,
-                        sourcePageId: node.sourcePageId,
-                        sourceFragmentType: node.sourceFragmentType,
-                        testModelSource: node.testModelSource,
-                        requirementType: node.requirementType,
-                        requirementPriority: node.requirementPriority,
-                        classificationConfidence: node.classificationConfidence,
                         spaceId: node.spaceId,
                         originalItem: node,
                     };
@@ -151,6 +130,20 @@ export function useKnowledgeTree(selectedSpaceId: string | null = null) {
 
     const items = useMemo(() => {
         if (!treeError && treeNodes.length > 0) {
+            if (!selectedSpaceId) {
+                const treeItemKeys = new Set(treeItems.map(item => `${item.type}:${item.id}`));
+                const detachedItems = unifiedItems
+                    .filter(item => !treeItemKeys.has(`${item.type}:${item.id}`))
+                    .sort((a, b) => {
+                        if (a.type !== b.type) {
+                            return a.type === 'page' ? -1 : 1;
+                        }
+                        return naturalCompare(a.title, b.title);
+                    });
+
+                return [...treeItems, ...detachedItems];
+            }
+
             return treeItems;
         }
 

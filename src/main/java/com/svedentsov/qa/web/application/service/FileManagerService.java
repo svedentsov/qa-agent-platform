@@ -28,14 +28,10 @@ import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.OffsetDateTime;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -167,25 +163,13 @@ public class FileManagerService {
                     existingPage.setTitle(metadata.getFileName());
                     existingPage.setContent(fileContent);
                     existingPage.setSourceFileId(metadata.getId());
-                    existingPage.setSourceFragmentId("full-file");
-                    existingPage.setSourceFragmentType("FULL_FILE");
-                    existingPage.setSourceOrder(0);
-                    existingPage.setSourceContentHash(sha256(fileContent));
-                    existingPage.setTestModelSource(false);
-                    if (metadata.getSpaceId() != null) {
-                        existingPage.setSpaceId(metadata.getSpaceId());
-                    }
+                    existingPage.setSpaceId(metadata.getSpaceId());
                     return existingPage;
                 })
                 .switchIfEmpty(Mono.fromSupplier(() -> KnowledgePage.builder()
                         .title(metadata.getFileName())
                         .content(fileContent)
                         .sourceFileId(metadata.getId())
-                        .sourceFragmentId("full-file")
-                        .sourceFragmentType("FULL_FILE")
-                        .sourceOrder(0)
-                        .sourceContentHash(sha256(fileContent))
-                        .testModelSource(false)
                         .spaceId(metadata.getSpaceId())
                         .changeDescription("Imported from file " + metadata.getFileName())
                         .build()))
@@ -318,6 +302,30 @@ public class FileManagerService {
     }
 
     @Transactional
+    public Mono<FileMetadata> updateFileSpace(UUID fileId, UUID spaceId) {
+        return loadOwnedFile(fileId)
+                .flatMap(metadata -> {
+                    metadata.setSpaceId(spaceId);
+                    metadata.setUpdatedAt(OffsetDateTime.now());
+                    return fileMetadataRepository.save(metadata);
+                })
+                .flatMap(savedMetadata -> updateKnowledgePagesForFileSpace(fileId, spaceId)
+                        .then(deleteTreeNodesForFileAndPages(fileId))
+                        .thenReturn(savedMetadata));
+    }
+
+    @Transactional
+    public Mono<FileMetadata> updateFileMimeType(UUID fileId, String mimeType) {
+        validateMimeType(mimeType);
+        return loadOwnedFile(fileId)
+                .flatMap(metadata -> {
+                    metadata.setMimeType(mimeType);
+                    metadata.setUpdatedAt(OffsetDateTime.now());
+                    return fileMetadataRepository.save(metadata);
+                });
+    }
+
+    @Transactional
     public Mono<Void> reindexFile(UUID fileId) {
         return securityContextAccessor.getCurrentUsername()
                 .flatMap(username -> {
@@ -401,10 +409,45 @@ public class FileManagerService {
         return false;
     }
 
+    private Mono<FileMetadata> loadOwnedFile(UUID fileId) {
+        return securityContextAccessor.getCurrentUsername()
+                .flatMap(username -> fileMetadataRepository.findById(fileId)
+                        .switchIfEmpty(Mono.error(new ResourceNotFoundException("File not found: " + fileId)))
+                        .flatMap(metadata -> {
+                            if (!metadata.getUserName().equals(username)) {
+                                return Mono.error(new AccessDeniedException("Access denied."));
+                            }
+                            return Mono.just(metadata);
+                        }));
+    }
+
+    private Mono<Void> updateKnowledgePagesForFileSpace(UUID fileId, UUID spaceId) {
+        return knowledgePageRepository.findAllBySourceFileId(fileId)
+                .flatMap(page -> {
+                    page.setSpaceId(spaceId);
+                    return knowledgePageRepository.save(page);
+                })
+                .then();
+    }
+
+    private Mono<Void> deleteTreeNodesForFileAndPages(UUID fileId) {
+        Mono<Integer> deleteFileNode = treeNodeRepository.deleteByItemTypeAndItemId("FILE", fileId);
+        Mono<Void> deletePageNodes = knowledgePageRepository.findAllBySourceFileId(fileId)
+                .flatMap(page -> treeNodeRepository.deleteByItemTypeAndItemId("PAGE", page.getId()))
+                .then();
+        return deleteFileNode.then(deletePageNodes);
+    }
+
     private void validateFile(FilePart filePart) {
         String mimeType = filePart.headers().getContentType() != null ? filePart.headers().getContentType().toString() : "";
         if (!properties.getAllowedMimeTypes().contains(mimeType)) {
             throw new IllegalArgumentException("Недопустимый тип файла: " + mimeType);
+        }
+    }
+
+    private void validateMimeType(String mimeType) {
+        if (mimeType == null || mimeType.isBlank() || !properties.getAllowedMimeTypes().contains(mimeType)) {
+            throw new IllegalArgumentException("Unsupported file type: " + mimeType);
         }
     }
 
@@ -415,16 +458,6 @@ public class FileManagerService {
                 .flatMapMany(Flux::fromIterable)
                 .flatMap(knowledgeBaseService::deletePage)
                 .then();
-    }
-
-    private String sha256(String value) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] hash = digest.digest((value == null ? "" : value).getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(hash);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 algorithm is not available", e);
-        }
     }
 
     private String toSnakeCase(String camelCase) {

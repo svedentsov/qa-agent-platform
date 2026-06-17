@@ -11,6 +11,285 @@
     isolation: isolate;
 }
 
+.chatHeader {
+    flex-shrink: 0;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    height: 48px;
+    min-height: 48px;
+    padding: 0 8px;
+    box-sizing: border-box;
+    background-color: rgb(255 255 255);
+    border-bottom: 1px solid hsl(var(--border-subtle));
+    box-shadow: none;
+    color: rgb(15 23 42);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+    user-select: none;
+}
+
+.headerTitleCluster {
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    gap: 8px;
+    height: 36px;
+    min-width: 0;
+}
+
+.headerTitleWrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    height: 36px;
+}
+
+.headerTitleLine {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    min-height: 24px;
+    margin: 0 8px;
+}
+
+.headerTitle {
+    display: block;
+    min-width: 0;
+    max-width: min(44vw, 36rem);
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: rgb(15 23 42);
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 24px;
+}
+
+.headerTitleButton {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background-color: transparent;
+    color: inherit;
+    font: inherit;
+    line-height: inherit;
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.headerTitleButton:hover {
+    color: rgb(43 45 49);
+}
+
+.headerTitleButton:focus-visible {
+    outline: 2px solid rgb(26 115 232 / 0.35);
+    outline-offset: 2px;
+}
+
+.headerRenameForm {
+    flex: 0 1 min(44vw, 36rem);
+    width: min(44vw, 36rem);
+    min-width: min(12rem, 32vw);
+    max-width: min(44vw, 36rem);
+}
+
+.headerRenameForm input {
+    height: 28px;
+    padding: 0 8px;
+    border-radius: 4px;
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.tokenContainer {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: 0 0 auto;
+    min-width: 0;
+}
+
+.tokenChip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 18px;
+    min-height: 18px;
+    max-height: 18px;
+    max-width: 9rem;
+    padding: 0 8px;
+    border: 1px solid transparent;
+    border-radius: 32px;
+    background-color: transparent;
+    color: rgb(43 45 49);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 18px;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.tokenChip:hover,
+.tokenChip[aria-expanded="true"] {
+    background-color: rgb(236 236 239);
+}
+
+.tokenChip:focus-visible {
+    outline: 2px solid rgb(26 115 232 / 0.35);
+    outline-offset: 2px;
+}
+
+.tokenDetailsPopover {
+    position: absolute;
+    top: calc(100% + 10px);
+    left: 0;
+    z-index: 40;
+    width: min(260px, 80vw);
+    padding: 10px 0;
+    border: 1px solid rgb(226 227 228);
+    border-radius: 12px;
+    background-color: rgb(255 255 255);
+    box-shadow:
+        0 16px 36px rgb(0 0 0 / 0.14),
+        0 4px 12px rgb(0 0 0 / 0.08);
+    color: rgb(43 45 49);
+}
+
+.tokenDetailsRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 28px;
+    padding: 0 12px;
+    font-size: 12px;
+    line-height: 18px;
+}
+
+.tokenDetailsRow span {
+    color: rgb(108 113 122);
+}
+
+.tokenDetailsRow strong {
+    min-width: 0;
+    overflow: hidden;
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 500;
+}
+
+.headerMeta {
+    display: none;
+    flex-shrink: 0;
+    color: rgb(108 113 122);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 18px;
+    white-space: nowrap;
+}
+
+.chatHeaderActions {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    height: 32px;
+    overflow: hidden;
+}
+
+.headerIconButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    min-height: 36px;
+    max-height: 36px;
+    padding: 0;
+    border: 1px solid rgb(205 205 205);
+    border-radius: 8px;
+    background-color: rgb(255 255 255);
+    color: rgb(15 23 42);
+    box-sizing: border-box;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+}
+
+.headerIconButton:hover {
+    background-color: rgb(241 245 249);
+    border-color: rgb(205 205 205);
+    color: rgb(15 23 42);
+}
+
+.headerIconButton:active {
+    opacity: 0.72;
+}
+
+.headerIconButton:focus-visible {
+    outline: 2px solid rgb(26 115 232 / 0.35);
+    outline-offset: 2px;
+}
+
+.chatHeaderActions .headerIconButton {
+    width: 32px;
+    min-width: 32px;
+    height: 32px;
+    min-height: 32px;
+    max-height: 32px;
+    border: none;
+    border-radius: var(--radius);
+    background-color: transparent;
+    color: hsl(var(--muted-foreground));
+    transition: background-color 0.2s, color 0.2s;
+}
+
+.chatHeaderActions .headerIconButton:hover {
+    background-color: hsl(var(--accent));
+    color: hsl(var(--accent-foreground));
+}
+
+.chatHeaderActions .headerIconButton:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px hsl(var(--ring));
+}
+
+.headerDecorativeIcon {
+    cursor: default;
+}
+
+.newChatButton svg {
+    flex-shrink: 0;
+}
+
+.headerActionText {
+    display: none;
+}
+
 .dragOverlay {
     position: absolute;
     inset: 0;
@@ -51,7 +330,7 @@
     flex-grow: 1;
     min-height: 0;
     overflow-y: auto;
-    padding: var(--density-gap) 16px;
+    padding: var(--density-gap);
 }
 
 .messagesWrapper {
@@ -233,4 +512,63 @@
 @keyframes dotFlashing {
   0% { background-color: hsl(var(--muted-foreground)); opacity: 1; }
   50%, 100% { background-color: hsl(var(--muted-foreground)); opacity: 0.2; }
+}
+
+@media (min-width: 1280px) {
+    .chatHeader {
+        background-color: rgb(255 255 255);
+    }
+}
+
+@media (max-width: 900px) {
+    .chatHeader {
+        height: 48px;
+        min-height: 48px;
+        padding: 0 8px;
+        background-color: rgb(255 255 255);
+    }
+
+    .headerTitleCluster {
+        height: 36px;
+    }
+
+    .headerTitleWrap {
+        flex-direction: row;
+        align-items: center;
+        height: 36px;
+    }
+
+    .headerTitleLine {
+        margin: 0 8px;
+        max-width: min(38vw, 11rem);
+    }
+
+    .headerTitle {
+        max-width: 100%;
+        font-size: 14px;
+        font-weight: 600;
+        line-height: 20px;
+    }
+
+    .headerRenameForm {
+        flex-basis: min(38vw, 11rem);
+        width: min(38vw, 11rem);
+        min-width: 0;
+        max-width: min(38vw, 11rem);
+    }
+
+    .tokenChip {
+        max-width: 74px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .wideHeaderAction {
+        display: none;
+    }
+
+    .chatHeaderActions {
+        flex-shrink: 0;
+        gap: 0;
+    }
 }

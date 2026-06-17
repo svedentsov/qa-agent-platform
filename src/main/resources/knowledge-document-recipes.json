@@ -1,0 +1,47 @@
+[
+  {
+    "key": "compact-qa-docs-v1",
+    "name": "Compact QA Documentation Package",
+    "version": 1,
+    "description": "Generates a compact review package for QA and analyst work from a large source file or knowledge base page.",
+    "sourceTypes": ["FILE", "PAGE"],
+    "outputs": [
+      {
+        "key": "overview",
+        "title": "Overview",
+        "purpose": "Orient readers before detailed analysis.",
+        "minimumFields": ["summary", "sourceScope", "keySystems", "mainActors", "constraints", "citations"]
+      },
+      {
+        "key": "requirements",
+        "title": "Requirements",
+        "purpose": "Extract functional and non-functional requirements.",
+        "minimumFields": ["requirements", "type", "priority", "acceptanceNotes", "ambiguities", "citations"]
+      },
+      {
+        "key": "processes",
+        "title": "Processes",
+        "purpose": "Describe workflows, states, and business or QA processes.",
+        "minimumFields": ["processes", "steps", "actors", "inputs", "outputs", "exceptions", "citations"]
+      },
+      {
+        "key": "api-integrations",
+        "title": "API And Integrations",
+        "purpose": "Extract APIs, integrations, events, and external system interactions.",
+        "minimumFields": ["endpoints", "methods", "requestNotes", "responseNotes", "events", "dependentSystems", "citations"]
+      },
+      {
+        "key": "test-data",
+        "title": "Test Data",
+        "purpose": "Identify entities, values, fixtures, and data conditions useful for QA.",
+        "minimumFields": ["entities", "fields", "sampleValues", "boundaryValues", "negativeConditions", "citations"]
+      },
+      {
+        "key": "open-questions",
+        "title": "Open Questions",
+        "purpose": "Collect gaps that block reliable documentation, testing, or implementation.",
+        "minimumFields": ["questions", "reason", "affectedTopic", "suggestedOwner", "sourceReference", "severity"]
+      }
+    ]
+  }
+]

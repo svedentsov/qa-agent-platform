@@ -76,4 +76,35 @@ describe('useKnowledgeEditor', () => {
       expect(result.current.isDirty).toBe(false);
     });
   });
+
+  it('creates a new page without a space when no space is selected', async () => {
+    apiMocks.saveKnowledgePage.mockResolvedValue({
+      id: 'new-page',
+      title: 'Unbound page',
+      content: 'Unbound content',
+      spaceId: null,
+    });
+
+    const { result } = renderHook(
+      () => useKnowledgeEditor(),
+      { wrapper: createWrapper() }
+    );
+
+    act(() => {
+      result.current.setTitle('Unbound page');
+      result.current.setContent('Unbound content');
+    });
+
+    let createdId: string | null = null;
+    await act(async () => {
+      createdId = await result.current.create();
+    });
+
+    expect(createdId).toBe('new-page');
+    expect(apiMocks.saveKnowledgePage).toHaveBeenCalledWith({
+      title: 'Unbound page',
+      content: 'Unbound content',
+      spaceId: null,
+    });
+  });
 });

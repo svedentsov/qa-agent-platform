@@ -7,7 +7,6 @@ import com.svedentsov.qa.agent.AgentOrchestratorService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.knowledge.domain.KnowledgePage;
 import com.svedentsov.qa.knowledge.repository.KnowledgePageRepository;
-import com.svedentsov.qa.knowledge.service.KnowledgeTestModelSourceService;
 import com.svedentsov.qa.knowledge.traceability.KnowledgeTraceabilityService;
 import com.svedentsov.qa.tms.agent.TmsDetailAgent;
 import com.svedentsov.qa.tms.agent.TmsDraftAgent;
@@ -31,15 +30,13 @@ import reactor.util.retry.Retry;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
- * Сервис для управления workflow генерации тест-кейсов с Human-in-the-Loop.
+ * РЎРµСЂРІРёСЃ РґР»СЏ СѓРїСЂР°РІР»РµРЅРёСЏ workflow РіРµРЅРµСЂР°С†РёРё С‚РµСЃС‚-РєРµР№СЃРѕРІ СЃ Human-in-the-Loop.
  */
 @Slf4j
 @Service
@@ -52,7 +49,6 @@ public class TestCaseWorkflowService {
     private final RequirementRepository requirementRepository;
     private final TraceabilityService traceabilityService;
     private final KnowledgeTraceabilityService knowledgeTraceabilityService;
-    private final KnowledgeTestModelSourceService testModelSourceService;
     private final ObjectMapper objectMapper;
 
     private static final int MAX_RETRY_ATTEMPTS = 3;
@@ -60,10 +56,10 @@ public class TestCaseWorkflowService {
     private static final int MAX_DOCUMENTS_PER_REQUIREMENT = 3;
     private static final int MAX_TEXT_LENGTH = 600;
 
-    // ==================== ЭТАП 1: Генерация Черновика ====================
+    // ==================== Р­РўРђРџ 1: Р“РµРЅРµСЂР°С†РёСЏ Р§РµСЂРЅРѕРІРёРєР° ====================
 
     public Mono<ChecklistDraftResponse> startDraftGeneration(UUID sourceId, GenerateDraftRequest request, String initiatedBy) {
-        log.info("Запуск генерации черновика для source={} by {}", sourceId, initiatedBy);
+        log.info("Р—Р°РїСѓСЃРє РіРµРЅРµСЂР°С†РёРё С‡РµСЂРЅРѕРІРёРєР° РґР»СЏ source={} by {}", sourceId, initiatedBy);
 
         return managementService.getSourceEntity(sourceId)
                 .flatMap(source -> {
@@ -84,43 +80,43 @@ public class TestCaseWorkflowService {
                     TestCaseWorkflow workflow = entry.getValue();
                     UUID workflowId = workflow.getId();
 
-                    // Получаем content с fallback на загрузку из Knowledge
+                    // РџРѕР»СѓС‡Р°РµРј content СЃ fallback РЅР° Р·Р°РіСЂСѓР·РєСѓ РёР· Knowledge
                     Mono<String> contentMono;
                     if (source.getContent() != null && !source.getContent().isBlank()) {
                         contentMono = Mono.just(source.getContent());
                     } else if (source.getKnowledgePageId() != null) {
-                        // Fallback: загружаем content из Knowledge Page
-                        log.info("Content отсутствует в источнике {}, загружаем из Knowledge Page {}",
+                        // Fallback: Р·Р°РіСЂСѓР¶Р°РµРј content РёР· Knowledge Page
+                        log.info("Content РѕС‚СЃСѓС‚СЃС‚РІСѓРµС‚ РІ РёСЃС‚РѕС‡РЅРёРєРµ {}, Р·Р°РіСЂСѓР¶Р°РµРј РёР· Knowledge Page {}",
                                 sourceId, source.getKnowledgePageId());
                         try {
                             UUID knowledgePageUuid = UUID.fromString(source.getKnowledgePageId());
                             contentMono = knowledgePageRepository.findById(knowledgePageUuid)
                                     .map(KnowledgePage::getContent)
                                     .switchIfEmpty(Mono.error(new WorkflowException(
-                                            "Knowledge Page не найдена: " + source.getKnowledgePageId())));
+                                            "Knowledge Page РЅРµ РЅР°Р№РґРµРЅР°: " + source.getKnowledgePageId())));
                         } catch (IllegalArgumentException e) {
                             return Mono.error(new WorkflowException(
-                                    "Неверный формат knowledgePageId: " + source.getKnowledgePageId()));
+                                    "РќРµРІРµСЂРЅС‹Р№ С„РѕСЂРјР°С‚ knowledgePageId: " + source.getKnowledgePageId()));
                         }
                     } else {
-                        return Mono.error(new WorkflowException("Источник не содержит контента (content is null)"));
+                        return Mono.error(new WorkflowException("РСЃС‚РѕС‡РЅРёРє РЅРµ СЃРѕРґРµСЂР¶РёС‚ РєРѕРЅС‚РµРЅС‚Р° (content is null)"));
                     }
 
                     UUID projectId = source.getProjectId();
                     if (projectId == null) {
-                        return Mono.error(new WorkflowException("Источник не привязан к проекту (projectId is null)"));
+                        return Mono.error(new WorkflowException("РСЃС‚РѕС‡РЅРёРє РЅРµ РїСЂРёРІСЏР·Р°РЅ Рє РїСЂРѕРµРєС‚Сѓ (projectId is null)"));
                     }
 
                     final UUID finalWorkflowId = workflowId;
                     final UUID finalProjectId = projectId;
                     return contentMono.flatMap(sourceContent -> {
-                        // Создаём payload с параметрами генерации из запроса
+                        // РЎРѕР·РґР°С‘Рј payload СЃ РїР°СЂР°РјРµС‚СЂР°РјРё РіРµРЅРµСЂР°С†РёРё РёР· Р·Р°РїСЂРѕСЃР°
                         Map<String, Object> payload = new java.util.HashMap<>(Map.of(
                                 TmsDraftAgent.SOURCE_CONTENT_KEY, sourceContent,
                                 TmsDraftAgent.SOURCE_ID_KEY, sourceId.toString(),
                                 TmsDraftAgent.PROJECT_ID_KEY, finalProjectId.toString()
                         ));
-                        // Добавляем параметры генерации из запроса
+                        // Р”РѕР±Р°РІР»СЏРµРј РїР°СЂР°РјРµС‚СЂС‹ РіРµРЅРµСЂР°С†РёРё РёР· Р·Р°РїСЂРѕСЃР°
                         if (request.testTypes() != null && !request.testTypes().isEmpty()) {
                             payload.put(TmsDraftAgent.TEST_TYPES_KEY, request.testTypes());
                         }
@@ -142,13 +138,13 @@ public class TestCaseWorkflowService {
                                         .filter(throwable -> !(throwable instanceof IllegalStateException
                                                 || throwable instanceof WorkflowException))
                                         .doBeforeRetry(retrySignal ->
-                                                log.warn("Повторная попытка генерации черновика (попытка {} из {})", retrySignal.totalRetries() + 1, MAX_RETRY_ATTEMPTS)))
+                                                log.warn("РџРѕРІС‚РѕСЂРЅР°СЏ РїРѕРїС‹С‚РєР° РіРµРЅРµСЂР°С†РёРё С‡РµСЂРЅРѕРІРёРєР° (РїРѕРїС‹С‚РєР° {} РёР· {})", retrySignal.totalRetries() + 1, MAX_RETRY_ATTEMPTS)))
                                 .map(List::of)
                                 .flatMap(results -> processDraftGenerationResult(results, finalWorkflowId, source, request, initiatedBy))
                                 .onErrorResume(e -> {
-                                    log.error("Ошибка генерации черновика после {} попыток: {}", MAX_RETRY_ATTEMPTS, e.getMessage(), e);
-                                    return handleWorkflowError(finalWorkflowId, initiatedBy, "Ошибка генерации черновика: " + e.getMessage())
-                                            .then(Mono.error(new WorkflowException("Ошибка генерации черновика: " + e.getMessage(), e)));
+                                    log.error("РћС€РёР±РєР° РіРµРЅРµСЂР°С†РёРё С‡РµСЂРЅРѕРІРёРєР° РїРѕСЃР»Рµ {} РїРѕРїС‹С‚РѕРє: {}", MAX_RETRY_ATTEMPTS, e.getMessage(), e);
+                                    return handleWorkflowError(finalWorkflowId, initiatedBy, "РћС€РёР±РєР° РіРµРЅРµСЂР°С†РёРё С‡РµСЂРЅРѕРІРёРєР°: " + e.getMessage())
+                                            .then(Mono.error(new WorkflowException("РћС€РёР±РєР° РіРµРЅРµСЂР°С†РёРё С‡РµСЂРЅРѕРІРёРєР°: " + e.getMessage(), e)));
                                 });
                     });
                 });
@@ -162,37 +158,37 @@ public class TestCaseWorkflowService {
             String initiatedBy) {
 
         if (results.isEmpty()) {
-            return handleWorkflowError(workflowId, initiatedBy, "Агент не вернул результат")
-                    .then(Mono.error(new WorkflowException("Агент не вернул результат")));
+            return handleWorkflowError(workflowId, initiatedBy, "РђРіРµРЅС‚ РЅРµ РІРµСЂРЅСѓР» СЂРµР·СѓР»СЊС‚Р°С‚")
+                    .then(Mono.error(new WorkflowException("РђРіРµРЅС‚ РЅРµ РІРµСЂРЅСѓР» СЂРµР·СѓР»СЊС‚Р°С‚")));
         }
 
         AgentResult result = results.get(0);
 
         if (result.status() == AgentResult.Status.FAILURE) {
             return handleWorkflowError(workflowId, initiatedBy, result.summary())
-                    .then(Mono.error(new WorkflowException("Ошибка генерации: " + result.summary())));
+                    .then(Mono.error(new WorkflowException("РћС€РёР±РєР° РіРµРЅРµСЂР°С†РёРё: " + result.summary())));
         }
 
         @SuppressWarnings("unchecked")
         List<?> testCaseIds = null;
 
-        // Сначала получаем "data" из details
+        // РЎРЅР°С‡Р°Р»Р° РїРѕР»СѓС‡Р°РµРј "data" РёР· details
         Map<String, Object> dataMap = (Map<String, Object>) result.details().get("data");
 
         if (dataMap != null) {
-            // Затем получаем "results" из data
+            // Р—Р°С‚РµРј РїРѕР»СѓС‡Р°РµРј "results" РёР· data
             Map<String, Object> resultsMap = (Map<String, Object>) dataMap.get("results");
 
             if (resultsMap != null && !resultsMap.isEmpty()) {
-                // Берём результат первого skill (обычно test-case-draft)
+                // Р‘РµСЂС‘Рј СЂРµР·СѓР»СЊС‚Р°С‚ РїРµСЂРІРѕРіРѕ skill (РѕР±С‹С‡РЅРѕ test-case-draft)
                 Object firstResult = resultsMap.values().iterator().next();
                 if (firstResult instanceof Map) {
                     Map<String, Object> skillResult = (Map<String, Object>) firstResult;
 
-                    // Вариант 1: testCaseIds напрямую в skillResult
+                    // Р’Р°СЂРёР°РЅС‚ 1: testCaseIds РЅР°РїСЂСЏРјСѓСЋ РІ skillResult
                     Object testCaseIdsObj = skillResult.get("testCaseIds");
 
-                    // Вариант 2: testCaseIds в skillResult.data
+                    // Р’Р°СЂРёР°РЅС‚ 2: testCaseIds РІ skillResult.data
                     if (testCaseIdsObj == null) {
                         Map<String, Object> skillDataMap = (Map<String, Object>) skillResult.get("data");
                         if (skillDataMap != null) {
@@ -200,14 +196,14 @@ public class TestCaseWorkflowService {
                         }
                     }
 
-                    // Вариант 3: testCaseIds в skillResult.skillResult.data (вложенная структура)
+                    // Р’Р°СЂРёР°РЅС‚ 3: testCaseIds РІ skillResult.skillResult.data (РІР»РѕР¶РµРЅРЅР°СЏ СЃС‚СЂСѓРєС‚СѓСЂР°)
                     if (testCaseIdsObj == null) {
                         Object nestedSkillResult = skillResult.get("skillResult");
                         if (nestedSkillResult instanceof Map) {
                             Map<String, Object> nested = (Map<String, Object>) nestedSkillResult;
-                            // Прямо в skillResult
+                            // РџСЂСЏРјРѕ РІ skillResult
                             testCaseIdsObj = nested.get("testCaseIds");
-                            // Или в skillResult.data
+                            // РР»Рё РІ skillResult.data
                             if (testCaseIdsObj == null) {
                                 Map<String, Object> nestedData = (Map<String, Object>) nested.get("data");
                                 if (nestedData != null) {
@@ -226,11 +222,11 @@ public class TestCaseWorkflowService {
 
         if (testCaseIds == null || testCaseIds.isEmpty()) {
             log.warn("Agent result details: {}", result.details());
-            return handleWorkflowError(workflowId, initiatedBy, "Агент не создал тест-кейсы")
-                    .then(Mono.error(new WorkflowException("Агент не создал тест-кейсы")));
+            return handleWorkflowError(workflowId, initiatedBy, "РђРіРµРЅС‚ РЅРµ СЃРѕР·РґР°Р» С‚РµСЃС‚-РєРµР№СЃС‹")
+                    .then(Mono.error(new WorkflowException("РђРіРµРЅС‚ РЅРµ СЃРѕР·РґР°Р» С‚РµСЃС‚-РєРµР№СЃС‹")));
         }
 
-        // Завершаем workflow и возвращаем ответ с информацией о созданных тест-кейсах
+        // Р—Р°РІРµСЂС€Р°РµРј workflow Рё РІРѕР·РІСЂР°С‰Р°РµРј РѕС‚РІРµС‚ СЃ РёРЅС„РѕСЂРјР°С†РёРµР№ Рѕ СЃРѕР·РґР°РЅРЅС‹С… С‚РµСЃС‚-РєРµР№СЃР°С…
         String sourceId = (String) result.details().get("sourceId");
         String projectId = (String) result.details().get("projectId");
         Integer itemCount = (Integer) result.details().getOrDefault("itemCount", testCaseIds.size());
@@ -242,11 +238,11 @@ public class TestCaseWorkflowService {
         return createKnowledgeTraceabilityLinks(source, generatedTestCaseIds)
                 .then(managementService.completeWorkflow(workflowId))
                 .then(Mono.just(new ChecklistDraftResponse(
-                        null, // draftId больше нет - тест-кейсы созданы напрямую
+                        null, // draftId Р±РѕР»СЊС€Рµ РЅРµС‚ - С‚РµСЃС‚-РєРµР№СЃС‹ СЃРѕР·РґР°РЅС‹ РЅР°РїСЂСЏРјСѓСЋ
                         sourceId != null ? UUID.fromString(sourceId) : null,
                         projectId != null ? UUID.fromString(projectId) : null,
-                        null, // status - null т.к. это не черновик
-                        null, // draftItems больше нет
+                        null, // status - null С‚.Рє. СЌС‚Рѕ РЅРµ С‡РµСЂРЅРѕРІРёРє
+                        null, // draftItems Р±РѕР»СЊС€Рµ РЅРµС‚
                         "test-draft",
                         false,
                         null,
@@ -256,7 +252,7 @@ public class TestCaseWorkflowService {
                         null,
                         generatedTestCaseIds
                 )))
-                .doOnSuccess(response -> log.info("Создано {} тест-кейсов (черновиков) для source={}",
+                .doOnSuccess(response -> log.info("РЎРѕР·РґР°РЅРѕ {} С‚РµСЃС‚-РєРµР№СЃРѕРІ (С‡РµСЂРЅРѕРІРёРєРѕРІ) РґР»СЏ source={}",
                         itemCount, sourceId));
     }
 
@@ -277,148 +273,40 @@ public class TestCaseWorkflowService {
             return Mono.empty();
         }
 
-        return testModelSourceService.resolveTraceabilityPagesForPage(knowledgePageId)
-                .flatMapMany(pages -> {
-                    if (pages.isEmpty()) {
-                        return Flux.empty();
-                    }
-                    return Flux.fromIterable(testCaseIds)
-                            .flatMap(testCaseId -> managementService.getTestCaseEntity(testCaseId)
-                                    .flatMap(testCase -> {
-                                        KnowledgePage targetPage = selectBestTraceabilityPage(testCase, pages);
-                                        if (targetPage == null || targetPage.getId() == null) {
-                                            return Mono.empty();
-                                        }
-                                        return knowledgeTraceabilityService
-                                                .linkTestCaseToKnowledgePage(targetPage.getId(), testCase.getId())
-                                                .then();
-                                    })
-                                    .onErrorResume(error -> {
-                                        log.warn("Не удалось связать тест-кейс {} с knowledge-фрагментом: {}",
-                                                testCaseId, error.getMessage());
-                                        return Mono.empty();
-                                    }));
-                })
+        return knowledgePageRepository.findById(knowledgePageId)
+                .flatMapMany(page -> Flux.fromIterable(testCaseIds)
+                        .flatMap(testCaseId -> managementService.getTestCaseEntity(testCaseId)
+                                .flatMap(testCase -> knowledgeTraceabilityService
+                                        .linkTestCaseToKnowledgePage(page.getId(), testCase.getId())
+                                        .then())
+                                .onErrorResume(error -> {
+                                    log.warn("Could not link test case {} with knowledge page: {}",
+                                            testCaseId, error.getMessage());
+                                    return Mono.empty();
+                                })))
                 .then()
                 .onErrorResume(error -> {
-                    log.warn("Не удалось создать knowledge traceability для source {}: {}",
+                    log.warn("Could not create knowledge traceability for source {}: {}",
                             source.getId(), error.getMessage());
                     return Mono.empty();
                 });
     }
 
-    private KnowledgePage selectBestTraceabilityPage(TestCase testCase, List<KnowledgePage> pages) {
-        if (pages == null || pages.isEmpty()) {
-            return null;
-        }
-        if (pages.size() == 1) {
-            return pages.get(0);
-        }
-
-        String testText = String.join(" ",
-                safe(testCase.getTitle()),
-                safe(testCase.getDescription()),
-                safe(testCase.getExpectedResult()));
-
-        KnowledgePage bestPage = null;
-        int bestScore = 0;
-        for (KnowledgePage page : pages) {
-            int score = overlapScore(testText, safe(page.getTitle()) + " " + safe(page.getContent())) * 10
-                    + classificationAffinityScore(testCase, page);
-            if (score > bestScore) {
-                bestScore = score;
-                bestPage = page;
-            }
-        }
-
-        if (bestPage != null && bestScore > 0) {
-            return bestPage;
-        }
-
-        int fallbackIndex = Math.floorMod(Objects.hash(testCase.getId(), testCase.getTitle()), pages.size());
-        return pages.get(fallbackIndex);
-    }
-
-    private int classificationAffinityScore(TestCase testCase, KnowledgePage page) {
-        String requirementType = normalizeClassifierValue(page.getRequirementType());
-        String testType = testCase.getType() == null ? "" : testCase.getType().name();
-        String testPriority = testCase.getPriority() == null ? "" : testCase.getPriority().name();
-
-        int score = 0;
-        if ("SECURITY".equals(requirementType) && "SECURITY".equals(testType)) {
-            score += 18;
-        } else if ("PERFORMANCE".equals(requirementType) && "PERFORMANCE".equals(testType)) {
-            score += 18;
-        } else if ("USABILITY".equals(requirementType) && ("USABILITY".equals(testType) || "UI".equals(testType))) {
-            score += 14;
-        } else if ("AVAILABILITY".equals(requirementType) && ("E2E".equals(testType) || "SMOKE".equals(testType))) {
-            score += 10;
-        } else if ("BUSINESS_RULE".equals(requirementType) && Set.of("POSITIVE", "NEGATIVE", "EDGE_CASE").contains(testType)) {
-            score += 10;
-        } else if ("CONSTRAINT".equals(requirementType) && Set.of("NEGATIVE", "EDGE_CASE").contains(testType)) {
-            score += 10;
-        } else if ("FUNCTIONAL".equals(requirementType) && Set.of("POSITIVE", "API", "UI", "E2E", "INTEGRATION").contains(testType)) {
-            score += 7;
-        }
-
-        String requirementPriority = normalizeClassifierValue(page.getRequirementPriority());
-        if ("CRITICAL".equals(requirementPriority) && "CRITICAL".equals(testPriority)) {
-            score += 4;
-        } else if ("HIGH".equals(requirementPriority) && ("HIGH".equals(testPriority) || "CRITICAL".equals(testPriority))) {
-            score += 3;
-        }
-
-        return score;
-    }
-
-    private int overlapScore(String left, String right) {
-        Set<String> leftTokens = tokens(left);
-        if (leftTokens.isEmpty()) {
-            return 0;
-        }
-        Set<String> rightTokens = tokens(right);
-        int score = 0;
-        for (String token : leftTokens) {
-            if (rightTokens.contains(token)) {
-                score++;
-            }
-        }
-        return score;
-    }
-
-    private Set<String> tokens(String value) {
-        if (value == null || value.isBlank()) {
-            return Set.of();
-        }
-        return java.util.Arrays.stream(value.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{Nd}]+"))
-                .map(String::trim)
-                .filter(token -> token.length() > 2)
-                .collect(Collectors.toSet());
-    }
-
-    private String safe(String value) {
-        return value == null ? "" : value;
-    }
-
-    private String normalizeClassifierValue(String value) {
-        return value == null ? "" : value.trim().toUpperCase(Locale.ROOT);
-    }
-
     private Mono<TestCaseWorkflow> handleWorkflowError(UUID workflowId, String assignedTo, String errorMessage) {
         return managementService.pauseWorkflow(workflowId, assignedTo,
                         "{\"error\": \"" + errorMessage.replace("\"", "'") + "\"}")
-                .doOnSuccess(w -> log.warn("Workflow {} остановлен из-за ошибки: {}", workflowId, errorMessage));
+                .doOnSuccess(w -> log.warn("Workflow {} РѕСЃС‚Р°РЅРѕРІР»РµРЅ РёР·-Р·Р° РѕС€РёР±РєРё: {}", workflowId, errorMessage));
     }
 
-    // ==================== ЭТАП 2: Детализация в Тест-кейсы ====================
+    // ==================== Р­РўРђРџ 2: Р”РµС‚Р°Р»РёР·Р°С†РёСЏ РІ РўРµСЃС‚-РєРµР№СЃС‹ ====================
 
     public Mono<List<TestCaseResponse>> startTestCaseGeneration(UUID draftId, GenerateTestCasesRequest request, String initiatedBy) {
-        log.info("Запуск детализации тест-кейсов для draft={} by {}", draftId, initiatedBy);
+        log.info("Р—Р°РїСѓСЃРє РґРµС‚Р°Р»РёР·Р°С†РёРё С‚РµСЃС‚-РєРµР№СЃРѕРІ РґР»СЏ draft={} by {}", draftId, initiatedBy);
 
         return managementService.getDraftEntity(draftId)
                 .flatMap(draft -> {
                     if (draft.getStatus() != ChecklistDraft.DraftStatus.APPROVED) {
-                        return Mono.error(new IllegalStateException("Черновик должен быть одобрен перед детализацией"));
+                        return Mono.error(new IllegalStateException("Р§РµСЂРЅРѕРІРёРє РґРѕР»Р¶РµРЅ Р±С‹С‚СЊ РѕРґРѕР±СЂРµРЅ РїРµСЂРµРґ РґРµС‚Р°Р»РёР·Р°С†РёРµР№"));
                     }
                     return managementService.getSourceEntity(draft.getSourceId())
                             .map(source -> Map.entry(draft, source));
@@ -461,7 +349,7 @@ public class TestCaseWorkflowService {
                                         }))
                                         .collect(Collectors.toList());
                             } catch (Exception e) {
-                                log.error("Ошибка десериализации draftItems: {}", e.getMessage());
+                                log.error("РћС€РёР±РєР° РґРµСЃРµСЂРёР°Р»РёР·Р°С†РёРё draftItems: {}", e.getMessage());
                             }
                         }
                     }
@@ -504,7 +392,7 @@ public class TestCaseWorkflowService {
                             .map(related -> appendRelatedContext(baseContent, related));
                 })
                 .onErrorResume(e -> {
-                    log.warn("Не удалось обогатить контент детализации для source {}: {}", source.getId(), e.getMessage());
+                    log.warn("РќРµ СѓРґР°Р»РѕСЃСЊ РѕР±РѕРіР°С‚РёС‚СЊ РєРѕРЅС‚РµРЅС‚ РґРµС‚Р°Р»РёР·Р°С†РёРё РґР»СЏ source {}: {}", source.getId(), e.getMessage());
                     return Mono.just(baseContent);
                 });
     }
@@ -650,30 +538,30 @@ public class TestCaseWorkflowService {
             GenerateTestCasesRequest request, String initiatedBy) {
 
         if (results.isEmpty()) {
-            return handleWorkflowError(workflowId, initiatedBy, "Агент не вернул результат")
-                    .then(Mono.error(new RuntimeException("Агент не вернул результат")));
+            return handleWorkflowError(workflowId, initiatedBy, "РђРіРµРЅС‚ РЅРµ РІРµСЂРЅСѓР» СЂРµР·СѓР»СЊС‚Р°С‚")
+                    .then(Mono.error(new RuntimeException("РђРіРµРЅС‚ РЅРµ РІРµСЂРЅСѓР» СЂРµР·СѓР»СЊС‚Р°С‚")));
         }
 
         AgentResult result = results.get(0);
         if (result.status() == AgentResult.Status.FAILURE) {
             return handleWorkflowError(workflowId, initiatedBy, result.summary())
-                    .then(Mono.error(new RuntimeException("Ошибка детализации: " + result.summary())));
+                    .then(Mono.error(new RuntimeException("РћС€РёР±РєР° РґРµС‚Р°Р»РёР·Р°С†РёРё: " + result.summary())));
         }
 
-        // Теперь агент возвращает testCaseIds вместо полных объектов TestCase
+        // РўРµРїРµСЂСЊ Р°РіРµРЅС‚ РІРѕР·РІСЂР°С‰Р°РµС‚ testCaseIds РІРјРµСЃС‚Рѕ РїРѕР»РЅС‹С… РѕР±СЉРµРєС‚РѕРІ TestCase
         @SuppressWarnings("unchecked")
         List<String> testCaseIds = (List<String>) result.details().get("testCaseIds");
 
         if (testCaseIds == null || testCaseIds.isEmpty()) {
-            return handleWorkflowError(workflowId, initiatedBy, "Агент не вернул ID тест-кейсов")
-                    .then(Mono.error(new RuntimeException("Агент не вернул ID тест-кейсов")));
+            return handleWorkflowError(workflowId, initiatedBy, "РђРіРµРЅС‚ РЅРµ РІРµСЂРЅСѓР» ID С‚РµСЃС‚-РєРµР№СЃРѕРІ")
+                    .then(Mono.error(new RuntimeException("РђРіРµРЅС‚ РЅРµ РІРµСЂРЅСѓР» ID С‚РµСЃС‚-РєРµР№СЃРѕРІ")));
         }
 
-        // Загружаем созданные тест-кейсы из БД по их ID
+        // Р—Р°РіСЂСѓР¶Р°РµРј СЃРѕР·РґР°РЅРЅС‹Рµ С‚РµСЃС‚-РєРµР№СЃС‹ РёР· Р‘Р” РїРѕ РёС… ID
         return Flux.fromIterable(testCaseIds)
                 .flatMap(testCaseId -> managementService.getTestCaseEntity(UUID.fromString(testCaseId))
                         .flatMap(tc -> {
-                            // Десериализация JSON полей
+                            // Р”РµСЃРµСЂРёР°Р»РёР·Р°С†РёСЏ JSON РїРѕР»РµР№
                             List<TestCaseStep> steps = List.of();
                             Map<String, Object> testData = Map.of();
                             try {
@@ -686,7 +574,7 @@ public class TestCaseWorkflowService {
                                     });
                                 }
                             } catch (Exception e) {
-                                log.error("Ошибка десериализации JSON полей тест-кейса {}: {}", testCaseId, e.getMessage());
+                                log.error("РћС€РёР±РєР° РґРµСЃРµСЂРёР°Р»РёР·Р°С†РёРё JSON РїРѕР»РµР№ С‚РµСЃС‚-РєРµР№СЃР° {}: {}", testCaseId, e.getMessage());
                             }
 
                             var createRequest = new CreateTestCaseRequest(
@@ -705,12 +593,12 @@ public class TestCaseWorkflowService {
                             );
                             return managementService.createTestCase(createRequest, "test-case-detail-agent")
                                     .onErrorResume(e -> {
-                                        log.error("Ошибка сохранения тест-кейса '{}': {}", tc.getTitle(), e.getMessage());
+                                        log.error("РћС€РёР±РєР° СЃРѕС…СЂР°РЅРµРЅРёСЏ С‚РµСЃС‚-РєРµР№СЃР° '{}': {}", tc.getTitle(), e.getMessage());
                                         return Mono.empty();
                                     });
                         })
                         .onErrorResume(e -> {
-                            log.error("Ошибка загрузки тест-кейса {}: {}", testCaseId, e.getMessage());
+                            log.error("РћС€РёР±РєР° Р·Р°РіСЂСѓР·РєРё С‚РµСЃС‚-РєРµР№СЃР° {}: {}", testCaseId, e.getMessage());
                             return Mono.empty();
                         })
                 )
@@ -721,32 +609,32 @@ public class TestCaseWorkflowService {
                                     "{\"testCaseCount\": " + savedTestCases.size() + "}")
                             .thenReturn(savedTestCases);
                 })
-                .doOnSuccess(savedTestCases -> log.info("Создано {} тест-кейсов из черновика {}, ожидают ревью",
+                .doOnSuccess(savedTestCases -> log.info("РЎРѕР·РґР°РЅРѕ {} С‚РµСЃС‚-РєРµР№СЃРѕРІ РёР· С‡РµСЂРЅРѕРІРёРєР° {}, РѕР¶РёРґР°СЋС‚ СЂРµРІСЊСЋ",
                         savedTestCases.size(), draftId));
     }
 
-    // ==================== Возобновление Workflow ====================
+    // ==================== Р’РѕР·РѕР±РЅРѕРІР»РµРЅРёРµ Workflow ====================
 
     public Mono<Void> resumeWorkflow(UUID workflowId, String resumedBy) {
-        log.info("Возобновление workflow {} by {}", workflowId, resumedBy);
+        log.info("Р’РѕР·РѕР±РЅРѕРІР»РµРЅРёРµ workflow {} by {}", workflowId, resumedBy);
 
         return managementService.getWorkflow(workflowId)
                 .flatMap(workflow -> {
                     if (workflow.getStageStatus() != TestCaseWorkflow.StageStatus.PAUSED_WAITING_HUMAN) {
-                        return Mono.error(new IllegalStateException("Workflow не находится в состоянии паузы"));
+                        return Mono.error(new IllegalStateException("Workflow РЅРµ РЅР°С…РѕРґРёС‚СЃСЏ РІ СЃРѕСЃС‚РѕСЏРЅРёРё РїР°СѓР·С‹"));
                     }
                     return managementService.completeWorkflow(workflowId);
                 })
                 .then();
     }
 
-    // ==================== Автоматические переходы статусов ====================
+    // ==================== РђРІС‚РѕРјР°С‚РёС‡РµСЃРєРёРµ РїРµСЂРµС…РѕРґС‹ СЃС‚Р°С‚СѓСЃРѕРІ ====================
 
     /**
-     * Перевод тест-кейса в статус DETAILING при запуске детализации.
+     * РџРµСЂРµРІРѕРґ С‚РµСЃС‚-РєРµР№СЃР° РІ СЃС‚Р°С‚СѓСЃ DETAILING РїСЂРё Р·Р°РїСѓСЃРєРµ РґРµС‚Р°Р»РёР·Р°С†РёРё.
      */
     public Mono<TestCase> startDetailing(UUID testCaseId, String userName) {
-        log.info("Перевод тест-кейса {} в статус DETAILING by {}", testCaseId, userName);
+        log.info("РџРµСЂРµРІРѕРґ С‚РµСЃС‚-РєРµР№СЃР° {} РІ СЃС‚Р°С‚СѓСЃ DETAILING by {}", testCaseId, userName);
 
         return managementService.getTestCaseEntity(testCaseId)
                 .filter(tc -> tc.getStatus() == TestCaseStatus.DRAFT)
@@ -756,14 +644,14 @@ public class TestCaseWorkflowService {
                     return managementService.saveTestCaseEntity(tc);
                 })
                 .switchIfEmpty(Mono.error(new WorkflowException(
-                        "Тест-кейс не найден или не в статусе DRAFT")));
+                        "РўРµСЃС‚-РєРµР№СЃ РЅРµ РЅР°Р№РґРµРЅ РёР»Рё РЅРµ РІ СЃС‚Р°С‚СѓСЃРµ DRAFT")));
     }
 
     /**
-     * Перевод в PENDING_APPROVAL после генерации/детализации.
+     * РџРµСЂРµРІРѕРґ РІ PENDING_APPROVAL РїРѕСЃР»Рµ РіРµРЅРµСЂР°С†РёРё/РґРµС‚Р°Р»РёР·Р°С†РёРё.
      */
     public Mono<TestCase> submitForApproval(UUID testCaseId, UUID approvalId, String userName) {
-        log.info("Перевод тест-кейса {} в статус PENDING_APPROVAL by {}", testCaseId, userName);
+        log.info("РџРµСЂРµРІРѕРґ С‚РµСЃС‚-РєРµР№СЃР° {} РІ СЃС‚Р°С‚СѓСЃ PENDING_APPROVAL by {}", testCaseId, userName);
 
         return managementService.getTestCaseEntity(testCaseId)
                 .filter(tc -> tc.getStatus() == TestCaseStatus.DETAILING
@@ -773,18 +661,18 @@ public class TestCaseWorkflowService {
                     tc.setUpdatedBy(userName);
                     return managementService.saveTestCaseEntity(tc)
                             .doOnSuccess(saved -> log.info(
-                                    "Тест-кейс {} переведён в PENDING_APPROVAL, approvalId={}",
+                                    "РўРµСЃС‚-РєРµР№СЃ {} РїРµСЂРµРІРµРґС‘РЅ РІ PENDING_APPROVAL, approvalId={}",
                                     saved.getId(), approvalId));
                 })
                 .switchIfEmpty(Mono.error(new WorkflowException(
-                        "Тест-кейс не найден или не в статусе DETAILING/EDITING")));
+                        "РўРµСЃС‚-РєРµР№СЃ РЅРµ РЅР°Р№РґРµРЅ РёР»Рё РЅРµ РІ СЃС‚Р°С‚СѓСЃРµ DETAILING/EDITING")));
     }
 
     /**
-     * Утверждение тест-кейса.
+     * РЈС‚РІРµСЂР¶РґРµРЅРёРµ С‚РµСЃС‚-РєРµР№СЃР°.
      */
     public Mono<TestCase> approve(UUID testCaseId, String approvedBy) {
-        log.info("Утверждение тест-кейса {} by {}", testCaseId, approvedBy);
+        log.info("РЈС‚РІРµСЂР¶РґРµРЅРёРµ С‚РµСЃС‚-РєРµР№СЃР° {} by {}", testCaseId, approvedBy);
 
         return managementService.getTestCaseEntity(testCaseId)
                 .filter(tc -> tc.getStatus() == TestCaseStatus.PENDING_APPROVAL)
@@ -794,17 +682,17 @@ public class TestCaseWorkflowService {
                     tc.setApprovedAt(java.time.OffsetDateTime.now());
                     tc.setUpdatedBy(approvedBy);
                     return managementService.saveTestCaseEntity(tc)
-                            .doOnSuccess(saved -> log.info("Тест-кейс {} утверждён", saved.getId()));
+                            .doOnSuccess(saved -> log.info("РўРµСЃС‚-РєРµР№СЃ {} СѓС‚РІРµСЂР¶РґС‘РЅ", saved.getId()));
                 })
                 .switchIfEmpty(Mono.error(new WorkflowException(
-                        "Тест-кейс не найден или не в статусе PENDING_APPROVAL")));
+                        "РўРµСЃС‚-РєРµР№СЃ РЅРµ РЅР°Р№РґРµРЅ РёР»Рё РЅРµ РІ СЃС‚Р°С‚СѓСЃРµ PENDING_APPROVAL")));
     }
 
     /**
-     * Активация утвержденного тест-кейса.
+     * РђРєС‚РёРІР°С†РёСЏ СѓС‚РІРµСЂР¶РґРµРЅРЅРѕРіРѕ С‚РµСЃС‚-РєРµР№СЃР°.
      */
     public Mono<TestCase> activate(UUID testCaseId, String userName) {
-        log.info("Активация тест-кейса {} by {}", testCaseId, userName);
+        log.info("РђРєС‚РёРІР°С†РёСЏ С‚РµСЃС‚-РєРµР№СЃР° {} by {}", testCaseId, userName);
 
         return managementService.getTestCaseEntity(testCaseId)
                 .filter(tc -> tc.getStatus() == TestCaseStatus.APPROVED)
@@ -812,37 +700,37 @@ public class TestCaseWorkflowService {
                     tc.setStatus(TestCaseStatus.ACTIVE);
                     tc.setUpdatedBy(userName);
                     return managementService.saveTestCaseEntity(tc)
-                            .doOnSuccess(saved -> log.info("Тест-кейс {} активирован", saved.getId()));
+                            .doOnSuccess(saved -> log.info("РўРµСЃС‚-РєРµР№СЃ {} Р°РєС‚РёРІРёСЂРѕРІР°РЅ", saved.getId()));
                 })
                 .switchIfEmpty(Mono.error(new WorkflowException(
-                        "Тест-кейс не найден или не в статусе APPROVED")));
+                        "РўРµСЃС‚-РєРµР№СЃ РЅРµ РЅР°Р№РґРµРЅ РёР»Рё РЅРµ РІ СЃС‚Р°С‚СѓСЃРµ APPROVED")));
     }
 
     /**
-     * Отклонение с возвратом на редактирование.
+     * РћС‚РєР»РѕРЅРµРЅРёРµ СЃ РІРѕР·РІСЂР°С‚РѕРј РЅР° СЂРµРґР°РєС‚РёСЂРѕРІР°РЅРёРµ.
      */
     public Mono<TestCase> reject(UUID testCaseId, String reason, String rejectedBy) {
-        log.info("Отклонение тест-кейса {} by {}. Причина: {}", testCaseId, rejectedBy, reason);
+        log.info("РћС‚РєР»РѕРЅРµРЅРёРµ С‚РµСЃС‚-РєРµР№СЃР° {} by {}. РџСЂРёС‡РёРЅР°: {}", testCaseId, rejectedBy, reason);
 
         return managementService.getTestCaseEntity(testCaseId)
                 .filter(tc -> tc.getStatus() == TestCaseStatus.PENDING_APPROVAL)
                 .flatMap(tc -> {
                     tc.setStatus(TestCaseStatus.EDITING);
                     tc.setUpdatedBy(rejectedBy);
-                    // Сохраняем причину отклонения в метаданных (если есть поле metadata)
+                    // РЎРѕС…СЂР°РЅСЏРµРј РїСЂРёС‡РёРЅСѓ РѕС‚РєР»РѕРЅРµРЅРёСЏ РІ РјРµС‚Р°РґР°РЅРЅС‹С… (РµСЃР»Рё РµСЃС‚СЊ РїРѕР»Рµ metadata)
                     return managementService.saveTestCaseEntity(tc)
-                            .doOnSuccess(saved -> log.info("Тест-кейс {} отклонён и возвращён на редактирование",
+                            .doOnSuccess(saved -> log.info("РўРµСЃС‚-РєРµР№СЃ {} РѕС‚РєР»РѕРЅС‘РЅ Рё РІРѕР·РІСЂР°С‰С‘РЅ РЅР° СЂРµРґР°РєС‚РёСЂРѕРІР°РЅРёРµ",
                                     saved.getId()));
                 })
                 .switchIfEmpty(Mono.error(new WorkflowException(
-                        "Тест-кейс не найден или не в статусе PENDING_APPROVAL")));
+                        "РўРµСЃС‚-РєРµР№СЃ РЅРµ РЅР°Р№РґРµРЅ РёР»Рё РЅРµ РІ СЃС‚Р°С‚СѓСЃРµ PENDING_APPROVAL")));
     }
 
     /**
-     * Перевод тест-кейса в архив.
+     * РџРµСЂРµРІРѕРґ С‚РµСЃС‚-РєРµР№СЃР° РІ Р°СЂС…РёРІ.
      */
     public Mono<TestCase> archive(UUID testCaseId, String userName) {
-        log.info("Архивирование тест-кейса {} by {}", testCaseId, userName);
+        log.info("РђСЂС…РёРІРёСЂРѕРІР°РЅРёРµ С‚РµСЃС‚-РєРµР№СЃР° {} by {}", testCaseId, userName);
 
         return managementService.getTestCaseEntity(testCaseId)
                 .filter(tc -> tc.getStatus() != TestCaseStatus.ARCHIVED)
@@ -850,13 +738,13 @@ public class TestCaseWorkflowService {
                     tc.setStatus(TestCaseStatus.ARCHIVED);
                     tc.setUpdatedBy(userName);
                     return managementService.saveTestCaseEntity(tc)
-                            .doOnSuccess(saved -> log.info("Тест-кейс {} архивирован", saved.getId()));
+                            .doOnSuccess(saved -> log.info("РўРµСЃС‚-РєРµР№СЃ {} Р°СЂС…РёРІРёСЂРѕРІР°РЅ", saved.getId()));
                 })
                 .switchIfEmpty(Mono.error(new WorkflowException(
-                        "Тест-кейс не найден или уже архивирован")));
+                        "РўРµСЃС‚-РєРµР№СЃ РЅРµ РЅР°Р№РґРµРЅ РёР»Рё СѓР¶Рµ Р°СЂС…РёРІРёСЂРѕРІР°РЅ")));
     }
 
-    // ==================== Статистика ====================
+    // ==================== РЎС‚Р°С‚РёСЃС‚РёРєР° ====================
 
     public Mono<Map<String, Object>> getWorkflowStats(String userName) {
         return managementService.countPendingReviews(userName)

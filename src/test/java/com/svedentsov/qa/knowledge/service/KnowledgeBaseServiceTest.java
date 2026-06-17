@@ -33,9 +33,6 @@ class KnowledgeBaseServiceTest {
     @Mock
     private IndexingPipelineService indexingPipelineService;
 
-    @Mock
-    private KnowledgeSpaceService knowledgeSpaceService;
-
     private KnowledgeBaseService service;
 
     @BeforeEach
@@ -43,8 +40,7 @@ class KnowledgeBaseServiceTest {
         service = new KnowledgeBaseService(
                 repository,
                 treeNodeRepository,
-                indexingPipelineService,
-                knowledgeSpaceService
+                indexingPipelineService
         );
     }
 
@@ -66,8 +62,30 @@ class KnowledgeBaseServiceTest {
         StepVerifier.create(service.savePage(page))
                 .assertNext(saved -> {
                     assertThat(saved.getSourceFileId()).isNull();
-                    assertThat(saved.getSourceFragmentType()).isNull();
-                    assertThat(saved.getTestModelSource()).isFalse();
+                    assertThat(saved.getStatus()).isEqualTo("PENDING");
+                    assertThat(saved.getErrorMessage()).isNull();
+                })
+                .verifyComplete();
+
+        verify(indexingPipelineService, never()).process(any());
+    }
+
+    @Test
+    void savePageAllowsNewManualPageWithoutSpace() {
+        KnowledgePage page = KnowledgePage.builder()
+                .title("Manual page")
+                .content("Manual content")
+                .build();
+
+        when(repository.save(any(KnowledgePage.class))).thenAnswer(invocation -> {
+            KnowledgePage saved = invocation.getArgument(0);
+            saved.setId(UUID.randomUUID());
+            return Mono.just(saved);
+        });
+
+        StepVerifier.create(service.savePage(page))
+                .assertNext(saved -> {
+                    assertThat(saved.getSpaceId()).isNull();
                     assertThat(saved.getStatus()).isEqualTo("PENDING");
                 })
                 .verifyComplete();
@@ -76,25 +94,15 @@ class KnowledgeBaseServiceTest {
     }
 
     @Test
-    void savePagePreservesSourceMetadataWhenEditorPayloadOmitsIt() {
+    void savePagePreservesSourceFileWhenEditorPayloadOmitsIt() {
         UUID pageId = UUID.randomUUID();
         UUID fileId = UUID.randomUUID();
-        UUID sourcePageId = UUID.randomUUID();
-        UUID runId = UUID.randomUUID();
         KnowledgePage existing = KnowledgePage.builder()
                 .id(pageId)
                 .title("Original")
                 .content("Original content")
                 .sourceFileId(fileId)
-                .sourcePageId(sourcePageId)
-                .sourceFragmentId("REQ-1")
-                .sourceFragmentType("REQUIREMENT")
-                .sourcePath("Section 1")
-                .sourceOrder(1)
-                .sourceContentHash("abc123")
-                .decompositionRunId(runId)
-                .testModelSource(true)
-                .changeDescription("Imported fragment")
+                .changeDescription("Imported from file")
                 .build();
         KnowledgePage incoming = KnowledgePage.builder()
                 .id(pageId)
@@ -110,21 +118,37 @@ class KnowledgeBaseServiceTest {
                     assertThat(saved.getTitle()).isEqualTo("Edited");
                     assertThat(saved.getContent()).isEqualTo("Edited content");
                     assertThat(saved.getSourceFileId()).isEqualTo(fileId);
-                    assertThat(saved.getSourcePageId()).isEqualTo(sourcePageId);
-                    assertThat(saved.getSourceFragmentId()).isEqualTo("REQ-1");
-                    assertThat(saved.getSourceFragmentType()).isEqualTo("REQUIREMENT");
-                    assertThat(saved.getSourcePath()).isEqualTo("Section 1");
-                    assertThat(saved.getSourceOrder()).isEqualTo(1);
-                    assertThat(saved.getSourceContentHash()).isEqualTo("abc123");
-                    assertThat(saved.getDecompositionRunId()).isEqualTo(runId);
-                    assertThat(saved.getTestModelSource()).isTrue();
-                    assertThat(saved.getChangeDescription()).isEqualTo("Imported fragment");
+                    assertThat(saved.getChangeDescription()).isEqualTo("Imported from file");
                 })
                 .verifyComplete();
 
         ArgumentCaptor<KnowledgePage> savedCaptor = ArgumentCaptor.forClass(KnowledgePage.class);
         verify(repository).save(savedCaptor.capture());
         assertThat(savedCaptor.getValue().getStatus()).isEqualTo("PENDING");
+        verify(indexingPipelineService, never()).process(any());
+    }
+
+    @Test
+    void updatePageSpaceMovesPageAndDropsOldTreeNode() {
+        UUID pageId = UUID.randomUUID();
+        UUID oldSpaceId = UUID.randomUUID();
+        UUID newSpaceId = UUID.randomUUID();
+        KnowledgePage existing = KnowledgePage.builder()
+                .id(pageId)
+                .title("Page")
+                .content("Content")
+                .spaceId(oldSpaceId)
+                .build();
+
+        when(repository.findById(pageId)).thenReturn(Mono.just(existing));
+        when(repository.save(any(KnowledgePage.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        when(treeNodeRepository.deleteByItemTypeAndItemId("PAGE", pageId)).thenReturn(Mono.just(1));
+
+        StepVerifier.create(service.updatePageSpace(pageId, newSpaceId))
+                .assertNext(saved -> assertThat(saved.getSpaceId()).isEqualTo(newSpaceId))
+                .verifyComplete();
+
+        verify(treeNodeRepository).deleteByItemTypeAndItemId("PAGE", pageId);
         verify(indexingPipelineService, never()).process(any());
     }
 }

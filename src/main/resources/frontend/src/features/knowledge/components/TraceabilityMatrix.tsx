@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+﻿import React, { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Table,
@@ -21,7 +21,6 @@ import {
   LinkInfo
 } from '../api/knowledgeTraceabilityApi';
 import { useRouter } from '../../../hooks/useRouter';
-import { getRequirementPriorityLabel, getRequirementTypeLabel } from '../utils/requirementMetadata';
 import styles from './TraceabilityMatrix.module.css';
 
 interface TraceabilityMatrixProps {
@@ -290,13 +289,6 @@ export const TraceabilityMatrix: React.FC<TraceabilityMatrixProps> = ({
                       <FileText size={14} />
                       <span className={styles.pageTitle}>{page.title}</span>
                     </div>
-                    {(page.requirementType || page.requirementPriority) && (
-                      <span className={styles.requirementMeta}>
-                        {[getRequirementTypeLabel(page.requirementType), getRequirementPriorityLabel(page.requirementPriority)]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </span>
-                    )}
                     <span className={styles.linkCount}>
                       {page.linkedTestCasesCount} тестов
                     </span>
@@ -347,3 +339,4 @@ export const TraceabilityMatrix: React.FC<TraceabilityMatrixProps> = ({
 };
 
 export default TraceabilityMatrix;
+

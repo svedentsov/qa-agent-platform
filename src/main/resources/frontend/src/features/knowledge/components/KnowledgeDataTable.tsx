@@ -1,13 +1,18 @@
-import React, { useMemo, useCallback, useState } from 'react';
-import { Trash2, Download, Loader2, Play, FolderPlus, Edit } from 'lucide-react';
+﻿import React, { useMemo, useCallback, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Trash2, Download, Loader2, Play, FolderPlus, Edit, MoveRight } from 'lucide-react';
 import { UnifiedItem, SortBy, SortDirection } from '../types';
 import { formatShortDate } from '../utils';
 import { api } from '../../../api';
+import * as knowledgeApi from '../api/knowledgeApi';
+import * as spaceApi from '../api/spaceApi';
 import toast from 'react-hot-toast';
 import {
   DataTable,
   ColumnDef,
   CHECKBOX_COLUMN_WIDTH,
+  InlineEditableSelect,
+  InlineEditableSelectOption,
   SortState,
   useTableSettings,
 } from '../../../components/table';
@@ -15,7 +20,6 @@ import { RowActionsMenu, RowActionItem } from '../../../components/menu';
 import { KnowledgeTitleCell } from './KnowledgeTitleCell';
 import { SizeCell } from './SizeCell';
 import { StatusBadge } from './StatusBadge';
-import { getRequirementPriorityLabel, getRequirementTypeLabel } from '../utils/requirementMetadata';
 import styles from '../../../components/table/styles/Table.module.css';
 
 interface KnowledgeDataTableProps {
@@ -33,6 +37,7 @@ interface KnowledgeDataTableProps {
   onView: (item: UnifiedItem) => void;
   onDelete: (item: UnifiedItem) => void;
   onEdit?: (item: UnifiedItem) => void;
+  onMoveToSpace?: (item: UnifiedItem) => void;
   onGenerateTests?: (item: UnifiedItem) => void;
   onLinkToProject?: (item: UnifiedItem) => void;
 }
@@ -47,15 +52,62 @@ const DEFAULT_COLUMNS: ColumnDef<UnifiedItem>[] = [
   { key: 'actions', label: '', width: '50px', sortable: false, visible: true, order: 6, align: 'right' },
 ];
 
-const getFileTypeLabel = (item: UnifiedItem): string => {
-  if (item.testModelSource) {
-    return [
-      'Фрагмент',
-      getRequirementTypeLabel(item.requirementType),
-      getRequirementPriorityLabel(item.requirementPriority),
-    ].filter(Boolean).join(' · ');
-  }
+const COMPACT_COLUMN_WIDTHS: Record<string, string> = {
+  title: 'minmax(120px, 2fr)',
+  fileType: '82px',
+  size: '76px',
+  date: '92px',
+  status: '44px',
+  actions: '40px',
+};
 
+const SPACE_COLUMN: ColumnDef<UnifiedItem> = {
+  key: 'space',
+  label: 'Пространство',
+  width: '112px',
+  sortable: false,
+  visible: true,
+  order: 1.5,
+};
+
+
+const KNOWLEDGE_COLUMNS: ColumnDef<UnifiedItem>[] = [
+  ...DEFAULT_COLUMNS.flatMap((column) => {
+    const compactColumn = {
+      ...column,
+      width: COMPACT_COLUMN_WIDTHS[column.key] ?? column.width,
+    };
+
+    return column.key === 'title' ? [compactColumn, SPACE_COLUMN] : [compactColumn];
+  }),
+];
+
+const NO_SPACE_VALUE = '__NO_SPACE__';
+
+
+const FILE_TYPE_OPTIONS: InlineEditableSelectOption[] = [
+  { value: 'text/plain', label: 'TXT' },
+  { value: 'text/markdown', label: 'MD' },
+  { value: 'application/json', label: 'JSON' },
+  { value: 'application/xml', label: 'XML (application)' },
+  { value: 'text/xml', label: 'XML (text)' },
+  { value: 'application/pdf', label: 'PDF' },
+  { value: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', label: 'DOCX' },
+  { value: 'application/msword', label: 'DOC' },
+  { value: 'text/x-java-source', label: 'JAVA' },
+  { value: 'text/yaml', label: 'YAML (text)' },
+  { value: 'application/yaml', label: 'YAML (application)' },
+];
+
+const FILE_TYPE_LABEL_BY_VALUE = new Map(FILE_TYPE_OPTIONS.map((option) => [option.value, option.label]));
+const FILE_TYPE_DISPLAY_LABEL_BY_VALUE = new Map([
+  ['application/xml', 'XML'],
+  ['text/xml', 'XML'],
+  ['text/yaml', 'YAML'],
+  ['application/yaml', 'YAML'],
+]);
+
+const getFileTypeLabel = (item: UnifiedItem): string => {
   if (item.type === 'page') {
     return 'Страница';
   }
@@ -68,6 +120,17 @@ const getFileTypeLabel = (item: UnifiedItem): string => {
   }
 
   return item.mimeType?.split('/').pop()?.toUpperCase() || 'Файл';
+};
+
+const getMimeTypeLabel = (mimeType?: string): string => {
+  if (!mimeType) {
+    return 'Файл';
+  }
+
+  return FILE_TYPE_DISPLAY_LABEL_BY_VALUE.get(mimeType)
+    ?? FILE_TYPE_LABEL_BY_VALUE.get(mimeType)
+    ?? mimeType.split('/').pop()?.replace(/[-_]+/g, ' ').trim().toUpperCase()
+    ?? mimeType;
 };
 
 export const KnowledgeDataTable: React.FC<KnowledgeDataTableProps> = ({
@@ -85,10 +148,105 @@ export const KnowledgeDataTable: React.FC<KnowledgeDataTableProps> = ({
   onView,
   onDelete,
   onEdit,
+  onMoveToSpace,
   onGenerateTests,
   onLinkToProject,
 }) => {
+  const queryClient = useQueryClient();
   const [downloadingIds, setDownloadingIds] = useState<Set<string>>(new Set());
+  const { data: spaces = [] } = useQuery({
+    queryKey: ['knowledgeSpaces'],
+    queryFn: spaceApi.getSpaces,
+  });
+
+  const spaceNameById = useMemo(
+    () => new Map(spaces.map((space) => [space.id, space.name])),
+    [spaces]
+  );
+
+  const invalidateKnowledgeLists = useCallback(async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['knowledge-pages'] }),
+      queryClient.invalidateQueries({ queryKey: ['files'] }),
+      queryClient.invalidateQueries({ queryKey: ['knowledge-page-tree'] }),
+      queryClient.invalidateQueries({ queryKey: ['knowledgeSpaces'] }),
+      queryClient.invalidateQueries({ queryKey: ['space-pages'] }),
+      queryClient.invalidateQueries({ queryKey: ['space-files'] }),
+    ]);
+  }, [queryClient]);
+
+  const updateSpaceMutation = useMutation({
+    mutationFn: ({ item, spaceId }: { item: UnifiedItem; spaceId: string | null }) => {
+      if (item.type === 'page') {
+        return knowledgeApi.updateKnowledgePageSpace(item.id, { spaceId });
+      }
+
+      if (item.type === 'file') {
+        return knowledgeApi.updateFileSpace(item.id, { spaceId });
+      }
+
+      return Promise.resolve(null);
+    },
+    onSuccess: async () => {
+      await invalidateKnowledgeLists();
+      toast.success('Пространство обновлено');
+    },
+    onError: () => {
+      toast.error('Не удалось обновить пространство');
+    },
+  });
+
+  const updateFileTypeMutation = useMutation({
+    mutationFn: ({ item, mimeType }: { item: UnifiedItem; mimeType: string }) => {
+      return knowledgeApi.updateFileMimeType(item.id, { mimeType });
+    },
+    onSuccess: async () => {
+      await invalidateKnowledgeLists();
+      toast.success('Тип файла обновлен');
+    },
+    onError: () => {
+      toast.error('Не удалось обновить тип файла');
+    },
+  });
+
+
+  const getSpaceOptions = useCallback((item: UnifiedItem): InlineEditableSelectOption[] => {
+    const availableSpaces = spaces.filter((space) => space.status === 'ACTIVE' || space.id === item.spaceId);
+
+    return [
+      { value: NO_SPACE_VALUE, label: 'Без пространства' },
+      ...availableSpaces.map((space) => ({ value: space.id, label: space.name })),
+    ];
+  }, [spaces]);
+
+  const getSpaceLabel = useCallback((value: string) => {
+    if (value === NO_SPACE_VALUE) {
+      return 'Без пространства';
+    }
+
+    return spaceNameById.get(value) ?? '—';
+  }, [spaceNameById]);
+
+  const getFileTypeOptions = useCallback((item: UnifiedItem): InlineEditableSelectOption[] => {
+    if (!item.mimeType || FILE_TYPE_LABEL_BY_VALUE.has(item.mimeType)) {
+      return FILE_TYPE_OPTIONS;
+    }
+
+    return [
+      { value: item.mimeType, label: getFileTypeLabel(item) },
+      ...FILE_TYPE_OPTIONS,
+    ];
+  }, []);
+
+  const handleSpaceChange = useCallback(async (item: UnifiedItem, option: InlineEditableSelectOption) => {
+    const spaceId = option.value === NO_SPACE_VALUE ? null : option.value;
+    await updateSpaceMutation.mutateAsync({ item, spaceId });
+  }, [updateSpaceMutation]);
+
+  const handleFileTypeChange = useCallback(async (item: UnifiedItem, option: InlineEditableSelectOption) => {
+    await updateFileTypeMutation.mutateAsync({ item, mimeType: option.value });
+  }, [updateFileTypeMutation]);
+
 
   // Table settings hook for column visibility and order
   const {
@@ -97,7 +255,7 @@ export const KnowledgeDataTable: React.FC<KnowledgeDataTableProps> = ({
     toggleColumnVisibility,
     moveColumn,
     resetSettings,
-  } = useTableSettings<UnifiedItem>('knowledge-table', DEFAULT_COLUMNS);
+  } = useTableSettings<UnifiedItem>('knowledge-table', KNOWLEDGE_COLUMNS);
 
   // Sort state for DataTable
   const sortState: SortState = useMemo(() => ({
@@ -172,12 +330,63 @@ export const KnowledgeDataTable: React.FC<KnowledgeDataTableProps> = ({
             case 'size':
               return <SizeCell size={item.size} />;
 
-            case 'fileType':
+            case 'fileType': {
+              if (item.type !== 'file' || !item.mimeType) {
+                return (
+                  <div className={styles.tableTextMuted}>
+                    {getFileTypeLabel(item)}
+                  </div>
+                );
+              }
+
               return (
-                <div className={styles.tableTextMuted}>
-                  {getFileTypeLabel(item)}
-                </div>
+                <InlineEditableSelect
+                  value={item.mimeType}
+                  options={getFileTypeOptions(item)}
+                  onChange={(option) => handleFileTypeChange(item, option)}
+                  renderValue={(currentValue) => (
+                    <span className={styles.tableText}>
+                      {getMimeTypeLabel(currentValue)}
+                    </span>
+                  )}
+                  disabled={updateFileTypeMutation.isPending}
+                  buttonHeight="auto"
+                />
               );
+            }
+
+            case 'space': {
+              const spaceValue = item.spaceId ?? NO_SPACE_VALUE;
+              const spaceName = getSpaceLabel(spaceValue);
+
+              if (item.type !== 'page' && item.type !== 'file') {
+                return (
+                  <div className={styles.descriptionText} title={spaceName}>
+                    {spaceName}
+                  </div>
+                );
+              }
+
+              return (
+                <InlineEditableSelect
+                  value={spaceValue}
+                  options={getSpaceOptions(item)}
+                  onChange={(option) => handleSpaceChange(item, option)}
+                  renderValue={(currentValue) => {
+                    const currentLabel = getSpaceLabel(currentValue);
+                    const textClassName = currentValue === NO_SPACE_VALUE ? styles.tableTextMuted : styles.tableText;
+
+                    return (
+                      <span className={textClassName} title={currentLabel}>
+                        {currentLabel}
+                      </span>
+                    );
+                  }}
+                  disabled={updateSpaceMutation.isPending}
+                  buttonHeight="auto"
+                />
+              );
+            }
 
             case 'date':
               return (
@@ -199,7 +408,17 @@ export const KnowledgeDataTable: React.FC<KnowledgeDataTableProps> = ({
         },
       };
     });
-  }, [columns, onView]);
+  }, [
+    columns,
+    getFileTypeOptions,
+    getSpaceLabel,
+    getSpaceOptions,
+    handleFileTypeChange,
+    handleSpaceChange,
+    onView,
+    updateFileTypeMutation.isPending,
+    updateSpaceMutation.isPending,
+  ]);
 
   // Render actions menu for each row - использует атомный дизайн из components/menu
   const renderActions = useCallback((item: UnifiedItem) => {
@@ -213,6 +432,15 @@ export const KnowledgeDataTable: React.FC<KnowledgeDataTableProps> = ({
         label: 'Редактировать',
         icon: <Edit size={14} />,
         onClick: () => onEdit(item),
+      });
+    }
+
+    if (item.type === 'page' && onMoveToSpace) {
+      menuItems.push({
+        key: 'move-to-space',
+        label: 'Переместить в пространство',
+        icon: <MoveRight size={14} />,
+        onClick: () => onMoveToSpace(item),
       });
     }
 
@@ -266,7 +494,7 @@ export const KnowledgeDataTable: React.FC<KnowledgeDataTableProps> = ({
     });
 
     return <RowActionsMenu items={menuItems} />;
-  }, [onDelete, handleDownload, onEdit, onGenerateTests, onLinkToProject, downloadingIds]);
+  }, [onDelete, handleDownload, onEdit, onMoveToSpace, onGenerateTests, onLinkToProject, downloadingIds]);
 
   // Selection handlers
   const isAllSelected = items.length > 0 && selectedIds.size === items.length;
@@ -309,3 +537,4 @@ export const KnowledgeDataTable: React.FC<KnowledgeDataTableProps> = ({
 };
 
 export default KnowledgeDataTable;
+

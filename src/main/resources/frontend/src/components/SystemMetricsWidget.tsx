@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
+import { MoreVertical } from 'lucide-react';
 import { api } from '../api';
 import { SystemMetricsResponse } from '../types';
 import styles from './SystemMetricsWidget.module.css';
@@ -6,7 +7,11 @@ import styles from './SystemMetricsWidget.module.css';
 const REFRESH_INTERVAL_MS = 1000;
 const STORAGE_KEY = 'systemMetricsWidget_collapsed';
 
-const SystemMetricsWidgetComponent: React.FC = () => {
+interface SystemMetricsWidgetProps {
+    inline?: boolean;
+}
+
+const SystemMetricsWidgetComponent: React.FC<SystemMetricsWidgetProps> = ({ inline = false }) => {
     const [metrics, setMetrics] = useState<SystemMetricsResponse | null>(null);
     const [error, setError] = useState<boolean>(false);
     const [isCollapsed, setIsCollapsed] = useState<boolean>(() => {
@@ -66,18 +71,16 @@ const SystemMetricsWidgetComponent: React.FC = () => {
                 aria-controls="system-metrics-panel"
                 aria-expanded={!isCollapsed}
             >
-                <svg width="20" height="12" viewBox="0 0 20 12" fill="currentColor">
-                    <circle cx="4" cy="6" r="2" className={hasError ? styles.dot1 : ''} />
-                    <circle cx="10" cy="6" r="2" className={hasError ? styles.dot2 : ''} />
-                    <circle cx="16" cy="6" r="2" className={hasError ? styles.dot3 : ''} />
-                </svg>
+                <MoreVertical size={16} />
             </button>
         </div>
     );
 
+    const rootClassName = `${styles.metricsWidgetRoot} ${inline ? styles.inlineRoot : ''}`;
+
     if (error && !metrics) {
         return (
-            <div className={styles.metricsWidgetRoot}>
+            <div className={rootClassName}>
                 <div id="system-metrics-panel" className={`${styles.widget} ${isCollapsed ? styles.widgetHidden : ''}`} aria-hidden={isCollapsed}>
                     <div className={styles.error}>Нет данных</div>
                 </div>
@@ -88,7 +91,7 @@ const SystemMetricsWidgetComponent: React.FC = () => {
 
     if (!metrics) {
         return (
-            <div className={styles.metricsWidgetRoot}>
+            <div className={rootClassName}>
                 <div id="system-metrics-panel" className={`${styles.widget} ${isCollapsed ? styles.widgetHidden : ''}`} aria-hidden={isCollapsed}>
                     <div className={styles.loading}>Загрузка...</div>
                 </div>
@@ -98,7 +101,7 @@ const SystemMetricsWidgetComponent: React.FC = () => {
     }
 
     return (
-        <div className={styles.metricsWidgetRoot}>
+        <div className={rootClassName}>
             <div id="system-metrics-panel" className={`${styles.widget} ${isCollapsed ? styles.widgetHidden : ''}`} aria-hidden={isCollapsed}>
                 <div className={styles.metricRow}>
                     <div className={styles.metricContent}>

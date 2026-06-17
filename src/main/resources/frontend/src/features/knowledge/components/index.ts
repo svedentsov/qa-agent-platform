@@ -16,3 +16,4 @@ export { KnowledgeTraceabilityPanel } from './KnowledgeTraceabilityPanel';
 export { TraceabilityMatrix } from './TraceabilityMatrix';
 export { GenerateTestsModal } from './GenerateTestsModal';
 export { LinkToProjectModal } from './LinkToProjectModal';
+export { MovePageToSpaceModal } from './MovePageToSpaceModal';

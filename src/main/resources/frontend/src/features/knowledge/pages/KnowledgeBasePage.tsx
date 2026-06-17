@@ -12,11 +12,12 @@ import { FileUploadProgress } from '../components/FileUploadProgress';
 import { PaginationControls } from '../components/PaginationControls';
 import { FileViewerModal } from '../components/FileViewerModal';
 import { DataTableToolbar, BulkActionButton, FilterButton, SearchInput } from '../../../components/table-toolbar';
-import { TypeFilter, RequirementTypeFilter, DateFilter, SortBy, SortDirection } from '../types';
+import { TypeFilter, DateFilter, SortBy, SortDirection } from '../types';
 import { KnowledgeDataTable } from '../components/KnowledgeDataTable';
 import { KnowledgeFilterPanel } from '../components/KnowledgeFilterPanel';
 import { GenerateTestsModal } from '../components/GenerateTestsModal';
 import { LinkToProjectModal } from '../components/LinkToProjectModal';
+import { MovePageToSpaceModal } from '../components/MovePageToSpaceModal';
 import { KnowledgeTreeSidebar } from '../components/KnowledgeTreeSidebar';
 import { KnowledgePageHeader } from '../components/KnowledgePageHeader';
 import { useKnowledgeStore } from '../store/useKnowledgeStore';
@@ -40,13 +41,13 @@ export const KnowledgeBasePage: FC = () => {
     const [generateTestsItems, setGenerateTestsItems] = useState<UnifiedItem[]>([]);
     const [isLinkToProjectModalOpen, setIsLinkToProjectModalOpen] = useState(false);
     const [linkToProjectItem, setLinkToProjectItem] = useState<UnifiedItem | null>(null);
+    const [movePageToSpaceItem, setMovePageToSpaceItem] = useState<UnifiedItem | null>(null);
     const [showFilters, setShowFilters] = useState(false);
 
     const {
         // State
         selectedIds,
         typeFilter,
-        requirementTypeFilter,
         dateFilter,
         statusFilter,
         sortBy,
@@ -59,7 +60,6 @@ export const KnowledgeBasePage: FC = () => {
 
         // Setters
         setTypeFilter,
-        setRequirementTypeFilter,
         setDateFilter,
         setStatusFilter,
         setSortBy,
@@ -103,7 +103,7 @@ export const KnowledgeBasePage: FC = () => {
         const candidates = [...filteredAndSortedItems, ...treeItems].filter(candidate =>
             candidate.type === 'page' && candidate.sourceFileId === fileId
         );
-        return candidates.find(candidate => candidate.sourceFragmentType === 'FULL_FILE') ?? candidates[0];
+        return candidates[0];
     }, [filteredAndSortedItems, treeItems]);
 
     const handleView = useCallback((item: UnifiedItem) => {
@@ -144,11 +144,6 @@ export const KnowledgeBasePage: FC = () => {
         resetFilePage();
     }, [resetFilePage, setTypeFilter]);
 
-    const handleRequirementTypeFilterChange = useCallback((value: RequirementTypeFilter) => {
-        setRequirementTypeFilter(value);
-        resetFilePage();
-    }, [resetFilePage, setRequirementTypeFilter]);
-
     const handleDateFilterChange = useCallback((value: DateFilter) => {
         setDateFilter(value);
         resetFilePage();
@@ -171,17 +166,15 @@ export const KnowledgeBasePage: FC = () => {
 
     const handleClearConfiguredFilters = useCallback(() => {
         setTypeFilter('ALL');
-        setRequirementTypeFilter('ALL');
         setDateFilter('ALL');
         setStatusFilter('ALL');
         setSortBy('title');
         setSortDirection('asc');
         resetFilePage();
-    }, [resetFilePage, setDateFilter, setRequirementTypeFilter, setSortBy, setSortDirection, setStatusFilter, setTypeFilter]);
+    }, [resetFilePage, setDateFilter, setSortBy, setSortDirection, setStatusFilter, setTypeFilter]);
 
     const activeKnowledgeFilterCount = [
         typeFilter !== 'ALL',
-        requirementTypeFilter !== 'ALL',
         dateFilter !== 'ALL',
         statusFilter !== 'ALL',
         sortBy !== 'title' || sortDirection !== 'asc',
@@ -208,6 +201,13 @@ export const KnowledgeBasePage: FC = () => {
     const handleLinkToProject = useCallback((item: UnifiedItem) => {
         setLinkToProjectItem(item);
         setIsLinkToProjectModalOpen(true);
+    }, []);
+
+    const handleMovePageToSpace = useCallback((item: UnifiedItem) => {
+        if (item.type !== 'page') {
+            return;
+        }
+        setMovePageToSpaceItem(item);
     }, []);
 
     // Edit handler - открывает редактор для страниц и файлов
@@ -258,7 +258,6 @@ export const KnowledgeBasePage: FC = () => {
                     <KnowledgePageHeader
                         currentSpaceId={selectedSpaceId}
                         onSelectSpace={handleSelectSpace}
-                        onArtifactAgentsClick={() => navigateWithTransition('/knowledge/artifact-agents')}
                         onConfigClick={() => setIsConfigOpen(true)}
                         onCreatePage={() => navigateWithTransition('/knowledge/new')}
                         onUploadFiles={handleUploadFile}
@@ -323,13 +322,11 @@ export const KnowledgeBasePage: FC = () => {
                         {showFilters && (
                             <KnowledgeFilterPanel
                                 typeFilter={typeFilter}
-                                requirementTypeFilter={requirementTypeFilter}
                                 dateFilter={dateFilter}
                                 statusFilter={statusFilter}
                                 sortBy={sortBy}
                                 sortDirection={sortDirection}
                                 onTypeFilterChange={handleTypeFilterChange}
-                                onRequirementTypeFilterChange={handleRequirementTypeFilterChange}
                                 onDateFilterChange={handleDateFilterChange}
                                 onStatusFilterChange={handleStatusFilterChange}
                                 onSortByChange={handleSortByChange}
@@ -352,6 +349,7 @@ export const KnowledgeBasePage: FC = () => {
                             onView={handleView}
                             onDelete={handleDelete}
                             onEdit={handleEdit}
+                            onMoveToSpace={handleMovePageToSpace}
                             onGenerateTests={handleGenerateTests}
                             onLinkToProject={handleLinkToProject}
                         />
@@ -369,6 +367,13 @@ export const KnowledgeBasePage: FC = () => {
                             onLinked={() => {
                                 setLinkToProjectItem(null);
                             }}
+                        />
+
+                        <MovePageToSpaceModal
+                            isOpen={Boolean(movePageToSpaceItem)}
+                            onClose={() => setMovePageToSpaceItem(null)}
+                            item={movePageToSpaceItem}
+                            onMoved={() => setMovePageToSpaceItem(null)}
                         />
 
                         {totalPages > 1 && (

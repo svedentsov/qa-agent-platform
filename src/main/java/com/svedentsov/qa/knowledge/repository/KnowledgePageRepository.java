@@ -70,7 +70,6 @@ public interface KnowledgePageRepository extends ReactiveCrudRepository<Knowledg
     @Query("""
             SELECT * FROM knowledge_pages
             WHERE source_file_id = :sourceFileId
-              AND COALESCE(source_fragment_type, 'FULL_FILE') = 'FULL_FILE'
             ORDER BY updated_at DESC
             LIMIT 1
             """)
@@ -79,149 +78,9 @@ public interface KnowledgePageRepository extends ReactiveCrudRepository<Knowledg
     @Query("""
             SELECT * FROM knowledge_pages
             WHERE source_file_id = :sourceFileId
-            ORDER BY COALESCE(source_order, 0) ASC, updated_at DESC
+            ORDER BY updated_at DESC
             """)
     Flux<KnowledgePage> findAllBySourceFileId(@Param("sourceFileId") UUID sourceFileId);
-
-    @Query("""
-            SELECT * FROM knowledge_pages
-            WHERE source_page_id = :sourcePageId
-            ORDER BY COALESCE(source_order, 0) ASC, updated_at DESC
-            """)
-    Flux<KnowledgePage> findAllBySourcePageId(@Param("sourcePageId") UUID sourcePageId);
-
-    @Query("""
-            SELECT * FROM knowledge_pages
-            WHERE source_file_id = :sourceFileId
-              AND source_fragment_type = :sourceFragmentType
-            ORDER BY COALESCE(source_order, 0) ASC, title ASC
-            """)
-    Flux<KnowledgePage> findBySourceFileIdAndSourceFragmentType(
-            @Param("sourceFileId") UUID sourceFileId,
-            @Param("sourceFragmentType") String sourceFragmentType);
-
-    @Query("""
-            SELECT * FROM knowledge_pages
-            WHERE source_file_id = :sourceFileId
-              AND test_model_source = TRUE
-            ORDER BY COALESCE(source_order, 0) ASC, title ASC
-            """)
-    Flux<KnowledgePage> findTestModelPagesBySourceFileId(@Param("sourceFileId") UUID sourceFileId);
-
-    @Query("""
-            SELECT * FROM knowledge_pages
-            WHERE source_page_id = :sourcePageId
-              AND test_model_source = TRUE
-            ORDER BY COALESCE(source_order, 0) ASC, title ASC
-            """)
-    Flux<KnowledgePage> findTestModelPagesBySourcePageId(@Param("sourcePageId") UUID sourcePageId);
-
-    @Query("""
-            SELECT * FROM knowledge_pages page
-            WHERE COALESCE(page.test_model_source, FALSE) = TRUE
-               OR (
-                    COALESCE(page.test_model_source, FALSE) = FALSE
-                    AND NOT EXISTS (
-                        SELECT 1 FROM knowledge_pages child
-                        WHERE COALESCE(child.test_model_source, FALSE) = TRUE
-                          AND (
-                              child.source_page_id = page.id
-                              OR (
-                                  page.source_file_id IS NOT NULL
-                                  AND child.source_file_id = page.source_file_id
-                              )
-                          )
-                    )
-               )
-            ORDER BY COALESCE(page.source_order, 0) ASC, page.title ASC
-            """)
-    Flux<KnowledgePage> findTraceabilityCandidatePages();
-
-    Mono<KnowledgePage> findBySourceFileIdAndSourceFragmentId(UUID sourceFileId, String sourceFragmentId);
-
-    Mono<KnowledgePage> findBySourcePageIdAndSourceFragmentId(UUID sourcePageId, String sourceFragmentId);
-
-    @Query("""
-            SELECT * FROM knowledge_pages
-            WHERE source_file_id = :sourceFileId
-              AND source_fragment_type = :sourceFragmentType
-              AND source_order = :sourceOrder
-            ORDER BY updated_at DESC
-            LIMIT 1
-            """)
-    Mono<KnowledgePage> findLatestBySourceFileIdAndSourceFragmentTypeAndSourceOrder(
-            @Param("sourceFileId") UUID sourceFileId,
-            @Param("sourceFragmentType") String sourceFragmentType,
-            @Param("sourceOrder") Integer sourceOrder);
-
-    @Query("""
-            SELECT * FROM knowledge_pages
-            WHERE source_page_id = :sourcePageId
-              AND source_fragment_type = :sourceFragmentType
-              AND source_order = :sourceOrder
-            ORDER BY updated_at DESC
-            LIMIT 1
-            """)
-    Mono<KnowledgePage> findLatestBySourcePageIdAndSourceFragmentTypeAndSourceOrder(
-            @Param("sourcePageId") UUID sourcePageId,
-            @Param("sourceFragmentType") String sourceFragmentType,
-            @Param("sourceOrder") Integer sourceOrder);
-
-    @Query("""
-            SELECT * FROM knowledge_pages
-            WHERE source_file_id = :sourceFileId
-              AND source_content_hash = :sourceContentHash
-            ORDER BY updated_at DESC
-            LIMIT 1
-            """)
-    Mono<KnowledgePage> findLatestBySourceFileIdAndSourceContentHash(
-            @Param("sourceFileId") UUID sourceFileId,
-            @Param("sourceContentHash") String sourceContentHash);
-
-    @Query("""
-            SELECT * FROM knowledge_pages
-            WHERE source_file_id = :sourceFileId
-              AND source_content_hash = :sourceContentHash
-              AND decomposition_category_key = :categoryKey
-            ORDER BY updated_at DESC
-            LIMIT 1
-            """)
-    Mono<KnowledgePage> findLatestBySourceFileIdAndSourceContentHashAndCategoryKey(
-            @Param("sourceFileId") UUID sourceFileId,
-            @Param("sourceContentHash") String sourceContentHash,
-            @Param("categoryKey") String categoryKey);
-
-    @Query("""
-            SELECT * FROM knowledge_pages
-            WHERE source_page_id = :sourcePageId
-              AND source_content_hash = :sourceContentHash
-            ORDER BY updated_at DESC
-            LIMIT 1
-            """)
-    Mono<KnowledgePage> findLatestBySourcePageIdAndSourceContentHash(
-            @Param("sourcePageId") UUID sourcePageId,
-            @Param("sourceContentHash") String sourceContentHash);
-
-    @Query("""
-            SELECT * FROM knowledge_pages
-            WHERE source_page_id = :sourcePageId
-              AND source_content_hash = :sourceContentHash
-              AND decomposition_category_key = :categoryKey
-            ORDER BY updated_at DESC
-            LIMIT 1
-            """)
-    Mono<KnowledgePage> findLatestBySourcePageIdAndSourceContentHashAndCategoryKey(
-            @Param("sourcePageId") UUID sourcePageId,
-            @Param("sourceContentHash") String sourceContentHash,
-            @Param("categoryKey") String categoryKey);
-
-    @Query("""
-            SELECT * FROM knowledge_pages
-            WHERE decomposition_run_id = :decompositionRunId
-            ORDER BY COALESCE(source_order, 0) ASC, title ASC
-            """)
-    Flux<KnowledgePage> findByDecompositionRunIdOrderBySourceOrder(
-            @Param("decompositionRunId") UUID decompositionRunId);
 
     /**
      * Найти страницу по ID и версии

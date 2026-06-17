@@ -1,18 +1,16 @@
-/**
+﻿/**
  * Страница редактора страницы/файла Базы знаний
  */
 import React, { FC, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Save, Loader2, Edit, Sparkles } from 'lucide-react';
+import { ArrowLeft, Save, Loader2, Edit } from 'lucide-react';
 import { Button } from '../../../components';
 import { KnowledgeEditor } from '../components/editor';
 import { useKnowledgeEditor } from '../hooks/useKnowledgeEditor';
 import { useKnowledgeTree } from '../hooks/useKnowledgeTree';
 import { useKnowledgeRouteTransition } from '../hooks/useKnowledgeRouteTransition';
 import { KnowledgeTreeSidebar } from '../components/KnowledgeTreeSidebar';
-import { KnowledgeArtifactAgentPanel } from '../components/KnowledgeArtifactAgentPanel';
 import { useKnowledgeStore } from '../store/useKnowledgeStore';
 import { UnifiedItem } from '../types';
-import { getClassificationConfidenceLabel, getRequirementPriorityLabel, getRequirementTypeLabel } from '../utils/requirementMetadata';
 import sharedStyles from '../styles/shared.module.css';
 import styles from './KnowledgeEditorPage.module.css';
 
@@ -27,7 +25,6 @@ interface KnowledgeEditorPageProps {
 const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, itemType = 'page', fileName, readOnly = false }) => {
     const { navigateWithTransition } = useKnowledgeRouteTransition();
     const [showSaveConfirmation, setShowSaveConfirmation] = useState(false);
-    const [isArtifactAgentOpen, setIsArtifactAgentOpen] = useState(false);
     const handleSaveRef = useRef<(contentOverride?: string) => Promise<void>>(async () => undefined);
     
     const selectedSpaceId = useKnowledgeStore((state) => state.selectedSpaceId);
@@ -170,7 +167,7 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
             const importedPages = treeItems.filter(candidate =>
                 candidate.type === 'page' && candidate.sourceFileId === item.id
             );
-            const importedPage = importedPages.find(candidate => candidate.sourceFragmentType === 'FULL_FILE') ?? importedPages[0];
+            const importedPage = importedPages[0];
             navigateWithTransition(importedPage ? `/knowledge/${importedPage.id}` : `/knowledge/files/${item.id}`);
             return;
         }
@@ -200,17 +197,6 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
     const showEditorPageTitle = currentItemType === 'file' && !readOnly;
     const editorPageTitle = showEditorPageTitle ? title : undefined;
     const editorPageTitlePlaceholder = showEditorPageTitle ? documentTitlePlaceholder : undefined;
-    const fragmentMetadata = useMemo(() => {
-        if (!page?.testModelSource) {
-            return [];
-        }
-        const confidence = getClassificationConfidenceLabel(page.classificationConfidence);
-        return [
-            getRequirementTypeLabel(page.requirementType),
-            getRequirementPriorityLabel(page.requirementPriority),
-            confidence ? `AI ${confidence}` : null,
-        ].filter((value): value is string => Boolean(value));
-    }, [page?.classificationConfidence, page?.requirementPriority, page?.requirementType, page?.testModelSource]);
     return (
         <div className={sharedStyles.pageContainer}>
             <div className={sharedStyles.layout}>
@@ -236,13 +222,6 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
                                 {readOnly ? (
                                     <div className={styles.documentTitleStack}>
                                         <h1 className={styles.documentTitle}>{documentHeaderTitle}</h1>
-                                        {fragmentMetadata.length > 0 && (
-                                            <div className={styles.fragmentMetadata} aria-label="Классификация требования">
-                                                {fragmentMetadata.map(metadata => (
-                                                    <span key={metadata}>{metadata}</span>
-                                                ))}
-                                            </div>
-                                        )}
                                     </div>
                                 ) : currentItemType === 'page' ? (
                                     <input
@@ -274,16 +253,6 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
                                     >
                                         Назад
                                     </Button>
-                                    {readOnly && currentItemType === 'page' && pageId && (
-                                        <Button
-                                            variant="secondary"
-                                            icon={<Sparkles size={16} />}
-                                            onClick={() => setIsArtifactAgentOpen(true)}
-                                            disabled={isLoading}
-                                        >
-                                            Артефактный агент
-                                        </Button>
-                                    )}
                                     {readOnly && ((currentItemType === 'file' && fileId) || (currentItemType === 'page' && pageId)) && (
                                         <Button
                                             variant="primary"
@@ -337,14 +306,6 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
                                                 />
                                             </div>
                                         </div>
-
-                                        {readOnly && currentItemType === 'page' && pageId && (
-                                            <KnowledgeArtifactAgentPanel
-                                                pageId={pageId}
-                                                isOpen={isArtifactAgentOpen}
-                                                onClose={() => setIsArtifactAgentOpen(false)}
-                                            />
-                                        )}
                                     </div>
                                 </>
                             )}
@@ -357,3 +318,4 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
 };
 
 export default KnowledgeEditorPage;
+

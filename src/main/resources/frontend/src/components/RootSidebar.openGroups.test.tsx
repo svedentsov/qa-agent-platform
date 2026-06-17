@@ -56,4 +56,52 @@ describe('RootSidebar open groups', () => {
     expect(scheduleItems).not.toBeNull();
     expect(within(scheduleItems as HTMLElement).getByRole('button', { name: 'Лента' })).toBeTruthy();
   });
+
+  it('allows the active second-level section to be collapsed manually', async () => {
+    const user = userEvent.setup();
+
+    const { container } = render(
+      <RouterProvider>
+        <RootSidebar />
+      </RouterProvider>
+    );
+
+    await waitFor(() => {
+      expect(document.getElementById('schedule-items')).not.toBeNull();
+    });
+
+    const scheduleToggle = container.querySelector('[aria-controls="schedule-items"]');
+    expect(scheduleToggle).not.toBeNull();
+    expect(scheduleToggle?.getAttribute('aria-expanded')).toBe('true');
+
+    await user.click(scheduleToggle as HTMLElement);
+
+    await waitFor(() => {
+      expect(scheduleToggle?.getAttribute('aria-expanded')).toBe('false');
+      expect(document.getElementById('schedule-items')).toBeNull();
+    });
+  });
+
+  it('hides active second-level items when collapsing the sidebar', async () => {
+    const user = userEvent.setup();
+
+    const { container } = render(
+      <RouterProvider>
+        <RootSidebar />
+      </RouterProvider>
+    );
+
+    expect(document.getElementById('schedule-items')).not.toBeNull();
+
+    const collapseControl = container.querySelector('[class*="logoBox"]');
+    expect(collapseControl).not.toBeNull();
+
+    await user.click(collapseControl as HTMLElement);
+
+    await waitFor(() => {
+      expect(useSidebarStore.getState().isCollapsed).toBe(true);
+      expect(document.documentElement.classList.contains('sidebar-collapsed')).toBe(true);
+      expect(document.getElementById('schedule-items')).toBeNull();
+    });
+  });
 });

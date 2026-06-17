@@ -88,7 +88,7 @@ public class AutoTraceabilityService {
     public Mono<Integer> autoLinkAllUncoveredPages(UUID projectId) {
         log.info("Массовое автоматическое связывание для проекта {}", projectId);
 
-        return knowledgePageRepository.findTraceabilityCandidatePages()
+        return knowledgePageRepository.findAllByOrderByUpdatedAtDesc()
                 .collectList()
                 .flatMap(pages -> {
                     // Фильтруем непокрытые документы
@@ -107,20 +107,7 @@ public class AutoTraceabilityService {
 
     private Mono<List<KnowledgePage>> resolvePagesForAutoLink(UUID knowledgePageId) {
         return knowledgePageRepository.findById(knowledgePageId)
-                .flatMap(page -> knowledgePageRepository.findTestModelPagesBySourcePageId(page.getId())
-                        .collectList()
-                        .flatMap(pageFragments -> {
-                            if (!pageFragments.isEmpty()) {
-                                return Mono.just(pageFragments);
-                            }
-                            if ("FULL_FILE".equalsIgnoreCase(page.getSourceFragmentType())
-                                    && page.getSourceFileId() != null) {
-                                return knowledgePageRepository.findTestModelPagesBySourceFileId(page.getSourceFileId())
-                                        .collectList()
-                                        .map(fileFragments -> fileFragments.isEmpty() ? List.of(page) : fileFragments);
-                            }
-                            return Mono.just(List.of(page));
-                        }))
+                .map(List::of)
                 .defaultIfEmpty(List.of());
     }
 
@@ -142,11 +129,6 @@ public class AutoTraceabilityService {
 
         Map<String, Object> promptParams = Map.of(
                 "documentTitle", page.getTitle(),
-                "requirementType", valueOrDefault(page.getRequirementType(), "UNSPECIFIED"),
-                "requirementPriority", valueOrDefault(page.getRequirementPriority(), "UNSPECIFIED"),
-                "classificationConfidence", page.getClassificationConfidence() == null
-                        ? "UNSPECIFIED"
-                        : page.getClassificationConfidence(),
                 "documentContent", documentContent,
                 "testCasesSummary", testCasesSummary,
                 "maxLinks", 5
@@ -269,28 +251,7 @@ public class AutoTraceabilityService {
     }
 
     private String buildDocumentPromptContent(KnowledgePage page) {
-        StringBuilder content = new StringBuilder();
-        if (page.getRequirementType() != null) {
-            content.append("RequirementType: ").append(page.getRequirementType()).append('\n');
-        }
-        if (page.getRequirementPriority() != null) {
-            content.append("Priority: ").append(page.getRequirementPriority()).append('\n');
-        }
-        if (page.getClassificationConfidence() != null) {
-            content.append("ClassificationConfidence: ").append(page.getClassificationConfidence()).append('\n');
-        }
-        if (page.getClassificationReason() != null && !page.getClassificationReason().isBlank()) {
-            content.append("ClassificationReason: ").append(page.getClassificationReason().trim()).append('\n');
-        }
-        if (content.length() > 0) {
-            content.append('\n');
-        }
-        content.append(page.getContent() == null ? "" : page.getContent());
-        return content.toString();
-    }
-
-    private String valueOrDefault(String value, String fallback) {
-        return value == null || value.isBlank() ? fallback : value;
+        return page.getContent() == null ? "" : page.getContent();
     }
 
     /**

@@ -5,6 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
     <title>QA Agent Platform</title>
+    <script>
+        (function () {
+            try {
+                var rawSidebarState = window.localStorage.getItem('sidebar-state');
+                var sidebarState = rawSidebarState ? JSON.parse(rawSidebarState) : null;
+                if (sidebarState && sidebarState.state && sidebarState.state.isCollapsed === true) {
+                    document.documentElement.classList.add('sidebar-collapsed', 'sidebar-initial-collapsed');
+                }
+            } catch (error) {
+                document.documentElement.classList.remove('sidebar-collapsed', 'sidebar-initial-collapsed');
+            }
+        })();
+    </script>
 
     <#--
       Эта секция теперь едина и для разработки, и для продакшена.
@@ -24,8 +37,12 @@
           Режим Production: подключаем скомпилированные и версионированные ассеты.
           Пути абсолютные, так как Spring Boot будет отдавать их из директории static.
         -->
-        <link rel="stylesheet" href="/assets/main.css">
-        <script type="module" defer src="/assets/main.js"></script>
+        <#assign assetVersionSuffix = "">
+        <#if assetVersion?? && assetVersion?has_content>
+            <#assign assetVersionSuffix = "?v=" + assetVersion>
+        </#if>
+        <link rel="stylesheet" href="/assets/main.css${assetVersionSuffix}">
+        <script type="module" defer src="/assets/main.js${assetVersionSuffix}"></script>
     </#if>
 </head>
 <body>

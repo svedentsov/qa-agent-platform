@@ -1,12 +1,15 @@
 .rootSidebar {
+    --sidebar-control-size: var(--button-height);
+    --sidebar-icon-size: 20px;
     display: flex;
     flex-direction: column;
+    gap: var(--density-gap);
     height: 100%;
     background-color: hsl(var(--background));
     border-right: 1px solid hsl(var(--border));
     width: var(--sidebar-width);
     flex-shrink: 0;
-    padding: 0;
+    padding: var(--density-gap);
     box-sizing: border-box;
     overflow-x: hidden;
     overflow-y: hidden;
@@ -16,10 +19,39 @@
 .nav {
     display: flex;
     flex-direction: column;
-    padding: 0 0.5rem 0 1rem;
+    padding: 0;
     flex-grow: 1;
     min-height: 0;
     position: relative;
+    width: calc(100% + (var(--density-gap) * 2));
+    margin-left: calc(var(--density-gap) * -1);
+}
+
+.nav::before,
+.nav::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: calc(var(--density-gap) * -1);
+    height: 1px;
+    background: hsl(var(--border));
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s ease;
+    z-index: 6;
+}
+
+.nav::before {
+    top: 0;
+}
+
+.nav::after {
+    bottom: 0;
+}
+
+.navScrolledTop::before,
+.navScrolledBottom::after {
+    opacity: 1;
 }
 
 .navScroll {
@@ -30,9 +62,13 @@
 }
 
 .navList {
+    --sidebar-item-padding-x: 0.5rem;
+    --sidebar-nested-line-x: calc(var(--sidebar-item-padding-x) + (var(--sidebar-icon-size) / 2));
+    --sidebar-subitem-label-x: calc(var(--sidebar-icon-size) + 1.5rem);
     list-style: none;
     padding: 0;
-    margin: 0;
+    margin: 0 0 0 var(--density-gap);
+    width: calc(100% - (var(--density-gap) * 2));
     display: flex;
     flex-direction: column;
     gap: 0;
@@ -55,9 +91,12 @@
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    width: 100%;
-    height: 36px;
-    padding: 0.5rem 0.5rem;
+    width: calc(100% + (var(--density-gap) * 2));
+    min-width: 0;
+    max-width: none;
+    margin: 0 0 0 calc(var(--density-gap) * -1);
+    height: var(--sidebar-control-size);
+    padding: 0 var(--density-gap);
     border: none;
     border-radius: var(--radius);
     background: transparent;
@@ -66,6 +105,7 @@
     font-size: var(--font-size-sm);
     font-weight: 500;
     text-align: left;
+    box-sizing: border-box;
     transition: color 0.2s, background-color 0.2s;
 }
 
@@ -80,13 +120,14 @@
 .groupIcon {
     display: flex;
     align-items: center;
+    justify-content: center;
+    width: var(--sidebar-control-size);
     flex-shrink: 0;
 }
 
 .groupLabel {
     flex: 1;
     min-width: 0;
-    margin-left: 0.25rem;
     overflow: hidden;
     text-overflow: clip;
     white-space: nowrap;
@@ -96,11 +137,12 @@
 .groupChevron {
     flex-shrink: 0;
     color: hsl(var(--muted-foreground));
+    transform: rotate(-90deg);
     transition: transform 0.18s ease, opacity 0.18s ease;
 }
 
 .groupChevronOpen {
-    transform: rotate(180deg);
+    transform: rotate(0deg);
 }
 
 .subNavList {
@@ -114,7 +156,18 @@
 }
 
 .subNavList::before {
-    display: none;
+    content: "";
+    display: block;
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: var(--sidebar-nested-line-x);
+    width: 2px;
+    border-radius: 999px;
+    background-color: hsl(var(--border));
+    transform: translateX(-50%);
+    pointer-events: none;
+    z-index: 3;
 }
 
 .subNavList .navItem {
@@ -144,29 +197,43 @@
 
 .sidebarFooter {
     margin-top: auto;
-    padding: 0 0.5rem 0.5rem 0.5rem;
+    padding: 0;
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    padding-top: 0.5rem;
 }
 
 /* Убрано изменение padding и align-items для предотвращения "прыжков" */
 /* Анимация элементов внутри sidebarFooter управляется их собственными стилями */
 
 :global(html.sidebar-collapsed) .navList {
-    width: 100%;
+    width: var(--sidebar-control-size);
+    margin-left: var(--density-gap);
 }
 
 :global(html.sidebar-collapsed) .navItem {
     width: 100%;
+    margin: 0;
+}
+
+:global(html.sidebar-collapsed) .navGroup {
+    width: 100%;
+    margin: 0;
 }
 
 :global(html.sidebar-collapsed) .groupButton {
-    justify-content: flex-start;
+    width: calc(100% + (var(--density-gap) * 2));
+    min-width: 0;
+    max-width: none;
+    margin: 0 0 0 calc(var(--density-gap) * -1);
+    padding: 0 var(--density-gap);
+    gap: 0;
+    justify-content: center;
 }
 
 :global(html.sidebar-collapsed) .groupLabel {
+    flex: 0 0 0;
+    width: 0;
     clip-path: inset(0 100% 0 0);
     pointer-events: none;
 }
@@ -174,4 +241,52 @@
 :global(html.sidebar-collapsed) .groupChevron,
 :global(html.sidebar-collapsed) .subNavList {
     display: none;
+}
+
+:global(html.sidebar-collapsed) .sidebarFooter {
+    align-items: center;
+}
+
+@media (max-width: 640px) {
+    .nav {
+        width: calc(100% + (var(--density-gap) * 2));
+        margin-left: calc(var(--density-gap) * -1);
+    }
+
+    .navList {
+        width: var(--sidebar-control-size);
+        margin-left: var(--density-gap);
+    }
+
+    .navItem,
+    .navGroup {
+        width: 100%;
+        margin: 0;
+    }
+
+    .groupButton {
+        width: calc(100% + (var(--density-gap) * 2));
+        min-width: 0;
+        max-width: none;
+        margin: 0 0 0 calc(var(--density-gap) * -1);
+        padding: 0 var(--density-gap);
+        gap: 0;
+        justify-content: center;
+    }
+
+    .groupLabel {
+        flex: 0 0 0;
+        width: 0;
+        clip-path: inset(0 100% 0 0);
+        pointer-events: none;
+    }
+
+    .groupChevron,
+    .subNavList {
+        display: none;
+    }
+
+    .sidebarFooter {
+        align-items: center;
+    }
 }

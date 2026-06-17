@@ -7,6 +7,19 @@
     <title>QA Agent Platform</title>
   </head>
   <body>
+    <script>
+      (function () {
+        try {
+          var rawSidebarState = window.localStorage.getItem('sidebar-state');
+          var sidebarState = rawSidebarState ? JSON.parse(rawSidebarState) : null;
+          if (sidebarState && sidebarState.state && sidebarState.state.isCollapsed === true) {
+            document.documentElement.classList.add('sidebar-collapsed', 'sidebar-initial-collapsed');
+          }
+        } catch (error) {
+          document.documentElement.classList.remove('sidebar-collapsed', 'sidebar-initial-collapsed');
+        }
+      })();
+    </script>
     <noscript>Для работы приложения нужно включить JavaScript.</noscript>
     <div id="app-root"></div>
     <div id="tooltip-root" style="position: fixed; left: 0; top: 0; z-index: 9999;"></div>

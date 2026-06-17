@@ -29,20 +29,6 @@ public class KnowledgePage {
     private UUID spaceId;
     private String changeDescription;
     private UUID sourceFileId;
-    private UUID sourcePageId;
-    private UUID decompositionCategoryId;
-    private String sourceFragmentId;
-    private String decompositionCategoryKey;
-    private String sourceFragmentType;
-    private String sourcePath;
-    private Integer sourceOrder;
-    private String sourceContentHash;
-    private UUID decompositionRunId;
-    private Boolean testModelSource;
-    private String requirementType;
-    private String requirementPriority;
-    private Double classificationConfidence;
-    private String classificationReason;
     private io.r2dbc.postgresql.codec.Json artifactPayloadJson;
 
     @CreatedDate
