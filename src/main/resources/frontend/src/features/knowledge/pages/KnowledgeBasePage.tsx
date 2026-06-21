@@ -1,6 +1,5 @@
 import React, { FC, useState, useCallback, useEffect } from 'react';
 import { UploadCloud, Download, RefreshCw, Trash, Play } from 'lucide-react';
-import { useThemeStore } from '../../../state/useThemeStore';
 import { useFileManagerStore } from '../hooks/useFileManagerStore';
 import { useFileUpload } from '../hooks/useFileUpload';
 import { useKnowledgeBase } from '../hooks/useKnowledgeBase';
@@ -29,7 +28,6 @@ import styles from './KnowledgeBasePage.module.css';
 export const KnowledgeBasePage: FC = () => {
     const { navigateWithTransition } = useKnowledgeRouteTransition();
     const { searchTerm, setSearchTerm } = useFileManagerStore();
-    const contentLayout = useThemeStore(s => s.contentLayout);
 
     const selectedSpaceId = useKnowledgeStore((state) => state.selectedSpaceId);
     const setSelectedSpaceId = useKnowledgeStore((state) => state.setSelectedSpaceId);
@@ -220,7 +218,7 @@ export const KnowledgeBasePage: FC = () => {
         }
     }, [getEditablePageForFile, navigateWithTransition]);
 
-    const containerClass = `${sharedStyles.pageContainer} ${contentLayout === 'centered' ? sharedStyles.centeredLayout : ''}`;
+    const containerClass = sharedStyles.pageContainer;
 
     return (
         <div className={containerClass}>

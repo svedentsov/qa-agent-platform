@@ -608,7 +608,7 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
     const toolbarVisible = totalTestCases > 0 || hasActiveFilters || searchQuery.trim().length > 0;
 
     return (
-        <div className={styles.testCasesListContainer}>
+        <div className="data-table-list-shell">
             <Content>
                 <DataTableToolbar
                     visible={toolbarVisible}
@@ -702,7 +702,7 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                 )}
 
                 {testCases.length === 0 ? (
-                    <div className={styles.emptySection}>
+                    <div className="data-table-empty-section">
                         <p>У вас пока нет тест-кейсов. Создайте первый тест-кейс, чтобы начать работу.</p>
                         <button
                             className={styles.primaryBtn}
@@ -714,7 +714,7 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                         </button>
                     </div>
                 ) : viewMode === 'grid' ? (
-                    <div className={styles.gridWrapper}>
+                    <div className="data-table-grid-frame">
                         <TestCasesGrid
                             testCases={filteredAndSortedTestCases}
                             onEdit={(tc) => navigate(`/tms/${tc.id}/edit`)}
@@ -729,7 +729,7 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                     </div>
                 ) : (
                     <TestCasesTableNew
-                        className={styles.tableWrapper}
+                        className="data-table-frame"
                         testCases={filteredAndSortedTestCases}
                         onEdit={(tc) => navigate(`/tms/${tc.id}/edit`)}
                         onClone={handleClone}

@@ -112,6 +112,21 @@
   font-family: var(--font-family-mono);
 }
 
+.rowActions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+}
+
+.deleteAction {
+  color: rgb(190, 18, 60);
+}
+
+.deleteAction:hover {
+  background: rgba(190, 18, 60, 0.08);
+}
+
 @media (max-width: 1180px) {
   .tableWrapper {
     margin-right: var(--page-side-padding);

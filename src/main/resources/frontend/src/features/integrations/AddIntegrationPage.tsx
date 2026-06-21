@@ -1,7 +1,6 @@
 import React, { FC, useState, useEffect, useMemo } from 'react';
 import { Trash2, CheckCircle2, Loader2, Save, ArrowLeft, Globe, Key, Database, Settings, Shield } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { useThemeStore } from '../../state/useThemeStore';
 import { useRouter } from '../../hooks/useRouter';
 import { api, IntegrationDto } from '../../api';
 import { INTEGRATIONS_CONFIG, IntegrationDef } from './IntegrationsConfig';
@@ -36,7 +35,6 @@ const AUTH_METHODS = [
 
 export const AddIntegrationPage: FC<AddIntegrationPageProps> = ({ integrationId }) => {
     const { navigate } = useRouter();
-    const contentLayout = useThemeStore(state => state.contentLayout);
     const [formData, setFormData] = useState<IntegrationDto>(INITIAL_DATA);
     const [customParamsState, setCustomParamsState] = useState<Record<string, string>>({});
     const [isChecking, setIsChecking] = useState(false);
@@ -142,7 +140,7 @@ export const AddIntegrationPage: FC<AddIntegrationPageProps> = ({ integrationId 
         }
     };
 
-    const containerClass = `${styles.container} ${contentLayout === 'centered' ? styles.centered : ''}`;
+    const containerClass = styles.container;
 
     if (isLoading) return <div className={styles.loading}><Loader2 className="animate-spin" size={32} /></div>;
 

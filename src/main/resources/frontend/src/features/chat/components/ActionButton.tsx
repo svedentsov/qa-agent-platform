@@ -7,10 +7,16 @@ interface ActionButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement
   tooltip: string;
 }
 
-export const ActionButton: FC<ActionButtonProps> = ({ children, tooltip, ...props }) => {
+export const ActionButton: FC<ActionButtonProps> = ({ children, tooltip, className, type = 'button', ...props }) => {
     return (
         <Tooltip content={tooltip} position="top">
-            <button className={styles.actionButton} {...props}>
+            <button
+                {...props}
+                type={type}
+                data-button-height="auto"
+                data-button-width="auto"
+                className={[styles.actionButton, className].filter(Boolean).join(' ')}
+            >
                 {children}
             </button>
         </Tooltip>

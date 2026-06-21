@@ -1,9 +1,16 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChatInput } from './ChatInput';
 import { RouterProvider } from '@/hooks/useRouter';
 import { UserPrompt } from '@/features/prompts/types';
+import { CUSTOM_AGENTS_STORAGE_KEY } from '@/features/agents/customAgents';
+
+class ResizeObserverMock {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+}
 
 const apiMocks = vi.hoisted(() => ({
     getAgents: vi.fn(),
@@ -60,8 +67,6 @@ const renderInput = (
                     onUpload={vi.fn()}
                     isLoading={false}
                     isUploading={false}
-                    showScrollButton={false}
-                    onScrollToBottom={vi.fn()}
                     selectedFileIds={new Set()}
                     onClearSelection={vi.fn()}
                     layoutMode="full"
@@ -78,6 +83,13 @@ const setEditorText = (editor: HTMLElement, text: string) => {
         get: () => text,
     });
     fireEvent.input(editor);
+};
+
+const defineElementMetric = (element: HTMLElement, property: string, value: number) => {
+    Object.defineProperty(element, property, {
+        configurable: true,
+        value,
+    });
 };
 
 const pasteIntoEditor = (
@@ -104,6 +116,12 @@ const pasteIntoEditor = (
 };
 
 describe('ChatInput', () => {
+    const originalResizeObserver = globalThis.ResizeObserver;
+
+    beforeAll(() => {
+        globalThis.ResizeObserver = ResizeObserverMock as unknown as typeof ResizeObserver;
+    });
+
     beforeEach(() => {
         apiMocks.getAgents.mockResolvedValue([]);
         apiMocks.getKnowledgePages.mockResolvedValue([]);
@@ -117,6 +135,10 @@ describe('ChatInput', () => {
         cleanup();
         window.localStorage.clear();
         vi.clearAllMocks();
+    });
+
+    afterAll(() => {
+        globalThis.ResizeObserver = originalResizeObserver;
     });
 
     it('exposes accessible toolbar actions for prompt workflows', () => {
@@ -169,23 +191,26 @@ describe('ChatInput', () => {
         expect(attachIcon?.classList.contains('lucide-plus')).toBe(true);
     });
 
-    it('uses an upward arrow icon for message submission', () => {
+    it('uses an Enter shortcut affordance for message submission', () => {
         renderInput();
 
         const sendButton = screen.getByRole('button', { name: 'Отправить запрос' });
         const sendIcon = sendButton.querySelector('svg');
 
-        expect(sendIcon?.classList.contains('lucide-arrow-up')).toBe(true);
+        expect(sendButton.textContent).toContain('Отправить');
+        expect(sendIcon?.classList.contains('lucide-corner-down-left')).toBe(true);
     });
 
-    it('places the mode switch immediately before the knowledge mention button', () => {
+    it('places agent and knowledge mention buttons after the mode switch', () => {
         renderInput();
 
         const toolbarButtons = screen.getAllByRole('button');
         const modeButton = screen.getByRole('button', { name: 'Переключить режим: сейчас чат' });
+        const agentButton = screen.getByRole('button', { name: 'Вызвать агента' });
         const knowledgeButton = screen.getByRole('button', { name: 'Упомянуть источник знаний' });
 
-        expect(toolbarButtons.indexOf(knowledgeButton)).toBe(toolbarButtons.indexOf(modeButton) + 1);
+        expect(toolbarButtons.indexOf(agentButton)).toBe(toolbarButtons.indexOf(modeButton) + 1);
+        expect(toolbarButtons.indexOf(knowledgeButton)).toBe(toolbarButtons.indexOf(agentButton) + 1);
     });
 
     it('defaults to chat mode and sends agent mode after toggling', () => {
@@ -206,7 +231,7 @@ describe('ChatInput', () => {
         setEditorText(editor, 'Run the agent workflow');
         fireEvent.keyDown(editor, { key: 'Enter' });
 
-        expect(onSendMessage).toHaveBeenCalledWith('Run the agent workflow', [], [], [], undefined, 'AGENT');
+        expect(onSendMessage).toHaveBeenCalledWith('Run the agent workflow', [], [], [], undefined, 'AGENT', []);
     });
 
     it('sends the selected model name with the submitted message', async () => {
@@ -233,20 +258,21 @@ describe('ChatInput', () => {
         const onSendMessage = vi.fn();
         renderInput({ onSendMessage });
 
-        fireEvent.click(document.querySelector('[aria-haspopup="menu"]') as HTMLButtonElement);
+        const modelButton = screen.getByRole('button', { name: /Выбрать модель/ });
+        fireEvent.click(modelButton);
         const llamaOption = await screen.findByRole('menuitemradio', { name: /llama3\.2:latest/ });
         expect(screen.queryByRole('menuitemradio', { name: /mxbai-embed-large:latest/ })).toBeNull();
         fireEvent.click(llamaOption);
 
         await waitFor(() => {
-            expect(document.querySelector('[aria-haspopup="menu"]')?.textContent).toContain('llama3.2:latest');
+            expect(modelButton.textContent).toContain('llama3.2:latest');
         });
 
         const editor = screen.getByRole('textbox');
         setEditorText(editor, 'Explain coverage gaps');
         fireEvent.keyDown(editor, { key: 'Enter' });
 
-        expect(onSendMessage).toHaveBeenCalledWith('Explain coverage gaps', [], [], [], 'llama3.2:latest', 'CHAT');
+        expect(onSendMessage).toHaveBeenCalledWith('Explain coverage gaps', [], [], [], 'llama3.2:latest', 'CHAT', []);
         expect(window.localStorage.getItem('chat.selectedModelName')).toBe('llama3.2:latest');
     });
 
@@ -263,7 +289,7 @@ describe('ChatInput', () => {
         setEditorText(editor, 'Use the default model');
         fireEvent.keyDown(editor, { key: 'Enter' });
 
-        expect(onSendMessage).toHaveBeenCalledWith('Use the default model', [], [], [], undefined, 'CHAT');
+        expect(onSendMessage).toHaveBeenCalledWith('Use the default model', [], [], [], undefined, 'CHAT', []);
     });
 
     it('clears a stored embedding model because it cannot be used for chat generation', async () => {
@@ -290,7 +316,7 @@ describe('ChatInput', () => {
         setEditorText(editor, 'Use auto model');
         fireEvent.keyDown(editor, { key: 'Enter' });
 
-        expect(onSendMessage).toHaveBeenCalledWith('Use auto model', [], [], [], undefined, 'CHAT');
+        expect(onSendMessage).toHaveBeenCalledWith('Use auto model', [], [], [], undefined, 'CHAT', []);
     });
 
     it('keeps the composer container free from conditional elevation classes', () => {
@@ -314,7 +340,109 @@ describe('ChatInput', () => {
         expect(screen.getByText('4097/4096')).toBeTruthy();
         expect(sendButton.disabled).toBe(true);
     });
+    it('shows the composer separator when the editable area needs vertical scrolling', async () => {
+        renderInput();
 
+        const editor = screen.getByRole('textbox');
+        const scrollArea = editor.closest('[class*="editableScrollArea"]') as HTMLElement;
+        const inputWrapper = editor.closest('[class*="inputWrapper"]') as HTMLElement;
+
+        defineElementMetric(scrollArea, 'clientHeight', 80);
+        defineElementMetric(scrollArea, 'scrollHeight', 240);
+
+        setEditorText(editor, Array.from({ length: 12 }, (_, index) => `Line ${index + 1}`).join('\n'));
+
+        await waitFor(() => {
+            expect(inputWrapper.className).toContain('inputWrapperScrollable');
+        });
+    });
+
+    it('keeps toolbar spacing when a scrollable composer is resized to its minimum', async () => {
+        renderInput();
+
+        const editor = screen.getByRole('textbox');
+        const resizeHandle = screen.getByRole('separator');
+        const scrollArea = editor.closest('[class*="editableScrollArea"]') as HTMLElement;
+        const inputWrapper = resizeHandle.closest('[class*="inputWrapper"]') as HTMLElement;
+
+        defineElementMetric(scrollArea, 'clientHeight', 48);
+        defineElementMetric(scrollArea, 'scrollHeight', 240);
+        Object.defineProperty(inputWrapper, 'getBoundingClientRect', {
+            configurable: true,
+            value: () => ({
+                bottom: 220,
+                height: 140,
+                left: 0,
+                right: 640,
+                top: 80,
+                width: 640,
+                x: 0,
+                y: 80,
+                toJSON: () => undefined,
+            }),
+        });
+
+        setEditorText(editor, Array.from({ length: 12 }, (_, index) => `Line ${index + 1}`).join('\n'));
+
+        await waitFor(() => {
+            expect(inputWrapper.className).toContain('inputWrapperScrollable');
+        });
+
+        const pointerDown = createEvent.pointerDown(resizeHandle, { bubbles: true, cancelable: true });
+        Object.defineProperties(pointerDown, {
+            button: { configurable: true, value: 0 },
+            clientY: { configurable: true, value: 160 },
+            pointerId: { configurable: true, value: 1 },
+        });
+        fireEvent(resizeHandle, pointerDown);
+
+        const pointerMove = createEvent.pointerMove(resizeHandle, { bubbles: true, cancelable: true });
+        Object.defineProperties(pointerMove, {
+            clientY: { configurable: true, value: 360 },
+            pointerId: { configurable: true, value: 1 },
+        });
+        fireEvent(resizeHandle, pointerMove);
+
+        expect(inputWrapper.style.getPropertyValue('--composer-resized-height')).toBe('90px');
+    });
+
+    it('does not shrink an empty composer below its stable minimum height', () => {
+        renderInput();
+
+        const resizeHandle = screen.getByRole('separator');
+        const inputWrapper = resizeHandle.closest('[class*="inputWrapper"]') as HTMLElement;
+        Object.defineProperty(inputWrapper, 'getBoundingClientRect', {
+            configurable: true,
+            value: () => ({
+                bottom: 164,
+                height: 84,
+                left: 0,
+                right: 640,
+                top: 80,
+                width: 640,
+                x: 0,
+                y: 80,
+                toJSON: () => undefined,
+            }),
+        });
+
+        const pointerDown = createEvent.pointerDown(resizeHandle, { bubbles: true, cancelable: true });
+        Object.defineProperties(pointerDown, {
+            button: { configurable: true, value: 0 },
+            clientY: { configurable: true, value: 160 },
+            pointerId: { configurable: true, value: 1 },
+        });
+        fireEvent(resizeHandle, pointerDown);
+
+        const pointerMove = createEvent.pointerMove(resizeHandle, { bubbles: true, cancelable: true });
+        Object.defineProperties(pointerMove, {
+            clientY: { configurable: true, value: 240 },
+            pointerId: { configurable: true, value: 1 },
+        });
+        fireEvent(resizeHandle, pointerMove);
+
+        expect(inputWrapper.style.getPropertyValue('--composer-resized-height')).toBe('84px');
+    });
 
     it('uploads files pasted into the composer', () => {
         const onUpload = vi.fn();
@@ -362,12 +490,147 @@ describe('ChatInput', () => {
         fireEvent.input(editor);
 
         expect(screen.getByText('requirements.md')).toBeTruthy();
-        expect(screen.getByText('1 agent')).toBeTruthy();
-        expect(screen.getByText('1 knowledge')).toBeTruthy();
+        expect(screen.getByText('1 агент')).toBeTruthy();
+        expect(screen.getByText('1 источник')).toBeTruthy();
         expect(
-            screen.getByRole('button', { name: 'Вставить промпт' }).compareDocumentPosition(screen.getByText('1 agent')) &
+            screen.getByRole('button', { name: 'Вставить промпт' }).compareDocumentPosition(screen.getByText('1 агент')) &
                 Node.DOCUMENT_POSITION_FOLLOWING
         ).toBeTruthy();
+    });
+
+    it('sends every selected custom agent mention with the message', () => {
+        window.localStorage.setItem(CUSTOM_AGENTS_STORAGE_KEY, JSON.stringify([
+            {
+                id: 'custom-alpha',
+                name: 'E2EMultiAlpha',
+                description: 'Alpha description',
+                prompt: 'Alpha prompt',
+                modelName: 'alpha-model',
+                createdAt: '2026-06-19T09:00:00.000Z',
+                updatedAt: '2026-06-19T09:00:00.000Z',
+            },
+            {
+                id: 'custom-beta',
+                name: 'E2EMultiBeta',
+                description: 'Beta description',
+                prompt: 'Beta prompt',
+                createdAt: '2026-06-19T09:01:00.000Z',
+                updatedAt: '2026-06-19T09:01:00.000Z',
+            },
+        ]));
+
+        const onSendMessage = vi.fn();
+        renderInput({ onSendMessage });
+
+        const editor = screen.getByRole('textbox');
+        const alphaMention = document.createElement('span');
+        alphaMention.className = 'agent-lozenge';
+        alphaMention.textContent = '/E2EMultiAlpha';
+        alphaMention.dataset.agent = 'E2EMultiAlpha';
+        alphaMention.dataset.customAgentId = 'custom-alpha';
+
+        const betaMention = document.createElement('span');
+        betaMention.className = 'agent-lozenge';
+        betaMention.textContent = '/E2EMultiBeta';
+        betaMention.dataset.agent = 'E2EMultiBeta';
+        betaMention.dataset.customAgentId = 'custom-beta';
+
+        editor.append(
+            alphaMention,
+            document.createTextNode('\u00A0'),
+            betaMention,
+            document.createTextNode('\u00A0Run combined review')
+        );
+        Object.defineProperty(editor, 'innerText', {
+            configurable: true,
+            get: () => '/E2EMultiAlpha\u00A0/E2EMultiBeta\u00A0Run combined review',
+        });
+        fireEvent.input(editor);
+
+        expect(screen.getByText('2 агента')).toBeTruthy();
+
+        fireEvent.keyDown(editor, { key: 'Enter' });
+
+        expect(onSendMessage).toHaveBeenCalledWith(
+            '/E2EMultiAlpha\u00A0/E2EMultiBeta\u00A0Run combined review',
+            [],
+            [],
+            [],
+            undefined,
+            'CHAT',
+            [
+                {
+                    id: 'custom-alpha',
+                    name: 'E2EMultiAlpha',
+                    description: 'Alpha description',
+                    prompt: 'Alpha prompt',
+                    modelName: 'alpha-model',
+                    skillIds: [],
+                    custom: true,
+                },
+                {
+                    id: 'custom-beta',
+                    name: 'E2EMultiBeta',
+                    description: 'Beta description',
+                    prompt: 'Beta prompt',
+                    modelName: undefined,
+                    skillIds: [],
+                    custom: true,
+                },
+            ]
+        );
+    });
+
+    it('sends selected custom agent skill ids with the chat mention', () => {
+        window.localStorage.setItem(CUSTOM_AGENTS_STORAGE_KEY, JSON.stringify([
+            {
+                id: 'custom-alpha',
+                name: 'SkillfulAgent',
+                description: 'Agent with skills',
+                prompt: 'Use attached skills.',
+                skillIds: ['skill-review'],
+                createdAt: '2026-06-19T09:00:00.000Z',
+                updatedAt: '2026-06-19T09:00:00.000Z',
+            },
+        ]));
+
+        const onSendMessage = vi.fn();
+        renderInput({ onSendMessage });
+
+        const editor = screen.getByRole('textbox');
+        const mention = document.createElement('span');
+        mention.className = 'agent-lozenge';
+        mention.textContent = '/SkillfulAgent';
+        mention.dataset.agent = 'SkillfulAgent';
+        mention.dataset.customAgentId = 'custom-alpha';
+
+        editor.append(mention, document.createTextNode('\u00A0Review this test'));
+        Object.defineProperty(editor, 'innerText', {
+            configurable: true,
+            get: () => '/SkillfulAgent\u00A0Review this test',
+        });
+        fireEvent.input(editor);
+        fireEvent.keyDown(editor, { key: 'Enter' });
+
+        expect(onSendMessage).toHaveBeenCalledWith(
+            '/SkillfulAgent\u00A0Review this test',
+            [],
+            [],
+            [],
+            undefined,
+            'CHAT',
+            [
+                {
+                    id: 'custom-alpha',
+                    name: 'SkillfulAgent',
+                    description: 'Agent with skills',
+                    prompt: 'Use attached skills.',
+                    modelName: undefined,
+                    skillIds: ['skill-review'],
+                    custom: true,
+                },
+            ]
+        );
     });
 
     it('removes the transient prompt trigger when closing an empty prompt picker', async () => {
@@ -375,9 +638,10 @@ describe('ChatInput', () => {
 
         const editor = screen.getByRole('textbox');
         fireEvent.click(screen.getByRole('button', { name: 'Вставить промпт' }));
+        const promptDialog = screen.getByRole('dialog', { name: 'Выбрать промпт' });
         expect(screen.getByText('Промпты не найдены')).toBeTruthy();
         expect(screen.queryByText('Популярные')).toBeNull();
-        expect(screen.queryByText('Отправить')).toBeNull();
+        expect(promptDialog.textContent).not.toContain('Отправить');
 
         fireEvent.keyDown(editor, { key: 'Escape' });
 
@@ -385,6 +649,55 @@ describe('ChatInput', () => {
             expect(screen.queryByText('Промпты не найдены')).toBeNull();
         });
         expect(editor.textContent).toBe('');
+    });
+
+    it('closes the agent picker with Escape and clears the toolbar trigger', async () => {
+        window.localStorage.setItem(CUSTOM_AGENTS_STORAGE_KEY, JSON.stringify([
+            {
+                id: 'custom-escape-agent',
+                name: 'Esc Agent',
+                description: 'Agent for escape handling',
+                prompt: 'Use escape correctly.',
+                createdAt: '2026-06-20T09:00:00.000Z',
+                updatedAt: '2026-06-20T09:00:00.000Z',
+            },
+        ]));
+        renderInput();
+
+        const editor = screen.getByRole('textbox');
+        fireEvent.click(screen.getByRole('button', { name: 'Вызвать агента' }));
+
+        expect(await screen.findByText('Esc Agent')).toBeTruthy();
+        expect(editor.textContent).toBe('/');
+
+        fireEvent.keyDown(document, { key: 'Escape' });
+
+        await waitFor(() => {
+            expect(screen.queryByText('Esc Agent')).toBeNull();
+        });
+        expect(editor.textContent).toBe('');
+    });
+
+    it('closes the model menu with global Escape', async () => {
+        apiMocks.getModels.mockResolvedValue([
+            {
+                name: 'llama3.2',
+                model: 'llama3.2',
+                size: 1_000_000,
+                details: { family: 'llama', parameter_size: '3B' },
+            },
+        ]);
+        renderInput();
+
+        fireEvent.click(screen.getByRole('button', { name: /Выбрать модель/ }));
+
+        expect(await screen.findByRole('menu', { name: 'Выбор модели' })).toBeTruthy();
+
+        fireEvent.keyDown(document, { key: 'Escape' });
+
+        await waitFor(() => {
+            expect(screen.queryByRole('menu', { name: 'Выбор модели' })).toBeNull();
+        });
     });
 
     it('closes the prompt picker when clicking outside', async () => {
@@ -464,13 +777,13 @@ describe('ChatInput', () => {
         const promptOptions = await screen.findAllByText('Аудит критериев приемки');
         fireEvent.click(promptOptions[0]);
 
-        expect(await screen.findByText('1 prompt')).toBeTruthy();
+        expect(await screen.findByText('1 промпт')).toBeTruthy();
 
         editor.textContent = '';
         fireEvent.input(editor);
 
         await waitFor(() => {
-            expect(screen.queryByText('1 prompt')).toBeNull();
+            expect(screen.queryByText('1 промпт')).toBeNull();
         });
         expect(editor.textContent).toBe('');
     });
@@ -518,8 +831,6 @@ describe('ChatInput', () => {
                         onUpload={vi.fn()}
                         isLoading={true}
                         isUploading={false}
-                        showScrollButton={false}
-                        onScrollToBottom={vi.fn()}
                         selectedFileIds={new Set()}
                         onClearSelection={vi.fn()}
                         layoutMode="full"
@@ -546,6 +857,92 @@ describe('ChatInput', () => {
         expect(editor.textContent).toContain('Первая строка');
         expect(editor.textContent).toContain('Вторая строка');
         expect(editor.textContent).toContain('Третья строка');
+    });
+
+    it('keeps the top-edge resize handle available for any input length', () => {
+        renderInput();
+
+        const editor = screen.getByRole('textbox');
+        const resizeHandle = screen.getByRole('separator');
+        const inputWrapper = resizeHandle.closest('[class*="inputWrapper"]') as HTMLElement;
+        Object.defineProperty(inputWrapper, 'getBoundingClientRect', {
+            configurable: true,
+            value: () => ({
+                bottom: 180,
+                height: 100,
+                left: 0,
+                right: 640,
+                top: 80,
+                width: 640,
+                x: 0,
+                y: 80,
+                toJSON: () => undefined,
+            }),
+        });
+
+        expect(inputWrapper.className).toContain('inputWrapperResizable');
+        expect(screen.queryByRole('button', { name: 'Развернуть поле ввода' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Свернуть поле ввода' })).toBeNull();
+
+        const pointerDown = createEvent.pointerDown(resizeHandle, { bubbles: true, cancelable: true });
+        Object.defineProperties(pointerDown, {
+            button: { configurable: true, value: 0 },
+            clientY: { configurable: true, value: 240 },
+            pointerId: { configurable: true, value: 1 },
+        });
+        fireEvent(resizeHandle, pointerDown);
+
+        const pointerMove = createEvent.pointerMove(resizeHandle, { bubbles: true, cancelable: true });
+        Object.defineProperties(pointerMove, {
+            clientY: { configurable: true, value: 160 },
+            pointerId: { configurable: true, value: 1 },
+        });
+        fireEvent(resizeHandle, pointerMove);
+
+        const pointerUp = createEvent.pointerUp(resizeHandle, { bubbles: true, cancelable: true });
+        Object.defineProperty(pointerUp, 'pointerId', { configurable: true, value: 1 });
+        fireEvent(resizeHandle, pointerUp);
+
+        expect(inputWrapper.style.getPropertyValue('--composer-resized-height')).toBe('180px');
+        expect(inputWrapper.className).toContain('inputWrapperResized');
+
+        setEditorText(editor, 'Одна строка');
+
+        expect(screen.getByRole('separator')).toBeTruthy();
+        expect(inputWrapper.style.getPropertyValue('--composer-resized-height')).toBe('180px');
+    });
+
+    it('keeps a repeat resize target under the cursor after double-click resizing', () => {
+        const { container } = renderInput();
+
+        const resizeHandle = screen.getByRole('separator');
+        const inputWrapper = resizeHandle.closest('[class*="inputWrapper"]') as HTMLElement;
+        Object.defineProperty(inputWrapper, 'getBoundingClientRect', {
+            configurable: true,
+            value: () => ({
+                bottom: 400,
+                height: 100,
+                left: 20,
+                right: 660,
+                top: 300,
+                width: 640,
+                x: 20,
+                y: 300,
+                toJSON: () => undefined,
+            }),
+        });
+
+        fireEvent.doubleClick(resizeHandle, { clientX: 120, clientY: 300 });
+
+        const repeatHandle = container.querySelector('[class*="inputResizeRepeatHandle"]') as HTMLElement;
+        expect(repeatHandle).toBeTruthy();
+        expect(repeatHandle.style.left).toBe('32px');
+        expect(repeatHandle.style.top).toBe('294px');
+        expect(inputWrapper.style.getPropertyValue('--composer-resized-height')).not.toBe('84px');
+
+        fireEvent.doubleClick(repeatHandle, { clientX: 120, clientY: 300 });
+
+        expect(inputWrapper.style.getPropertyValue('--composer-resized-height')).toBe('84px');
     });
 
     it('cycles through sent message history with arrow keys from an empty composer', () => {

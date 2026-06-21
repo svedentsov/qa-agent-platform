@@ -48,6 +48,6 @@ public record RagQueryRequest(
 
     public UniversalRequest toUniversalRequest() {
         UniversalRequest.RagOptions ragOptions = new UniversalRequest.RagOptions(this.topK, this.similarityThreshold);
-        return new UniversalRequest(this.query, this.sessionId, this.parentMessageId, null, null, ragOptions, null, this.fileIds, this.knowledgePageIds, this.promptUsages, this.modelName, null);
+        return new UniversalRequest(this.query, this.sessionId, this.parentMessageId, null, null, ragOptions, null, this.fileIds, this.knowledgePageIds, this.promptUsages, null, this.modelName, null);
     }
 }

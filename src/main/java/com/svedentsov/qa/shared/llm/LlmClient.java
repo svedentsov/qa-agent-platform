@@ -165,7 +165,7 @@ public class LlmClient {
                                 var usage = chatResponse.getMetadata().getUsage();
                                 long promptTokens = usage != null ? usage.getPromptTokens() : 0;
                                 long completionTokens = usage != null ? usage.getCompletionTokens() : 0;
-                                return new TokenUsageResult(text, promptTokens, completionTokens);
+                                return new TokenUsageResult(text, promptTokens, completionTokens, modelName);
                             });
                 });
     }
@@ -176,7 +176,8 @@ public class LlmClient {
     public record TokenUsageResult(
             String text,
             long promptTokens,
-            long completionTokens
+            long completionTokens,
+            String modelName
     ) {
         public long totalTokens() {
             return promptTokens + completionTokens;

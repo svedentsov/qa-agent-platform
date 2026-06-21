@@ -1,5 +1,6 @@
 package com.svedentsov.qa.chat.api.dto;
 
+import com.svedentsov.qa.orchestration.dto.AgentInvocationDto;
 import com.svedentsov.qa.orchestration.dto.UniversalRequest;
 import com.svedentsov.qa.orchestration.dto.InteractionMode;
 import com.svedentsov.qa.orchestration.dto.PromptUsageDto;
@@ -26,6 +27,9 @@ public record ChatRequest(
         @Schema(description = "Prompts applied to the user message")
         List<PromptUsageDto> promptUsages,
 
+        @Schema(description = "Agents explicitly selected in the chat input")
+        List<AgentInvocationDto> agentMentions,
+
         @Schema(description = "Опциональное имя LLM-модели для выполнения запроса")
         @Size(max = 128)
         String modelName,
@@ -45,6 +49,7 @@ public record ChatRequest(
                 null,
                 null,
                 this.promptUsages,
+                this.agentMentions,
                 this.modelName,
                 this.mode
         );

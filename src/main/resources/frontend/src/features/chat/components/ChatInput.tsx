@@ -1,25 +1,24 @@
 import { FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUp, Square, Plus, Loader2, Bot, Book, X, FileText, AtSign, Library, Check, MessageCircle } from 'lucide-react';
-import { ScrollToBottomButton } from '../../../components/ScrollToBottomButton';
+import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react';
+import { CornerDownLeft, Square, Plus, Loader2, Bot, Book, X, FileText, AtSign, Library, Check, MessageCircle } from 'lucide-react';
 import { Tooltip } from '../../../components/Tooltip';
 import { useChatInput } from '../hooks/useChatInput';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/api';
 import { SelectionPopover, selectionPopoverStyles } from '@/components/shared/molecules';
+import { ScrollOverlay } from '@/components/scroll';
 import { useClickOutside } from '@/hooks/useClickOutside';
-import { ChatInteractionMode, FileDto, OllamaModel, PromptUsage } from '@/types';
+import { ChatAgentMention, ChatInteractionMode, FileDto, OllamaModel, PromptUsage } from '@/types';
 import { PromptVariableDialog } from './PromptVariableDialog';
 import { PromptPickerMenu } from './PromptPickerMenu';
 import styles from './ChatInput.module.css';
 
 interface ChatInputProps {
-    onSendMessage: (text: string, fileIds?: string[], knowledgePageIds?: string[], promptUsages?: PromptUsage[], modelName?: string, interactionMode?: ChatInteractionMode) => void;
+    onSendMessage: (text: string, fileIds?: string[], knowledgePageIds?: string[], promptUsages?: PromptUsage[], modelName?: string, interactionMode?: ChatInteractionMode, agentMentions?: ChatAgentMention[]) => void;
     onStopGenerating: () => void;
     onUpload: (file: File) => void;
     isLoading: boolean;
     isUploading: boolean;
-    showScrollButton: boolean;
-    onScrollToBottom: () => void;
     selectedFileIds: Set<string>;
     onClearSelection: () => void;
     layoutMode: 'full' | 'centered';
@@ -27,6 +26,28 @@ interface ChatInputProps {
 
 const MODEL_SELECTION_STORAGE_KEY = 'chat.selectedModelName';
 const CHAT_INPUT_PLACEHOLDER = 'Спросите что угодно или введите @, чтобы добавить контекст';
+const INPUT_RESIZE_HANDLE_LABEL = 'Изменить высоту поля ввода';
+const INPUT_RESIZE_MIN_HEIGHT = 84;
+const INPUT_RESIZE_SCROLLABLE_MIN_HEIGHT = 90;
+const INPUT_RESIZE_DESKTOP_MAX_HEIGHT = 720;
+const INPUT_RESIZE_MOBILE_MAX_HEIGHT = 520;
+const INPUT_RESIZE_KEY_STEP = 24;
+const INPUT_RESIZE_HANDLE_HEIGHT = 12;
+const INPUT_RESIZE_MAX_TOGGLE_TOLERANCE = 2;
+const INPUT_RESIZE_REPEAT_HANDLE_TIMEOUT_MS = 2500;
+const INPUT_RESIZE_REPEAT_HANDLE_POINTER_TOLERANCE = 18;
+
+interface InputResizeState {
+    pointerId: number;
+    startY: number;
+    startHeight: number;
+}
+
+interface InputResizeRepeatHandle {
+    top: number;
+    left: number;
+    width: number;
+}
 
 interface ModelOption {
     value: string;
@@ -39,6 +60,22 @@ const AUTO_MODEL_OPTION: ModelOption = {
     label: 'Авто',
     description: 'Системная модель по умолчанию',
 };
+
+const pluralRu = (count: number, one: string, few: string, many: string) => {
+    const abs = Math.abs(count);
+    const mod10 = abs % 10;
+    const mod100 = abs % 100;
+    if (mod10 === 1 && mod100 !== 11) {
+        return one;
+    }
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+        return few;
+    }
+    return many;
+};
+
+const countLabel = (count: number, one: string, few: string, many: string) =>
+    `${count} ${pluralRu(count, one, few, many)}`;
 
 const EMBEDDING_MODEL_FAMILY_HINTS = new Set(['bert', 'nomic-bert', 'sentence-transformers']);
 const EMBEDDING_MODEL_NAME_HINTS = ['embed', 'embedding', 'mxbai', 'nomic-embed', 'bge', 'all-minilm'];
@@ -75,17 +112,51 @@ const readStoredModelName = (): string => {
     return window.localStorage.getItem(MODEL_SELECTION_STORAGE_KEY) ?? '';
 };
 
+const clampNumber = (value: number, min: number, max: number): number => {
+    return Math.min(Math.max(value, min), max);
+};
+
+const getInputResizeBounds = (minHeight = INPUT_RESIZE_MIN_HEIGHT) => {
+    if (typeof window === 'undefined') {
+        return {
+            minHeight,
+            maxHeight: INPUT_RESIZE_DESKTOP_MAX_HEIGHT,
+        };
+    }
+
+    const isMobileViewport = window.innerWidth <= 720;
+    const viewportMaxHeight = window.innerHeight * (isMobileViewport ? 0.68 : 0.78);
+    const absoluteMaxHeight = isMobileViewport ? INPUT_RESIZE_MOBILE_MAX_HEIGHT : INPUT_RESIZE_DESKTOP_MAX_HEIGHT;
+
+    return {
+        minHeight,
+        maxHeight: Math.max(minHeight, Math.min(viewportMaxHeight, absoluteMaxHeight)),
+    };
+};
+
+const getPointerClientY = (event: ReactPointerEvent<HTMLDivElement>): number => {
+    return Number.isFinite(event.clientY) ? event.clientY : 0;
+};
+
 export const ChatInput: FC<ChatInputProps> = (props) => {
     const {
         onSendMessage, onStopGenerating, onUpload, isLoading, isUploading,
-        showScrollButton, onScrollToBottom, selectedFileIds,
-        onClearSelection, layoutMode
+        selectedFileIds, onClearSelection, layoutMode
     } = props;
 
     const queryClient = useQueryClient();
     const modelSelectorRef = useRef<HTMLDivElement>(null);
+    const inputWrapperRef = useRef<HTMLDivElement>(null);
+    const editableScrollAreaRef = useRef<HTMLDivElement>(null);
+    const inputResizeStateRef = useRef<InputResizeState | null>(null);
+    const inputResizeIsMaximizedRef = useRef(false);
+    const inputResizeRepeatHandleTimeoutRef = useRef<ReturnType<typeof window.setTimeout> | null>(null);
     const [selectedModelName, setSelectedModelName] = useState(readStoredModelName);
     const [isModelMenuOpen, setIsModelMenuOpen] = useState(false);
+    const [hasScrollableInput, setHasScrollableInput] = useState(false);
+    const [manualInputHeight, setManualInputHeight] = useState<number | null>(null);
+    const [isResizingInput, setIsResizingInput] = useState(false);
+    const [inputResizeRepeatHandle, setInputResizeRepeatHandle] = useState<InputResizeRepeatHandle | null>(null);
     const { data: models = [], isLoading: isModelsLoading, isError: isModelsError } = useQuery({
         queryKey: ['models'],
         queryFn: api.getModels,
@@ -103,12 +174,13 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
         })),
     ], [chatModels]);
     const selectedModel = modelOptions.find((option) => option.value === selectedModelName) ?? AUTO_MODEL_OPTION;
+    const inputResizeMinHeight = hasScrollableInput ? INPUT_RESIZE_SCROLLABLE_MIN_HEIGHT : INPUT_RESIZE_MIN_HEIGHT;
     const {
         editorRef, fileInputRef, inputLength, agentMentionCount, knowledgeMentionCount, promptUsageCount,
         queryLimit, isOverLimit, isSendDisabled, sendDisabledReason, isStreaming,
         interactionMode, toggleInteractionMode,
         handleAttachClick, handleInput, handlePaste, handleKeyDown, submitMessage,
-        mentionState, knowledgeState, promptState, toggleKnowledgeMenu,
+        mentionState, knowledgeState, promptState, openAgentMenu, openKnowledgeMenu,
         openPromptMenu, promptDialog, closePromptDialog, renderPendingPrompt
     } = useChatInput({
         onSendMessage,
@@ -145,8 +217,49 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
                         <span>Новая строка (Shift + Enter)</span>
                     </div>
                 );
+    const inputWrapperClassName = [
+        styles.inputWrapper,
+        styles.inputWrapperResizable,
+        hasScrollableInput ? styles.inputWrapperScrollable : '',
+        manualInputHeight !== null ? styles.inputWrapperResized : '',
+        isResizingInput ? styles.inputWrapperResizing : '',
+    ].filter(Boolean).join(' ');
+    const editableScrollAreaClassName = [
+        styles.editableScrollArea,
+        manualInputHeight !== null ? styles.editableScrollAreaResized : '',
+    ].filter(Boolean).join(' ');
+    const editableAreaClassName = [
+        styles.editableArea,
+    ].filter(Boolean).join(' ');
+    const inputWrapperStyle = manualInputHeight === null
+        ? undefined
+        : ({ '--composer-resized-height': `${manualInputHeight}px` } as CSSProperties);
+    const inputResizeRepeatHandleStyle = inputResizeRepeatHandle === null
+        ? undefined
+        : ({
+            top: `${inputResizeRepeatHandle.top}px`,
+            left: `${inputResizeRepeatHandle.left}px`,
+            width: `${inputResizeRepeatHandle.width}px`,
+        } as CSSProperties);
 
     useClickOutside(modelSelectorRef, () => setIsModelMenuOpen(false));
+
+    useEffect(() => {
+        if (!isModelMenuOpen) {
+            return undefined;
+        }
+
+        const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                setIsModelMenuOpen(false);
+                editorRef.current?.focus();
+            }
+        };
+
+        document.addEventListener('keydown', handleKeyDown);
+        return () => document.removeEventListener('keydown', handleKeyDown);
+    }, [editorRef, isModelMenuOpen]);
 
     useEffect(() => {
         if (isModelsLoading || isModelsError || !selectedModelName) {
@@ -181,26 +294,391 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
         editorRef.current?.focus();
     }, [editorRef]);
 
+    const syncScrollableInputState = useCallback(() => {
+        const scrollArea = editableScrollAreaRef.current;
+        const hasOverflow = scrollArea
+            ? scrollArea.scrollHeight - scrollArea.clientHeight > 1
+            : false;
+
+        setHasScrollableInput(previous => previous === hasOverflow ? previous : hasOverflow);
+    }, []);
+
+    const syncResizableInputState = useCallback(() => {
+        syncScrollableInputState();
+    }, [syncScrollableInputState]);
+
+    useEffect(() => {
+        const scrollArea = editableScrollAreaRef.current;
+        const editor = editorRef.current;
+
+        if (!scrollArea) {
+            syncScrollableInputState();
+            return undefined;
+        }
+
+        const scheduleSync = () => {
+            window.setTimeout(syncScrollableInputState, 0);
+        };
+
+        syncScrollableInputState();
+
+        const mutationObserver = editor ? new MutationObserver(scheduleSync) : null;
+        mutationObserver?.observe(editor, { childList: true, subtree: true, characterData: true });
+
+        if (typeof ResizeObserver === 'undefined') {
+            window.addEventListener('resize', scheduleSync);
+
+            return () => {
+                window.removeEventListener('resize', scheduleSync);
+                mutationObserver?.disconnect();
+            };
+        }
+
+        const resizeObserver = new ResizeObserver(scheduleSync);
+        resizeObserver.observe(scrollArea);
+        if (editor) {
+            resizeObserver.observe(editor);
+        }
+        window.addEventListener('resize', scheduleSync);
+
+        return () => {
+            resizeObserver.disconnect();
+            mutationObserver?.disconnect();
+            window.removeEventListener('resize', scheduleSync);
+        };
+    }, [editorRef, syncScrollableInputState]);
+
+    useEffect(() => {
+        syncScrollableInputState();
+    }, [manualInputHeight, syncScrollableInputState]);
+
+    useEffect(() => {
+        if (manualInputHeight !== null && manualInputHeight < inputResizeMinHeight) {
+            setManualInputHeight(inputResizeMinHeight);
+        }
+    }, [inputResizeMinHeight, manualInputHeight]);
+
+    useEffect(() => {
+        syncResizableInputState();
+    }, [agentMentionCount, inputLength, knowledgeMentionCount, promptUsageCount, selectedFileIds.size, syncResizableInputState]);
+
+    const syncResizableInputStateSoon = useCallback(() => {
+        syncResizableInputState();
+        window.setTimeout(syncResizableInputState, 0);
+    }, [syncResizableInputState]);
+
+    const handleEditorInput = useCallback(() => {
+        handleInput();
+        syncResizableInputStateSoon();
+    }, [handleInput, syncResizableInputStateSoon]);
+
+    const handleEditorPaste = useCallback((event: Parameters<typeof handlePaste>[0]) => {
+        handlePaste(event);
+        syncResizableInputStateSoon();
+    }, [handlePaste, syncResizableInputStateSoon]);
+
+    const handleEditorKeyDown = useCallback((event: Parameters<typeof handleKeyDown>[0]) => {
+        handleKeyDown(event);
+        syncResizableInputStateSoon();
+    }, [handleKeyDown, syncResizableInputStateSoon]);
+
+    const resizeInputToHeight = useCallback((height: number) => {
+        const { minHeight, maxHeight } = getInputResizeBounds(inputResizeMinHeight);
+        setManualInputHeight(Math.round(clampNumber(height, minHeight, maxHeight)));
+    }, [inputResizeMinHeight]);
+
+    const getCurrentInputHeight = useCallback(() => {
+        const wrapper = inputWrapperRef.current;
+        const fallbackHeight = manualInputHeight ?? inputResizeMinHeight;
+
+        if (!wrapper) {
+            return fallbackHeight;
+        }
+
+        return Math.ceil(wrapper.getBoundingClientRect().height || fallbackHeight);
+    }, [inputResizeMinHeight, manualInputHeight]);
+
+    const clearInputResizeRepeatHandleTimer = useCallback(() => {
+        if (inputResizeRepeatHandleTimeoutRef.current !== null) {
+            window.clearTimeout(inputResizeRepeatHandleTimeoutRef.current);
+            inputResizeRepeatHandleTimeoutRef.current = null;
+        }
+    }, []);
+
+    const clearInputResizeRepeatHandle = useCallback(() => {
+        clearInputResizeRepeatHandleTimer();
+        setInputResizeRepeatHandle(null);
+    }, [clearInputResizeRepeatHandleTimer]);
+
+    const showInputResizeRepeatHandle = useCallback((event: ReactMouseEvent<HTMLDivElement>) => {
+        const wrapper = inputWrapperRef.current;
+
+        if (!wrapper || !Number.isFinite(event.clientX) || !Number.isFinite(event.clientY)) {
+            clearInputResizeRepeatHandle();
+            return;
+        }
+
+        const rect = wrapper.getBoundingClientRect();
+        const left = rect.left + 12;
+        const width = Math.max(0, rect.width - 24);
+
+        if (width <= 0) {
+            clearInputResizeRepeatHandle();
+            return;
+        }
+
+        clearInputResizeRepeatHandleTimer();
+        setInputResizeRepeatHandle({
+            top: event.clientY - INPUT_RESIZE_HANDLE_HEIGHT / 2,
+            left,
+            width,
+        });
+        inputResizeRepeatHandleTimeoutRef.current = window.setTimeout(
+            clearInputResizeRepeatHandle,
+            INPUT_RESIZE_REPEAT_HANDLE_TIMEOUT_MS
+        );
+    }, [clearInputResizeRepeatHandle, clearInputResizeRepeatHandleTimer]);
+
+    const handleResizePointerDown = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+        if (typeof event.button === 'number' && event.button !== 0) {
+            return;
+        }
+
+        event.preventDefault();
+        event.stopPropagation();
+
+        if (event.detail > 1) {
+            return;
+        }
+
+        const startHeight = getCurrentInputHeight();
+        inputResizeStateRef.current = {
+            pointerId: event.pointerId,
+            startY: getPointerClientY(event),
+            startHeight,
+        };
+        setIsResizingInput(true);
+        resizeInputToHeight(startHeight);
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+    }, [getCurrentInputHeight, resizeInputToHeight]);
+
+    const updateInputResize = useCallback((pointerId: number, clientY: number) => {
+        const resizeState = inputResizeStateRef.current;
+
+        if (!resizeState || resizeState.pointerId !== pointerId) {
+            return;
+        }
+
+        const nextHeight = resizeState.startHeight + resizeState.startY - clientY;
+        inputResizeIsMaximizedRef.current = false;
+        resizeInputToHeight(nextHeight);
+    }, [resizeInputToHeight]);
+
+    const stopInputResize = useCallback((pointerId?: number) => {
+        const resizeState = inputResizeStateRef.current;
+
+        if (resizeState && typeof pointerId === 'number' && resizeState.pointerId !== pointerId) {
+            return;
+        }
+
+        inputResizeStateRef.current = null;
+        setIsResizingInput(false);
+    }, []);
+
+    const handleResizePointerMove = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+        event.preventDefault();
+        updateInputResize(event.pointerId, getPointerClientY(event));
+    }, [updateInputResize]);
+
+    const finishInputResize = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+        event.currentTarget.releasePointerCapture?.(event.pointerId);
+        stopInputResize(event.pointerId);
+    }, [stopInputResize]);
+
+    const handleResizeDoubleClick = useCallback((event: ReactMouseEvent<HTMLDivElement>) => {
+        event.preventDefault();
+        event.stopPropagation();
+        stopInputResize();
+        showInputResizeRepeatHandle(event);
+
+        const { minHeight, maxHeight } = getInputResizeBounds(inputResizeMinHeight);
+        const currentHeight = Math.round(clampNumber(getCurrentInputHeight(), minHeight, maxHeight));
+        const isMaximized = inputResizeIsMaximizedRef.current
+            || Math.abs(currentHeight - maxHeight) <= INPUT_RESIZE_MAX_TOGGLE_TOLERANCE;
+
+        if (isMaximized) {
+            inputResizeIsMaximizedRef.current = false;
+            resizeInputToHeight(minHeight);
+            return;
+        }
+
+        inputResizeIsMaximizedRef.current = true;
+        resizeInputToHeight(maxHeight);
+    }, [getCurrentInputHeight, inputResizeMinHeight, resizeInputToHeight, showInputResizeRepeatHandle, stopInputResize]);
+
+    useEffect(() => () => {
+        clearInputResizeRepeatHandleTimer();
+    }, [clearInputResizeRepeatHandleTimer]);
+
+    useEffect(() => {
+        if (!inputResizeRepeatHandle) {
+            return undefined;
+        }
+
+        const handlePointerMove = (event: PointerEvent) => {
+            const centerY = inputResizeRepeatHandle.top + INPUT_RESIZE_HANDLE_HEIGHT / 2;
+            const isInsideX = event.clientX >= inputResizeRepeatHandle.left
+                && event.clientX <= inputResizeRepeatHandle.left + inputResizeRepeatHandle.width;
+            const isNearY = Math.abs(event.clientY - centerY) <= INPUT_RESIZE_REPEAT_HANDLE_POINTER_TOLERANCE;
+
+            if (!isInsideX || !isNearY) {
+                clearInputResizeRepeatHandle();
+            }
+        };
+
+        window.addEventListener('pointermove', handlePointerMove, { passive: true });
+        window.addEventListener('resize', clearInputResizeRepeatHandle);
+
+        return () => {
+            window.removeEventListener('pointermove', handlePointerMove);
+            window.removeEventListener('resize', clearInputResizeRepeatHandle);
+        };
+    }, [clearInputResizeRepeatHandle, inputResizeRepeatHandle]);
+
+    useEffect(() => {
+        if (!isResizingInput) {
+            return undefined;
+        }
+
+        const handleWindowPointerMove = (event: PointerEvent) => {
+            const resizeState = inputResizeStateRef.current;
+
+            if (!resizeState || resizeState.pointerId !== event.pointerId) {
+                return;
+            }
+
+            event.preventDefault();
+            updateInputResize(event.pointerId, Number.isFinite(event.clientY) ? event.clientY : resizeState.startY);
+        };
+        const handleWindowPointerEnd = (event: PointerEvent) => {
+            stopInputResize(event.pointerId);
+        };
+        const handleWindowMouseMove = (event: MouseEvent) => {
+            const resizeState = inputResizeStateRef.current;
+
+            if (!resizeState) {
+                return;
+            }
+
+            event.preventDefault();
+            updateInputResize(resizeState.pointerId, Number.isFinite(event.clientY) ? event.clientY : resizeState.startY);
+        };
+        const handleWindowMouseEnd = () => {
+            stopInputResize();
+        };
+
+        window.addEventListener('pointermove', handleWindowPointerMove);
+        window.addEventListener('pointerup', handleWindowPointerEnd);
+        window.addEventListener('pointercancel', handleWindowPointerEnd);
+        window.addEventListener('mousemove', handleWindowMouseMove);
+        window.addEventListener('mouseup', handleWindowMouseEnd);
+
+        return () => {
+            window.removeEventListener('pointermove', handleWindowPointerMove);
+            window.removeEventListener('pointerup', handleWindowPointerEnd);
+            window.removeEventListener('pointercancel', handleWindowPointerEnd);
+            window.removeEventListener('mousemove', handleWindowMouseMove);
+            window.removeEventListener('mouseup', handleWindowMouseEnd);
+        };
+    }, [isResizingInput, stopInputResize, updateInputResize]);
+
+    const handleResizeKeyDown = useCallback((event: ReactKeyboardEvent<HTMLDivElement>) => {
+        if (event.key === 'ArrowUp') {
+            event.preventDefault();
+            inputResizeIsMaximizedRef.current = false;
+            resizeInputToHeight(getCurrentInputHeight() + INPUT_RESIZE_KEY_STEP);
+        } else if (event.key === 'ArrowDown') {
+            event.preventDefault();
+            inputResizeIsMaximizedRef.current = false;
+            resizeInputToHeight(getCurrentInputHeight() - INPUT_RESIZE_KEY_STEP);
+        } else if (event.key === 'Home') {
+            event.preventDefault();
+            inputResizeIsMaximizedRef.current = false;
+            resizeInputToHeight(inputResizeMinHeight);
+        } else if (event.key === 'End') {
+            event.preventDefault();
+            const { maxHeight } = getInputResizeBounds(inputResizeMinHeight);
+            inputResizeIsMaximizedRef.current = true;
+            resizeInputToHeight(maxHeight);
+        }
+    }, [getCurrentInputHeight, inputResizeMinHeight, resizeInputToHeight]);
+
+    const handlePrimaryActionClick = useCallback(() => {
+        if (isStreaming) {
+            onStopGenerating();
+        } else {
+            submitMessage();
+        }
+        syncResizableInputStateSoon();
+    }, [isStreaming, onStopGenerating, submitMessage, syncResizableInputStateSoon]);
+
     return (
         <div className={styles.chatInputContainer}>
-            {showScrollButton && <ScrollToBottomButton onClick={onScrollToBottom} />}
-
             <form className={`${styles.chatInputForm} ${layoutMode === 'centered' ? styles.formCentered : ''}`} onSubmit={e => e.preventDefault()}>
                 <div className={styles.inputRow}>
-                    <div className={styles.inputWrapper} onClick={() => editorRef.current?.focus()}>
-                        <div className={styles.mainInputRow}>
+                    <div
+                        ref={inputWrapperRef}
+                        className={inputWrapperClassName}
+                        style={inputWrapperStyle}
+                        onClick={() => editorRef.current?.focus()}
+                    >
+                        <div
+                            className={styles.inputResizeHandle}
+                            role="separator"
+                            aria-label={INPUT_RESIZE_HANDLE_LABEL}
+                            aria-orientation="horizontal"
+                            tabIndex={0}
+                            onClick={(event) => event.stopPropagation()}
+                            onPointerDown={handleResizePointerDown}
+                            onPointerMove={handleResizePointerMove}
+                            onPointerUp={finishInputResize}
+                            onPointerCancel={finishInputResize}
+                            onDoubleClick={handleResizeDoubleClick}
+                            onKeyDown={handleResizeKeyDown}
+                        />
+                        {inputResizeRepeatHandle && (
                             <div
-                                ref={editorRef}
-                                className={styles.editableArea}
-                                contentEditable={true}
-                                onInput={handleInput}
-                                onPaste={handlePaste}
-                                onKeyDown={handleKeyDown}
-                                data-placeholder={CHAT_INPUT_PLACEHOLDER}
-                                role="textbox"
-                                aria-label={CHAT_INPUT_PLACEHOLDER}
-                                aria-multiline={true}
+                                className={styles.inputResizeRepeatHandle}
+                                style={inputResizeRepeatHandleStyle}
+                                onClick={(event) => event.stopPropagation()}
+                                onPointerDown={handleResizePointerDown}
+                                onPointerMove={handleResizePointerMove}
+                                onPointerUp={finishInputResize}
+                                onPointerCancel={finishInputResize}
+                                onDoubleClick={handleResizeDoubleClick}
                             />
+                        )}
+                        <div className={styles.mainInputRow}>
+                            <ScrollOverlay
+                                ref={editableScrollAreaRef}
+                                className={editableScrollAreaClassName}
+                                hideHorizontalScrollbar
+                                hideScrollbarsWhenIdle
+                                verticalOverlayScope="self"
+                            >
+                                <div
+                                    ref={editorRef}
+                                    className={editableAreaClassName}
+                                    contentEditable={true}
+                                    onInput={handleEditorInput}
+                                    onPaste={handleEditorPaste}
+                                    onKeyDown={handleEditorKeyDown}
+                                    data-placeholder={CHAT_INPUT_PLACEHOLDER}
+                                    role="textbox"
+                                    aria-label={CHAT_INPUT_PLACEHOLDER}
+                                    aria-multiline={true}
+                                />
+                            </ScrollOverlay>
                         </div>
                         <div className={styles.toolbarRow}>
                             <Tooltip
@@ -220,52 +698,29 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
                                     <span>{interactionMode === 'CHAT' ? 'Чат' : 'Агент'}</span>
                                 </button>
                             </Tooltip>
+                            <Tooltip content="Вызвать агента" position="top">
+                                <button
+                                    type="button"
+                                    className={`${styles.toolbarButton} ${mentionState.isOpen ? styles.toolbarButtonActive : ''}`}
+                                    aria-label="Вызвать агента"
+                                    title="Вызвать агента"
+                                    aria-haspopup="menu"
+                                    aria-expanded={mentionState.isOpen}
+                                    onClick={openAgentMenu}
+                                    disabled={isLoading}
+                                >
+                                    <Bot size={18} />
+                                </button>
+                            </Tooltip>
                             <Tooltip content="Упомянуть источник знаний" position="top">
                                 <button
                                     type="button"
-                                    className={styles.toolbarButton}
+                                    className={`${styles.toolbarButton} ${knowledgeState.isOpen ? styles.toolbarButtonActive : ''}`}
                                     aria-label="Упомянуть источник знаний"
                                     title="Упомянуть источник знаний"
-                                    onClick={() => {
-                                        const editor = editorRef.current;
-                                        if (!editor) return;
-
-                                        if (knowledgeState.isOpen) {
-                                            const text = editor.innerText;
-                                            const lastAtIndex = text.lastIndexOf('@');
-                                            if (lastAtIndex !== -1) {
-                                                editor.innerText = text.slice(0, lastAtIndex) + text.slice(lastAtIndex + 1);
-                                                editor.focus();
-                                                const selection = window.getSelection();
-                                                if (selection) {
-                                                    const range = document.createRange();
-                                                    range.setStart(editor.firstChild || editor, lastAtIndex);
-                                                    range.collapse(true);
-                                                    selection.removeAllRanges();
-                                                    selection.addRange(range);
-                                                }
-                                            }
-                                            toggleKnowledgeMenu();
-                                            return;
-                                        }
-
-                                        editor.focus();
-                                        const selection = window.getSelection();
-                                        if (selection) {
-                                            const range = document.createRange();
-                                            range.selectNodeContents(editor);
-                                            range.collapse(false);
-                                            selection.removeAllRanges();
-                                            selection.addRange(range);
-                                            const textNode = document.createTextNode('@');
-                                            range.insertNode(textNode);
-                                            range.setStartAfter(textNode);
-                                            range.collapse(true);
-                                            selection.removeAllRanges();
-                                            selection.addRange(range);
-                                            editor.dispatchEvent(new InputEvent('input', { bubbles: true }));
-                                        }
-                                    }}
+                                    aria-haspopup="menu"
+                                    aria-expanded={knowledgeState.isOpen}
+                                    onClick={openKnowledgeMenu}
                                     disabled={isLoading}
                                 >
                                     <AtSign size={18} />
@@ -296,7 +751,7 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
                                 </button>
                             </Tooltip>
                             {hasContextPills && (
-                                <div className={styles.contextPillsContainer} aria-label="Active request context">
+                                <div className={styles.contextPillsContainer} aria-label="Контекст запроса">
                                     {attachedFiles.map(file => (
                                         <div key={file.id} className={styles.filePill}>
                                             <FileText size={14} />
@@ -309,19 +764,19 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
                                     {agentMentionCount > 0 && (
                                         <span className={styles.contextPill}>
                                             <Bot size={13} />
-                                            {agentMentionCount} agent
+                                            {countLabel(agentMentionCount, 'агент', 'агента', 'агентов')}
                                         </span>
                                     )}
                                     {knowledgeMentionCount > 0 && (
                                         <span className={styles.contextPill}>
                                             <Book size={13} />
-                                            {knowledgeMentionCount} knowledge
+                                            {countLabel(knowledgeMentionCount, 'источник', 'источника', 'источников')}
                                         </span>
                                     )}
                                     {promptUsageCount > 0 && (
                                         <span className={styles.contextPill}>
                                             <Library size={13} />
-                                            {promptUsageCount} prompt
+                                            {countLabel(promptUsageCount, 'промпт', 'промпта', 'промптов')}
                                         </span>
                                     )}
                                 </div>
@@ -410,13 +865,23 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
                                 >
                                     <button
                                         type="button"
-                                        onClick={isStreaming ? onStopGenerating : submitMessage}
+                                        onClick={handlePrimaryActionClick}
                                         disabled={!isStreaming && isSendDisabled}
                                         className={styles.submitButton}
                                         aria-label={isStreaming ? "Остановить генерацию" : "Отправить запрос"}
                                         title={typeof submitTooltipContent === 'string' ? submitTooltipContent : 'Отправить запрос'}
                                     >
-                                        {isStreaming ? <Square size={18} fill="currentColor" /> : <ArrowUp size={18} />}
+                                        {isStreaming ? (
+                                            <>
+                                                <Square size={16} fill="currentColor" />
+                                                <span className={styles.submitButtonLabel}>Стоп</span>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <span className={styles.submitButtonLabel}>Отправить</span>
+                                                <CornerDownLeft size={16} aria-hidden="true" />
+                                            </>
+                                        )}
                                     </button>
                                 </Tooltip>
                             </div>

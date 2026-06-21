@@ -36,6 +36,13 @@
     font-weight: 500;
 }
 
+.summaryMeta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    flex-shrink: 0;
+}
+
 .pulseIcon {
     animation: pulse 2s infinite;
     color: hsl(var(--primary));

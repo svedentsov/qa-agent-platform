@@ -1,12 +1,14 @@
 import { useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { Message, ThinkingStep, ChatSession, PromptUsage, ChatInteractionMode } from '../types';
+import { Message, ThinkingStep, ChatSession, PromptUsage, ChatAgentMention, ChatInteractionMode } from '../types';
 import { streamChatResponse } from '../api';
 import { useNotificationStore } from '../state/notificationStore';
 import { useSessionStore } from '../state/sessionStore';
 import { useStreamingStore } from '../state/streamingStore';
 import { cleanLlmResponse } from '../utils/formatters';
+
+const STREAM_TEXT_FLUSH_INTERVAL_MS = 33;
 
 export function useStreamManager() {
   const queryClient = useQueryClient();
@@ -23,10 +25,13 @@ export function useStreamManager() {
     parentMessageId?: string,
     promptUsages?: PromptUsage[],
     modelName?: string,
-    interactionMode?: ChatInteractionMode
+    interactionMode?: ChatInteractionMode,
+    agentMentions?: ChatAgentMention[]
   ) => {
     const abortController = startStreamInStore(assistantMessageId, sessionId);
     let collectedThinkingSteps: ThinkingStep[] = [];
+    let pendingContent = '';
+    let contentFlushTimer: ReturnType<typeof setTimeout> | null = null;
     const finalMessage: Message = {
       id: assistantMessageId,
       type: 'assistant',
@@ -37,8 +42,27 @@ export function useStreamManager() {
       interactionMode,
     };
 
+    const flushPendingContent = () => {
+      if (!pendingContent) return;
+      const textToFlush = pendingContent;
+      pendingContent = '';
+      updateStreamState(assistantMessageId, (prevState) => ({
+        ...prevState,
+        statusText: null,
+        text: (prevState.text || '') + textToFlush,
+      }));
+    };
+
+    const scheduleContentFlush = () => {
+      if (contentFlushTimer !== null) return;
+      contentFlushTimer = setTimeout(() => {
+        contentFlushTimer = null;
+        flushPendingContent();
+      }, STREAM_TEXT_FLUSH_INTERVAL_MS);
+    };
+
     try {
-      for await (const event of streamChatResponse(query, sessionId, abortController.signal, historyForContext, fileIds, knowledgePageIds, parentMessageId, promptUsages, modelName, interactionMode)) {
+      for await (const event of streamChatResponse(query, sessionId, abortController.signal, historyForContext, fileIds, knowledgePageIds, parentMessageId, promptUsages, modelName, interactionMode, agentMentions)) {
         switch (event.type) {
             case 'task_started':
                 finalMessage.taskId = event.taskId;
@@ -68,14 +92,12 @@ export function useStreamManager() {
                 });
                 break;
             case 'content':
-                updateStreamState(assistantMessageId, (prevState) => ({
-                    ...prevState,
-                    statusText: null,
-                    text: (prevState.text || '') + event.text,
-                }));
+                pendingContent += event.text;
                 finalMessage.text += event.text;
+                scheduleContentFlush();
                 break;
             case 'sources':
+                flushPendingContent();
                 finalMessage.sources = event.sources;
                 finalMessage.queryFormationHistory = event.queryFormationHistory;
                 finalMessage.finalPrompt = event.finalPrompt;
@@ -83,6 +105,7 @@ export function useStreamManager() {
                 finalMessage.validationReport = event.validationReport;
                 break;
             case 'code':
+                flushPendingContent();
                 finalMessage.text = event.generatedCode;
                 finalMessage.finalPrompt = event.finalPrompt;
                 break;
@@ -95,6 +118,7 @@ export function useStreamManager() {
                 };
                 break;
             case 'error':
+                flushPendingContent();
                 finalMessage.error = event.message;
                 break;
         }
@@ -106,6 +130,11 @@ export function useStreamManager() {
             finalMessage.error = err.message;
         }
     } finally {
+      if (contentFlushTimer !== null) {
+        clearTimeout(contentFlushTimer);
+        contentFlushTimer = null;
+      }
+      flushPendingContent();
       stopStreamInStore(assistantMessageId);
       removeAbortController(assistantMessageId);
       const finalizedSteps = collectedThinkingSteps.map(step => ({

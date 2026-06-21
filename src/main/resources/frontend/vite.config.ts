@@ -8,6 +8,23 @@ import { fileURLToPath } from 'url'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const apiTarget = process.env.VITE_API_PROXY_TARGET || process.env.API_PROXY_TARGET || 'http://127.0.0.1:8080'
 const mutatingMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
+const isSseRequest = (request: Connect.IncomingMessage): boolean => {
+  const accept = request.headers.accept
+  const normalizedAccept = Array.isArray(accept) ? accept.join(',') : accept ?? ''
+  return normalizedAccept.toLowerCase().includes('text/event-stream')
+}
+
+const prepareSseProxyRequest = (proxyReq: import('node:http').ClientRequest) => {
+  proxyReq.setHeader('Accept', 'text/event-stream')
+  proxyReq.setHeader('Cache-Control', 'no-cache')
+  proxyReq.setHeader('Connection', 'keep-alive')
+  proxyReq.removeHeader('origin')
+}
+
+const prepareSseProxyResponse = (proxyRes: import('node:http').IncomingMessage) => {
+  proxyRes.headers['cache-control'] = 'no-cache, no-transform'
+  proxyRes.headers['x-accel-buffering'] = 'no'
+}
 
 const readRequestBody = (request: Connect.IncomingMessage): Promise<Buffer> => new Promise((resolve, reject) => {
   const chunks: Buffer[] = []
@@ -23,7 +40,7 @@ const devApiMutationProxy = (): Plugin => ({
       const requestUrl = request.url ?? ''
       const method = request.method ?? ''
 
-      if (!requestUrl.startsWith('/api/') || !mutatingMethods.has(method)) {
+      if (!requestUrl.startsWith('/api/') || !mutatingMethods.has(method) || isSseRequest(request)) {
         next()
         return
       }
@@ -93,6 +110,24 @@ export default defineConfig({
   },
   server: {
     proxy: {
+      '/api/v1/orchestrator/ask-stream': {
+        target: apiTarget,
+        changeOrigin: true,
+        rewrite: (path) => path,
+        configure: (proxy) => {
+          proxy.on('proxyReq', prepareSseProxyRequest)
+          proxy.on('proxyRes', prepareSseProxyResponse)
+        },
+      },
+      '/api/v1/chat/stream': {
+        target: apiTarget,
+        changeOrigin: true,
+        rewrite: (path) => path,
+        configure: (proxy) => {
+          proxy.on('proxyReq', prepareSseProxyRequest)
+          proxy.on('proxyRes', prepareSseProxyResponse)
+        },
+      },
       '/api': {
         target: apiTarget,
         changeOrigin: true,

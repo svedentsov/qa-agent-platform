@@ -13,8 +13,11 @@ export const BranchControls: FC<BranchControlsProps> = ({ current, total, onPrev
   return (
     <div className={styles.branchControls}>
       <button
+        type="button"
         onClick={onPrev}
         disabled={current <= 1}
+        data-button-height="auto"
+        data-button-width="auto"
         data-tooltip="Предыдущий ответ"
         aria-label="Предыдущий ответ"
         className={styles.branchButton}
@@ -23,8 +26,11 @@ export const BranchControls: FC<BranchControlsProps> = ({ current, total, onPrev
       </button>
       <span className={styles.branchIndicator}>{current} / {total}</span>
       <button
+        type="button"
         onClick={onNext}
         disabled={current >= total}
+        data-button-height="auto"
+        data-button-width="auto"
         data-tooltip="Следующий ответ"
         aria-label="Следующий ответ"
         className={styles.branchButton}

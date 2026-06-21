@@ -50,27 +50,30 @@ public class AgentWorkflowIntentHandler implements IntentHandler {
 
     @Override
     public Flux<UniversalResponse> handleStream(UniversalRequest request, UUID taskId) {
-        return dialogManager.findOrCreateSession(request.sessionId())
-                .flatMapMany(session -> orchestratorService.invokeWorkflow(request.query(), request.toAgentContext())
-                        .map(this::summarizeResults)
-                        .flatMapMany(answer -> dialogManager.saveTurn(
-                                        session,
-                                        request.query(),
-                                        answer,
-                                        taskId,
-                                        null,
-                                        request.parentMessageId(),
-                                        request.fileIds(),
-                                        request.knowledgePageIds(),
-                                        request.promptUsages()
-                                )
-                                .thenMany(Flux.<UniversalResponse>just(
-                                        new UniversalResponse.Content(answer),
-                                        new UniversalResponse.Done("Агентский workflow завершен.")
-                                ))))
+        return Flux.concat(
+                        Flux.just(new UniversalResponse.StatusUpdate("Запускаю агентский workflow...")),
+                        dialogManager.findOrCreateSession(request.sessionId())
+                                .flatMapMany(session -> orchestratorService.invokeWorkflow(request.query(), request.toAgentContext())
+                                        .map(this::summarizeResults)
+                                        .flatMapMany(answer -> dialogManager.saveTurn(
+                                                        session,
+                                                        request.query(),
+                                                        answer,
+                                                        taskId,
+                                                        null,
+                                                        request.parentMessageId(),
+                                                        request.fileIds(),
+                                                        request.knowledgePageIds(),
+                                                        request.promptUsages()
+                                                )
+                                                .thenMany(Flux.<UniversalResponse>just(
+                                                        new UniversalResponse.Content(answer),
+                                                        new UniversalResponse.Done("Агентский workflow завершен.")
+                                                ))))
+                )
                 .onErrorResume(error -> {
                     log.error("Agent workflow failed: {}", error.getMessage(), error);
-                    return Flux.<UniversalResponse>just(new UniversalResponse.Error("Ошибка агентского workflow: " + error.getMessage()));
+                    return Flux.just(new UniversalResponse.Error("Ошибка агентского workflow: " + error.getMessage()));
                 });
     }
 

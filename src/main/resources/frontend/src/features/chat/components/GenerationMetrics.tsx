@@ -9,8 +9,14 @@ interface GenerationMetricsProps {
 }
 
 export const GenerationMetrics: FC<GenerationMetricsProps> = ({ stats }) => {
-    const durationSeconds = (stats.durationMs / 1000).toFixed(2);
-    const speed = stats.tokensPerSecond ? stats.tokensPerSecond.toFixed(2) : '0.00';
+    const durationSeconds = (stats.durationMs / 1000).toLocaleString('ru-RU', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    });
+    const speed = (stats.tokensPerSecond || 0).toLocaleString('ru-RU', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    });
 
     const handleCopy = (label: string, value: string | number) => {
         navigator.clipboard.writeText(String(value));
@@ -37,11 +43,11 @@ export const GenerationMetrics: FC<GenerationMetricsProps> = ({ stats }) => {
 
             <div
                 className={styles.badge}
-                title="Нажмите, чтобы скопировать скорость (t/s)"
+                title="Нажмите, чтобы скопировать скорость (ток/с)"
                 onClick={() => handleCopy('Скорость', speed)}
             >
                 <Zap className={styles.icon} />
-                <span>{speed} t/s</span>
+                <span>{speed} ток/с</span>
             </div>
 
             <div
@@ -50,7 +56,7 @@ export const GenerationMetrics: FC<GenerationMetricsProps> = ({ stats }) => {
                 onClick={() => handleCopy('Токены', stats.totalTokens)}
             >
                 <Hash className={styles.icon} />
-                <span>{stats.totalTokens} tokens</span>
+                <span>{stats.totalTokens.toLocaleString('ru-RU')} токенов</span>
             </div>
 
             <div
@@ -59,7 +65,7 @@ export const GenerationMetrics: FC<GenerationMetricsProps> = ({ stats }) => {
                 onClick={() => handleCopy('Время', durationSeconds)}
             >
                 <Clock className={styles.icon} />
-                <span>{durationSeconds}s</span>
+                <span>{durationSeconds} с</span>
             </div>
         </div>
     );

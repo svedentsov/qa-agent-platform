@@ -39,6 +39,7 @@ class PromptUsageContractTest {
                 List.of(),
                 List.of(),
                 List.of(usage),
+                null,
                 "llama3.1:8b",
                 null
         );

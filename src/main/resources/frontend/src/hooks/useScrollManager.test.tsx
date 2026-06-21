@@ -6,6 +6,7 @@ import { useScrollManager } from './useScrollManager';
 let resizeCallbacks: ResizeObserverCallback[] = [];
 let scrollHeight = 1000;
 let clientHeight = 300;
+let latestScrollManager: ReturnType<typeof useScrollManager> | null = null;
 
 class MockResizeObserver {
     private callback: ResizeObserverCallback;
@@ -37,6 +38,7 @@ const triggerResize = () => {
 
 const ScrollHarness = ({ messages }: { messages: string[] }) => {
     const scrollManager = useScrollManager([messages]);
+    latestScrollManager = scrollManager;
 
     return (
         <div>
@@ -49,11 +51,6 @@ const ScrollHarness = ({ messages }: { messages: string[] }) => {
             >
                 <div data-testid="messages-end" ref={scrollManager.messagesEndRef} />
             </div>
-            {scrollManager.showScrollButton && (
-                <button type="button" onClick={() => scrollManager.scrollToBottom('auto')}>
-                    Scroll to bottom
-                </button>
-            )}
         </div>
     );
 };
@@ -63,6 +60,7 @@ describe('useScrollManager', () => {
         resizeCallbacks = [];
         scrollHeight = 1000;
         clientHeight = 300;
+        latestScrollManager = null;
         vi.useFakeTimers();
         globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
         Element.prototype.scrollIntoView = vi.fn();
@@ -74,27 +72,27 @@ describe('useScrollManager', () => {
         vi.restoreAllMocks();
     });
 
-    it('tracks scroll position and hides the affordance when returning to bottom', () => {
+    it('tracks scroll position without exposing a return-to-bottom affordance', () => {
         render(<ScrollHarness messages={['message-1']} />);
 
         const container = screen.getByTestId('scroll-container') as HTMLDivElement;
         expect(container.scrollTop).toBe(scrollHeight);
-        expect(screen.queryByRole('button', { name: 'Scroll to bottom' })).toBeNull();
+        expect(latestScrollManager?.scrollToBottom).toEqual(expect.any(Function));
 
         act(() => {
             container.scrollTop = 100;
             fireEvent.scroll(container);
         });
-        expect(screen.getByRole('button', { name: 'Scroll to bottom' })).toBeTruthy();
+        expect(screen.queryByRole('button')).toBeNull();
 
         act(() => {
             container.scrollTop = 695;
             fireEvent.scroll(container);
         });
-        expect(screen.queryByRole('button', { name: 'Scroll to bottom' })).toBeNull();
+        expect(screen.queryByRole('button')).toBeNull();
     });
 
-    it('reacts to resize changes and supports manual return to bottom', () => {
+    it('reacts to resize changes and keeps programmatic return to bottom available', () => {
         render(<ScrollHarness messages={['message-1']} />);
 
         const container = screen.getByTestId('scroll-container') as HTMLDivElement;
@@ -104,13 +102,13 @@ describe('useScrollManager', () => {
             clientHeight = 250;
             triggerResize();
         });
-        expect(screen.getByRole('button', { name: 'Scroll to bottom' })).toBeTruthy();
+        expect(screen.queryByRole('button')).toBeNull();
 
         act(() => {
-            fireEvent.click(screen.getByRole('button', { name: 'Scroll to bottom' }));
+            latestScrollManager?.scrollToBottom('auto');
         });
 
         expect(container.scrollTop).toBe(scrollHeight);
-        expect(screen.queryByRole('button', { name: 'Scroll to bottom' })).toBeNull();
+        expect(screen.queryByRole('button')).toBeNull();
     });
 });

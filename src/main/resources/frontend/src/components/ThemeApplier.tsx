@@ -3,7 +3,7 @@ import { useThemeStore } from '../state/useThemeStore';
 import { themes } from './themes';
 
 export const ThemeApplier = () => {
-    const { theme, radius, colorMode, contentLayout } = useThemeStore();
+    const { theme, radius, colorMode } = useThemeStore();
 
     useEffect(() => {
         const root = document.documentElement;
@@ -20,10 +20,8 @@ export const ThemeApplier = () => {
         root.setAttribute('data-theme', theme);
         root.setAttribute('data-color-mode', colorMode);
         root.setAttribute('data-radius', radius.toString());
-        root.classList.toggle('layout-centered', contentLayout === 'centered');
-        root.classList.toggle('layout-full', contentLayout !== 'centered');
 
-    }, [theme, radius, colorMode, contentLayout]);
+    }, [theme, radius, colorMode]);
 
     return null;
 };

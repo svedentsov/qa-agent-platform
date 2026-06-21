@@ -312,6 +312,64 @@
   gap: 8px;
 }
 
+.skillLinkList {
+  display: grid;
+  gap: 8px;
+}
+
+.skillLinkButton {
+  display: grid;
+  min-width: 0;
+  min-height: 54px !important;
+  height: auto !important;
+  max-height: none !important;
+  align-content: start;
+  gap: 3px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: #f8fafc;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  padding: 9px 10px;
+  text-align: left;
+}
+
+.skillLinkButton:hover {
+  border-color: #cbd5e1;
+  background: #f1f5f9;
+}
+
+.skillLinkButton:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 1px;
+}
+
+.skillLinkName,
+.skillLinkMeta {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.skillLinkName {
+  color: #1f2937;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.skillLinkMeta {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: #64748b;
+  font-size: 12px;
+  white-space: normal;
+}
+
 .pill,
 .pillMuted {
   border-radius: 999px;

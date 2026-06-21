@@ -3,8 +3,15 @@ import { Message } from '../../../types';
 import { ScrollMarker } from '../../../components/scroll/molecules/ScrollBar';
 
 const TURN_SCROLL_PADDING = 24;
+const TURN_NAVIGATION_THRESHOLD = 4;
 const ACTIVE_VIEWPORT_ANCHOR = 0.28;
 const PREVIEW_LIMIT = 96;
+type TurnDirection = 'previous' | 'next';
+
+interface TurnNavigationState {
+  canScrollToPreviousTurn: boolean;
+  canScrollToNextTurn: boolean;
+}
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max));
 
@@ -36,6 +43,40 @@ const markersAreEqual = (previous: ScrollMarker[], next: ScrollMarker[]) => {
   });
 };
 
+const turnNavigationStatesAreEqual = (
+  previous: TurnNavigationState,
+  next: TurnNavigationState
+) => previous.canScrollToPreviousTurn === next.canScrollToPreviousTurn
+  && previous.canScrollToNextTurn === next.canScrollToNextTurn;
+
+const getTurnNavigationState = (
+  markers: ScrollMarker[],
+  scrollTop: number
+): TurnNavigationState => ({
+  canScrollToPreviousTurn: markers.some(marker => marker.scrollTop < scrollTop - TURN_NAVIGATION_THRESHOLD),
+  canScrollToNextTurn: markers.some(marker => marker.scrollTop > scrollTop + TURN_NAVIGATION_THRESHOLD)
+});
+
+const getAdjacentTurnMarker = (
+  markers: ScrollMarker[],
+  scrollTop: number,
+  direction: TurnDirection
+) => {
+  if (direction === 'previous') {
+    for (let index = markers.length - 1; index >= 0; index -= 1) {
+      const marker = markers[index];
+
+      if (marker.scrollTop < scrollTop - TURN_NAVIGATION_THRESHOLD) {
+        return marker;
+      }
+    }
+
+    return undefined;
+  }
+
+  return markers.find(marker => marker.scrollTop > scrollTop + TURN_NAVIGATION_THRESHOLD);
+};
+
 export const useChatTurnMarkers = (
   messages: Message[],
   containerRef: RefObject<HTMLDivElement>
@@ -43,6 +84,10 @@ export const useChatTurnMarkers = (
   const messageNodesRef = useRef<Map<string, HTMLDivElement>>(new Map());
   const frameRef = useRef<number | null>(null);
   const [markers, setMarkers] = useState<ScrollMarker[]>([]);
+  const [navigationState, setNavigationState] = useState<TurnNavigationState>({
+    canScrollToPreviousTurn: false,
+    canScrollToNextTurn: false
+  });
 
   const userMessages = useMemo(
     () => messages.filter(message => message.type === 'user'),
@@ -59,6 +104,10 @@ export const useChatTurnMarkers = (
 
     if (!container || userMessages.length === 0) {
       setMarkers(previous => previous.length === 0 ? previous : []);
+      setNavigationState(previous => {
+        const next = { canScrollToPreviousTurn: false, canScrollToNextTurn: false };
+        return turnNavigationStatesAreEqual(previous, next) ? previous : next;
+      });
       return;
     }
 
@@ -90,6 +139,10 @@ export const useChatTurnMarkers = (
 
     if (measured.length === 0) {
       setMarkers(previous => previous.length === 0 ? previous : []);
+      setNavigationState(previous => {
+        const next = { canScrollToPreviousTurn: false, canScrollToNextTurn: false };
+        return turnNavigationStatesAreEqual(previous, next) ? previous : next;
+      });
       return;
     }
 
@@ -103,8 +156,12 @@ export const useChatTurnMarkers = (
       ...marker,
       active: marker.id === activeMarker.id
     }));
+    const nextNavigationState = getTurnNavigationState(nextMarkers, container.scrollTop);
 
     setMarkers(previous => markersAreEqual(previous, nextMarkers) ? previous : nextMarkers);
+    setNavigationState(previous => (
+      turnNavigationStatesAreEqual(previous, nextNavigationState) ? previous : nextNavigationState
+    ));
   }, [containerRef, userMessages]);
 
   const scheduleMeasure = useCallback(() => {
@@ -160,7 +217,7 @@ export const useChatTurnMarkers = (
     }
   }, []);
 
-  const scrollToTurnMarker = useCallback((marker: ScrollMarker) => {
+  const scrollToTurnMarker = useCallback((marker: ScrollMarker, behavior: ScrollBehavior = 'smooth') => {
     const container = containerRef.current;
 
     if (!container) {
@@ -169,13 +226,32 @@ export const useChatTurnMarkers = (
 
     container.scrollTo({
       top: marker.scrollTop,
-      behavior: 'smooth'
+      behavior
     });
   }, [containerRef]);
+
+  const scrollToAdjacentTurnMarker = useCallback((direction: TurnDirection) => {
+    const container = containerRef.current;
+
+    if (!container) {
+      return;
+    }
+
+    const targetMarker = getAdjacentTurnMarker(markers, container.scrollTop, direction);
+
+    if (!targetMarker) {
+      return;
+    }
+
+    scrollToTurnMarker(targetMarker, 'auto');
+  }, [containerRef, markers, scrollToTurnMarker]);
 
   return {
     markers,
     registerMessageNode,
-    scrollToTurnMarker
+    scrollToTurnMarker,
+    scrollToAdjacentTurnMarker,
+    canScrollToPreviousTurn: navigationState.canScrollToPreviousTurn,
+    canScrollToNextTurn: navigationState.canScrollToNextTurn
   };
 };

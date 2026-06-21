@@ -37,6 +37,10 @@ public class UniversalFacade {
     }
 
     private Mono<IntentHandler> resolveHandler(UniversalRequest request) {
+        if (hasCustomAgentMention(request)) {
+            return Mono.just(findHandlerByIntent(QueryIntent.CHITCHAT));
+        }
+
         if (isExplicitRagRequest(request)) {
             return Mono.just(findHandlerByIntent(QueryIntent.RAG_QUERY));
         }
@@ -49,6 +53,11 @@ public class UniversalFacade {
 
     private boolean isExplicitRagRequest(UniversalRequest request) {
         return !CollectionUtils.isEmpty(request.fileIds()) || !CollectionUtils.isEmpty(request.knowledgePageIds());
+    }
+
+    private boolean hasCustomAgentMention(UniversalRequest request) {
+        return !CollectionUtils.isEmpty(request.agentMentions())
+                && request.agentMentions().stream().anyMatch(mention -> mention != null && mention.isCustomAgent());
     }
 
     private IntentHandler findHandlerByIntent(QueryIntent intent) {
@@ -89,6 +98,7 @@ public class UniversalFacade {
                 request.fileIds(),
                 request.knowledgePageIds(),
                 request.promptUsages(),
+                request.agentMentions(),
                 request.modelName(),
                 request.mode()
         );

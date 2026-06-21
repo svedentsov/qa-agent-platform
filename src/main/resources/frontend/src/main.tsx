@@ -6,6 +6,7 @@ import { Toaster } from 'react-hot-toast';
 
 import { WelcomePage } from './pages/WelcomePage';
 import { AgentsPage } from './features/agents/AgentsPage';
+import { AgentBuilderPage } from './features/agents/builder';
 import { AgentHistoryPage } from './features/agents/AgentHistoryPage';
 import { AgentDraftTestbenchPage, AgentTestbenchPage } from './features/agents/testbench';
 import {
@@ -28,6 +29,7 @@ import {
 import { TestCasesPage, DraftEditorPage, DraftDetailPage, TestCaseUnifiedPage } from './features/tms';
 import { DataToolsPage } from './features/tms/pages/DataToolsPage';
 import { PromptsPage } from './features/prompts';
+import { SkillsPage } from './features/skills';
 import { IssuesPage, IssueDetailPage } from './features/issues';
 import { SchedulePage } from './features/schedule';
 import { ObservabilityCostPerformancePage } from './features/agentops/observability';
@@ -115,6 +117,7 @@ type AppRoute = {
 const routes: AppRoute[] = [
     { path: '/schedule', PageComponent: SchedulePage },
     { path: '/ai-agent-testing', PageComponent: AIAgentTestingPage },
+    { path: '/agents/builder', PageComponent: AgentBuilderPage },
     { path: '/agents', PageComponent: AgentsPage },
     { path: '/agent-history', PageComponent: AgentHistoryPage },
     { path: '/pipelines', PageComponent: PipelinesPage },
@@ -124,6 +127,7 @@ const routes: AppRoute[] = [
     { path: '/settings', PageComponent: SettingsPage },
     { path: '/knowledge', PageComponent: KnowledgeBasePage },
     { path: '/prompts', PageComponent: PromptsPage },
+    { path: '/skills', PageComponent: SkillsPage },
     { path: '/tms', PageComponent: TestCasesPage },
     { path: '/data-tools', PageComponent: DataToolsPage },
     { path: '/issues', PageComponent: IssuesPage },

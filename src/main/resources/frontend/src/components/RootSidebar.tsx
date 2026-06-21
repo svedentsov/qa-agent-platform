@@ -214,16 +214,17 @@ export const RootSidebar = () => {
       ],
     },
     { href: '/integrations', label: 'Интеграции', icon: <Plug size={20} /> },
-    { href: '/agents', label: 'Агенты', icon: <Shapes size={20} /> },
     {
-      id: 'ai-agent-testing',
-      label: 'Тестирование ИИ-агентов',
-      icon: <Sparkles size={20} />,
+      id: 'agents',
+      label: 'Агенты',
+      icon: <Shapes size={20} />,
       children: [
-        { href: '/ai-agent-testing', label: 'Обзор', icon: <Sparkles size={18} /> },
+        { href: '/agents', label: 'Агенты', icon: <Shapes size={18} /> },
+        { href: '/skills', label: 'Скилы', icon: <Sparkles size={18} /> },
+        { href: '/ai-agent-testing', label: 'Обзор тестирования', icon: <Sparkles size={18} /> },
         { href: '/ai-agent-testing/scenarios', label: 'Сценарии', icon: <ClipboardCheck size={18} /> },
         { href: '/ai-agent-testing/scenarios/new', label: 'Новый сценарий', icon: <Sparkles size={18} /> },
-        { href: '/ai-agent-testing/scenario-library', label: 'Библиотека и покрытие', icon: <Library size={18} /> },
+        { href: '/ai-agent-testing/scenario-library', label: 'Библиотека сценариев', icon: <Library size={18} /> },
         { href: '/agentops/support-quality', label: 'Доменные оценки', icon: <ShieldCheck size={18} /> },
       ],
     },
@@ -265,8 +266,8 @@ export const RootSidebar = () => {
           || pathname.endsWith('/monitoring')
         ))
       );
-      if (aiTestingContextRoute && !ids.includes('ai-agent-testing')) {
-        ids.push('ai-agent-testing');
+      if (aiTestingContextRoute && !ids.includes('agents')) {
+        ids.push('agents');
       }
       if (!activeNavId && pathname.startsWith('/agentops/') && !ids.includes('metrics')) {
         ids.push('metrics');
@@ -297,7 +298,7 @@ export const RootSidebar = () => {
   const highlightStyle = useSlidingHighlight(
     navRef,
     activeHighlightId,
-    { direction: 'vertical', cacheKey: 'root-sidebar' },
+    { direction: 'vertical', cacheKey: 'root-sidebar', animate: false },
     [openGroupKey, isCollapsed]
   );
 

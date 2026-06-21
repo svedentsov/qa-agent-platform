@@ -3,7 +3,6 @@ import { AlertCircle, CheckCircle, Clock, GitBranch, Loader2, Play, X } from 'lu
 import toast from 'react-hot-toast';
 import { PipelineDefinition, PipelineExecution, PipelineStats } from '../../types';
 import { api } from '../../api';
-import { useThemeStore } from '../../state/useThemeStore';
 import { usePageTitleStore } from '../../state/usePageTitleStore';
 import { useFilteredPipelines, usePipelinesStore } from './usePipelinesStore';
 import { PipelineStatsChart } from './components/PipelineStatsChart';
@@ -207,7 +206,6 @@ export const PipelinesPage: FC = () => {
   const { filteredPipelines, isLoading, error, isAnyFilterActive } = useFilteredPipelines();
   const [sortState, setSortState] = useState<SortState>({ field: 'name', desc: false });
   const setTitle = usePageTitleStore((state) => state.setTitle);
-  const contentLayout = useThemeStore((state) => state.contentLayout);
 
   const [runPipelineName, setRunPipelineName] = useState<string | null>(null);
   const [statsPipelineName, setStatsPipelineName] = useState<string | null>(null);
@@ -322,7 +320,7 @@ export const PipelinesPage: FC = () => {
     [configuredColumns, toggleColumnVisibility, moveColumn, resetSettings]
   );
 
-  const containerClass = `${sharedStyles.pageContainer} ${contentLayout === 'centered' ? sharedStyles.centeredLayout : ''}`;
+  const containerClass = sharedStyles.pageContainer;
 
   return (
     <div className={containerClass}>

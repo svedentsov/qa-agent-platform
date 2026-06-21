@@ -11,7 +11,6 @@ import {
     useTableSelection,
     useTableSettings
 } from '../../../components/table';
-import { useThemeStore } from '../../../state/useThemeStore';
 import { formatFileSize } from '../../../utils/formatters';
 import { ModelWithRoles, PullProgress } from '../types';
 import * as modelsApi from '../api/modelsApi';
@@ -131,7 +130,6 @@ export const ModelsPage: FC = () => {
         setPullState,
         setActivePullTaskId
     } = useModelsStore();
-    const { contentLayout } = useThemeStore();
     const [sortState, setSortState] = useState<SortState>({ field: 'modified_at', desc: true });
 
     const { data: loadedModels, isLoading, refetch } = useQuery({
@@ -417,7 +415,7 @@ export const ModelsPage: FC = () => {
         [configuredColumns, moveColumn, resetSettings, toggleColumnVisibility]
     );
 
-    const containerClass = `${sharedStyles.pageContainer} ${contentLayout === 'centered' ? sharedStyles.centeredLayout : ''}`;
+    const containerClass = sharedStyles.pageContainer;
 
     return (
         <div className={containerClass}>

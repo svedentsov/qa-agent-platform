@@ -31,7 +31,7 @@ export const useStreamingStore = create<StreamingState>((set, get) => ({
       newStreams.set(assistantMessageId, {
         taskId: null,
         sessionId: sessionId,
-        statusText: "Анализирую ваш запрос...",
+        statusText: 'Получаю ответ от модели...',
         thinkingSteps: [],
         startTime: Date.now(),
         text: '',

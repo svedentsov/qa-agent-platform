@@ -393,6 +393,8 @@ export const DataTable = <T,>({
     <ScrollOverlay
       ref={tableContainerRef}
       className={`${styles.tableContainer} ${className}`}
+      scrollRight={false}
+      hideScrollbarsWhenIdle
       onMouseDown={handleTableContainerMouseDown}
       onMouseMove={handleMouseMove}
     >

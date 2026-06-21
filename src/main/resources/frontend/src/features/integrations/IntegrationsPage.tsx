@@ -19,7 +19,6 @@ import {
     useTableSettings
 } from '../../components/table';
 import { useRouter } from '../../hooks/useRouter';
-import { useThemeStore } from '../../state/useThemeStore';
 import { formatDateTimeFull } from '../../utils/formatters';
 import { IntegrationTypeId } from './IntegrationsConfig';
 import { IntegrationConfigPanel } from './components/IntegrationConfigPanel';
@@ -65,7 +64,6 @@ export const IntegrationsPage: FC = () => {
     });
 
     const queryClient = useQueryClient();
-    const contentLayout = useThemeStore((state) => state.contentLayout);
 
     const integrationTypes = useMemo(() => {
         const unique = Array.from(new Set(integrations.map((i) => i.type).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'ru'));
@@ -325,7 +323,7 @@ export const IntegrationsPage: FC = () => {
         }
     };
 
-    const containerClass = `${sharedStyles.pageContainer} ${contentLayout === 'centered' ? sharedStyles.centeredLayout : ''}`;
+    const containerClass = sharedStyles.pageContainer;
 
     return (
         <div className={containerClass}>

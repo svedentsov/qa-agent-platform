@@ -3,6 +3,7 @@
     ServerMessageDto,
     UniversalStreamResponse,
     Message,
+    ChatAgentMention,
     ChatInteractionMode,
     FileDto,
     Page,
@@ -36,7 +37,14 @@
     GenerateTestsFromFileRequest,
     GeneratedTestCaseResponse,
     SystemMetricsResponse,
-    PromptUsage
+    PromptUsage,
+    ChatSkillMention,
+    SkillSummary,
+    SkillDetail,
+    SkillFile,
+    SkillImportPreview,
+    SkillBinding,
+    SkillRunSnapshot
 } from './types';
 import { useUserStore } from './state/useUserStore';
 
@@ -69,6 +77,67 @@ export interface IntegrationDto {
     customParams: string;
     accessRoles: string;
     isActive?: boolean;
+}
+
+export interface CustomAgentRuntimeTestMessage {
+    role: 'user' | 'agent';
+    text: string;
+}
+
+export interface CustomAgentRuntimeTestRequest {
+    agentId?: string;
+    name: string;
+    description: string;
+    prompt: string;
+    guide: string;
+    task: string;
+    history: CustomAgentRuntimeTestMessage[];
+    skills?: ChatSkillMention[];
+    skillIds?: string[];
+    modelName?: string;
+}
+
+export interface CustomAgentRuntimeTestResponse {
+    answer: string;
+    renderedPrompt: string;
+    promptTokens: number;
+    completionTokens: number;
+    totalTokens: number;
+    durationMs: number;
+    modelName?: string | null;
+    createdAt: string;
+    skillsUsed?: ChatSkillMention[];
+    runId?: string;
+    skillRunSnapshots?: SkillRunSnapshot[];
+}
+
+export interface CreateSkillRequest {
+    slug?: string;
+    name: string;
+    description?: string;
+    skillMd: string;
+    files?: Array<Pick<SkillFile, 'path' | 'mimeType' | 'contentText'> & { executable?: boolean }>;
+}
+
+export interface UpdateSkillRequest {
+    name?: string;
+    description?: string;
+    status?: string;
+    visibility?: string;
+}
+
+export interface CreateSkillVersionRequest {
+    skillMd: string;
+    files?: Array<Pick<SkillFile, 'path' | 'mimeType' | 'contentText'> & { executable?: boolean }>;
+    summary?: string;
+}
+
+export interface UpdateAgentSkillBindingsRequest {
+    skills: Array<{
+        skillId: string;
+        enabled?: boolean;
+        pinnedVersionId?: string | null;
+    }>;
 }
 
 class ApiError extends Error {
@@ -220,8 +289,56 @@ async function handleApi<T>(apiCall: () => Promise<T>): Promise<T> {
     }
 }
 
+export function parseSSEEvent(eventText: string): UniversalStreamResponse | null {
+    const dataLines: string[] = [];
+
+    for (const line of eventText.split(/\r?\n/)) {
+        if (!line || line.startsWith(':')) continue;
+
+        const separatorIndex = line.indexOf(':');
+        const field = separatorIndex === -1 ? line : line.slice(0, separatorIndex);
+        let value = separatorIndex === -1 ? '' : line.slice(separatorIndex + 1);
+        if (value.startsWith(' ')) {
+            value = value.slice(1);
+        }
+
+        if (field === 'data') {
+            dataLines.push(value);
+        }
+    }
+
+    if (dataLines.length === 0) return null;
+
+    const jsonData = dataLines.join('\n').trim();
+    if (!jsonData || jsonData === '[DONE]') return null;
+
+    return JSON.parse(jsonData) as UniversalStreamResponse;
+}
+
 // Надежный парсер для SSE (Server-Sent Events)
 async function* processSSEResponse(response: Response): AsyncGenerator<UniversalStreamResponse, void, undefined> {
+    if (!response.ok) {
+        const errorBody = await response.text();
+        let errorJson: any;
+        try {
+            errorJson = JSON.parse(errorBody);
+        } catch {
+            errorJson = { message: errorBody };
+        }
+        const message = apiErrorMessage(errorJson, `Ошибка SSE-потока: HTTP ${response.status}`);
+        throw new ApiError(response.status, errorJson, message);
+    }
+
+    const contentType = response.headers.get('content-type') || '';
+    if (!contentType.toLowerCase().includes('text/event-stream')) {
+        const body = await response.text();
+        throw new ApiError(
+            response.status || 502,
+            { message: body },
+            `Ожидался SSE-поток, но сервер вернул ${contentType || 'ответ без Content-Type'}`
+        );
+    }
+
     if (!response.body) throw new Error('Отсутствует тело потока');
 
     const reader = response.body.getReader();
@@ -235,28 +352,29 @@ async function* processSSEResponse(response: Response): AsyncGenerator<Universal
 
             buffer += decoder.decode(value, {stream: true});
 
-            // Разбиваем буфер на строки
-            const lines = buffer.split(/\r?\n/);
+            const events = buffer.split(/\r?\n\r?\n/);
+            buffer = events.pop() || '';
 
-            // Последняя строка может быть неполной, сохраняем её обратно в буфер
-            buffer = lines.pop() || '';
-
-            for (const line of lines) {
-                const trimmedLine = line.trim();
-
-                // Игнорируем пустые строки и комментарии SSE (начинающиеся с :)
-                if (!trimmedLine || trimmedLine.startsWith(':')) continue;
-
-                if (trimmedLine.startsWith('data:')) {
-                    const jsonData = trimmedLine.substring(5).trim();
-                    if (!jsonData) continue;
-
-                    try {
-                        yield JSON.parse(jsonData) as UniversalStreamResponse;
-                    } catch (e) {
-                        console.error('Не удалось разобрать фрагмент SSE:', jsonData, e);
-                    }
+            for (const eventText of events) {
+                try {
+                    const event = parseSSEEvent(eventText);
+                    if (event) yield event;
+                } catch (e) {
+                    console.error('Не удалось разобрать событие SSE:', eventText, e);
                 }
+            }
+        }
+
+        const trailingText = decoder.decode();
+        if (trailingText) {
+            buffer += trailingText;
+        }
+        if (buffer.trim()) {
+            try {
+                const event = parseSSEEvent(buffer);
+                if (event) yield event;
+            } catch (e) {
+                console.error('Не удалось разобрать финальное событие SSE:', buffer, e);
             }
         }
     } finally {
@@ -423,6 +541,59 @@ export const api = {
         method: 'POST',
         body: JSON.stringify(args)
     })),
+    testCustomAgent: (request: CustomAgentRuntimeTestRequest) => handleApi(() => apiClient<CustomAgentRuntimeTestResponse>('/custom-agents/test', {
+        method: 'POST',
+        body: JSON.stringify(request)
+    })),
+
+    getSkills: (params?: { status?: string; sourceType?: string; query?: string; limit?: number; offset?: number }) => {
+        const queryParams = new URLSearchParams();
+        if (params?.status) queryParams.append('status', params.status);
+        if (params?.sourceType) queryParams.append('sourceType', params.sourceType);
+        if (params?.query) queryParams.append('query', params.query);
+        queryParams.append('limit', String(params?.limit ?? 100));
+        queryParams.append('offset', String(params?.offset ?? 0));
+        const query = queryParams.toString();
+        return handleApi(() => apiClient<SkillSummary[]>(`/skills${query ? `?${query}` : ''}`));
+    },
+    getSkill: (skillId: string) =>
+        handleApi(() => apiClient<SkillDetail>(`/skills/${skillId}`)),
+    createSkill: (request: CreateSkillRequest) =>
+        handleApi(() => apiClient<SkillDetail>('/skills', {
+            method: 'POST',
+            body: JSON.stringify(request)
+        })),
+    updateSkill: (skillId: string, request: UpdateSkillRequest) =>
+        handleApi(() => apiClient<SkillDetail>(`/skills/${skillId}`, {
+            method: 'PATCH',
+            body: JSON.stringify(request)
+        })),
+    createSkillVersion: (skillId: string, request: CreateSkillVersionRequest) =>
+        handleApi(() => apiClient<SkillDetail>(`/skills/${skillId}/versions`, {
+            method: 'POST',
+            body: JSON.stringify(request)
+        })),
+    archiveSkill: (skillId: string) =>
+        handleApi(() => apiClientVoid(`/skills/${skillId}/archive`, { method: 'POST' })),
+    previewSkillImport: (url: string) =>
+        handleApi(() => apiClient<SkillImportPreview>('/skills/import/preview', {
+            method: 'POST',
+            body: JSON.stringify({ url })
+        })),
+    commitSkillImport: (request: { previewToken: string; slug?: string; name?: string; description?: string }) =>
+        handleApi(() => apiClient<SkillDetail>('/skills/import/commit', {
+            method: 'POST',
+            body: JSON.stringify(request)
+        })),
+    getCustomAgentSkillBindings: (agentId: string) =>
+        handleApi(() => apiClient<SkillBinding[]>(`/custom-agents/${encodeURIComponent(agentId)}/skills`)),
+    updateCustomAgentSkillBindings: (agentId: string, request: UpdateAgentSkillBindingsRequest) =>
+        handleApi(() => apiClient<SkillBinding[]>(`/custom-agents/${encodeURIComponent(agentId)}/skills`, {
+            method: 'PUT',
+            body: JSON.stringify(request)
+        })),
+    getSkillRunSnapshots: (runId: string) =>
+        handleApi(() => apiClient<SkillRunSnapshot[]>(`/skills/runs/${runId}/snapshots`)),
 
     getEmotionState: () => handleApi(() => apiClient<AiEmotionState>('/monitor/emotion-state')),
     getEmotionStateHistory: () => handleApi(() => apiClient<EmotionStateHistoryDto[]>('/monitor/emotion-state-history')),
@@ -651,30 +822,35 @@ export async function* streamChatResponse(
     parentMessageId?: string,
     promptUsages?: PromptUsage[],
     modelName?: string,
-    mode?: ChatInteractionMode
+    mode?: ChatInteractionMode,
+    agentMentions?: ChatAgentMention[]
 ): AsyncGenerator<UniversalStreamResponse, void, undefined> {
     const historyDto = history
         .filter(m => m.text && m.text.trim().length > 0)
         .map(m => ({type: m.type.toUpperCase(), content: m.text}));
+
+    const identityHeaders = buildIdentityHeaders('/orchestrator/ask-stream');
+    const body = {
+        query,
+        sessionId,
+        history: historyDto,
+        fileIds,
+        knowledgePageIds,
+        parentMessageId,
+        promptUsages,
+        modelName: modelName || undefined,
+        mode: mode || undefined,
+        agentMentions: agentMentions && agentMentions.length > 0 ? agentMentions : undefined
+    };
 
     const response = await fetch('/api/v1/orchestrator/ask-stream', {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
             'Accept': 'text/event-stream',
-            ...buildIdentityHeaders('/orchestrator/ask-stream'),
+            ...identityHeaders,
         },
-        body: JSON.stringify({
-            query,
-            sessionId,
-            history: historyDto,
-            fileIds,
-            knowledgePageIds,
-            parentMessageId,
-            promptUsages,
-            modelName: modelName || undefined,
-            mode: mode || undefined
-        }),
+        body: JSON.stringify(body),
         signal,
     });
     yield* processSSEResponse(response);

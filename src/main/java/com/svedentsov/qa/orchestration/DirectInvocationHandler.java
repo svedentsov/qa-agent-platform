@@ -37,8 +37,10 @@ public class DirectInvocationHandler implements IntentHandler {
 
     @Override
     public Flux<UniversalResponse> handleStream(UniversalRequest request, UUID taskId) {
-        return handle(request)
-                .flatMapMany(this::mapResultToStream);
+        return Flux.concat(
+                Flux.just(new UniversalResponse.StatusUpdate("Выполняю агента...")),
+                handle(request).flatMapMany(this::mapResultToStream)
+        );
     }
 
     private Mono<AgentResult> handle(UniversalRequest request) {

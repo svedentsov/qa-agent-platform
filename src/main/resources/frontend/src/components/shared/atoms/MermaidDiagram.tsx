@@ -26,6 +26,7 @@ interface MermaidDiagramProps {
 }
 
 let mermaidRenderCounter = 0;
+const MERMAID_RENDER_ERROR_MESSAGE = 'Не удалось отрисовать Mermaid-диаграмму. Проверьте синтаксис блока.';
 
 function getMermaidThemeVariables(colorMode: 'light' | 'dark') {
   if (colorMode === 'dark') {
@@ -79,18 +80,57 @@ async function renderMermaidSvg(
     },
   });
 
+  await mermaid.parse(chart, { suppressErrors: false });
+
   const renderId = `mermaid-${Date.now()}-${mermaidRenderCounter += 1}`;
   const result = await mermaid.render(renderId, chart);
+  if (isMermaidErrorSvg(result.svg)) {
+    throw new Error(extractMermaidErrorSvgText(result.svg));
+  }
 
   return result.svg;
 }
 
+function isMermaidErrorSvg(svg: string): boolean {
+  const normalized = svg.toLowerCase();
+  return normalized.includes('class="error-text"')
+    || (normalized.includes('syntax error in text') && normalized.includes('mermaid version'));
+}
+
+function extractMermaidErrorSvgText(svg: string): string {
+  if (typeof DOMParser === 'undefined') {
+    return MERMAID_RENDER_ERROR_MESSAGE;
+  }
+
+  try {
+    const document = new DOMParser().parseFromString(svg, 'image/svg+xml');
+    const errorText = Array.from(document.querySelectorAll('.error-text'))
+      .map(node => node.textContent?.trim())
+      .filter(Boolean)
+      .join('\n');
+    return errorText || MERMAID_RENDER_ERROR_MESSAGE;
+  } catch {
+    return MERMAID_RENDER_ERROR_MESSAGE;
+  }
+}
+
 function formatMermaidError(error: unknown): string {
+  const rawMessage = error instanceof Error
+    ? error.message
+    : String(error || '');
+  if (/syntax error in text|mermaid version|parse error|lexical error|diagram error|no diagram type/i.test(rawMessage)) {
+    return MERMAID_RENDER_ERROR_MESSAGE;
+  }
+
   if (error instanceof Error) {
     return error.message;
   }
 
-  return String(error || 'Не удалось отрисовать Mermaid диаграмму.');
+  if (rawMessage) {
+    return rawMessage;
+  }
+
+  return MERMAID_RENDER_ERROR_MESSAGE;
 }
 
 function downloadBlob(blob: Blob, fileName: string): void {
@@ -435,7 +475,7 @@ export const MermaidDiagram: FC<MermaidDiagramProps> = memo(({
       {!normalizedChart && <div className={styles.emptyState}>Пустая Mermaid диаграмма</div>}
       {normalizedChart && !svg && !error && <div className={styles.loadingState}>Рендеринг диаграммы...</div>}
       {error && (
-        <div className={styles.errorState}>
+        <div className={styles.errorState} role="alert">
           <AlertTriangle size={16} aria-hidden="true" />
           <span className={styles.errorText}>{error}</span>
         </div>

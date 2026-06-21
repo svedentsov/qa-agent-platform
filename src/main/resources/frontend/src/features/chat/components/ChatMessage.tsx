@@ -1,6 +1,6 @@
 import React, { FC, memo, useMemo } from 'react';
 import { Message } from '../../../types';
-import { useThemeStore } from '../../../state/useThemeStore';
+import { useChatPreferencesStore } from '../../../state/useChatPreferencesStore';
 import { useStreamingStore } from '../../../state/streamingStore';
 import { MessageContent } from './MessageContent';
 import { MessageActions } from './MessageActions';
@@ -38,13 +38,16 @@ export interface ChatMessageProps {
 
 const MessageMeta: FC<{ message: Message, showMetrics: boolean, isEditing: boolean }> = ({ message, showMetrics, isEditing }) => {
     if (isEditing || message.type === 'user') return null;
+    const hasStatusReports = Boolean(message.validationReport || message.trustScoreReport);
 
     return (
         <>
-            <div className={styles.metaRow} style={{display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap', marginTop: '0.5rem'}}>
-                {message.validationReport && <ValidationBadge report={message.validationReport} />}
-                {message.trustScoreReport && <TrustScoreIndicator report={message.trustScoreReport} />}
-            </div>
+            {hasStatusReports && (
+                <div className={styles.metaRow} style={{display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap', marginTop: '0.5rem'}}>
+                    {message.validationReport && <ValidationBadge report={message.validationReport} />}
+                    {message.trustScoreReport && <TrustScoreIndicator report={message.trustScoreReport} />}
+                </div>
+            )}
 
             {message.generationStats && !message.isStreaming && showMetrics && (
                 <GenerationMetrics stats={message.generationStats} />
@@ -64,7 +67,7 @@ export const ChatMessage: FC<ChatMessageProps> = memo((props) => {
       handleSaveContent
   } = useMessageActions(message, actions);
 
-  const showGenerationMetrics = useThemeStore(state => state.showGenerationMetrics);
+  const showGenerationMetrics = useChatPreferencesStore(state => state.showGenerationMetrics);
   const isUser = message.type === 'user';
 
   const effectiveMessage = useMemo(() => {

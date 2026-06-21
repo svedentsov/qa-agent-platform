@@ -1,6 +1,7 @@
 .chatInputContainer {
     padding: 0;
-    background-color: hsl(var(--background));
+    display: flow-root;
+    background-color: transparent;
     position: relative;
     flex-shrink: 0;
     z-index: 10000;
@@ -14,7 +15,7 @@
 }
 
 .formCentered {
-    max-width: 960px;
+    max-width: var(--chat-centered-content-width, 840px);
     margin-right: auto;
     margin-left: auto;
 }
@@ -30,9 +31,10 @@
     --composer-border-color: var(--openai-tile-border, #cdcdcd);
     --composer-border-color-hover: var(--openai-tile-border-hover, #8f8f8f);
     --composer-border-color-active: #5f5f5f;
+    --composer-current-border-color: var(--composer-border-color);
     --composer-shadow: 0 8px 24px rgb(0 0 0 / 0.07), 0 1px 2px rgb(0 0 0 / 0.04);
     --composer-shadow-hover: 0 10px 28px rgb(0 0 0 / 0.08), 0 1px 3px rgb(0 0 0 / 0.05);
-    --composer-control-border: #d1d9e0;
+    --composer-control-border: var(--composer-border-color);
     --composer-control-border-soft: rgb(209 217 224 / 0.7);
     --composer-control-foreground: #59636e;
     --composer-control-foreground-strong: #25292e;
@@ -46,9 +48,9 @@
     display: flex;
     flex-direction: column;
     background-color: var(--composer-background);
-    border: 1px solid var(--composer-border-color);
+    border: 1px solid var(--composer-current-border-color);
     border-radius: 12px;
-    min-height: 80px;
+    min-height: 84px;
     box-sizing: border-box;
     font-family: var(--composer-font-family);
     position: relative;
@@ -58,15 +60,17 @@
 }
 
 .inputWrapper:hover {
+    --composer-current-border-color: var(--composer-border-color-hover);
     background-color: var(--composer-background);
-    border-color: var(--composer-border-color-hover);
+    border-color: var(--composer-current-border-color);
     box-shadow: var(--composer-shadow-hover);
 }
 
 .inputWrapper:active,
 .inputWrapper:focus-within {
+    --composer-current-border-color: var(--composer-border-color-active);
     background-color: var(--composer-background);
-    border-color: var(--composer-border-color-active);
+    border-color: var(--composer-current-border-color);
     box-shadow: var(--composer-shadow);
 }
 
@@ -84,29 +88,110 @@
     --composer-control-hover-background: hsl(var(--accent));
 }
 
-.editableArea {
-    flex: 1;
-    padding: 8px;
-    min-height: 24px;
+.editableScrollArea {
+    flex: 1 1 auto;
+    width: 100%;
+    min-height: 40px;
     max-height: min(16rem, 35vh);
-    overflow-y: auto;
+    border-radius: 11px 11px 0 0;
+}
+
+.editableScrollAreaResized {
+    max-height: none;
+}
+
+.editableArea {
+    width: 100%;
+    min-height: 40px;
+    padding: 8px;
+    box-sizing: border-box;
+    overflow: visible;
     color: hsl(var(--foreground));
     font-family: var(--composer-font-family);
-    font-size: 16px;
+    font-size: 14px;
     font-weight: var(--font-weight-normal);
-    line-height: 24px;
+    line-height: 21px;
     outline: none;
     word-break: break-word;
     border-radius: 11px 11px 0 0;
+}
+
+.inputWrapperResized {
+    height: var(--composer-resized-height);
+    min-height: var(--composer-resized-height);
+}
+
+.inputWrapperScrollable .toolbarRow::before {
+    opacity: 1;
+}
+
+.inputWrapperScrollable {
+    min-height: 90px;
+}
+
+.inputWrapperScrollable .toolbarRow {
+    height: calc(var(--button-height) + 16px);
+    min-height: calc(var(--button-height) + 16px);
+    padding-top: 8px;
+}
+
+.inputWrapperResizing,
+.inputWrapperResizing * {
+    cursor: ns-resize;
+    user-select: none;
+}
+
+.inputResizeHandle {
+    position: absolute;
+    top: -6px;
+    right: 12px;
+    left: 12px;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 12px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: ns-resize;
+    touch-action: none;
+}
+
+.inputResizeRepeatHandle {
+    position: fixed;
+    z-index: 10002;
+    height: 12px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: ns-resize;
+    touch-action: none;
+}
+
+.inputResizeHandle::before {
+    content: "";
+    display: none;
+}
+
+.inputWrapperResizable:hover .inputResizeHandle::before,
+.inputWrapperResizing .inputResizeHandle::before,
+.inputResizeHandle:focus-visible::before {
+    background-color: transparent;
+    opacity: 0;
+}
+
+.inputResizeHandle:focus-visible {
+    outline: none;
 }
 
 .editableArea[contenteditable=true]:empty:before {
     content: attr(data-placeholder);
     color: var(--composer-control-foreground);
     font-family: var(--composer-font-family);
-    font-size: 16px;
+    font-size: 14px;
     font-weight: var(--font-weight-normal);
-    line-height: 24px;
+    line-height: 21px;
     opacity: 1;
     pointer-events: none;
     display: block;
@@ -118,99 +203,112 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    background: linear-gradient(135deg, hsl(217.2 91.2% 59.8% / 0.15) 0%, hsl(217.2 91.2% 59.8% / 0.08) 100%);
-    color: hsl(217.2 91.2% 59.8%);
-    border-radius: 12px;
-    padding: 2px 10px;
+    box-sizing: border-box;
+    height: 20px;
+    max-width: min(26rem, 70%);
+    background: transparent;
+    color: var(--composer-control-foreground);
+    border-radius: 6px;
+    padding: 0 8px;
     margin: 0 2px;
-    font-weight: 600;
-    font-size: 0.9em;
-    border: 1px solid hsl(217.2 91.2% 59.8% / 0.35);
+    font-weight: var(--font-weight-medium);
+    font-size: 14px;
+    line-height: 18px;
+    border: 1px solid var(--composer-control-border);
     user-select: none;
     vertical-align: middle;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-    transition: all 0.15s ease;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    box-shadow: rgb(31 35 40 / 0.04) 0 1px 0 0;
+    transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
     cursor: default;
 }
 
 :global(.knowledge-lozenge)::before {
-    content: "📄";
-    font-size: 0.85em;
-    opacity: 0.9;
+    content: none;
 }
 
 :global(.knowledge-lozenge):hover {
-    background: linear-gradient(135deg, hsl(217.2 91.2% 59.8% / 0.25) 0%, hsl(217.2 91.2% 59.8% / 0.12) 100%);
-    border-color: hsl(217.2 91.2% 59.8% / 0.5);
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
-    transform: translateY(-1px);
+    color: var(--composer-control-foreground-strong);
+    background-color: var(--composer-control-hover-background);
+    border-color: var(--composer-control-border-soft);
 }
 
 :global(.agent-lozenge) {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    background: linear-gradient(135deg, hsl(142.1 76.2% 36.3% / 0.15) 0%, hsl(142.1 76.2% 36.3% / 0.08) 100%);
-    color: hsl(142.1 76.2% 36.3%);
-    border-radius: 12px;
-    padding: 2px 10px;
+    box-sizing: border-box;
+    height: 20px;
+    max-width: min(26rem, 70%);
+    background: transparent;
+    color: var(--composer-control-foreground);
+    border-radius: 6px;
+    padding: 0 8px;
     margin: 0 2px;
-    font-weight: 600;
-    font-size: 0.9em;
-    border: 1px solid hsl(142.1 76.2% 36.3% / 0.35);
+    font-weight: var(--font-weight-medium);
+    font-size: 14px;
+    line-height: 18px;
+    border: 1px solid var(--composer-control-border);
     user-select: none;
     vertical-align: middle;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-    transition: all 0.15s ease;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    box-shadow: rgb(31 35 40 / 0.04) 0 1px 0 0;
+    transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
     cursor: default;
 }
 
 :global(.agent-lozenge)::before {
-    content: "🤖";
-    font-size: 0.85em;
-    opacity: 0.9;
+    content: none;
 }
 
 :global(.agent-lozenge):hover {
-    background: linear-gradient(135deg, hsl(142.1 76.2% 36.3% / 0.25) 0%, hsl(142.1 76.2% 36.3% / 0.12) 100%);
-    border-color: hsl(142.1 76.2% 36.3% / 0.5);
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
-    transform: translateY(-1px);
+    color: var(--composer-control-foreground-strong);
+    background-color: var(--composer-control-hover-background);
+    border-color: var(--composer-control-border-soft);
 }
 
 /* Dark mode adjustments */
 :global(:root[data-color-mode="dark"] .knowledge-lozenge) {
-    background: linear-gradient(135deg, hsl(217.2 91.2% 59.8% / 0.2) 0%, hsl(217.2 91.2% 59.8% / 0.1) 100%);
-    border-color: hsl(217.2 91.2% 59.8% / 0.4);
+    background: transparent;
+    border-color: var(--composer-control-border);
 }
 
 :global(:root[data-color-mode="dark"] .knowledge-lozenge):hover {
-    background: linear-gradient(135deg, hsl(217.2 91.2% 59.8% / 0.3) 0%, hsl(217.2 91.2% 59.8% / 0.15) 100%);
-    border-color: hsl(217.2 91.2% 59.8% / 0.6);
+    background-color: var(--composer-control-hover-background);
+    border-color: var(--composer-control-border-soft);
 }
 
 :global(:root[data-color-mode="dark"] .agent-lozenge) {
-    background: linear-gradient(135deg, hsl(142.1 70.6% 45.3% / 0.2) 0%, hsl(142.1 70.6% 45.3% / 0.1) 100%);
-    border-color: hsl(142.1 70.6% 45.3% / 0.4);
+    background: transparent;
+    border-color: var(--composer-control-border);
 }
 
 :global(:root[data-color-mode="dark"] .agent-lozenge):hover {
-    background: linear-gradient(135deg, hsl(142.1 70.6% 45.3% / 0.3) 0%, hsl(142.1 70.6% 45.3% / 0.15) 100%);
-    border-color: hsl(142.1 70.6% 45.3% / 0.6);
+    background-color: var(--composer-control-hover-background);
+    border-color: var(--composer-control-border-soft);
 }
 
 .mainInputRow {
     display: flex;
-    align-items: center;
+    flex: 1 1 auto;
+    align-items: stretch;
     width: 100%;
+    min-height: 40px;
 }
 
 .contextPillsContainer {
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: 8px;
     min-width: 0;
+    max-width: min(38vw, 520px);
+    height: var(--button-height);
+    overflow: hidden;
     padding: 0;
 }
 
@@ -219,8 +317,9 @@
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
+    box-sizing: border-box;
     background-color: transparent;
-    border: 1px solid var(--composer-control-border-soft);
+    border: 1px solid var(--composer-control-border);
     border-radius: 6px;
     padding: 0 12px;
     height: 32px;
@@ -229,14 +328,29 @@
     font-size: 14px;
     font-weight: var(--font-weight-medium);
     line-height: 21px;
+    box-shadow: rgb(31 35 40 / 0.04) 0 1px 0 0;
+    transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .contextPill {
     color: var(--composer-control-foreground);
+    flex: 0 0 auto;
+}
+
+.filePill {
+    flex: 0 1 auto;
+    min-width: 0;
 }
 
 .contextPill svg {
-    color: hsl(var(--primary));
+    color: currentColor;
+}
+
+.filePill:hover,
+.contextPill:hover {
+    color: var(--composer-control-foreground-strong);
+    background-color: var(--composer-control-hover-background);
+    border-color: var(--composer-control-border-soft);
 }
 
 .attachmentName {
@@ -264,40 +378,54 @@
 }
 
 .submitButton {
-    display: inline-grid;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    place-items: center;
+    gap: 4px;
     flex-shrink: 0;
     height: var(--button-height);
-    width: var(--button-square-size);
-    padding: 0;
+    min-height: var(--button-height);
+    max-height: var(--button-height);
+    width: auto;
+    min-width: var(--button-square-size);
+    max-width: 10rem;
+    padding: 0 12px;
     background-color: #000;
     color: #fff;
-    border: 1px solid #000;
+    border: 1px solid var(--composer-control-border);
     border-radius: 6px;
     cursor: pointer;
     font-family: var(--composer-font-family);
     font-size: 14px;
     font-weight: var(--font-weight-medium);
     line-height: 21px;
-    box-shadow: none;
-    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    box-shadow: rgb(31 35 40 / 0.04) 0 1px 0 0;
+    transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    white-space: nowrap;
 }
 
 .submitButton:not(:disabled):hover {
     background-color: #1f2328;
-    border-color: #1f2328;
+    border-color: var(--composer-control-border-soft);
     color: #fff;
 }
 
 .submitButton:disabled {
     background-color: #000;
-    border-color: #000;
+    border-color: var(--composer-control-border);
     color: #fff;
     cursor: not-allowed;
     opacity: 0.35;
-    box-shadow: none;
+    box-shadow: rgb(31 35 40 / 0.04) 0 1px 0 0;
+}
+
+.submitButtonLabel {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: inherit;
 }
 
 .submitTooltip {
@@ -317,6 +445,20 @@
     background-color: transparent;
     border-radius: 0 0 11px 11px;
     font-family: var(--composer-font-family);
+    position: relative;
+}
+
+.toolbarRow::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    height: 1px;
+    background: var(--composer-current-border-color);
+    opacity: 0;
+    pointer-events: none;
+    transition: none;
 }
 
 .toolbarSpacer {
@@ -382,6 +524,12 @@
     border-color: var(--composer-control-border-soft);
 }
 
+.toolbarButtonActive {
+    color: var(--composer-control-foreground-strong);
+    background-color: var(--composer-control-hover-background);
+    border-color: var(--composer-control-border-soft);
+}
+
 .toolbarButton:disabled {
     opacity: 0.5;
     cursor: not-allowed;
@@ -397,7 +545,7 @@
     min-width: 0;
     padding: 0 12px;
     color: var(--composer-control-foreground-strong);
-    border: 1px solid var(--composer-control-border-soft);
+    border: 1px solid var(--composer-control-border);
     background: transparent;
     cursor: pointer;
     font-family: var(--composer-font-family);
@@ -446,7 +594,7 @@
     max-width: min(16rem, 30vw);
     height: var(--button-height);
     padding: 0 12px;
-    border: 1px solid transparent;
+    border: 1px solid var(--composer-control-border);
     border-radius: 6px;
     background-color: transparent;
     color: var(--composer-control-foreground);
@@ -489,8 +637,10 @@
 
 .submitButtonSlot {
     display: inline-flex;
+    position: relative;
     flex: 0 0 auto;
     height: var(--button-height);
+    overflow: visible;
 }
 
 @media (max-width: 720px) {
@@ -500,7 +650,19 @@
     }
 
     .editableArea {
+        min-height: 40px;
+    }
+
+    .editableScrollArea {
         max-height: min(13rem, 32vh);
+    }
+
+    .inputWrapperResized {
+        max-height: min(68vh, 520px);
+    }
+
+    .editableScrollAreaResized {
+        max-height: none;
     }
 
     .toolbarRow {

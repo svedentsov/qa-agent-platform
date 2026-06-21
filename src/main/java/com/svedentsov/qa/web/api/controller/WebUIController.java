@@ -53,6 +53,8 @@ public class WebUIController {
             "/settings/**",
             "/integrations/**",
             "/knowledge/**",
+            "/skills",
+            "/skills/**",
             "/tms/**",
             "/pipelines/**",
             "/data-tools/**",

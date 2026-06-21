@@ -11,6 +11,7 @@ interface HighlightStyle {
 interface SlidingHighlightOptions {
   direction?: 'horizontal' | 'vertical';
   cacheKey?: string;
+  animate?: boolean;
 }
 
 type MeasuredHighlightStyle = Omit<HighlightStyle, 'transition'>;
@@ -76,7 +77,8 @@ export function useSlidingHighlight(
   options: SlidingHighlightOptions = {},
   dependencies: any[] = []
 ): HighlightStyle {
-  const { direction = 'horizontal', cacheKey } = options;
+  const { direction = 'horizontal', cacheKey, animate = true } = options;
+  const transition = animate ? HIGHLIGHT_TRANSITION : 'none';
   const cachedStyle = cacheKey ? cachedHighlightStyles.get(cacheKey) : undefined;
   const initialCachedStyleRef = useRef(cachedStyle);
   const hasMeasuredInitialPositionRef = useRef(false);
@@ -116,19 +118,19 @@ export function useSlidingHighlight(
     };
   }, [containerRef, activeItemId, direction]);
 
-  const commitStyle = useCallback((nextStyle: MeasuredHighlightStyle, transition = HIGHLIGHT_TRANSITION) => {
-    setStyle({ ...nextStyle, transition });
+  const commitStyle = useCallback((nextStyle: MeasuredHighlightStyle, nextTransition = transition) => {
+    setStyle({ ...nextStyle, transition: nextTransition });
     if (cacheKey) {
       cachedHighlightStyles.set(cacheKey, nextStyle);
     }
-  }, [cacheKey]);
+  }, [cacheKey, transition]);
 
   const recalculatePosition = useCallback((deferCachedInitialAnimation = false) => {
     const nextStyle = measurePosition();
 
     if (!nextStyle) {
       hasMeasuredInitialPositionRef.current = true;
-      setStyle((current) => ({ ...current, opacity: 0, transition: HIGHLIGHT_TRANSITION }));
+      setStyle((current) => ({ ...current, opacity: 0, transition }));
       return () => {};
     }
 
@@ -149,7 +151,7 @@ export function useSlidingHighlight(
 
     commitStyle(nextStyle);
     return () => {};
-  }, [commitStyle, measurePosition]);
+  }, [commitStyle, measurePosition, transition]);
 
   useLayoutEffect(() => {
     const cancelInitialUpdate = recalculatePosition(Boolean(initialCachedStyleRef.current));

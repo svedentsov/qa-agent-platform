@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { v4 as uuidv4 } from 'uuid';
-import { Message, ChatSession, PromptUsage, ChatInteractionMode } from '../types';
+import { Message, ChatSession, PromptUsage, ChatAgentMention, ChatInteractionMode } from '../types';
 import { useStreamManager } from './useStreamManager';
 import { useStreamingStore } from '../state/streamingStore';
 import { useFileSelectionStore } from '../state/useFileSelectionStore';
@@ -33,7 +33,26 @@ const useFileAttachment = (sessionId: string) => {
 const useMessageSender = (sessionId: string) => {
     const queryClient = useQueryClient();
     const { startStream, stopStream } = useStreamManager();
-    const sendMessage = useCallback((inputText: string, fileIds?: string[], knowledgePageIds?: string[], promptUsages?: PromptUsage[], modelName?: string, interactionMode: ChatInteractionMode = 'CHAT') => {
+    const activateBranchInCache = useCallback((parentMessageId: string, childMessageId: string) => {
+        queryClient.setQueriesData<ChatSession[]>({ queryKey: ['chatSessions'] }, (oldSessions) =>
+            oldSessions?.map(session => {
+                if (session.sessionId !== sessionId) {
+                    return session;
+                }
+
+                return {
+                    ...session,
+                    activeBranches: {
+                        ...(session.activeBranches || {}),
+                        [parentMessageId]: childMessageId,
+                    },
+                };
+            }) ?? []
+        );
+    }, [queryClient, sessionId]);
+
+    const sendMessage = useCallback((inputText: string, fileIds?: string[], knowledgePageIds?: string[], promptUsages?: PromptUsage[], modelName?: string, interactionMode: ChatInteractionMode = 'CHAT', agentMentions?: ChatAgentMention[]) => {
+        const historyBeforeSend = queryClient.getQueryData<Message[]>(['messages', sessionId]) || [];
         const userMessage: Message = {
             id: uuidv4(),
             type: 'user',
@@ -41,6 +60,7 @@ const useMessageSender = (sessionId: string) => {
             createdAt: new Date().toISOString(),
             fileIds,
             promptUsages,
+            agentMentions,
             modelName,
             interactionMode
         };
@@ -77,7 +97,7 @@ const useMessageSender = (sessionId: string) => {
             });
         });
 
-        startStream(sessionId, inputText, assistantMessage.id, [...(queryClient.getQueryData<Message[]>(['messages', sessionId]) || []).slice(0, -1), userMessage], fileIds, knowledgePageIds, undefined, promptUsages, modelName, interactionMode);
+        startStream(sessionId, inputText, assistantMessage.id, [...historyBeforeSend, userMessage], fileIds, knowledgePageIds, undefined, promptUsages, modelName, interactionMode, agentMentions);
     }, [queryClient, sessionId, startStream]);
 
     const regenerateMessage = useCallback((messageToRegenerate: Message, currentMessages: Message[]) => {
@@ -126,10 +146,13 @@ const useMessageSender = (sessionId: string) => {
         };
 
         queryClient.setQueryData<Message[]>(['messages', sessionId], (old = []) => [...old, newAssistantMessage]);
+        if (parentMessageId) {
+            activateBranchInCache(parentMessageId, newAssistantMessage.id);
+        }
 
         const modelName = userMessage.modelName ?? (messageToRegenerate.type === 'assistant' ? messageToRegenerate.generationStats?.model : undefined);
-        startStream(sessionId, userMessage.text, newAssistantMessage.id, historySlice, userMessage.fileIds, undefined, parentMessageId, userMessage.promptUsages, modelName, userMessage.interactionMode);
-    }, [queryClient, sessionId, startStream]);
+        startStream(sessionId, userMessage.text, newAssistantMessage.id, historySlice, userMessage.fileIds, undefined, parentMessageId, userMessage.promptUsages, modelName, userMessage.interactionMode, userMessage.agentMentions);
+    }, [activateBranchInCache, queryClient, sessionId, startStream]);
 
     return { sendMessage, regenerateMessage, stopStream };
 };

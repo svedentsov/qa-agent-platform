@@ -106,15 +106,18 @@ export const useChatController = ({ sessionId }: ChatControllerProps) => {
             selectBranch: handleSelectBranch,
             sendFeedback,
             clearFileSelection: () => clearSelection(sessionId),
-            scrollToBottom: scrollManager.scrollToBottom,
             ...dndHandlers
         },
         refs: {
             containerRef: scrollManager.containerRef,
             messagesEndRef: scrollManager.messagesEndRef
         },
-        ui: {
-            showScrollButton: scrollManager.showScrollButton
+        scroll: {
+            isAtTop: scrollManager.isAtTop,
+            isAtBottom: scrollManager.isAtBottom,
+            isScrollable: scrollManager.isScrollable,
+            scrollByPage: scrollManager.scrollByPage,
+            scrollToBottom: scrollManager.scrollToBottom,
         }
     };
 };

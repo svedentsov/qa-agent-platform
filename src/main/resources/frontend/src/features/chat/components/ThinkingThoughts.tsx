@@ -26,7 +26,17 @@ export const ThinkingThoughts: FC<ThinkingThoughtsProps> = ({ message }) => {
     }, [isStreaming, steps.length, message.error]);
 
     // Если нет шагов и нет активного статуса - не рендерим ничего
-    if (steps.length === 0 && !taskState?.statusText) {
+    if (!isStreaming && steps.length === 0 && !taskState?.statusText) {
+        return null;
+    }
+
+    const hasThinkingSteps = steps.length > 0;
+    const hasDetails = !!taskState?.statusText || hasThinkingSteps;
+    const summaryTitle = hasThinkingSteps
+        ? (isStreaming ? 'Цепочка рассуждений...' : 'Процесс рассуждения')
+        : (isStreaming ? 'Статус выполнения' : 'Процесс выполнения');
+
+    if (!hasDetails) {
         return null;
     }
 
@@ -41,15 +51,17 @@ export const ThinkingThoughts: FC<ThinkingThoughtsProps> = ({ message }) => {
                     {isOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
                     <BrainCircuit size={16} className={isStreaming ? styles.pulseIcon : ''} />
                     <span className={styles.summaryTitle}>
-                        {isStreaming ? 'Цепочка рассуждений...' : 'Процесс рассуждения'}
+                        {summaryTitle}
                     </span>
                 </div>
-                {steps.length > 0 && (
-                    <span className={styles.stepCount}>{steps.length} шагов</span>
-                )}
+                <div className={styles.summaryMeta}>
+                    {hasThinkingSteps && (
+                        <span className={styles.stepCount}>{steps.length} шагов</span>
+                    )}
+                </div>
             </button>
 
-            {isOpen && (
+            {isOpen && hasDetails && (
                 <div className={styles.content}>
                     {taskState?.statusText && (
                          <div className={styles.currentStatus}>
@@ -57,7 +69,7 @@ export const ThinkingThoughts: FC<ThinkingThoughtsProps> = ({ message }) => {
                          </div>
                     )}
 
-                    {steps.length > 0 && (
+                    {hasThinkingSteps && (
                         <div className={styles.stepsList}>
                             {steps.map((step, idx) => (
                                 <ThinkingStep key={`${idx}-${step.name}`} step={step} />

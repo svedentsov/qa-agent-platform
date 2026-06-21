@@ -11,7 +11,6 @@ import { Button } from '../../../components/elements';
 import { Content } from '../../../components/containers';
 import { DataTableToolbar, FilterButton, SearchInput } from '../../../components/table-toolbar';
 import { useRouter } from '../../../hooks/useRouter';
-import { useThemeStore } from '../../../state/useThemeStore';
 import { naturalSortCompare } from '../../../utils/formatters';
 import sharedStyles from '../../knowledge/styles/shared.module.css';
 import { PromptFilterPanel, PromptQuickFilter } from '../components/PromptFilterPanel';
@@ -34,7 +33,6 @@ export const PromptsPage: React.FC = () => {
     const [quickFilter, setQuickFilter] = useState<PromptQuickFilter>('all');
     const [showFilters, setShowFilters] = useState(false);
     const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
-    const contentLayout = useThemeStore((state) => state.contentLayout);
     const {
         prompts,
         isLoading,
@@ -273,7 +271,7 @@ export const PromptsPage: React.FC = () => {
     const emptyText = prompts.length === 0
         ? 'Нажмите кнопку "Новый промпт" выше'
         : 'Измените поисковый запрос или сбросьте фильтры';
-    const containerClass = `${sharedStyles.pageContainer} ${contentLayout === 'centered' ? sharedStyles.centeredLayout : ''}`;
+    const containerClass = sharedStyles.pageContainer;
 
     return (
         <div className={containerClass}>

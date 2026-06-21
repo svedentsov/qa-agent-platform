@@ -1,7 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Message } from '../../../types';
+import { useChatPreferencesStore } from '../../../state/useChatPreferencesStore';
+import { useStreamingStore } from '../../../state/streamingStore';
 import { ChatMessage } from './ChatMessage';
 
 const navigate = vi.fn();
@@ -44,6 +46,14 @@ const actions = {
 describe('ChatMessage', () => {
     afterEach(() => {
         cleanup();
+        useChatPreferencesStore.setState({
+            contentLayout: 'full',
+            showGenerationMetrics: true,
+        });
+        useStreamingStore.setState({
+            activeStreams: new Map(),
+            abortControllers: new Map(),
+        });
         vi.clearAllMocks();
     });
 
@@ -68,5 +78,79 @@ describe('ChatMessage', () => {
         expect(screen.queryByText('11111')).toBeNull();
         expect(screen.queryByRole('link', { name: 'Открыть промпт 11111' })).toBeNull();
         expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('renders streamed content as Markdown without showing the SSE badge', () => {
+        const queryClient = new QueryClient();
+        const assistantMessage: Message = {
+            id: 'assistant-stream',
+            type: 'assistant',
+            text: '',
+            createdAt: '2026-04-25T10:00:01.000Z',
+            isStreaming: true,
+        };
+
+        act(() => {
+            useStreamingStore.getState().startStream(assistantMessage.id, 'session-1');
+            useStreamingStore.getState().updateStreamState(assistantMessage.id, {
+                statusText: null,
+                text: '**Partial** streamed answer',
+            });
+        });
+
+        render(
+            <QueryClientProvider client={queryClient}>
+                <ChatMessage
+                    sessionId="session-1"
+                    message={assistantMessage}
+                    isLastInTurn={true}
+                    isEditing={false}
+                    highlightTerm=""
+                    actions={actions}
+                    isFeedbackSending={false}
+                />
+            </QueryClientProvider>
+        );
+
+        expect(screen.queryByText('SSE')).toBeNull();
+        expect(screen.queryByText('**Partial** streamed answer')).toBeNull();
+        expect(screen.getByText('Partial').tagName).toBe('STRONG');
+        expect(screen.getByText('streamed answer')).toBeTruthy();
+    });
+
+    it('hides generation metrics when chat preference is disabled', () => {
+        const queryClient = new QueryClient();
+        const assistantMessage: Message = {
+            id: 'assistant-metrics',
+            type: 'assistant',
+            text: 'Готово',
+            createdAt: '2026-04-25T10:00:02.000Z',
+            generationStats: {
+                model: 'llama3.2',
+                totalTokens: 128,
+                durationMs: 2000,
+                tokensPerSecond: 64,
+            },
+        };
+
+        useChatPreferencesStore.setState({ showGenerationMetrics: false });
+
+        render(
+            <QueryClientProvider client={queryClient}>
+                <ChatMessage
+                    sessionId="session-1"
+                    message={assistantMessage}
+                    isLastInTurn={true}
+                    isEditing={false}
+                    highlightTerm=""
+                    actions={actions}
+                    isFeedbackSending={false}
+                />
+            </QueryClientProvider>
+        );
+
+        expect(screen.getByText('Готово')).toBeTruthy();
+        expect(screen.queryByLabelText('Метрики генерации')).toBeNull();
+        expect(screen.queryByText('llama3.2')).toBeNull();
     });
 });

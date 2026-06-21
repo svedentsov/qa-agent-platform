@@ -1,8 +1,7 @@
 import React, { FC, useCallback, useEffect, useMemo, useState } from 'react';
-import { FlaskConical, Layers } from 'lucide-react';
+import { FlaskConical, Layers, Pencil, Trash2, WandSparkles } from 'lucide-react';
 import { AgentCategory, AgentDefinition, AgentLevel } from '../../types';
-import { useAgentsPageStore, useFilteredAgents } from './useAgentsPageStore';
-import { useThemeStore } from '../../state/useThemeStore';
+import { useAgentsPageStore } from './useAgentsPageStore';
 import { usePageTitleStore } from '../../state/usePageTitleStore';
 import { useRouter } from '../../hooks/useRouter';
 import { AgentLevelIndicator } from './components/AgentLevelIndicator';
@@ -11,7 +10,7 @@ import { DescriptionCell } from './components/DescriptionCell';
 import { TagsCountCell } from './components/TagsCountCell';
 import { AgentDetailsDrawer, DrawerTab } from './components/AgentDetailsDrawer';
 import { DRAFT_TESTBENCH_PATH, hasDraftTestbench } from './testbench/navigation';
-import { FilterSidebar, Heading, SearchInput, SectionHeader, ToggleGroup, ToggleOption } from '../../components';
+import { Button, FilterSidebar, Heading, SearchInput, SectionHeader, ToggleGroup, ToggleOption } from '../../components';
 import {
   CHECKBOX_COLUMN_WIDTH,
   ColumnDef,
@@ -24,6 +23,13 @@ import { formatDate } from '../../utils/formatters';
 import sharedStyles from '../knowledge/styles/shared.module.css';
 import styles from './AgentsPage.module.css';
 import tableStyles from '../../components/table/styles/Table.module.css';
+import {
+  CUSTOM_AGENTS_CHANGED_EVENT,
+  customAgentToDefinition,
+  deleteCustomAgent,
+  isCustomAgentDefinition,
+  readCustomAgents,
+} from './customAgents';
 
 const LEVEL_OPTIONS: ToggleOption[] = [
   { id: 'ALL', label: 'Все уровни' },
@@ -57,18 +63,19 @@ export const AgentsPage: FC = () => {
   const categoryFilter = useAgentsPageStore((state) => state.categoryFilter);
   const allAgents = useAgentsPageStore((state) => state.allAgents);
   const categories = useAgentsPageStore((state) => state.categories);
+  const isLoading = useAgentsPageStore((state) => state.isLoading);
+  const error = useAgentsPageStore((state) => state.error);
 
   const setSearchTerm = useAgentsPageStore((state) => state.setSearchTerm);
   const setLevelFilter = useAgentsPageStore((state) => state.setLevelFilter);
   const setCategoryFilter = useAgentsPageStore((state) => state.setCategoryFilter);
   const fetchCategories = useAgentsPageStore((state) => state.fetchCategories);
 
-  const { filteredAgents, isLoading, error, isAnyFilterActive } = useFilteredAgents();
+  const [customAgents, setCustomAgents] = useState(() => readCustomAgents());
   const [sortState, setSortState] = useState<SortState>({ field: 'name', desc: false });
   const [activeDrawerTab, setActiveDrawerTab] = useState<DrawerTab>('prompt');
   const [drawerWidth, setDrawerWidth] = useState(440);
   const setTitle = usePageTitleStore((state) => state.setTitle);
-  const contentLayout = useThemeStore((state) => state.contentLayout);
   const { navigate } = useRouter();
 
   useEffect(() => {
@@ -78,6 +85,22 @@ export const AgentsPage: FC = () => {
       setTitle(null);
     };
   }, [fetchAgents, fetchCategories, setTitle]);
+
+  useEffect(() => {
+    const refreshCustomAgents = () => setCustomAgents(readCustomAgents());
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === 'agents.customAgents.v1') {
+        refreshCustomAgents();
+      }
+    };
+
+    window.addEventListener(CUSTOM_AGENTS_CHANGED_EVENT, refreshCustomAgents);
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener(CUSTOM_AGENTS_CHANGED_EVENT, refreshCustomAgents);
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, []);
 
   useEffect(() => {
     if (selectedAgent) {
@@ -92,12 +115,40 @@ export const AgentsPage: FC = () => {
     () => [...categories].sort((a, b) => a.displayName.localeCompare(b.displayName, 'ru')),
     [categories]
   );
+  const customAgentDefinitions = useMemo(() => customAgents.map(customAgentToDefinition), [customAgents]);
+  const catalogAgents = useMemo(
+    () => [...customAgentDefinitions, ...allAgents],
+    [allAgents, customAgentDefinitions]
+  );
+  const filteredAgents = useMemo(() => {
+    let filtered = catalogAgents;
+
+    if (levelFilter !== 'ALL') {
+      filtered = filtered.filter((agent) => agent.level === levelFilter);
+    }
+
+    if (categoryFilter !== 'ALL') {
+      filtered = filtered.filter((agent) => agent.category === categoryFilter);
+    }
+
+    if (searchTerm) {
+      const lowercasedTerm = searchTerm.toLowerCase();
+      filtered = filtered.filter((agent) =>
+        agent.name.toLowerCase().includes(lowercasedTerm) ||
+        agent.description.toLowerCase().includes(lowercasedTerm) ||
+        (agent.tags && agent.tags.some((tag) => tag.toLowerCase().includes(lowercasedTerm)))
+      );
+    }
+
+    return [...filtered].sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+  }, [catalogAgents, categoryFilter, levelFilter, searchTerm]);
+  const isAnyFilterActive = levelFilter !== 'ALL' || categoryFilter !== 'ALL' || Boolean(searchTerm);
   const levelScopedAgents = useMemo(() => {
     if (levelFilter === 'ALL') {
-      return allAgents;
+      return catalogAgents;
     }
-    return allAgents.filter((agent) => agent.level === levelFilter);
-  }, [allAgents, levelFilter]);
+    return catalogAgents.filter((agent) => agent.level === levelFilter);
+  }, [catalogAgents, levelFilter]);
   const categoryCounts = useMemo(() => {
     const counts = new Map<string, number>();
     for (const agent of levelScopedAgents) {
@@ -206,11 +257,14 @@ export const AgentsPage: FC = () => {
     return sorted;
   }, [filteredAgents, sortState]);
 
-  const agentIds = useMemo(() => sortedAgents.map((agent) => agent.name), [sortedAgents]);
+  const getAgentRowId = useCallback((agent: AgentDefinition) => (
+    isCustomAgentDefinition(agent) ? `custom:${agent.customAgentId}` : `registry:${agent.name}`
+  ), []);
+  const agentIds = useMemo(() => sortedAgents.map(getAgentRowId), [getAgentRowId, sortedAgents]);
   const { selectedIds, isAllSelected, isIndeterminate, selectAll, selectRow, setSelectedIds } = useTableSelection(agentIds);
   const detailingIds = useMemo(
-    () => (selectedAgent ? new Set([selectedAgent.name]) : new Set<string>()),
-    [selectedAgent]
+    () => (selectedAgent ? new Set([getAgentRowId(selectedAgent)]) : new Set<string>()),
+    [getAgentRowId, selectedAgent]
   );
 
   const handleSort = useCallback((field: string) => {
@@ -230,7 +284,38 @@ export const AgentsPage: FC = () => {
     [configuredColumns, toggleColumnVisibility, moveColumn, resetSettings]
   );
 
-  const containerClass = `${sharedStyles.pageContainer} ${contentLayout === 'centered' ? sharedStyles.centeredLayout : ''}`;
+  const containerClass = sharedStyles.pageContainer;
+
+  const handleEditAgent = useCallback((agent: AgentDefinition) => {
+    if (isCustomAgentDefinition(agent)) {
+      navigate(`/agents/builder/${encodeURIComponent(agent.customAgentId)}`);
+      return;
+    }
+    selectAgent(agent);
+  }, [navigate, selectAgent]);
+
+  const handleDeleteAgent = useCallback((agent: AgentDefinition) => {
+    if (!isCustomAgentDefinition(agent)) {
+      return;
+    }
+
+    if (!window.confirm(`Удалить агента "${agent.name}"?`)) {
+      return;
+    }
+
+    deleteCustomAgent(agent.customAgentId);
+    setCustomAgents(readCustomAgents());
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      next.delete(getAgentRowId(agent));
+      return next;
+    });
+
+    if (selectedAgent && getAgentRowId(selectedAgent) === getAgentRowId(agent)) {
+      selectAgent(null);
+      setActiveDrawerTab('prompt');
+    }
+  }, [getAgentRowId, selectAgent, selectedAgent, setSelectedIds]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -314,6 +399,9 @@ export const AgentsPage: FC = () => {
                   activeOption={levelFilter}
                   onChange={(id) => setLevelFilter(id as AgentLevel | 'ALL')}
                 />
+                <Button variant="primary" icon={<WandSparkles size={16} />} onClick={() => navigate('/agents/builder')}>
+                  Конструктор
+                </Button>
               </>
             }
           />
@@ -329,7 +417,7 @@ export const AgentsPage: FC = () => {
                   className={styles.tableWrapper}
                   data={sortedAgents}
                   columns={columns}
-                  getItemId={(agent) => agent.name}
+                  getItemId={getAgentRowId}
                   detailingIds={detailingIds}
                   selectedIds={selectedIds}
                   onSelectRow={selectRow}
@@ -340,8 +428,41 @@ export const AgentsPage: FC = () => {
                   isLoading={isLoading || !isColumnsLoaded}
                   sortState={sortState}
                   onSort={handleSort}
-                  renderActions={(agent) =>
-                    hasDraftTestbench(agent.name) ? (
+                  onEdit={handleEditAgent}
+                  onDelete={handleDeleteAgent}
+                  renderActions={(agent) => {
+                    if (isCustomAgentDefinition(agent)) {
+                      return (
+                        <div className={styles.rowActions}>
+                          <button
+                            type="button"
+                            className={tableStyles.iconBtn}
+                            title="Редактировать агента"
+                            aria-label={`Редактировать агента ${agent.name}`}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              handleEditAgent(agent);
+                            }}
+                          >
+                            <Pencil size={16} />
+                          </button>
+                          <button
+                            type="button"
+                            className={`${tableStyles.iconBtn} ${styles.deleteAction}`}
+                            title="Удалить агента"
+                            aria-label={`Удалить агента ${agent.name}`}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              handleDeleteAgent(agent);
+                            }}
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        </div>
+                      );
+                    }
+
+                    return hasDraftTestbench(agent.name) ? (
                       <button
                         type="button"
                         className={tableStyles.iconBtn}
@@ -354,8 +475,8 @@ export const AgentsPage: FC = () => {
                       >
                         <FlaskConical size={16} />
                       </button>
-                    ) : null
-                  }
+                    ) : null;
+                  }}
                   columnSettings={columnSettings}
                   onRowClick={(agent) => {
                     selectAgent(agent);

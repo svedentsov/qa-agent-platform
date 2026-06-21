@@ -2,7 +2,13 @@ import { useRef, KeyboardEvent, ClipboardEvent, useCallback, useEffect, useMemo,
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { api } from '@/api';
-import { AgentDefinition, KnowledgePage, PromptUsage, ChatInteractionMode } from '@/types';
+import { AgentDefinition, ChatAgentMention, KnowledgePage, PromptUsage, ChatInteractionMode } from '@/types';
+import {
+    CUSTOM_AGENTS_CHANGED_EVENT,
+    customAgentToDefinition,
+    isCustomAgentDefinition,
+    readCustomAgents,
+} from '@/features/agents/customAgents';
 import { UserPrompt, PromptVariable } from '@/features/prompts/types';
 import * as promptApi from '@/features/prompts/api/promptApi';
 import { useAutocompleteMenu } from './useAutocompleteMenu';
@@ -14,7 +20,7 @@ export type PromptInsertMode = 'insert' | 'replace' | 'send';
 export type PromptQuickFilter = 'all' | 'popular' | 'recent' | 'category' | 'withoutVariables';
 
 interface UseChatInputProps {
-    onSendMessage: (text: string, fileIds?: string[], knowledgePageIds?: string[], promptUsages?: PromptUsage[], modelName?: string, interactionMode?: ChatInteractionMode) => void;
+    onSendMessage: (text: string, fileIds?: string[], knowledgePageIds?: string[], promptUsages?: PromptUsage[], modelName?: string, interactionMode?: ChatInteractionMode, agentMentions?: ChatAgentMention[]) => void;
     onUpload: (file: File) => void;
     onClearSelection: () => void;
     selectedFileIds: Set<string>;
@@ -83,6 +89,48 @@ const getMentionCounts = (editor: HTMLElement | null): MentionCounts => ({
     knowledgeMentions: editor?.querySelectorAll('.knowledge-lozenge').length ?? 0,
 });
 
+const toChatAgentMention = (agent: AgentDefinition): ChatAgentMention | null => {
+    if (!isCustomAgentDefinition(agent)) {
+        return null;
+    }
+
+    return {
+        id: agent.customAgentId,
+        name: agent.name,
+        description: agent.description,
+        prompt: agent.prompt,
+        modelName: agent.modelName,
+        skillIds: agent.skillIds ?? [],
+        custom: true,
+    };
+};
+
+const getAgentMentions = (editor: HTMLElement | null, agents: AgentDefinition[]): ChatAgentMention[] => {
+    if (!editor) {
+        return [];
+    }
+
+    const byCustomId = new Map<string, AgentDefinition>();
+    const byName = new Map<string, AgentDefinition>();
+    agents.forEach((agent) => {
+        if (isCustomAgentDefinition(agent)) {
+            byCustomId.set(agent.customAgentId, agent);
+        }
+        byName.set(agent.name, agent);
+    });
+
+    return Array.from(editor.querySelectorAll('.agent-lozenge'))
+        .map((element) => {
+            const htmlElement = element as HTMLElement;
+            const agent = htmlElement.dataset.customAgentId
+                ? byCustomId.get(htmlElement.dataset.customAgentId)
+                : byName.get(htmlElement.dataset.agent || '');
+            return agent ? toChatAgentMention(agent) : null;
+        })
+        .filter((mention): mention is ChatAgentMention => Boolean(mention))
+        .filter((mention, index, mentions) => mentions.findIndex((item) => item.id === mention.id) === index);
+};
+
 const findLastTriggerTextNode = (root: HTMLElement, triggerChar: string): { node: Text; index: number } | null => {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     let match: { node: Text; index: number } | null = null;
@@ -115,6 +163,7 @@ export const useChatInput = ({
     const fileInputRef = useRef<HTMLInputElement>(null);
     const promptInsertRangeRef = useRef<Range | null>(null);
     const programmaticPromptTriggerRef = useRef<Text | null>(null);
+    const programmaticAutocompleteTriggerRef = useRef<{ node: Text; triggerChar: '/' | '@' } | null>(null);
     const appliedPromptIdRef = useRef<string | null>(null);
     const messageHistoryRef = useRef<string[]>([]);
     const historyIndexRef = useRef<number | null>(null);
@@ -127,8 +176,9 @@ export const useChatInput = ({
     const [inputLength, setInputLength] = useState(0);
     const [mentionCounts, setMentionCounts] = useState<MentionCounts>({ agentMentions: 0, knowledgeMentions: 0 });
     const [interactionMode, setInteractionMode] = useState<ChatInteractionMode>('CHAT');
+    const [customAgents, setCustomAgents] = useState(() => readCustomAgents());
 
-    const { data: agents = [] } = useQuery({
+    const { data: registryAgents = [] } = useQuery({
         queryKey: ['agents-list'],
         queryFn: () => api.getAgents()
     });
@@ -178,6 +228,26 @@ export const useChatInput = ({
         ].some(value => value?.toLowerCase().includes(normalizedSearch)));
     }, [promptItems, promptPickerSearch]);
 
+    const agents = useMemo<AgentDefinition[]>(() => {
+        const customDefinitions = customAgents.map(customAgentToDefinition);
+        const customNames = new Set(customDefinitions.map((agent) => agent.name));
+        return [
+            ...customDefinitions,
+            ...registryAgents.filter((agent) => !customNames.has(agent.name)),
+        ];
+    }, [customAgents, registryAgents]);
+
+    useEffect(() => {
+        const refreshCustomAgents = () => setCustomAgents(readCustomAgents());
+
+        window.addEventListener(CUSTOM_AGENTS_CHANGED_EVENT, refreshCustomAgents);
+        window.addEventListener('storage', refreshCustomAgents);
+        return () => {
+            window.removeEventListener(CUSTOM_AGENTS_CHANGED_EVENT, refreshCustomAgents);
+            window.removeEventListener('storage', refreshCustomAgents);
+        };
+    }, []);
+
     const buildPromptUsage = useCallback((prompt: UserPrompt, renderedContent: string, variables: Record<string, unknown>, insertMode: PromptInsertMode): PromptUsage => ({
         promptId: prompt.id,
         promptName: prompt.name,
@@ -222,6 +292,23 @@ export const useChatInput = ({
 
         programmaticPromptTriggerRef.current = null;
         promptInsertRangeRef.current = null;
+        focusEditorEnd();
+    }, [focusEditorEnd]);
+
+    const clearProgrammaticAutocompleteTrigger = useCallback((triggerChar?: '/' | '@') => {
+        const editor = editorRef.current;
+        const trigger = programmaticAutocompleteTriggerRef.current;
+
+        if (!trigger || (triggerChar && trigger.triggerChar !== triggerChar)) {
+            return;
+        }
+
+        if (trigger.node.parentNode) {
+            trigger.node.parentNode.removeChild(trigger.node);
+            editor?.dispatchEvent(new InputEvent('input', { bubbles: true }));
+        }
+
+        programmaticAutocompleteTriggerRef.current = null;
         focusEditorEnd();
     }, [focusEditorEnd]);
 
@@ -375,6 +462,40 @@ export const useChatInput = ({
         editor.dispatchEvent(new InputEvent('input', { bubbles: true }));
     }, [focusEditorEnd]);
 
+    const insertAutocompleteTrigger = useCallback((triggerChar: '/' | '@') => {
+        const editor = editorRef.current;
+        if (!editor || isLoading) return;
+
+        editor.focus();
+        const selection = window.getSelection();
+        const range = document.createRange();
+        const currentRange = selection?.rangeCount ? selection.getRangeAt(0) : null;
+
+        if (currentRange && editor.contains(currentRange.commonAncestorContainer)) {
+            range.setStart(currentRange.startContainer, currentRange.startOffset);
+            range.setEnd(currentRange.endContainer, currentRange.endOffset);
+        } else {
+            range.selectNodeContents(editor);
+            range.collapse(false);
+        }
+
+        const currentText = getEditorText(editor);
+        const needsSeparator = currentText.length > 0 && !/\s$/.test(currentText);
+        const triggerText = `${needsSeparator ? ' ' : ''}${triggerChar}`;
+        const triggerNode = document.createTextNode(triggerText);
+
+        range.deleteContents();
+        range.insertNode(triggerNode);
+        programmaticAutocompleteTriggerRef.current = { node: triggerNode, triggerChar };
+
+        const nextRange = document.createRange();
+        nextRange.setStart(triggerNode, triggerText.length);
+        nextRange.collapse(true);
+        selection?.removeAllRanges();
+        selection?.addRange(nextRange);
+        editor.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    }, [isLoading]);
+
     const sendRenderedPrompt = useCallback((prompt: UserPrompt, renderedContent: string, variables: Record<string, unknown>) => {
         const promptUsage = buildPromptUsage(prompt, renderedContent, variables, 'send');
         incrementPromptUsage(prompt.id);
@@ -500,8 +621,12 @@ export const useChatInput = ({
                 span.textContent = `/${agent.name}`;
                 span.contentEditable = 'false';
                 span.dataset.agent = agent.name;
+                if (isCustomAgentDefinition(agent)) {
+                    span.dataset.customAgentId = agent.customAgentId;
+                }
                 return span;
             });
+            programmaticAutocompleteTriggerRef.current = null;
         }
     });
 
@@ -519,6 +644,7 @@ export const useChatInput = ({
                 span.dataset.pageId = page.id;
                 return span;
             });
+            programmaticAutocompleteTriggerRef.current = null;
         }
     });
 
@@ -638,6 +764,69 @@ export const useChatInput = ({
         closePromptPicker();
     }, [closePromptPicker]);
 
+    const closeOpenTransientLayer = useCallback(() => {
+        let handled = false;
+
+        if (isPromptPickerOpen) {
+            closePromptPicker();
+            handled = true;
+        }
+
+        if (promptMenu.isActive) {
+            promptMenu.close();
+            clearProgrammaticPromptTrigger();
+            handled = true;
+        }
+
+        if (agentMenu.isActive) {
+            agentMenu.close();
+            clearProgrammaticAutocompleteTrigger('/');
+            handled = true;
+        }
+
+        if (knowledgeMenu.isActive) {
+            knowledgeMenu.close();
+            clearProgrammaticAutocompleteTrigger('@');
+            handled = true;
+        }
+
+        return handled;
+    }, [
+        agentMenu,
+        clearProgrammaticAutocompleteTrigger,
+        clearProgrammaticPromptTrigger,
+        closePromptPicker,
+        isPromptPickerOpen,
+        knowledgeMenu,
+        promptMenu,
+    ]);
+
+    useEffect(() => {
+        if (!isPromptPickerOpen && !promptMenu.isActive && !agentMenu.isActive && !knowledgeMenu.isActive) {
+            return undefined;
+        }
+
+        const handleDocumentKeyDown = (event: globalThis.KeyboardEvent) => {
+            if (event.key !== 'Escape') {
+                return;
+            }
+
+            if (closeOpenTransientLayer()) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+        };
+
+        document.addEventListener('keydown', handleDocumentKeyDown);
+        return () => document.removeEventListener('keydown', handleDocumentKeyDown);
+    }, [
+        agentMenu.isActive,
+        closeOpenTransientLayer,
+        isPromptPickerOpen,
+        knowledgeMenu.isActive,
+        promptMenu.isActive,
+    ]);
+
     const submitMessage = () => {
         const editor = editorRef.current;
         if (!editor || isLoading) return;
@@ -664,7 +853,9 @@ export const useChatInput = ({
             insertMode: prompt.insertMode,
         }));
 
-        onSendMessage(text, Array.from(selectedFileIds), pageIds, promptUsages, selectedModelName || undefined, interactionMode);
+        const agentMentions = getAgentMentions(editor, agents);
+
+        onSendMessage(text, Array.from(selectedFileIds), pageIds, promptUsages, selectedModelName || undefined, interactionMode, agentMentions);
         pushMessageHistory(text);
 
         editor.innerHTML = '';
@@ -675,6 +866,11 @@ export const useChatInput = ({
     };
 
     const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+        if (e.key === 'Escape' && closeOpenTransientLayer()) {
+            e.preventDefault();
+            return;
+        }
+
         if (agentMenu.handleKeyDown(e)) return;
         if (knowledgeMenu.handleKeyDown(e)) return;
         if (isPromptPickerOpen && e.key === 'Escape') {
@@ -723,9 +919,9 @@ export const useChatInput = ({
         setIsPromptPickerOpen(true);
     };
 
-    const toggleKnowledgeMenu = () => {
-        // Existing hook extension point for a future programmatic knowledge picker.
-    };
+    const openAgentMenu = () => insertAutocompleteTrigger('/');
+
+    const openKnowledgeMenu = () => insertAutocompleteTrigger('@');
 
     const selectAgent = (agent: AgentDefinition) => {
         agentMenu.insertElement(() => {
@@ -734,8 +930,12 @@ export const useChatInput = ({
             span.textContent = `/${agent.name}`;
             span.contentEditable = 'false';
             span.dataset.agent = agent.name;
+            if (isCustomAgentDefinition(agent)) {
+                span.dataset.customAgentId = agent.customAgentId;
+            }
             return span;
         });
+        programmaticAutocompleteTriggerRef.current = null;
     };
 
     const selectPage = (page: KnowledgePage) => {
@@ -747,6 +947,7 @@ export const useChatInput = ({
             span.dataset.pageId = page.id;
             return span;
         });
+        programmaticAutocompleteTriggerRef.current = null;
     };
 
     const isOverLimit = inputLength > CHAT_QUERY_LIMIT;
@@ -780,6 +981,7 @@ export const useChatInput = ({
         handlePaste,
         handleKeyDown,
         submitMessage,
+        openAgentMenu,
         openPromptMenu,
         closePromptDialog,
         renderPendingPrompt,
@@ -787,7 +989,7 @@ export const useChatInput = ({
             prompt: pendingPrompt,
             variables: pendingPromptVariables,
         },
-        toggleKnowledgeMenu,
+        openKnowledgeMenu,
         mentionState: {
             isOpen: agentMenu.isOpen,
             filteredAgents: agentMenu.items,

@@ -108,6 +108,7 @@ class UniversalFacadeInteractionModeTest {
                 null,
                 null,
                 null,
+                null,
                 mode
         );
     }

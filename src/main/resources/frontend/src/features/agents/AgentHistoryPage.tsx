@@ -2,7 +2,6 @@ import React, { FC, useCallback, useEffect, useMemo, useState, useRef } from 're
 import { X, Bot, ExternalLink, FileText } from 'lucide-react';
 import { AgentExecutionHistoryDto } from '../../types';
 import { useAgentHistoryStore } from './useAgentHistoryStore';
-import { useThemeStore } from '../../state/useThemeStore';
 import { useDebounce } from '../../hooks/useDebounce';
 import { useRouter } from '../../hooks/useRouter';
 import { formatDateTime } from '../../utils/formatters';
@@ -153,7 +152,6 @@ export const AgentHistoryPage: FC = () => {
     return params.get('test_case_id');
   });
 
-  const contentLayout = useThemeStore((state) => state.contentLayout);
 
   useEffect(() => {
     if (testCaseIdParam) {
@@ -290,7 +288,7 @@ export const AgentHistoryPage: FC = () => {
     [configuredColumns, moveColumn, resetSettings, toggleColumnVisibility]
   );
 
-  const containerClass = `${sharedStyles.pageContainer} ${contentLayout === 'centered' ? sharedStyles.centeredLayout : ''}`;
+  const containerClass = sharedStyles.pageContainer;
 
   return (
     <div className={containerClass}>

@@ -1,7 +1,7 @@
 .messageWrapper {
     --message-opposite-gutter: clamp(0.75rem, 2vw, 2rem);
     display: flex;
-    margin-bottom: 0.75rem;
+    margin-bottom: 0.25rem;
     width: 100%;
     max-width: 100%;
     box-sizing: border-box;
@@ -84,12 +84,164 @@
     align-self: flex-end;
 }
 
+.userBubble:global(.markdown-surface) {
+    --chatgpt-font-sans: Inter, var(--font-family-sans);
+    color: #fff;
+    font-family: var(--chatgpt-font-sans);
+    font-size: 14px;
+    line-height: 21px;
+    overflow-wrap: anywhere;
+}
+
+.userBubble:global(.markdown-surface) p,
+.userBubble:global(.markdown-surface) :global(.editor-paragraph) {
+    margin: 0;
+    line-height: 21px;
+    min-height: 0;
+}
+
 .assistantBubble {
     background-color: transparent;
     color: hsl(var(--foreground));
     border: none;
     padding: 0;
     width: 100%;
+}
+
+.assistantBubble:global(.markdown-surface) {
+    --chatgpt-font-sans: Inter, var(--font-family-sans);
+    --chatgpt-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --chatgpt-fg-default: rgb(43 45 49);
+    --chatgpt-fg-muted: rgb(95 99 104);
+    --chatgpt-fg-link: rgb(25 103 210);
+    --chatgpt-bg-inline-code: transparent;
+    --chatgpt-bg-soft: rgb(248 249 250);
+    --chatgpt-border-subtle: rgb(218 220 224);
+    --chatgpt-table-border: rgb(218 220 224);
+    color: var(--chatgpt-fg-default);
+    font-family: var(--chatgpt-font-sans);
+    font-size: 14px;
+    line-height: 21px;
+    overflow-wrap: anywhere;
+}
+
+.assistantBubble:global(.markdown-surface) p,
+.assistantBubble:global(.markdown-surface) :global(.editor-paragraph) {
+    margin: 0 0 18px;
+    line-height: 21px;
+    min-height: 0;
+}
+
+.assistantBubble:global(.markdown-surface) h1,
+.assistantBubble:global(.markdown-surface) h2,
+.assistantBubble:global(.markdown-surface) h3,
+.assistantBubble:global(.markdown-surface) h4,
+.assistantBubble:global(.markdown-surface) h5,
+.assistantBubble:global(.markdown-surface) h6,
+.assistantBubble:global(.markdown-surface) :global(.editor-heading-h1),
+.assistantBubble:global(.markdown-surface) :global(.editor-heading-h2),
+.assistantBubble:global(.markdown-surface) :global(.editor-heading-h3),
+.assistantBubble:global(.markdown-surface) :global(.editor-heading-h4),
+.assistantBubble:global(.markdown-surface) :global(.editor-heading-h5),
+.assistantBubble:global(.markdown-surface) :global(.editor-heading-h6) {
+    margin: 14px 0;
+    color: var(--chatgpt-fg-default);
+    font-weight: 700;
+    line-height: 21px;
+    letter-spacing: 0;
+}
+
+.assistantBubble:global(.markdown-surface) h1,
+.assistantBubble:global(.markdown-surface) :global(.editor-heading-h1) {
+    font-size: 20px;
+    line-height: 26px;
+}
+
+.assistantBubble:global(.markdown-surface) h2,
+.assistantBubble:global(.markdown-surface) :global(.editor-heading-h2) {
+    font-size: 18px;
+    line-height: 24px;
+}
+
+.assistantBubble:global(.markdown-surface) h3,
+.assistantBubble:global(.markdown-surface) :global(.editor-heading-h3) {
+    font-size: 16.38px;
+    line-height: 21px;
+}
+
+.assistantBubble:global(.markdown-surface) h4,
+.assistantBubble:global(.markdown-surface) h5,
+.assistantBubble:global(.markdown-surface) h6,
+.assistantBubble:global(.markdown-surface) :global(.editor-heading-h4),
+.assistantBubble:global(.markdown-surface) :global(.editor-heading-h5),
+.assistantBubble:global(.markdown-surface) :global(.editor-heading-h6) {
+    font-size: 14px;
+}
+
+.assistantBubble:global(.markdown-surface) ul,
+.assistantBubble:global(.markdown-surface) ol,
+.assistantBubble:global(.markdown-surface) :global(.editor-list-ul),
+.assistantBubble:global(.markdown-surface) :global(.editor-list-ol) {
+    margin: 14px 0;
+    padding-left: 24px;
+}
+
+.assistantBubble:global(.markdown-surface) li,
+.assistantBubble:global(.markdown-surface) :global(.editor-listitem) {
+    margin: 0;
+    padding-left: 0;
+    line-height: 21px;
+}
+
+.assistantBubble:global(.markdown-surface) li + li,
+.assistantBubble:global(.markdown-surface) :global(.editor-listitem + .editor-listitem) {
+    margin-top: 0;
+}
+
+.assistantBubble:global(.markdown-surface) li > p,
+.assistantBubble:global(.markdown-surface) :global(.editor-listitem > .editor-paragraph) {
+    margin: 0;
+}
+
+.assistantBubble:global(.markdown-surface) strong,
+.assistantBubble:global(.markdown-surface) b,
+.assistantBubble:global(.markdown-surface) :global(.editor-text-bold) {
+    font-weight: 700;
+}
+
+.assistantBubble:global(.markdown-surface) code,
+.assistantBubble:global(.markdown-surface) tt,
+.assistantBubble:global(.markdown-surface) :global(.editor-text-code) {
+    padding: 0;
+    color: var(--chatgpt-fg-default);
+    font-family: var(--chatgpt-font-mono);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: inherit;
+    white-space: break-spaces;
+    background-color: transparent;
+    border-radius: 0;
+}
+
+.assistantBubble:global(.markdown-surface) pre,
+.assistantBubble:global(.markdown-surface) :global(.editor-code) {
+    margin: 14px 0;
+    border-color: var(--chatgpt-border-subtle);
+    border-radius: 8px;
+}
+
+.assistantBubble:global(.markdown-surface) blockquote,
+.assistantBubble:global(.markdown-surface) :global(.editor-quote) {
+    margin: 14px 0;
+    padding: 0 0 0 16px;
+    color: var(--chatgpt-fg-default);
+    font-weight: 400;
+    line-height: 21px;
+}
+
+.assistantBubble:global(.markdown-surface) .markdownTableFrame {
+    margin: 14px 0;
+    border-color: var(--chatgpt-table-border);
 }
 
 .markdownTableFrame {
@@ -216,6 +368,8 @@
     max-width: none;
     margin: 0;
     table-layout: auto;
+    font-size: inherit;
+    line-height: inherit;
     border: 0 !important;
     border-collapse: separate;
     border-spacing: 0;
@@ -228,6 +382,8 @@
 
 .markdownTableFrame :global(table th),
 .markdownTableFrame :global(table td) {
+    font-size: inherit;
+    line-height: inherit;
     min-width: 110px;
     max-width: clamp(14rem, 28vw, 32rem);
     height: 32px;
@@ -462,7 +618,7 @@
     align-items: center;
     justify-content: space-between;
     width: 100%;
-    margin-top: 0.5rem;
+    margin-top: 0.25rem;
     opacity: 0;
     transition: opacity 0.2s ease-in-out;
     min-height: 32px;
@@ -484,8 +640,22 @@
 .messageActions {
     display: flex;
     align-items: center;
+    height: 32px;
     gap: 0;
     flex-shrink: 0;
+}
+
+.messageActions :global([class*="tooltipContainer"]) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 32px;
+    width: 32px;
+    min-width: 32px;
+    max-width: 32px;
+    height: 32px;
+    min-height: 32px;
+    max-height: 32px;
 }
 
 .actionButton {
@@ -493,8 +663,13 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    flex: 0 0 32px;
     width: 32px;
+    min-width: 32px;
+    max-width: 32px;
     height: 32px;
+    min-height: 32px;
+    max-height: 32px;
     padding: 0;
     border-radius: var(--radius);
     border: none;
@@ -614,8 +789,13 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    flex: 0 0 32px;
     width: 32px;
+    min-width: 32px;
+    max-width: 32px;
     height: 32px;
+    min-height: 32px;
+    max-height: 32px;
     padding: 0;
     border-radius: var(--radius);
     border: 1px solid hsl(var(--border-subtle));

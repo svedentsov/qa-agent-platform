@@ -24,7 +24,7 @@
 }
 
 /* Table Wrapper - как в TestCasesPage */
-.tableWrapper {
+.tableWrapper.tableWrapper {
     flex: 1;
     min-height: 0;
     margin: var(--density-gap) var(--page-side-padding) !important;
@@ -33,7 +33,8 @@
     max-width: calc(100% - (2 * var(--page-side-padding)));
     background: hsl(var(--card));
     border: 1px solid hsl(var(--border-subtle));
-    border-radius: 0;
+    border-radius: var(--radius);
+    overflow: hidden;
 }
 
 /* Dropdown Menu для кнопки Создать */

@@ -1,4 +1,4 @@
-import React, { FC, useEffect, useState } from 'react';
+import React, { FC, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, BarChart3, BookOpen, Code2, FlaskConical, Loader2, Play, Sparkles, Wrench, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -6,6 +6,8 @@ import { AgentDefinition, AgentExecutionHistoryDto } from '../../../types';
 import { api } from '../../../api';
 import { useRouter } from '../../../hooks/useRouter';
 import { DRAFT_TESTBENCH_PATH, hasDraftTestbench } from '../testbench/navigation';
+import { isCustomAgentDefinition } from '../customAgents';
+import { loadSkills, readSkills, SKILLS_CHANGED_EVENT, type SkillRecord } from '../../skills';
 import styles from './AgentDetailsDrawer.module.css';
 
 export type DrawerTab = 'prompt' | 'stats' | 'tools' | 'knowledge' | 'run';
@@ -69,11 +71,13 @@ const PromptTabContent: FC<{ agent: AgentDefinition }> = ({ agent }) => {
   const queryClient = useQueryClient();
   const [value, setValue] = useState('');
   const [initialValue, setInitialValue] = useState('');
+  const isCustomAgent = isCustomAgentDefinition(agent);
   const promptKey = agent.promptTemplateName?.trim() || agent.name;
 
   const contentQuery = useQuery({
     queryKey: ['agent-drawer-prompt-full', promptKey],
     queryFn: () => api.getPromptContent(promptKey),
+    enabled: !isCustomAgent,
     retry: false,
   });
 
@@ -109,6 +113,18 @@ const PromptTabContent: FC<{ agent: AgentDefinition }> = ({ agent }) => {
   });
 
   const isDirty = value !== initialValue;
+
+  if (isCustomAgent) {
+    return (
+      <SectionCard title="Prompt">
+        {agent.prompt ? (
+          <pre className={styles.promptCode}>{agent.prompt}</pre>
+        ) : (
+          <div className={styles.emptyText}>Prompt не задан.</div>
+        )}
+      </SectionCard>
+    );
+  }
 
   if (contentQuery.isLoading) {
     return (
@@ -171,14 +187,25 @@ const PromptTabContent: FC<{ agent: AgentDefinition }> = ({ agent }) => {
 };
 
 const StatsTabContent: FC<{ agent: AgentDefinition }> = ({ agent }) => {
+  const isCustomAgent = isCustomAgentDefinition(agent);
   const statsQuery = useQuery({
     queryKey: ['agent-drawer-stats', agent.name],
     queryFn: () => api.getAgentExecutionStats(agent.name),
+    enabled: !isCustomAgent,
   });
   const historyQuery = useQuery({
     queryKey: ['agent-drawer-history', agent.name],
     queryFn: () => api.getAgentExecutionHistory(agent.name, 6),
+    enabled: !isCustomAgent,
   });
+
+  if (isCustomAgent) {
+    return (
+      <SectionCard title="Статистика">
+        <div className={styles.emptyText}>Для пользовательских агентов статистика запусков пока не собирается.</div>
+      </SectionCard>
+    );
+  }
 
   if (statsQuery.isLoading || historyQuery.isLoading) {
     return (
@@ -255,22 +282,78 @@ const StatsTabContent: FC<{ agent: AgentDefinition }> = ({ agent }) => {
 };
 
 const ToolsTabContent: FC<{ agent: AgentDefinition }> = ({ agent }) => {
+  const { navigate } = useRouter();
   const tools = agent.tags?.filter((tag) => /tool|runner|checker|parser|builder|generator/i.test(tag)) ?? [];
+  const isCustomAgent = isCustomAgentDefinition(agent);
+  const skillIds = isCustomAgent ? agent.skillIds ?? [] : [];
+  const [skills, setSkills] = useState<SkillRecord[]>(() => readSkills());
+  const skillsById = useMemo(() => new Map(skills.map((skill) => [skill.id, skill])), [skills]);
+  const connectedSkills = skillIds.map((skillId) => ({
+    id: skillId,
+    skill: skillsById.get(skillId),
+  }));
+
+  useEffect(() => {
+    if (!isCustomAgent) {
+      return undefined;
+    }
+
+    const refreshSkills = () => {
+      setSkills(readSkills());
+      void loadSkills()
+        .then(setSkills)
+        .catch(() => undefined);
+    };
+
+    refreshSkills();
+    window.addEventListener(SKILLS_CHANGED_EVENT, refreshSkills);
+    window.addEventListener('storage', refreshSkills);
+    return () => {
+      window.removeEventListener(SKILLS_CHANGED_EVENT, refreshSkills);
+      window.removeEventListener('storage', refreshSkills);
+    };
+  }, [isCustomAgent]);
 
   return (
-    <SectionCard title="Инструменты">
-      {tools.length > 0 ? (
-        <div className={styles.pillsWrap}>
-          {tools.map((tool) => (
-            <span key={tool} className={styles.pillMuted}>
-              {tool}
-            </span>
-          ))}
-        </div>
-      ) : (
-        <div className={styles.emptyText}>Инструменты не заданы.</div>
-      )}
-    </SectionCard>
+    <div className={styles.cardsStack}>
+      {isCustomAgent ? (
+        <SectionCard title="Подключенные скилы">
+          {connectedSkills.length > 0 ? (
+            <div className={styles.skillLinkList}>
+              {connectedSkills.map(({ id, skill }) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={styles.skillLinkButton}
+                  data-button-height="auto"
+                  onClick={() => navigate(`/skills/${encodeURIComponent(id)}`)}
+                  title={skill ? `Открыть скил ${skill.name}` : `Открыть скил ${id}`}
+                >
+                  <span className={styles.skillLinkName}>{skill?.name ?? `Скил ${id.slice(0, 8)}...`}</span>
+                  <span className={styles.skillLinkMeta}>{skill?.description || 'Открыть карточку скила'}</span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className={styles.emptyText}>Скилы не подключены.</div>
+          )}
+        </SectionCard>
+      ) : null}
+
+      <SectionCard title="Инструменты">
+        {tools.length > 0 ? (
+          <div className={styles.pillsWrap}>
+            {tools.map((tool) => (
+              <span key={tool} className={styles.pillMuted}>
+                {tool}
+              </span>
+            ))}
+          </div>
+        ) : (
+          <div className={styles.emptyText}>Инструменты не заданы.</div>
+        )}
+      </SectionCard>
+    </div>
   );
 };
 
@@ -285,12 +368,21 @@ const KnowledgeTabContent: FC<{ agent: AgentDefinition }> = ({ agent }) => (
 const RunTabContent: FC<{ agent: AgentDefinition }> = ({ agent }) => {
   const [input, setInput] = useState('{}');
   const [result, setResult] = useState('');
+  const isCustomAgent = isCustomAgentDefinition(agent);
 
   const runMutation = useMutation({
     mutationFn: (payload: Record<string, unknown>) => api.testAgent(agent.name, payload),
     onSuccess: (data) => setResult(JSON.stringify(data, null, 2)),
     onError: (error) => setResult((error as Error).message),
   });
+
+  if (isCustomAgent) {
+    return (
+      <SectionCard title="Запуск">
+        <div className={styles.emptyText}>Запуск пользовательских агентов будет доступен после подключения runtime.</div>
+      </SectionCard>
+    );
+  }
 
   return (
     <SectionCard title="Запуск">
@@ -337,16 +429,17 @@ export const AgentDetailsDrawer: FC<AgentDetailsDrawerProps> = ({
   onResize,
 }) => {
   const { navigate } = useRouter();
+  const isCustomAgent = isCustomAgentDefinition(agent);
   const detailsQuery = useQuery({
     queryKey: ['agent-drawer-details', agent?.name],
     queryFn: () => api.getAgent(agent!.name),
-    enabled: Boolean(agent && isOpen),
+    enabled: Boolean(agent && isOpen && !isCustomAgent),
     retry: false,
   });
 
   if (!isOpen || !agent) return null;
 
-  const effectiveAgent = detailsQuery.data ?? agent;
+  const effectiveAgent = isCustomAgent ? agent : detailsQuery.data ?? agent;
   const showDraftTestbenchAction = hasDraftTestbench(effectiveAgent.name);
 
   const handleResizeStart = (event: React.MouseEvent<HTMLDivElement>) => {
@@ -426,12 +519,12 @@ export const AgentDetailsDrawer: FC<AgentDetailsDrawerProps> = ({
       </div>
 
       <div className={styles.contentScroll}>
-        {detailsQuery.isLoading ? (
+        {!isCustomAgent && detailsQuery.isLoading ? (
           <div className={styles.cardsStack}>
             <div className={styles.skeletonBlock} />
             <div className={styles.skeletonBlock} />
           </div>
-        ) : detailsQuery.isError ? (
+        ) : !isCustomAgent && detailsQuery.isError ? (
           <SectionCard title="Ошибка">
             <div className={styles.tabError}>
               <AlertCircle size={16} />

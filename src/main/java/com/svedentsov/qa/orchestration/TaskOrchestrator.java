@@ -38,10 +38,9 @@ public class TaskOrchestrator {
                             .doOnComplete(() -> taskService.completeTask(taskId).subscribe())
                             .doOnError(e -> taskService.failTask(taskId, e).subscribe())
                             .doOnCancel(() -> taskService.cancel(taskId).subscribe());
-                    return Flux.merge(
+                    return Flux.concat(
                             Flux.just(new UniversalResponse.TaskStarted(taskId)),
-                            eventStream,
-                            executionStream
+                            Flux.merge(eventStream, executionStream)
                     );
                 })
                 .onErrorResume(this::handleStreamError);

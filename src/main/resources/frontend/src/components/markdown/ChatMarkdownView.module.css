@@ -15,7 +15,7 @@
 }
 
 .messagesWrapperCentered {
-    max-width: 100%;
+    max-width: var(--chat-centered-content-width, 840px);
 }
 
 .messageAnchor {
@@ -27,7 +27,7 @@
 .messageWrapper {
     --message-opposite-gutter: clamp(0.75rem, 2vw, 2rem);
     display: flex;
-    margin-bottom: 0.75rem;
+    margin-bottom: 0.25rem;
     width: 100%;
     max-width: 100%;
     box-sizing: border-box;
@@ -109,6 +109,22 @@
 
 .messageWrapper:not(.isEditing).user .userBubble {
     align-self: flex-end;
+}
+
+.userBubble:global(.markdown-surface) {
+    --chatgpt-font-sans: Inter, var(--font-family-sans);
+    color: #fff;
+    font-family: var(--chatgpt-font-sans);
+    font-size: 14px;
+    line-height: 21px;
+    overflow-wrap: anywhere;
+}
+
+.userBubble:global(.markdown-surface) p,
+.userBubble:global(.markdown-surface) :global(.editor-paragraph) {
+    margin: 0;
+    line-height: 21px;
+    min-height: 0;
 }
 
 .assistantBubble {

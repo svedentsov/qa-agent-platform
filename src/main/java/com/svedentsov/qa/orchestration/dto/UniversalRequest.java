@@ -53,6 +53,11 @@ public record UniversalRequest(
         @Valid
         List<PromptUsageDto> promptUsages,
 
+        @Schema(description = "Agents explicitly selected in the chat input")
+        @Valid
+        @Size(max = 5)
+        List<AgentInvocationDto> agentMentions,
+
         @Schema(description = "Опциональное имя LLM-модели для выполнения запроса")
         @Size(max = 128)
         String modelName,
@@ -72,6 +77,7 @@ public record UniversalRequest(
         if (fileIds != null) payload.put("fileIds", fileIds);
         if (knowledgePageIds != null) payload.put("knowledgePageIds", knowledgePageIds);
         if (promptUsages != null) payload.put("promptUsages", promptUsages);
+        if (agentMentions != null) payload.put("agentMentions", agentMentions);
         if (modelName != null) payload.put("modelName", modelName);
         if (mode != null) payload.put("mode", mode.name());
         return new AgentContext(payload);
@@ -91,7 +97,7 @@ public record UniversalRequest(
     }
 
     public ChatRequest toChatRequest() {
-        return new ChatRequest(this.query, this.sessionId, this.parentMessageId, this.promptUsages, this.modelName, this.mode);
+        return new ChatRequest(this.query, this.sessionId, this.parentMessageId, this.promptUsages, this.agentMentions, this.modelName, this.mode);
     }
 
     public CodeGenerationRequest toCodeGenerationRequest() {

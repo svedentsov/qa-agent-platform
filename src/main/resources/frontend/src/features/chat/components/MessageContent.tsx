@@ -37,10 +37,11 @@ export const MessageContent: FC<MessageContentProps> = React.memo(({
     ? `${styles.userBubble} ${chatViewStyles.userBubble}`
     : `${styles.assistantBubble} ${chatViewStyles.assistantBubble}`;
   const errorClass = message.error ? styles.isError : '';
+  const bubbleClassName = `${styles.bubble} ${chatViewStyles.bubble} ${contentBubbleClass} ${errorClass}`;
 
   return (
     <MarkdownRenderer
-      className={`${styles.bubble} ${chatViewStyles.bubble} ${contentBubbleClass} ${errorClass}`}
+      className={bubbleClassName}
       content={displayContent}
       fallbackContent={message.error ? `**Ошибка:** ${message.error}` : ''}
       highlightTerm={highlightTerm}

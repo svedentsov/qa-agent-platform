@@ -236,16 +236,6 @@
     background-color: var(--page-background-color);
 }
 
-/* Test Cases List Container */
-.testCasesListContainer {
-    display: flex;
-    flex-direction: column;
-    gap: var(--density-gap);
-    flex: 1;
-    min-height: 0;
-    overflow: hidden;
-}
-
 .divider {
     border: none;
     border-top: 1px solid hsl(var(--border));
@@ -653,28 +643,6 @@
     gap: 0.75rem;
 }
 
-/* Table wrapper inside section */
-.tableWrapper {
-    flex: 1;
-    min-height: 0;
-    margin: var(--density-gap) var(--page-side-padding);
-    width: calc(100% - (var(--page-side-padding) * 2));
-    max-width: calc(100% - (var(--page-side-padding) * 2));
-    background: hsl(var(--card));
-    border: 1px solid hsl(var(--border-subtle));
-    border-radius: var(--radius);
-}
-
-/* Grid wrapper inside section */
-.gridWrapper {
-    flex: 1;
-    min-height: 0;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    margin: var(--density-gap) 0;
-}
-
 .testCaseCard {
     background: hsl(var(--card));
     border: 1px solid hsl(var(--border-subtle));
@@ -724,21 +692,6 @@
     color: hsl(var(--muted-foreground));
     margin: 0;
     line-height: 1.4;
-}
-
-.emptySection {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    padding: 16px 2rem 24px;
-    color: hsl(var(--muted-foreground));
-    background: hsl(var(--background));
-    min-height: 40vh;
-    margin: var(--density-gap) var(--page-side-padding);
-    border: 1px solid hsl(var(--border-subtle));
-    border-radius: var(--radius);
 }
 
 /* Empty State Container */

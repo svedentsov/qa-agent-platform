@@ -116,7 +116,6 @@ describe('useChatController', () => {
         mocks.useScrollManager.mockImplementation(() => ({
             containerRef: mocks.containerRef,
             messagesEndRef: mocks.messagesEndRef,
-            showScrollButton: false,
             scrollToBottom: mocks.scrollToBottom,
         }));
         mocks.useVisibleMessages.mockReturnValue({
