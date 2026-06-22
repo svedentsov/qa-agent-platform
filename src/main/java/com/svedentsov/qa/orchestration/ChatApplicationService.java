@@ -24,11 +24,14 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import reactor.core.publisher.SignalType;
+import reactor.core.scheduler.Schedulers;
 
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 @Service
@@ -163,6 +166,7 @@ public class ChatApplicationService {
     ) {
         String finalPromptContent = prompt.getContents();
         StringBuilder fullResponseBuilder = new StringBuilder();
+        AtomicBoolean responseSaveStarted = new AtomicBoolean(false);
         AtomicReference<Usage> usageRef = new AtomicReference<>();
         AtomicReference<String> emittedTextRef = new AtomicReference<>("");
         AtomicReference<StreamTextMode> streamTextModeRef = new AtomicReference<>(StreamTextMode.UNKNOWN);
@@ -194,6 +198,7 @@ public class ChatApplicationService {
                     if (fullResponse.isBlank()) {
                         return Mono.just((UniversalResponse) new UniversalResponse.Done("Ответ завершен без содержимого."));
                     }
+                    responseSaveStarted.set(true);
                     int tokens = totalTokens(usageRef.get(), fullResponse);
                     return dialogManager.saveTurnWithMetrics(
                                     session, request.message(), fullResponse, taskId, finalPromptContent,
@@ -201,7 +206,58 @@ public class ChatApplicationService {
                             )
                             .thenReturn((UniversalResponse) new UniversalResponse.Done("Ответ сохранен."));
                 })
-        );
+        ).doFinally(signalType -> {
+            if (signalType == SignalType.CANCEL && responseSaveStarted.compareAndSet(false, true)) {
+                savePartialStreamResponse(
+                        session,
+                        request,
+                        taskId,
+                        finalPromptContent,
+                        resolvedModelName,
+                        usageRef.get(),
+                        fullResponseBuilder.toString(),
+                        startTime
+                );
+            }
+        });
+    }
+
+    private void savePartialStreamResponse(
+            ChatSession session,
+            ChatRequest request,
+            UUID taskId,
+            String finalPromptContent,
+            String resolvedModelName,
+            Usage usage,
+            String partialResponse,
+            long startTime
+    ) {
+        if (partialResponse == null || partialResponse.isBlank()) {
+            return;
+        }
+
+        long durationMs = System.currentTimeMillis() - startTime;
+        int tokens = totalTokens(usage, partialResponse);
+        dialogManager.saveTurnWithMetrics(
+                        session,
+                        request.message(),
+                        partialResponse,
+                        taskId,
+                        finalPromptContent,
+                        resolvedModelName,
+                        tokens,
+                        durationMs,
+                        request.parentMessageId(),
+                        List.of(),
+                        List.of(),
+                        request.promptUsages()
+                )
+                .subscribeOn(Schedulers.boundedElastic())
+                .subscribe(
+                        null,
+                        error -> log.warn("Не удалось сохранить частичный ответ для задачи {} после остановки потока: {}", taskId, error.getMessage(), error),
+                        () -> log.info("Сохранен частичный ответ для задачи {} после остановки потока.", taskId)
+                );
     }
 
     private void updateUsage(org.springframework.ai.chat.model.ChatResponse chatResponse, AtomicReference<Usage> usageRef) {

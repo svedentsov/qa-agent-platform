@@ -21,7 +21,7 @@ interface MenuItemProps {
 }
 
 const MenuItem: FC<MenuItemProps> = ({ icon: Icon, label, onClick }) => (
-    <button className={styles.menuItem} role="menuitem" onClick={onClick}>
+    <button className={styles.menuItem} role="menuitem" onClick={onClick} type="button" data-button-height="auto">
         <Icon className={styles.menuItemIcon} />
         {label}
     </button>

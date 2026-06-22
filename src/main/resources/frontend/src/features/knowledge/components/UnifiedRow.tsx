@@ -1,4 +1,4 @@
-import React, { FC, useState, useEffect, useRef } from 'react';
+import React, { FC, useState, useEffect, useRef, useCallback } from 'react';
 import * as ReactDOM from 'react-dom';
 import { Trash2, MoreVertical, Download, Loader2, Book, FileText, Play, FolderPlus } from 'lucide-react';
 import { UnifiedItem } from '../types';
@@ -6,6 +6,7 @@ import { StatusBadge } from './StatusBadge';
 import { formatFileSize } from '../../../utils/formatters';
 import { formatShortDate } from '../utils';
 import { api } from '../../../api';
+import { useCloseOnScroll } from '../../../hooks/useCloseOnScroll';
 import toast from 'react-hot-toast';
 import styles from './UnifiedRow.module.css';
 
@@ -39,6 +40,13 @@ export const UnifiedRow: FC<UnifiedRowProps> = ({
     const clickCountRef = useRef(0);
     const clickTimerRef = useRef<NodeJS.Timeout | null>(null);
     const dropdownButtonRef = useRef<HTMLButtonElement>(null);
+
+    const closeMenus = useCallback(() => {
+        setIsMenuOpen(false);
+        setIsDropdownOpen(false);
+    }, []);
+
+    useCloseOnScroll(isMenuOpen || isDropdownOpen, closeMenus);
 
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
@@ -127,25 +135,25 @@ export const UnifiedRow: FC<UnifiedRowProps> = ({
     const contextMenu = isMenuOpen ? (
         <div className={`${styles.actionMenuDropdown} action-menu-root`} style={{ top: menuPosition.top, left: menuPosition.left }}>
             {item.type === 'page' && onGenerateTests && (
-                <button className={`${styles.actionMenuItem} ${styles.actionMenuItemPrimary}`} onClick={(e) => { e.stopPropagation(); onGenerateTests(); setIsMenuOpen(false); }}>
+                <button className={`${styles.actionMenuItem} ${styles.actionMenuItemPrimary}`} onClick={(e) => { e.stopPropagation(); onGenerateTests(); setIsMenuOpen(false); }} type="button" data-button-height="auto">
                     <Play size={14} /><span>Сгенерировать тесты</span>
                 </button>
             )}
             {item.type === 'file' && onLinkToProject && (
-                <button className={styles.actionMenuItem} onClick={handleLinkToProject}>
+                <button className={styles.actionMenuItem} onClick={handleLinkToProject} type="button" data-button-height="auto">
                     <FolderPlus size={14} /><span>Привязать к проекту</span>
                 </button>
             )}
             {item.type === 'file' && onGenerateTests && (
-                <button className={`${styles.actionMenuItem} ${styles.actionMenuItemPrimary}`} onClick={(e) => { e.stopPropagation(); onGenerateTests(); setIsMenuOpen(false); }}>
+                <button className={`${styles.actionMenuItem} ${styles.actionMenuItemPrimary}`} onClick={(e) => { e.stopPropagation(); onGenerateTests(); setIsMenuOpen(false); }} type="button" data-button-height="auto">
                     <Play size={14} /><span>Сгенерировать тесты</span>
                 </button>
             )}
-            <button className={styles.actionMenuItem} onClick={(e) => { handleDownload(e); setIsMenuOpen(false); }} disabled={isDownloading}>
+            <button className={styles.actionMenuItem} onClick={(e) => { handleDownload(e); setIsMenuOpen(false); }} disabled={isDownloading} type="button" data-button-height="auto">
                 {isDownloading ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
                 <span>Скачать</span>
             </button>
-            <button className={`${styles.actionMenuItem} ${styles.actionMenuItemDanger}`} onClick={(e) => { e.stopPropagation(); onDelete(); setIsMenuOpen(false); }}>
+            <button className={`${styles.actionMenuItem} ${styles.actionMenuItemDanger}`} onClick={(e) => { e.stopPropagation(); onDelete(); setIsMenuOpen(false); }} type="button" data-button-height="auto">
                 <Trash2 size={14} /><span>Удалить</span>
             </button>
         </div>
@@ -154,25 +162,25 @@ export const UnifiedRow: FC<UnifiedRowProps> = ({
     const dropdownMenu = isDropdownOpen ? (
         <div className={`${styles.actionMenuDropdown} dropdown-menu-root`} style={{ top: dropdownPosition.top, left: dropdownPosition.left }}>
             {item.type === 'page' && onGenerateTests && (
-                <button className={`${styles.actionMenuItem} ${styles.actionMenuItemPrimary}`} onClick={(e) => { e.stopPropagation(); onGenerateTests(); setIsDropdownOpen(false); }}>
+                <button className={`${styles.actionMenuItem} ${styles.actionMenuItemPrimary}`} onClick={(e) => { e.stopPropagation(); onGenerateTests(); setIsDropdownOpen(false); }} type="button" data-button-height="auto">
                     <Play size={14} /><span>Сгенерировать тесты</span>
                 </button>
             )}
             {item.type === 'file' && onLinkToProject && (
-                <button className={styles.actionMenuItem} onClick={handleLinkToProject}>
+                <button className={styles.actionMenuItem} onClick={handleLinkToProject} type="button" data-button-height="auto">
                     <FolderPlus size={14} /><span>Привязать к проекту</span>
                 </button>
             )}
             {item.type === 'file' && onGenerateTests && (
-                <button className={`${styles.actionMenuItem} ${styles.actionMenuItemPrimary}`} onClick={(e) => { e.stopPropagation(); onGenerateTests(); setIsDropdownOpen(false); }}>
+                <button className={`${styles.actionMenuItem} ${styles.actionMenuItemPrimary}`} onClick={(e) => { e.stopPropagation(); onGenerateTests(); setIsDropdownOpen(false); }} type="button" data-button-height="auto">
                     <Play size={14} /><span>Сгенерировать тесты</span>
                 </button>
             )}
-            <button className={styles.actionMenuItem} onClick={(e) => { handleDownload(e); setIsDropdownOpen(false); }} disabled={isDownloading}>
+            <button className={styles.actionMenuItem} onClick={(e) => { handleDownload(e); setIsDropdownOpen(false); }} disabled={isDownloading} type="button" data-button-height="auto">
                 {isDownloading ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
                 <span>Скачать</span>
             </button>
-            <button className={`${styles.actionMenuItem} ${styles.actionMenuItemDanger}`} onClick={(e) => { e.stopPropagation(); onDelete(); setIsDropdownOpen(false); }}>
+            <button className={`${styles.actionMenuItem} ${styles.actionMenuItemDanger}`} onClick={(e) => { e.stopPropagation(); onDelete(); setIsDropdownOpen(false); }} type="button" data-button-height="auto">
                 <Trash2 size={14} /><span>Удалить</span>
             </button>
         </div>

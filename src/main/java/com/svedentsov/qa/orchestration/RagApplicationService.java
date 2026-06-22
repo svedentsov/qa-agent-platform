@@ -15,11 +15,13 @@ import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import reactor.core.publisher.SignalType;
 import reactor.core.scheduler.Schedulers;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 @Service
@@ -66,10 +68,12 @@ public class RagApplicationService {
                                 request.parentMessageId(), request.fileIds(), request.knowledgePageIds(), request.promptUsages()).then(Mono.empty())))
                         .switchIfEmpty(Flux.defer(() -> {
                             final StringBuilder fullRes = new StringBuilder();
+                            final AtomicBoolean responseSaveStarted = new AtomicBoolean(false);
                             final AtomicReference<String> finalPromptRef = new AtomicReference<>();
                             final AtomicReference<String> modelNameRef = new AtomicReference<>();
                             final AtomicReference<Integer> totalTokensRef = new AtomicReference<>();
                             final AtomicReference<Long> durationMsRef = new AtomicReference<>();
+                            final long startTime = System.currentTimeMillis();
                             return chatHistoryService.getLastNMessages(session.getSessionId(), 10)
                                     .flatMapMany(history -> {
                                         List<Message> msgs = new ArrayList<>(history);
@@ -90,6 +94,7 @@ public class RagApplicationService {
                                                 })
                                                 .concatWith(Mono.defer(() -> {
                                                     String cleanAnswer = responseProcessor.extractFinalAnswer(fullRes.toString());
+                                                    responseSaveStarted.set(true);
                                                     Mono<Void> save = modelNameRef.get() != null || totalTokensRef.get() != null || durationMsRef.get() != null
                                                             ? dialogManager.saveTurnWithMetrics(
                                                                     session, request.query(), cleanAnswer, taskId, finalPromptRef.get(),
@@ -99,9 +104,73 @@ public class RagApplicationService {
                                                                     session, request.query(), cleanAnswer, taskId, finalPromptRef.get(),
                                                                     request.parentMessageId(), request.fileIds(), request.knowledgePageIds(), request.promptUsages());
                                                     return save.thenReturn(new StreamingResponsePart.Done("Ответ сохранен."));
-                                                }));
+                                                }))
+                                                .doFinally(signalType -> {
+                                                    if (signalType == SignalType.CANCEL && responseSaveStarted.compareAndSet(false, true)) {
+                                                        savePartialStreamResponse(
+                                                                session,
+                                                                request,
+                                                                taskId,
+                                                                fullRes.toString(),
+                                                                finalPromptRef.get(),
+                                                                modelNameRef.get(),
+                                                                totalTokensRef.get(),
+                                                                durationMsRef.get() != null ? durationMsRef.get() : System.currentTimeMillis() - startTime
+                                                        );
+                                                    }
+                                                });
                                     });
                         })));
+    }
+
+    private void savePartialStreamResponse(
+            com.svedentsov.qa.chat.domain.model.ChatSession session,
+            RagQueryRequest request,
+            UUID taskId,
+            String partialResponse,
+            String finalPrompt,
+            String modelName,
+            Integer totalTokens,
+            Long durationMs
+    ) {
+        String cleanAnswer = responseProcessor.extractFinalAnswer(partialResponse);
+        if (cleanAnswer == null || cleanAnswer.isBlank()) {
+            return;
+        }
+
+        Mono<Void> save = modelName != null || totalTokens != null || durationMs != null
+                ? dialogManager.saveTurnWithMetrics(
+                        session,
+                        request.query(),
+                        cleanAnswer,
+                        taskId,
+                        finalPrompt,
+                        modelName,
+                        totalTokens,
+                        durationMs,
+                        request.parentMessageId(),
+                        request.fileIds(),
+                        request.knowledgePageIds(),
+                        request.promptUsages()
+                )
+                : dialogManager.saveTurn(
+                        session,
+                        request.query(),
+                        cleanAnswer,
+                        taskId,
+                        finalPrompt,
+                        request.parentMessageId(),
+                        request.fileIds(),
+                        request.knowledgePageIds(),
+                        request.promptUsages()
+                );
+
+        save.subscribeOn(Schedulers.boundedElastic())
+                .subscribe(
+                        null,
+                        error -> log.warn("Не удалось сохранить частичный RAG-ответ для задачи {} после остановки потока: {}", taskId, error.getMessage(), error),
+                        () -> log.info("Сохранен частичный RAG-ответ для задачи {} после остановки потока.", taskId)
+                );
     }
 
     private Mono<RagAnswer> findCachedAnswer(RagQueryRequest request) {

@@ -7,7 +7,6 @@ interface MessageActionsConfig {
     onRegenerate: () => void;
     onUpdateContent: (id: string, content: string) => void;
     onDelete: () => void;
-    onStop: () => void;
     onSelectBranch: (childId: string) => void;
     onSendFeedback: (isHelpful: boolean) => void;
 }
@@ -39,7 +38,6 @@ export const useMessageActions = (message: Message, config: MessageActionsConfig
         handleSaveContent,
         handleRegenerate: config.onRegenerate,
         handleDelete: config.onDelete,
-        handleStop: config.onStop,
         handleStartEdit: config.onStartEdit,
         handleCancelEdit: config.onCancelEdit
     };

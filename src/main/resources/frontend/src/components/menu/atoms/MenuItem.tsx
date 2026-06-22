@@ -48,6 +48,7 @@ export const MenuItem: React.FC<MenuItemProps> = ({
       disabled={disabled}
       role="menuitem"
       type="button"
+      data-button-height="auto"
     >
       {icon && (
         <span className={styles.menuItemIcon}>

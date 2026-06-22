@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { useCloseOnScroll } from '../../../hooks/useCloseOnScroll';
 import styles from '../styles/Table.module.css';
 
 export interface ContextMenuItem {
@@ -102,6 +103,8 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
     onClose?.();
   }, [onClose]);
 
+  useCloseOnScroll(isOpen, closeMenu);
+
   // Обработчик нажатия кнопки мыши (для отслеживания времени)
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
     if (e.button === 2) { // Правая кнопка мыши
@@ -185,6 +188,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
       ref={menuRef}
       className={styles.dropdown}
       style={{ top: position.top, left: position.left }}
+      role="menu"
     >
       {items.map((item, index) => (
         <React.Fragment key={index}>
@@ -197,8 +201,11 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
                 item.onClick();
                 closeMenu();
               }}
+              role="menuitem"
+              type="button"
+              data-button-height="auto"
             >
-              {item.icon && <span>{item.icon}</span>}
+              {item.icon && <span className={styles.menuIcon}>{item.icon}</span>}
               {item.label}
             </button>
           )}

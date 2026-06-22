@@ -28,6 +28,8 @@ import reactor.test.StepVerifier;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -130,6 +132,72 @@ class ChatApplicationServiceTest {
                 eq(session),
                 eq("question"),
                 eq("Hello world!"),
+                eq(taskId),
+                anyString(),
+                eq("test-model"),
+                anyInt(),
+                anyLong(),
+                isNull(),
+                eq(List.<UUID>of()),
+                eq(List.<UUID>of()),
+                isNull()
+        );
+    }
+
+    @Test
+    void streamingChatSavesPartialTurnWhenClientCancels() throws InterruptedException {
+        UUID sessionId = UUID.randomUUID();
+        UUID taskId = UUID.randomUUID();
+        ChatSession session = ChatSession.builder().sessionId(sessionId).build();
+        ChatRequest request = new ChatRequest("question", sessionId, null, null, null, null, null);
+        CountDownLatch saveLatch = new CountDownLatch(1);
+
+        ChatApplicationService service = new ChatApplicationService(
+                chatService,
+                dialogManager,
+                chatHistoryService,
+                new ChatHistoryFormatter(),
+                llmRouterService,
+                skillRuntimeService,
+                new SkillPromptRenderer()
+        );
+
+        when(llmRouterService.getModelFor(eq(ModelCapability.BALANCED), isNull()))
+                .thenReturn(Mono.just("test-model"));
+        when(dialogManager.findOrCreateSession(sessionId)).thenReturn(Mono.just(session));
+        when(chatHistoryService.getFullLastNMessages(sessionId, 20)).thenReturn(Mono.just(List.of()));
+        when(chatService.processChatRequestStreamFullResponse(any(Prompt.class), eq("test-model")))
+                .thenReturn(Flux.concat(
+                        Flux.just(responseChunk("partial answer")),
+                        Flux.never()
+                ));
+        when(dialogManager.saveTurnWithMetrics(
+                eq(session),
+                eq("question"),
+                eq("partial answer"),
+                eq(taskId),
+                anyString(),
+                eq("test-model"),
+                anyInt(),
+                anyLong(),
+                isNull(),
+                eq(List.<UUID>of()),
+                eq(List.<UUID>of()),
+                isNull()
+        )).thenReturn(Mono.fromRunnable(saveLatch::countDown));
+
+        StepVerifier.create(service.processChatRequestStream(request, taskId))
+                .expectNextMatches(event -> event instanceof UniversalResponse.StatusUpdate)
+                .expectNextMatches(event -> event instanceof UniversalResponse.Content content
+                        && content.text().equals("partial answer"))
+                .thenCancel()
+                .verify();
+
+        assertTrue(saveLatch.await(2, TimeUnit.SECONDS));
+        verify(dialogManager).saveTurnWithMetrics(
+                eq(session),
+                eq("question"),
+                eq("partial answer"),
                 eq(taskId),
                 anyString(),
                 eq("test-model"),

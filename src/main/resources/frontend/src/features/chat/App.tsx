@@ -69,7 +69,7 @@ export const App: FC<AppProps> = ({
   const tokenDetailsRef = useRef<HTMLDivElement>(null);
   const composerOverlayRef = useRef<HTMLDivElement>(null);
   const composerHoverTargetRef = useRef<HTMLDivElement>(null);
-  const scrollButtonLongPressTimerRef = useRef<ReturnType<typeof window.setTimeout> | null>(null);
+  const scrollButtonLongPressTimerRef = useRef<number | null>(null);
   const scrollButtonLongPressDirectionRef = useRef<ChatScrollLongPressDirection | null>(null);
   const scrollButtonLongPressActivatedRef = useRef(false);
   const skipScrollButtonClickRef = useRef(false);
@@ -106,7 +106,9 @@ export const App: FC<AppProps> = ({
     styles.chatScrollButton,
     activeScrollButtonLongPress === 'down' ? styles.chatScrollButtonLongPressActive : '',
   ].filter(Boolean).join(' ');
+  const canScrollUp = turnNavigation.canScrollToPreviousTurn || !scroll.isAtTop;
   const canScrollDown = turnNavigation.canScrollToNextTurn || !scroll.isAtBottom;
+  const shouldShowChatScrollControls = scroll.isScrollable && state.messages.length > 0;
   const scrollDownTooltip = turnNavigation.canScrollToNextTurn
     ? 'Рљ СЃР»РµРґСѓСЋС‰РµРјСѓ СЃРѕРѕР±С‰РµРЅРёСЋ'
     : 'Рљ РЅРёР·Сѓ С‡Р°С‚Р°';
@@ -272,32 +274,9 @@ export const App: FC<AppProps> = ({
     setIsRenamingTitle(false);
   }, [headerTitle, onRenameChat, trimmedDraftChatName]);
 
-  const handleScrollDownClick = useCallback(() => {
-    if (skipScrollButtonClickRef.current) {
-      skipScrollButtonClickRef.current = false;
-      return;
-    }
-
-    if (turnNavigation.canScrollToNextTurn) {
-      turnNavigation.scrollToAdjacentTurnMarker('next');
-      return;
-    }
-
-    scroll.scrollToBottom('auto');
-  }, [scroll, turnNavigation]);
-
-  const handleScrollUpClick = useCallback(() => {
-    if (skipScrollButtonClickRef.current) {
-      skipScrollButtonClickRef.current = false;
-      return;
-    }
-
-    turnNavigation.scrollToAdjacentTurnMarker('previous');
-  }, [turnNavigation]);
-
   const scrollChatToEdge = useCallback((direction: ChatScrollLongPressDirection) => {
     if (direction === 'down') {
-      scroll.scrollToBottom('auto');
+      scroll.scrollToBottom('auto', { stickToBottom: state.isStreaming });
       return;
     }
 
@@ -312,7 +291,35 @@ export const App: FC<AppProps> = ({
     } else {
       container.scrollTop = 0;
     }
-  }, [refs.containerRef, scroll]);
+  }, [refs.containerRef, scroll, state.isStreaming]);
+
+  const handleScrollDownClick = useCallback(() => {
+    if (skipScrollButtonClickRef.current) {
+      skipScrollButtonClickRef.current = false;
+      return;
+    }
+
+    if (turnNavigation.canScrollToNextTurn) {
+      turnNavigation.scrollToAdjacentTurnMarker('next');
+      return;
+    }
+
+    scroll.scrollToBottom('auto', { stickToBottom: state.isStreaming });
+  }, [scroll, state.isStreaming, turnNavigation]);
+
+  const handleScrollUpClick = useCallback(() => {
+    if (skipScrollButtonClickRef.current) {
+      skipScrollButtonClickRef.current = false;
+      return;
+    }
+
+    if (turnNavigation.canScrollToPreviousTurn) {
+      turnNavigation.scrollToAdjacentTurnMarker('previous');
+      return;
+    }
+
+    scrollChatToEdge('up');
+  }, [scrollChatToEdge, turnNavigation]);
 
   const clearScrollButtonLongPressTimer = useCallback(() => {
     if (scrollButtonLongPressTimerRef.current !== null) {
@@ -570,8 +577,6 @@ export const App: FC<AppProps> = ({
         hideVerticalScrollbar={isComposerHovered}
         hideScrollbarsWhenIdle
         verticalOverlayScope="self"
-        verticalMarkers={turnNavigation.markers}
-        onVerticalMarkerClick={turnNavigation.scrollToTurnMarker}
       >
         <div className={messagesWrapperClass}>
           {state.isLoading && (
@@ -619,7 +624,6 @@ export const App: FC<AppProps> = ({
                     onRegenerate: () => actions.regenerate(msg),
                     onUpdateContent: actions.updateMessage,
                     onDelete: () => actions.deleteMessage(msg.id),
-                    onStop: () => actions.stopStream(msg.id),
                     onSelectBranch: (childId) => actions.selectBranch(msg.parentId!, childId),
                     onSendFeedback: (isHelpful) => msg.requestId && actions.sendFeedback({ requestId: msg.requestId, isHelpful })
                 }}
@@ -646,7 +650,7 @@ export const App: FC<AppProps> = ({
       </ScrollOverlay>
 
       <div className={styles.chatInputOverlay} ref={composerOverlayRef}>
-        {scroll.isScrollable && turnNavigation.markers.length > 1 && (
+        {shouldShowChatScrollControls && (
           <div className={chatScrollControlsClass} aria-label="Навигация по чату">
             <button
               type="button"
@@ -657,7 +661,7 @@ export const App: FC<AppProps> = ({
               onPointerUp={(event) => handleScrollButtonPointerUp('up', event)}
               onPointerCancel={resetScrollButtonLongPress}
               onClick={handleScrollUpClick}
-              disabled={!turnNavigation.canScrollToPreviousTurn}
+              disabled={!canScrollUp}
               aria-label="Прокрутить к предыдущему сообщению пользователя"
             >
               <ArrowUp size={18} strokeWidth={2} />

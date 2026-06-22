@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect, RefObject } from 'react';
 import { useClickOutside } from './useClickOutside';
+import { useCloseOnScroll } from './useCloseOnScroll';
 
 interface ContextMenuState<T> {
   show: boolean;
@@ -20,6 +21,7 @@ export function useContextMenu<T>(menuRef: RefObject<HTMLDivElement>) {
   }, []);
 
   useClickOutside(menuRef, closeMenu);
+  useCloseOnScroll(menuState.show, closeMenu);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {

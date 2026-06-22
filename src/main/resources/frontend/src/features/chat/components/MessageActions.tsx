@@ -1,5 +1,5 @@
 import React, { FC, useState } from 'react';
-import { RefreshCw, Edit, Trash, ThumbsUp, ThumbsDown, Square, Copy, Check, FilePlus } from 'lucide-react';
+import { RefreshCw, Edit, Trash, ThumbsUp, ThumbsDown, Copy, Check, FilePlus } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { Message } from '../../../types';
@@ -16,12 +16,11 @@ interface MessageActionsProps {
   onRegenerate: () => void;
   onStartEdit: () => void;
   onDelete: () => void;
-  onStop: () => void;
   onSendFeedback: (isHelpful: boolean) => void;
 }
 
 export const MessageActions: FC<MessageActionsProps> = ({
-  message, isLastInTurn, isFeedbackSending, onRegenerate, onStartEdit, onDelete, onStop, onSendFeedback,
+  message, isLastInTurn, isFeedbackSending, onRegenerate, onStartEdit, onDelete, onSendFeedback,
 }) => {
   const isUser = message.type === 'user';
   const queryClient = useQueryClient();
@@ -60,14 +59,7 @@ export const MessageActions: FC<MessageActionsProps> = ({
   };
 
   if (message.isStreaming) {
-    return (
-      <>
-        <ActionButton onClick={onStop} tooltip="Остановить генерацию" aria-label="Остановить генерацию">
-          <Square size={18} />
-        </ActionButton>
-        <span className={styles.metaIndicator}>Генерация...</span>
-      </>
-    );
+    return null;
   }
 
   const CopyIcon = isCopied ? Check : Copy;
@@ -77,6 +69,14 @@ export const MessageActions: FC<MessageActionsProps> = ({
     <>
       <ActionButton onClick={handleCopy} tooltip={isCopied ? "Скопировано!" : "Скопировать"} aria-label={isCopied ? "Скопировано" : "Скопировать"}>
         <CopyIcon size={18} />
+      </ActionButton>
+
+      <ActionButton onClick={onStartEdit} tooltip="Редактировать" aria-label="Редактировать">
+        <Edit size={18} />
+      </ActionButton>
+
+      <ActionButton onClick={onDelete} tooltip="Удалить" aria-label="Удалить">
+        <Trash size={18} />
       </ActionButton>
 
       {isUser && (
@@ -106,14 +106,6 @@ export const MessageActions: FC<MessageActionsProps> = ({
           <RefreshCw size={18} />
         </ActionButton>
       )}
-
-      <ActionButton onClick={onStartEdit} tooltip="Редактировать" aria-label="Редактировать">
-        <Edit size={18} />
-      </ActionButton>
-
-      <ActionButton onClick={onDelete} tooltip="Удалить" aria-label="Удалить">
-        <Trash size={18} />
-      </ActionButton>
 
       {!isUser && message.finalPrompt && (
         <PromptInspector prompt={message.finalPrompt} />

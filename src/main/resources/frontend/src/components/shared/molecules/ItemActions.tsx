@@ -2,6 +2,7 @@ import React, { memo, useState, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { MoreVertical } from 'lucide-react';
 import type { DropdownItem } from '../../menu';
+import { useCloseOnScroll } from '../../../hooks/useCloseOnScroll';
 import styles from './ItemActions.module.css';
 
 export interface ItemActionsProps {
@@ -29,6 +30,12 @@ export const ItemActions: React.FC<ItemActionsProps> = memo(({
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
 
+  const closeMenu = useCallback(() => {
+    setIsMenuOpen(false);
+  }, []);
+
+  useCloseOnScroll(isMenuOpen, closeMenu);
+
   const handleMoreClick = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
     if (moreButtonRef.current) {
@@ -46,9 +53,9 @@ export const ItemActions: React.FC<ItemActionsProps> = memo(({
     if (item.disabled) {
       return;
     }
-    setIsMenuOpen(false);
+    closeMenu();
     item.onClick?.();
-  }, []);
+  }, [closeMenu]);
 
   // Показываем кнопку при наведении или если меню открыто
   const showMoreButton = isHovered || isMenuOpen;
@@ -85,6 +92,7 @@ export const ItemActions: React.FC<ItemActionsProps> = memo(({
         <div
           className={styles.menuDropdown}
           style={{ top: menuPosition.top, left: menuPosition.left }}
+          role="menu"
         >
           {items.map((item) => (
             <button
@@ -92,6 +100,9 @@ export const ItemActions: React.FC<ItemActionsProps> = memo(({
               className={`${styles.menuItem} ${item.variant === 'danger' ? styles.menuItemDanger : ''}`}
               onClick={handleItemClick(item)}
               disabled={item.disabled}
+              role="menuitem"
+              type="button"
+              data-button-height="auto"
             >
               {item.icon && <span className={styles.menuIcon}>{item.icon}</span>}
               <span>{item.label}</span>

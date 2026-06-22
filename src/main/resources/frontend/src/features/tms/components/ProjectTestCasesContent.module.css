@@ -1705,7 +1705,7 @@
     border: 1px solid hsl(var(--border-subtle));
     border-radius: var(--radius);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-    z-index: 100;
+    z-index: 10020;
     min-width: 160px;
     overflow: hidden;
 }
@@ -1717,7 +1717,7 @@
     border: 1px solid hsl(var(--border-subtle));
     border-radius: var(--radius);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-    z-index: 9999;
+    z-index: 10020;
     min-width: 160px;
     overflow: hidden;
 }
@@ -1727,7 +1727,11 @@
     align-items: center;
     gap: 0.5rem;
     width: 100%;
-    padding: 0.5rem 0.75rem;
+    height: 32px;
+    min-height: 32px;
+    max-height: 32px;
+    padding: 0 0.75rem;
+    box-sizing: border-box;
     border: none;
     background: transparent;
     color: hsl(var(--foreground));
@@ -1735,17 +1739,26 @@
     font-size: 0.875rem;
     transition: background-color 0.15s;
     text-align: left;
+    white-space: nowrap;
 }
 
-.menuItem:hover {
+.menuItem:hover,
+.menuItem:focus,
+.menuItem:active {
     background-color: hsl(var(--accent));
+}
+
+.menuItem:focus {
+    outline: none;
 }
 
 .menuItemDanger {
     color: hsl(var(--destructive));
 }
 
-.menuItemDanger:hover {
+.menuItemDanger:hover,
+.menuItemDanger:focus,
+.menuItemDanger:active {
     background-color: hsl(var(--destructive) / 0.1);
 }
 

@@ -41,9 +41,10 @@
 }
 
 .user {
-    justify-content: flex-end;
-    margin-left: auto;
-    padding-left: var(--message-opposite-gutter);
+    justify-content: flex-start;
+    margin-right: auto;
+    max-width: 100%;
+    padding-inline: 0;
 }
 
 .assistant {
@@ -67,8 +68,10 @@
 }
 
 .messageWrapper:not(.isEditing).user .contentWrapper {
-    align-self: flex-end;
-    align-items: flex-end;
+    align-self: flex-start;
+    align-items: flex-start;
+    width: 100%;
+    max-width: 100%;
 }
 
 .messageWrapper:not(.isEditing).assistant .contentWrapper {
@@ -101,14 +104,14 @@
     --chatgpt-bg-inline-code: rgb(255 255 255 / 0.16);
     --chatgpt-border-default: rgb(255 255 255 / 0.18);
     --chatgpt-border-subtle: rgb(255 255 255 / 0.18);
-    border-radius: var(--radius) 0.25rem var(--radius) var(--radius);
+    border-radius: 0.25rem var(--radius) var(--radius) var(--radius);
     box-shadow:
         0 3px 8px -5px hsl(var(--foreground) / 0.22),
         0 1px 3px hsl(var(--foreground) / 0.08);
 }
 
 .messageWrapper:not(.isEditing).user .userBubble {
-    align-self: flex-end;
+    align-self: flex-start;
 }
 
 .userBubble:global(.markdown-surface) {

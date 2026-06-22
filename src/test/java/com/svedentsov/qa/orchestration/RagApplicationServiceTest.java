@@ -20,8 +20,11 @@ import reactor.test.StepVerifier;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -137,6 +140,88 @@ class RagApplicationServiceTest {
                 eq("test-model"),
                 eq(12),
                 eq(1_000L),
+                isNull(),
+                eq(List.<UUID>of()),
+                eq(List.<UUID>of()),
+                isNull()
+        );
+    }
+
+    @Test
+    void streamingRagSavesPartialTurnWhenClientCancels() throws InterruptedException {
+        UUID sessionId = UUID.randomUUID();
+        UUID taskId = UUID.randomUUID();
+        ChatSession session = ChatSession.builder().sessionId(sessionId).build();
+        RagQueryRequest request = new RagQueryRequest(
+                "question",
+                sessionId,
+                null,
+                null,
+                null,
+                List.of(),
+                List.of(),
+                null,
+                null
+        );
+        CountDownLatch saveLatch = new CountDownLatch(1);
+
+        RagApplicationService service = new RagApplicationService(
+                ragPipelineOrchestrator,
+                dialogManager,
+                chatHistoryService,
+                semanticCacheService,
+                responseProcessor
+        );
+
+        when(dialogManager.findOrCreateSession(sessionId)).thenReturn(Mono.just(session));
+        when(semanticCacheService.findCachedAnswer("question")).thenReturn(Mono.empty());
+        when(chatHistoryService.getLastNMessages(sessionId, 10)).thenReturn(Mono.just(List.<Message>of()));
+        when(ragPipelineOrchestrator.queryStream(
+                eq("question"),
+                anyList(),
+                eq(4),
+                eq(0.7),
+                eq(sessionId),
+                eq(taskId),
+                eq(List.<UUID>of()),
+                eq(List.<UUID>of()),
+                isNull()
+        )).thenReturn(Flux.concat(
+                Flux.just(new StreamingResponsePart.Content("Partial RAG")),
+                Flux.never()
+        ));
+        when(responseProcessor.extractFinalAnswer("Partial RAG")).thenReturn("Partial RAG");
+        when(dialogManager.saveTurnWithMetrics(
+                eq(session),
+                eq("question"),
+                eq("Partial RAG"),
+                eq(taskId),
+                isNull(),
+                isNull(),
+                isNull(),
+                anyLong(),
+                isNull(),
+                eq(List.<UUID>of()),
+                eq(List.<UUID>of()),
+                isNull()
+        )).thenReturn(Mono.fromRunnable(saveLatch::countDown));
+
+        StepVerifier.create(service.processRagRequestStream(request, taskId))
+                .expectNextMatches(part -> part instanceof StreamingResponsePart.Content content
+                        && content.text().equals("Partial RAG"))
+                .thenCancel()
+                .verify();
+
+        assertTrue(saveLatch.await(2, TimeUnit.SECONDS));
+        verify(dialogManager).saveTurnWithMetrics(
+                eq(session),
+                eq("question"),
+                eq("Partial RAG"),
+                eq(taskId),
+                isNull(),
+                isNull(),
+                isNull(),
+                anyLong(),
                 isNull(),
                 eq(List.<UUID>of()),
                 eq(List.<UUID>of()),

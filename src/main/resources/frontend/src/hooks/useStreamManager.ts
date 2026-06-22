@@ -32,6 +32,7 @@ export function useStreamManager() {
     let collectedThinkingSteps: ThinkingStep[] = [];
     let pendingContent = '';
     let contentFlushTimer: ReturnType<typeof setTimeout> | null = null;
+    let wasAborted = false;
     const finalMessage: Message = {
       id: assistantMessageId,
       type: 'assistant',
@@ -125,7 +126,8 @@ export function useStreamManager() {
       }
     } catch (error) {
         const err = error as Error;
-        if (err.name !== 'AbortError') {
+        wasAborted = err.name === 'AbortError';
+        if (!wasAborted) {
             toast.error(err.message || 'Произошла ошибка в потоке.');
             finalMessage.error = err.message;
         }
@@ -168,10 +170,11 @@ export function useStreamManager() {
       if (sessionId !== currentSessionId) {
         addNotification(sessionId);
       }
+      const refetchDelayMs = wasAborted ? 2000 : 500;
       setTimeout(() => {
           queryClient.invalidateQueries({ queryKey: ['messages', sessionId] });
           queryClient.invalidateQueries({ queryKey: ['chatSessions'] });
-      }, 500);
+      }, refetchDelayMs);
     }
   }, [queryClient, updateStreamState, addNotification, startStreamInStore, stopStreamInStore, removeAbortController]);
 

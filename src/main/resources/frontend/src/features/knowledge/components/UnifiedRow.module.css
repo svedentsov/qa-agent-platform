@@ -143,7 +143,11 @@
     align-items: center;
     gap: 0.5rem;
     width: 100%;
-    padding: 0.5rem 0.75rem;
+    height: 32px;
+    min-height: 32px;
+    max-height: 32px;
+    padding: 0 0.75rem;
+    box-sizing: border-box;
     border: none;
     background: transparent;
     color: hsl(var(--foreground));

@@ -38,7 +38,6 @@ const actions = {
     onRegenerate: vi.fn(),
     onUpdateContent: vi.fn(),
     onDelete: vi.fn(),
-    onStop: vi.fn(),
     onSelectBranch: vi.fn(),
     onSendFeedback: vi.fn(),
 };

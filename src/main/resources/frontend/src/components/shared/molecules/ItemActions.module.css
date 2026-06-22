@@ -64,7 +64,11 @@
     align-items: center;
     gap: 0.5rem;
     width: 100%;
-    padding: 0.5rem 0.75rem;
+    height: 32px;
+    min-height: 32px;
+    max-height: 32px;
+    padding: 0 0.75rem;
+    box-sizing: border-box;
     border: none;
     background: transparent;
     color: hsl(var(--foreground));
@@ -72,10 +76,17 @@
     font-size: 0.875rem;
     transition: background-color 0.15s;
     text-align: left;
+    white-space: nowrap;
 }
 
-.menuItem:hover {
+.menuItem:hover,
+.menuItem:focus,
+.menuItem:active {
     background-color: hsl(var(--accent));
+}
+
+.menuItem:focus {
+    outline: none;
 }
 
 .menuItem:disabled {
@@ -91,7 +102,9 @@
     color: hsl(var(--destructive));
 }
 
-.menuItemDanger:hover {
+.menuItemDanger:hover,
+.menuItemDanger:focus,
+.menuItemDanger:active {
     background-color: hsl(var(--destructive) / 0.1);
 }
 
@@ -99,6 +112,23 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 16px;
-    height: 16px;
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    color: hsl(var(--muted-foreground));
+}
+
+.menuIcon svg {
+    width: 14px;
+    height: 14px;
+}
+
+.menuItem:hover .menuIcon,
+.menuItem:focus .menuIcon,
+.menuItem:active .menuIcon {
+    color: hsl(var(--foreground));
+}
+
+.menuItemDanger .menuIcon {
+    color: hsl(var(--destructive));
 }

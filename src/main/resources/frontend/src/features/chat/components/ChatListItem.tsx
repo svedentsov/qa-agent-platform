@@ -4,6 +4,7 @@ import { ChatSession } from '../../../types';
 import { useChatSessions } from '../../../hooks/useChatSessions';
 import { Trash, Edit, MoreVertical } from 'lucide-react';
 import { formatChatDateSmart } from '../../../utils/formatters';
+import { useCloseOnScroll } from '../../../hooks/useCloseOnScroll';
 import styles from '../ChatSidebar.module.css';
 
 // Компонент меню действий
@@ -14,6 +15,8 @@ const ActionMenu: FC<{
     onRename: () => void;
     onDelete: () => void;
 }> = ({ isOpen, position, onClose, onRename, onDelete }) => {
+    useCloseOnScroll(isOpen, onClose);
+
     useEffect(() => {
         if (!isOpen) return;
 

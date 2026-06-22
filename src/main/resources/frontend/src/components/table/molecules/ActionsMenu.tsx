@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { ActionsMenuProps } from '../types';
+import { useCloseOnScroll } from '../../../hooks/useCloseOnScroll';
 import styles from '../styles/Table.module.css';
 
 export const ActionsMenu: React.FC<ActionsMenuProps> = ({
@@ -10,6 +11,8 @@ export const ActionsMenu: React.FC<ActionsMenuProps> = ({
   onClose,
 }) => {
   const menuRef = useRef<HTMLDivElement>(null);
+
+  useCloseOnScroll(isOpen, onClose);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -42,6 +45,7 @@ export const ActionsMenu: React.FC<ActionsMenuProps> = ({
       ref={menuRef}
       className={styles.dropdown}
       style={{ top: position.top, left: position.left }}
+      role="menu"
     >
       {items.map((item, index) => (
         <React.Fragment key={index}>
@@ -51,8 +55,11 @@ export const ActionsMenu: React.FC<ActionsMenuProps> = ({
             <button
               className={`${styles.menuItem} ${item.danger ? styles.menuItemDanger : ''}`}
               onClick={item.onClick}
+              role="menuitem"
+              type="button"
+              data-button-height="auto"
             >
-              {item.icon && <span>{item.icon}</span>}
+              {item.icon && <span className={styles.menuIcon}>{item.icon}</span>}
               {item.label}
             </button>
           )}

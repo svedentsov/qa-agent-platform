@@ -2,7 +2,7 @@ import React, { useCallback, useState, useEffect, useMemo, useRef } from 'react'
 import { Pencil, Copy, Trash2, Clock, Loader2, CheckCircle2, XCircle } from 'lucide-react';
 import { TestCase, TestCaseStep } from '../types';
 import { InlineEditableField } from './InlineEditableField';
-import { ContextMenu, ContextMenuItem } from '../../../components/table/atoms/ContextMenu';
+import { ContextMenu, ContextMenuItem } from '../../../components/menu/molecules';
 import { getTokenCosts, TokenCosts, quickUpdateTestCase } from '../api/testCaseApi';
 import { useTestCasesStore } from '../useTestCasesStore';
 import { EnrichmentStatus } from '../../../components/table/molecules/MiniProgress';

@@ -2,6 +2,7 @@ import React, { memo, useState, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { MoreVertical, Edit, Trash } from 'lucide-react';
 import { Spinner } from '../../../../components/shared/atoms';
+import { useCloseOnScroll } from '../../../../hooks/useCloseOnScroll';
 import styles from './ChatItemActions.module.css';
 
 export interface ChatItemActionsProps {
@@ -25,13 +26,19 @@ export const ChatItemActions: React.FC<ChatItemActionsProps> = memo(({
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
 
+  const closeMenu = useCallback(() => {
+    setIsMenuOpen(false);
+  }, []);
+
+  useCloseOnScroll(isMenuOpen, closeMenu);
+
   const handleMoreClick = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
     if (moreButtonRef.current) {
       const rect = moreButtonRef.current.getBoundingClientRect();
       setMenuPosition({
         top: rect.bottom + 4,
-        left: rect.right - 140
+        left: rect.right - 160
       });
     }
     setIsMenuOpen(prev => !prev);
@@ -39,15 +46,15 @@ export const ChatItemActions: React.FC<ChatItemActionsProps> = memo(({
 
   const handleRename = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
-    setIsMenuOpen(false);
+    closeMenu();
     onRename();
-  }, [onRename]);
+  }, [closeMenu, onRename]);
 
   const handleDelete = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
-    setIsMenuOpen(false);
+    closeMenu();
     onDelete();
-  }, [onDelete]);
+  }, [closeMenu, onDelete]);
 
   const showMoreButton = isHovered || isMenuOpen;
   const showStatusIcon = !isHovered || isStreaming;
@@ -83,12 +90,13 @@ export const ChatItemActions: React.FC<ChatItemActionsProps> = memo(({
         <div
           className={styles.menuDropdown}
           style={{ top: menuPosition.top, left: menuPosition.left }}
+          role="menu"
         >
-          <button className={styles.menuItem} onClick={handleRename}>
+          <button className={styles.menuItem} onClick={handleRename} role="menuitem" type="button" data-button-height="auto">
             <Edit size={14} />
             <span>Переименовать</span>
           </button>
-          <button className={`${styles.menuItem} ${styles.menuItemDanger}`} onClick={handleDelete}>
+          <button className={`${styles.menuItem} ${styles.menuItemDanger}`} onClick={handleDelete} role="menuitem" type="button" data-button-height="auto">
             <Trash size={14} />
             <span>Удалить</span>
           </button>

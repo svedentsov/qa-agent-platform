@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useCloseOnScroll } from '../../../hooks/useCloseOnScroll';
 import styles from '../styles/Menu.module.css';
 
 const VIEWPORT_PADDING = 8;
@@ -34,6 +35,8 @@ export const Menu: React.FC<MenuProps> = ({
 }) => {
   const menuRef = useRef<HTMLDivElement>(null);
   const [adjustedPosition, setAdjustedPosition] = useState(position);
+
+  useCloseOnScroll(isOpen, onClose);
 
   // Закрытие при клике вне меню
   useEffect(() => {

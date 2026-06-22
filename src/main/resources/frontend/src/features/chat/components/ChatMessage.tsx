@@ -29,7 +29,6 @@ export interface ChatMessageProps {
       onRegenerate: () => void;
       onUpdateContent: (id: string, content: string) => void;
       onDelete: () => void;
-      onStop: () => void;
       onSelectBranch: (childId: string) => void;
       onSendFeedback: (isHelpful: boolean) => void;
   };
@@ -127,7 +126,6 @@ export const ChatMessage: FC<ChatMessageProps> = memo((props) => {
                       onRegenerate={actions.onRegenerate}
                       onStartEdit={actions.onStartEdit}
                       onDelete={actions.onDelete}
-                      onStop={actions.onStop}
                       onSendFeedback={handleFeedback}
                    />
                 )}

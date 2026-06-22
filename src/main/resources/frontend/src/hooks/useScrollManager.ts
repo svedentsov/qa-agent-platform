@@ -12,6 +12,10 @@ interface ScrollState {
     isScrollable: boolean;
 }
 
+interface ScrollToBottomOptions {
+    stickToBottom?: boolean;
+}
+
 const getScrollState = (container: HTMLDivElement, scrollTopOverride?: number): ScrollState => {
     const maxScrollTop = Math.max(0, container.scrollHeight - container.clientHeight);
     const scrollTop = Math.max(0, Math.min(scrollTopOverride ?? container.scrollTop, maxScrollTop));
@@ -38,8 +42,10 @@ export function useScrollManager(dependencies: DependencyList) {
         isScrollable: false,
     });
     const isScrollingRef = useRef(false);
+    const shouldStickToBottomRef = useRef(false);
 
     const messages = (dependencies[0] as any[]) || [];
+    const isStreaming = Boolean(dependencies[1]);
     const prevMessagesLengthRef = useRef(0);
     const isInitialLoadRef = useRef(true);
 
@@ -48,15 +54,27 @@ export function useScrollManager(dependencies: DependencyList) {
         setScrollState(previousState => (
             scrollStatesEqual(previousState, nextState) ? previousState : nextState
         ));
+        return nextState;
     }, []);
 
-    const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
+    const scrollContainerToBottom = useCallback((container: HTMLDivElement) => {
+        container.scrollTop = container.scrollHeight;
+        updateScrollState(container, Math.max(0, container.scrollHeight - container.clientHeight));
+    }, [updateScrollState]);
+
+    const scrollToBottom = useCallback((
+        behavior: ScrollBehavior = 'smooth',
+        options: ScrollToBottomOptions = {}
+    ) => {
         const container = containerRef.current;
         if (!container) return;
 
+        if (options.stickToBottom) {
+            shouldStickToBottomRef.current = true;
+        }
+
         if (behavior === 'auto') {
-            container.scrollTop = container.scrollHeight;
-            updateScrollState(container);
+            scrollContainerToBottom(container);
             return;
         }
 
@@ -70,7 +88,7 @@ export function useScrollManager(dependencies: DependencyList) {
                 updateScrollState(container, Math.max(0, container.scrollHeight - container.clientHeight));
             }, timeout);
         }
-    }, [updateScrollState]);
+    }, [scrollContainerToBottom, updateScrollState]);
 
     const scrollByPage = useCallback((direction: ScrollDirection, behavior: ScrollBehavior = 'smooth') => {
         const container = containerRef.current;
@@ -101,12 +119,27 @@ export function useScrollManager(dependencies: DependencyList) {
         const container = containerRef.current;
         if (!container) return;
 
-        const handleStateUpdate = () => {
+        const handleScrollUpdate = () => {
             if (isScrollingRef.current) return;
+            const nextState = updateScrollState(container);
+
+            if (shouldStickToBottomRef.current && !nextState.isAtBottom) {
+                shouldStickToBottomRef.current = false;
+            }
+        };
+
+        const handleResizeUpdate = () => {
+            if (isScrollingRef.current) return;
+
+            if (isStreaming && shouldStickToBottomRef.current) {
+                scrollContainerToBottom(container);
+                return;
+            }
+
             updateScrollState(container);
         };
 
-        const resizeObserver = new ResizeObserver(handleStateUpdate);
+        const resizeObserver = new ResizeObserver(handleResizeUpdate);
         resizeObserver.observe(container);
 
         const contentElement = container.firstElementChild;
@@ -114,18 +147,24 @@ export function useScrollManager(dependencies: DependencyList) {
             resizeObserver.observe(contentElement);
         }
 
-        container.addEventListener('scroll', handleStateUpdate, { passive: true });
+        container.addEventListener('scroll', handleScrollUpdate, { passive: true });
 
-        handleStateUpdate();
+        handleResizeUpdate();
 
         return () => {
             resizeObserver.unobserve(container);
             if (contentElement) {
                 resizeObserver.unobserve(contentElement);
             }
-            container.removeEventListener('scroll', handleStateUpdate);
+            container.removeEventListener('scroll', handleScrollUpdate);
         };
-    }, [updateScrollState]);
+    }, [isStreaming, scrollContainerToBottom, updateScrollState]);
+
+    useLayoutEffect(() => {
+        if (!isStreaming) {
+            shouldStickToBottomRef.current = false;
+        }
+    }, [isStreaming]);
 
     useLayoutEffect(() => {
         if (messages.length === 0) {
@@ -139,14 +178,14 @@ export function useScrollManager(dependencies: DependencyList) {
         if (hasNewMessages) {
             if (isInitialLoadRef.current) {
                 isInitialLoadRef.current = false;
-                scrollToBottom('auto');
+                scrollToBottom('auto', { stickToBottom: isStreaming });
             } else if (scrollState.isAtBottom) {
-                scrollToBottom('smooth');
+                scrollToBottom('smooth', { stickToBottom: isStreaming });
             }
         }
 
         prevMessagesLengthRef.current = messages.length;
-    }, [messages, scrollState.isAtBottom, scrollToBottom]);
+    }, [isStreaming, messages, scrollState.isAtBottom, scrollToBottom]);
 
     return {
         containerRef,

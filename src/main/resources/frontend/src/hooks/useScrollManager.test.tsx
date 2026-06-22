@@ -36,8 +36,8 @@ const triggerResize = () => {
     resizeCallbacks.forEach(callback => callback([], {} as ResizeObserver));
 };
 
-const ScrollHarness = ({ messages }: { messages: string[] }) => {
-    const scrollManager = useScrollManager([messages]);
+const ScrollHarness = ({ messages, isStreaming = false }: { messages: string[]; isStreaming?: boolean }) => {
+    const scrollManager = useScrollManager([messages, isStreaming]);
     latestScrollManager = scrollManager;
 
     return (
@@ -110,5 +110,42 @@ describe('useScrollManager', () => {
 
         expect(container.scrollTop).toBe(scrollHeight);
         expect(screen.queryByRole('button')).toBeNull();
+    });
+
+    it('sticks to the bottom while streaming content grows after an explicit return to bottom', () => {
+        render(<ScrollHarness messages={['message-1']} isStreaming />);
+
+        const container = screen.getByTestId('scroll-container') as HTMLDivElement;
+
+        act(() => {
+            container.scrollTop = 100;
+            fireEvent.scroll(container);
+            latestScrollManager?.scrollToBottom('auto', { stickToBottom: true });
+        });
+
+        expect(container.scrollTop).toBe(scrollHeight);
+
+        act(() => {
+            scrollHeight = 1300;
+            triggerResize();
+        });
+
+        expect(container.scrollTop).toBe(scrollHeight);
+    });
+
+    it('stops sticking when the user scrolls away during streaming', () => {
+        render(<ScrollHarness messages={['message-1']} isStreaming />);
+
+        const container = screen.getByTestId('scroll-container') as HTMLDivElement;
+
+        act(() => {
+            latestScrollManager?.scrollToBottom('auto', { stickToBottom: true });
+            container.scrollTop = 120;
+            fireEvent.scroll(container);
+            scrollHeight = 1300;
+            triggerResize();
+        });
+
+        expect(container.scrollTop).toBe(120);
     });
 });

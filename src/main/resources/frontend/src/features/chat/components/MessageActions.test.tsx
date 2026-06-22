@@ -24,7 +24,10 @@ const userMessage: Message = {
     createdAt: '2026-04-25T10:00:00.000Z',
 };
 
-const renderActions = (message: Message = userMessage) => {
+const renderActions = (
+    message: Message = userMessage,
+    options: Partial<React.ComponentProps<typeof MessageActions>> = {},
+) => {
     const queryClient = new QueryClient();
     return render(
         <QueryClientProvider client={queryClient}>
@@ -35,8 +38,8 @@ const renderActions = (message: Message = userMessage) => {
                 onRegenerate={vi.fn()}
                 onStartEdit={vi.fn()}
                 onDelete={vi.fn()}
-                onStop={vi.fn()}
                 onSendFeedback={vi.fn()}
+                {...options}
             />
         </QueryClientProvider>
     );
@@ -69,5 +72,69 @@ describe('MessageActions', () => {
             content: userMessage.text,
             description: 'Создано из сообщения чата',
         });
+    });
+
+    it('keeps copy, edit, and delete as the first actions for user messages', () => {
+        renderActions(userMessage, {
+            isLastInTurn: true,
+        });
+
+        const actionNames = screen.getAllByRole('button')
+            .map(button => button.getAttribute('aria-label'));
+
+        expect(actionNames.slice(0, 3)).toEqual([
+            'Скопировать',
+            'Редактировать',
+            'Удалить',
+        ]);
+        expect(actionNames).toEqual([
+            'Скопировать',
+            'Редактировать',
+            'Удалить',
+            'Создать промпт из сообщения',
+            'Повторить генерацию или запрос',
+        ]);
+    });
+
+    it('does not render in-message stop controls while streaming', () => {
+        renderActions({
+            id: 'message-2',
+            type: 'assistant',
+            text: 'Generating response',
+            createdAt: '2026-04-25T10:00:00.000Z',
+            isStreaming: true,
+        });
+
+        expect(screen.queryByText('Генерация...')).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Остановить генерацию' })).toBeNull();
+    });
+
+    it('keeps copy, edit, and delete as the first actions for assistant messages', () => {
+        renderActions({
+            id: 'message-3',
+            type: 'assistant',
+            text: 'Agent answer',
+            createdAt: '2026-04-25T10:00:00.000Z',
+            requestId: 'request-1',
+        }, {
+            isLastInTurn: true,
+        });
+
+        const actionNames = screen.getAllByRole('button')
+            .map(button => button.getAttribute('aria-label'));
+
+        expect(actionNames.slice(0, 3)).toEqual([
+            'Скопировать',
+            'Редактировать',
+            'Удалить',
+        ]);
+        expect(actionNames).toEqual([
+            'Скопировать',
+            'Редактировать',
+            'Удалить',
+            'Хороший ответ',
+            'Плохой ответ',
+            'Повторить генерацию или запрос',
+        ]);
     });
 });
