@@ -2,6 +2,7 @@ package com.svedentsov.qa.agent.datageneration.impl;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.agent.AgentResult;
@@ -83,8 +84,28 @@ public class DataGeneratorAgent implements ToolAgent {
     private List<Map<String, Object>> parseLlmResponse(String jsonResponse) {
         try {
             String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);
-            return objectMapper.readValue(cleanedJson, new TypeReference<>() {
-            });
+            if (cleanedJson.isEmpty()) {
+                log.warn("DataGeneratorAgent received non-JSON LLM response. Returning empty synthetic dataset. Response: {}", jsonResponse);
+                return List.of();
+            }
+            JsonNode root = objectMapper.readTree(cleanedJson);
+            if (root.isArray()) {
+                return objectMapper.convertValue(root, new TypeReference<>() {
+                });
+            }
+            if (root.isObject()) {
+                for (String fieldName : List.of("syntheticData", "data", "records", "items", "rows")) {
+                    JsonNode candidate = root.get(fieldName);
+                    if (candidate != null && candidate.isArray()) {
+                        return objectMapper.convertValue(candidate, new TypeReference<>() {
+                        });
+                    }
+                }
+                Map<String, Object> singleRecord = objectMapper.convertValue(root, new TypeReference<>() {
+                });
+                return List.of(singleRecord);
+            }
+            throw new ProcessingException("Data Generator LLM JSON must be an array or object.");
         } catch (JsonProcessingException e) {
             log.error("Не удалось распарсить JSON-ответ от Data Generator LLM: {}", jsonResponse, e);
             throw new ProcessingException("Data Generator LLM вернул невалидный JSON.", e);

@@ -68,8 +68,19 @@ public class SpecDriftSentinelAgent implements ToolAgent {
                     drifts.size(), missingInCode.size(), missingInSpec.size());
             log.info(summary);
 
-            return new AgentResult(getName(), AgentResult.Status.SUCCESS, summary, Map.of("drifts", drifts));
+            return new AgentResult(getName(), AgentResult.Status.SUCCESS, summary, Map.of(
+                    "drifts", drifts.stream().map(this::toSerializableDrift).toList()
+            ));
         });
+    }
+
+    private Map<String, Object> toSerializableDrift(SpecDrift drift) {
+        EndpointInfo endpoint = drift.endpoint();
+        return Map.of(
+                "path", endpoint.path(),
+                "method", endpoint.method() == null ? "" : endpoint.method().toString(),
+                "driftType", drift.driftType().name()
+        );
     }
 
     private OpenAPI getOpenApi(AgentContext context) {

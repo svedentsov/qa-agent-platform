@@ -2,6 +2,7 @@ package com.svedentsov.qa.agent.analytics.domain;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.agent.AgentOrchestratorService;
@@ -58,14 +59,15 @@ public class CanaryDecisionOrchestratorAgent implements ToolAgent {
 
     @Override
     public boolean canHandle(AgentContext context) {
-        return context.payload().get("canaryReport") instanceof CanaryAnalysisReport &&
+        return context.payload().containsKey("canaryReport") &&
                 context.payload().containsKey("decisionPolicy");
     }
 
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
-        CanaryAnalysisReport report = (CanaryAnalysisReport) context.payload().get("canaryReport");
+        CanaryAnalysisReport report = toCanaryReport(context.payload().get("canaryReport"));
         String policy = (String) context.payload().get("decisionPolicy");
+        boolean dryRun = Boolean.TRUE.equals(context.payload().get("dryRun"));
 
         return Mono.fromCallable(() -> objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(report))
                 .flatMap(reportJson -> promptService.renderAsync("canaryDecisionMakerPrompt", Map.of(
@@ -78,6 +80,14 @@ public class CanaryDecisionOrchestratorAgent implements ToolAgent {
                     if (plan.isEmpty()) {
                         return Mono.just(new AgentResult(getName(), AgentResult.Status.SUCCESS, "Monitoring continues, no actions required.", Map.of()));
                     }
+                    if (dryRun) {
+                        return Mono.just(new AgentResult(
+                                getName(),
+                                AgentResult.Status.SUCCESS,
+                                "Canary decision dry run completed. Action plan was generated but not executed.",
+                                Map.of("dryRun", true, "plannedActions", plan)
+                        ));
+                    }
                     return orchestratorService.invokeGraph(new ComputableGraph(plan), new AgentContext(Map.of()))
                             .map(results -> new AgentResult(
                                     getName(),
@@ -88,13 +98,40 @@ public class CanaryDecisionOrchestratorAgent implements ToolAgent {
                 });
     }
 
+    private CanaryAnalysisReport toCanaryReport(Object rawReport) {
+        if (rawReport instanceof CanaryAnalysisReport report) {
+            return report;
+        }
+        return objectMapper.convertValue(rawReport, CanaryAnalysisReport.class);
+    }
+
     private List<ComputableGraph.Node> parsePlan(String json) {
         try {
             String cleaned = jsonExtractorUtil.extractJsonBlock(json);
-            return objectMapper.readValue(cleaned, new TypeReference<>() {
+            JsonNode root = objectMapper.readTree(cleaned);
+            JsonNode planNode = extractPlanNode(root);
+            return objectMapper.convertValue(planNode, new TypeReference<>() {
             });
         } catch (JsonProcessingException e) {
             throw new ProcessingException("Invalid plan JSON from Canary LLM", e);
+        } catch (IllegalArgumentException e) {
+            throw new ProcessingException("Invalid plan structure from Canary LLM", e);
         }
+    }
+
+    private JsonNode extractPlanNode(JsonNode root) {
+        if (root == null || root.isNull() || root.isArray()) {
+            return root;
+        }
+        for (String field : List.of("plan", "actions", "nodes", "steps", "workflow", "calls")) {
+            JsonNode candidate = root.get(field);
+            if (candidate != null && candidate.isArray()) {
+                return candidate;
+            }
+        }
+        if (root.has("agentName") || root.has("id")) {
+            return objectMapper.valueToTree(List.of(root));
+        }
+        return root;
     }
 }

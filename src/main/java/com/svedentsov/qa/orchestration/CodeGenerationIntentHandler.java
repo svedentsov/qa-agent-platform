@@ -41,7 +41,7 @@ public class CodeGenerationIntentHandler implements IntentHandler {
                         .flatMap(history -> codeGenerationService.generateCode(request.toCodeGenerationRequest())
                                 .flatMap(response -> {
                                     String lang = detectLanguage(response.generatedCode());
-                                    return dialogManager.saveTurn(session, request.query(), response.generatedCode(), taskId, response.finalPrompt(), null, List.of(), List.of(), request.promptUsages())
+                                    return dialogManager.saveTurn(session, request.query(), response.generatedCode(), taskId, response.finalPrompt(), null, List.of(), List.of(), request.promptUsages(), request.mode())
                                             .thenReturn(new UniversalSyncResponse(null, response.generatedCode(), lang, null, null, response.finalPrompt(), session.getSessionId(), canHandle(), null, null, null, null));
                                 })));
     }
@@ -60,7 +60,7 @@ public class CodeGenerationIntentHandler implements IntentHandler {
                                             .concatWith(Mono.defer(() -> Mono.just(new UniversalResponse.Code(fullRes.toString(), detectLanguage(fullRes.toString()), promptContent))))
                                             .doFinally(signal -> {
                                                 if (!fullRes.toString().isBlank()) {
-                                                    dialogManager.saveTurn(session, request.query(), fullRes.toString(), taskId, promptContent, null, List.of(), List.of(), request.promptUsages()).subscribe();
+                                                    dialogManager.saveTurn(session, request.query(), fullRes.toString(), taskId, promptContent, null, List.of(), List.of(), request.promptUsages(), request.mode()).subscribe();
                                                 }
                                             });
                                 })));

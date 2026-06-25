@@ -41,6 +41,18 @@ public class DeploymentRollbackAgent implements ToolAgent {
         String jobName = ciProperties.rollbackJobName();
         log.info("DeploymentRollbackAgent: инициирован запуск отката. Проблемный коммит: {}", culpritCommitSha);
         Map<String, Object> parameters = Map.of("CULPRIT_COMMIT_SHA", culpritCommitSha);
+        if (isDryRun(context.payload())) {
+            return Mono.just(new AgentResult(
+                    getName(),
+                    AgentResult.Status.SUCCESS,
+                    "Dry run: rollback job was planned but not triggered.",
+                    Map.of(
+                            "jobName", jobName,
+                            "parameters", parameters,
+                            "dryRun", true
+                    )
+            ));
+        }
         return ciApiClient.triggerJob(jobName, parameters)
                 .map(response -> new AgentResult(
                         getName(),
@@ -48,5 +60,10 @@ public class DeploymentRollbackAgent implements ToolAgent {
                         "Задача отката '" + jobName + "' успешно запущена в CI/CD.",
                         Map.of("ciResponse", response)
                 ));
+    }
+
+    private boolean isDryRun(Map<String, Object> payload) {
+        Object value = payload.get("dryRun");
+        return value instanceof Boolean bool ? bool : Boolean.parseBoolean(String.valueOf(value));
     }
 }

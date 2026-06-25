@@ -44,7 +44,7 @@ public class ChartGeneratorAgent implements ToolAgent {
 
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
-        JsonNode summarizedData = (JsonNode) context.payload().get("summarizedData");
+        JsonNode summarizedData = toJsonNode(context.payload().get("summarizedData"));
         String chartType = (String) context.payload().get("chartType");
         try {
             String dataJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(summarizedData);
@@ -61,5 +61,12 @@ public class ChartGeneratorAgent implements ToolAgent {
         } catch (JsonProcessingException e) {
             return Mono.error(new ProcessingException("Ошибка сериализации агрегированных данных.", e));
         }
+    }
+
+    private JsonNode toJsonNode(Object value) {
+        if (value instanceof JsonNode jsonNode) {
+            return jsonNode;
+        }
+        return objectMapper.valueToTree(value);
     }
 }

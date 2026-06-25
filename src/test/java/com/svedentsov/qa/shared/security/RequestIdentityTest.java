@@ -27,6 +27,18 @@ class RequestIdentityTest {
     }
 
     @Test
+    void shouldExtractProjectAndTenantScopesFromHeaders() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.add("X-Project-Ids", "project-a, project-b");
+        headers.add("X-Authorized-Tenant-Ids", "tenant-1; tenant-2");
+
+        RequestIdentity identity = RequestIdentity.fromHeaders(headers, "fallback-user");
+
+        assertEquals(List.of("project-a", "project-b"), identity.projectIds());
+        assertEquals(List.of("tenant-1", "tenant-2"), identity.tenantIds());
+    }
+
+    @Test
     void shouldKeepIdentityEmptyWithoutConfiguredFallback() {
         RequestIdentity identity = RequestIdentity.fromHeaders(new HttpHeaders(), null);
 

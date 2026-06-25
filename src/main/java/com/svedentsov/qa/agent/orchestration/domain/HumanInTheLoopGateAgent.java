@@ -52,6 +52,21 @@ public class HumanInTheLoopGateAgent implements ToolAgent {
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         Map<String, Object> payload = context.payload();
+        if (isDryRun(payload) && payload.containsKey(ACTION_TO_APPROVE_KEY)) {
+            int timeoutMinutes = toInt(payload.get(TIMEOUT_MINUTES_KEY), 60);
+            return Mono.just(new AgentResult(
+                    getName(),
+                    AgentResult.Status.SUCCESS,
+                    "Dry run: approval request validated but not persisted.",
+                    Map.of(
+                            "actionToApprove", payload.get(ACTION_TO_APPROVE_KEY),
+                            "approver", payload.getOrDefault(APPROVER_KEY, ""),
+                            "timeoutMinutes", timeoutMinutes,
+                            "dryRun", true,
+                            "wouldCreatePendingApproval", true
+                    )
+            ));
+        }
 
         // Если указан approvalId - проверяем статус
         if (payload.containsKey(APPROVAL_ID_KEY)) {
@@ -62,9 +77,24 @@ public class HumanInTheLoopGateAgent implements ToolAgent {
         return createApprovalRequest(
                 (String) payload.get(ACTION_TO_APPROVE_KEY),
                 (String) payload.get(APPROVER_KEY),
-                (Integer) payload.getOrDefault(TIMEOUT_MINUTES_KEY, 60),
+                toInt(payload.get(TIMEOUT_MINUTES_KEY), 60),
                 (String) payload.get(CONTEXT_KEY)
         );
+    }
+
+    private boolean isDryRun(Map<String, Object> payload) {
+        Object value = payload.get("dryRun");
+        return value instanceof Boolean bool ? bool : Boolean.parseBoolean(String.valueOf(value));
+    }
+
+    private int toInt(Object value, int defaultValue) {
+        if (value instanceof Number number) {
+            return number.intValue();
+        }
+        if (value instanceof String string && !string.isBlank()) {
+            return Integer.parseInt(string);
+        }
+        return defaultValue;
     }
 
     /**

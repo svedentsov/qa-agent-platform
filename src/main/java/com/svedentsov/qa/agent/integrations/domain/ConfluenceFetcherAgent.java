@@ -42,6 +42,19 @@ public class ConfluenceFetcherAgent implements ToolAgent {
         String pageId = (String) context.payload().get("pageId");
         log.info("Запуск извлечения требований со страницы Confluence ID: {}", pageId);
 
+        if (Boolean.TRUE.equals(context.payload().get("dryRun"))) {
+            return Mono.just(new AgentResult(
+                    getName(),
+                    AgentResult.Status.SUCCESS,
+                    "Dry run completed. Confluence page was not fetched.",
+                    Map.of(
+                            "dryRun", true,
+                            "pageId", pageId,
+                            "baseUrlConfigured", properties.baseUrl() != null && !properties.baseUrl().isBlank()
+                    )
+            ));
+        }
+
         return confluenceApiClient.getPage(properties.baseUrl(), properties.apiUser(), properties.apiToken(), pageId)
                 .map(pageDto -> {
                     if (pageDto.body() == null || pageDto.body().storage() == null) {

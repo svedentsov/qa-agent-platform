@@ -2,7 +2,10 @@ package com.svedentsov.qa.agent.knowledge.domain;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.svedentsov.qa.agent.*;
 import com.svedentsov.qa.agent.testanalysis.model.TestCase;
 import com.svedentsov.qa.shared.exception.ProcessingException;
@@ -126,8 +129,20 @@ public class KnowledgeToTestAgent implements ToolAgent {
                 log.warn("Не удалось извлечь JSON из ответа LLM. Ответ: {}", jsonResponse);
                 return Collections.emptyList();
             }
-            return objectMapper.readValue(cleanedJson, new TypeReference<>() {
-            });
+            JsonNode root = objectMapper.readTree(cleanedJson);
+            if (root.isArray()) {
+                return convertTestCases(root);
+            }
+            if (root.isObject()) {
+                for (String fieldName : List.of("testCases", "tests", "items", "cases")) {
+                    JsonNode candidate = root.get(fieldName);
+                    if (candidate != null && candidate.isArray()) {
+                        return convertTestCases(candidate);
+                    }
+                }
+                return convertTestCases(objectMapper.createArrayNode().add(normalizeTestCaseNode(root)));
+            }
+            throw new ProcessingException("KnowledgeToTestAgent LLM JSON must be an array or object.");
         } catch (JsonProcessingException e) {
             log.error("Не удалось распарсить JSON-ответ от LLM: {}", jsonResponse, e);
             throw new ProcessingException("LLM вернула невалидный JSON для тест-кейсов.", e);
@@ -137,6 +152,52 @@ public class KnowledgeToTestAgent implements ToolAgent {
     /**
      * Строит успешный результат выполнения агента.
      */
+    private List<TestCase> convertTestCases(JsonNode testCasesNode) {
+        ArrayNode normalizedCases = objectMapper.createArrayNode();
+        testCasesNode.forEach(testCaseNode -> normalizedCases.add(normalizeTestCaseNode(testCaseNode)));
+        return objectMapper.convertValue(normalizedCases, new TypeReference<>() {
+        });
+    }
+
+    private JsonNode normalizeTestCaseNode(JsonNode testCaseNode) {
+        if (!testCaseNode.isObject()) {
+            return testCaseNode;
+        }
+        ObjectNode objectNode = (ObjectNode) testCaseNode;
+        JsonNode stepsNode = objectNode.get("steps");
+        if (stepsNode == null || !stepsNode.isArray()) {
+            return objectNode;
+        }
+        ArrayNode normalizedSteps = objectMapper.createArrayNode();
+        stepsNode.forEach(stepNode -> {
+            if (stepNode.isTextual()) {
+                normalizedSteps.add(stepNode.asText());
+                return;
+            }
+            String step = readText(stepNode, "step");
+            String testData = readText(stepNode, "testData");
+            String expectedResult = readText(stepNode, "expectedResult");
+            StringBuilder line = new StringBuilder(step.isBlank() ? stepNode.toString() : step);
+            if (!testData.isBlank()) {
+                line.append(" | Test data: ").append(testData);
+            }
+            if (!expectedResult.isBlank()) {
+                line.append(" | Expected: ").append(expectedResult);
+            }
+            normalizedSteps.add(line.toString());
+        });
+        objectNode.set("steps", normalizedSteps);
+        return objectNode;
+    }
+
+    private String readText(JsonNode node, String fieldName) {
+        JsonNode value = node.get(fieldName);
+        if (value == null || value.isNull()) {
+            return "";
+        }
+        return value.isTextual() ? value.asText() : value.toString();
+    }
+
     private AgentResult buildSuccessResult(List<TestCase> testCases, String documentTitle) {
         // Подсчет по типам
         long positiveCount = testCases.stream()

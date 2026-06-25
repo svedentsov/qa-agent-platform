@@ -41,6 +41,19 @@ public class CiTriggerAgent implements ToolAgent {
 
         log.info("CiTriggerAgent: инициирован запуск CI-задачи '{}' с параметрами: {}", jobName, parameters);
 
+        if (isDryRun(context, parameters)) {
+            return Mono.just(new AgentResult(
+                    getName(),
+                    AgentResult.Status.SUCCESS,
+                    "Dry run completed. CI job was not triggered.",
+                    Map.of(
+                            "dryRun", true,
+                            "jobName", jobName,
+                            "parameters", parameters
+                    )
+            ));
+        }
+
         return ciApiClient.triggerJob(jobName, parameters)
                 .map(response -> new AgentResult(
                         getName(),
@@ -48,5 +61,10 @@ public class CiTriggerAgent implements ToolAgent {
                         "Задача '" + jobName + "' успешно запущена в CI/CD. Ответ системы: " + response,
                         Map.of("ciResponse", response)
                 ));
+    }
+
+    private boolean isDryRun(AgentContext context, Map<String, Object> parameters) {
+        return Boolean.TRUE.equals(context.payload().get("dryRun"))
+                || Boolean.TRUE.equals(parameters.get("dryRun"));
     }
 }

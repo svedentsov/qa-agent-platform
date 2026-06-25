@@ -71,7 +71,8 @@ const useMessageSender = (sessionId: string) => {
             text: '',
             parentId: userMessage.id,
             isStreaming: true,
-            createdAt: new Date().toISOString()
+            createdAt: new Date().toISOString(),
+            interactionMode
         };
 
         queryClient.setQueryData<Message[]>(['messages', sessionId], (old = []) => [...old, userMessage, assistantMessage]);

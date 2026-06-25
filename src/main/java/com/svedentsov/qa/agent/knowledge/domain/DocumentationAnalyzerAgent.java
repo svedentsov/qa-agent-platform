@@ -2,6 +2,7 @@ package com.svedentsov.qa.agent.knowledge.domain;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.*;
 import com.svedentsov.qa.agent.knowledge.model.ExtractedRequirement;
@@ -16,6 +17,7 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -94,12 +96,119 @@ public class DocumentationAnalyzerAgent implements ToolAgent {
                 log.warn("Не удалось извлечь JSON из ответа LLM. Ответ: {}", jsonResponse);
                 return Collections.emptyList();
             }
-            return objectMapper.readValue(cleanedJson, new TypeReference<>() {
-            });
-        } catch (JsonProcessingException e) {
+            JsonNode root = objectMapper.readTree(cleanedJson);
+            JsonNode requirementsNode = unwrapRequirementsNode(root);
+            if (requirementsNode == null || requirementsNode.isNull()) {
+                return Collections.emptyList();
+            }
+            return toRequirements(requirementsNode);
+        } catch (JsonProcessingException | IllegalArgumentException e) {
             log.error("Не удалось распарсить JSON-ответ от LLM: {}", jsonResponse, e);
             throw new ProcessingException("LLM вернула невалидный JSON для требований.", e);
         }
+    }
+
+    private List<ExtractedRequirement> toRequirements(JsonNode requirementsNode) throws JsonProcessingException {
+        if (!requirementsNode.isArray()) {
+            ExtractedRequirement requirement = toRequirement(requirementsNode, 1);
+            return requirement == null ? Collections.emptyList() : List.of(requirement);
+        }
+
+        List<ExtractedRequirement> requirements = new ArrayList<>();
+        for (JsonNode item : requirementsNode) {
+            ExtractedRequirement requirement = toRequirement(item, requirements.size() + 1);
+            if (requirement != null) {
+                requirements.add(requirement);
+            }
+        }
+        return requirements;
+    }
+
+    private ExtractedRequirement toRequirement(JsonNode item, int index) throws JsonProcessingException {
+        if (item == null || item.isNull()) {
+            return null;
+        }
+        if (item.isTextual()) {
+            String text = item.asText("").trim();
+            if (text.isBlank() || looksLikeJsonFragment(text)) {
+                return null;
+            }
+            return ExtractedRequirement.simple("REQ-" + index, titleFrom(text), "FUNCTIONAL", text);
+        }
+        if (!item.isObject()) {
+            return null;
+        }
+
+        String description = textField(item, "description", textField(item, "rawText", ""));
+        String title = textField(item, "title", titleFrom(description));
+        return new ExtractedRequirement(
+                textField(item, "id", "REQ-" + index),
+                title,
+                description,
+                textField(item, "type", "FUNCTIONAL"),
+                textField(item, "priority", "MEDIUM"),
+                textField(item, "source", ""),
+                stringList(item.get("acceptanceCriteria")),
+                stringList(item.get("relatedEntities")),
+                textField(item, "rawText", description)
+        );
+    }
+
+    private boolean looksLikeJsonFragment(String text) {
+        return text.contains("\":") || text.contains("\":[") || text.contains("\":{");
+    }
+
+    private String textField(JsonNode node, String field, String defaultValue) {
+        JsonNode value = node.get(field);
+        if (value == null || value.isNull()) {
+            return defaultValue;
+        }
+        if (value.isTextual()) {
+            return value.asText();
+        }
+        return value.toString();
+    }
+
+    private List<String> stringList(JsonNode node) throws JsonProcessingException {
+        if (node == null || node.isNull()) {
+            return List.of();
+        }
+        if (node.isArray()) {
+            List<String> values = new ArrayList<>();
+            for (JsonNode item : node) {
+                if (!item.isNull()) {
+                    values.add(item.isTextual() ? item.asText() : item.toString());
+                }
+            }
+            return values;
+        }
+        if (node.isTextual()) {
+            String value = node.asText().trim();
+            return value.isBlank() ? List.of() : List.of(value);
+        }
+        return objectMapper.convertValue(node, new TypeReference<>() {
+        });
+    }
+
+    private String titleFrom(String text) {
+        if (text == null || text.isBlank()) {
+            return "Requirement";
+        }
+        String normalized = text.replaceAll("\\s+", " ").trim();
+        return normalized.length() <= 80 ? normalized : normalized.substring(0, 77) + "...";
+    }
+
+    private JsonNode unwrapRequirementsNode(JsonNode root) {
+        if (root == null || root.isNull() || root.isArray()) {
+            return root;
+        }
+        for (String field : List.of("requirements", "extractedRequirements", "items", "data", "results")) {
+            JsonNode node = root.get(field);
+            if (node != null) {
+                return node;
+            }
+        }
+        return root;
     }
 
     private AgentResult buildSuccessResult(List<ExtractedRequirement> requirements, String documentTitle) {

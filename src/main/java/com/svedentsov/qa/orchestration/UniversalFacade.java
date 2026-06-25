@@ -5,6 +5,7 @@ import com.svedentsov.qa.orchestration.dto.MessageDto;
 import com.svedentsov.qa.orchestration.dto.InteractionMode;
 import com.svedentsov.qa.orchestration.dto.UniversalRequest;
 import com.svedentsov.qa.orchestration.dto.UniversalResponse;
+import com.svedentsov.qa.rag.fast.FastRagEligibilityPolicy;
 import com.svedentsov.qa.orchestration.handlers.IntentHandler;
 import com.svedentsov.qa.shared.task.TaskSubmissionResponse;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +26,7 @@ public class UniversalFacade {
     private final TaskOrchestrator taskOrchestrator;
     private final List<IntentHandler> handlers;
     private final DialogManager dialogManager;
+    private final FastRagEligibilityPolicy fastRagEligibilityPolicy;
 
     public Mono<TaskSubmissionResponse> processAsync(UniversalRequest request) {
         return resolveHandler(request)
@@ -41,7 +43,7 @@ public class UniversalFacade {
             return Mono.just(findHandlerByIntent(QueryIntent.CHITCHAT));
         }
 
-        if (isExplicitRagRequest(request)) {
+        if (shouldRouteToRag(request)) {
             return Mono.just(findHandlerByIntent(QueryIntent.RAG_QUERY));
         }
 
@@ -53,6 +55,15 @@ public class UniversalFacade {
 
     private boolean isExplicitRagRequest(UniversalRequest request) {
         return !CollectionUtils.isEmpty(request.fileIds()) || !CollectionUtils.isEmpty(request.knowledgePageIds());
+    }
+
+    private boolean shouldRouteToRag(UniversalRequest request) {
+        if (request.mode() == InteractionMode.AGENT) {
+            return false;
+        }
+        return isExplicitRagRequest(request)
+                || request.ragOptions() != null
+                || fastRagEligibilityPolicy.isIndexedLookupEligible(request.toRagQueryRequest());
     }
 
     private boolean hasCustomAgentMention(UniversalRequest request) {
@@ -73,11 +84,14 @@ public class UniversalFacade {
     }
 
     private Mono<QueryIntent> determineIntent(UniversalRequest request) {
+        if (isDirectInvocation(request)) {
+            return Mono.just(QueryIntent.DIRECT_INVOCATION);
+        }
         if (request.mode() == InteractionMode.CHAT) {
             return Mono.just(QueryIntent.CHITCHAT);
         }
         if (request.mode() == InteractionMode.AGENT) {
-            return Mono.just(isDirectInvocation(request) ? QueryIntent.DIRECT_INVOCATION : QueryIntent.AGENT_WORKFLOW);
+            return Mono.just(QueryIntent.AGENT_WORKFLOW);
         }
         return intentRouter.determineIntent(request);
     }

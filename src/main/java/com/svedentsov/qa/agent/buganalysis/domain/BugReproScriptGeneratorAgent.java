@@ -1,5 +1,6 @@
 package com.svedentsov.qa.agent.buganalysis.domain;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.ToolAgent;
@@ -22,6 +23,7 @@ public class BugReproScriptGeneratorAgent implements ToolAgent {
 
     private final LlmClient llmClient;
     private final PromptService promptService;
+    private final ObjectMapper objectMapper;
 
     @Override
     public String getName() {
@@ -35,12 +37,12 @@ public class BugReproScriptGeneratorAgent implements ToolAgent {
 
     @Override
     public boolean canHandle(AgentContext context) {
-        return context.payload().get("bugReportSummary") instanceof BugReportSummary;
+        return context.payload().containsKey("bugReportSummary");
     }
 
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
-        BugReportSummary summary = (BugReportSummary) context.payload().get("bugReportSummary");
+        BugReportSummary summary = convertSummary(context.payload().get("bugReportSummary"));
         log.info("BugReproScriptGeneratorAgent: запуск генерации скрипта для '{}'", summary.title());
         return promptService.renderAsync("bugReproScriptGeneratorPrompt", Map.of("summary", summary))
                 .flatMap(promptString ->
@@ -55,5 +57,17 @@ public class BugReproScriptGeneratorAgent implements ToolAgent {
                                 "language", "java"
                         )
                 ));
+    }
+
+    private BugReportSummary convertSummary(Object rawSummary) {
+        try {
+            if (rawSummary instanceof BugReportSummary summary) {
+                return summary;
+            }
+            return objectMapper.convertValue(rawSummary, BugReportSummary.class);
+        } catch (IllegalArgumentException e) {
+            log.error("Payload conversion failed for agent {}: {}", getName(), e.getMessage());
+            throw new IllegalArgumentException("Invalid payload format for 'bugReportSummary'", e);
+        }
     }
 }

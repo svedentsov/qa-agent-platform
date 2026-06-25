@@ -1,6 +1,5 @@
 import React, { FC } from 'react';
 import { FileText, Book } from 'lucide-react';
-import { useRouter } from '../../../hooks/useRouter';
 import styles from './MessageAttachments.module.css';
 
 interface Attachment {
@@ -13,28 +12,35 @@ interface MessageAttachmentsProps {
     attachments: Attachment[];
 }
 
+export const getAttachmentHref = (attachment: Attachment): string => {
+    if (attachment.type === 'KNOWLEDGE') {
+        return `/knowledge/${encodeURIComponent(attachment.id)}`;
+    }
+
+    return `/knowledge/files/${encodeURIComponent(attachment.id)}`;
+};
+
+const openAttachmentInNewTab = (event: React.MouseEvent<HTMLAnchorElement>, attachment: Attachment) => {
+    event.preventDefault();
+    const openedWindow = window.open(getAttachmentHref(attachment), '_blank');
+    if (openedWindow) {
+        openedWindow.opener = null;
+    }
+};
+
 export const MessageAttachments: FC<MessageAttachmentsProps> = ({ attachments }) => {
-    const { navigate } = useRouter();
-
     if (!attachments || attachments.length === 0) return null;
-
-    const handleNavigate = (e: React.MouseEvent, attachment: Attachment) => {
-        e.preventDefault();
-        if (attachment.type === 'KNOWLEDGE') {
-            navigate(`/knowledge?id=${attachment.id}`);
-        } else {
-            navigate(`/files?id=${attachment.id}`);
-        }
-    };
 
     return (
         <div className={styles.container}>
             {attachments.map((at, idx) => (
                 <a
                     key={`${at.id}-${idx}`}
-                    href="#"
+                    href={getAttachmentHref(at)}
+                    target="_blank"
+                    rel="noopener noreferrer"
                     className={styles.attachmentLink}
-                    onClick={(e) => handleNavigate(e, at)}
+                    onClick={(event) => openAttachmentInNewTab(event, at)}
                 >
                     {at.type === 'FILE' ? <FileText className={styles.icon} /> : <Book className={styles.icon} />}
                     <span>{at.name}</span>

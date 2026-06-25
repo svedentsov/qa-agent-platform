@@ -1,6 +1,7 @@
 package com.svedentsov.qa.agent.strategy.domain;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.*;
 import com.svedentsov.qa.shared.exception.ProcessingException;
@@ -39,12 +40,12 @@ public class KnowledgeValueAssessorAgent implements ToolAgent {
 
     @Override
     public boolean canHandle(AgentContext context) {
-        return context.payload().get("document") instanceof Document;
+        return context.payload().containsKey("document");
     }
 
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
-        Document document = (Document) context.payload().get("document");
+        Document document = toDocument(context.payload().get("document"));
         log.info("Запуск оценки ценности для документа: {}", document.getMetadata().get("source"));
 
         return scoringService.calculateValueScore(document)
@@ -65,5 +66,24 @@ public class KnowledgeValueAssessorAgent implements ToolAgent {
                         return Mono.error(new ProcessingException("Ошибка сериализации данных для оценки ценности.", e));
                     }
                 });
+    }
+
+    @SuppressWarnings("unchecked")
+    private Document toDocument(Object rawDocument) {
+        if (rawDocument instanceof Document document) {
+            return document;
+        }
+        if (rawDocument instanceof Map<?, ?> rawMap) {
+            Map<String, Object> map = (Map<String, Object>) rawMap;
+            Object textValue = map.containsKey("text") ? map.get("text") : map.get("content");
+            String text = textValue != null ? String.valueOf(textValue) : "";
+            Object metadataValue = map.getOrDefault("metadata", Map.of());
+            Map<String, Object> metadata = metadataValue instanceof Map<?, ?>
+                    ? objectMapper.convertValue(metadataValue, new TypeReference<Map<String, Object>>() {
+            })
+                    : Map.of();
+            return new Document(text, metadata);
+        }
+        return new Document(String.valueOf(rawDocument), Map.of());
     }
 }

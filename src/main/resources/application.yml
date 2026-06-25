@@ -329,6 +329,12 @@ app:
     history:
       max-messages: 10
 
+  agent-workflow:
+    enabled: ${APP_AGENT_WORKFLOW_ENABLED:true}
+    emit-trace: ${APP_AGENT_WORKFLOW_EMIT_TRACE:true}
+    strict-side-effect-preflight: ${APP_AGENT_WORKFLOW_STRICT_SIDE_EFFECT_PREFLIGHT:true}
+    rollout-warnings-enabled: ${APP_AGENT_WORKFLOW_ROLLOUT_WARNINGS_ENABLED:true}
+
   http-client:
     connect-timeout: 10s
     response-timeout: 30s

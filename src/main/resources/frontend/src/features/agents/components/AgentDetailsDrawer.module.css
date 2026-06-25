@@ -653,6 +653,14 @@
 
 @media (max-width: 1180px) {
   .drawer {
-    display: none;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    width: min(420px, calc(100vw - 24px)) !important;
+    max-width: calc(100vw - 24px);
+    height: 100vh;
+    display: flex;
   }
 }

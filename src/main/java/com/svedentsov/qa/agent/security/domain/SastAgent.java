@@ -2,6 +2,7 @@ package com.svedentsov.qa.agent.security.domain;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.*;
 import com.svedentsov.qa.agent.git.tools.GitApiClient;
@@ -84,11 +85,38 @@ public class SastAgent implements ToolAgent {
             if (cleanedJson.isEmpty() || "[]".equals(cleanedJson)) {
                 return Collections.emptyList();
             }
-            return objectMapper.readValue(cleanedJson, new TypeReference<>() {
-            });
+            JsonNode root = objectMapper.readTree(cleanedJson);
+            JsonNode findingsNode = extractFindingsNode(root);
+            if (findingsNode == null || findingsNode.isNull()) {
+                return Collections.emptyList();
+            }
+            if (findingsNode.isArray()) {
+                return objectMapper.convertValue(findingsNode, new TypeReference<>() {
+                });
+            }
+            if (findingsNode.isObject()) {
+                return List.of(objectMapper.convertValue(findingsNode, SecurityFinding.class));
+            }
+            return Collections.emptyList();
         } catch (JsonProcessingException e) {
             log.error("Не удалось распарсить JSON-ответ от SAST LLM: {}", jsonResponse, e);
             throw new ProcessingException("SAST LLM вернул невалидный JSON.", e);
         }
+    }
+
+    private JsonNode extractFindingsNode(JsonNode root) {
+        if (root == null || root.isArray()) {
+            return root;
+        }
+        for (String fieldName : List.of("findings", "sastFindings", "securityFindings", "items", "results")) {
+            JsonNode candidate = root.get(fieldName);
+            if (candidate != null) {
+                return candidate;
+            }
+        }
+        if (root.has("severity") || root.has("description") || root.has("findingId")) {
+            return root;
+        }
+        return null;
     }
 }

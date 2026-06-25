@@ -1,5 +1,6 @@
 package com.svedentsov.qa.scaffolding;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.agent.AgentOrchestratorService;
 import com.svedentsov.qa.agent.AgentResult;
@@ -23,6 +24,7 @@ import java.util.stream.Collectors;
 public class AutonomousDeveloperAgent implements ToolAgent {
 
     private final ObjectProvider<AgentOrchestratorService> orchestratorServiceProvider;
+    private final ObjectMapper objectMapper;
 
     @Override
     public String getName() {
@@ -47,9 +49,24 @@ public class AutonomousDeveloperAgent implements ToolAgent {
     public Mono<AgentResult> execute(AgentContext context) {
         AgentOrchestratorService orchestratorService = orchestratorServiceProvider.getObject();
 
-        List<GeneratedFile> generatedFiles = (List<GeneratedFile>) context.payload().get("generated_files");
+        List<GeneratedFile> generatedFiles = toGeneratedFiles(context.payload().get("generated_files"));
         String userStory = (String) context.payload().get("user_story");
-        String branchName = "feature/autogen-" + userStory.replaceAll("[^a-zA-Z0-9-]", "").toLowerCase().substring(0, Math.min(userStory.length(), 20));
+        String branchName = buildBranchName(userStory);
+
+        if (isDryRun(context)) {
+            List<String> filePaths = generatedFiles.stream().map(GeneratedFile::filePath).collect(Collectors.toList());
+            return Mono.just(new AgentResult(
+                    getName(),
+                    AgentResult.Status.SUCCESS,
+                    "Dry run completed. Autonomous development plan prepared without file writes, compilation, or commit.",
+                    Map.of(
+                            "dryRun", true,
+                            "plannedBranchName", branchName,
+                            "plannedFilePaths", filePaths,
+                            "plannedFileCount", generatedFiles.size()
+                    )
+            ));
+        }
 
 
         // Этап 1: Записать все сгенерированные файлы на диск
@@ -90,5 +107,28 @@ public class AutonomousDeveloperAgent implements ToolAgent {
                         "Автономный цикл разработки успешно завершен. Создан коммит.",
                         commitResult.details()
                 ));
+    }
+
+    private List<GeneratedFile> toGeneratedFiles(Object rawFiles) {
+        if (!(rawFiles instanceof List<?> files)) {
+            throw new ProcessingException("generated_files must be a non-empty list.");
+        }
+        return files.stream()
+                .map(file -> file instanceof GeneratedFile generatedFile
+                        ? generatedFile
+                        : objectMapper.convertValue(file, GeneratedFile.class))
+                .toList();
+    }
+
+    private String buildBranchName(String userStory) {
+        String sanitized = userStory == null ? "" : userStory.replaceAll("[^a-zA-Z0-9-]", "").toLowerCase();
+        if (sanitized.isBlank()) {
+            sanitized = "story";
+        }
+        return "feature/autogen-" + sanitized.substring(0, Math.min(sanitized.length(), 20));
+    }
+
+    private boolean isDryRun(AgentContext context) {
+        return Boolean.TRUE.equals(context.payload().get("dryRun"));
     }
 }

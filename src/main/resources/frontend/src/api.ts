@@ -52,6 +52,8 @@ const API_BASE_URL = '/api/v1';
 const AGENTOPS_PERMISSIONS_STORAGE_KEY = 'agentops.permissions';
 const USER_PERMISSIONS_STORAGE_KEY = 'user.permissions';
 const USER_ROLES_STORAGE_KEY = 'user.roles';
+const PROJECT_SCOPE_STORAGE_KEY = 'identity.projectIds';
+const TENANT_SCOPE_STORAGE_KEY = 'identity.tenantIds';
 
 export type SystemSettingsMap = Record<string, string>;
 
@@ -205,6 +207,16 @@ export function buildIdentityHeaders(endpoint: string): Record<string, string> {
         : [];
     if (agentOpsPermissions.length > 0) {
         headers['X-AgentOps-Permissions'] = Array.from(new Set(agentOpsPermissions)).join(',');
+    }
+
+    const projectIds = readStoredList(PROJECT_SCOPE_STORAGE_KEY);
+    if (projectIds.length > 0) {
+        headers['X-Project-Ids'] = Array.from(new Set(projectIds)).join(',');
+    }
+
+    const tenantIds = readStoredList(TENANT_SCOPE_STORAGE_KEY);
+    if (tenantIds.length > 0) {
+        headers['X-Tenant-Ids'] = Array.from(new Set(tenantIds)).join(',');
     }
 
     return headers;
@@ -539,7 +551,7 @@ export const api = {
         handleApi(() => apiClient<AgentStats>('/registry/agents/stats')),
     testAgent: (agentName: string, args: Record<string, any>) => handleApi(() => apiClient<AgentResult>(`/registry/agents/${agentName}/test`, {
         method: 'POST',
-        body: JSON.stringify(args)
+        body: JSON.stringify({ arguments: args })
     })),
     testCustomAgent: (request: CustomAgentRuntimeTestRequest) => handleApi(() => apiClient<CustomAgentRuntimeTestResponse>('/custom-agents/test', {
         method: 'POST',

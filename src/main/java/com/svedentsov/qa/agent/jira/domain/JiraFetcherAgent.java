@@ -40,6 +40,20 @@ public class JiraFetcherAgent implements ToolAgent {
     public Mono<AgentResult> execute(AgentContext context) {
         String issueKey = (String) context.payload().get(JIRA_ISSUE_KEY);
         log.info("JiraFetcherAgent: запуск извлечения данных для задачи {}", issueKey);
+        if (isDryRun(context.payload())) {
+            return Mono.just(new AgentResult(
+                    getName(),
+                    AgentResult.Status.SUCCESS,
+                    "Dry run: Jira issue fetch validated without calling Jira.",
+                    Map.of(
+                            "jiraIssueKey", issueKey,
+                            "issueSummary", "Demo issue for agent debug",
+                            "issueStatus", "DRY_RUN",
+                            "bugReportText", "Demo issue for agent debug\n\nNo Jira request was sent.",
+                            "dryRun", true
+                    )
+            ));
+        }
 
         return jiraApiClient.getIssueDetails(issueKey)
                 .map(issueDto -> {
@@ -60,5 +74,10 @@ public class JiraFetcherAgent implements ToolAgent {
                             )
                     );
                 });
+    }
+
+    private boolean isDryRun(Map<String, Object> payload) {
+        Object value = payload.get("dryRun");
+        return value instanceof Boolean bool ? bool : Boolean.parseBoolean(String.valueOf(value));
     }
 }

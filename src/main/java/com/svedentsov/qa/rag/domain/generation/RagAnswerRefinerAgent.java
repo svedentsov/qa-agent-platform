@@ -76,6 +76,73 @@ public class RagAnswerRefinerAgent implements ToolAgent {
 
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
+        if (context.payload().containsKey("ragFlowContext")) {
+            Map<String, Object> ragFlowContext = toMap(context.payload().get("ragFlowContext"));
+            String question = String.valueOf(ragFlowContext.getOrDefault("question", ""));
+            String draftAnswer = String.valueOf(ragFlowContext.getOrDefault("draftAnswer",
+                    ragFlowContext.getOrDefault("answer", "")));
+
+            ValidationReport validationReport = new ValidationReport(false, toFindings(ragFlowContext.get("validationFindings")));
+            RagAnswer originalAnswer = new RagAnswer(draftAnswer, List.of(), List.of(), "", null, validationReport);
+
+            return refine(originalAnswer, question, toDocuments(ragFlowContext.get("documents")))
+                    .map(refinedAnswer -> new AgentResult(
+                            getName(),
+                            AgentResult.Status.SUCCESS,
+                            "RAG answer refinement completed.",
+                            Map.of("refinedAnswer", refinedAnswer)
+                    ));
+        }
         return Mono.error(new UnsupportedOperationException("Используйте типизированный метод refine()"));
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> toMap(Object value) {
+        if (value instanceof Map<?, ?> map) {
+            return (Map<String, Object>) map;
+        }
+        return Map.of();
+    }
+
+    private List<ValidationReport.ValidationFinding> toFindings(Object rawFindings) {
+        if (!(rawFindings instanceof List<?> findings) || findings.isEmpty()) {
+            return List.of(new ValidationReport.ValidationFinding(
+                    ValidationReport.FindingType.INCOMPLETE_ANSWER,
+                    "The draft answer needs refinement."));
+        }
+        return findings.stream()
+                .map(this::toFinding)
+                .toList();
+    }
+
+    private ValidationReport.ValidationFinding toFinding(Object rawFinding) {
+        Map<String, Object> findingMap = toMap(rawFinding);
+        String typeName = String.valueOf(findingMap.getOrDefault("type", "INCOMPLETE_ANSWER"));
+        ValidationReport.FindingType type;
+        try {
+            type = ValidationReport.FindingType.valueOf(typeName);
+        } catch (IllegalArgumentException e) {
+            type = ValidationReport.FindingType.INCOMPLETE_ANSWER;
+        }
+        return new ValidationReport.ValidationFinding(
+                type,
+                String.valueOf(findingMap.getOrDefault("description", "The draft answer needs refinement."))
+        );
+    }
+
+    private List<Document> toDocuments(Object rawDocuments) {
+        if (!(rawDocuments instanceof List<?> documents)) {
+            return List.of();
+        }
+        return documents.stream()
+                .map(this::toDocument)
+                .toList();
+    }
+
+    private Document toDocument(Object rawDocument) {
+        Map<String, Object> documentMap = toMap(rawDocument);
+        String text = String.valueOf(documentMap.getOrDefault("text", documentMap.getOrDefault("content", "")));
+        String chunkId = String.valueOf(documentMap.getOrDefault("chunkId", documentMap.getOrDefault("id", "ui-doc")));
+        return new Document(text, Map.of("chunkId", chunkId));
     }
 }

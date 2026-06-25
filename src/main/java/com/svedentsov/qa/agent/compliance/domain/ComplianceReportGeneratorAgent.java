@@ -52,7 +52,10 @@ public class ComplianceReportGeneratorAgent implements ToolAgent {
 
             String evidenceJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(contextForPrompt);
 
-            return promptService.renderAsync("complianceReportGeneratorPrompt", Map.of("evidence_json", evidenceJson))
+            return promptService.renderAsync("complianceReportGeneratorPrompt", Map.of(
+                            "evidence_json", contextForPrompt,
+                            "evidence_json_pretty", evidenceJson
+                    ))
                     .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED))
                     .map(tuple -> new AgentResult(
                             getName(),

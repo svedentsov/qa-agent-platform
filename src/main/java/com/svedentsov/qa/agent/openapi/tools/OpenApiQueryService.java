@@ -19,6 +19,7 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -53,10 +54,15 @@ public class OpenApiQueryService {
                     .topK(5)
                     .build();
             List<Document> similarDocs = inMemoryVectorStore.similaritySearch(searchRequest);
+            String structuredContext = similarDocs.stream()
+                    .map(doc -> String.format("<doc id=\"%s\">%s</doc>", doc.getId(), doc.getText()))
+                    .collect(Collectors.joining("\n\n"));
             log.debug("Найдено {} релевантных чанков для запроса.", similarDocs.size());
             return promptService.renderAsync("ragPrompt", Map.of(
                     "documents", similarDocs,
+                    "structuredContext", structuredContext,
                     "question", query,
+                    "history_summary", "No previous conversation.",
                     "history", "Нет истории."
             )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED));
         }).map(tuple -> tuple.getT1());

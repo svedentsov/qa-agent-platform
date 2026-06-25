@@ -8,11 +8,13 @@ import com.svedentsov.qa.chat.domain.model.ChatSession;
 import com.svedentsov.qa.chat.domain.model.MessageRole;
 import com.svedentsov.qa.chat.mappers.ChatHistoryMapper;
 import com.svedentsov.qa.knowledge.repository.KnowledgePageRepository;
+import com.svedentsov.qa.orchestration.dto.InteractionMode;
 import com.svedentsov.qa.orchestration.dto.MessageDto;
 import com.svedentsov.qa.orchestration.dto.PromptUsageDto;
 import com.svedentsov.qa.orchestration.dto.UniversalRequest;
 import com.svedentsov.qa.prompt.application.service.PromptUserResolver;
 import com.svedentsov.qa.prompt.application.service.UserPromptService;
+import com.svedentsov.qa.rag.domain.model.SourceCitation;
 import com.svedentsov.qa.shared.config.properties.AppProperties;
 import com.svedentsov.qa.web.domain.repository.FileMetadataRepository;
 import lombok.RequiredArgsConstructor;
@@ -66,6 +68,38 @@ public class DialogManager {
 
     @Transactional
     public Mono<Void> saveTurn(ChatSession session, String userContent, String assistantContent, UUID taskId, String finalPrompt, UUID parentMessageId, List<UUID> fileIds, List<UUID> pageIds, List<PromptUsageDto> promptUsages) {
+        return saveTurn(session, userContent, assistantContent, taskId, finalPrompt, parentMessageId, fileIds, pageIds, promptUsages, null);
+    }
+
+    @Transactional
+    public Mono<Void> saveTurnWithCitations(ChatSession session, String userContent, String assistantContent, UUID taskId, String finalPrompt, UUID parentMessageId, List<UUID> fileIds, List<UUID> pageIds, List<PromptUsageDto> promptUsages, List<SourceCitation> sourceCitations) {
+        return saveTurnWithWorkflowTrace(session, userContent, assistantContent, taskId, finalPrompt, parentMessageId, fileIds, pageIds, promptUsages, null, null, sourceCitations);
+    }
+
+    @Transactional
+    public Mono<Void> saveTurn(ChatSession session, String userContent, String assistantContent, UUID taskId, String finalPrompt, UUID parentMessageId, List<UUID> fileIds, List<UUID> pageIds, List<PromptUsageDto> promptUsages, InteractionMode interactionMode) {
+        return saveTurnWithWorkflowTrace(
+                session,
+                userContent,
+                assistantContent,
+                taskId,
+                finalPrompt,
+                parentMessageId,
+                fileIds,
+                pageIds,
+                promptUsages,
+                interactionMode,
+                null
+        );
+    }
+
+    @Transactional
+    public Mono<Void> saveTurnWithWorkflowTrace(ChatSession session, String userContent, String assistantContent, UUID taskId, String finalPrompt, UUID parentMessageId, List<UUID> fileIds, List<UUID> pageIds, List<PromptUsageDto> promptUsages, InteractionMode interactionMode, List<Map<String, Object>> workflowTrace) {
+        return saveTurnWithWorkflowTrace(session, userContent, assistantContent, taskId, finalPrompt, parentMessageId, fileIds, pageIds, promptUsages, interactionMode, workflowTrace, null);
+    }
+
+    @Transactional
+    public Mono<Void> saveTurnWithWorkflowTrace(ChatSession session, String userContent, String assistantContent, UUID taskId, String finalPrompt, UUID parentMessageId, List<UUID> fileIds, List<UUID> pageIds, List<PromptUsageDto> promptUsages, InteractionMode interactionMode, List<Map<String, Object>> workflowTrace, List<SourceCitation> sourceCitations) {
         return Mono.zip(resolveFileAttachments(fileIds), resolvePageAttachments(pageIds))
                 .flatMap(tuple -> {
                     List<Map<String, String>> attachments = new ArrayList<>();
@@ -75,12 +109,24 @@ public class DialogManager {
                     return chatSessionService.findAndVerifyOwnership(session.getSessionId())
                             .flatMap(managedSession -> {
                                 Mono<UUID> userMessageIdMono = (parentMessageId != null) ? Mono.just(parentMessageId) :
-                                        chatMessageRepository.save(createMessage(managedSession.getSessionId(), MessageRole.USER, userContent, null, null, null, attachments, promptUsages))
+                                        chatMessageRepository.save(createMessage(managedSession.getSessionId(), MessageRole.USER, userContent, null, null, null, attachments, promptUsages, interactionMode))
                                                 .flatMap(saved -> incrementPromptUsage(promptUsages).thenReturn(saved.getId()));
 
                                 return userMessageIdMono.flatMap(userId -> {
                                     if (assistantContent == null || assistantContent.isBlank()) return Mono.empty();
-                                    return chatMessageRepository.save(createMessage(managedSession.getSessionId(), MessageRole.ASSISTANT, assistantContent, userId, taskId, finalPrompt, null, null))
+                                    return chatMessageRepository.save(createMessage(
+                                                    managedSession.getSessionId(),
+                                                    MessageRole.ASSISTANT,
+                                                    assistantContent,
+                                                    userId,
+                                                    taskId,
+                                                    finalPrompt,
+                                                    null,
+                                                    null,
+                                                    null,
+                                                    workflowTrace,
+                                                    sourceCitations
+                                            ))
                                             .flatMap(saved -> chatSessionService.setActiveBranch(session.getSessionId(), userId, saved.getId()));
                                 });
                             });
@@ -89,6 +135,21 @@ public class DialogManager {
 
     @Transactional
     public Mono<Void> saveTurnWithMetrics(ChatSession session, String userContent, String assistantContent, UUID taskId, String finalPrompt, String modelName, Integer tokens, Long duration, UUID parentMessageId, List<UUID> fileIds, List<UUID> pageIds, List<PromptUsageDto> promptUsages) {
+        return saveTurnWithMetrics(session, userContent, assistantContent, taskId, finalPrompt, modelName, tokens, duration, parentMessageId, fileIds, pageIds, promptUsages, null);
+    }
+
+    @Transactional
+    public Mono<Void> saveTurnWithMetricsAndCitations(ChatSession session, String userContent, String assistantContent, UUID taskId, String finalPrompt, String modelName, Integer tokens, Long duration, UUID parentMessageId, List<UUID> fileIds, List<UUID> pageIds, List<PromptUsageDto> promptUsages, List<SourceCitation> sourceCitations) {
+        return saveTurnWithMetrics(session, userContent, assistantContent, taskId, finalPrompt, modelName, tokens, duration, parentMessageId, fileIds, pageIds, promptUsages, null, sourceCitations);
+    }
+
+    @Transactional
+    public Mono<Void> saveTurnWithMetrics(ChatSession session, String userContent, String assistantContent, UUID taskId, String finalPrompt, String modelName, Integer tokens, Long duration, UUID parentMessageId, List<UUID> fileIds, List<UUID> pageIds, List<PromptUsageDto> promptUsages, InteractionMode interactionMode) {
+        return saveTurnWithMetrics(session, userContent, assistantContent, taskId, finalPrompt, modelName, tokens, duration, parentMessageId, fileIds, pageIds, promptUsages, interactionMode, null);
+    }
+
+    @Transactional
+    public Mono<Void> saveTurnWithMetrics(ChatSession session, String userContent, String assistantContent, UUID taskId, String finalPrompt, String modelName, Integer tokens, Long duration, UUID parentMessageId, List<UUID> fileIds, List<UUID> pageIds, List<PromptUsageDto> promptUsages, InteractionMode interactionMode, List<SourceCitation> sourceCitations) {
         return Mono.zip(resolveFileAttachments(fileIds), resolvePageAttachments(pageIds))
                 .flatMap(tuple -> {
                     List<Map<String, String>> attachments = new ArrayList<>();
@@ -98,15 +159,16 @@ public class DialogManager {
                     return chatSessionService.findAndVerifyOwnership(session.getSessionId())
                             .flatMap(managedSession -> {
                                 Mono<UUID> userMsgId = (parentMessageId != null) ? Mono.just(parentMessageId) :
-                                        chatMessageRepository.save(createMessage(managedSession.getSessionId(), MessageRole.USER, userContent, null, null, null, attachments, promptUsages))
+                                        chatMessageRepository.save(createMessage(managedSession.getSessionId(), MessageRole.USER, userContent, null, null, null, attachments, promptUsages, interactionMode))
                                                 .flatMap(saved -> incrementPromptUsage(promptUsages).thenReturn(saved.getId()));
 
                                 return userMsgId.flatMap(userId -> {
                                     if (assistantContent == null || assistantContent.isBlank()) return Mono.empty();
-                                    ChatMessage assistant = createMessage(managedSession.getSessionId(), MessageRole.ASSISTANT, assistantContent, userId, taskId, finalPrompt, null, null);
+                                    ChatMessage assistant = createMessage(managedSession.getSessionId(), MessageRole.ASSISTANT, assistantContent, userId, taskId, finalPrompt, null, null, null);
                                     assistant.setModelName(modelName);
                                     assistant.setTotalTokens(tokens);
                                     assistant.setDurationMs(duration);
+                                    assistant.setSourceCitations(sourceCitations);
                                     return chatMessageRepository.save(assistant)
                                             .flatMap(saved -> chatSessionService.setActiveBranch(session.getSessionId(), userId, saved.getId()));
                                 });
@@ -115,9 +177,24 @@ public class DialogManager {
     }
 
     private ChatMessage createMessage(UUID sessionId, MessageRole role, String content, UUID parentId, UUID taskId, String prompt, List<Map<String, String>> att, List<PromptUsageDto> promptUsages) {
+        return createMessage(sessionId, role, content, parentId, taskId, prompt, att, promptUsages, null);
+    }
+
+    private ChatMessage createMessage(UUID sessionId, MessageRole role, String content, UUID parentId, UUID taskId, String prompt, List<Map<String, String>> att, List<PromptUsageDto> promptUsages, InteractionMode interactionMode) {
+        return createMessage(sessionId, role, content, parentId, taskId, prompt, att, promptUsages, interactionMode, null);
+    }
+
+    private ChatMessage createMessage(UUID sessionId, MessageRole role, String content, UUID parentId, UUID taskId, String prompt, List<Map<String, String>> att, List<PromptUsageDto> promptUsages, InteractionMode interactionMode, List<Map<String, Object>> workflowTrace) {
+        return createMessage(sessionId, role, content, parentId, taskId, prompt, att, promptUsages, interactionMode, workflowTrace, null);
+    }
+
+    private ChatMessage createMessage(UUID sessionId, MessageRole role, String content, UUID parentId, UUID taskId, String prompt, List<Map<String, String>> att, List<PromptUsageDto> promptUsages, InteractionMode interactionMode, List<Map<String, Object>> workflowTrace, List<SourceCitation> sourceCitations) {
         ChatMessage msg = chatHistoryMapper.toChatMessageEntity(sessionId, role, content, parentId, taskId, prompt);
         msg.setAttachments(att);
         msg.setPromptUsages(promptUsages);
+        msg.setInteractionMode(interactionMode);
+        msg.setWorkflowTrace(workflowTrace);
+        msg.setSourceCitations(sourceCitations);
         return msg;
     }
 

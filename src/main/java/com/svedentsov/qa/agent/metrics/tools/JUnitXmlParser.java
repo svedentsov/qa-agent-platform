@@ -39,7 +39,7 @@ public class JUnitXmlParser {
                 String testName = testcase.getAttribute("name");
                 String timeStr = testcase.getAttribute("time");
 
-                long durationMs = (long) (Double.parseDouble(timeStr.replace(",", ".")) * 1000);
+                long durationMs = parseDurationMs(timeStr);
                 String failureDetails = null;
                 TestResult.Status status = TestResult.Status.PASSED;
 
@@ -70,5 +70,17 @@ public class JUnitXmlParser {
             throw new ProcessingException("Критическая ошибка парсинга JUnit XML отчета.", e);
         }
         return results;
+    }
+
+    private long parseDurationMs(String timeStr) {
+        if (timeStr == null || timeStr.isBlank()) {
+            return 0L;
+        }
+        try {
+            return (long) (Double.parseDouble(timeStr.replace(",", ".")) * 1000);
+        } catch (NumberFormatException e) {
+            log.warn("Некорректное значение time='{}' в JUnit XML. Используется durationMs=0.", timeStr);
+            return 0L;
+        }
     }
 }

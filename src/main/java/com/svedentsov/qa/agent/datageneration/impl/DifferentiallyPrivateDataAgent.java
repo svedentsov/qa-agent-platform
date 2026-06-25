@@ -2,6 +2,7 @@ package com.svedentsov.qa.agent.datageneration.impl;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.agent.AgentResult;
@@ -55,8 +56,8 @@ public class DifferentiallyPrivateDataAgent implements ToolAgent {
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String sql = (String) context.payload().get("sourceSqlQuery");
-        Integer count = (Integer) context.payload().get("recordCount");
-        Double epsilon = (Double) context.payload().get("epsilon");
+        Integer count = toInteger(context.payload().get("recordCount"), 10);
+        Double epsilon = toDouble(context.payload().get("epsilon"), 1.0);
 
         return Mono.fromCallable(() -> profilerService.profile(sql))
                 .subscribeOn(Schedulers.boundedElastic())
@@ -89,11 +90,47 @@ public class DifferentiallyPrivateDataAgent implements ToolAgent {
                 });
     }
 
+    private Integer toInteger(Object value, Integer defaultValue) {
+        if (value == null) {
+            return defaultValue;
+        }
+        if (value instanceof Number number) {
+            return number.intValue();
+        }
+        return Integer.parseInt(value.toString());
+    }
+
+    private Double toDouble(Object value, Double defaultValue) {
+        if (value == null) {
+            return defaultValue;
+        }
+        if (value instanceof Number number) {
+            return number.doubleValue();
+        }
+        return Double.parseDouble(value.toString());
+    }
+
     private List<Map<String, Object>> parseLlmResponse(String jsonResponse) {
         try {
             String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);
-            return objectMapper.readValue(cleanedJson, new TypeReference<>() {
-            });
+            JsonNode root = objectMapper.readTree(cleanedJson);
+            if (root.isArray()) {
+                return objectMapper.convertValue(root, new TypeReference<>() {
+                });
+            }
+            if (root.isObject()) {
+                for (String fieldName : List.of("syntheticData", "data", "records", "items", "rows")) {
+                    JsonNode candidate = root.get(fieldName);
+                    if (candidate != null && candidate.isArray()) {
+                        return objectMapper.convertValue(candidate, new TypeReference<>() {
+                        });
+                    }
+                }
+                Map<String, Object> singleRecord = objectMapper.convertValue(root, new TypeReference<>() {
+                });
+                return List.of(singleRecord);
+            }
+            throw new ProcessingException("DP Data Generator LLM JSON must be an array or object.");
         } catch (JsonProcessingException e) {
             log.error("Не удалось распарсить JSON-ответ от DP Data Generator LLM: {}", jsonResponse, e);
             throw new ProcessingException("DP Data Generator LLM вернул невалидный JSON.", e);

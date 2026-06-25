@@ -55,6 +55,20 @@ public class GitMetricsFetcherAgent implements ToolAgent {
         Instant endDate = endDateStr != null ? Instant.parse(endDateStr) : Instant.now();
 
         log.info("GitMetricsFetcherAgent: сбор метрик для репозитория {} за период {} - {}", repository, startDate, endDate);
+        if (isDryRun(payload)) {
+            return Mono.just(new AgentResult(
+                    getName(),
+                    AgentResult.Status.SUCCESS,
+                    "Dry run: Git metrics request validated without calling a Git provider.",
+                    Map.of(
+                            "repository", repository,
+                            "periodStart", startDate.toString(),
+                            "periodEnd", endDate.toString(),
+                            "dryRun", true,
+                            "wouldFetchPullRequests", true
+                    )
+            ));
+        }
 
         return gitMetricsClient.fetchMetrics(repository, startDate, endDate)
                 .map(metrics -> {
@@ -97,5 +111,10 @@ public class GitMetricsFetcherAgent implements ToolAgent {
                             Map.of("error", error.getMessage())
                     ));
                 });
+    }
+
+    private boolean isDryRun(Map<String, Object> payload) {
+        Object value = payload.get("dryRun");
+        return value instanceof Boolean bool ? bool : Boolean.parseBoolean(String.valueOf(value));
     }
 }

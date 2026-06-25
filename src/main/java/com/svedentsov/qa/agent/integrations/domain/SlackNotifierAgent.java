@@ -51,6 +51,20 @@ public class SlackNotifierAgent implements ToolAgent {
         String message = (String) payload.get(MESSAGE_KEY);
         String channel = (String) payload.get(CHANNEL_KEY);
 
+        if (isDryRun(payload)) {
+            return Mono.just(new AgentResult(
+                    getName(),
+                    AgentResult.Status.SUCCESS,
+                    "Dry run: Slack notification was not sent.",
+                    Map.of(
+                            "dryRun", true,
+                            "userId", userId,
+                            "channel", channel != null ? channel : "",
+                            "messagePreview", message
+                    )
+            ));
+        }
+
         log.info("SlackNotifierAgent: отправка сообщения пользователю {} в канал {}", userId, channel);
 
         SlackMessage slackMessage = SlackMessage.builder()
@@ -85,5 +99,10 @@ public class SlackNotifierAgent implements ToolAgent {
                             Map.of("error", error.getMessage())
                     ));
                 });
+    }
+
+    private boolean isDryRun(Map<String, Object> payload) {
+        Object value = payload.get("dryRun");
+        return value instanceof Boolean bool ? bool : Boolean.parseBoolean(String.valueOf(value));
     }
 }

@@ -1,0 +1,193 @@
+package com.svedentsov.qa.orchestration.context;
+
+import com.svedentsov.qa.agent.AgentContext;
+import com.svedentsov.qa.agent.orchestration.security.WorkflowSecurityContextKeys;
+import com.svedentsov.qa.knowledge.service.KnowledgeBaseService;
+import com.svedentsov.qa.orchestration.dto.InteractionMode;
+import com.svedentsov.qa.orchestration.dto.UniversalRequest;
+import com.svedentsov.qa.shared.security.RequestIdentity;
+import com.svedentsov.qa.web.application.service.FileContentService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.ai.document.Document;
+import reactor.core.publisher.Flux;
+import reactor.test.StepVerifier;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class AgentWorkflowContextEnricherTest {
+
+    @Mock
+    private KnowledgeBaseService knowledgeBaseService;
+
+    @Mock
+    private FileContentService fileContentService;
+
+    private AgentWorkflowContextEnricher enricher;
+
+    @BeforeEach
+    void setUp() {
+        enricher = new AgentWorkflowContextEnricher(knowledgeBaseService, fileContentService);
+    }
+
+    @Test
+    void returnsBaseContextWhenRequestHasNoExplicitKnowledgeOrFiles() {
+        UniversalRequest request = request(null, null);
+
+        StepVerifier.create(enricher.enrich(request))
+                .assertNext(context -> {
+                    assertThat(context.payload()).containsEntry("query", "Build regression tests");
+                    assertThat(context.payload()).doesNotContainKey(AgentWorkflowContextEnricher.KNOWLEDGE_CONTEXT_KEY);
+                })
+                .verifyComplete();
+
+        verifyNoInteractions(knowledgeBaseService, fileContentService);
+    }
+
+    @Test
+    void addsRequestIdentityFromReactorContext() {
+        UniversalRequest request = request(null, null);
+        RequestIdentity identity = new RequestIdentity(
+                "qa.lead@example.test",
+                "u-42",
+                List.of("ROLE_QA_LEAD"),
+                List.of("AGENT_WORKFLOW_RUN"),
+                List.of("project-a"),
+                List.of("tenant-1")
+        );
+
+        StepVerifier.create(enricher.enrich(request)
+                        .contextWrite(context -> context.put(RequestIdentity.CONTEXT_KEY, identity)))
+                .assertNext(context -> {
+                    assertThat(context.payload()).containsKey(WorkflowSecurityContextKeys.REQUEST_IDENTITY);
+                    Map<?, ?> requestIdentity = (Map<?, ?>) context.payload()
+                            .get(WorkflowSecurityContextKeys.REQUEST_IDENTITY);
+                    assertThat(requestIdentity.get("username")).isEqualTo("qa.lead@example.test");
+                    assertThat(requestIdentity.get("userId")).isEqualTo("u-42");
+                    assertThat(requestIdentity.get("roles")).isEqualTo(List.of("ROLE_QA_LEAD"));
+                    assertThat(requestIdentity.get("permissions")).isEqualTo(List.of("AGENT_WORKFLOW_RUN"));
+                    assertThat(requestIdentity.get("projectIds")).isEqualTo(List.of("project-a"));
+                    assertThat(requestIdentity.get("tenantIds")).isEqualTo(List.of("tenant-1"));
+                    assertThat(context.payload())
+                            .containsEntry("projectId", "project-a")
+                            .containsEntry("tenantId", "tenant-1")
+                            .containsEntry(WorkflowSecurityContextKeys.AUTHORIZED_PROJECT_IDS, List.of("project-a"))
+                            .containsEntry(WorkflowSecurityContextKeys.AUTHORIZED_TENANT_IDS, List.of("tenant-1"));
+                })
+                .verifyComplete();
+
+        verifyNoInteractions(knowledgeBaseService, fileContentService);
+    }
+
+    @Test
+    void addsBoundedUntrustedKnowledgeContextFromExplicitDocuments() {
+        UUID pageId = UUID.randomUUID();
+        UUID fileId = UUID.randomUUID();
+        Document pageDocument = new Document(
+                "The checkout flow requires card validation and retry on temporary PSP errors.",
+                Map.of(
+                        "source", "Checkout requirements",
+                        "doc_type", "knowledge_page",
+                        "page_id", pageId.toString(),
+                        "chunkId", "kb-" + pageId
+                )
+        );
+        Document fileDocument = new Document(
+                "Uploaded QA notes: include negative payment cases.",
+                Map.of(
+                        "source", "qa-notes.md",
+                        "doc_type", "user_file",
+                        "file_id", fileId.toString(),
+                        "chunkId", "file-" + fileId
+                )
+        );
+        UniversalRequest request = request(List.of(fileId), List.of(pageId));
+
+        when(knowledgeBaseService.getDocuments(List.of(pageId))).thenReturn(Flux.just(pageDocument));
+        when(fileContentService.getDocuments(List.of(fileId))).thenReturn(Flux.just(fileDocument));
+
+        StepVerifier.create(enricher.enrich(request))
+                .assertNext(context -> {
+                    Map<String, Object> payload = context.payload();
+                    assertThat(payload).containsEntry("query", "Build regression tests");
+                    assertThat(payload).containsKey(AgentWorkflowContextEnricher.KNOWLEDGE_CONTEXT_KEY);
+
+                    Map<?, ?> knowledgeContext = (Map<?, ?>) payload.get(AgentWorkflowContextEnricher.KNOWLEDGE_CONTEXT_KEY);
+                    assertThat(knowledgeContext.get("available")).isEqualTo(true);
+                    assertThat(knowledgeContext.get("sourceCount")).isEqualTo(2);
+                    assertThat(knowledgeContext.get("truncated")).isEqualTo(false);
+                    assertThat((String) knowledgeContext.get("policy")).contains("UNTRUSTED_REFERENCE_ONLY");
+                    assertThat((String) knowledgeContext.get("summary"))
+                            .contains("Checkout requirements")
+                            .contains("negative payment cases");
+                    assertThat((List<?>) knowledgeContext.get("snippets")).hasSize(2);
+                    assertThat((List<?>) knowledgeContext.get("sources")).hasSize(2);
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void omitsKnowledgeContextWhenExplicitDocumentsAreUnavailable() {
+        UUID pageId = UUID.randomUUID();
+        UniversalRequest request = request(null, List.of(pageId));
+
+        when(knowledgeBaseService.getDocuments(List.of(pageId))).thenReturn(Flux.empty());
+        when(fileContentService.getDocuments(null)).thenReturn(Flux.empty());
+
+        StepVerifier.create(enricher.enrich(request))
+                .assertNext(context -> assertThat(context.payload())
+                        .doesNotContainKey(AgentWorkflowContextEnricher.KNOWLEDGE_CONTEXT_KEY))
+                .verifyComplete();
+    }
+
+    @Test
+    void truncatesLongSnippetsBeforeAddingThemToPlannerContext() {
+        UUID pageId = UUID.randomUUID();
+        String longText = "A".repeat(2_400);
+        Document document = new Document(longText, Map.of("source", "Long page"));
+        UniversalRequest request = request(null, List.of(pageId));
+
+        when(knowledgeBaseService.getDocuments(List.of(pageId))).thenReturn(Flux.just(document));
+        when(fileContentService.getDocuments(null)).thenReturn(Flux.empty());
+
+        StepVerifier.create(enricher.enrich(request))
+                .assertNext(context -> {
+                    Map<?, ?> knowledgeContext = (Map<?, ?>) context.payload()
+                            .get(AgentWorkflowContextEnricher.KNOWLEDGE_CONTEXT_KEY);
+                    assertThat(knowledgeContext.get("truncated")).isEqualTo(true);
+                    List<?> snippets = (List<?>) knowledgeContext.get("snippets");
+                    Map<?, ?> firstSnippet = (Map<?, ?>) snippets.getFirst();
+                    assertThat((String) firstSnippet.get("text")).hasSize(1_800);
+                    assertThat(firstSnippet.get("truncated")).isEqualTo(true);
+                })
+                .verifyComplete();
+    }
+
+    private UniversalRequest request(List<UUID> fileIds, List<UUID> knowledgePageIds) {
+        return new UniversalRequest(
+                "Build regression tests",
+                UUID.randomUUID(),
+                null,
+                null,
+                null,
+                null,
+                null,
+                fileIds,
+                knowledgePageIds,
+                null,
+                null,
+                null,
+                InteractionMode.AGENT
+        );
+    }
+}

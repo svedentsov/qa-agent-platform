@@ -8,7 +8,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.Prompt;
-import org.springframework.ai.ollama.api.OllamaOptions;
+import org.springframework.ai.ollama.api.OllamaChatOptions;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -26,7 +26,7 @@ public class DefaultLlmGateway implements LlmGateway {
     @Override
     @LlmQuotaCheck
     @LlmUsageTracking
-    public Mono<ChatResponse> call(Prompt prompt, OllamaOptions options) {
+    public Mono<ChatResponse> call(Prompt prompt, OllamaChatOptions options) {
         log.debug("Выполнение не-потокового вызова к LLM. {}", formatOptionsForLogging(options));
         return Mono.fromCallable(() -> {
                     try {
@@ -45,7 +45,7 @@ public class DefaultLlmGateway implements LlmGateway {
     @Override
     @LlmQuotaCheck
     @LlmUsageTracking
-    public Flux<ChatResponse> stream(Prompt prompt, OllamaOptions options) {
+    public Flux<ChatResponse> stream(Prompt prompt, OllamaChatOptions options) {
         log.debug("Выполнение потокового вызова к LLM. {}", formatOptionsForLogging(options));
         return Flux.defer(() -> {
                     try {
@@ -61,7 +61,7 @@ public class DefaultLlmGateway implements LlmGateway {
                 .subscribeOn(Schedulers.boundedElastic());
     }
 
-    private String formatOptionsForLogging(OllamaOptions options) {
+    private String formatOptionsForLogging(OllamaChatOptions options) {
         if (options == null) {
             return "Параметры: []";
         }

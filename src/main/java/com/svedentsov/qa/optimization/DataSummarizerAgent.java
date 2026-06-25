@@ -46,7 +46,7 @@ public class DataSummarizerAgent implements ToolAgent {
 
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
-        JsonNode data = (JsonNode) context.payload().get("data");
+        JsonNode data = toJsonNode(context.payload().get("data"));
         String instruction = (String) context.payload().get("instruction");
 
         try {
@@ -75,5 +75,12 @@ public class DataSummarizerAgent implements ToolAgent {
         } catch (JsonProcessingException e) {
             throw new ProcessingException("DataSummarizerAgent LLM вернул невалидный JSON.", e);
         }
+    }
+
+    private JsonNode toJsonNode(Object value) {
+        if (value instanceof JsonNode jsonNode) {
+            return jsonNode;
+        }
+        return objectMapper.valueToTree(value);
     }
 }

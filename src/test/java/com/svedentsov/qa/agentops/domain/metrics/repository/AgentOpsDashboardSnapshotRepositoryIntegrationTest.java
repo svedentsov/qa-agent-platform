@@ -1,10 +1,12 @@
 package com.svedentsov.qa.agentops.domain.metrics.repository;
 
 import com.svedentsov.qa.agentops.domain.metrics.entity.AgentOpsDashboardSnapshot;
+import com.svedentsov.qa.testsupport.DataR2dbcSliceSupportConfig;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.data.r2dbc.DataR2dbcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -18,6 +20,7 @@ import java.time.ZoneOffset;
 import java.util.UUID;
 
 @DataR2dbcTest
+@Import(DataR2dbcSliceSupportConfig.class)
 @Testcontainers(disabledWithoutDocker = true)
 class AgentOpsDashboardSnapshotRepositoryIntegrationTest {
 
@@ -80,14 +83,13 @@ class AgentOpsDashboardSnapshotRepositoryIntegrationTest {
                 .expiresAt(OffsetDateTime.now(ZoneOffset.UTC).plusMinutes(5))
                 .build();
 
-        StepVerifier.create(repository.save(snapshot))
-                .expectNextCount(1)
+        StepVerifier.create(insert(snapshot))
                 .verifyComplete();
 
         StepVerifier.create(repository.findActualSnapshot("cost-performance", start, end, "day", projectId))
                 .assertNext(found -> {
                     org.junit.jupiter.api.Assertions.assertEquals(projectId, found.getProjectId());
-                    org.junit.jupiter.api.Assertions.assertEquals("{\"ok\":true}", found.getPayloadJson());
+                    org.junit.jupiter.api.Assertions.assertEquals("{\"ok\": true}", found.getPayloadJson());
                 })
                 .verifyComplete();
     }
@@ -109,12 +111,25 @@ class AgentOpsDashboardSnapshotRepositoryIntegrationTest {
                 .expiresAt(OffsetDateTime.now(ZoneOffset.UTC).minusMinutes(1))
                 .build();
 
-        StepVerifier.create(repository.save(expired))
-                .expectNextCount(1)
+        StepVerifier.create(insert(expired))
                 .verifyComplete();
 
         StepVerifier.create(repository.deleteExpired(OffsetDateTime.now(ZoneOffset.UTC)))
                 .expectNextMatches(deleted -> deleted >= 1)
                 .verifyComplete();
+    }
+
+    private reactor.core.publisher.Mono<Void> insert(AgentOpsDashboardSnapshot snapshot) {
+        return repository.insertSnapshot(
+                snapshot.getId(),
+                snapshot.getDashboardType(),
+                snapshot.getPeriodStart(),
+                snapshot.getPeriodEnd(),
+                snapshot.getProjectId(),
+                snapshot.getGranularity(),
+                snapshot.getPayloadJson(),
+                snapshot.getGeneratedAt(),
+                snapshot.getExpiresAt()
+        );
     }
 }

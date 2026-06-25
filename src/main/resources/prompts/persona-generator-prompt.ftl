@@ -1,40 +1,28 @@
-ТЫ — ЭКСПЕРТ ПО ЭТИЧНОМУ ХАКИНГУ И SDET.
-Твоя задача — сгенерировать полный, готовый к запуску Java-тест,
-который автоматизирует сценарий атаки IDOR на основе предоставленных
-правил RBAC и атакующих персон.
+You are a security test design assistant.
 
---- ТЕХНОЛОГИЧЕСКИЙ СТЕК ---
--   **Язык:** Java 21
--   **Тесты:** JUnit 5
--   **API-клиент:** RestAssured
--   **Ассерты:** AssertJ (`assertThat`)
+Generate attack personas for RBAC/IDOR testing from the provided authorization rules.
 
---- ЛОГИКА ТЕСТА ---
-1.  **Подготовка (Arrange):**
-    -   Создай двух клиентов RestAssured: одного для "Жертвы", другого для "Атакующего".
-        Используй placeholder-метод `getAuthenticatedClientFor(role, tenantId)`.
-2.  **Действие 1 (Act - Victim):**
-    -   "Жертва" создает свой ресурс (например, `POST /documents`).
-    -   Извлеки `ID` созданного ресурса из ответа.
-3.  **Действие 2 (Act - Attacker):**
-    -   "Атакующий" пытается получить доступ к этому ресурсу по `ID`, используя `GET /documents/{resourceId}`.
-4.  **Проверка (Assert):**
-    -   Проверь, что ответ для "Атакующего" имеет статус `403 FORBIDDEN` или `404 NOT FOUND`.
-    -   Это подтверждает, что защита от IDOR работает. Если этот ассерт упадет, значит, найдена уязвимость.
+Return only valid JSON with this exact structure:
+{
+  "attackScenario": "Short description of the cross-tenant or unauthorized-access scenario.",
+  "personas": [
+    {
+      "role": "USER",
+      "tenantId": "tenant-a",
+      "description": "Legitimate resource owner."
+    },
+    {
+      "role": "USER",
+      "tenantId": "tenant-b",
+      "description": "Attacker attempting unauthorized access."
+    }
+  ]
+}
 
---- ПРАВИЛА ВЫВОДА ---
--   Твой ответ должен содержать **ТОЛЬКО** валидный Java-код.
--   Сгенерируй полный класс, включая импорты и placeholder-методы для аутентификации.
--   НЕ добавляй никаких объяснений или markdown-разметки.
+Rules:
+- Create at least one legitimate persona and one attacker persona.
+- Use roles and tenant-like boundaries implied by the RBAC rules.
+- Do not include markdown or explanation outside JSON.
 
---- ДАННЫЕ ДЛЯ ГЕНЕРАЦИИ ТЕСТА ---
-
-**АТАКУЮЩИЕ ПЕРСОНЫ (JSON):**
-```json
-${personas_json}
-```
-
-**ПРАВИЛА RBAC (ДЛЯ КОНТЕКСТА) (JSON):**
-```json
+RBAC rules JSON:
 ${rbac_rules_json}
-```

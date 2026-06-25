@@ -3,7 +3,7 @@ import { api } from '../api';
 import { Message, ServerMessageDto } from '../types';
 import toast from 'react-hot-toast';
 
-const transformMessageDtoToModel = (dto: ServerMessageDto): Message => ({
+export const transformMessageDtoToModel = (dto: ServerMessageDto): Message => ({
   id: dto.id,
   taskId: dto.taskId,
   requestId: dto.requestId,
@@ -19,8 +19,57 @@ const transformMessageDtoToModel = (dto: ServerMessageDto): Message => ({
   generationStats: dto.generationStats,
   attachments: dto.attachments,
   promptUsages: dto.promptUsages,
+  workflowTrace: dto.workflowTrace,
+  interactionMode: dto.interactionMode,
   isStreaming: false,
 });
+
+const hasItems = <T,>(items?: T[]): boolean => Array.isArray(items) && items.length > 0;
+
+export const mergeTransientMessageState = (serverMessages: Message[], cachedMessages: Message[]): Message[] => {
+    if (cachedMessages.length === 0) {
+        return serverMessages;
+    }
+
+    const usedCachedIndexes = new Set<number>();
+
+    const findCachedAssistant = (message: Message): Message | undefined => {
+        const findBy = (predicate: (cached: Message) => boolean) => {
+            const index = cachedMessages.findIndex((cached, cachedIndex) =>
+                !usedCachedIndexes.has(cachedIndex)
+                && cached.type === 'assistant'
+                && predicate(cached)
+                && (hasItems(cached.thinkingProcess) || hasItems(cached.workflowTrace))
+            );
+            if (index === -1) {
+                return undefined;
+            }
+            usedCachedIndexes.add(index);
+            return cachedMessages[index];
+        };
+
+        return findBy(cached => Boolean(message.taskId && cached.taskId === message.taskId))
+            ?? findBy(cached => cached.id === message.id)
+            ?? findBy(cached => cached.text === message.text && cached.interactionMode === message.interactionMode);
+    };
+
+    return serverMessages.map(message => {
+        if (message.type !== 'assistant') {
+            return message;
+        }
+
+        const cached = findCachedAssistant(message);
+        if (!cached) {
+            return message;
+        }
+
+        return {
+            ...message,
+            thinkingProcess: hasItems(message.thinkingProcess) ? message.thinkingProcess : cached.thinkingProcess,
+            workflowTrace: hasItems(message.workflowTrace) ? message.workflowTrace : cached.workflowTrace,
+        };
+    });
+};
 
 export function useChatMessages(sessionId: string) {
     const queryClient = useQueryClient();
@@ -29,10 +78,12 @@ export function useChatMessages(sessionId: string) {
     const { data: messages = [], ...queryInfo } = useQuery<Message[]>({
         queryKey,
         queryFn: async () => {
+            const cachedMessages = queryClient.getQueryData<Message[]>(queryKey) ?? [];
             const serverMessages = await api.fetchMessages(sessionId);
-            return serverMessages
+            const transformedMessages = serverMessages
                 .map(transformMessageDtoToModel)
                 .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+            return mergeTransientMessageState(transformedMessages, cachedMessages);
         },
         enabled: !!sessionId,
     });

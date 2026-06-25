@@ -45,10 +45,23 @@ public class DataSubsetMaskerAgent implements ToolAgent {
     public Mono<AgentResult> execute(AgentContext context) {
         String tableSchema = (String) context.payload().get("tableSchema");
         String goal = (String) context.payload().get("goal");
-        Integer limit = (Integer) context.payload().getOrDefault("limit", 100);
+        int limit = toInt(context.payload().get("limit"), 100);
+        boolean dryRun = isDryRun(context.payload());
 
         return generateSql(tableSchema, goal, limit)
                 .flatMap(generatedSql -> Mono.fromCallable(() -> {
+                            if (dryRun) {
+                                return new AgentResult(
+                                        getName(),
+                                        AgentResult.Status.SUCCESS,
+                                        "Dry run: SQL generated; subset execution and masking skipped.",
+                                        Map.of(
+                                                "generatedSql", generatedSql,
+                                                "limit", limit,
+                                                "dryRun", true
+                                        )
+                                );
+                            }
                             List<Map<String, Object>> maskedData = dataSubsetService.executeAndMask(generatedSql);
                             int rowsSelected = maskedData.size();
                             List<Map<String, Object>> returnedData = maskedData.stream().limit(limit).toList();
@@ -63,6 +76,21 @@ public class DataSubsetMaskerAgent implements ToolAgent {
                             return new AgentResult(getName(), AgentResult.Status.SUCCESS, summary, Map.of("subsetResult", result));
                         }).subscribeOn(Schedulers.boundedElastic())
                 );
+    }
+
+    private boolean isDryRun(Map<String, Object> payload) {
+        Object value = payload.get("dryRun");
+        return value instanceof Boolean bool ? bool : Boolean.parseBoolean(String.valueOf(value));
+    }
+
+    private int toInt(Object value, int defaultValue) {
+        if (value instanceof Number number) {
+            return number.intValue();
+        }
+        if (value instanceof String string && !string.isBlank()) {
+            return Integer.parseInt(string);
+        }
+        return defaultValue;
     }
 
     private Mono<String> generateSql(String schema, String goal, int limit) {

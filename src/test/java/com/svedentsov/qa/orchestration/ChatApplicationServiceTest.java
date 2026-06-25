@@ -100,6 +100,7 @@ class ChatApplicationServiceTest {
                 isNull(),
                 eq(List.<UUID>of()),
                 eq(List.<UUID>of()),
+                isNull(),
                 isNull()
         )).thenReturn(Mono.deferContextual(context -> {
             saveSubscribed.set(true);
@@ -140,6 +141,7 @@ class ChatApplicationServiceTest {
                 isNull(),
                 eq(List.<UUID>of()),
                 eq(List.<UUID>of()),
+                isNull(),
                 isNull()
         );
     }
@@ -183,6 +185,7 @@ class ChatApplicationServiceTest {
                 isNull(),
                 eq(List.<UUID>of()),
                 eq(List.<UUID>of()),
+                isNull(),
                 isNull()
         )).thenReturn(Mono.fromRunnable(saveLatch::countDown));
 
@@ -206,6 +209,7 @@ class ChatApplicationServiceTest {
                 isNull(),
                 eq(List.<UUID>of()),
                 eq(List.<UUID>of()),
+                isNull(),
                 isNull()
         );
     }
@@ -289,6 +293,7 @@ class ChatApplicationServiceTest {
                 isNull(),
                 eq(List.<UUID>of()),
                 eq(List.<UUID>of()),
+                isNull(),
                 isNull()
         )).thenReturn(Mono.empty());
 
@@ -390,6 +395,7 @@ class ChatApplicationServiceTest {
                 isNull(),
                 eq(List.<UUID>of()),
                 eq(List.<UUID>of()),
+                isNull(),
                 isNull()
         )).thenReturn(Mono.empty());
 

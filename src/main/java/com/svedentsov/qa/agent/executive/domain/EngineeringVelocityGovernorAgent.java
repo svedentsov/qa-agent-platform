@@ -1,6 +1,7 @@
 package com.svedentsov.qa.agent.executive.domain;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.*;
 import com.svedentsov.qa.agent.executive.model.EngineeringEfficiencyReport;
@@ -55,7 +56,7 @@ public class EngineeringVelocityGovernorAgent implements ToolAgent {
                     .map(report -> new AgentResult(
                             getName(),
                             AgentResult.Status.SUCCESS,
-                            report.summary(),
+                            report.summary() != null ? report.summary() : "Engineering velocity report generated.",
                             Map.of("engineeringEfficiencyReport", report)
                     ));
         } catch (JsonProcessingException e) {
@@ -66,9 +67,27 @@ public class EngineeringVelocityGovernorAgent implements ToolAgent {
     private EngineeringEfficiencyReport parseLlmResponse(String jsonResponse) {
         try {
             String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);
-            return objectMapper.readValue(cleanedJson, EngineeringEfficiencyReport.class);
-        } catch (JsonProcessingException e) {
+            JsonNode root = objectMapper.readTree(cleanedJson);
+            JsonNode reportNode = unwrapReportNode(root);
+            return objectMapper.treeToValue(reportNode, EngineeringEfficiencyReport.class);
+        } catch (JsonProcessingException | IllegalArgumentException e) {
             throw new ProcessingException("Engineering Velocity Governor LLM вернул невалидный JSON.", e);
         }
+    }
+
+    private JsonNode unwrapReportNode(JsonNode root) {
+        if (root == null || root.isNull()) {
+            throw new ProcessingException("Engineering Velocity Governor LLM returned empty JSON.");
+        }
+        if (root.isArray() && !root.isEmpty()) {
+            return root.get(0);
+        }
+        for (String field : java.util.List.of("engineeringEfficiencyReport", "report", "analysis", "result")) {
+            JsonNode node = root.get(field);
+            if (node != null && node.isObject()) {
+                return node;
+            }
+        }
+        return root;
     }
 }

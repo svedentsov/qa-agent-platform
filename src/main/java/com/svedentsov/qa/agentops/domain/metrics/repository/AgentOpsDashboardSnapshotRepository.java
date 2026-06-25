@@ -1,6 +1,7 @@
 package com.svedentsov.qa.agentops.domain.metrics.repository;
 
 import com.svedentsov.qa.agentops.domain.metrics.entity.AgentOpsDashboardSnapshot;
+import org.springframework.data.r2dbc.repository.Modifying;
 import org.springframework.data.r2dbc.repository.Query;
 import org.springframework.data.repository.reactive.ReactiveCrudRepository;
 import org.springframework.stereotype.Repository;
@@ -49,6 +50,7 @@ public interface AgentOpsDashboardSnapshotRepository extends ReactiveCrudReposit
             UUID projectId
     );
 
+    @Modifying
     @Query("""
             DELETE FROM agentops_dashboard_snapshots
             WHERE expires_at IS NOT NULL AND expires_at < :now

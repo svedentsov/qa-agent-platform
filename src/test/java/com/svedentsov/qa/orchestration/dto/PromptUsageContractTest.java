@@ -54,6 +54,30 @@ class PromptUsageContractTest {
     }
 
     @Test
+    void universalRequestKeepsInteractionModeAcrossChatAdapter() {
+        UniversalRequest request = new UniversalRequest(
+                "hello",
+                UUID.randomUUID(),
+                null,
+                null,
+                null,
+                null,
+                null,
+                List.of(),
+                List.of(),
+                null,
+                null,
+                null,
+                InteractionMode.AGENT
+        );
+
+        ChatRequest chatRequest = request.toChatRequest();
+
+        assertEquals(InteractionMode.AGENT, chatRequest.mode());
+        assertEquals(InteractionMode.AGENT, chatRequest.toUniversalRequest().mode());
+    }
+
+    @Test
     void chatMessageDtoExposesPromptUsagesFromEntity() {
         PromptUsageDto usage = usage();
         ChatMessage message = ChatMessage.builder()
@@ -67,6 +91,21 @@ class PromptUsageContractTest {
         ChatMessageDto dto = ChatMessageDto.fromEntity(message);
 
         assertEquals(List.of(usage), dto.promptUsages());
+    }
+
+    @Test
+    void chatMessageDtoExposesInteractionModeFromEntity() {
+        ChatMessage message = ChatMessage.builder()
+                .id(UUID.randomUUID())
+                .sessionId(UUID.randomUUID())
+                .role(MessageRole.USER)
+                .content("hello")
+                .interactionMode(InteractionMode.AGENT)
+                .build();
+
+        ChatMessageDto dto = ChatMessageDto.fromEntity(message);
+
+        assertEquals(InteractionMode.AGENT, dto.interactionMode());
     }
 
     @Test

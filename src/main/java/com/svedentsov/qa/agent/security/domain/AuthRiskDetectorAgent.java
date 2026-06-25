@@ -2,6 +2,7 @@ package com.svedentsov.qa.agent.security.domain;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.*;
 import com.svedentsov.qa.agent.security.model.AuthRisk;
@@ -88,11 +89,38 @@ public class AuthRiskDetectorAgent implements ToolAgent {
             if (cleanedJson.isEmpty() || "[]".equals(cleanedJson)) {
                 return Collections.emptyList();
             }
-            return objectMapper.readValue(cleanedJson, new TypeReference<>() {
-            });
+            JsonNode root = objectMapper.readTree(cleanedJson);
+            JsonNode risksNode = extractRisksNode(root);
+            if (risksNode == null || risksNode.isNull()) {
+                return Collections.emptyList();
+            }
+            if (risksNode.isArray()) {
+                return objectMapper.convertValue(risksNode, new TypeReference<>() {
+                });
+            }
+            if (risksNode.isObject()) {
+                return List.of(objectMapper.convertValue(risksNode, AuthRisk.class));
+            }
+            return Collections.emptyList();
         } catch (JsonProcessingException e) {
             log.error("Не удалось распарсить JSON-ответ от LLM для AuthRisk: {}", llmResponse, e);
             throw new ProcessingException("LLM вернула невалидный JSON для AuthRisk.", e);
         }
+    }
+
+    private JsonNode extractRisksNode(JsonNode root) {
+        if (root == null || root.isArray()) {
+            return root;
+        }
+        for (String fieldName : List.of("risks", "authRisks", "findings", "items", "results")) {
+            JsonNode candidate = root.get(fieldName);
+            if (candidate != null) {
+                return candidate;
+            }
+        }
+        if (root.has("riskLevel") || root.has("description")) {
+            return root;
+        }
+        return null;
     }
 }

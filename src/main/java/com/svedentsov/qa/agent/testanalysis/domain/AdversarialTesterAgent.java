@@ -2,6 +2,7 @@ package com.svedentsov.qa.agent.testanalysis.domain;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.*;
 import com.svedentsov.qa.shared.exception.ProcessingException;
@@ -49,7 +50,17 @@ public class AdversarialTesterAgent implements ToolAgent {
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String requirements = (String) context.payload().get("requirementsText");
-        GeneratedTestCase initialTest = (GeneratedTestCase) context.payload().get("initialTestCase");
+        GeneratedTestCase initialTest;
+        try {
+            initialTest = toGeneratedTestCase(context.payload().get("initialTestCase"));
+        } catch (IllegalArgumentException e) {
+            return Mono.just(new AgentResult(
+                    getName(),
+                    AgentResult.Status.FAILURE,
+                    "Некорректный формат исходного тест-кейса (initialTestCase)",
+                    Map.of("error", e.getMessage())
+            ));
+        }
 
         // Валидация входных данных
         if (requirements == null || requirements.isBlank()) {
@@ -97,10 +108,36 @@ public class AdversarialTesterAgent implements ToolAgent {
     private List<GeneratedTestCase> parseLlmResponse(String jsonResponse) {
         try {
             String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);
-            return objectMapper.readValue(cleanedJson, new TypeReference<>() {
-            });
+            JsonNode root = objectMapper.readTree(cleanedJson);
+            if (root.isArray()) {
+                return objectMapper.convertValue(root, new TypeReference<>() {
+                });
+            }
+            if (root.isObject()) {
+                for (String arrayField : List.of("adversarialTestCases", "testCases", "cases", "tests", "negativeTests", "edgeCases")) {
+                    JsonNode candidate = root.get(arrayField);
+                    if (candidate != null && candidate.isArray()) {
+                        return objectMapper.convertValue(candidate, new TypeReference<>() {
+                        });
+                    }
+                }
+                if (root.has("testName") || root.has("testType") || root.has("testCode")) {
+                    return List.of(objectMapper.convertValue(root, GeneratedTestCase.class));
+                }
+            }
+            throw new ProcessingException("AdversarialTesterAgent LLM JSON does not contain generated test cases.");
         } catch (JsonProcessingException e) {
             throw new ProcessingException("AdversarialTesterAgent LLM вернул невалидный JSON.", e);
         }
+    }
+
+    private GeneratedTestCase toGeneratedTestCase(Object rawValue) {
+        if (rawValue == null) {
+            return null;
+        }
+        if (rawValue instanceof GeneratedTestCase generatedTestCase) {
+            return generatedTestCase;
+        }
+        return objectMapper.convertValue(rawValue, GeneratedTestCase.class);
     }
 }

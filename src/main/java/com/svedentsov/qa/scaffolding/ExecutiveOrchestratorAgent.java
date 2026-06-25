@@ -2,6 +2,7 @@ package com.svedentsov.qa.scaffolding;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.*;
 import com.svedentsov.qa.shared.exception.ProcessingException;
@@ -18,6 +19,7 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 import java.util.Map;
+import java.util.HashMap;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -63,8 +65,22 @@ public class ExecutiveOrchestratorAgent implements ToolAgent {
         }).flatMap(tuple -> {
             PipelineChoice choice = parseLlmResponse(tuple.getT1());
             log.info("Исполнительный Оркестратор выбрал конвейер '{}' для цели: '{}'", choice.pipelineName(), goal);
+            if (isDryRun(context.payload())) {
+                Map<String, Object> details = new HashMap<>();
+                details.put("businessGoal", goal);
+                details.put("selectedPipeline", choice.pipelineName());
+                details.put("pipelineArguments", choice.arguments() != null ? choice.arguments() : Map.of());
+                details.put("availablePipelines", availablePipelines);
+                details.put("dryRun", true);
+                return Mono.just(new AgentResult(
+                        getName(),
+                        AgentResult.Status.SUCCESS,
+                        "Dry run: pipeline selected but not invoked.",
+                        details
+                ));
+            }
 
-            AgentContext pipelineContext = new AgentContext(choice.arguments());
+            AgentContext pipelineContext = new AgentContext(choice.arguments() != null ? choice.arguments() : Map.of());
             // Лениво получаем оркестратор, чтобы избежать циклов
             return orchestratorProvider.getObject().invoke(choice.pipelineName(), pipelineContext)
                     .map(results -> {
@@ -80,11 +96,57 @@ public class ExecutiveOrchestratorAgent implements ToolAgent {
     private PipelineChoice parseLlmResponse(String jsonResponse) {
         try {
             String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);
-            return objectMapper.readValue(cleanedJson, new TypeReference<>() {
-            });
-        } catch (JsonProcessingException e) {
+            JsonNode node = unwrapChoiceNode(objectMapper.readTree(cleanedJson));
+            String pipelineName = firstText(node, "pipelineName", "pipeline_name", "selectedPipeline", "pipeline");
+            JsonNode argumentsNode = firstNode(node, "arguments", "args", "payload", "context");
+            Map<String, Object> arguments = argumentsNode == null || argumentsNode.isNull()
+                    ? Map.of()
+                    : objectMapper.convertValue(argumentsNode, new TypeReference<>() {
+                    });
+            if (pipelineName == null || pipelineName.isBlank()) {
+                return objectMapper.readValue(node.toString(), new TypeReference<>() {
+                });
+            }
+            return new PipelineChoice(pipelineName, arguments);
+        } catch (JsonProcessingException | IllegalArgumentException e) {
             throw new ProcessingException("ExecutiveOrchestratorAgent LLM вернул невалидный JSON.", e);
         }
+    }
+
+    private JsonNode unwrapChoiceNode(JsonNode root) {
+        if (root == null || root.isNull()) {
+            throw new ProcessingException("ExecutiveOrchestratorAgent LLM returned empty JSON.");
+        }
+        if (root.isArray() && !root.isEmpty()) {
+            return root.get(0);
+        }
+        for (String field : List.of("choice", "pipelineChoice", "delegation", "result")) {
+            JsonNode node = root.get(field);
+            if (node != null && node.isObject()) {
+                return node;
+            }
+        }
+        return root;
+    }
+
+    private JsonNode firstNode(JsonNode node, String... fieldNames) {
+        for (String fieldName : fieldNames) {
+            JsonNode value = node.get(fieldName);
+            if (value != null) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    private String firstText(JsonNode node, String... fieldNames) {
+        JsonNode value = firstNode(node, fieldNames);
+        return value != null && !value.isNull() ? value.asText() : null;
+    }
+
+    private boolean isDryRun(Map<String, Object> payload) {
+        Object value = payload.get("dryRun");
+        return value instanceof Boolean bool ? bool : Boolean.parseBoolean(String.valueOf(value));
     }
 
     private String getAvailableL4Pipelines() {

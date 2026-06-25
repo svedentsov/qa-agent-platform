@@ -61,7 +61,6 @@ public class TestMetricsCollectorAgent implements ToolAgent {
         long totalDuration = testResults.stream().mapToLong(TestResult::durationMs).sum();
 
         TestRunMetric metric = TestRunMetric.builder()
-                .id(UUID.randomUUID())
                 .projectId(projectId)
                 .commitHash((String) context.payload().get("commitHash"))
                 .branchName((String) context.payload().get("branchName"))
@@ -87,12 +86,14 @@ public class TestMetricsCollectorAgent implements ToolAgent {
                                     .createdAt(OffsetDateTime.now())
                                     .build())
                             .toList();
-                    return testCaseRunResultRepository.saveAll(caseResults).collectList();
+                    return testCaseRunResultRepository.saveAll(caseResults)
+                            .collectList()
+                            .map(savedCases -> savedMetric);
                 })
-                .map(savedCases -> {
+                .map(savedMetric -> {
                     String summary = String.format("Сохранены метрики для %d тестов проекта '%s'.", testResults.size(), projectId);
                     log.info(summary);
-                    return new AgentResult(getName(), AgentResult.Status.SUCCESS, summary, Map.of("metricId", metric.getId()));
+                    return new AgentResult(getName(), AgentResult.Status.SUCCESS, summary, Map.of("metricId", savedMetric.getId()));
                 });
     }
 }

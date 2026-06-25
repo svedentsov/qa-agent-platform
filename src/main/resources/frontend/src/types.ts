@@ -303,6 +303,12 @@ export interface GenerationStats {
     tokensPerSecond: number;
 }
 
+export interface WorkflowTraceEvent {
+  event: string;
+  message?: string;
+  details?: Record<string, any>;
+}
+
 export interface ServerMessageDto {
   id: string;
   parentId: string | null;
@@ -319,7 +325,9 @@ export interface ServerMessageDto {
   generationStats?: GenerationStats;
   attachments?: Attachment[];
   promptUsages?: PromptUsage[];
+  workflowTrace?: WorkflowTraceEvent[];
   agentMentions?: ChatAgentMention[];
+  interactionMode?: ChatInteractionMode;
 }
 
 export type ChatInteractionMode = 'CHAT' | 'AGENT';
@@ -341,6 +349,7 @@ export interface Message {
   generationStats?: GenerationStats;
   attachments?: Attachment[];
   promptUsages?: PromptUsage[];
+  workflowTrace?: WorkflowTraceEvent[];
   agentMentions?: ChatAgentMention[];
   error?: string;
   isStreaming?: boolean;
@@ -355,6 +364,7 @@ export type UniversalStreamResponse =
   | { type: 'thinking_thought'; stepName: string; status: 'RUNNING' | 'COMPLETED' }
   | { type: 'content'; text: string }
   | { type: 'sources'; sources: SourceCitation[], queryFormationHistory?: QueryFormationStep[], finalPrompt?: string, trustScoreReport?: TrustScoreReport, validationReport?: ValidationReport }
+  | { type: 'workflow_trace'; event: string, message?: string, details?: Record<string, any> }
   | { type: 'code', generatedCode: string, language: string, finalPrompt?: string }
   | { type: 'bugAnalysis', analysis: any }
   | { type: 'stats', model: string, totalTokens: number, durationMs: number, tokensPerSecond: number }

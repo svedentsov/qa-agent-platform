@@ -239,6 +239,22 @@ public class UnifiedTmsAgent extends SkillBasedAgent {
 
     @Override
     protected Mono<AgentResult> doExecute(AgentContext context) {
+        if (isDryRun(context.payload())) {
+            Map<String, Object> details = new LinkedHashMap<>();
+            details.put("dryRun", true);
+            details.put("domain", domain.name());
+            details.put("mode", determineMode(context).name());
+            details.put("query", getQueryFromContext(context));
+            details.put("wouldResolveStrategy", true);
+            details.put("wouldExecuteSkills", true);
+            return Mono.just(new AgentResult(
+                    getAgentName(),
+                    AgentResult.Status.SUCCESS,
+                    "Dry run: TMS agent strategy validated without executing skills.",
+                    details
+            ));
+        }
+
         UUID testCaseId = extractTestCaseId(context);
         UUID projectId = extractProjectId(context);
 
@@ -269,6 +285,11 @@ public class UnifiedTmsAgent extends SkillBasedAgent {
 
         // Выполняем через стратегию
         return strategy.execute(context, execConfig, enrichmentContext);
+    }
+
+    private boolean isDryRun(Map<String, Object> payload) {
+        Object value = payload.get("dryRun");
+        return value instanceof Boolean bool ? bool : Boolean.parseBoolean(String.valueOf(value));
     }
 
     // ==================== Configuration Building ====================

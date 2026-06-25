@@ -18,11 +18,13 @@ import com.svedentsov.qa.agentops.domain.lineage.entity.AgentOpsEvidenceLink;
 import com.svedentsov.qa.agentops.domain.lineage.repository.AgentOpsEvidenceLinkRepository;
 import com.svedentsov.qa.agentops.domain.supportquality.entity.AgentOpsEvaluationRun;
 import com.svedentsov.qa.agentops.domain.supportquality.repository.AgentOpsEvaluationRunRepository;
+import com.svedentsov.qa.testsupport.DataR2dbcSliceSupportConfig;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.data.r2dbc.DataR2dbcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -45,6 +47,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 @DataR2dbcTest
+@Import(DataR2dbcSliceSupportConfig.class)
 @Testcontainers(disabledWithoutDocker = true)
 class EvidenceTraceEndpointDbSmokeTest {
 
@@ -82,7 +85,7 @@ class EvidenceTraceEndpointDbSmokeTest {
     void setUp() {
         databaseClient.sql("""
                 CREATE TABLE IF NOT EXISTS agentops_evidence_links (
-                    id UUID PRIMARY KEY,
+                    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
                     run_id UUID NOT NULL,
                     scorecard_id UUID,
                     evidence_artifact_id UUID,
@@ -135,11 +138,10 @@ class EvidenceTraceEndpointDbSmokeTest {
         UUID runId = UUID.randomUUID();
         UUID scorecardId = UUID.randomUUID();
         UUID evidenceId = UUID.randomUUID();
-        UUID linkId = UUID.randomUUID();
+        String selectedEvidenceId = "kb://policy/checkout";
         OffsetDateTime now = OffsetDateTime.parse("2026-05-12T08:47:00Z");
 
         evidenceLinkRepository.save(AgentOpsEvidenceLink.builder()
-                .id(linkId)
                 .runId(runId)
                 .scorecardId(scorecardId)
                 .evidenceArtifactId(evidenceId)
@@ -181,7 +183,7 @@ class EvidenceTraceEndpointDbSmokeTest {
                 .uri(uriBuilder -> uriBuilder
                         .path("/api/v1/agentops/runs/{runId}/evidence-trace")
                         .queryParam("selectedMetricCode", "traceability_completeness")
-                        .queryParam("selectedEvidenceId", linkId)
+                        .queryParam("selectedEvidenceId", selectedEvidenceId)
                         .build(runId))
                 .exchange()
                 .expectStatus().isOk()

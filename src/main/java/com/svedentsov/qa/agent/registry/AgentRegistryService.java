@@ -5,6 +5,7 @@ import com.svedentsov.qa.agent.AgentLevel;
 import com.svedentsov.qa.agent.AgentMetadata;
 import com.svedentsov.qa.agent.QaAgent;
 import com.svedentsov.qa.agent.registry.model.AgentContract;
+import com.svedentsov.qa.agent.registry.model.AgentContractCatalog;
 import com.svedentsov.qa.agent.registry.model.AgentDefinition;
 import com.svedentsov.qa.agent.registry.model.AgentPolicy;
 import com.svedentsov.qa.agent.registry.model.AgentRuntimeSummary;
@@ -112,6 +113,13 @@ public class AgentRegistryService {
                 ? metadata.contractId().trim()
                 : agent.getName() + "@" + version;
 
+        AgentContract baseContract = new AgentContract(
+                contractId,
+                "https://json-schema.org/draft/2020-12/schema",
+                AgentContract.defaultFor(agent.getName()).inputSchema(),
+                AgentContract.defaultFor(agent.getName()).outputSchema()
+        );
+
         return new AgentDefinition(
                 agent.getName(),
                 agent.getDescription(),
@@ -123,12 +131,7 @@ public class AgentRegistryService {
                 version,
                 owner,
                 metadata != null ? metadata.lifecycleStatus() : com.svedentsov.qa.agent.registry.model.AgentLifecycleStatus.ACTIVE,
-                new AgentContract(
-                        contractId,
-                        "https://json-schema.org/draft/2020-12/schema",
-                        AgentContract.defaultFor(agent.getName()).inputSchema(),
-                        AgentContract.defaultFor(agent.getName()).outputSchema()
-                ),
+                AgentContractCatalog.enrich(agent.getName(), baseContract),
                 policy,
                 tools,
                 permissions,

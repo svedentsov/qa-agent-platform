@@ -41,12 +41,17 @@ public class PromptRefinementAgent implements ToolAgent {
 
     @Override
     public boolean canHandle(AgentContext context) {
-        return context.payload().get("interactionAnalysis") instanceof InteractionAnalysisReport;
+        return context.payload().containsKey("interactionAnalysis");
     }
 
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
-        InteractionAnalysisReport analysis = (InteractionAnalysisReport) context.payload().get("interactionAnalysis");
+        InteractionAnalysisReport analysis;
+        try {
+            analysis = toInteractionAnalysisReport(context.payload().get("interactionAnalysis"));
+        } catch (IllegalArgumentException e) {
+            return Mono.error(new ProcessingException("Некорректный формат interactionAnalysis.", e));
+        }
         String targetPromptName = "planningAgent";
         String originalPrompt;
         try {
@@ -70,5 +75,15 @@ public class PromptRefinementAgent implements ToolAgent {
         } catch (JsonProcessingException e) {
             return Mono.error(new ProcessingException("Ошибка сериализации анализа.", e));
         }
+    }
+
+    private InteractionAnalysisReport toInteractionAnalysisReport(Object value) {
+        if (value instanceof InteractionAnalysisReport report) {
+            return report;
+        }
+        if (value == null) {
+            throw new IllegalArgumentException("interactionAnalysis is required");
+        }
+        return objectMapper.convertValue(value, InteractionAnalysisReport.class);
     }
 }

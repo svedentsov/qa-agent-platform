@@ -58,6 +58,6 @@ public class ExecutionState {
     private OffsetDateTime updatedAt;
 
     public enum Status {
-        RUNNING, PENDING_APPROVAL, COMPLETED, FAILED
+        RUNNING, PENDING_APPROVAL, COMPLETED, FAILED, CANCELLED
     }
 }

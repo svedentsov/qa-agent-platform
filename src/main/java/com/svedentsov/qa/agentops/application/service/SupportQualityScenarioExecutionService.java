@@ -20,7 +20,7 @@ import com.svedentsov.qa.shared.llm.ModelCapability;
 import com.svedentsov.qa.shared.llm.ResilientLlmExecutor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.prompt.Prompt;
-import org.springframework.ai.ollama.api.OllamaOptions;
+import org.springframework.ai.ollama.api.OllamaChatOptions;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -693,7 +693,7 @@ public class SupportQualityScenarioExecutionService {
             AgentContext context,
             SupportQualityRunRequest request
     ) {
-        OllamaOptions options = new OllamaOptions();
+        OllamaChatOptions options = new OllamaChatOptions();
         options.setModel(run.getModelName());
         if (request.temperature() != null) {
             options.setTemperature(request.temperature().doubleValue());

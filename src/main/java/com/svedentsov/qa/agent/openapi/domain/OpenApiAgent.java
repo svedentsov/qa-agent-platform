@@ -1,5 +1,6 @@
 package com.svedentsov.qa.agent.openapi.domain;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.ToolAgent;
@@ -20,6 +21,7 @@ import java.util.Map;
 public class OpenApiAgent implements ToolAgent {
 
     private final OpenApiQueryService openApiQueryService;
+    private final ObjectMapper objectMapper;
 
     @Override
     public String getName() {
@@ -42,7 +44,7 @@ public class OpenApiAgent implements ToolAgent {
         String query = (String) context.payload().get("query");
 
         // Преобразуем Map из UniversalRequest обратно в DTO
-        OpenApiQueryRequest request = new OpenApiQueryRequest((OpenApiSourceRequest) sourceObject, query);
+        OpenApiQueryRequest request = new OpenApiQueryRequest(toSourceRequest(sourceObject), query);
 
         if (!(request.source() instanceof OpenApiSourceRequest)) {
             throw new ProcessingException("Ошибка контракта: OpenApiAgent ожидал OpenApiSourceRequest, но получил " +
@@ -57,5 +59,12 @@ public class OpenApiAgent implements ToolAgent {
                         "Анализ спецификации успешно завершен.",
                         Map.of("answer", answer)
                 ));
+    }
+
+    private OpenApiSourceRequest toSourceRequest(Object sourceObject) {
+        if (sourceObject instanceof OpenApiSourceRequest sourceRequest) {
+            return sourceRequest;
+        }
+        return objectMapper.convertValue(sourceObject, OpenApiSourceRequest.class);
     }
 }

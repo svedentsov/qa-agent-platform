@@ -11,7 +11,6 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.util.Map;
-import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -45,16 +44,15 @@ public class RequirementLinkerAgent implements ToolAgent {
 
         return gitApiClient.getCommitMessages(oldRef, newRef)
                 .flatMapMany(Flux::fromIterable)
-                .map(commitMessage -> {
+                .flatMap(commitMessage -> {
                     Matcher matcher = TICKET_ID_PATTERN.matcher(commitMessage);
                     if (matcher.find()) {
                         String commitHash = commitMessage.split(" - ")[0];
                         String ticketId = matcher.group(1);
-                        return Map.of("commitHash", commitHash, "ticketId", ticketId, "commitMessage", commitMessage);
+                        return Mono.just(Map.of("commitHash", commitHash, "ticketId", ticketId, "commitMessage", commitMessage));
                     }
-                    return null;
+                    return Mono.empty();
                 })
-                .filter(Objects::nonNull)
                 .collectList()
                 .map(links -> {
                     String summary = "Найдено " + links.size() + " связей между коммитами и задачами.";

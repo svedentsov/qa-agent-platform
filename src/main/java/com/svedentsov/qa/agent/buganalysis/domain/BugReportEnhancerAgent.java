@@ -1,5 +1,6 @@
 package com.svedentsov.qa.agent.buganalysis.domain;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.ToolAgent;
@@ -17,6 +18,8 @@ import java.util.Map;
 @Component
 @RequiredArgsConstructor
 public class BugReportEnhancerAgent implements ToolAgent {
+
+    private final ObjectMapper objectMapper;
 
     @Override
     public String getName() {
@@ -37,7 +40,7 @@ public class BugReportEnhancerAgent implements ToolAgent {
     @SuppressWarnings("unchecked")
     public Mono<AgentResult> execute(AgentContext context) {
         return Mono.fromCallable(() -> {
-            BugReportSummary summary = (BugReportSummary) context.payload().get("bugReportSummary");
+            BugReportSummary summary = convertSummary(context.payload().get("bugReportSummary"));
             boolean isDuplicate = (boolean) context.payload().get("isDuplicate");
             List<String> candidates = (List<String>) context.payload().getOrDefault("candidates", List.of());
 
@@ -53,5 +56,17 @@ public class BugReportEnhancerAgent implements ToolAgent {
                     Map.of("enhancedBugReport", finalReport)
             );
         });
+    }
+
+    private BugReportSummary convertSummary(Object rawSummary) {
+        try {
+            if (rawSummary instanceof BugReportSummary summary) {
+                return summary;
+            }
+            return objectMapper.convertValue(rawSummary, BugReportSummary.class);
+        } catch (IllegalArgumentException e) {
+            log.error("Ошибка конвертации данных для агента {}: {}", getName(), e.getMessage());
+            throw new IllegalArgumentException("Неверный формат данных для 'bugReportSummary'", e);
+        }
     }
 }

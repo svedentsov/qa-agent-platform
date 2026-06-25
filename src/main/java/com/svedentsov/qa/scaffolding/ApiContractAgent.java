@@ -7,6 +7,7 @@ import com.svedentsov.qa.agent.*;
 import com.svedentsov.qa.shared.llm.LlmClient;
 import com.svedentsov.qa.shared.llm.ModelCapability;
 import com.svedentsov.qa.shared.prompts.PromptService;
+import com.svedentsov.qa.shared.util.JsonExtractorUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.stereotype.Component;
@@ -22,6 +23,7 @@ public class ApiContractAgent implements ToolAgent {
     private final LlmClient llmClient;
     private final PromptService promptService;
     private final ObjectMapper objectMapper;
+    private final JsonExtractorUtil jsonExtractorUtil;
 
     @Override
     public String getName() {
@@ -46,20 +48,28 @@ public class ApiContractAgent implements ToolAgent {
                 .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                 .map(tuple -> {
                     try {
-                        Map<String, String> generatedCode = objectMapper.readValue(tuple.getT1(), new TypeReference<>() {
+                        String cleanedJson = jsonExtractorUtil.extractJsonBlock(tuple.getT1());
+                        Map<String, Object> generatedCode = objectMapper.readValue(cleanedJson, new TypeReference<>() {
                         });
+                        String dtoCode = stringValue(generatedCode, "dtoCode", "dto_code");
+                        String controllerCode = stringValue(generatedCode, "controllerCode", "controller_code");
                         return new AgentResult(
                                 getName(),
                                 AgentResult.Status.SUCCESS,
                                 "API-контракт успешно сгенерирован.",
                                 Map.of(
-                                        "dto_code", generatedCode.get("dtoCode"),
-                                        "controller_code", generatedCode.get("controllerCode")
+                                        "dto_code", dtoCode,
+                                        "controller_code", controllerCode
                                 )
                         );
                     } catch (JsonProcessingException e) {
                         throw new RuntimeException("Не удалось распарсить JSON от ApiContractAgent", e);
                     }
                 });
+    }
+
+    private String stringValue(Map<String, Object> values, String primaryKey, String fallbackKey) {
+        Object value = values.getOrDefault(primaryKey, values.get(fallbackKey));
+        return value == null ? "" : String.valueOf(value);
     }
 }

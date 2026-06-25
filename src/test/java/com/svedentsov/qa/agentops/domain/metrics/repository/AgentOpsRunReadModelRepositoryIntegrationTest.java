@@ -2,6 +2,7 @@ package com.svedentsov.qa.agentops.domain.metrics.repository;
 
 import com.svedentsov.qa.agentops.domain.metrics.readmodel.AgentRunReadModel;
 import com.svedentsov.qa.agentops.infrastructure.persistence.AgentOpsRunReadModelRepositoryImpl;
+import com.svedentsov.qa.testsupport.DataR2dbcSliceSupportConfig;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 @DataR2dbcTest
-@Import(AgentOpsRunReadModelRepositoryImpl.class)
+@Import({AgentOpsRunReadModelRepositoryImpl.class, DataR2dbcSliceSupportConfig.class})
 @Testcontainers(disabledWithoutDocker = true)
 class AgentOpsRunReadModelRepositoryIntegrationTest {
 

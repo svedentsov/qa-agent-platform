@@ -20,4 +20,14 @@ describe('buildIdentityHeaders', () => {
     expect(headers['X-User-Roles']).toBe('ADMIN');
     expect(headers['X-User-Permissions']).toBe('AGENTOPS_MANAGE');
   });
+
+  it('sends project and tenant scopes when stored locally', () => {
+    window.localStorage.setItem('identity.projectIds', 'project-a, project-b');
+    window.localStorage.setItem('identity.tenantIds', 'tenant-1;tenant-2');
+
+    const headers = buildIdentityHeaders('/orchestrator/ask-stream');
+
+    expect(headers['X-Project-Ids']).toBe('project-a,project-b');
+    expect(headers['X-Tenant-Ids']).toBe('tenant-1,tenant-2');
+  });
 });

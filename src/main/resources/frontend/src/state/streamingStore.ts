@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { ThinkingStep } from '../types';
+import { ThinkingStep, WorkflowTraceEvent } from '../types';
 
 export interface TaskState {
   taskId: string | null;
@@ -8,6 +8,7 @@ export interface TaskState {
   thinkingSteps: ThinkingStep[];
   startTime: number | null;
   text: string;
+  workflowTrace: WorkflowTraceEvent[];
 }
 
 interface StreamingState {
@@ -35,6 +36,7 @@ export const useStreamingStore = create<StreamingState>((set, get) => ({
         thinkingSteps: [],
         startTime: Date.now(),
         text: '',
+        workflowTrace: [],
       });
       const newControllers = new Map(state.abortControllers);
       newControllers.set(assistantMessageId, newController);

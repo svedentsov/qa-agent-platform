@@ -4,7 +4,7 @@ import com.svedentsov.qa.agent.finops.domain.LlmUsageTracker;
 import com.svedentsov.qa.consciousness.SystemPromptAdvisor;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.Prompt;
-import org.springframework.ai.ollama.api.OllamaOptions;
+import org.springframework.ai.ollama.api.OllamaChatOptions;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -57,7 +57,7 @@ public class LlmClient {
                     String systemInstruction = tuple.getT2();
 
                     Prompt finalPrompt = injectSystemMessage(prompt, systemInstruction);
-                    OllamaOptions options = buildOptions(modelName, isJson);
+                    OllamaChatOptions options = buildOptions(modelName, isJson);
 
                     return resilientExecutor.execute(() -> llmGateway.call(finalPrompt, options))
                             .map(chatResponse -> Tuples.of(
@@ -86,7 +86,7 @@ public class LlmClient {
                     String systemInstruction = tuple.getT2();
 
                     Prompt finalPrompt = injectSystemMessage(prompt, systemInstruction);
-                    OllamaOptions options = buildOptions(modelName, false);
+                    OllamaChatOptions options = buildOptions(modelName, false);
 
                     return resilientExecutor.executeStream(() -> llmGateway.stream(finalPrompt, options))
                             .map(chatResponse -> chatResponse.getResult().getOutput().getText());
@@ -108,7 +108,7 @@ public class LlmClient {
                     String systemInstruction = tuple.getT2();
 
                     Prompt finalPrompt = injectSystemMessage(prompt, systemInstruction);
-                    OllamaOptions options = buildOptions(modelName, false);
+                    OllamaChatOptions options = buildOptions(modelName, false);
 
                     return resilientExecutor.executeStream(() -> llmGateway.stream(finalPrompt, options));
                 });
@@ -154,7 +154,7 @@ public class LlmClient {
                     String systemInstruction = tuple.getT2();
 
                     Prompt finalPrompt = injectSystemMessage(prompt, systemInstruction);
-                    OllamaOptions options = buildOptions(modelName, isJson);
+                    OllamaChatOptions options = buildOptions(modelName, isJson);
                     if (maxOutputTokens != null && maxOutputTokens > 0) {
                         options.setNumPredict(maxOutputTokens);
                     }
@@ -192,8 +192,8 @@ public class LlmClient {
         return new Prompt(newContent, originalPrompt.getOptions());
     }
 
-    private OllamaOptions buildOptions(String modelName, boolean isJson) {
-        OllamaOptions options = new OllamaOptions();
+    private OllamaChatOptions buildOptions(String modelName, boolean isJson) {
+        OllamaChatOptions options = new OllamaChatOptions();
         options.setModel(modelName);
         if (isJson) {
             options.setFormat("json");

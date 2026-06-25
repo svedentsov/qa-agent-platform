@@ -69,7 +69,7 @@ public class ChatApplicationService {
                                                 String finalPrompt = tuple.getT2().getContents();
                                                 return dialogManager.saveTurn(
                                                                 session, request.message(), llmAnswer, taskId,
-                                                                finalPrompt, request.parentMessageId(), List.of(), List.of(), request.promptUsages()
+                                                                finalPrompt, request.parentMessageId(), List.of(), List.of(), request.promptUsages(), request.mode()
                                                         )
                                                         .thenReturn(new ChatResponse(llmAnswer, session.getSessionId(), finalPrompt));
                                             });
@@ -123,7 +123,7 @@ public class ChatApplicationService {
                                                 String finalPrompt = tuple.getT2().getContents();
                                                 return dialogManager.saveTurn(
                                                                 session, request.message(), llmAnswer, taskId,
-                                                                finalPrompt, request.parentMessageId(), List.of(), List.of(), request.promptUsages()
+                                                                finalPrompt, request.parentMessageId(), List.of(), List.of(), request.promptUsages(), request.mode()
                                                         )
                                                         .thenReturn(new ChatResponse(llmAnswer, session.getSessionId(), finalPrompt));
                                             });
@@ -202,7 +202,7 @@ public class ChatApplicationService {
                     int tokens = totalTokens(usageRef.get(), fullResponse);
                     return dialogManager.saveTurnWithMetrics(
                                     session, request.message(), fullResponse, taskId, finalPromptContent,
-                                    resolvedModelName, tokens, durationMs, request.parentMessageId(), List.of(), List.of(), request.promptUsages()
+                                    resolvedModelName, tokens, durationMs, request.parentMessageId(), List.of(), List.of(), request.promptUsages(), request.mode()
                             )
                             .thenReturn((UniversalResponse) new UniversalResponse.Done("Ответ сохранен."));
                 })
@@ -250,7 +250,8 @@ public class ChatApplicationService {
                         request.parentMessageId(),
                         List.of(),
                         List.of(),
-                        request.promptUsages()
+                        request.promptUsages(),
+                        request.mode()
                 )
                 .subscribeOn(Schedulers.boundedElastic())
                 .subscribe(

@@ -105,6 +105,12 @@ public abstract class TestCaseAgent implements QaAgent {
      */
     public Mono<AgentResult> execute(AgentContext context) {
         String agentName = getAgentName();
+        if (isDryRun(context.payload())) {
+            return doExecute(context)
+                    .doOnNext(result -> log.info("Agent dry-run completed with status: {}", result.status()))
+                    .onErrorResume(error -> Mono.just(AgentResult.failure(agentName, error.getMessage())));
+        }
+
         UUID testCaseId = extractTestCaseId(context);
         UUID projectId = extractProjectId(context);
 
@@ -224,6 +230,11 @@ public abstract class TestCaseAgent implements QaAgent {
             }
         }
         return null;
+    }
+
+    private boolean isDryRun(Map<String, Object> payload) {
+        Object value = payload.get("dryRun");
+        return value instanceof Boolean bool ? bool : Boolean.parseBoolean(String.valueOf(value));
     }
 
     // ==================== Helper Methods ====================

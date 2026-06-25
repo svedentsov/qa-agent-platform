@@ -10,6 +10,10 @@ import com.svedentsov.qa.tms.agent.core.AgentMode;
 import com.svedentsov.qa.tms.agent.core.TmsAgentConfiguration;
 import com.svedentsov.qa.tms.agent.execution.StrategyResolver;
 import com.svedentsov.qa.tms.agent.service.AgentCollaborationEventService;
+import com.svedentsov.qa.tms.agent.skills.ChatContextRetrievalSkill;
+import com.svedentsov.qa.tms.agent.skills.ChatIntentClassificationSkill;
+import com.svedentsov.qa.tms.agent.skills.ChatResponseGenerationSkill;
+import com.svedentsov.qa.tms.agent.skills.TestCaseGenerationSkill;
 import com.svedentsov.qa.tms.agent.skills.AgentSkillRegistry;
 import com.svedentsov.qa.tms.agent.tools.AgentToolRegistry;
 import lombok.extern.slf4j.Slf4j;
@@ -54,7 +58,12 @@ public class TmsChatAgent extends UnifiedTmsAgent {
                         .name("tms-chat")
                         .promptTemplateName("chat-with-tests")
                         .description("Агент для чата с тест-кейсами и AI-помощника")
-                        .skills(List.of("ChatIntentSkill", "ChatContextSkill", "ChatResponseSkill", "ChatActionSkill"))
+                        .skills(List.of(
+                                ChatIntentClassificationSkill.NAME,
+                                ChatContextRetrievalSkill.NAME,
+                                ChatResponseGenerationSkill.NAME,
+                                TestCaseGenerationSkill.NAME
+                        ))
                         .defaultMode(AgentMode.ADAPTIVE)
                         .enrichmentConfig(TmsAgentConfiguration.EnrichmentConfig.builder()
                                 .adaptiveEnabled(true)
@@ -90,6 +99,39 @@ public class TmsChatAgent extends UnifiedTmsAgent {
 
         return super.doExecute(context)
                 .map(result -> enrichResultWithIntent(result, intent, language));
+    }
+
+    @Override
+    public Object createSkillContext(String skillName, AgentContext context, UUID testCaseId, UUID projectId) {
+        String query = String.valueOf(context.getInputOrDefault("query", context.getInputOrDefault("message", "")));
+        ChatIntent intent = ChatIntent.valueOf(String.valueOf(context.getInputOrDefault("intent", ChatIntent.GENERAL.name())));
+        com.svedentsov.qa.tms.agent.support.ChatIntent supportIntent = toSupportIntent(intent);
+
+        return switch (skillName) {
+            case ChatIntentClassificationSkill.NAME -> new ChatIntentClassificationSkill.Input(query);
+            case ChatContextRetrievalSkill.NAME -> new ChatContextRetrievalSkill.Input(query, supportIntent, projectId, testCaseId);
+            case ChatResponseGenerationSkill.NAME -> new ChatResponseGenerationSkill.Input(query, supportIntent, null);
+            case TestCaseGenerationSkill.NAME -> new TestCaseGenerationSkill.Context(
+                    query,
+                    List.of("POSITIVE", "NEGATIVE", "EDGE_CASE"),
+                    5,
+                    "Generated from tms-chat request",
+                    projectId
+            );
+            default -> super.createSkillContext(skillName, context, testCaseId, projectId);
+        };
+    }
+
+    private com.svedentsov.qa.tms.agent.support.ChatIntent toSupportIntent(ChatIntent intent) {
+        return switch (intent) {
+            case SUMMARY -> com.svedentsov.qa.tms.agent.support.ChatIntent.SUMMARY;
+            case COVERAGE -> com.svedentsov.qa.tms.agent.support.ChatIntent.COVERAGE;
+            case DUPLICATES -> com.svedentsov.qa.tms.agent.support.ChatIntent.DUPLICATES;
+            case GENERATION -> com.svedentsov.qa.tms.agent.support.ChatIntent.CREATE;
+            case SEARCH -> com.svedentsov.qa.tms.agent.support.ChatIntent.SEARCH;
+            case ANALYSIS, QUALITY -> com.svedentsov.qa.tms.agent.support.ChatIntent.GENERAL;
+            case HELP, GENERAL -> com.svedentsov.qa.tms.agent.support.ChatIntent.GENERAL;
+        };
     }
 
     /**
@@ -149,7 +191,8 @@ public class TmsChatAgent extends UnifiedTmsAgent {
         modifiedPayload.put("query", query);
         modifiedPayload.put("projectId", projectId);
         modifiedPayload.put("language", language);
-        modifiedPayload.put("mode", isAssistantMode ? MODE_ASSISTANT : MODE_CHAT);
+        modifiedPayload.put("chatMode", isAssistantMode ? MODE_ASSISTANT : MODE_CHAT);
+        modifiedPayload.put("mode", AgentMode.SINGLE.name());
         modifiedPayload.put("intent", intent.name());
 
         return AgentContext.builder()
@@ -162,15 +205,9 @@ public class TmsChatAgent extends UnifiedTmsAgent {
      */
     private String resolveSkillNameFromIntent(ChatIntent intent) {
         return switch (intent) {
-            case SUMMARY -> "ChatContextSkill";
-            case COVERAGE -> "ChatContextSkill";
-            case DUPLICATES -> "ChatActionSkill";
-            case GENERATION -> "ChatActionSkill";
-            case SEARCH -> "ChatContextSkill";
-            case ANALYSIS -> "ChatContextSkill";
-            case QUALITY -> "ChatContextSkill";
-            case HELP -> "ChatResponseSkill";
-            default -> "ChatResponseSkill";
+            case SUMMARY, COVERAGE, SEARCH, ANALYSIS, QUALITY -> ChatContextRetrievalSkill.NAME;
+            case GENERATION -> TestCaseGenerationSkill.NAME;
+            case DUPLICATES, HELP, GENERAL -> ChatResponseGenerationSkill.NAME;
         };
     }
 

@@ -2,6 +2,7 @@ package com.svedentsov.qa.optimization;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.*;
 import com.svedentsov.qa.agent.orchestration.model.ComputableGraph;
@@ -18,6 +19,8 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 @Slf4j
@@ -63,8 +66,12 @@ public class TestDataOpsOrchestratorAgent implements ToolAgent {
                             "tools", availableToolsJson
                     )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                     .flatMap(tuple -> {
-                        ComputableGraph.Node nodeToExecute = parseLlmResponse(tuple.getT1());
-                        return orchestratorService.invokeSingle(nodeToExecute.agentName(), new AgentContext(nodeToExecute.arguments()));
+                        ComputableGraph.Node nodeToExecute = parseLlmResponseOrFallback(tuple.getT1(), context.payload());
+                        Map<String, Object> arguments = new HashMap<>(context.payload());
+                        if (nodeToExecute.arguments() != null) {
+                            arguments.putAll(nodeToExecute.arguments());
+                        }
+                        return orchestratorService.invokeSingle(nodeToExecute.agentName(), new AgentContext(arguments));
                     });
 
         } catch (JsonProcessingException e) {
@@ -76,13 +83,84 @@ public class TestDataOpsOrchestratorAgent implements ToolAgent {
         return toolRegistry.getToolDescriptionsAsJson();
     }
 
+    private ComputableGraph.Node parseLlmResponseOrFallback(String jsonResponse, Map<String, Object> originalPayload) {
+        try {
+            return parseLlmResponse(jsonResponse);
+        } catch (ProcessingException e) {
+            if (originalPayload.containsKey("classDefinition") && originalPayload.containsKey("count")) {
+                log.warn("TestDataOps LLM did not return a valid routing node. Falling back to synthetic-data-builder.", e);
+                return new ComputableGraph.Node(
+                        "synthetic-data-builder",
+                        "synthetic-data-builder",
+                        Map.of(),
+                        List.of()
+                );
+            }
+            throw e;
+        }
+    }
+
     private ComputableGraph.Node parseLlmResponse(String jsonResponse) {
         try {
             String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);
-            return objectMapper.readValue(cleanedJson, new TypeReference<>() {
-            });
+            JsonNode root = objectMapper.readTree(cleanedJson);
+            JsonNode node = root.isArray() ? root.path(0) : root;
+            if (node.has("node")) {
+                node = node.get("node");
+            } else if (node.has("selectedNode")) {
+                node = node.get("selectedNode");
+            } else if (node.has("selectedTool")) {
+                node = node.get("selectedTool");
+            }
+
+            String agentName = firstText(node, "agentName", "agent_name", "agent", "toolName", "tool_name", "tool", "name");
+            if (agentName == null || agentName.isBlank()) {
+                throw new ProcessingException("TestDataOps Orchestrator LLM не указал agentName/tool. JSON: " + cleanedJson);
+            }
+
+            String id = firstText(node, "id", "nodeId", "node_id");
+            Map<String, Object> arguments = firstMap(node, "arguments", "args", "input", "payload", "params");
+            List<String> dependencies = firstList(node, "dependencies", "dependsOn", "depends_on");
+            return new ComputableGraph.Node(
+                    id != null && !id.isBlank() ? id : agentName,
+                    agentName,
+                    arguments,
+                    dependencies
+            );
         } catch (JsonProcessingException e) {
             throw new ProcessingException("TestDataOps Orchestrator LLM вернул невалидный JSON.", e);
         }
+    }
+
+    private String firstText(JsonNode node, String... fieldNames) {
+        for (String fieldName : fieldNames) {
+            JsonNode value = node.get(fieldName);
+            if (value != null && value.isTextual() && !value.asText().isBlank()) {
+                return value.asText();
+            }
+        }
+        return null;
+    }
+
+    private Map<String, Object> firstMap(JsonNode node, String... fieldNames) {
+        for (String fieldName : fieldNames) {
+            JsonNode value = node.get(fieldName);
+            if (value != null && value.isObject()) {
+                return objectMapper.convertValue(value, new TypeReference<>() {
+                });
+            }
+        }
+        return Map.of();
+    }
+
+    private List<String> firstList(JsonNode node, String... fieldNames) {
+        for (String fieldName : fieldNames) {
+            JsonNode value = node.get(fieldName);
+            if (value != null && value.isArray()) {
+                return objectMapper.convertValue(value, new TypeReference<>() {
+                });
+            }
+        }
+        return List.of();
     }
 }

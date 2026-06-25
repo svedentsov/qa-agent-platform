@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.*;
 import com.svedentsov.qa.agent.datageneration.model.ConversationalAgentResponse;
 import com.svedentsov.qa.agent.datageneration.model.ConversationalDataSession;
+import com.svedentsov.qa.orchestration.dto.MessageDto;
 import com.svedentsov.qa.shared.llm.ModelCapability;
 import com.svedentsov.qa.shared.llm.UnifiedLlmClient;
 import com.svedentsov.qa.shared.util.JsonExtractorUtil;
@@ -76,12 +77,9 @@ public class TestDataConversationalAgent implements QaAgent {
         String userMessage = (String) context.payload().get("userMessage");
         ConversationalDataSession existingSession = (ConversationalDataSession) context.payload().get("session");
 
-        final ConversationalDataSession session;
-        if (existingSession == null) {
-            session = createNewSession(context);
-        } else {
-            session = existingSession;
-        }
+        final ConversationalDataSession session = existingSession != null
+                ? existingSession
+                : createSessionFromChatHistory(context);
 
         // Добавляем сообщение пользователя в историю
         session.addMessage("user", userMessage);
@@ -369,6 +367,53 @@ public class TestDataConversationalAgent implements QaAgent {
                 .createdAt(java.time.Instant.now())
                 .lastActivityAt(java.time.Instant.now())
                 .build();
+    }
+
+    @SuppressWarnings("unchecked")
+    private ConversationalDataSession createSessionFromChatHistory(AgentContext context) {
+        ConversationalDataSession session = createNewSession(context);
+        Object historyObject = context.payload().get("history");
+        if (!(historyObject instanceof List<?> history)) {
+            return session;
+        }
+
+        for (Object entry : history) {
+            String role = null;
+            String content = null;
+            if (entry instanceof MessageDto message) {
+                role = message.type();
+                content = message.content();
+            } else if (entry instanceof Map<?, ?> map) {
+                Object roleValue = map.containsKey("type") ? map.get("type") : map.get("role");
+                Object contentValue = map.get("content");
+                role = roleValue != null ? String.valueOf(roleValue) : null;
+                content = contentValue != null ? String.valueOf(contentValue) : null;
+            }
+            if (content != null && !content.isBlank()) {
+                session.addMessage(normalizeRole(role), stripDirectCommand(content));
+            }
+        }
+        return session;
+    }
+
+    private String normalizeRole(String role) {
+        if (role == null) {
+            return "user";
+        }
+        String normalized = role.toLowerCase();
+        return normalized.contains("assistant") ? "assistant" : "user";
+    }
+
+    private String stripDirectCommand(String content) {
+        String trimmed = content == null ? "" : content.trim();
+        if (!trimmed.startsWith("/")) {
+            return trimmed;
+        }
+        int separatorIndex = trimmed.indexOf(' ');
+        if (separatorIndex < 0 || separatorIndex == trimmed.length() - 1) {
+            return "";
+        }
+        return trimmed.substring(separatorIndex + 1).trim();
     }
 
     /**

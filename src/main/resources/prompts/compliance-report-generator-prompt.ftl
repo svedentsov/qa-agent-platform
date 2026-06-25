@@ -33,5 +33,5 @@
 
 --- СОБРАННЫЕ ДОКАЗАТЕЛЬСТВА (JSON) ---
 ```json
-${evidence_json}
+${evidence_json_pretty}
 ```

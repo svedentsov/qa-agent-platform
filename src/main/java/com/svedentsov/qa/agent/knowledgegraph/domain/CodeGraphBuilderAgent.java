@@ -1,5 +1,6 @@
 package com.svedentsov.qa.agent.knowledgegraph.domain;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.ToolAgent;
@@ -20,6 +21,7 @@ import java.util.Map;
 public class CodeGraphBuilderAgent implements ToolAgent {
 
     private final GraphStorageService graphStorageService;
+    private final ObjectMapper objectMapper;
 
     @Override
     public String getName() {
@@ -39,8 +41,22 @@ public class CodeGraphBuilderAgent implements ToolAgent {
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         return Mono.fromCallable(() -> {
-                    CodeAnalysisResult analysisResult = (CodeAnalysisResult) context.payload().get("codeAnalysis");
+                    CodeAnalysisResult analysisResult = toCodeAnalysisResult(context.payload().get("codeAnalysis"));
                     String filePath = analysisResult.filePath();
+
+                    if (Boolean.TRUE.equals(context.payload().get("dryRun"))) {
+                        int methodCount = analysisResult.methods() != null ? analysisResult.methods().size() : 0;
+                        return new AgentResult(
+                                getName(),
+                                AgentResult.Status.SUCCESS,
+                                "Dry run completed. Code graph update was prepared but not persisted.",
+                                Map.of(
+                                        "dryRun", true,
+                                        "filePath", filePath,
+                                        "methodsProcessed", methodCount
+                                )
+                        );
+                    }
 
                     GraphNode fileNode = new GraphNode(filePath, "CodeFile", Map.of("path", filePath));
                     graphStorageService.createNode(fileNode);
@@ -70,5 +86,12 @@ public class CodeGraphBuilderAgent implements ToolAgent {
                     return new AgentResult(getName(), AgentResult.Status.SUCCESS, summary, Map.of());
                 })
                 .subscribeOn(Schedulers.boundedElastic());
+    }
+
+    private CodeAnalysisResult toCodeAnalysisResult(Object rawAnalysis) {
+        if (rawAnalysis instanceof CodeAnalysisResult analysisResult) {
+            return analysisResult;
+        }
+        return objectMapper.convertValue(rawAnalysis, CodeAnalysisResult.class);
     }
 }

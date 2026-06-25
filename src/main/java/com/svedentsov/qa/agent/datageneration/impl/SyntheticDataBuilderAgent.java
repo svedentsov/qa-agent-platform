@@ -2,6 +2,7 @@ package com.svedentsov.qa.agent.datageneration.impl;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.*;
 import com.svedentsov.qa.shared.exception.ProcessingException;
@@ -73,8 +74,24 @@ public class SyntheticDataBuilderAgent implements ToolAgent {
                 log.warn("Не удалось извлечь JSON из ответа LLM. Ответ: {}", jsonResponse);
                 return Collections.emptyList();
             }
-            return objectMapper.readValue(cleanedJson, new TypeReference<>() {
-            });
+            JsonNode root = objectMapper.readTree(cleanedJson);
+            if (root.isArray()) {
+                return objectMapper.convertValue(root, new TypeReference<>() {
+                });
+            }
+            if (root.isObject()) {
+                for (String fieldName : List.of("mockData", "syntheticData", "data", "records", "items", "objects", "users")) {
+                    JsonNode candidate = root.get(fieldName);
+                    if (candidate != null && candidate.isArray()) {
+                        return objectMapper.convertValue(candidate, new TypeReference<>() {
+                        });
+                    }
+                }
+                Map<String, Object> singleRecord = objectMapper.convertValue(root, new TypeReference<>() {
+                });
+                return List.of(singleRecord);
+            }
+            throw new ProcessingException("LLM JSON для SyntheticData должен быть массивом или объектом.");
         } catch (JsonProcessingException e) {
             log.error("Не удалось распарсить JSON-ответ от LLM для SyntheticData: {}", jsonResponse, e);
             throw new ProcessingException("LLM вернула невалидный JSON для SyntheticData.", e);

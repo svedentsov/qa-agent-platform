@@ -65,8 +65,12 @@ public class WebCrawlerAgent implements ToolAgent {
                         .extractLinks(extractLinks)
                         .build())
                 .map(result -> {
+                    String text = result.getText() != null ? result.getText() : "";
+                    String title = result.getTitle() != null ? result.getTitle() : "";
+                    var links = result.getLinks() != null ? result.getLinks() : java.util.Collections.emptyList();
+                    var metadata = result.getMetadata() != null ? result.getMetadata() : Map.of();
                     String summary = String.format("Успешно извлечено содержимое с %s. Длина текста: %d символов",
-                            url, result.getText().length());
+                            url, text.length());
                     log.info(summary);
 
                     return new AgentResult(
@@ -75,10 +79,10 @@ public class WebCrawlerAgent implements ToolAgent {
                             summary,
                             Map.of(
                                     "url", url,
-                                    "title", result.getTitle() != null ? result.getTitle() : "",
-                                    "text", result.getText(),
-                                    "links", result.getLinks() != null ? result.getLinks() : java.util.Collections.emptyList(),
-                                    "metadata", result.getMetadata() != null ? result.getMetadata() : Map.of()
+                                    "title", title,
+                                    "text", text,
+                                    "links", links,
+                                    "metadata", metadata
                             )
                     );
                 })

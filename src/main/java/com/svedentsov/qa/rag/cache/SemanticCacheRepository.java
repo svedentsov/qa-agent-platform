@@ -26,19 +26,64 @@ public class SemanticCacheRepository {
     private final ObjectMapper objectMapper;
 
     public Mono<SemanticCacheEntry> findSimilar(float[] embedding, double threshold) {
-        String vectorStr = Arrays.toString(embedding);
+        return findSimilar(embedding, threshold, null);
+    }
+
+    public Mono<SemanticCacheEntry> findByQueryText(String queryText) {
         String sql = """
-                SELECT id, query_text, answer_text, source_citations, hit_count, created_at, last_accessed_at,
-                       1 - (embedding <=> :vector::vector) as similarity
+                SELECT id, query_text, answer_text, source_citations, hit_count, created_at, last_accessed_at
                 FROM semantic_cache
-                WHERE 1 - (embedding <=> :vector::vector) > :threshold
-                ORDER BY similarity DESC
+                WHERE query_text = :queryText
                 LIMIT 1
                 """;
 
         return databaseClient.sql(sql)
+                .bind("queryText", queryText)
+                .map((row, metadata) -> {
+                    try {
+                        String citationsJson = row.get("source_citations", String.class);
+                        List<SourceCitation> citations = Collections.emptyList();
+                        if (citationsJson != null) {
+                            citations = objectMapper.readValue(citationsJson, new TypeReference<>() {
+                            });
+                        }
+                        return SemanticCacheEntry.builder()
+                                .id(row.get("id", UUID.class))
+                                .queryText(row.get("query_text", String.class))
+                                .answerText(row.get("answer_text", String.class))
+                                .sourceCitations(citations)
+                                .hitCount(row.get("hit_count", Integer.class))
+                                .createdAt(row.get("created_at", OffsetDateTime.class))
+                                .lastAccessedAt(row.get("last_accessed_at", OffsetDateTime.class))
+                                .build();
+                    } catch (JsonProcessingException e) {
+                        log.error("Semantic cache source_citations deserialization failed", e);
+                        return null;
+                    }
+                })
+                .one();
+    }
+
+    public Mono<SemanticCacheEntry> findSimilar(float[] embedding, double threshold, String queryTextPrefix) {
+        String vectorStr = Arrays.toString(embedding);
+        boolean scoped = queryTextPrefix != null && !queryTextPrefix.isBlank();
+        String scopePredicate = scoped ? "query_text LIKE :queryTextPrefix AND " : "";
+        String sql = """
+                SELECT id, query_text, answer_text, source_citations, hit_count, created_at, last_accessed_at,
+                       1 - (embedding <=> :vector::vector) as similarity
+                FROM semantic_cache
+                WHERE %s 1 - (embedding <=> :vector::vector) > :threshold
+                ORDER BY similarity DESC
+                LIMIT 1
+                """.formatted(scopePredicate);
+
+        DatabaseClient.GenericExecuteSpec spec = databaseClient.sql(sql)
                 .bind("vector", vectorStr)
-                .bind("threshold", threshold)
+                .bind("threshold", threshold);
+        if (scoped) {
+            spec = spec.bind("queryTextPrefix", queryTextPrefix + "%");
+        }
+        return spec
                 .map((row, metadata) -> {
                     try {
                         String citationsJson = row.get("source_citations", String.class);

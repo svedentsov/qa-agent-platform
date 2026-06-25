@@ -21,6 +21,7 @@ import reactor.core.scheduler.Schedulers;
 
 import java.io.IOException;
 import java.util.HashSet;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -48,12 +49,25 @@ public class FeedbackToTestAgent implements ToolAgent {
 
     @Override
     public boolean canHandle(AgentContext context) {
-        return context.payload().get("feedbackId") instanceof UUID;
+        return context.payload().containsKey("feedbackId")
+                || context.payload().containsKey("feedbackItem")
+                || context.payload().containsKey("feedbackItems");
     }
 
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
-        UUID feedbackId = (UUID) context.payload().get("feedbackId");
+        if (isDryRun(context.payload())) {
+            return Mono.just(buildDryRunResult(context.payload()));
+        }
+        UUID feedbackId = toUuid(context.payload().get("feedbackId"));
+        if (feedbackId == null) {
+            return Mono.just(new AgentResult(
+                    getName(),
+                    AgentResult.Status.FAILURE,
+                    "feedbackId is required for a real feedback-to-test conversion.",
+                    Map.of("requiredField", "feedbackId")
+            ));
+        }
 
         return feedbackAnalysisService.getContextForFeedback(feedbackId)
                 .switchIfEmpty(Mono.error(new ProcessingException("Контекст для feedbackId " + feedbackId + " не найден.")))
@@ -102,5 +116,42 @@ public class FeedbackToTestAgent implements ToolAgent {
         } catch (JsonProcessingException e) {
             throw new ProcessingException("Feedback-to-Test LLM вернул невалидный JSON.", e);
         }
+    }
+
+    private AgentResult buildDryRunResult(Map<String, Object> payload) {
+        Map<String, Object> details = new HashMap<>();
+        details.put("dryRun", true);
+        details.put("wouldLoadFeedbackContext", payload.containsKey("feedbackId"));
+        details.put("wouldPersistGoldenRecord", payload.containsKey("feedbackId"));
+        if (payload.containsKey("feedbackId")) {
+            details.put("feedbackId", String.valueOf(payload.get("feedbackId")));
+        }
+        if (payload.containsKey("feedbackItem")) {
+            details.put("feedbackItem", payload.get("feedbackItem"));
+        }
+        if (payload.containsKey("feedbackItems")) {
+            details.put("feedbackItems", payload.get("feedbackItems"));
+        }
+        return new AgentResult(
+                getName(),
+                AgentResult.Status.SUCCESS,
+                "Dry run: feedback-to-test conversion validated without loading context or writing a golden record.",
+                details
+        );
+    }
+
+    private UUID toUuid(Object value) {
+        if (value instanceof UUID uuid) {
+            return uuid;
+        }
+        if (value instanceof String string && !string.isBlank()) {
+            return UUID.fromString(string);
+        }
+        return null;
+    }
+
+    private boolean isDryRun(Map<String, Object> payload) {
+        Object value = payload.get("dryRun");
+        return value instanceof Boolean bool ? bool : Boolean.parseBoolean(String.valueOf(value));
     }
 }

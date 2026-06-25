@@ -122,4 +122,47 @@ describe('useChatInteraction', () => {
             undefined,
         );
     });
+
+    it('keeps agent mode when regenerating an agent answer', () => {
+        const queryClient = new QueryClient();
+        const agentUserMessage: Message = {
+            ...userMessage,
+            interactionMode: 'AGENT',
+        };
+        const agentAssistantMessage: Message = {
+            ...oldAssistantMessage,
+            parentId: agentUserMessage.id,
+        };
+        const messages = [agentUserMessage, agentAssistantMessage];
+        const sessions: ChatSession[] = [{
+            sessionId: 'session-1',
+            chatName: 'РќРѕРІС‹Р№ С‡Р°С‚',
+            activeBranches: {
+                [agentUserMessage.id]: agentAssistantMessage.id,
+            },
+        }];
+
+        queryClient.setQueryData(['messages', 'session-1'], messages);
+        queryClient.setQueryData(['chatSessions'], sessions);
+
+        const { result } = renderInteraction(queryClient, messages);
+
+        act(() => {
+            result.current.handleRegenerate(agentAssistantMessage);
+        });
+
+        expect(mocks.startStream).toHaveBeenCalledWith(
+            'session-1',
+            agentUserMessage.text,
+            'generated-id-1',
+            [agentUserMessage],
+            undefined,
+            undefined,
+            agentUserMessage.id,
+            undefined,
+            undefined,
+            'AGENT',
+            undefined,
+        );
+    });
 });

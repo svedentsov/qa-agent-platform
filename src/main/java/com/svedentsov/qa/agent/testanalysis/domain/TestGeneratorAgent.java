@@ -48,7 +48,7 @@ public class TestGeneratorAgent implements ToolAgent {
 
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
-        CodeAnalysisResult codeAnalysis = (CodeAnalysisResult) context.payload().get("codeAnalysis");
+        CodeAnalysisResult codeAnalysis = toCodeAnalysisResult(context.payload().get("codeAnalysis"));
         String ref = (String) context.payload().get("ref");
         String filePath = codeAnalysis.filePath();
 
@@ -76,5 +76,12 @@ public class TestGeneratorAgent implements ToolAgent {
                     String testFileName = className + "Test.java";
                     return new GeneratedTestFile(testFileName, generatedCode);
                 });
+    }
+
+    private CodeAnalysisResult toCodeAnalysisResult(Object value) {
+        if (value instanceof CodeAnalysisResult result) {
+            return result;
+        }
+        return objectMapper.convertValue(value, CodeAnalysisResult.class);
     }
 }

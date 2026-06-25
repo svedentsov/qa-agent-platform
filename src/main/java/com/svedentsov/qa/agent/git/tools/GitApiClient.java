@@ -27,7 +27,11 @@ import reactor.core.scheduler.Schedulers;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -42,7 +46,7 @@ public class GitApiClient {
 
     public Mono<String> getFileContent(String filePath, String ref) {
         return Mono.fromCallable(() -> {
-            try (Git git = cloneInMemory()) {
+            try (Git git = openRepository()) {
                 Repository repo = git.getRepository();
                 ObjectId refId = resolveRef(repo, ref);
 
@@ -67,7 +71,7 @@ public class GitApiClient {
 
     public Mono<List<String>> getChangedFiles(String oldRef, String newRef) {
         return Mono.fromCallable(() -> {
-            try (Git git = cloneInMemory()) {
+            try (Git git = openRepository()) {
                 Repository repo = git.getRepository();
                 AbstractTreeIterator oldTree = getTreeIterator(repo, oldRef);
                 AbstractTreeIterator newTree = getTreeIterator(repo, newRef);
@@ -87,7 +91,7 @@ public class GitApiClient {
 
     public Mono<List<String>> getCommitMessages(String oldRef, String newRef) {
         return Mono.fromCallable(() -> {
-            try (Git git = cloneInMemory()) {
+            try (Git git = openRepository()) {
                 Repository repo = git.getRepository();
                 ObjectId oldId = resolveRef(repo, oldRef);
                 ObjectId newId = resolveRef(repo, newRef);
@@ -106,7 +110,7 @@ public class GitApiClient {
 
     public Mono<String> getDiff(String oldRef, String newRef) {
         return Mono.fromCallable(() -> {
-            try (Git git = cloneInMemory()) {
+            try (Git git = openRepository()) {
                 Repository repo = git.getRepository();
                 AbstractTreeIterator oldTree = getTreeIterator(repo, oldRef);
                 AbstractTreeIterator newTree = getTreeIterator(repo, newRef);
@@ -125,7 +129,7 @@ public class GitApiClient {
 
     public Mono<BlameResult> blameFile(String filePath, String ref) {
         return Mono.fromCallable(() -> {
-            try (Git git = cloneInMemory()) {
+            try (Git git = openRepository()) {
                 Repository repo = git.getRepository();
                 ObjectId refId = resolveRef(repo, ref);
                 BlameCommand blameCommand = new BlameCommand(repo);
@@ -138,14 +142,40 @@ public class GitApiClient {
         }).subscribeOn(Schedulers.boundedElastic());
     }
 
-    private Git cloneInMemory() throws GitAPIException {
+    private Git openRepository() throws GitAPIException, IOException {
+        String repositoryUrl = gitProperties.repositoryUrl();
+        Path localRepositoryPath = resolveLocalRepositoryPath(repositoryUrl);
+        if (localRepositoryPath != null) {
+            log.debug("Opening local Git repository at {}...", localRepositoryPath);
+            return Git.open(localRepositoryPath.toFile());
+        }
         log.debug("Клонирование репозитория {} в память...", gitProperties.repositoryUrl());
         return Git.cloneRepository()
-                .setURI(gitProperties.repositoryUrl())
+                .setURI(repositoryUrl)
                 .setCredentialsProvider(credentialsProvider)
                 .setDirectory(null)
                 .setBare(true)
                 .call();
+    }
+
+    private Path resolveLocalRepositoryPath(String repositoryUrl) {
+        if (repositoryUrl == null || repositoryUrl.isBlank() || repositoryUrl.contains("your-organization/your-repository")) {
+            return Path.of(System.getProperty("user.dir"));
+        }
+        if (repositoryUrl.startsWith("file:")) {
+            try {
+                Path path = Path.of(URI.create(repositoryUrl));
+                return Files.exists(path) ? path : null;
+            } catch (IllegalArgumentException e) {
+                return null;
+            }
+        }
+        try {
+            Path path = Path.of(repositoryUrl);
+            return Files.exists(path) ? path : null;
+        } catch (InvalidPathException e) {
+            return null;
+        }
     }
 
     private ObjectId resolveRef(Repository repo, String ref) throws IOException {

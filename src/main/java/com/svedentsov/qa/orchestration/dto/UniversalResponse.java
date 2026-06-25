@@ -11,6 +11,7 @@ import com.svedentsov.qa.rag.domain.model.SourceCitation;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
@@ -20,6 +21,7 @@ import java.util.UUID;
         @JsonSubTypes.Type(value = UniversalResponse.ThinkingThought.class, name = "thinking_thought"),
         @JsonSubTypes.Type(value = UniversalResponse.Content.class, name = "content"),
         @JsonSubTypes.Type(value = UniversalResponse.Sources.class, name = "sources"),
+        @JsonSubTypes.Type(value = UniversalResponse.WorkflowTrace.class, name = "workflow_trace"),
         @JsonSubTypes.Type(value = UniversalResponse.Code.class, name = "code"),
         @JsonSubTypes.Type(value = UniversalResponse.Done.class, name = "done"),
         @JsonSubTypes.Type(value = UniversalResponse.Error.class, name = "error"),
@@ -44,6 +46,9 @@ public sealed interface UniversalResponse {
 
     record Sources(List<SourceCitation> sources, List<QueryFormationStep> queryFormationHistory,
                    String finalPrompt) implements UniversalResponse {
+    }
+
+    record WorkflowTrace(String event, String message, Map<String, Object> details) implements UniversalResponse {
     }
 
     record Code(String generatedCode, String language, String finalPrompt) implements UniversalResponse {

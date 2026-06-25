@@ -1,6 +1,7 @@
 package com.svedentsov.qa.agent.analytics.domain;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.agent.AgentResult;
@@ -51,10 +52,8 @@ public class CanaryAnalyzerAgent implements ToolAgent {
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public Mono<AgentResult> execute(AgentContext context) {
-        Map<String, CanaryAnalysisRequest.MetricData> metricsData =
-                (Map<String, CanaryAnalysisRequest.MetricData>) context.payload().get("metricsData");
+        Map<String, CanaryAnalysisRequest.MetricData> metricsData = convertMetricsData(context.payload().get("metricsData"));
         List<MetricJudgement> statisticalResults = canaryAnalysisService.performStatisticalAnalysis(metricsData);
         try {
             String statsJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(statisticalResults);
@@ -69,6 +68,16 @@ public class CanaryAnalyzerAgent implements ToolAgent {
                     ));
         } catch (JsonProcessingException e) {
             return Mono.error(new ProcessingException("Ошибка сериализации результатов статистики", e));
+        }
+    }
+
+    private Map<String, CanaryAnalysisRequest.MetricData> convertMetricsData(Object rawMetricsData) {
+        try {
+            return objectMapper.convertValue(rawMetricsData, new TypeReference<>() {
+            });
+        } catch (IllegalArgumentException e) {
+            log.error("Payload conversion failed for agent {}: {}", getName(), e.getMessage());
+            throw new IllegalArgumentException("Invalid payload format for 'metricsData'", e);
         }
     }
 

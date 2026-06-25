@@ -46,7 +46,7 @@ public class SprintPlannerAgent implements ToolAgent {
 
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
-        BugPatternReport bugPatternReport = (BugPatternReport) context.payload().get("bugPatternReport");
+        BugPatternReport bugPatternReport = toBugPatternReport(context.payload().get("bugPatternReport"));
 
         try {
             String reportJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(bugPatternReport);
@@ -72,5 +72,12 @@ public class SprintPlannerAgent implements ToolAgent {
         } catch (JsonProcessingException e) {
             throw new ProcessingException("Sprint Planner LLM вернул невалидный JSON.", e);
         }
+    }
+
+    private BugPatternReport toBugPatternReport(Object value) {
+        if (value instanceof BugPatternReport report) {
+            return report;
+        }
+        return objectMapper.convertValue(value, BugPatternReport.class);
     }
 }

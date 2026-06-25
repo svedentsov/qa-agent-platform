@@ -1,8 +1,8 @@
 plugins {
     id 'java'
-    id 'org.springframework.boot' version '3.3.1'
-    id 'io.spring.dependency-management' version '1.1.5'
-    id "com.github.node-gradle.node" version "7.0.2"
+    id 'org.springframework.boot' version '3.5.15'
+    id 'io.spring.dependency-management' version '1.1.7'
+    id "com.github.node-gradle.node" version "7.1.0"
 }
 
 group = 'com.svedentsov.qa'
@@ -13,34 +13,35 @@ java {
 }
 
 ext {
-    springAiVersion = '1.0.1'
-    mapstructVersion = '1.5.5.Final'
-    testcontainersVersion = '1.19.8'
-    lombokVersion = '1.18.32'
-    resilience4jVersion = '2.3.0'
-    jgitVersion = '6.9.0.202403050737-r'
-    swaggerParserVersion = '2.1.22'
-    springdocOpenapiVersion = '2.6.0'
+    springAiVersion = '1.1.8'
+    mapstructVersion = '1.6.3'
+    testcontainersVersion = '1.21.4'
+    lombokVersion = '1.18.46'
+    resilience4jVersion = '2.4.0'
+    jgitVersion = '7.7.0.202606012155-r'
+    swaggerParserVersion = '2.1.45'
+    springdocOpenapiVersion = '2.8.17'
     jtokkitVersion = '1.1.0'
-    javaparserVersion = '3.27.0'
-    pmdVersion = '7.16.0'
-    bucket4jVersion = '8.14.0'
-    playwrightVersion = '1.44.0'
+    javaparserVersion = '3.28.2'
+    pmdVersion = '7.25.0'
+    bucket4jVersion = '8.19.0'
+    playwrightVersion = '1.60.0'
     commonsMathVersion = '3.6.1'
-    awaitilityVersion = '4.2.1'
+    awaitilityVersion = '4.3.0'
     lombokMapstructBindingVersion = '0.2.0'
-    djlVersion = '0.27.0'
-    guavaVersion = '33.2.1-jre'
-    jsoupVersion = '1.17.2'
-    javaDiffUtilsVersion = '4.12'
-    apacheHttpClient5Version = '5.3.1'
-    tikaVersion = '2.9.2'
+    djlVersion = '0.36.0'
+    guavaVersion = '33.6.0-jre'
+    jsoupVersion = '1.22.2'
+    javaDiffUtilsVersion = '4.17'
+    apacheHttpClient5Version = '5.6.1'
+    tikaVersion = '2.9.4'
+    poiOoxmlVersion = '5.5.1'
+    pdfboxVersion = '2.0.36'
 }
 
 repositories {
     mavenCentral()
-    maven { url 'https://repo.spring.io/milestone' }
-    maven { url 'https://djl-ai.s3.amazonaws.com/mlrepo/repo/' }
+    maven { url = uri('https://djl-ai.s3.amazonaws.com/mlrepo/repo/') }
 }
 
 dependencyManagement {
@@ -70,7 +71,7 @@ dependencies {
     implementation "com.knuddels:jtokkit:${jtokkitVersion}"
 
     // Локальные ML модели для Reranking (Cross-Encoder)
-    implementation "ai.djl.pytorch:pytorch-engine:0.29.0"
+    implementation "ai.djl.pytorch:pytorch-engine:${djlVersion}"
     implementation "ai.djl.huggingface:tokenizers:${djlVersion}"
 
     // Apache Tika для парсинга документов (PDF, DOCX)
@@ -117,8 +118,8 @@ dependencies {
 
     // Jackson XML для экспорта/импорта
     implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-xml'
-    implementation 'org.apache.poi:poi-ooxml:5.2.5'
-    implementation 'org.apache.pdfbox:pdfbox:2.0.30'
+    implementation "org.apache.poi:poi-ooxml:${poiOoxmlVersion}"
+    implementation "org.apache.pdfbox:pdfbox:${pdfboxVersion}"
 
     // Testing
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
@@ -142,8 +143,9 @@ tasks.named('npm_run_build') {
 // Связываем сборку фронтенда с жизненным циклом сборки бэкенда
 processResources.dependsOn(tasks.named('npm_run_build'))
 
-tasks.withType(Test) {
+tasks.withType(Test).configureEach {
     useJUnitPlatform()
+    jvmArgs '-Xshare:off'
 }
 
 tasks.withType(JavaCompile).configureEach {

@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -72,7 +73,7 @@ public class TestDataBindingAgent implements QaAgent {
 
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
-        UUID testCaseId = (UUID) context.payload().get("testCaseId");
+        UUID testCaseId = parseUuid(context.payload().get("testCaseId"));
         Map<String, Object> testCase = (Map<String, Object>) context.payload().get("testCase");
         List<Map<String, Object>> existingDatasets =
                 (List<Map<String, Object>>) context.payload().getOrDefault("existingDatasets", List.of());
@@ -80,15 +81,19 @@ public class TestDataBindingAgent implements QaAgent {
         log.info("TestDataBindingAgent: анализ тест-кейса {}", testCaseId);
 
         return analyzeAndBind(testCaseId, testCase, existingDatasets)
-                .map(binding -> new AgentResult(
-                        getName(),
-                        AgentResult.Status.SUCCESS,
-                        binding.getSummary(),
-                        Map.of(
-                                "binding", binding,
-                                "testCaseId", testCaseId
-                        )
-                ))
+                .map(binding -> {
+                    Map<String, Object> details = new LinkedHashMap<>();
+                    details.put("binding", binding);
+                    if (testCaseId != null) {
+                        details.put("testCaseId", testCaseId);
+                    }
+                    return new AgentResult(
+                            getName(),
+                            AgentResult.Status.SUCCESS,
+                            binding.getSummary(),
+                            details
+                    );
+                })
                 .onErrorResume(e -> {
                     log.error("TestDataBindingAgent: ошибка связывания", e);
                     return Mono.just(new AgentResult(
@@ -100,6 +105,16 @@ public class TestDataBindingAgent implements QaAgent {
                 });
     }
 
+    private UUID parseUuid(Object value) {
+        if (value instanceof UUID uuid) {
+            return uuid;
+        }
+        if (value instanceof String stringValue && !stringValue.isBlank()) {
+            return UUID.fromString(stringValue);
+        }
+        return null;
+    }
+
     /**
      * Анализирует тест-кейс и создаёт привязку к данным.
      */
@@ -109,8 +124,10 @@ public class TestDataBindingAgent implements QaAgent {
             List<Map<String, Object>> existingDatasets) {
 
         Map<String, Object> promptParams = new HashMap<>();
-        promptParams.put("testCase", testCase);
-        promptParams.put("existingDatasets", existingDatasets);
+        promptParams.put("testCase", toJson(testCase != null ? testCase : Map.of()));
+        promptParams.put("existingDatasets", existingDatasets == null || existingDatasets.isEmpty()
+                ? ""
+                : toJson(existingDatasets));
 
         return llmClient.callWithTemplateForJson(BINDING_TEMPLATE, promptParams, ModelCapability.BALANCED)
                 .map(this::parseBindingResponse)
@@ -163,8 +180,7 @@ public class TestDataBindingAgent implements QaAgent {
                         .name((String) f.get("name"))
                         .type((String) f.get("type"))
                         .constraints((String) f.get("constraints"))
-                        .source(FieldRequirement.DataSource.valueOf(
-                                (String) f.getOrDefault("source", "GENERATE")))
+                        .source(parseDataSource(f.get("source")))
                         .build())
                 .collect(Collectors.toList());
     }
@@ -179,7 +195,7 @@ public class TestDataBindingAgent implements QaAgent {
 
         return datasets.stream()
                 .map(d -> DatasetReference.builder()
-                        .datasetId(UUID.fromString((String) d.get("datasetId")))
+                        .datasetId(parseUuidOrRandom(d.get("datasetId")))
                         .name((String) d.get("name"))
                         .relevanceScore(((Number) d.getOrDefault("relevanceScore", 0.0)).doubleValue())
                         .matchingFields((List<String>) d.getOrDefault("matchingFields", List.of()))
@@ -198,11 +214,50 @@ public class TestDataBindingAgent implements QaAgent {
         return variations.stream()
                 .map(v -> DataVariation.builder()
                         .name((String) v.get("name"))
-                        .type(DataVariationType.valueOf((String) v.getOrDefault("type", "POSITIVE")))
+                        .type(parseVariationType(v.get("type")))
                         .data((Map<String, Object>) v.get("data"))
                         .description((String) v.get("description"))
                         .build())
                 .collect(Collectors.toList());
+    }
+
+    private String toJson(Object value) {
+        try {
+            return objectMapper.writeValueAsString(value);
+        } catch (JsonProcessingException e) {
+            log.warn("TestDataBindingAgent: не удалось сериализовать параметры промпта", e);
+            return "{}";
+        }
+    }
+
+    private FieldRequirement.DataSource parseDataSource(Object value) {
+        if (value == null) {
+            return FieldRequirement.DataSource.GENERATE;
+        }
+        try {
+            return FieldRequirement.DataSource.valueOf(String.valueOf(value).trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            return FieldRequirement.DataSource.GENERATE;
+        }
+    }
+
+    private UUID parseUuidOrRandom(Object value) {
+        try {
+            return value == null ? UUID.randomUUID() : UUID.fromString(String.valueOf(value));
+        } catch (IllegalArgumentException e) {
+            return UUID.randomUUID();
+        }
+    }
+
+    private DataVariationType parseVariationType(Object value) {
+        if (value == null) {
+            return DataVariationType.POSITIVE;
+        }
+        try {
+            return DataVariationType.valueOf(String.valueOf(value).trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            return DataVariationType.POSITIVE;
+        }
     }
 
     private boolean isGenerationNeeded(Map<String, Object> response) {

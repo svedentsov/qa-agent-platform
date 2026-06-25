@@ -14,7 +14,7 @@ import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.reflect.MethodSignature;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.Prompt;
-import org.springframework.ai.ollama.api.OllamaOptions;
+import org.springframework.ai.ollama.api.OllamaChatOptions;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -71,7 +71,7 @@ public class LlmGatewayAspect {
 
     @Around("@annotation(com.svedentsov.qa.shared.llm.aop.LlmUsageTracking)")
     public Object trackUsage(ProceedingJoinPoint joinPoint) throws Throwable {
-        OllamaOptions options = (OllamaOptions) joinPoint.getArgs()[1];
+        OllamaChatOptions options = (OllamaChatOptions) joinPoint.getArgs()[1];
         String modelName = options.getModel();
         Object returnValue = joinPoint.proceed();
         if (returnValue instanceof Mono<?> mono) {

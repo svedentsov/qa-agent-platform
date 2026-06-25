@@ -57,6 +57,25 @@ public class UserBehaviorSimulatorAgent implements ToolAgent {
         String startUrl = (String) context.payload().get("startUrl");
         String goal = (String) context.payload().get("goal");
 
+        if (isDryRun(context.payload())) {
+            SimulationReport report = new SimulationReport(
+                    goal,
+                    List.of(),
+                    "SUCCESS",
+                    "Dry run: browser simulation request validated without launching Playwright."
+            );
+            return Mono.just(new AgentResult(
+                    getName(),
+                    AgentResult.Status.SUCCESS,
+                    report.summary(),
+                    Map.of(
+                            "simulationReport", report,
+                            "dryRun", true,
+                            "startUrl", startUrl
+                    )
+            ));
+        }
+
         return Mono.usingWhen(
                 Mono.fromCallable(() -> {
                     log.info("Создание нового изолированного сеанса Playwright для симуляции...");
@@ -135,5 +154,10 @@ public class UserBehaviorSimulatorAgent implements ToolAgent {
         } catch (JsonProcessingException e) {
             throw new ProcessingException("User Simulator LLM вернул невалидный JSON.", e);
         }
+    }
+
+    private boolean isDryRun(Map<String, Object> payload) {
+        Object value = payload.get("dryRun");
+        return Boolean.TRUE.equals(value) || "true".equalsIgnoreCase(String.valueOf(value));
     }
 }

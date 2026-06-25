@@ -49,8 +49,8 @@ public class RiskMatrixGeneratorAgent implements ToolAgent {
 
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
-        CodeQualityImpactReport qualityReport = (CodeQualityImpactReport) context.payload().get("qualityImpactReport");
-        CustomerImpactReport customerImpactReport = (CustomerImpactReport) context.payload().get("customerImpactReport");
+        CodeQualityImpactReport qualityReport = toCodeQualityImpactReport(context.payload().get("qualityImpactReport"));
+        CustomerImpactReport customerImpactReport = toCustomerImpactReport(context.payload().get("customerImpactReport"));
 
         Map<String, FileQualityImpact> qualityMap = qualityReport.riskProfiles().stream()
                 .collect(Collectors.toMap(FileQualityImpact::filePath, Function.identity()));
@@ -76,6 +76,20 @@ public class RiskMatrixGeneratorAgent implements ToolAgent {
             RiskMatrixReport finalReport = new RiskMatrixReport(summary, riskItems);
             return new AgentResult(getName(), AgentResult.Status.SUCCESS, "Матрица рисков успешно построена.", Map.of("riskMatrixReport", finalReport));
         });
+    }
+
+    private CodeQualityImpactReport toCodeQualityImpactReport(Object value) {
+        if (value instanceof CodeQualityImpactReport report) {
+            return report;
+        }
+        return objectMapper.convertValue(value, CodeQualityImpactReport.class);
+    }
+
+    private CustomerImpactReport toCustomerImpactReport(Object value) {
+        if (value instanceof CustomerImpactReport report) {
+            return report;
+        }
+        return objectMapper.convertValue(value, CustomerImpactReport.class);
     }
 
     private Mono<String> summarize(List<RiskMatrixItem> items) {

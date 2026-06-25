@@ -20,6 +20,7 @@ import com.svedentsov.qa.agentops.domain.metrics.repository.AgentOpsRunReadModel
 import com.svedentsov.qa.agentops.domain.metrics.service.SlaMetricsCalculator;
 import com.svedentsov.qa.agentops.domain.recommendation.service.EfficiencyRecommendationService;
 import com.svedentsov.qa.shared.metrics.MetricService;
+import com.svedentsov.qa.testsupport.DataR2dbcSliceSupportConfig;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -46,7 +47,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.when;
 
 @DataR2dbcTest
-@Import({ObservabilitySnapshotService.class})
+@Import({ObservabilitySnapshotService.class, DataR2dbcSliceSupportConfig.class})
 @Testcontainers(disabledWithoutDocker = true)
 class ObservabilityEndpointDbSmokeTest {
 
@@ -121,10 +122,10 @@ class ObservabilityEndpointDbSmokeTest {
         when(agentMetricsService.getCostMetrics(any(), any())).thenReturn(Mono.just(cost));
         when(agentMetricsService.getActiveExecutions()).thenReturn(List.of());
         when(anomalyDetectionService.checkAllAgentsForAnomalies(any())).thenReturn(Mono.just(List.of()));
-        when(alertService.getAlerts(any(), any(), any(), any()))
+        when(alertService.getAlerts(any(), any(), any(), anyInt()))
                 .thenReturn(Mono.just(new AlertDto.AlertListResponse(List.of(), 0, 0, 0, 0)));
-        when(historyService.getExecutionsBetween(any(), any(), any())).thenReturn(Flux.empty());
-        when(historyService.getProjectHistory(any(), any(), any())).thenReturn(Flux.empty());
+        when(historyService.getExecutionsBetween(any(), any(), anyInt())).thenReturn(Flux.empty());
+        when(historyService.getProjectHistory(any(), anyInt(), anyInt())).thenReturn(Flux.empty());
         when(runReadModelRepository.findRuns(any(), any(), any(), anyInt())).thenReturn(Flux.empty());
         when(agentRegistryService.getDefinitionMap()).thenReturn(java.util.Map.of());
 

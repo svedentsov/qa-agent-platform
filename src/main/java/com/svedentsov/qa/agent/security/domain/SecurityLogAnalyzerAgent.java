@@ -2,6 +2,7 @@ package com.svedentsov.qa.agent.security.domain;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.agent.AgentResult;
@@ -66,11 +67,41 @@ public class SecurityLogAnalyzerAgent implements ToolAgent {
     private List<SecurityFinding> parseLlmResponse(String jsonResponse) {
         try {
             String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);
-            return objectMapper.readValue(cleanedJson, new TypeReference<>() {
-            });
+            if (cleanedJson.isEmpty() || "[]".equals(cleanedJson)) {
+                return List.of();
+            }
+            JsonNode root = objectMapper.readTree(cleanedJson);
+            JsonNode findingsNode = extractFindingsNode(root);
+            if (findingsNode == null || findingsNode.isNull()) {
+                return List.of();
+            }
+            if (findingsNode.isArray()) {
+                return objectMapper.convertValue(findingsNode, new TypeReference<>() {
+                });
+            }
+            if (findingsNode.isObject()) {
+                return List.of(objectMapper.convertValue(findingsNode, SecurityFinding.class));
+            }
+            return List.of();
         } catch (JsonProcessingException e) {
             log.error("Не удалось распарсить JSON-ответ от Log Analyzer LLM: {}", jsonResponse, e);
             throw new ProcessingException("Log Analyzer LLM вернул невалидный JSON.", e);
         }
+    }
+
+    private JsonNode extractFindingsNode(JsonNode root) {
+        if (root == null || root.isArray()) {
+            return root;
+        }
+        for (String fieldName : List.of("findings", "logAnalysisFindings", "securityFindings", "items", "results")) {
+            JsonNode candidate = root.get(fieldName);
+            if (candidate != null) {
+                return candidate;
+            }
+        }
+        if (root.has("severity") || root.has("description")) {
+            return root;
+        }
+        return null;
     }
 }

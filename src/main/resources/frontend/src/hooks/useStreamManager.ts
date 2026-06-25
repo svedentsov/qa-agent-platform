@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { Message, ThinkingStep, ChatSession, PromptUsage, ChatAgentMention, ChatInteractionMode } from '../types';
+import { Message, ThinkingStep, ChatSession, PromptUsage, ChatAgentMention, ChatInteractionMode, WorkflowTraceEvent } from '../types';
 import { streamChatResponse } from '../api';
 import { useNotificationStore } from '../state/notificationStore';
 import { useSessionStore } from '../state/sessionStore';
@@ -9,6 +9,51 @@ import { useStreamingStore } from '../state/streamingStore';
 import { cleanLlmResponse } from '../utils/formatters';
 
 const STREAM_TEXT_FLUSH_INTERVAL_MS = 33;
+const CANCELLED_GENERATION_TEXT = 'Генерация остановлена пользователем.';
+const AGENT_STREAM_STARTED_STEP = 'SSE-поток агентского режима открыт';
+
+const appendProcessStep = (
+  steps: ThinkingStep[],
+  name: string | null | undefined,
+  status: ThinkingStep['status'] = 'RUNNING'
+): ThinkingStep[] => {
+  const trimmedName = name?.trim();
+  if (!trimmedName) {
+    return steps;
+  }
+
+  const nextSteps = [...steps];
+  const lastIndex = nextSteps.length - 1;
+  const lastStep = lastIndex >= 0 ? nextSteps[lastIndex] : null;
+
+  if (lastStep?.name === trimmedName) {
+    nextSteps[lastIndex] = { ...lastStep, status };
+    return nextSteps;
+  }
+
+  if (status === 'RUNNING' && lastStep?.status === 'RUNNING') {
+    nextSteps[lastIndex] = { ...lastStep, status: 'COMPLETED' };
+  }
+
+  nextSteps.push({ name: trimmedName, status });
+  return nextSteps;
+};
+
+const workflowTraceStatusText = (traceEvent: WorkflowTraceEvent): string | null => {
+  if (traceEvent.message?.trim()) {
+    return traceEvent.message;
+  }
+  switch (traceEvent.event) {
+    case 'workflow_completed':
+      return 'Агентский сценарий завершен';
+    case 'workflow_failed':
+      return 'Агентский сценарий завершился ошибкой';
+    case 'workflow_cancelled':
+      return CANCELLED_GENERATION_TEXT;
+    default:
+      return null;
+  }
+};
 
 export function useStreamManager() {
   const queryClient = useQueryClient();
@@ -43,6 +88,15 @@ export function useStreamManager() {
       interactionMode,
     };
 
+    if (interactionMode === 'AGENT') {
+      collectedThinkingSteps = appendProcessStep(collectedThinkingSteps, AGENT_STREAM_STARTED_STEP);
+      updateStreamState(assistantMessageId, (prevState) => ({
+        ...prevState,
+        statusText: AGENT_STREAM_STARTED_STEP,
+        thinkingSteps: appendProcessStep(prevState.thinkingSteps, AGENT_STREAM_STARTED_STEP),
+      }));
+    }
+
     const flushPendingContent = () => {
       if (!pendingContent) return;
       const textToFlush = pendingContent;
@@ -70,7 +124,15 @@ export function useStreamManager() {
                 updateStreamState(assistantMessageId, { taskId: event.taskId });
                 break;
             case 'status_update':
-                updateStreamState(assistantMessageId, (prevState) => ({ ...prevState, statusText: event.text }));
+                updateStreamState(assistantMessageId, (prevState) => {
+                    const newSteps = appendProcessStep(prevState.thinkingSteps, event.text);
+                    collectedThinkingSteps = newSteps;
+                    return {
+                        ...prevState,
+                        statusText: event.text,
+                        thinkingSteps: newSteps,
+                    };
+                });
                 break;
             case 'thinking_thought':
                 updateStreamState(assistantMessageId, (prevState) => {
@@ -105,6 +167,29 @@ export function useStreamManager() {
                 finalMessage.trustScoreReport = event.trustScoreReport;
                 finalMessage.validationReport = event.validationReport;
                 break;
+            case 'workflow_trace':
+                flushPendingContent();
+                {
+                    const traceEvent = {
+                        event: event.event,
+                        message: event.message,
+                        details: event.details,
+                    };
+                    const statusText = workflowTraceStatusText(traceEvent);
+                    finalMessage.workflowTrace = [...(finalMessage.workflowTrace || []), traceEvent];
+                    updateStreamState(assistantMessageId, (prevState) => ({
+                        ...prevState,
+                        workflowTrace: [...prevState.workflowTrace, traceEvent],
+                        statusText: statusText ?? prevState.statusText,
+                        thinkingSteps: statusText
+                            ? appendProcessStep(prevState.thinkingSteps, statusText, 'COMPLETED')
+                            : prevState.thinkingSteps,
+                    }));
+                    if (statusText) {
+                        collectedThinkingSteps = appendProcessStep(collectedThinkingSteps, statusText, 'COMPLETED');
+                    }
+                }
+                break;
             case 'code':
                 flushPendingContent();
                 finalMessage.text = event.generatedCode;
@@ -130,6 +215,19 @@ export function useStreamManager() {
         if (!wasAborted) {
             toast.error(err.message || 'Произошла ошибка в потоке.');
             finalMessage.error = err.message;
+        } else if (!finalMessage.text.trim()) {
+            finalMessage.text = CANCELLED_GENERATION_TEXT;
+            collectedThinkingSteps = appendProcessStep(collectedThinkingSteps, CANCELLED_GENERATION_TEXT, 'COMPLETED');
+            if (interactionMode === 'AGENT') {
+                finalMessage.workflowTrace = [
+                  ...(finalMessage.workflowTrace || []),
+                  {
+                    event: 'workflow_cancelled',
+                    message: CANCELLED_GENERATION_TEXT,
+                    details: { status: 'CANCELLED' },
+                  },
+                ];
+            }
         }
     } finally {
       if (contentFlushTimer !== null) {
@@ -170,11 +268,12 @@ export function useStreamManager() {
       if (sessionId !== currentSessionId) {
         addNotification(sessionId);
       }
-      const refetchDelayMs = wasAborted ? 2000 : 500;
-      setTimeout(() => {
-          queryClient.invalidateQueries({ queryKey: ['messages', sessionId] });
-          queryClient.invalidateQueries({ queryKey: ['chatSessions'] });
-      }, refetchDelayMs);
+      if (!wasAborted) {
+        setTimeout(() => {
+            queryClient.invalidateQueries({ queryKey: ['messages', sessionId] });
+            queryClient.invalidateQueries({ queryKey: ['chatSessions'] });
+        }, 500);
+      }
     }
   }, [queryClient, updateStreamState, addNotification, startStreamInStore, stopStreamInStore, removeAbortController]);
 

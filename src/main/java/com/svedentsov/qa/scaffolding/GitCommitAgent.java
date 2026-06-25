@@ -51,6 +51,20 @@ public class GitCommitAgent implements ToolAgent {
             String commitMessage = (String) context.payload().get("commit_message");
             List<String> filePaths = (List<String>) context.payload().get("file_paths");
             Path projectRoot = Path.of(properties.getProjectRootDir()).toAbsolutePath();
+            if (isDryRun(context.payload())) {
+                GitCommitResult result = new GitCommitResult(branchName, "dry-run", filePaths);
+                return new AgentResult(
+                        getName(),
+                        AgentResult.Status.SUCCESS,
+                        "Dry run: branch creation, staging and commit skipped.",
+                        Map.of(
+                                "gitCommitResult", result,
+                                "commitMessage", commitMessage,
+                                "projectRoot", projectRoot.toString(),
+                                "dryRun", true
+                        )
+                );
+            }
 
             try (Git git = Git.open(projectRoot.toFile())) {
                 log.info("GitCommitAgent: Создание ветки '{}'...", branchName);
@@ -76,5 +90,10 @@ public class GitCommitAgent implements ToolAgent {
                 throw new ProcessingException("Ошибка при выполнении Git-операции.", e);
             }
         }).subscribeOn(Schedulers.boundedElastic());
+    }
+
+    private boolean isDryRun(Map<String, Object> payload) {
+        Object value = payload.get("dryRun");
+        return value instanceof Boolean bool ? bool : Boolean.parseBoolean(String.valueOf(value));
     }
 }

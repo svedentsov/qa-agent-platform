@@ -1,6 +1,7 @@
 package com.svedentsov.qa.agent.executive.domain;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.*;
 import com.svedentsov.qa.agent.executive.model.PolicyComplianceReport;
@@ -53,7 +54,7 @@ public class PolicyGuardianAgent implements ToolAgent {
                     .map(report -> new AgentResult(
                             getName(),
                             AgentResult.Status.SUCCESS,
-                            report.executiveSummary(),
+                            fallbackSummary(report.executiveSummary(), "Policy compliance analysis completed."),
                             Map.of("policyComplianceReport", report)
                     ));
         } catch (JsonProcessingException e) {
@@ -64,9 +65,24 @@ public class PolicyGuardianAgent implements ToolAgent {
     private PolicyComplianceReport parseLlmResponse(String jsonResponse) {
         try {
             String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);
-            return objectMapper.readValue(cleanedJson, PolicyComplianceReport.class);
+            JsonNode root = objectMapper.readTree(cleanedJson);
+            JsonNode reportNode = unwrapReportNode(root);
+            return objectMapper.treeToValue(reportNode, PolicyComplianceReport.class);
         } catch (JsonProcessingException e) {
             throw new ProcessingException("Policy Guardian LLM вернул невалидный JSON.", e);
         }
+    }
+    private JsonNode unwrapReportNode(JsonNode root) {
+        for (String field : java.util.List.of("policyComplianceReport", "report", "analysis", "result", "data")) {
+            JsonNode node = root.get(field);
+            if (node != null && node.isObject()) {
+                return node;
+            }
+        }
+        return root;
+    }
+
+    private String fallbackSummary(String summary, String fallback) {
+        return summary == null || summary.isBlank() ? fallback : summary;
     }
 }

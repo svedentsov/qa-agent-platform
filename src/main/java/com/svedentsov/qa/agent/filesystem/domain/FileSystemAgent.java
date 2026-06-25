@@ -7,6 +7,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
+import java.util.HashMap;
 import java.util.Map;
 
 /**
@@ -53,10 +54,33 @@ public class FileSystemAgent implements ToolAgent {
         String content = (String) payload.get(CONTENT_KEY);
         String source = (String) payload.get(SOURCE_KEY);
         String destination = (String) payload.get(DESTINATION_KEY);
-        boolean recursive = Boolean.parseBoolean((String) payload.getOrDefault(RECURSIVE_KEY, "false"));
+        boolean recursive = parseBoolean(payload.get(RECURSIVE_KEY));
+        boolean dryRun = parseBoolean(payload.get("dryRun"));
 
         log.warn("FileSystemAgent: запрос на операцию {} с путём {}", operation, path);
         log.warn("ВНИМАНИЕ: Этот агент выполняет операции с файлами!");
+        if (dryRun) {
+            Map<String, Object> details = new HashMap<>();
+            details.put("operation", operation);
+            details.put("path", path);
+            details.put("recursive", recursive);
+            details.put("dryRun", true);
+            if (source != null) {
+                details.put("source", source);
+            }
+            if (destination != null) {
+                details.put("destination", destination);
+            }
+            if (content != null) {
+                details.put("contentLength", content.length());
+            }
+            return Mono.just(new AgentResult(
+                    getName(),
+                    AgentResult.Status.SUCCESS,
+                    "Dry run: file operation validated but not executed.",
+                    details
+            ));
+        }
 
         return fileOperations.execute(operation, path, content, source, destination, recursive)
                 .map(result -> {
@@ -91,5 +115,9 @@ public class FileSystemAgent implements ToolAgent {
                             Map.of("error", error.getMessage())
                     ));
                 });
+    }
+
+    private boolean parseBoolean(Object value) {
+        return value instanceof Boolean bool ? bool : Boolean.parseBoolean(String.valueOf(value));
     }
 }

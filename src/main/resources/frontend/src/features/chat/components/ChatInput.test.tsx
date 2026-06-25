@@ -115,6 +115,33 @@ const pasteIntoEditor = (
     return event;
 };
 
+const placeCaretAtEnd = (element: HTMLElement) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    range.collapse(false);
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+};
+
+const insertTextAtCaret = (element: HTMLElement, text: string) => {
+    const selection = window.getSelection();
+    if (!selection?.rangeCount) {
+        placeCaretAtEnd(element);
+    }
+
+    const range = window.getSelection()?.getRangeAt(0);
+    if (!range) return;
+
+    const node = document.createTextNode(text);
+    range.insertNode(node);
+    range.setStartAfter(node);
+    range.collapse(true);
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+    fireEvent.input(element);
+};
+
 describe('ChatInput', () => {
     const originalResizeObserver = globalThis.ResizeObserver;
 
@@ -199,6 +226,39 @@ describe('ChatInput', () => {
 
         expect(sendButton.textContent).toContain('Отправить');
         expect(sendIcon?.classList.contains('lucide-corner-down-left')).toBe(true);
+    });
+
+    it('disables submit for an empty composer without context', () => {
+        const onSendMessage = vi.fn();
+        renderInput({ onSendMessage });
+
+        const editor = screen.getByRole('textbox');
+        const sendButton = screen.getByRole('button', { name: 'Отправить запрос' }) as HTMLButtonElement;
+
+        expect(sendButton.disabled).toBe(true);
+
+        fireEvent.keyDown(editor, { key: 'Enter' });
+        expect(onSendMessage).not.toHaveBeenCalled();
+
+        setEditorText(editor, 'Проверить чеклист');
+        expect(sendButton.disabled).toBe(false);
+    });
+
+    it('disables submit for an incomplete slash agent command', () => {
+        const onSendMessage = vi.fn();
+        renderInput({ onSendMessage });
+
+        const editor = screen.getByRole('textbox');
+        const sendButton = screen.getByRole('button', { name: 'Отправить запрос' }) as HTMLButtonElement;
+
+        setEditorText(editor, '/');
+
+        expect(sendButton.disabled).toBe(true);
+        expect(sendButton.title).toBe('Выберите агента или введите команду');
+        expect(screen.getByText('Выберите агента')).toBeTruthy();
+
+        fireEvent.keyDown(editor, { key: 'Enter' });
+        expect(onSendMessage).not.toHaveBeenCalled();
     });
 
     it('places agent and knowledge mention buttons after the mode switch', () => {
@@ -496,6 +556,40 @@ describe('ChatInput', () => {
             screen.getByRole('button', { name: 'Вставить промпт' }).compareDocumentPosition(screen.getByText('1 агент')) &
                 Node.DOCUMENT_POSITION_FOLLOWING
         ).toBeTruthy();
+    });
+
+    it('keeps existing knowledge mentions when adding another source', async () => {
+        apiMocks.getKnowledgePages.mockResolvedValue([
+            { id: 'page-alpha', title: 'RAG Alpha', content: 'Alpha context' },
+            { id: 'page-beta', title: 'RAG Beta', content: 'Beta context' },
+        ]);
+        const onSendMessage = vi.fn();
+        renderInput({ onSendMessage });
+
+        const editor = screen.getByRole('textbox');
+        editor.focus();
+        insertTextAtCaret(editor, '@');
+
+        fireEvent.mouseDown(await screen.findByText('RAG Alpha'), { button: 0 });
+        expect(editor.querySelectorAll('.knowledge-lozenge')).toHaveLength(1);
+
+        insertTextAtCaret(editor, '@');
+        fireEvent.mouseDown(await screen.findByText('RAG Beta'), { button: 0 });
+
+        expect(editor.querySelectorAll('.knowledge-lozenge')).toHaveLength(2);
+
+        insertTextAtCaret(editor, 'Compare both sources');
+        fireEvent.keyDown(editor, { key: 'Enter' });
+
+        expect(onSendMessage).toHaveBeenCalledWith(
+            expect.stringContaining('Compare both sources'),
+            [],
+            ['page-alpha', 'page-beta'],
+            [],
+            undefined,
+            'CHAT',
+            []
+        );
     });
 
     it('sends every selected custom agent mention with the message', () => {

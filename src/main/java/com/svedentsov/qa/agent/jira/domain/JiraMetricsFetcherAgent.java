@@ -54,6 +54,20 @@ public class JiraMetricsFetcherAgent implements ToolAgent {
         Instant endDate = endDateStr != null ? Instant.parse(endDateStr) : Instant.now();
 
         log.info("JiraMetricsFetcherAgent: сбор метрик для проекта {} за период {} - {}", project, startDate, endDate);
+        if (isDryRun(payload)) {
+            return Mono.just(new AgentResult(
+                    getName(),
+                    AgentResult.Status.SUCCESS,
+                    "Dry run: Jira metrics request validated without calling Jira.",
+                    Map.of(
+                            "project", project,
+                            "periodStart", startDate.toString(),
+                            "periodEnd", endDate.toString(),
+                            "dryRun", true,
+                            "wouldFetchIssues", true
+                    )
+            ));
+        }
 
         return jiraMetricsClient.fetchMetrics(project, startDate, endDate)
                 .map(metrics -> {
@@ -94,5 +108,10 @@ public class JiraMetricsFetcherAgent implements ToolAgent {
                             Map.of("error", error.getMessage())
                     ));
                 });
+    }
+
+    private boolean isDryRun(Map<String, Object> payload) {
+        Object value = payload.get("dryRun");
+        return value instanceof Boolean bool ? bool : Boolean.parseBoolean(String.valueOf(value));
     }
 }

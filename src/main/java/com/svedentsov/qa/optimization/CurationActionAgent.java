@@ -1,5 +1,6 @@
 package com.svedentsov.qa.optimization;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.ToolAgent;
@@ -19,6 +20,7 @@ import java.util.Map;
 public class CurationActionAgent implements ToolAgent {
 
     private final JiraTicketCreatorAgent jiraTicketCreatorAgent;
+    private final ObjectMapper objectMapper;
 
     @Override
     public String getName() {
@@ -37,9 +39,21 @@ public class CurationActionAgent implements ToolAgent {
 
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
-        ContradictionResult contradiction = (ContradictionResult) context.payload().get("contradictionDetails");
+        ContradictionResult contradiction = toContradictionResult(context.payload().get("contradictionDetails"));
         if (contradiction == null || !contradiction.isContradictory()) {
             return Mono.just(new AgentResult(getName(), AgentResult.Status.SUCCESS, "Противоречий нет, задача не создана.", Map.of()));
+        }
+        if (Boolean.TRUE.equals(context.payload().get("dryRun"))) {
+            return Mono.just(new AgentResult(
+                    getName(),
+                    AgentResult.Status.SUCCESS,
+                    "Dry run completed. Jira curation ticket was not created.",
+                    Map.of(
+                            "dryRun", true,
+                            "isContradictory", true,
+                            "justification", contradiction.justification()
+                    )
+            ));
         }
         Document docA = (Document) context.payload().get("docA");
         Document docB = (Document) context.payload().get("docB");
@@ -60,5 +74,12 @@ public class CurationActionAgent implements ToolAgent {
         AgentContext jiraContext = new AgentContext(Map.of("title", title, "description", description));
         log.info("Создание тикета в Jira для устранения противоречия...");
         return jiraTicketCreatorAgent.execute(jiraContext);
+    }
+
+    private ContradictionResult toContradictionResult(Object rawContradiction) {
+        if (rawContradiction == null || rawContradiction instanceof ContradictionResult) {
+            return (ContradictionResult) rawContradiction;
+        }
+        return objectMapper.convertValue(rawContradiction, ContradictionResult.class);
     }
 }

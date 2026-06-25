@@ -1,6 +1,7 @@
 package com.svedentsov.qa.optimization;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.agent.AgentResult;
@@ -56,7 +57,7 @@ public class ObservabilityDirectorAgent implements ToolAgent {
                     .map(report -> new AgentResult(
                             getName(),
                             AgentResult.Status.SUCCESS,
-                            report.summary(),
+                            fallbackSummary(report.summary(), "Trace analysis completed."),
                             Map.of("traceAnalysisReport", report)
                     ));
 
@@ -68,9 +69,24 @@ public class ObservabilityDirectorAgent implements ToolAgent {
     private TraceAnalysisReport parseLlmResponse(String jsonResponse) {
         try {
             String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);
-            return objectMapper.readValue(cleanedJson, TraceAnalysisReport.class);
+            JsonNode root = objectMapper.readTree(cleanedJson);
+            JsonNode reportNode = unwrapReportNode(root);
+            return objectMapper.treeToValue(reportNode, TraceAnalysisReport.class);
         } catch (JsonProcessingException e) {
             throw new ProcessingException("ObservabilityDirectorAgent LLM вернул невалидный JSON.", e);
         }
+    }
+    private JsonNode unwrapReportNode(JsonNode root) {
+        for (String field : java.util.List.of("traceAnalysisReport", "report", "analysis", "result", "data")) {
+            JsonNode node = root.get(field);
+            if (node != null && node.isObject()) {
+                return node;
+            }
+        }
+        return root;
+    }
+
+    private String fallbackSummary(String summary, String fallback) {
+        return summary == null || summary.isBlank() ? fallback : summary;
     }
 }

@@ -52,6 +52,24 @@ public class KnowledgeIntegrationAgent implements ToolAgent {
 
         log.info("KnowledgeIntegrationAgent: начинаю интеграцию знаний из источника {}", sourceUrl);
 
+        if (isDryRun(context.payload())) {
+            return Mono.just(new AgentResult(
+                    getName(),
+                    AgentResult.Status.SUCCESS,
+                    "Dry run: knowledge integration plan validated without graph/index/gap updates.",
+                    Map.of(
+                            "newDocumentId", documentId,
+                            "sourceUrl", sourceUrl,
+                            "originalQuestion", originalQuery,
+                            "textLength", rawText != null ? rawText.length() : 0,
+                            "dryRun", true,
+                            "wouldUpdateGraph", true,
+                            "wouldIndexDocument", true,
+                            "wouldDeleteKnowledgeGap", true
+                    )
+            ));
+        }
+
         AgentOrchestratorService orchestrator = orchestratorProvider.getObject();
 
         return orchestrator.invokeSingle("summarizer-agent", new AgentContext(Map.of("textToSummarize", rawText)))
@@ -108,5 +126,10 @@ public class KnowledgeIntegrationAgent implements ToolAgent {
         log.warn("Нарушение контракта: агент '{}' вернул 'extracted_concepts' с типом '{}', ожидался List<String>.",
                 conceptResult.agentName(), conceptsObject != null ? conceptsObject.getClass().getName() : "null");
         return Collections.emptyList();
+    }
+
+    private boolean isDryRun(Map<String, Object> payload) {
+        Object value = payload.get("dryRun");
+        return value instanceof Boolean bool ? bool : Boolean.parseBoolean(String.valueOf(value));
     }
 }

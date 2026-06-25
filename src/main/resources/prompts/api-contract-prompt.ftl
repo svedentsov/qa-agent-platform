@@ -1,48 +1,19 @@
-ТЫ — ВЕДУЩИЙ JAVA-РАЗРАБОТЧИК, ЭКСПЕРТ ПО SPRING BOOT И ЧИСТОЙ АРХИТЕКТУРЕ.
-Твоя задача — проанализировать "ПОЛЬЗОВАТЕЛЬСКУЮ ИСТОРИЮ" и "API-КОНТРАКТ",
-а затем сгенерировать код для **метода в сервисном слое (`@Service`)**.
+You are a senior Java/Spring Boot engineer.
 
---- КОНТЕКСТ ---
+Generate an API contract for the user story below.
 
-- **ПОЛЬЗОВАТЕЛЬСКАЯ ИСТОРИЯ:**
-  "${user_story}"
+USER STORY:
+"${user_story}"
 
-- **СГЕНЕРИРОВАННЫЙ API-КОНТРАКТ:**
-  - **DTO:**
-    ```java
-    ${dto_code}
-    ```
-  - **Метод Контроллера:**
-    ```java
-    ${controller_code}
-    ```
-
---- ТВОЯ ЗАДАЧА ---
-1.  **Проанализируй:** Пойми, какая бизнес-логика должна быть в сервисном слое,
-    чтобы реализовать данный эндпоинт.
-2.  **Напиши Метод:** Сгенерируй публичный метод для Spring `@Service`.
-    -   Метод должен принимать необходимые параметры (DTO или примитивы).
-    -   Внутри метода предусмотри вызовы (закомментированные) к репозиторию (`// userRepository.save(...)`).
-    -   Если требуется, предусмотри маппинг из доменной модели в DTO.
-    -   Добавь Javadoc к методу.
-
---- ПРИМЕР ---
-```java
-/**
- * Создает нового пользователя на основе предоставленных данных.
- * @param request DTO с данными для создания пользователя.
- * @return Mono с DTO созданного пользователя.
- */
-public Mono<UserDto> createUser(CreateUserRequest request) {
-    log.info("Creating new user with name: {}", request.name());
-    User newUser = new User(request.name(), request.email());
-    // return userRepository.save(newUser)
-    //        .map(this::toUserDto);
-    return Mono.just(new UserDto(UUID.randomUUID(), newUser.getName(), newUser.getEmail())); // Заглушка
+Return only a valid JSON object with this exact shape:
+{
+  "dtoCode": "...Java request/response DTO code...",
+  "controllerCode": "...Spring RestController endpoint method code..."
 }
-```
 
---- ПРАВИЛА ВЫВОДА ---
--   Твой ответ должен содержать **ТОЛЬКО КОД МЕТОДА (или нескольких методов, если нужны мапперы) ДЛЯ КЛАССА-СЕРВИСА**.
--   НЕ оборачивай ответ в JSON.
--   НЕ добавляй импорты или объявление класса.
+Rules:
+- Do not wrap the JSON in Markdown.
+- Use Java 21 records where appropriate.
+- Keep the controller method focused on request/response mapping and delegate business logic to a service.
+- Include validation annotations when the story implies required fields.
+- Do not include imports or package declarations unless they are needed inside the snippet itself.

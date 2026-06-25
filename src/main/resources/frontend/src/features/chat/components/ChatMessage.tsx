@@ -8,6 +8,7 @@ import { MessageAttachments } from './MessageAttachments';
 import { BranchControls } from './BranchControls';
 import { ThinkingThoughts } from './ThinkingThoughts';
 import { Sources } from './Sources';
+import { WorkflowTracePanel } from './WorkflowTracePanel';
 import { SourceViewerModal } from './SourceViewerModal';
 import { TrustScoreIndicator } from './TrustScoreIndicator';
 import { ValidationBadge } from './ValidationBadge';
@@ -74,11 +75,12 @@ export const ChatMessage: FC<ChatMessageProps> = memo((props) => {
           return {
               ...message,
               text: activeStream.text || "",
+              workflowTrace: activeStream.workflowTrace,
               isStreaming: true
           };
       }
       return message;
-  }, [message, activeStream?.text, !!activeStream]);
+  }, [message, activeStream?.text, activeStream?.workflowTrace, !!activeStream]);
 
   return (
     <>
@@ -104,6 +106,9 @@ export const ChatMessage: FC<ChatMessageProps> = memo((props) => {
               />
           )}
           <MessageMeta message={effectiveMessage} showMetrics={showGenerationMetrics} isEditing={isEditing} />
+          {!isEditing && !isUser && (
+              <WorkflowTracePanel trace={effectiveMessage.workflowTrace} />
+          )}
           {!isEditing && !isUser && (
               <Sources message={effectiveMessage} onViewSource={setViewingSource} />
           )}

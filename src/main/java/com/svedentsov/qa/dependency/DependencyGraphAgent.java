@@ -46,6 +46,20 @@ public class DependencyGraphAgent implements ToolAgent {
     public Mono<AgentResult> execute(AgentContext context) {
         String projectPath = (String) context.payload().get("project_path");
         String projectNodeId = "project:" + new File(projectPath).getName();
+        if (isDryRun(context.payload())) {
+            return Mono.just(new AgentResult(
+                    getName(),
+                    AgentResult.Status.SUCCESS,
+                    "Dry run: Maven dependency tree and graph persistence skipped.",
+                    Map.of(
+                            "projectNodeId", projectNodeId,
+                            "projectPath", projectPath,
+                            "wouldRunMaven", true,
+                            "wouldPersistGraph", true,
+                            "dryRun", true
+                    )
+            ));
+        }
 
         return Mono.fromCallable(() -> runMavenDependencyTree(projectPath))
                 .subscribeOn(Schedulers.boundedElastic())
@@ -55,6 +69,11 @@ public class DependencyGraphAgent implements ToolAgent {
                     return Mono.just(new AgentResult(getName(), AgentResult.Status.SUCCESS, summary, Map.of("projectNodeId", projectNodeId)));
                 })
                 .onErrorResume(e -> Mono.just(new AgentResult(getName(), AgentResult.Status.FAILURE, "Не удалось построить граф: " + e.getMessage(), Map.of())));
+    }
+
+    private boolean isDryRun(Map<String, Object> payload) {
+        Object value = payload.get("dryRun");
+        return value instanceof Boolean bool ? bool : Boolean.parseBoolean(String.valueOf(value));
     }
 
     private String runMavenDependencyTree(String projectPath) throws IOException, InterruptedException {

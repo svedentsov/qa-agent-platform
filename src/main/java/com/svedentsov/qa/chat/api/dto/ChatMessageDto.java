@@ -7,6 +7,7 @@ import com.svedentsov.qa.chat.domain.model.MessageRole;
 import com.svedentsov.qa.evaluation.model.ValidationReport;
 import com.svedentsov.qa.monitoring.model.RagAuditLog;
 import com.svedentsov.qa.optimization.model.TrustScoreReport;
+import com.svedentsov.qa.orchestration.dto.InteractionMode;
 import com.svedentsov.qa.orchestration.dto.PromptUsageDto;
 import com.svedentsov.qa.rag.domain.model.QueryFormationStep;
 import com.svedentsov.qa.rag.domain.model.SourceCitation;
@@ -38,7 +39,9 @@ public record ChatMessageDto(
         ValidationReport validationReport,
         GenerationStatsDto generationStats,
         List<Map<String, String>> attachments,
-        List<PromptUsageDto> promptUsages
+        List<PromptUsageDto> promptUsages,
+        List<Map<String, Object>> workflowTrace,
+        InteractionMode interactionMode
 ) {
     @Schema(description = "Метрики генерации ответа")
     public record GenerationStatsDto(
@@ -50,14 +53,14 @@ public record ChatMessageDto(
     }
 
     public static ChatMessageDto fromEntity(ChatMessage entity) {
-        return createDto(entity, null, null, null, null, null, null);
+        return createDto(entity, null, entity.getSourceCitations(), null, null, null, null);
     }
 
     public static ChatMessageDto fromEntityWithAudit(ChatMessage message, RagAuditLog auditLog) {
         return createDto(
                 message,
                 auditLog.getRequestId(),
-                auditLog.getSourceCitations(),
+                effectiveCitations(message, auditLog.getSourceCitations()),
                 auditLog.getQueryFormationHistory(),
                 auditLog.getFinalPrompt(),
                 null,
@@ -100,7 +103,16 @@ public record ChatMessageDto(
                 validationReport,
                 stats,
                 entity.getAttachments(),
-                entity.getPromptUsages()
+                entity.getPromptUsages(),
+                entity.getWorkflowTrace(),
+                entity.getInteractionMode()
         );
+    }
+
+    private static List<SourceCitation> effectiveCitations(ChatMessage message, List<SourceCitation> auditCitations) {
+        if (auditCitations != null && !auditCitations.isEmpty()) {
+            return auditCitations;
+        }
+        return message.getSourceCitations();
     }
 }

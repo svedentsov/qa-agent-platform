@@ -1,5 +1,6 @@
 package com.svedentsov.qa.scaffolding;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.*;
 import com.svedentsov.qa.agent.git.tool.GitHubApiClient;
 import com.svedentsov.qa.scaffolding.dto.GitCommitResult;
@@ -17,6 +18,7 @@ import java.util.Map;
 public class PullRequestCreatorAgent implements ToolAgent {
 
     private final GitHubApiClient gitHubApiClient;
+    private final ObjectMapper objectMapper;
 
     @Override
     public String getName() {
@@ -38,7 +40,7 @@ public class PullRequestCreatorAgent implements ToolAgent {
     public Mono<AgentResult> execute(AgentContext context) {
         // --- ЛОГИКА-ЗАГЛУШКА ---
         return Mono.fromCallable(() -> {
-            GitCommitResult commitResult = (GitCommitResult) context.payload().get("gitCommitResult");
+            GitCommitResult commitResult = toGitCommitResult(context.payload().get("gitCommitResult"));
             String description = (String) context.payload().get("pullRequestDescription");
             String branchName = commitResult.branchName();
 
@@ -56,5 +58,12 @@ public class PullRequestCreatorAgent implements ToolAgent {
                     Map.of("pullRequestUrl", prUrl, "pullRequestNumber", prNumber)
             );
         });
+    }
+
+    private GitCommitResult toGitCommitResult(Object value) {
+        if (value instanceof GitCommitResult result) {
+            return result;
+        }
+        return objectMapper.convertValue(value, GitCommitResult.class);
     }
 }

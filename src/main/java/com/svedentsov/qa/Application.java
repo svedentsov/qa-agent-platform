@@ -6,6 +6,7 @@ import com.svedentsov.qa.agenttesting.agent.config.AiAgentTestingExecutionProper
 import com.svedentsov.qa.evaluation.EvaluationProperties;
 import com.svedentsov.qa.ingestion.IngestionProperties;
 import com.svedentsov.qa.optimization.IndexOptimizerProperties;
+import com.svedentsov.qa.orchestration.config.AgentWorkflowProperties;
 import com.svedentsov.qa.rag.domain.reranking.RerankingProperties;
 import com.svedentsov.qa.rag.retrieval.RetrievalProperties;
 import com.svedentsov.qa.shared.config.properties.*;
@@ -46,6 +47,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
         FederationProperties.class,
         KnowledgeDomainProperties.class,
         QuotaProperties.class,
+        AgentWorkflowProperties.class,
         FileManagerProperties.class,
         GitHubProperties.class,
         RateLimitingProperties.class,

@@ -2,7 +2,9 @@ package com.svedentsov.qa.chat.domain.model;
 
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
+import com.svedentsov.qa.orchestration.dto.InteractionMode;
 import com.svedentsov.qa.orchestration.dto.PromptUsageDto;
+import com.svedentsov.qa.rag.domain.model.SourceCitation;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Version;
@@ -61,6 +63,15 @@ public class ChatMessage {
 
     @Column("prompt_usages")
     private List<PromptUsageDto> promptUsages;
+
+    @Column("workflow_trace")
+    private List<Map<String, Object>> workflowTrace;
+
+    @Column("source_citations")
+    private List<SourceCitation> sourceCitations;
+
+    @Column("interaction_mode")
+    private InteractionMode interactionMode;
 
     @NotNull
     @CreatedDate

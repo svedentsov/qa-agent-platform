@@ -3,6 +3,7 @@ package com.svedentsov.qa.cognitive;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.*;
 import com.svedentsov.qa.shared.config.properties.AppProperties;
@@ -130,10 +131,27 @@ public class KnowledgeGraphExtractorAgent implements ToolAgent {
             return new KnowledgeGraph(Collections.emptyList(), Collections.emptyList());
         }
         try {
-            return objectMapper.readValue(cleanedJson, new TypeReference<>() {
+            JsonNode root = objectMapper.readTree(cleanedJson);
+            JsonNode graphNode = unwrapGraphNode(root);
+            return objectMapper.convertValue(graphNode, new TypeReference<>() {
             });
         } catch (JsonProcessingException e) {
             throw new LlmJsonResponseParseException("JSON syntax error in LLM response", e, jsonResponse);
+        } catch (IllegalArgumentException e) {
+            throw new LlmJsonResponseParseException("JSON structure error in LLM response", e, jsonResponse);
         }
+    }
+
+    private JsonNode unwrapGraphNode(JsonNode root) {
+        if (root == null || root.isNull()) {
+            return objectMapper.valueToTree(new KnowledgeGraph(Collections.emptyList(), Collections.emptyList()));
+        }
+        for (String field : List.of("knowledgeGraph", "graph", "result", "data")) {
+            JsonNode node = root.get(field);
+            if (node != null && node.isObject()) {
+                return node;
+            }
+        }
+        return root;
     }
 }

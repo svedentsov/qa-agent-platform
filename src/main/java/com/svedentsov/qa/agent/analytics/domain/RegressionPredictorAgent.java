@@ -1,6 +1,7 @@
 package com.svedentsov.qa.agent.analytics.domain;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.agent.AgentResult;
@@ -51,7 +52,12 @@ public class RegressionPredictorAgent implements ToolAgent {
     @Override
     @SuppressWarnings("unchecked")
     public Mono<AgentResult> execute(AgentContext context) {
-        List<FileCoverageRisk> coverageRisks = (List<FileCoverageRisk>) context.payload().get("coverageRisks");
+        List<FileCoverageRisk> coverageRisks;
+        try {
+            coverageRisks = toCoverageRisks(context.payload().get("coverageRisks"));
+        } catch (IllegalArgumentException e) {
+            return Mono.error(new ProcessingException("Некорректный формат coverageRisks.", e));
+        }
         Map<String, Long> historicalFailures = historicalDefectService.getFailureCountsByClass(30);
 
         return Mono.fromCallable(() -> {
@@ -80,6 +86,16 @@ public class RegressionPredictorAgent implements ToolAgent {
                         "Прогноз регрессионных рисков успешно завершен.",
                         Map.of("regressionRiskReport", report)
                 ));
+    }
+
+    private List<FileCoverageRisk> toCoverageRisks(Object value) {
+        if (value instanceof List<?> risks && risks.stream().allMatch(FileCoverageRisk.class::isInstance)) {
+            return risks.stream()
+                    .map(FileCoverageRisk.class::cast)
+                    .toList();
+        }
+        return objectMapper.convertValue(value, new TypeReference<>() {
+        });
     }
 
     private RegressionRiskReport parseLlmResponse(String jsonResponse) {

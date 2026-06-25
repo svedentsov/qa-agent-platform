@@ -15,6 +15,7 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
+import java.util.HashMap;
 import java.util.Map;
 
 @Slf4j
@@ -45,7 +46,9 @@ public class ErrorHandlerAgent implements ToolAgent {
 
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
-        return promptService.renderAsync("errorHandlerPrompt", context.payload())
+        Map<String, Object> promptParams = new HashMap<>(context.payload());
+        promptParams.put("inputArguments", inputArgumentsJson(context.payload()));
+        return promptService.renderAsync("errorHandlerPrompt", promptParams)
                 .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                 .map(tuple -> parseLlmResponse(tuple.getT1()))
                 .map(plan -> {
@@ -57,6 +60,15 @@ public class ErrorHandlerAgent implements ToolAgent {
                             Map.of("remediationPlan", plan)
                     );
                 });
+    }
+
+    private String inputArgumentsJson(Map<String, Object> payload) {
+        Object inputArguments = payload.getOrDefault("inputArguments", payload.getOrDefault("context", Map.of()));
+        try {
+            return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(inputArguments);
+        } catch (JsonProcessingException e) {
+            return String.valueOf(inputArguments);
+        }
     }
 
     private RemediationPlan parseLlmResponse(String jsonResponse) {

@@ -1,6 +1,7 @@
 package com.svedentsov.qa.agent.strategy.domain;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.*;
 import com.svedentsov.qa.agent.strategy.model.PortfolioStrategyReport;
@@ -59,7 +60,7 @@ public class ProductPortfolioStrategistAgent implements ToolAgent {
                     .map(report -> new AgentResult(
                             getName(),
                             AgentResult.Status.SUCCESS,
-                            report.quarterlyGoal(),
+                            fallbackSummary(report.quarterlyGoal(), "Portfolio strategy generated."),
                             Map.of("productStrategyReport", report)
                     ));
         } catch (JsonProcessingException e) {
@@ -70,9 +71,24 @@ public class ProductPortfolioStrategistAgent implements ToolAgent {
     private PortfolioStrategyReport parseLlmResponse(String jsonResponse) {
         try {
             String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);
-            return objectMapper.readValue(cleanedJson, PortfolioStrategyReport.class);
+            JsonNode root = objectMapper.readTree(cleanedJson);
+            JsonNode reportNode = unwrapReportNode(root);
+            return objectMapper.treeToValue(reportNode, PortfolioStrategyReport.class);
         } catch (JsonProcessingException e) {
             throw new ProcessingException("ProductPortfolioStrategistAgent LLM вернул невалидный JSON.", e);
         }
+    }
+    private JsonNode unwrapReportNode(JsonNode root) {
+        for (String field : java.util.List.of("productStrategyReport", "portfolioStrategyReport", "strategy", "report", "result", "data")) {
+            JsonNode node = root.get(field);
+            if (node != null && node.isObject()) {
+                return node;
+            }
+        }
+        return root;
+    }
+
+    private String fallbackSummary(String summary, String fallback) {
+        return summary == null || summary.isBlank() ? fallback : summary;
     }
 }

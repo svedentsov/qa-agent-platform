@@ -56,6 +56,19 @@ public class AutonomousMaintenanceAgent implements QaAgent {
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         log.info("Запуск автономного агента по обслуживанию...");
+        if (isDryRun(context)) {
+            return Mono.just(new AgentResult(
+                    getName(),
+                    AgentResult.Status.SUCCESS,
+                    "Dry run completed. Maintenance analysis was not escalated to Jira ticket creation.",
+                    Map.of(
+                            "dryRun", true,
+                            "wouldAggregateHealthReports", true,
+                            "wouldCreateJiraTickets", false,
+                            "payloadKeys", context.payload().keySet()
+                    )
+            ));
+        }
         return Mono.fromFuture(healthAggregatorService.aggregateHealthReports(context))
                 .flatMap(healthReport -> {
                     if (healthReport.isEmpty()) {
@@ -111,5 +124,9 @@ public class AutonomousMaintenanceAgent implements QaAgent {
         } catch (JsonProcessingException e) {
             throw new ProcessingException("LLM вернула невалидный JSON для создания тикетов.", e);
         }
+    }
+
+    private boolean isDryRun(AgentContext context) {
+        return Boolean.TRUE.equals(context.payload().get("dryRun"));
     }
 }

@@ -9,6 +9,7 @@ import com.svedentsov.qa.indexing.model.KnowledgeSourceVersion;
 import com.svedentsov.qa.ingestion.TextSplitterService;
 import com.svedentsov.qa.ingestion.cleaning.DataCleaningService;
 import com.svedentsov.qa.optimization.VectorStoreRepository;
+import com.svedentsov.qa.rag.fast.FastRagFactIndexService;
 import com.svedentsov.qa.shared.caching.VectorCacheService;
 import com.svedentsov.qa.shared.processing.PiiRedactionService;
 import lombok.RequiredArgsConstructor;
@@ -43,6 +44,7 @@ public class IndexingPipelineService {
     private final KnowledgeGraphExtractorAgent knowledgeGraphExtractor;
     private final GraphStorageService graphStorageService;
     private final KnowledgeVersionRepository knowledgeVersionRepository;
+    private final FastRagFactIndexService fastRagFactIndexService;
 
     private final Map<String, Disposable> activeIndexingJobs = new ConcurrentHashMap<>();
 
@@ -64,15 +66,19 @@ public class IndexingPipelineService {
                 baseMetadata.put("source", request.sourceName());
                 baseMetadata.put("documentId", request.documentId());
                 baseMetadata.put("version_id", savedVersion.getId());
+                baseMetadata.put("source_version", savedVersion.getId());
+                baseMetadata.put("index_status", "INDEXED");
 
                 TextSplitterService.SplitResult splitResult = textSplitterService.splitHierarchical(new Document(cleanText, baseMetadata));
 
                 if (splitResult.childChunks().isEmpty()) return Mono.empty();
 
                 return Mono.fromRunnable(() -> {
-                    addToVectorStoreInBatches(splitResult.childChunks());
-                    vectorCacheService.evictAll();
-                }).then(processGraphFromParents(splitResult.parentChunks()));
+                            addToVectorStoreInBatches(splitResult.childChunks());
+                            vectorCacheService.evictAll();
+                        })
+                        .then(fastRagFactIndexService.replaceFacts(request, savedVersion.getId(), cleanText, baseMetadata))
+                        .then(processGraphFromParents(splitResult.parentChunks()));
             })));
 
             return Mono.create(sink -> {
@@ -137,6 +143,7 @@ public class IndexingPipelineService {
     public Mono<Long> delete(List<String> documentIds) {
         documentIds.forEach(this::cancelIndexing);
         return vectorStoreRepository.deleteByDocumentIds(documentIds)
+                .flatMap(deleted -> fastRagFactIndexService.deleteByDocumentIds(documentIds).thenReturn(deleted))
                 .doOnSuccess(c -> vectorCacheService.evictAll());
     }
 }

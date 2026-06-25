@@ -204,6 +204,8 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
             ? 'Идет генерация'
             : sendDisabledReason === 'overLimit'
                 ? 'Сократите запрос'
+                : sendDisabledReason === 'incompleteAgentCommand'
+                    ? 'Выберите агента'
                 : null;
     const submitTooltipContent = isStreaming
         ? 'Остановить генерацию'
@@ -211,12 +213,16 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
             ? 'Дождитесь окончания загрузки файла'
             : sendDisabledReason === 'overLimit'
                 ? `Запрос длиннее ${queryLimit} символов`
-                : (
-                    <div className={styles.submitTooltip}>
-                        <span>Отправить запрос (Enter)</span>
-                        <span>Новая строка (Shift + Enter)</span>
-                    </div>
-                );
+                : sendDisabledReason === 'incompleteAgentCommand'
+                    ? 'Выберите агента или введите команду'
+                : sendDisabledReason === 'empty'
+                    ? 'Введите запрос или добавьте контекст'
+                    : (
+                        <div className={styles.submitTooltip}>
+                            <span>Отправить запрос (Enter)</span>
+                            <span>Новая строка (Shift + Enter)</span>
+                        </div>
+                    );
     const inputWrapperClassName = [
         styles.inputWrapper,
         styles.inputWrapperResizable,

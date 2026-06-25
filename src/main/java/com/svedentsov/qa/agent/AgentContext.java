@@ -7,6 +7,10 @@ import java.util.UUID;
 
 public record AgentContext(UUID sessionId, String traceId, Map<String, Object> payload) {
 
+    public AgentContext {
+        payload = payload != null ? payload : new HashMap<>();
+    }
+
     public AgentContext(Map<String, Object> payload) {
         this(null, null, payload);
     }

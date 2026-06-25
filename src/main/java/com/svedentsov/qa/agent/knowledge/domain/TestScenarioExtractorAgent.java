@@ -2,6 +2,7 @@ package com.svedentsov.qa.agent.knowledge.domain;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.*;
 import com.svedentsov.qa.shared.exception.ProcessingException;
@@ -147,7 +148,21 @@ public class TestScenarioExtractorAgent implements ToolAgent {
                 log.warn("Не удалось извлечь JSON из ответа LLM. Ответ: {}", jsonResponse);
                 return Collections.emptyList();
             }
-            return objectMapper.readValue(cleanedJson, new TypeReference<>() {
+            JsonNode root = objectMapper.readTree(cleanedJson);
+            JsonNode scenariosNode = root;
+            if (root.isObject()) {
+                for (String fieldName : List.of("scenarios", "testScenarios", "test_scenarios", "items")) {
+                    JsonNode candidate = root.get(fieldName);
+                    if (candidate != null && candidate.isArray()) {
+                        scenariosNode = candidate;
+                        break;
+                    }
+                }
+            }
+            if (!scenariosNode.isArray()) {
+                throw new ProcessingException("LLM JSON для тестовых сценариев должен быть массивом или объектом со списком scenarios.");
+            }
+            return objectMapper.convertValue(scenariosNode, new TypeReference<>() {
             });
         } catch (JsonProcessingException e) {
             log.error("Не удалось распарсить JSON-ответ от LLM: {}", jsonResponse, e);

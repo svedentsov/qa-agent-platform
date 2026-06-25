@@ -1,6 +1,7 @@
 package com.svedentsov.qa.optimization;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.*;
 import com.svedentsov.qa.optimization.model.ContradictionResult;
@@ -50,6 +51,20 @@ public class KnowledgeConsistencyGuardianAgent implements ToolAgent {
 
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
+        if (isDryRun(context.payload())) {
+            return Mono.just(new AgentResult(
+                    getName(),
+                    AgentResult.Status.SUCCESS,
+                    "Dry run: knowledge consistency check validated without vector search or curation actions.",
+                    Map.of(
+                            "dryRun", true,
+                            "scope", context.payload().getOrDefault("scope", "default"),
+                            "wouldRunVectorSearch", true,
+                            "wouldCallLlm", true
+                    )
+            ));
+        }
+
         return Mono.fromCallable(() -> {
             List<Document> randomDocList = vectorStore.similaritySearch(SearchRequest.builder().query("*").topK(1).build());
             if (randomDocList.isEmpty()) {
@@ -90,9 +105,25 @@ public class KnowledgeConsistencyGuardianAgent implements ToolAgent {
     private ContradictionResult parseLlmResponse(String jsonResponse) {
         try {
             String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);
-            return objectMapper.readValue(cleanedJson, ContradictionResult.class);
+            JsonNode root = objectMapper.readTree(cleanedJson);
+            JsonNode resultNode = unwrapContradictionNode(root);
+            return objectMapper.treeToValue(resultNode, ContradictionResult.class);
         } catch (JsonProcessingException e) {
             throw new ProcessingException("Consistency Guardian LLM вернул невалидный JSON.", e);
         }
+    }
+    private JsonNode unwrapContradictionNode(JsonNode root) {
+        for (String field : java.util.List.of("contradictionDetails", "contradiction", "result", "data")) {
+            JsonNode node = root.get(field);
+            if (node != null && node.isObject()) {
+                return node;
+            }
+        }
+        return root;
+    }
+
+    private boolean isDryRun(Map<String, Object> payload) {
+        Object value = payload.get("dryRun");
+        return value instanceof Boolean bool ? bool : Boolean.parseBoolean(String.valueOf(value));
     }
 }

@@ -45,7 +45,7 @@ public class FuzzingTestGeneratorAgent implements ToolAgent {
     @SuppressWarnings("unchecked")
     public Mono<AgentResult> execute(AgentContext context) {
         List<Map<String, String>> rbacRules = (List<Map<String, String>>) context.payload().get("extractedRules");
-        AttackPersonas personas = (AttackPersonas) context.payload().get("attackPersonas");
+        AttackPersonas personas = toAttackPersonas(context.payload().get("attackPersonas"));
 
         try {
             String rbacJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(rbacRules);
@@ -63,5 +63,12 @@ public class FuzzingTestGeneratorAgent implements ToolAgent {
         } catch (JsonProcessingException e) {
             return Mono.error(new RuntimeException("Ошибка сериализации данных для Fuzzing-генератора", e));
         }
+    }
+
+    private AttackPersonas toAttackPersonas(Object rawPersonas) {
+        if (rawPersonas instanceof AttackPersonas attackPersonas) {
+            return attackPersonas;
+        }
+        return objectMapper.convertValue(rawPersonas, AttackPersonas.class);
     }
 }

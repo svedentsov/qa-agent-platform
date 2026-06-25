@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Message } from '../../../types';
 import { useChatPreferencesStore } from '../../../state/useChatPreferencesStore';
@@ -151,5 +151,81 @@ describe('ChatMessage', () => {
         expect(screen.getByText('Готово')).toBeTruthy();
         expect(screen.queryByLabelText('Метрики генерации')).toBeNull();
         expect(screen.queryByText('llama3.2')).toBeNull();
+    });
+
+    it('renders knowledge-aware agent workflow trace and source citation', () => {
+        const queryClient = new QueryClient();
+        const assistantMessage: Message = {
+            id: 'assistant-agent-trace',
+            type: 'assistant',
+            text: 'Generated regression checklist from selected knowledge.',
+            createdAt: '2026-04-25T10:00:03.000Z',
+            sources: [
+                {
+                    sourceName: 'Checkout KB',
+                    textSnippet: 'Use retry coverage for temporary PSP failures.',
+                    chunkId: 'kb-checkout-1',
+                    metadata: {
+                        event: 'workflow_context_retrieved',
+                        policy: 'UNTRUSTED_REFERENCE_ONLY',
+                    },
+                },
+            ],
+            workflowTrace: [
+                {
+                    event: 'workflow_completed',
+                    message: 'Agent workflow trace',
+                    details: {
+                        status: 'COMPLETED',
+                        plan: [
+                            {
+                                stepId: 'step-1',
+                                agentName: 'test-case-generator',
+                                dependencies: [],
+                            },
+                        ],
+                        steps: [
+                            {
+                                agentName: 'test-case-generator',
+                                status: 'SUCCESS',
+                                summary: 'Generated regression checklist',
+                            },
+                        ],
+                    },
+                },
+            ],
+        };
+
+        render(
+            <QueryClientProvider client={queryClient}>
+                <ChatMessage
+                    sessionId="session-1"
+                    message={assistantMessage}
+                    isLastInTurn={true}
+                    isEditing={false}
+                    highlightTerm=""
+                    actions={actions}
+                    isFeedbackSending={false}
+                />
+            </QueryClientProvider>
+        );
+
+        expect(screen.getByText('Агентская трассировка')).toBeTruthy();
+        expect(screen.getByText('Завершено')).toBeTruthy();
+        expect(screen.getByText('1 шагов')).toBeTruthy();
+        expect(screen.getByText('Источники:')).toBeTruthy();
+        expect(screen.getByText('Checkout KB')).toBeTruthy();
+        expect(screen.getByText('Use retry coverage for temporary PSP failures.')).toBeTruthy();
+        expect(screen.getByText('Процесс выполнения агентского сценария')).toBeTruthy();
+        expect(screen.getByText('SSE события')).toBeTruthy();
+        expect(screen.getByText('Сценарий завершен')).toBeTruthy();
+        expect(screen.getByText('Выполнено агентами')).toBeTruthy();
+
+        fireEvent.click(screen.getByText('Агентская трассировка'));
+
+        expect(screen.getAllByText('План').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('test-case-generator').length).toBeGreaterThan(0);
+        expect(screen.getByText('Шаги')).toBeTruthy();
+        expect(screen.getAllByText('Generated regression checklist').length).toBeGreaterThan(0);
     });
 });

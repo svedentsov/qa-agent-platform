@@ -42,7 +42,7 @@ interface MentionCounts {
     knowledgeMentions: number;
 }
 
-export type SendDisabledReason = 'loading' | 'uploading' | 'overLimit' | null;
+export type SendDisabledReason = 'loading' | 'uploading' | 'overLimit' | 'empty' | 'incompleteAgentCommand' | null;
 
 const variablesFromContent = (content: string): PromptVariable[] => {
     const names = Array.from(content.matchAll(VARIABLE_PATTERN))
@@ -88,6 +88,31 @@ const getMentionCounts = (editor: HTMLElement | null): MentionCounts => ({
     agentMentions: editor?.querySelectorAll('.agent-lozenge').length ?? 0,
     knowledgeMentions: editor?.querySelectorAll('.knowledge-lozenge').length ?? 0,
 });
+
+const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const normalizeTextWithAgentMentions = (editor: HTMLElement, text: string): string => {
+    const registryAgentNames = Array.from(editor.querySelectorAll('.agent-lozenge'))
+        .map(element => element as HTMLElement)
+        .filter(element => !element.dataset.customAgentId)
+        .map(element => element.dataset.agent)
+        .filter((name): name is string => Boolean(name));
+
+    if (registryAgentNames.length === 0) {
+        return text;
+    }
+
+    const agentCommand = `/${registryAgentNames[0]}`;
+    const normalizedText = text.replace(/\u00a0/g, ' ');
+    const commandPattern = new RegExp(`${escapeRegExp(agentCommand)}(?=\\s|$)`, 'g');
+    const message = normalizedText
+        .replace(commandPattern, '')
+        .replace(/[ \t]{2,}/g, ' ')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+
+    return message ? `${agentCommand} ${message}` : agentCommand;
+};
 
 const toChatAgentMention = (agent: AgentDefinition): ChatAgentMention | null => {
     if (!isCustomAgentDefinition(agent)) {
@@ -174,6 +199,7 @@ export const useChatInput = ({
     const [isPromptPickerOpen, setIsPromptPickerOpen] = useState(false);
     const [promptPickerSearch, setPromptPickerSearch] = useState('');
     const [inputLength, setInputLength] = useState(0);
+    const [isIncompleteAgentCommand, setIsIncompleteAgentCommand] = useState(false);
     const [mentionCounts, setMentionCounts] = useState<MentionCounts>({ agentMentions: 0, knowledgeMentions: 0 });
     const [interactionMode, setInteractionMode] = useState<ChatInteractionMode>('CHAT');
     const [customAgents, setCustomAgents] = useState(() => readCustomAgents());
@@ -332,8 +358,11 @@ export const useChatInput = ({
 
         setEditorPlainText(editor, text);
         focusEditorEnd();
-        setInputLength(text.trim().length);
-        setMentionCounts(getMentionCounts(editor));
+        const trimmedText = text.trim();
+        setInputLength(trimmedText.length);
+        const counts = getMentionCounts(editor);
+        setMentionCounts(counts);
+        setIsIncompleteAgentCommand(trimmedText === '/' && counts.agentMentions === 0);
         setUsedPromptDrafts([]);
     }, [focusEditorEnd]);
 
@@ -503,6 +532,7 @@ export const useChatInput = ({
         onSendMessage(renderedContent, Array.from(selectedFileIds), [], [promptUsage], selectedModelName || undefined, interactionMode);
         editorRef.current && (editorRef.current.innerHTML = '');
         setInputLength(0);
+        setIsIncompleteAgentCommand(false);
         setMentionCounts({ agentMentions: 0, knowledgeMentions: 0 });
         setUsedPromptDrafts([]);
         setPendingPrompt(null);
@@ -696,7 +726,9 @@ export const useChatInput = ({
             setUsedPromptDrafts([]);
         }
         setInputLength(trimmedText.length);
-        setMentionCounts(getMentionCounts(editor));
+        const counts = getMentionCounts(editor);
+        setMentionCounts(counts);
+        setIsIncompleteAgentCommand(trimmedText === '/' && counts.agentMentions === 0);
 
         agentMenu.handleInput();
         knowledgeMenu.handleInput();
@@ -724,8 +756,11 @@ export const useChatInput = ({
             focusEditorEnd();
         }
 
-        setInputLength(getTrimmedEditorText(editor).length);
-        setMentionCounts(getMentionCounts(editor));
+        const trimmedText = getTrimmedEditorText(editor);
+        const counts = getMentionCounts(editor);
+        setInputLength(trimmedText.length);
+        setMentionCounts(counts);
+        setIsIncompleteAgentCommand(trimmedText === '/' && counts.agentMentions === 0);
         editor.dispatchEvent(new InputEvent('input', { bubbles: true }));
     }, [focusEditorEnd]);
 
@@ -831,7 +866,7 @@ export const useChatInput = ({
         const editor = editorRef.current;
         if (!editor || isLoading) return;
 
-        const text = getTrimmedEditorText(editor);
+        const text = normalizeTextWithAgentMentions(editor, getTrimmedEditorText(editor));
         const pageIds: string[] = [];
 
         editor.querySelectorAll('.knowledge-lozenge').forEach(el => {
@@ -839,7 +874,10 @@ export const useChatInput = ({
             if (id) pageIds.push(id);
         });
 
+        const agentMentions = getAgentMentions(editor, agents);
+
         if (!text && selectedFileIds.size === 0 && pageIds.length === 0) return;
+        if (text === '/' && selectedFileIds.size === 0 && pageIds.length === 0 && agentMentions.length === 0) return;
         if (text.length > CHAT_QUERY_LIMIT) {
             toast.error(`Сообщение длиннее ${CHAT_QUERY_LIMIT} символов. Сократите промпт перед отправкой.`);
             return;
@@ -853,13 +891,12 @@ export const useChatInput = ({
             insertMode: prompt.insertMode,
         }));
 
-        const agentMentions = getAgentMentions(editor, agents);
-
         onSendMessage(text, Array.from(selectedFileIds), pageIds, promptUsages, selectedModelName || undefined, interactionMode, agentMentions);
         pushMessageHistory(text);
 
         editor.innerHTML = '';
         setInputLength(0);
+        setIsIncompleteAgentCommand(false);
         setMentionCounts({ agentMentions: 0, knowledgeMentions: 0 });
         setUsedPromptDrafts([]);
         onClearSelection();
@@ -951,6 +988,11 @@ export const useChatInput = ({
     };
 
     const isOverLimit = inputLength > CHAT_QUERY_LIMIT;
+    const hasSendablePayload = (inputLength > 0 && !isIncompleteAgentCommand)
+        || selectedFileIds.size > 0
+        || mentionCounts.agentMentions > 0
+        || mentionCounts.knowledgeMentions > 0
+        || usedPromptDrafts.length > 0;
     const isKeyboardPromptPickerOpen = promptMenu.isActive && !isPromptPickerOpen;
     const setPromptSearchTerm = isPromptPickerOpen ? setPromptPickerSearch : promptMenu.setQuery;
     const sendDisabledReason: SendDisabledReason = isLoading
@@ -959,7 +1001,11 @@ export const useChatInput = ({
             ? 'uploading'
             : isOverLimit
                 ? 'overLimit'
-                : null;
+                : isIncompleteAgentCommand
+                    ? 'incompleteAgentCommand'
+                    : !hasSendablePayload
+                        ? 'empty'
+                    : null;
 
     return {
         editorRef,

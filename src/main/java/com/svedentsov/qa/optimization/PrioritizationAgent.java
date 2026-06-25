@@ -1,6 +1,7 @@
 package com.svedentsov.qa.optimization;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.*;
 import com.svedentsov.qa.optimization.model.PrioritizedBacklog;
@@ -48,6 +49,20 @@ public class PrioritizationAgent implements ToolAgent {
     public Mono<AgentResult> execute(AgentContext context) {
         String goal = (String) context.payload().get("goal");
 
+        if (isDryRun(context.payload())) {
+            return Mono.just(new AgentResult(
+                    getName(),
+                    AgentResult.Status.SUCCESS,
+                    "Dry run: prioritization workflow validated without aggregating project health reports.",
+                    Map.of(
+                            "goal", goal,
+                            "dryRun", true,
+                            "wouldAggregateHealthReports", true,
+                            "wouldCallLlm", true
+                    )
+            ));
+        }
+
         return Mono.fromFuture(healthAggregatorService.aggregateHealthReports(context))
                 .flatMap(healthReport -> {
                     try {
@@ -72,9 +87,25 @@ public class PrioritizationAgent implements ToolAgent {
     private PrioritizedBacklog parseLlmResponse(String jsonResponse) {
         try {
             String cleanedJson = jsonExtractorUtil.extractJsonBlock(jsonResponse);
-            return objectMapper.readValue(cleanedJson, PrioritizedBacklog.class);
+            JsonNode root = objectMapper.readTree(cleanedJson);
+            JsonNode backlogNode = unwrapBacklogNode(root);
+            return objectMapper.treeToValue(backlogNode, PrioritizedBacklog.class);
         } catch (JsonProcessingException e) {
             throw new ProcessingException("PrioritizationAgent LLM вернул невалидный JSON.", e);
         }
+    }
+    private JsonNode unwrapBacklogNode(JsonNode root) {
+        for (String field : java.util.List.of("prioritizedBacklog", "backlog", "result", "data")) {
+            JsonNode node = root.get(field);
+            if (node != null && node.isObject()) {
+                return node;
+            }
+        }
+        return root;
+    }
+
+    private boolean isDryRun(Map<String, Object> payload) {
+        Object value = payload.get("dryRun");
+        return value instanceof Boolean bool ? bool : Boolean.parseBoolean(String.valueOf(value));
     }
 }

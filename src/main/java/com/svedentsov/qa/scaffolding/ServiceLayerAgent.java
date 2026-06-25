@@ -37,12 +37,11 @@ public class ServiceLayerAgent implements ToolAgent {
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String userStory = (String) context.payload().get("user_story");
-        @SuppressWarnings("unchecked")
-        Map<String, String> apiContract = (Map<String, String>) context.payload().get("api_contract");
+        Map<?, ?> apiContract = context.payload().get("api_contract") instanceof Map<?, ?> map ? map : Map.of();
         return promptService.renderAsync("serviceLayerPrompt", Map.of(
                         "user_story", userStory,
-                        "dto_code", apiContract.getOrDefault("dto_code", ""),
-                        "controller_code", apiContract.getOrDefault("controller_code", "")
+                        "dto_code", stringValue(apiContract, "dto_code", "dtoCode"),
+                        "controller_code", stringValue(apiContract, "controller_code", "controllerCode")
                 )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED))
                 .map(tuple -> new AgentResult(
                         getName(),
@@ -50,5 +49,10 @@ public class ServiceLayerAgent implements ToolAgent {
                         "Код сервисного слоя успешно сгенерирован.",
                         Map.of("service_code", tuple.getT1())
                 ));
+    }
+
+    private String stringValue(Map<?, ?> values, String primaryKey, String fallbackKey) {
+        Object value = values.containsKey(primaryKey) ? values.get(primaryKey) : values.get(fallbackKey);
+        return value == null ? "" : String.valueOf(value);
     }
 }

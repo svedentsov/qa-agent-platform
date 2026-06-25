@@ -43,6 +43,21 @@ public class CompilerAgent implements ToolAgent {
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         return Mono.fromCallable(() -> {
+                    if (Boolean.TRUE.equals(context.payload().get("dryRun"))) {
+                        File projectDir = new File(properties.getProjectRootDir()).getAbsoluteFile();
+                        CompilationResult result = new CompilationResult(true, "Dry run: gradlew build -x test was not executed.");
+                        return new AgentResult(
+                                getName(),
+                                AgentResult.Status.SUCCESS,
+                                "Dry run completed. Build command was not executed.",
+                                Map.of(
+                                        "dryRun", true,
+                                        "projectDir", projectDir.getAbsolutePath(),
+                                        "command", "gradlew build -x test",
+                                        "compilationResult", result
+                                )
+                        );
+                    }
                     log.info("CompilerAgent: Запуск сборки проекта...");
                     File projectDir = new File(properties.getProjectRootDir()).getAbsoluteFile();
                     String gradlewExecutable = System.getProperty("os.name").toLowerCase().startsWith("windows") ? "gradlew.bat" : "./gradlew";

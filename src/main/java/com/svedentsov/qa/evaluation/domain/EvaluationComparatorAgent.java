@@ -1,5 +1,6 @@
 package com.svedentsov.qa.evaluation.domain;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.ToolAgent;
@@ -22,6 +23,7 @@ public class EvaluationComparatorAgent implements ToolAgent {
 
     private final EvaluationHistoryRepository historyRepository;
     private final EvaluationProperties evaluationProperties;
+    private final ObjectMapper objectMapper;
 
     @Override
     public String getName() {
@@ -35,12 +37,12 @@ public class EvaluationComparatorAgent implements ToolAgent {
 
     @Override
     public boolean canHandle(AgentContext context) {
-        return context.payload().get("evaluationResult") instanceof EvaluationResult;
+        return context.payload().containsKey("evaluationResult");
     }
 
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
-        EvaluationResult currentResult = (EvaluationResult) context.payload().get("evaluationResult");
+        EvaluationResult currentResult = toEvaluationResult(context.payload().get("evaluationResult"));
 
         EvaluationHistory currentHistory = EvaluationHistory.builder()
                 .f1Score(currentResult.retrievalF1Score())
@@ -75,5 +77,12 @@ public class EvaluationComparatorAgent implements ToolAgent {
                     }
                     return new AgentResult(getName(), AgentResult.Status.SUCCESS, summary, Map.of("f1Delta", f1Delta));
                 });
+    }
+
+    private EvaluationResult toEvaluationResult(Object rawResult) {
+        if (rawResult instanceof EvaluationResult evaluationResult) {
+            return evaluationResult;
+        }
+        return objectMapper.convertValue(rawResult, EvaluationResult.class);
     }
 }

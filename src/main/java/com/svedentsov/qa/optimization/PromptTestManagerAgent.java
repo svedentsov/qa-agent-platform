@@ -38,6 +38,22 @@ public class PromptTestManagerAgent implements ToolAgent {
     public Mono<AgentResult> execute(AgentContext context) {
         String promptName = (String) context.payload().get("promptName");
         String newPromptContent = (String) context.payload().get("newPromptContent");
+
+        if (isDryRun(context.payload())) {
+            return Mono.just(new AgentResult(
+                    getName(),
+                    AgentResult.Status.SUCCESS,
+                    "Dry run: prompt A/B test workflow validated without running RAG evaluation.",
+                    Map.of(
+                            "experimentResults", Map.of(
+                                    "baseline", Map.of("wouldRunEvaluation", true, "promptName", promptName),
+                                    "variant", Map.of("wouldRunEvaluation", true, "promptName", promptName, "overrideLength", newPromptContent.length())
+                            ),
+                            "dryRun", true
+                    )
+            ));
+        }
+
         log.info("Запуск A/B-теста для промпта '{}'", promptName);
 
         Mono<EvaluationResult> baselineMono = evaluationRunner.runWithPromptOverride(promptName, null);
@@ -56,5 +72,10 @@ public class PromptTestManagerAgent implements ToolAgent {
                             Map.of("experimentResults", results)
                     );
                 });
+    }
+
+    private boolean isDryRun(Map<String, Object> payload) {
+        Object value = payload.get("dryRun");
+        return value instanceof Boolean bool ? bool : Boolean.parseBoolean(String.valueOf(value));
     }
 }

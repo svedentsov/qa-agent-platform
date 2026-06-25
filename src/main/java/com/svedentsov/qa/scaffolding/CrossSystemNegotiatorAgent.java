@@ -45,6 +45,22 @@ public class CrossSystemNegotiatorAgent implements ToolAgent {
         int culpritLine = (int) context.payload().get("culprit_line");
         String regressionSummary = (String) context.payload().get("regression_summary");
 
+        if (Boolean.TRUE.equals(context.payload().get("dryRun"))) {
+            return Mono.just(new AgentResult(
+                    getName(),
+                    AgentResult.Status.SUCCESS,
+                    "Dry run completed. Slack notification was not sent.",
+                    Map.of(
+                            "dryRun", true,
+                            "culpritFile", culpritFile,
+                            "culpritLine", culpritLine,
+                            "regressionSummary", regressionSummary,
+                            "wouldRunGitBlame", true,
+                            "wouldNotifySlack", true
+                    )
+            ));
+        }
+
         // Шаг 1: Используем git blame, чтобы найти автора проблемного кода
         return gitApiClient.blameFile(culpritFile, "main") // Предполагаем, что проблема в main
                 .flatMap(blameResult -> {

@@ -8,6 +8,7 @@ import { fileURLToPath } from 'url'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const apiTarget = process.env.VITE_API_PROXY_TARGET || process.env.API_PROXY_TARGET || 'http://127.0.0.1:8080'
 const mutatingMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
+const normalizeModuleId = (id: string): string => id.replaceAll('\\', '/')
 const isSseRequest = (request: Connect.IncomingMessage): boolean => {
   const accept = request.headers.accept
   const normalizedAccept = Array.isArray(accept) ? accept.join(',') : accept ?? ''
@@ -165,17 +166,30 @@ export default defineConfig({
         chunkFileNames: `[name].js`,
         assetFileNames: `[name].[ext]`,
         manualChunks(id: string) {
-          if (!id.includes('node_modules')) {
+          const moduleId = normalizeModuleId(id)
+          if (!moduleId.includes('/node_modules/')) {
             return undefined
           }
-          if (id.includes('react') || id.includes('@tanstack')) {
+          if (moduleId.includes('/node_modules/lucide-react/') || moduleId.includes('/node_modules/react-icons/') || moduleId.includes('/node_modules/@ant-design/icons')) {
+            return 'vendor-icons'
+          }
+          if (moduleId.includes('/node_modules/react/') || moduleId.includes('/node_modules/react-dom/') || moduleId.includes('/node_modules/react-router-dom/') || moduleId.includes('/node_modules/scheduler/')) {
             return 'vendor-react'
           }
-          if (id.includes('recharts') || id.includes('d3-') || id.includes('victory-vendor')) {
-            return 'vendor-charts'
+          if (moduleId.includes('/node_modules/@tanstack/') || moduleId.includes('/node_modules/zustand/')) {
+            return 'vendor-state'
           }
-          if (id.includes('lucide-react') || id.includes('react-icons')) {
-            return 'vendor-icons'
+          if (moduleId.includes('/node_modules/antd/') || moduleId.includes('/node_modules/@ant-design/') || moduleId.includes('/node_modules/@rc-component/') || moduleId.includes('/node_modules/rc-') || moduleId.includes('/node_modules/@emotion/') || moduleId.includes('/node_modules/dayjs/')) {
+            return 'vendor-antd'
+          }
+          if (moduleId.includes('/node_modules/lexical/') || moduleId.includes('/node_modules/@lexical/') || moduleId.includes('/node_modules/yjs/') || moduleId.includes('/node_modules/lib0/')) {
+            return 'vendor-editor'
+          }
+          if (moduleId.includes('/node_modules/react-markdown/') || moduleId.includes('/node_modules/react-syntax-highlighter/') || moduleId.includes('/node_modules/remark-') || moduleId.includes('/node_modules/refractor/') || moduleId.includes('/node_modules/prismjs/') || moduleId.includes('/node_modules/lowlight/') || moduleId.includes('/node_modules/micromark') || moduleId.includes('/node_modules/mdast-') || moduleId.includes('/node_modules/hast-') || moduleId.includes('/node_modules/unist-') || moduleId.includes('/node_modules/vfile') || moduleId.includes('/node_modules/property-information/') || moduleId.includes('/node_modules/space-separated-tokens/') || moduleId.includes('/node_modules/comma-separated-tokens/') || moduleId.includes('/node_modules/stringify-entities/') || moduleId.includes('/node_modules/decode-named-character-reference/')) {
+            return 'vendor-markdown'
+          }
+          if (moduleId.includes('/node_modules/recharts/') || moduleId.includes('/node_modules/d3-') || moduleId.includes('/node_modules/d3/') || moduleId.includes('/node_modules/victory-vendor/')) {
+            return 'vendor-charts'
           }
           return undefined
         }

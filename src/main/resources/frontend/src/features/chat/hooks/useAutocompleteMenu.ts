@@ -8,6 +8,41 @@ interface AutocompleteOptions<T> {
     editorRef: RefObject<HTMLElement>;
 }
 
+const findTriggerBeforeCaret = (
+    editor: HTMLElement,
+    range: Range,
+    triggerChar: string
+): { node: Text; index: number } | null => {
+    const cursorRange = document.createRange();
+    cursorRange.selectNodeContents(editor);
+    cursorRange.setEnd(range.startContainer, range.startOffset);
+
+    const cursorContent = cursorRange.toString();
+    const triggerIndex = cursorContent.lastIndexOf(triggerChar);
+    if (triggerIndex === -1) {
+        return null;
+    }
+
+    const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+    let traversed = 0;
+    let current = walker.nextNode();
+
+    while (current) {
+        const text = current.textContent || '';
+        const nextTraversed = traversed + text.length;
+        if (triggerIndex >= traversed && triggerIndex < nextTraversed) {
+            return {
+                node: current as Text,
+                index: triggerIndex - traversed,
+            };
+        }
+        traversed = nextTraversed;
+        current = walker.nextNode();
+    }
+
+    return null;
+};
+
 export function useAutocompleteMenu<T>({
     triggerChar,
     items,
@@ -57,23 +92,26 @@ export function useAutocompleteMenu<T>({
 
     const insertElement = useCallback((renderNode: () => HTMLElement) => {
         const selection = window.getSelection();
-        if (!selection || !selection.rangeCount) return;
+        const editor = editorRef.current;
+        if (!selection || !selection.rangeCount || !editor) return;
 
         const range = selection.getRangeAt(0);
-        const textNode = range.startContainer;
-        const content = textNode.textContent || '';
-        const lastTriggerIdx = content.lastIndexOf(triggerChar, range.startOffset - 1);
+        const trigger = findTriggerBeforeCaret(editor, range, triggerChar);
 
-        if (lastTriggerIdx === -1) return;
+        if (!trigger) return;
 
-        range.setStart(textNode, lastTriggerIdx);
-        range.deleteContents();
+        const replaceRange = document.createRange();
+        replaceRange.setStart(trigger.node, trigger.index);
+        replaceRange.setEnd(range.startContainer, range.startOffset);
+        replaceRange.deleteContents();
 
         const element = renderNode();
-        range.insertNode(element);
+        replaceRange.insertNode(element);
 
         const space = document.createTextNode('\u00A0');
         element.after(space);
+
+        editor.focus({ preventScroll: true });
 
         const newRange = document.createRange();
         newRange.setStartAfter(space);
@@ -82,8 +120,7 @@ export function useAutocompleteMenu<T>({
         selection.addRange(newRange);
 
         setIsOpen(false);
-        editorRef.current?.focus();
-        editorRef.current?.dispatchEvent(new InputEvent('input', { bubbles: true }));
+        editor.dispatchEvent(new InputEvent('input', { bubbles: true }));
     }, [triggerChar, editorRef]);
 
     const handleKeyDown = useCallback((e: KeyboardEvent) => {

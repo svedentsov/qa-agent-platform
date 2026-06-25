@@ -33,16 +33,28 @@ public class IncidentCommanderAgent implements ToolAgent {
 
     @Override
     public boolean canHandle(AgentContext context) {
-        return context.payload().get("incidentReport") instanceof IncidentReport;
+        return context.payload().containsKey("incidentReport");
     }
 
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
-        IncidentReport report = (IncidentReport) context.payload().get("incidentReport");
+        IncidentReport report = toIncidentReport(context.payload().get("incidentReport"));
         try {
             String reportJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(report);
             String goal = "Произошел инцидент. Проанализируй отчет и спланируй действия по сдерживанию: откати проблемное изменение и создай тикет P1 для расследования.";
             log.info("IncidentCommander: цель '{}'. Запуск унифицированного оркестратора...", goal);
+            if (isDryRun(context.payload())) {
+                return Mono.just(new AgentResult(
+                        getName(),
+                        AgentResult.Status.SUCCESS,
+                        "Dry run: incident response workflow planned but not invoked.",
+                        Map.of(
+                                "incidentReport", report,
+                                "workflowGoal", goal,
+                                "dryRun", true
+                        )
+                ));
+            }
 
             Map<String, Object> newPayload = new java.util.HashMap<>(context.payload());
             newPayload.put("incidentReport", reportJson);
@@ -58,5 +70,17 @@ public class IncidentCommanderAgent implements ToolAgent {
         } catch (JsonProcessingException e) {
             return Mono.error(new ProcessingException("Ошибка сериализации отчета об инциденте.", e));
         }
+    }
+
+    private IncidentReport toIncidentReport(Object rawReport) {
+        if (rawReport instanceof IncidentReport report) {
+            return report;
+        }
+        return objectMapper.convertValue(rawReport, IncidentReport.class);
+    }
+
+    private boolean isDryRun(Map<String, Object> payload) {
+        Object value = payload.get("dryRun");
+        return value instanceof Boolean bool ? bool : Boolean.parseBoolean(String.valueOf(value));
     }
 }

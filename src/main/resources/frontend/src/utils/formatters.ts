@@ -203,24 +203,37 @@ export const cleanLlmResponse = (text: string): string => {
   if (!text) return '';
   const trimmed = text.trim();
 
-  if (!trimmed.startsWith('{') && !trimmed.startsWith('```json')) {
+  if (!trimmed.startsWith('{') && !trimmed.includes('```') && !trimmed.includes('"finalAnswer"')) {
     return text;
   }
 
   try {
     let jsonString = trimmed;
-    if (trimmed.startsWith('```json')) {
-      const match = /```json\s*([\s\S]*?)\s*```/.exec(trimmed);
-      if (match) jsonString = match[1];
+    const fenceMatch = /```(?:json)?\s*([\s\S]*?)\s*```/i.exec(trimmed);
+    if (fenceMatch) {
+      jsonString = fenceMatch[1];
+    } else if (!trimmed.startsWith('{')) {
+      const firstBrace = trimmed.indexOf('{');
+      const lastBrace = trimmed.lastIndexOf('}');
+      if (firstBrace >= 0 && lastBrace > firstBrace) {
+        jsonString = trimmed.slice(firstBrace, lastBrace + 1);
+      }
     }
 
-    const streamMatch = /"finalAnswer"\s*:\s*"(.*?)(?:"\s*[,}]|$)/s.exec(jsonString);
-    if (streamMatch && streamMatch[1] !== undefined) {
-      return streamMatch[1]
+    const decodeJsonString = (value: string): string => value
         .replace(/\\n/g, '\n')
         .replace(/\\"/g, '"')
         .replace(/\\\\/g, '\\')
         .replace(/\\t/g, '\t');
+
+    const streamMatch = /"finalAnswer"\s*:\s*"([\s\S]*?)"\s*(?:[,}])/s.exec(jsonString);
+    if (streamMatch && streamMatch[1] !== undefined) {
+      return decodeJsonString(streamMatch[1]);
+    }
+
+    const malformedStreamMatch = /"finalAnswer"\s*:\s*"([\s\S]*?)(?:\n\s*}\s*```|\n\s*}\s*$|$)/s.exec(jsonString);
+    if (malformedStreamMatch && malformedStreamMatch[1] !== undefined) {
+      return decodeJsonString(malformedStreamMatch[1]).trim();
     }
 
     const parsed = JSON.parse(jsonString);

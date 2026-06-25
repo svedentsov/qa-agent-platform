@@ -15,4 +15,10 @@ class DocumentFtsRepositoryTest {
 
         assertThat(tsQuery).isEqualTo("Сценарий | CashFlow | если | клиент | выбрал | что | там");
     }
+    @Test
+    void dropsEnglishQuestionWordsFromFactLookup() {
+        String tsQuery = repository.toTsQuery("What SLA and owner does the Gold plan have?");
+
+        assertThat(tsQuery).isEqualTo("SLA | owner | Gold | plan");
+    }
 }

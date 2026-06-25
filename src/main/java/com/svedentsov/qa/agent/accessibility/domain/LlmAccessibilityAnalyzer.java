@@ -31,7 +31,7 @@ public class LlmAccessibilityAnalyzer {
 
     public Mono<AccessibilityReport> analyze(List<AccessibilityViolation> violations) {
         if (violations == null || violations.isEmpty()) {
-            String summary = "Audit completed. No violations found.";
+            String summary = "Аудит завершен. Нарушений не найдено.";
             log.info(summary);
             return Mono.just(new AccessibilityReport(summary, Collections.emptyList(), Collections.emptyList()));
         }

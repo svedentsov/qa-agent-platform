@@ -17,6 +17,8 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.Map;
 
 @Slf4j
@@ -48,7 +50,12 @@ public class IncidentSummarizerAgent implements ToolAgent {
     public Mono<AgentResult> execute(AgentContext context) {
         try {
             String contextJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(context.payload());
-            return promptService.renderAsync("incidentSummarizerPrompt", Map.of("incident_context_json", contextJson))
+            Map<String, Object> promptModel = new HashMap<>(context.payload());
+            promptModel.put("incident_context_json", contextJson);
+            promptModel.putIfAbsent("details", promptModel.getOrDefault("severity", "No details provided"));
+            promptModel.putIfAbsent("applicationLogs", stringifyLogs(promptModel.get("logs")));
+
+            return promptService.renderAsync("incidentSummarizerPrompt", promptModel)
                     .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
                     .map(tuple -> parseLlmResponse(tuple.getT1()))
                     .map(report -> new AgentResult(
@@ -61,6 +68,16 @@ public class IncidentSummarizerAgent implements ToolAgent {
         } catch (JsonProcessingException e) {
             return Mono.error(new ProcessingException("Ошибка сериализации контекста инцидента", e));
         }
+    }
+
+    private String stringifyLogs(Object logs) {
+        if (logs instanceof Collection<?> collection) {
+            return collection.stream()
+                    .map(String::valueOf)
+                    .reduce((left, right) -> left + "\n" + right)
+                    .orElse("");
+        }
+        return logs == null ? "" : logs.toString();
     }
 
     private IncidentReport parseLlmResponse(String jsonResponse) {
