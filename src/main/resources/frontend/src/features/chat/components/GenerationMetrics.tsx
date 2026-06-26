@@ -2,6 +2,12 @@ import React, { FC } from 'react';
 import { Box, Hash, Clock, Zap } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { GenerationStats } from '../../../types';
+import {
+    formatGenerationDuration,
+    formatTokenSpeed,
+    formatTokenTotal,
+    normalizeGenerationStats,
+} from '../utils/generationStats';
 import styles from './GenerationMetrics.module.css';
 
 interface GenerationMetricsProps {
@@ -9,14 +15,15 @@ interface GenerationMetricsProps {
 }
 
 export const GenerationMetrics: FC<GenerationMetricsProps> = ({ stats }) => {
-    const durationSeconds = (stats.durationMs / 1000).toLocaleString('ru-RU', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-    });
-    const speed = (stats.tokensPerSecond || 0).toLocaleString('ru-RU', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-    });
+    const normalizedStats = normalizeGenerationStats(stats);
+    const model = normalizedStats?.model ?? null;
+    const durationLabel = formatGenerationDuration(normalizedStats?.durationMs);
+    const tokenLabel = formatTokenTotal(normalizedStats?.totalTokens);
+    const speedLabel = formatTokenSpeed(normalizedStats?.tokensPerSecond);
+
+    if (!model && !durationLabel && !tokenLabel && !speedLabel) {
+        return null;
+    }
 
     const handleCopy = (label: string, value: string | number) => {
         navigator.clipboard.writeText(String(value));
@@ -31,42 +38,50 @@ export const GenerationMetrics: FC<GenerationMetricsProps> = ({ stats }) => {
     };
 
     return (
-        <div className={styles.container} aria-label="Метрики генерации">
-            <div
-                className={styles.badge}
-                title="Нажмите, чтобы скопировать название модели"
-                onClick={() => handleCopy('Название модели', stats.model)}
-            >
-                <Box className={styles.icon} />
-                <span>{stats.model}</span>
-            </div>
+        <div className={styles.container} aria-label="РњРµС‚СЂРёРєРё РіРµРЅРµСЂР°С†РёРё">
+            {model && (
+                <div
+                    className={styles.badge}
+                    title="Нажмите, чтобы скопировать название модели"
+                    onClick={() => handleCopy('Название модели', model)}
+                >
+                    <Box className={styles.icon} />
+                    <span>{model}</span>
+                </div>
+            )}
 
-            <div
-                className={styles.badge}
-                title="Нажмите, чтобы скопировать скорость (ток/с)"
-                onClick={() => handleCopy('Скорость', speed)}
-            >
-                <Zap className={styles.icon} />
-                <span>{speed} ток/с</span>
-            </div>
+            {speedLabel && (
+                <div
+                    className={styles.badge}
+                    title="Нажмите, чтобы скопировать скорость"
+                    onClick={() => handleCopy('Скорость', speedLabel)}
+                >
+                    <Zap className={styles.icon} />
+                    <span>{speedLabel}</span>
+                </div>
+            )}
 
-            <div
-                className={styles.badge}
-                title="Нажмите, чтобы скопировать кол-во токенов"
-                onClick={() => handleCopy('Токены', stats.totalTokens)}
-            >
-                <Hash className={styles.icon} />
-                <span>{stats.totalTokens.toLocaleString('ru-RU')} токенов</span>
-            </div>
+            {tokenLabel && (
+                <div
+                    className={styles.badge}
+                    title="Нажмите, чтобы скопировать количество токенов"
+                    onClick={() => handleCopy('Токены', tokenLabel)}
+                >
+                    <Hash className={styles.icon} />
+                    <span>{tokenLabel}</span>
+                </div>
+            )}
 
-            <div
-                className={styles.badge}
-                title="Нажмите, чтобы скопировать время (сек)"
-                onClick={() => handleCopy('Время', durationSeconds)}
-            >
-                <Clock className={styles.icon} />
-                <span>{durationSeconds} с</span>
-            </div>
+            {durationLabel && (
+                <div
+                    className={styles.badge}
+                    title="Нажмите, чтобы скопировать время"
+                    onClick={() => handleCopy('Время', durationLabel)}
+                >
+                    <Clock className={styles.icon} />
+                    <span>{durationLabel}</span>
+                </div>
+            )}
         </div>
     );
 };

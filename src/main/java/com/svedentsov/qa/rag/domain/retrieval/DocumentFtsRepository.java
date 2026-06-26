@@ -12,6 +12,7 @@ import reactor.core.publisher.Mono;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -28,9 +29,10 @@ public class DocumentFtsRepository {
     private final DatabaseClient databaseClient;
     private final ObjectMapper objectMapper;
     private static final Pattern NON_SEARCH_TOKEN_CHARS = Pattern.compile("[^\\p{L}\\p{N}_]+");
+    private static final Pattern IDENTIFIER_TOKEN = Pattern.compile("\\b[A-Za-z][A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)+\\b");
     private static final Pattern SAFE_DOC_TYPE = Pattern.compile("[A-Za-z0-9_.-]+");
     private static final Set<String> QUERY_STOP_WORDS = Set.of(
-            "a", "an", "and", "answer", "does", "from", "has", "have", "is", "only", "source", "the", "this", "what", "which", "who"
+            "a", "an", "and", "answer", "configured", "does", "for", "from", "has", "have", "in", "is", "of", "on", "only", "source", "the", "this", "to", "what", "which", "who"
     );
 
     public Mono<List<Document>> searchByKeywords(String keywords, int limit) {
@@ -38,19 +40,37 @@ public class DocumentFtsRepository {
     }
 
     public Mono<List<Document>> searchByKeywords(String keywords, int limit, List<String> docTypes) {
+        return searchByKeywords(keywords, limit, docTypes, List.of());
+    }
+
+    public Mono<List<Document>> searchByKeywords(String keywords, int limit, List<String> docTypes, List<String> sourceNames) {
+        return searchByKeywords(keywords, limit, docTypes, sourceNames, null);
+    }
+
+    public Mono<List<Document>> searchByKeywords(String keywords, int limit, List<String> docTypes, List<String> sourceNames, String userFileOwner) {
         String tsQueryString = toTsQuery(keywords);
         if (tsQueryString.isBlank()) {
             return Mono.just(List.of());
         }
         List<String> safeDocTypes = normalizeDocTypes(docTypes);
+        List<String> safeSourceNames = normalizeSourceNames(sourceNames);
+        String safeUserFileOwner = userFileOwner == null || userFileOwner.isBlank() ? null : userFileOwner.trim();
+        List<String> exactTokens = identifierTokens(keywords);
+        String exactRankExpression = exactTokens.isEmpty()
+                ? "0"
+                : java.util.stream.IntStream.range(0, exactTokens.size())
+                .mapToObj(i -> "CASE WHEN content ILIKE :exactToken" + i + " THEN 1 ELSE 0 END")
+                .collect(Collectors.joining(" + "));
         log.debug("Running FTS search with query: {}", tsQueryString);
 
         StringBuilder sql = new StringBuilder("""
-                SELECT id, content, metadata, ts_rank(content_tsv, to_tsquery('public.russian_nostop', :query)) as rank
+                SELECT id, content, metadata::text AS metadata,
+                       ts_rank(content_tsv, to_tsquery('public.russian_nostop', :query)) as rank,
+                       %s as exact_rank
                 FROM vector_store
                 WHERE content_tsv @@ to_tsquery('public.russian_nostop', :query)
                   AND COALESCE(metadata ->> 'index_status', 'INDEXED') = 'INDEXED'
-                """);
+                """.formatted(exactRankExpression));
         List<String> docTypeParams = new ArrayList<>();
         for (int i = 0; i < safeDocTypes.size(); i++) {
             docTypeParams.add(":docType" + i);
@@ -60,8 +80,18 @@ public class DocumentFtsRepository {
                     .append(String.join(", ", docTypeParams))
                     .append(")\n");
         }
+        sql.append(DocumentFtsAccessFilter.sqlFor(safeDocTypes, safeUserFileOwner));
+        List<String> sourceNameParams = new ArrayList<>();
+        for (int i = 0; i < safeSourceNames.size(); i++) {
+            sourceNameParams.add(":sourceName" + i);
+        }
+        if (!sourceNameParams.isEmpty()) {
+            sql.append(" AND lower(metadata ->> 'source') IN (")
+                    .append(String.join(", ", sourceNameParams))
+                    .append(")\n");
+        }
         sql.append("""
-                ORDER BY rank DESC
+                ORDER BY exact_rank DESC, rank DESC
                 LIMIT :limit
                 """);
 
@@ -71,14 +101,92 @@ public class DocumentFtsRepository {
         for (int i = 0; i < safeDocTypes.size(); i++) {
             spec = spec.bind("docType" + i, safeDocTypes.get(i));
         }
+        for (int i = 0; i < exactTokens.size(); i++) {
+            spec = spec.bind("exactToken" + i, "%" + exactTokens.get(i) + "%");
+        }
+        if (DocumentFtsAccessFilter.shouldBindUserFileOwner(safeDocTypes, safeUserFileOwner)) {
+            spec = spec.bind("userFileOwner", safeUserFileOwner);
+        }
+        for (int i = 0; i < safeSourceNames.size(); i++) {
+            spec = spec.bind("sourceName" + i, safeSourceNames.get(i).toLowerCase(Locale.ROOT));
+        }
 
-        return spec.map((row, metadata) -> {
-                    UUID id = row.get("id", UUID.class);
-                    String content = row.get("content", String.class);
-                    String metaJson = row.get("metadata", String.class);
-                    Map<String, Object> meta = parseMetadata(metaJson);
-                    return new Document(id.toString(), content, meta);
-                })
+        return spec.map((row, metadata) -> toDocument(row.get("id", UUID.class), row.get("content", String.class), row.get("metadata", String.class), row.get("rank")))
+                .all()
+                .collectList();
+    }
+
+    public Mono<List<Document>> findIndexedByExplicitSources(List<UUID> knowledgePageIds, List<UUID> fileIds, int limit) {
+        return findIndexedByExplicitSources(knowledgePageIds, fileIds, limit, null);
+    }
+
+    public Mono<List<Document>> findIndexedByExplicitSources(List<UUID> knowledgePageIds, List<UUID> fileIds, int limit, String keywords) {
+        List<String> documentIds = normalizeDocumentIds(knowledgePageIds);
+        List<String> sourceFileIds = normalizeUuidStrings(fileIds);
+        if (documentIds.isEmpty() && sourceFileIds.isEmpty()) {
+            return Mono.just(List.of());
+        }
+        boolean ranked = keywords != null && !keywords.isBlank();
+
+        StringBuilder sql = new StringBuilder(ranked ? """
+                SELECT id, content, metadata::text AS metadata,
+                       ts_rank(content_tsv, plainto_tsquery('public.russian_nostop', :query)) as rank
+                FROM vector_store
+                WHERE COALESCE(metadata ->> 'index_status', 'INDEXED') = 'INDEXED'
+                  AND (
+                """ : """
+                SELECT id, content, metadata::text AS metadata, 1.0 as rank
+                FROM vector_store
+                WHERE COALESCE(metadata ->> 'index_status', 'INDEXED') = 'INDEXED'
+                  AND (
+                """);
+
+        List<String> filters = new ArrayList<>();
+        List<String> documentParams = new ArrayList<>();
+        for (int i = 0; i < documentIds.size(); i++) {
+            documentParams.add(":documentId" + i);
+        }
+        if (!documentParams.isEmpty()) {
+            filters.add("metadata ->> 'documentId' IN (" + String.join(", ", documentParams) + ")");
+        }
+
+        List<String> fileParams = new ArrayList<>();
+        for (int i = 0; i < sourceFileIds.size(); i++) {
+            fileParams.add(":sourceFileId" + i);
+        }
+        if (!fileParams.isEmpty()) {
+            filters.add("metadata ->> 'source_file_id' IN (" + String.join(", ", fileParams) + ")");
+        }
+
+        sql.append(String.join("\n                   OR ", filters));
+        sql.append(ranked ? """
+                  )
+                ORDER BY rank DESC,
+                         lower(COALESCE(metadata ->> 'source', '')),
+                         COALESCE(metadata ->> 'chunkId', metadata ->> 'chunk_id', ''),
+                         id
+                LIMIT :limit
+                """ : """
+                  )
+                ORDER BY lower(COALESCE(metadata ->> 'source', '')),
+                         COALESCE(metadata ->> 'chunkId', metadata ->> 'chunk_id', ''),
+                         id
+                LIMIT :limit
+                """);
+
+        DatabaseClient.GenericExecuteSpec spec = databaseClient.sql(sql.toString())
+                .bind("limit", Math.max(1, limit));
+        if (ranked) {
+            spec = spec.bind("query", keywords);
+        }
+        for (int i = 0; i < documentIds.size(); i++) {
+            spec = spec.bind("documentId" + i, documentIds.get(i));
+        }
+        for (int i = 0; i < sourceFileIds.size(); i++) {
+            spec = spec.bind("sourceFileId" + i, sourceFileIds.get(i));
+        }
+
+        return spec.map((row, metadata) -> toDocument(row.get("id", UUID.class), row.get("content", String.class), row.get("metadata", String.class), row.get("rank")))
                 .all()
                 .collectList();
     }
@@ -91,6 +199,39 @@ public class DocumentFtsRepository {
                 .map(type -> type == null ? "" : type.trim())
                 .filter(type -> !type.isBlank())
                 .filter(type -> SAFE_DOC_TYPE.matcher(type).matches())
+                .distinct()
+                .toList();
+    }
+
+    private List<String> normalizeSourceNames(List<String> sourceNames) {
+        if (sourceNames == null || sourceNames.isEmpty()) {
+            return List.of();
+        }
+        return sourceNames.stream()
+                .map(sourceName -> sourceName == null ? "" : sourceName.trim())
+                .filter(sourceName -> !sourceName.isBlank())
+                .filter(sourceName -> sourceName.length() <= 160)
+                .distinct()
+                .toList();
+    }
+
+    private List<String> normalizeDocumentIds(List<UUID> knowledgePageIds) {
+        if (knowledgePageIds == null || knowledgePageIds.isEmpty()) {
+            return List.of();
+        }
+        return knowledgePageIds.stream()
+                .map(UUID::toString)
+                .map(id -> "kb::" + id)
+                .distinct()
+                .toList();
+    }
+
+    private List<String> normalizeUuidStrings(List<UUID> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        return ids.stream()
+                .map(UUID::toString)
                 .distinct()
                 .toList();
     }
@@ -110,6 +251,21 @@ public class DocumentFtsRepository {
                 .collect(Collectors.joining(" | "));
     }
 
+    private List<String> identifierTokens(String keywords) {
+        if (keywords == null || keywords.isBlank()) {
+            return List.of();
+        }
+        List<String> tokens = new ArrayList<>();
+        java.util.regex.Matcher matcher = IDENTIFIER_TOKEN.matcher(keywords);
+        while (matcher.find()) {
+            String token = matcher.group();
+            if (!tokens.contains(token)) {
+                tokens.add(token);
+            }
+        }
+        return tokens;
+    }
+
     private Map<String, Object> parseMetadata(String metadataJson) {
         if (metadataJson == null || metadataJson.isBlank()) {
             return Collections.emptyMap();
@@ -121,5 +277,13 @@ public class DocumentFtsRepository {
             log.warn("Could not parse FTS result metadata: {}", metadataJson, e);
             return Collections.emptyMap();
         }
+    }
+
+    private Document toDocument(UUID id, String content, String metaJson, Object rank) {
+        Map<String, Object> meta = new LinkedHashMap<>(parseMetadata(metaJson));
+        if (rank instanceof Number number) {
+            meta.put("fts_rank", number.doubleValue());
+        }
+        return new Document(id == null ? null : id.toString(), content, meta);
     }
 }

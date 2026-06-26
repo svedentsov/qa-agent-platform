@@ -26,8 +26,9 @@
     justify-content: space-between;
     gap: 8px;
     width: 100%;
-    height: 52px;
-    min-height: 52px;
+    height: 48px;
+    min-height: 48px;
+    max-height: 48px;
     padding: 0 8px;
     box-sizing: border-box;
     background-color: rgb(255 255 255);
@@ -696,8 +697,9 @@
 
 @media (max-width: 900px) {
     .chatHeader {
-        height: 52px;
-        min-height: 52px;
+        height: 48px;
+        min-height: 48px;
+        max-height: 48px;
         padding: 0 8px;
         background-color: rgb(255 255 255);
     }

@@ -6,6 +6,7 @@ import styles from './ScrollOverlay.module.css';
 const SCROLLBAR_SIZE = 8;
 const PIXELS_PER_LINE = 16;
 const MAX_HORIZONTAL_WHEEL_STEP = 72;
+let lastKnownPointerPosition: { x: number; y: number } | null = null;
 
 interface ScrollOverlayProps extends HTMLAttributes<HTMLDivElement> {
   children: React.ReactNode;
@@ -51,6 +52,18 @@ const isPointInsideRect = (
   && y >= rect.top
   && y <= rect.bottom
 );
+
+const isElementHovered = (element: HTMLElement | null): boolean => {
+  if (!element) {
+    return false;
+  }
+
+  try {
+    return element.matches(':hover');
+  } catch {
+    return false;
+  }
+};
 
 const normalizeWheelDeltaValue = (delta: number, deltaMode: number, pageSize: number): number => {
   if (deltaMode === 1) {
@@ -163,6 +176,30 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
     isPointerInsideHoverAreaRef.current = isInside;
     setIsPointerInsideHoverArea(isInside);
   }, []);
+
+  const getIdleHoverTarget = useCallback((): HTMLElement | null => {
+    const container = containerRef.current;
+
+    return verticalOverlayScope === 'parent'
+      ? container?.parentElement ?? container
+      : container;
+  }, [verticalOverlayScope]);
+
+  const updatePointerInsideHoverAreaFromPoint = useCallback((x: number, y: number) => {
+    const hoverTarget = getIdleHoverTarget();
+    updatePointerInsideHoverArea(hoverTarget ? isPointInsideRect(x, y, hoverTarget.getBoundingClientRect()) : false);
+  }, [getIdleHoverTarget, updatePointerInsideHoverArea]);
+
+  const syncPointerInsideHoverArea = useCallback(() => {
+    const hoverTarget = getIdleHoverTarget();
+    const isInsideLastPointerPosition = Boolean(
+      hoverTarget
+      && lastKnownPointerPosition
+      && isPointInsideRect(lastKnownPointerPosition.x, lastKnownPointerPosition.y, hoverTarget.getBoundingClientRect())
+    );
+
+    updatePointerInsideHoverArea(isElementHovered(hoverTarget) || isInsideLastPointerPosition);
+  }, [getIdleHoverTarget, updatePointerInsideHoverArea]);
 
   const getHorizontalScrollHost = useCallback((): HTMLElement | null => {
     if (!containerRef.current) return null;
@@ -347,22 +384,51 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
     }
 
     const handlePointerMove = (event: PointerEvent) => {
-      const container = containerRef.current;
-      const hoverTarget = verticalOverlayScope === 'parent'
-        ? container?.parentElement ?? container
-        : container;
-      updatePointerInsideHoverArea(hoverTarget ? isPointInsideRect(event.clientX, event.clientY, hoverTarget.getBoundingClientRect()) : false);
+      lastKnownPointerPosition = { x: event.clientX, y: event.clientY };
+      updatePointerInsideHoverAreaFromPoint(event.clientX, event.clientY);
     };
-    const handlePointerLeave = () => updatePointerInsideHoverArea(false);
+    const handlePointerDown = (event: PointerEvent) => {
+      lastKnownPointerPosition = { x: event.clientX, y: event.clientY };
+      updatePointerInsideHoverAreaFromPoint(event.clientX, event.clientY);
+    };
+    const handlePointerLeave = () => {
+      lastKnownPointerPosition = null;
+      updatePointerInsideHoverArea(false);
+    };
+    const frameId = requestAnimationFrame(syncPointerInsideHoverArea);
 
     window.addEventListener('pointermove', handlePointerMove, { passive: true });
+    window.addEventListener('pointerdown', handlePointerDown, { passive: true });
     window.addEventListener('pointerleave', handlePointerLeave);
 
     return () => {
+      cancelAnimationFrame(frameId);
       window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerdown', handlePointerDown);
       window.removeEventListener('pointerleave', handlePointerLeave);
     };
-  }, [hideScrollbarsWhenIdle, updatePointerInsideHoverArea, verticalOverlayScope]);
+  }, [
+    hideScrollbarsWhenIdle,
+    syncPointerInsideHoverArea,
+    updatePointerInsideHoverArea,
+    updatePointerInsideHoverAreaFromPoint,
+  ]);
+
+  useEffect(() => {
+    if (!hideScrollbarsWhenIdle) {
+      return undefined;
+    }
+
+    const frameId = requestAnimationFrame(syncPointerInsideHoverArea);
+    return () => cancelAnimationFrame(frameId);
+  }, [
+    hideScrollbarsWhenIdle,
+    scrollState.clientHeight,
+    scrollState.scrollHeight,
+    syncPointerInsideHoverArea,
+    verticalOverlayRect.bottom,
+    verticalOverlayRect.top,
+  ]);
 
   const handleScroll = useCallback((scrollTop: number) => {
     if (containerRef.current) {

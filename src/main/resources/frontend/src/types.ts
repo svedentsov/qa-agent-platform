@@ -297,10 +297,11 @@ export interface ThinkingStep {
 }
 
 export interface GenerationStats {
-    model: string;
-    totalTokens: number;
-    durationMs: number;
-    tokensPerSecond: number;
+    model?: string | null;
+    totalTokens?: number | null;
+    durationMs?: number | null;
+    tokensPerSecond?: number | null;
+    tokenMetricsApplicable?: boolean | null;
 }
 
 export interface WorkflowTraceEvent {
@@ -354,6 +355,7 @@ export interface Message {
   error?: string;
   isStreaming?: boolean;
   fileIds?: string[];
+  knowledgePageIds?: string[];
   modelName?: string;
   interactionMode?: ChatInteractionMode;
 }
@@ -367,7 +369,7 @@ export type UniversalStreamResponse =
   | { type: 'workflow_trace'; event: string, message?: string, details?: Record<string, any> }
   | { type: 'code', generatedCode: string, language: string, finalPrompt?: string }
   | { type: 'bugAnalysis', analysis: any }
-  | { type: 'stats', model: string, totalTokens: number, durationMs: number, tokensPerSecond: number }
+  | { type: 'stats', model?: string | null, totalTokens?: number | null, durationMs?: number | null, tokensPerSecond?: number | null, tokenMetricsApplicable?: boolean | null }
   | { type: 'done'; message: string }
   | { type: 'error'; message: string };
 

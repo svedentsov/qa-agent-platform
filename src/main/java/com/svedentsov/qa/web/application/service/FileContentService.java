@@ -1,5 +1,6 @@
 package com.svedentsov.qa.web.application.service;
 
+import com.svedentsov.qa.ingestion.ContentExtractionService;
 import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import com.svedentsov.qa.web.domain.repository.FileMetadataRepository;
 import lombok.RequiredArgsConstructor;
@@ -10,8 +11,6 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +23,7 @@ public class FileContentService {
 
     private final FileMetadataRepository fileMetadataRepository;
     private final SecurityContextAccessor securityContextAccessor;
+    private final ContentExtractionService contentExtractionService;
 
     public Flux<Document> getDocuments(List<UUID> fileIds) {
         if (fileIds == null || fileIds.isEmpty()) {
@@ -38,12 +38,13 @@ public class FileContentService {
                                 log.warn("Доступ к файлу {} запрещен для пользователя {}", fileId, username);
                                 return Mono.empty(); // Пропускаем файл без доступа
                             }
-                            return readFileContent(Path.of(metadata.getFilePath()))
+                            return readFileContent(Path.of(metadata.getFilePath()), metadata.getMimeType())
                                     .map(content -> {
                                         Map<String, Object> meta = Map.of(
                                                 "source", metadata.getFileName(),
                                                 "file_name", metadata.getFileName(),
                                                 "file_id", metadata.getId().toString(),
+                                                "source_file_id", metadata.getId().toString(),
                                                 "chunkId", "file-" + metadata.getId(), // Для цитирования
                                                 "doc_type", "user_file"
                                         );
@@ -59,11 +60,11 @@ public class FileContentService {
         });
     }
 
-    private Mono<String> readFileContent(Path path) {
+    private Mono<String> readFileContent(Path path, String mimeType) {
         return Mono.fromCallable(() -> {
             try {
-                return Files.readString(path);
-            } catch (IOException e) {
+                return contentExtractionService.extractContent(path, mimeType);
+            } catch (RuntimeException e) {
                 log.error("Не удалось прочитать файл: {}", path, e);
                 throw new RuntimeException("Ошибка чтения файла: " + path.getFileName(), e);
             }

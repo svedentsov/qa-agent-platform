@@ -21,6 +21,7 @@ export const ProjectSidebarCreateButton: FC<ProjectSidebarCreateButtonProps> = (
       className={styles.addButton}
       aria-label={label}
       disabled={isLoading}
+      data-button-height="auto"
     >
       {isLoading ? (
         <Loader2 size={20} className={styles.spinner} aria-hidden="true" />

@@ -40,7 +40,8 @@ public sealed interface StreamingResponsePart {
             String model,
             Integer totalTokens,
             Long durationMs,
-            Double tokensPerSecond
+            Double tokensPerSecond,
+            boolean tokenMetricsApplicable
     ) implements StreamingResponsePart {
     }
 }

@@ -160,16 +160,16 @@ const knownLabel = (value?: string | null): string => {
 };
 
 const CONTEXT_KEY_LABELS: Record<string, string> = {
-  environment: '\u0421\u0440\u0435\u0434\u0430',
-  scenarioPackageCode: '\u041f\u0430\u043a \u0441\u0446\u0435\u043d\u0430\u0440\u0438\u0435\u0432',
-  domainCode: '\u0414\u043e\u043c\u0435\u043d',
+  environment: 'Среда',
+  scenarioPackageCode: 'Пак сценариев',
+  domainCode: 'Домен',
 };
 
 const CONTEXT_SOURCE_LABELS: Record<string, string> = {
-  agent_execution_history: '\u0418\u0441\u0442\u043e\u0440\u0438\u044f \u0432\u044b\u043f\u043e\u043b\u043d\u0435\u043d\u0438\u044f \u0430\u0433\u0435\u043d\u0442\u0430',
-  scorecard_context: '\u041a\u043e\u043d\u0442\u0435\u043a\u0441\u0442 scorecard',
-  derived_context: '\u041f\u0440\u043e\u0438\u0437\u0432\u043e\u0434\u043d\u044b\u0439 \u043a\u043e\u043d\u0442\u0435\u043a\u0441\u0442',
-  missing: '\u041d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d\u043e',
+  agent_execution_history: 'История выполнения агента',
+  scorecard_context: 'Контекст scorecard',
+  derived_context: 'Производный контекст',
+  missing: 'Не найдено',
 };
 
 const optionLabel = (facet: EvaluationAlertsFacetDto): string => `${knownLabel(facet.label)} (${facet.count})`;
@@ -201,7 +201,7 @@ const contextDisplayValue = (
   alert: EvaluationAlertsActiveAlertDto,
   key: string,
   value?: string | null,
-  fallback = '\u041d\u0435 \u0443\u043a\u0430\u0437\u0430\u043d\u043e'
+  fallback = 'Не указано'
 ): string => {
   if (isContextKeyMissing(alert, key)) {
     return fallback;
@@ -759,7 +759,7 @@ export const EvaluationAlertsDashboardPage: React.FC = () => {
                     </BarChart>
                     </ResponsiveContainer>
                   ) : (
-                    <p className={styles.emptyInline}>{'\u041d\u0435\u0442 \u0434\u0430\u043d\u043d\u044b\u0445 \u0437\u0430 \u0432\u044b\u0431\u0440\u0430\u043d\u043d\u044b\u0439 \u043f\u0435\u0440\u0438\u043e\u0434.'}</p>
+                    <p className={styles.emptyInline}>{'Нет данных за выбранный период.'}</p>
                   )}
                 </div>
               </SectionPanel>
@@ -785,7 +785,7 @@ export const EvaluationAlertsDashboardPage: React.FC = () => {
                     </PieChart>
                     </ResponsiveContainer>
                   ) : (
-                    <p className={styles.emptyInline}>{'\u041d\u0435\u0442 \u0434\u0430\u043d\u043d\u044b\u0445 \u043f\u043e \u0434\u043e\u043c\u0435\u043d\u0430\u043c.'}</p>
+                    <p className={styles.emptyInline}>{'Нет данных по доменам.'}</p>
                   )}
                   <div className={styles.evaluationAlertsDomainLegend}>
                     {domainDistribution.map((domain) => (
@@ -1109,9 +1109,9 @@ const EvaluationAlertDetailsModal: React.FC<{
       </dl>
       <div className={styles.alertContextPanel}>
         <div className={styles.alertContextHeader}>
-          <strong>{'\u041a\u043e\u043d\u0442\u0435\u043a\u0441\u0442 \u0437\u0430\u043f\u0443\u0441\u043a\u0430'}</strong>
+          <strong>{'Контекст запуска'}</strong>
           <span className={`${styles.statusPill} ${contextComplete ? styles.statusSuccess : styles.statusWarning}`}>
-            {contextComplete ? '\u041f\u043e\u043b\u043d\u044b\u0439' : '\u041d\u0435\u043f\u043e\u043b\u043d\u044b\u0439'}
+            {contextComplete ? 'Полный' : 'Неполный'}
           </span>
         </div>
         <dl className={styles.alertContextGrid}>
@@ -1127,7 +1127,7 @@ const EvaluationAlertDetailsModal: React.FC<{
         </dl>
         {missing.length ? (
           <p className={styles.alertContextWarning}>
-            {'\u041d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d\u043e \u0432 runtime payload'}: {missing.map((key) => CONTEXT_KEY_LABELS[key] ?? key).join(', ')}
+            {'Не найдено в runtime payload'}: {missing.map((key) => CONTEXT_KEY_LABELS[key] ?? key).join(', ')}
           </p>
         ) : null}
       </div>

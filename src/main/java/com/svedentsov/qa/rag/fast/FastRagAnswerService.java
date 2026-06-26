@@ -32,43 +32,107 @@ public class FastRagAnswerService {
     public static final String FAST_LEVEL_EXPLICIT = "L4_FAST_EXPLICIT_EXTRACTIVE";
     public static final String FAST_LEVEL_INDEXED = "L3_L4_FAST_INDEXED_EXTRACTIVE";
     public static final String FAST_LEVEL_FACT_INDEX = "L2_FAST_FACT_INDEX";
-    private static final int INDEXED_MIN_SCORE = 2;
-    private static final double INDEXED_MIN_CONFIDENCE = 0.55;
-
     private static final Pattern PLAN_SLA_PATTERN = Pattern.compile(
             "(?i)\\bplan\\s+([A-Za-z0-9_-]+)\\s+has\\s+SLA\\s+([^.;]+?)\\s+and\\s+owner\\s+([^.;]+?)(?=[.;]|$)");
+    private static final Pattern GENERIC_SLA_PATTERN = Pattern.compile("(?iu)(?<![A-Za-z0-9_-])sla\\s*(?:для\\s+[^:.;]+)?\\s*[:=\\-]\\s*([^.;]+)");
     private static final Pattern API_RATE_LIMIT_PATTERN = Pattern.compile("(?i)\\bapi rate limit\\s*:\\s*([^.;]+)");
-    private static final Pattern ROLLBACK_CODE_PATTERN = Pattern.compile("(?i)\\brollback code\\s*:\\s*([A-Za-z0-9_-]+(?:-[A-Za-z0-9_-]+)*)");
-    private static final Pattern CACHE_TEST_CODE_PATTERN = Pattern.compile("(?i)\\bcache test code\\s*:\\s*([A-Za-z0-9_-]+(?:-[A-Za-z0-9_-]+)*)");
-    private static final Pattern EXACT_TOKEN_PATTERN = Pattern.compile("(?i)\\bexact\\s+(?:[a-z]+\\s+){0,4}token\\s*:\\s*([A-Za-z0-9][A-Za-z0-9_-]*(?:[-_][A-Za-z0-9]+)+)");
+    private static final Pattern ROLLBACK_CODE_PATTERN = Pattern.compile("(?iu)(?:\\brollback code|код\\s+отката)\\s*[:=\\-]\\s*([A-Za-z0-9_-]+(?:-[A-Za-z0-9_-]+)*)");
+    private static final Pattern CACHE_TEST_CODE_PATTERN = Pattern.compile("(?iu)(?:\\bcache test code|код(?:\\s+[^:.;]{1,40})?)\\s*[:=\\-]\\s*([A-Za-z0-9_-]+(?:-[A-Za-z0-9_-]+)*)");
+    private static final Pattern EXACT_TOKEN_PATTERN = Pattern.compile("(?i)\\b(?:exact\\s+(?:[a-z]+\\s+){0,4})?token\\s*:\\s*([A-Za-z0-9][A-Za-z0-9_-]*(?:[-_][A-Za-z0-9]+)+)");
+    private static final Pattern CODE_BLOCK_TOKEN_PATTERN = Pattern.compile("(?is)```[^`]*?\\btoken\\s*=\\s*[\"']?([A-Za-z0-9][A-Za-z0-9_-]*(?:[-_][A-Za-z0-9]+)+)[\"']?[^`]*?```");
+    private static final Pattern COLUMN_TOKEN_PATTERN = Pattern.compile("(?i)\\b(left|right)\\s+column\\s+token\\s*:\\s*([A-Za-z0-9][A-Za-z0-9_-]*(?:[-_][A-Za-z0-9]+)+)");
     private static final Pattern FEATURE_FLAG_PATTERN = Pattern.compile("(?i)\\bfeature flag\\s*:\\s*([A-Za-z0-9_-]+)");
     private static final Pattern RETRY_WINDOW_PATTERN = Pattern.compile("(?i)\\bproduction retry window is\\s*([^.;]+)");
-    private static final Pattern OWNER_PATTERN = Pattern.compile("(?i)\\b(?:escalation owner|release gate owner|cache test owner|owner)\\s*:\\s*([A-Z][A-Za-z0-9_-]*(?:\\s+[A-Z][A-Za-z0-9_-]*){0,3})\\b");
+    private static final Pattern OWNER_PATTERN = Pattern.compile(
+            "(?iu)\\b(?:escalation owner|release gate owner|cache test owner|owner)\\s*[:=\\-]\\s*([^.;]+)"
+                    + "|\\b(?:owned by|owner is)\\s+([^.;]+)"
+                    + "|(?:ответственн(?:ый|ая|ое|ые)?)(?:\\s+за\\s+[^:.;]+)?\\s*[:=\\-]\\s*([^.;]+)"
+                    + "|(?:владелец)(?:\\s+[^:.;]{1,40})?\\s*[:=\\-]\\s*([^.;]+)"
+                    + "|(?:обрабатываются|сопровождаются)\\s+([^.;]+)"
+    );
+    private static final Pattern SUPPORT_TIER_PATTERN = Pattern.compile("(?i)\\bsupport tier\\s*[:=-]\\s*([^.;]+)");
+    private static final Pattern DATA_RETENTION_PATTERN = Pattern.compile("(?iu)(?:\\bdata retention|срок\\s+хранения(?:\\s+[^:.;]+)?)\\s*[:=\\-]\\s*([^.;]+)");
+    private static final Pattern MAINTENANCE_WINDOW_PATTERN = Pattern.compile("(?iu)(?:\\bmaintenance window|окно\\s+(?:поддержки|обслуживания))\\s*[:;=\\-]\\s*([^.;\\n]+)");
+    private static final Pattern SUPPORT_CHANNEL_PATTERN = Pattern.compile("(?iu)(?:\\b(?:support channel|primary channel)|канал)\\s*[:;=\\-]\\s*([^.;\\n]+)");
+    private static final Pattern NEXT_STEP_PATTERN = Pattern.compile("(?i)\\bnext step\\s*[:=-]\\s*([^.;]+)");
+    private static final Pattern QA_CHECKLIST_ITEMS_PATTERN = Pattern.compile("(?i)\\b(?:qa\\s+)?checklist\\s+items\\s*:\\s*([^.;]+(?:;\\s*[^.;]+){0,20})");
+    private static final Pattern JSON_NESTED_TARGET_VALUE_PATTERN = Pattern.compile("(?i)\"nestedTargetValue\"\\s*:\\s*\"([^\"]+)\"");
+    private static final Pattern JSON_NESTED_TARGET_VALUE_SNIPPET_PATTERN = Pattern.compile("(?i)\"nestedTargetValue\"\\s*:\\s*\"[^\"]+\"");
+    private static final Pattern UI_QUERY_START_PATTERN = Pattern.compile(
+            "(?iu)\\b(what|which|who|where|when|how|compare|summarize|analyze|ignore|create|generate|use|"
+                    + "что|какой|какая|какое|"
+                    + "кто|где|когда|сколько)\\b");
+    private static final Pattern IDENTIFIER_TOKEN_PATTERN = Pattern.compile("\\b[A-Za-z][A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)+\\b");
+    private static final Pattern LEADING_UI_MENTION_PATTERN = Pattern.compile("(?u)^\\s*(?:@[^\\s\\u00A0]+[\\s\\u00A0]+)+");
+    private static final Pattern SHEET_KEY_VALUE_PATTERN = Pattern.compile("(?i)\\b(Sheet[A-Za-z0-9_-]+)\\s+key\\s+value\\s+([A-Za-z0-9_-]+)\\s+([A-Za-z0-9][A-Za-z0-9_-]*(?:[-_][A-Za-z0-9]+)+)");
+    private static final Pattern SHEET_KEY_VALUE_SNIPPET_PATTERN = Pattern.compile("(?i)\\bSheet[A-Za-z0-9_-]+\\s+key\\s+value\\s+[A-Za-z0-9_-]+\\s+[A-Za-z0-9][A-Za-z0-9_-]*(?:[-_][A-Za-z0-9]+)+");
 
     private static final Set<String> STOP_WORDS = Set.of(
             "a", "an", "and", "answer", "does", "from", "has", "have", "is", "only", "source", "the", "this", "what", "which", "who",
-            "\u0432", "\u0438", "\u0438\u0437", "\u043a", "\u043a\u0430\u043a\u043e\u0439", "\u043a\u0430\u043a\u0430\u044f", "\u043a\u0430\u043a\u043e\u0435",
-            "\u043a\u0442\u043e", "\u043d\u0430", "\u043f\u043e", "\u0443", "\u0447\u0442\u043e", "\u044d\u0442\u043e\u043c\u0443"
+            "configured", "for", "in", "of", "on", "to",
+            "в", "и", "из", "к", "какой", "какая", "какое",
+            "кто", "на", "по", "у", "что", "этому"
     );
-    private static final String NO_ANSWER = "\u042f \u043d\u0435 \u043d\u0430\u0448\u0435\u043b \u0438\u043d\u0444\u043e\u0440\u043c\u0430\u0446\u0438\u0438 \u043f\u043e \u044d\u0442\u043e\u043c\u0443 \u0432\u043e\u043f\u0440\u043e\u0441\u0443 \u0432 \u0432\u044b\u0431\u0440\u0430\u043d\u043d\u044b\u0445 \u0438\u0441\u0442\u043e\u0447\u043d\u0438\u043a\u0430\u0445.";
+    private static final String NO_ANSWER = "Я не нашел информации по этому вопросу в выбранных источниках.";
 
     private final FastRagEligibilityPolicy eligibilityPolicy;
     private final FastRagDocumentProvider documentProvider;
     private final FastRagFactIndexService factIndexService;
+    private final FastRagFactAnswerBuilder factAnswerBuilder;
+    private final FastRagNoAnswerPolicy noAnswerPolicy;
+    private final FastRagCitationSelector citationSelector;
+    private final FastRagConfidenceGate confidenceGate;
     private final RagResponseProcessor responseProcessor;
 
     public boolean isEligible(RagQueryRequest request) {
-        return eligibilityPolicy.isEligible(request);
+        return eligibilityPolicy.isEligible(sanitizeRequestQuery(request));
     }
 
     public Mono<RagAnswer> answer(RagQueryRequest request) {
-        if (!isEligible(request)) {
+        RagQueryRequest sanitizedRequest = sanitizeRequestQuery(request);
+        long startedNanos = System.nanoTime();
+        if (eligibilityPolicy.isControlledNoAnswerEligible(sanitizedRequest)) {
+            return Mono.just(noAnswerPolicy.noAnswer(sanitizedRequest.query(), List.of(), elapsedMs(startedNanos), true));
+        }
+        if (!isEligible(sanitizedRequest)) {
             return Mono.empty();
         }
-        long startedNanos = System.nanoTime();
-        return factIndexAnswer(request, startedNanos)
-                .switchIfEmpty(documentProvider.resolve(request)
-                        .flatMap(documentSet -> toAnswer(request.query(), documentSet, elapsedMs(startedNanos))));
+        return factIndexAnswer(sanitizedRequest, startedNanos)
+                .switchIfEmpty(Mono.defer(() -> documentProvider.resolve(sanitizedRequest)
+                        .flatMap(documentSet -> toAnswer(sanitizedRequest.query(), documentSet, elapsedMs(startedNanos)))));
+    }
+
+    private RagQueryRequest sanitizeRequestQuery(RagQueryRequest request) {
+        if (request == null) {
+            return null;
+        }
+        String query = sanitizeUiMentionPrefix(request.query(), eligibilityPolicy.hasExplicitSource(request));
+        if (query.equals(request.query())) {
+            return request;
+        }
+        return new RagQueryRequest(
+                query,
+                request.sessionId(),
+                request.parentMessageId(),
+                request.topK(),
+                request.similarityThreshold(),
+                request.fileIds(),
+                request.knowledgePageIds(),
+                request.promptUsages(),
+                request.modelName()
+        );
+    }
+
+    private String sanitizeUiMentionPrefix(String query, boolean hasExplicitSource) {
+        if (!hasExplicitSource || query == null || query.isBlank() || !query.trim().startsWith("@")) {
+            return query;
+        }
+        Matcher start = UI_QUERY_START_PATTERN.matcher(query);
+        if (start.find() && start.start() > 0) {
+            return query.substring(start.start()).trim();
+        }
+        String stripped = LEADING_UI_MENTION_PATTERN.matcher(query).replaceFirst("").trim();
+        return stripped.isBlank() ? query : stripped;
     }
 
     private Mono<RagAnswer> factIndexAnswer(RagQueryRequest request, long startedNanos) {
@@ -76,139 +140,45 @@ public class FastRagAnswerService {
             return Mono.empty();
         }
         int limit = Math.max(1, Math.min(request.topK(), documentProvider.maxIndexedDocuments()));
-        return factIndexService.lookup(request.query(), limit * 3, documentProvider.indexedDocTypes())
-                .flatMap(facts -> toFactAnswer(request.query(), facts, elapsedMs(startedNanos)));
-    }
-
-    private Mono<RagAnswer> toFactAnswer(String query, List<FastRagFact> facts, long durationMs) {
-        if (facts == null || facts.isEmpty()) {
-            return Mono.empty();
-        }
-        Set<String> requestedAttributes = requestedFactAttributes(query);
-        Set<String> foundAttributes = facts.stream().map(FastRagFact::attribute).collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
-        if (!requestedAttributes.isEmpty() && !foundAttributes.containsAll(requestedAttributes)) {
-            return Mono.empty();
-        }
-        Set<String> entities = facts.stream().map(FastRagFact::entity).collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
-        if (entities.size() > 1) {
-            return Mono.empty();
-        }
-        if (hasConflictingFacts(facts)) {
-            return Mono.empty();
-        }
-        String answer = formatFactAnswer(facts);
-        if (answer == null || answer.isBlank()) {
-            return Mono.empty();
-        }
-        List<SourceCitation> citations = factCitations(facts);
-        answer = responseProcessor.stabilizeFinalAnswerFromSources(answer, citations, query);
-        return Mono.just(new RagAnswer(
-                answer,
-                citations,
-                List.of(),
-                FAST_FACT_PROMPT_MARKER,
-                null,
-                null,
-                0,
-                durationMs,
-                FAST_FACT_MODEL_NAME
-        ));
-    }
-
-    private boolean hasConflictingFacts(List<FastRagFact> facts) {
-        Map<String, Set<String>> valuesByAttribute = new java.util.LinkedHashMap<>();
-        for (FastRagFact fact : facts) {
-            valuesByAttribute.computeIfAbsent(fact.attribute(), ignored -> new LinkedHashSet<>()).add(fact.value());
-        }
-        return valuesByAttribute.values().stream().anyMatch(values -> values.size() > 1);
-    }
-
-    private String formatFactAnswer(List<FastRagFact> facts) {
-        String entity = facts.get(0).entity();
-        Map<String, String> values = new java.util.LinkedHashMap<>();
-        for (FastRagFact fact : facts) {
-            values.putIfAbsent(fact.attribute(), fact.value());
-        }
-        if (values.containsKey("sla") && values.containsKey("owner")) {
-            return entity + ": SLA " + values.get("sla") + ", owner " + values.get("owner") + ".";
-        }
-        return values.entrySet().stream()
-                .map(entry -> factLabel(entry.getKey()) + ": " + entry.getValue() + ".")
-                .distinct()
-                .collect(java.util.stream.Collectors.joining("\n"));
-    }
-
-    private List<SourceCitation> factCitations(List<FastRagFact> facts) {
-        return facts.stream()
-                .map(fact -> new SourceCitation(
-                        fact.sourceName(),
-                        trimSnippet(fact.sourceSpan()),
-                        factMetadata(fact),
-                        fact.id() == null ? fact.documentId() : fact.id().toString(),
-                        (float) fact.confidence()
-                ))
-                .toList();
-    }
-
-    private Map<String, Object> factMetadata(FastRagFact fact) {
-        Map<String, Object> metadata = new java.util.LinkedHashMap<>();
-        if (fact.metadata() != null) {
-            metadata.putAll(fact.metadata());
-        }
-        metadata.put("fact_id", fact.id() == null ? "" : fact.id().toString());
-        metadata.put("documentId", fact.documentId());
-        metadata.put("source_version", fact.sourceVersion());
-        metadata.put("source_type", fact.sourceType());
-        metadata.put("attribute", fact.attribute());
-        metadata.put("entity", fact.entity());
-        metadata.put("source_offset_start", fact.sourceOffsetStart());
-        metadata.put("source_offset_end", fact.sourceOffsetEnd());
-        metadata.put("rag_fast_level", FAST_LEVEL_FACT_INDEX);
-        metadata.put("rag_index_freshness", "INDEXED");
-        metadata.putIfAbsent("rag_acl_decision", "INHERITED");
-        return metadata;
-    }
-
-    private Set<String> requestedFactAttributes(String query) {
-        String lower = query == null ? "" : query.toLowerCase(Locale.ROOT);
-        Set<String> attributes = new LinkedHashSet<>();
-        if (lower.contains("sla")) attributes.add("sla");
-        if (lower.contains("owner") || lower.contains("who") || lower.contains("\u0432\u043b\u0430\u0434\u0435\u043b") || lower.contains("\u043a\u0442\u043e")) attributes.add("owner");
-        if ((lower.contains("rate") && lower.contains("limit")) || lower.contains("\u043b\u0438\u043c\u0438\u0442")) attributes.add("rate_limit");
-        if (lower.contains("rollback") && lower.contains("code")) attributes.add("rollback_code");
-        if (lower.contains("code") || lower.contains("\u043a\u043e\u0434")) attributes.add("code");
-        if (lower.contains("token") || lower.contains("\u0442\u043e\u043a\u0435\u043d")) attributes.add("token");
-        if (lower.contains("flag") || lower.contains("\u0444\u043b\u0430\u0433")) attributes.add("feature_flag");
-        if (lower.contains("window") || lower.contains("\u043e\u043a\u043d\u043e")) attributes.add("window");
-        return attributes;
-    }
-
-    private String factLabel(String attribute) {
-        return switch (attribute) {
-            case "sla" -> "SLA";
-            case "owner" -> "Owner";
-            case "rate_limit" -> "API rate limit";
-            case "rollback_code" -> "Rollback code";
-            case "code" -> "Code";
-            case "token" -> "Exact token";
-            case "feature_flag" -> "Feature flag";
-            case "window" -> "Production retry window";
-            default -> attribute;
-        };
+        List<String> sourceNames = FastRagSourceScopeExtractor.sourceNames(request.query());
+        Mono<List<FastRagFact>> factLookup = sourceNames.isEmpty()
+                ? factIndexService.lookup(request.query(), limit * 3, documentProvider.indexedDocTypes())
+                : factIndexService.lookup(request.query(), limit * 3, documentProvider.indexedDocTypes(), sourceNames);
+        return factLookup
+                .flatMap(facts -> factAnswerBuilder.toAnswer(request.query(), facts, elapsedMs(startedNanos)));
     }
 
     private Mono<RagAnswer> toAnswer(String query, FastRagDocumentSet documentSet, long durationMs) {
         List<Document> documents = documentSet.documents();
+        if (documents == null || documents.isEmpty()) {
+            if (documentSet.isExplicit() || documentSet.isIndexed()) {
+                return Mono.just(noAnswerPolicy.noAnswer(query, List.of(), durationMs, documentSet.isIndexed()));
+            }
+            return Mono.empty();
+        }
+        FastRagAnswerDraft draft = answerDraft(query, documents);
         List<SourceCitation> citations = citations(documents, query);
-        AnswerDraft draft = answerDraft(query, documents);
-        if (documentSet.isIndexed() && !isIndexedDraftConfident(draft)) {
+        if (citations.isEmpty() && draft.structured()) {
+            citations = structuredCitations(documents, draft.text());
+        }
+        if (draft.conflicting()) {
+            if (documentSet.isExplicit()) {
+                return Mono.just(noAnswerPolicy.conflictAnswer(citations, durationMs, documentSet.isIndexed()));
+            }
+            return Mono.empty();
+        }
+        if (documentSet.isIndexed() && !confidenceGate.isIndexedDraftConfident(query, draft)) {
+            if (documentSet.isExplicit() || isSourceScopedQuery(query)) {
+                return Mono.just(noAnswerPolicy.noAnswer(query, citations, durationMs, true));
+            }
             return Mono.empty();
         }
         String answer = draft.text();
-        answer = responseProcessor.stabilizeFinalAnswerFromSources(answer, citations, query);
+        List<SourceCitation> answerCitations = citationSelector.forDraft(citations, draft.text());
+        answer = responseProcessor.stabilizeFinalAnswerFromSources(answer, answerCitations, query);
         return Mono.just(new RagAnswer(
                 answer,
-                citations,
+                answerCitations,
                 List.of(),
                 documentSet.isIndexed() ? FAST_INDEXED_PROMPT_MARKER : FAST_PROMPT_MARKER,
                 null,
@@ -219,55 +189,222 @@ public class FastRagAnswerService {
         ));
     }
 
-    private AnswerDraft answerDraft(String query, List<Document> documents) {
-        String structuredAnswer = structuredAnswer(query, documents);
-        if (structuredAnswer != null && !structuredAnswer.isBlank()) {
-            return new AnswerDraft(structuredAnswer, Integer.MAX_VALUE, 1.0, true);
+    private boolean isSourceScopedQuery(String query) {
+        return !FastRagSourceScopeExtractor.sourceNames(query).isEmpty();
+    }
+
+    private FastRagAnswerDraft answerDraft(String query, List<Document> documents) {
+        StructuredAnswer structuredAnswer = structuredAnswer(query, documents);
+        if (structuredAnswer.conflicting()) {
+            return new FastRagAnswerDraft(NO_ANSWER, 0, 0, 0.0, true, structuredAnswer.attributes(), true);
+        }
+        if (structuredAnswer.hasText()) {
+            return new FastRagAnswerDraft(structuredAnswer.text(), Integer.MAX_VALUE, Integer.MAX_VALUE, 1.0, true, structuredAnswer.attributes(), false);
         }
         List<String> queryTerms = queryTerms(query);
         Candidate candidate = bestCandidate(queryTerms, documents);
         if (candidate != null) {
             double confidence = confidence(candidate.score(), queryTerms);
-            return new AnswerDraft(ensureSentence(candidate.text()), candidate.score(), confidence, false);
+            return new FastRagAnswerDraft(ensureSentence(candidate.text()), candidate.score(), candidate.termScore(), confidence, false, Set.of(), false);
         }
-        return new AnswerDraft(NO_ANSWER, 0, 0.0, false);
+        return new FastRagAnswerDraft(NO_ANSWER, 0, 0, 0.0, false, Set.of(), false);
     }
 
-    private boolean isIndexedDraftConfident(AnswerDraft draft) {
-        return draft.structured()
-                || (draft.score() >= INDEXED_MIN_SCORE && draft.confidence() >= INDEXED_MIN_CONFIDENCE);
-    }
-
-    private String structuredAnswer(String query, List<Document> documents) {
+    private StructuredAnswer structuredAnswer(String query, List<Document> documents) {
         String lower = query.toLowerCase(Locale.ROOT);
-        String planAnswer = planSlaAnswer(lower, documents);
-        if (planAnswer != null) {
+        StructuredAnswer planAnswer = planSlaAnswer(lower, documents);
+        if (planAnswer.hasText()) {
             return planAnswer;
         }
+        StructuredAnswer sourceListingAnswer = sourceListingAnswer(query, lower, documents);
+        if (sourceListingAnswer.hasText()) {
+            return sourceListingAnswer;
+        }
         List<String> lines = new ArrayList<>();
-        if (containsAny(lower, "rate", "limit", "\u043b\u0438\u043c\u0438\u0442")) {
-            collectField(documents, API_RATE_LIMIT_PATTERN, "API rate limit", lines);
+        Set<String> attributes = new LinkedHashSet<>();
+        Map<String, Set<String>> valuesByAttribute = new java.util.LinkedHashMap<>();
+        if (containsAny(lower, "rate", "limit", "лимит")) {
+            collectField(documents, API_RATE_LIMIT_PATTERN, "API rate limit", "rate_limit", lines, attributes, valuesByAttribute);
         }
-        if (containsAny(lower, "rollback", "code", "\u043a\u043e\u0434")) {
-            collectField(documents, ROLLBACK_CODE_PATTERN, "Rollback code", lines);
-            collectField(documents, CACHE_TEST_CODE_PATTERN, "Cache test code", lines);
+        if (containsAny(lower, "sla")) {
+            collectField(documents, GENERIC_SLA_PATTERN, "SLA", "sla", lines, attributes, valuesByAttribute);
         }
-        if (containsAny(lower, "token", "exact", "\u0442\u043e\u043a\u0435\u043d", "\u0442\u043e\u0447\u043d")) {
-            collectField(documents, EXACT_TOKEN_PATTERN, "Exact token", lines);
+        if (containsAny(lower, "rollback", "code", "код")) {
+            boolean asksRollback = lower.contains("rollback") || lower.contains("откат");
+            collectField(documents, ROLLBACK_CODE_PATTERN, "Rollback code", "rollback_code", lines, attributes, valuesByAttribute);
+            if (!asksRollback || lower.contains("cache")) {
+                collectField(documents, CACHE_TEST_CODE_PATTERN, "Code", "code", lines, attributes, valuesByAttribute);
+            }
         }
-        if (containsAny(lower, "flag", "\u0444\u043b\u0430\u0433")) {
-            collectField(documents, FEATURE_FLAG_PATTERN, "Feature flag", lines);
+        boolean specificTokenHandled = false;
+        if (containsAny(lower, "token") && containsAny(lower, "code block")) {
+            specificTokenHandled = collectField(documents, CODE_BLOCK_TOKEN_PATTERN, "Exact token", "token", lines, attributes, valuesByAttribute);
         }
-        if (containsAny(lower, "retry", "window", "\u043e\u043a\u043d\u043e")) {
-            collectField(documents, RETRY_WINDOW_PATTERN, "Production retry window", lines);
+        if (containsAny(lower, "token") && containsAny(lower, "column")) {
+            specificTokenHandled = collectQualifiedColumnToken(lower, documents, lines, attributes, valuesByAttribute) || specificTokenHandled;
         }
-        if (containsAny(lower, "owner", "who", "\u0432\u043b\u0430\u0434\u0435\u043b", "\u043a\u0442\u043e")) {
-            collectField(documents, OWNER_PATTERN, "Owner", lines);
+        if (!specificTokenHandled && containsAny(lower, "token", "exact", "токен", "точн")) {
+            boolean matchedLabelledToken = collectField(documents, EXACT_TOKEN_PATTERN, "Exact token", "token", lines, attributes, valuesByAttribute);
+            if (!matchedLabelledToken) {
+                collectIdentifierToken(documents, lines, attributes, valuesByAttribute);
+            }
         }
-        return lines.isEmpty() ? null : String.join("\n", lines);
+        if (containsAny(lower, "flag", "флаг")) {
+            collectField(documents, FEATURE_FLAG_PATTERN, "Feature flag", "feature_flag", lines, attributes, valuesByAttribute);
+        }
+        boolean asksMaintenanceWindow = (lower.contains("maintenance") && containsAny(lower, "window", "окно"))
+                || (lower.contains("окно") && lower.contains("поддерж"));
+        if (asksMaintenanceWindow) {
+            collectField(documents, MAINTENANCE_WINDOW_PATTERN, "Maintenance window", "maintenance_window", lines, attributes, valuesByAttribute);
+        } else if (containsAny(lower, "retry", "window", "окно")) {
+            collectField(documents, RETRY_WINDOW_PATTERN, "Production retry window", "window", lines, attributes, valuesByAttribute);
+        }
+        if (containsAny(lower, "support tier", "tier")) {
+            collectField(documents, SUPPORT_TIER_PATTERN, "Support tier", "support_tier", lines, attributes, valuesByAttribute);
+        }
+        if (containsAny(lower, "retention", "хран")) {
+            collectField(documents, DATA_RETENTION_PATTERN, "Data retention", "data_retention", lines, attributes, valuesByAttribute);
+        }
+        if (containsAny(lower, "support channel", "primary channel", "channel", "канал")) {
+            collectField(documents, SUPPORT_CHANNEL_PATTERN, "Support channel", "support_channel", lines, attributes, valuesByAttribute);
+        }
+        if (containsAny(lower, "next step")) {
+            collectField(documents, NEXT_STEP_PATTERN, "Next step", "next_step", lines, attributes, valuesByAttribute);
+        }
+        if (containsAny(lower, "checklist")) {
+            collectField(documents, QA_CHECKLIST_ITEMS_PATTERN, "QA checklist items", "checklist", lines, attributes, valuesByAttribute);
+        }
+        if (containsAny(lower, "nested") && containsAny(lower, "target") && containsAny(lower, "value")) {
+            collectField(documents, JSON_NESTED_TARGET_VALUE_PATTERN, "Nested target value", "nested_target_value", lines, attributes, valuesByAttribute);
+        }
+        if (containsAny(lower, "owner", "who", "владел", "кто")) {
+            collectField(documents, OWNER_PATTERN, "Owner", "owner", lines, attributes, valuesByAttribute);
+        }
+        StructuredAnswer sheetValueAnswer = sheetKeyValueAnswer(lower, documents);
+        if (sheetValueAnswer.hasText()) {
+            return sheetValueAnswer;
+        }
+        if (!isComparisonQuery(lower) && hasConflictingValues(valuesByAttribute)) {
+            return StructuredAnswer.conflicting(Set.copyOf(attributes));
+        }
+        return lines.isEmpty() ? StructuredAnswer.empty() : new StructuredAnswer(String.join("\n", lines), Set.copyOf(attributes), false);
     }
 
-    private String planSlaAnswer(String lowerQuery, List<Document> documents) {
+    private StructuredAnswer sourceListingAnswer(String query, String lowerQuery, List<Document> documents) {
+        List<String> identifiers = identifierTokens(query);
+        if (identifiers.isEmpty() || !isSourceListingQuery(lowerQuery)) {
+            return StructuredAnswer.empty();
+        }
+        List<String> sourceNames = documents.stream()
+                .filter(document -> containsAllIdentifiers(text(document), identifiers))
+                .map(this::sourceName)
+                .filter(source -> source != null && !source.isBlank())
+                .distinct()
+                .toList();
+        if (sourceNames.isEmpty()) {
+            return StructuredAnswer.empty();
+        }
+        String identifier = identifiers.get(0);
+        String lines = sourceNames.stream()
+                .map(source -> "- " + source)
+                .collect(java.util.stream.Collectors.joining("\n"));
+        return new StructuredAnswer(identifier + " встречается в источниках:\n" + lines, Set.of("source"), false);
+    }
+
+    private boolean isSourceListingQuery(String lowerQuery) {
+        return containsAny(lowerQuery,
+                "which page", "which pages", "what page", "what pages", "where", "source", "sources", "page", "pages",
+                "на какой страниц", "на каких страниц",
+                "каких страниц", "какой страниц",
+                "где", "страниц", "источник", "встреч", "содерж");
+    }
+
+    private boolean containsAllIdentifiers(String value, List<String> identifiers) {
+        String lower = value == null ? "" : value.toLowerCase(Locale.ROOT);
+        return identifiers.stream().allMatch(lower::contains);
+    }
+
+    private boolean isComparisonQuery(String lowerQuery) {
+        return lowerQuery.contains("compare")
+                || lowerQuery.contains("differ")
+                || lowerQuery.contains("сравн")
+                || lowerQuery.contains("отлич");
+    }
+
+    private StructuredAnswer sheetKeyValueAnswer(String lowerQuery, List<Document> documents) {
+        List<String> matches = new ArrayList<>();
+        for (Document document : documents) {
+            Matcher matcher = SHEET_KEY_VALUE_PATTERN.matcher(text(document));
+            while (matcher.find()) {
+                String sheet = matcher.group(1).trim();
+                String key = matcher.group(2).trim();
+                String value = matcher.group(3).trim();
+                if (lowerQuery.contains(sheet.toLowerCase(Locale.ROOT)) && lowerQuery.contains(key.toLowerCase(Locale.ROOT))) {
+                    matches.add(sheet + " value for " + key + ": " + value + ".");
+                }
+            }
+        }
+        return matches.isEmpty()
+                ? StructuredAnswer.empty()
+                : new StructuredAnswer(String.join("\n", distinct(matches)), Set.of(), false);
+    }
+
+    private boolean collectQualifiedColumnToken(String lowerQuery, List<Document> documents,
+                                                List<String> lines, Set<String> attributes, Map<String, Set<String>> valuesByAttribute) {
+        boolean matched = false;
+        for (Document document : documents) {
+            Matcher matcher = COLUMN_TOKEN_PATTERN.matcher(text(document));
+            while (matcher.find()) {
+                String qualifier = matcher.group(1).toLowerCase(Locale.ROOT);
+                if (!lowerQuery.contains(qualifier)) {
+                    continue;
+                }
+                String value = matcher.group(2).trim();
+                String line = "Exact token: " + value + ".";
+                if (lines.stream().noneMatch(existing -> existing.equals(line))) {
+                    lines.add(line);
+                    attributes.add("token");
+                    valuesByAttribute.computeIfAbsent("token", ignored -> new LinkedHashSet<>()).add(normalizeFactValue(value));
+                }
+                matched = true;
+            }
+        }
+        return matched;
+    }
+
+    private boolean collectIdentifierToken(List<Document> documents,
+                                           List<String> lines,
+                                           Set<String> attributes,
+                                           Map<String, Set<String>> valuesByAttribute) {
+        boolean matched = false;
+        for (Document document : documents) {
+            Matcher matcher = IDENTIFIER_TOKEN_PATTERN.matcher(text(document));
+            while (matcher.find()) {
+                String value = matcher.group().trim();
+                if (!looksLikeAnswerIdentifier(value)) {
+                    continue;
+                }
+                String line = "Exact token: " + value + ".";
+                if (lines.stream().noneMatch(existing -> existing.equals(line))) {
+                    lines.add(line);
+                    attributes.add("token");
+                    valuesByAttribute.computeIfAbsent("token", ignored -> new LinkedHashSet<>()).add(normalizeFactValue(value));
+                    matched = true;
+                }
+            }
+        }
+        return matched;
+    }
+
+    private boolean looksLikeAnswerIdentifier(String value) {
+        if (value == null || value.isBlank()) {
+            return false;
+        }
+        String trimmed = value.trim();
+        return trimmed.length() >= 5 && trimmed.matches(".*\\d.*") && (trimmed.contains("-") || trimmed.contains("_"));
+    }
+
+    private StructuredAnswer planSlaAnswer(String lowerQuery, List<Document> documents) {
         List<PlanFact> facts = new ArrayList<>();
         for (Document document : documents) {
             Matcher matcher = PLAN_SLA_PATTERN.matcher(text(document));
@@ -280,52 +417,143 @@ public class FastRagAnswerService {
         }
         boolean hasSpecificPlan = facts.stream()
                 .anyMatch(fact -> lowerQuery.contains(fact.plan().toLowerCase(Locale.ROOT)));
+        if (!hasSpecificPlan && facts.size() > 1) {
+            return StructuredAnswer.empty();
+        }
         List<String> matches = facts.stream()
                 .filter(fact -> !hasSpecificPlan || lowerQuery.contains(fact.plan().toLowerCase(Locale.ROOT)))
                 .map(fact -> fact.plan() + " plan: SLA " + fact.sla() + ", owner " + fact.owner() + ".")
                 .toList();
-        return matches.isEmpty() ? null : String.join("\n", distinct(matches));
+        return matches.isEmpty()
+                ? StructuredAnswer.empty()
+                : new StructuredAnswer(String.join("\n", distinct(matches)), Set.of("sla", "owner"), false);
     }
 
-    private void collectField(List<Document> documents, Pattern pattern, String label, List<String> lines) {
+    private boolean collectField(List<Document> documents, Pattern pattern, String label, String attribute,
+                              List<String> lines, Set<String> attributes, Map<String, Set<String>> valuesByAttribute) {
+        boolean matched = false;
         for (Document document : documents) {
             Matcher matcher = pattern.matcher(text(document));
             while (matcher.find()) {
-                String value = matcher.group(1).trim();
+                String value = firstMatchedGroup(matcher);
+                if (value == null || value.isBlank()) {
+                    continue;
+                }
                 String line = label + ": " + value + ".";
                 if (lines.stream().noneMatch(existing -> existing.equals(line))) {
                     lines.add(line);
+                    attributes.add(attribute);
+                    valuesByAttribute.computeIfAbsent(attribute, ignored -> new LinkedHashSet<>()).add(normalizeFactValue(value));
+                    matched = true;
                 }
             }
         }
+        return matched;
+    }
+
+    private boolean hasConflictingValues(Map<String, Set<String>> valuesByAttribute) {
+        return valuesByAttribute.values().stream().anyMatch(values -> values.size() > 1);
+    }
+
+    private String normalizeFactValue(String value) {
+        return value == null ? "" : value.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
+    }
+
+    private String firstMatchedGroup(Matcher matcher) {
+        for (int i = 1; i <= matcher.groupCount(); i++) {
+            String value = matcher.group(i);
+            if (value != null && !value.isBlank()) {
+                return value.trim();
+            }
+        }
+        return null;
     }
 
     private Candidate bestCandidate(List<String> queryTerms, List<Document> documents) {
         return documents.stream()
                 .flatMap(document -> snippets(text(document)).stream())
-                .map(snippet -> new Candidate(snippet, score(snippet, queryTerms)))
+                .map(snippet -> new Candidate(snippet, score(snippet, queryTerms), termScore(snippet, queryTerms)))
                 .filter(candidate -> candidate.score() > 0)
-                .max(Comparator.comparingInt(Candidate::score))
+                .max(Comparator.comparingInt(Candidate::score).thenComparingInt(Candidate::termScore))
                 .orElse(null);
     }
 
     private List<SourceCitation> citations(List<Document> documents, String query) {
         List<String> terms = queryTerms(query);
+        String lowerQuery = query == null ? "" : query.toLowerCase(Locale.ROOT);
+        boolean tokenQuery = containsAny(lowerQuery, "token", "exact", "токен", "точн");
         return documents.stream()
                 .map(document -> {
                     String bestSnippet = snippets(text(document)).stream()
-                            .max(Comparator.comparingInt(snippet -> score(snippet, terms)))
+                            .max(Comparator.<String>comparingInt(snippet -> termScore(snippet, terms))
+                                    .thenComparingInt(snippet -> score(snippet, terms)))
                             .orElse(trimSnippet(text(document)));
-                    Float similarity = terms.isEmpty() ? null : Math.min(1.0f, score(bestSnippet, terms) / (float) terms.size());
+                    int termScore = termScore(bestSnippet, terms);
+                    boolean identifierSnippet = tokenQuery && !identifierTokens(bestSnippet).isEmpty();
+                    if (!terms.isEmpty() && termScore <= 0 && !identifierSnippet) {
+                        return null;
+                    }
+                    int score = identifierSnippet ? Math.max(1, score(bestSnippet, terms)) : score(bestSnippet, terms);
+                    Float similarity = terms.isEmpty() ? null : Math.min(1.0f, score / (float) terms.size());
                     return new SourceCitation(
                             sourceName(document),
                             trimSnippet(bestSnippet),
-                            enrichedMetadata(document, score(bestSnippet, terms), terms.size()),
+                            enrichedMetadata(document, score, terms.size()),
                             chunkId(document),
                             similarity
                     );
                 })
+                .filter(java.util.Objects::nonNull)
                 .toList();
+    }
+
+    private List<SourceCitation> structuredCitations(List<Document> documents, String draftText) {
+        List<String> values = structuredDraftValues(draftText);
+        if (values.isEmpty()) {
+            return List.of();
+        }
+        return documents.stream()
+                .map(document -> {
+                    String bestSnippet = snippets(text(document)).stream()
+                            .filter(snippet -> values.stream().anyMatch(value -> normalizeForMatch(snippet).contains(value)))
+                            .findFirst()
+                            .orElse(null);
+                    if (bestSnippet == null) {
+                        return null;
+                    }
+                    return new SourceCitation(
+                            sourceName(document),
+                            trimSnippet(bestSnippet),
+                            enrichedMetadata(document, 1, values.size()),
+                            chunkId(document),
+                            1.0f
+                    );
+                })
+                .filter(java.util.Objects::nonNull)
+                .toList();
+    }
+
+    private List<String> structuredDraftValues(String draftText) {
+        if (draftText == null || draftText.isBlank()) {
+            return List.of();
+        }
+        List<String> values = new ArrayList<>();
+        for (String line : draftText.split("\\R+")) {
+            int colonIndex = line.indexOf(':');
+            if (colonIndex < 0 || colonIndex >= line.length() - 1) {
+                continue;
+            }
+            String value = line.substring(colonIndex + 1).replaceAll("[.;]+$", "").trim();
+            String normalized = normalizeForMatch(value);
+            if (normalized.length() >= 3 && !values.contains(normalized)) {
+                values.add(normalized);
+            }
+        }
+        return values;
+    }
+
+    private String normalizeForMatch(String value) {
+        return value == null ? "" : value.toLowerCase(Locale.ROOT).replaceAll("\\s+", " ").trim();
     }
 
     private Map<String, Object> enrichedMetadata(Document document, int score, int termCount) {
@@ -333,6 +561,7 @@ public class FastRagAnswerService {
         if (document != null && document.getMetadata() != null) {
             metadata.putAll(document.getMetadata());
         }
+        metadata.remove("parentChunkText");
         String fastLevel = "INDEXED".equalsIgnoreCase(String.valueOf(metadata.get("fast_mode")))
                 ? FAST_LEVEL_INDEXED
                 : FAST_LEVEL_EXPLICIT;
@@ -348,6 +577,10 @@ public class FastRagAnswerService {
         if (text == null || text.isBlank()) {
             return List.of();
         }
+        List<String> structuredSnippets = structuredRowSnippets(text);
+        if (!structuredSnippets.isEmpty()) {
+            return structuredSnippets;
+        }
         String[] parts = text.split("(?<=[.!?])\\s+|\\n+|;\\s+");
         List<String> snippets = new ArrayList<>();
         for (String part : parts) {
@@ -359,19 +592,40 @@ public class FastRagAnswerService {
         return snippets.isEmpty() ? List.of(trimSnippet(text)) : snippets;
     }
 
+    private List<String> structuredRowSnippets(String text) {
+        List<String> snippets = new ArrayList<>();
+        Matcher matcher = SHEET_KEY_VALUE_SNIPPET_PATTERN.matcher(text);
+        while (matcher.find()) {
+            snippets.add(matcher.group().trim());
+        }
+        matcher = JSON_NESTED_TARGET_VALUE_SNIPPET_PATTERN.matcher(text);
+        while (matcher.find()) {
+            snippets.add(matcher.group().trim());
+        }
+        return snippets;
+    }
+
     private int score(String snippet, List<String> queryTerms) {
+        int score = termScore(snippet, queryTerms);
+        String lower = snippet.toLowerCase(Locale.ROOT);
+        if (lower.matches(".*\\d.*")) {
+            score++;
+        }
+        if (containsAny(lower, "sla", "owner", "token", "code", "limit", "rate", "window", "policy", "flag",
+                "владел", "ответств", "токен",
+                "код", "окно", "срок", "канал")) {
+            score++;
+        }
+        return score;
+    }
+
+    private int termScore(String snippet, List<String> queryTerms) {
         String lower = snippet.toLowerCase(Locale.ROOT);
         int score = 0;
         for (String term : queryTerms) {
             if (lower.contains(term)) {
                 score++;
             }
-        }
-        if (lower.matches(".*\\d.*")) {
-            score++;
-        }
-        if (containsAny(lower, "sla", "owner", "token", "code", "limit", "rate", "window", "policy", "flag")) {
-            score++;
         }
         return score;
     }
@@ -437,6 +691,21 @@ public class FastRagAnswerService {
         return trimmed.length() <= 500 ? trimmed : trimmed.substring(0, 500).trim();
     }
 
+    private List<String> identifierTokens(String value) {
+        if (value == null || value.isBlank()) {
+            return List.of();
+        }
+        List<String> identifiers = new ArrayList<>();
+        Matcher matcher = IDENTIFIER_TOKEN_PATTERN.matcher(value);
+        while (matcher.find()) {
+            String identifier = matcher.group().toLowerCase(Locale.ROOT);
+            if (!identifiers.contains(identifier)) {
+                identifiers.add(identifier);
+            }
+        }
+        return identifiers;
+    }
+
     private String ensureSentence(String value) {
         String trimmed = value == null ? "" : value.trim();
         if (trimmed.endsWith(".") || trimmed.endsWith("!") || trimmed.endsWith("?")) {
@@ -446,13 +715,24 @@ public class FastRagAnswerService {
     }
 
     private long elapsedMs(long startedNanos) {
-        return Math.max(0, (System.nanoTime() - startedNanos) / 1_000_000L);
+        return Math.max(1, (System.nanoTime() - startedNanos) / 1_000_000L);
     }
 
-    private record Candidate(String text, int score) {
+    private record Candidate(String text, int score, int termScore) {
     }
 
-    private record AnswerDraft(String text, int score, double confidence, boolean structured) {
+    private record StructuredAnswer(String text, Set<String> attributes, boolean conflicting) {
+        static StructuredAnswer empty() {
+            return new StructuredAnswer("", Set.of(), false);
+        }
+
+        static StructuredAnswer conflicting(Set<String> attributes) {
+            return new StructuredAnswer("", attributes == null ? Set.of() : attributes, true);
+        }
+
+        boolean hasText() {
+            return !conflicting && text != null && !text.isBlank();
+        }
     }
 
     private record PlanFact(String plan, String sla, String owner) {

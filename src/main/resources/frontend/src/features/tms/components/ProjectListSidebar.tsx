@@ -1,14 +1,17 @@
 import React, { useCallback, useMemo, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { Archive, ArchiveRestore, CheckCircle, Clock, Edit, FileText, Trash } from 'lucide-react';
-import { ProjectSidebar } from '../../../components/project-sidebar';
-import type { ProjectSidebarItem as ProjectSidebarModel } from '../../../components/project-sidebar';
+import { Archive, ArchiveRestore, Edit, Trash } from 'lucide-react';
+import { NavigationList } from '../../../components/navigation-list';
+import type { NavigationListEntry } from '../../../components/navigation-list';
+import { ScrollOverlay } from '../../../components/scroll';
+import { ProjectSidebarHeader } from '../../../components/project-sidebar/molecules/ProjectSidebarHeader';
 import * as api from '../api/testCaseApi';
 import { TestCaseProject } from '../types';
 import { useTestCasesStore } from '../useTestCasesStore';
-import { formatChatDateSmart } from '../../../utils/formatters';
 import { useRouter } from '../../../hooks/useRouter';
+import projectSidebarStyles from '../../../components/project-sidebar/styles/ProjectSidebar.module.css';
+import styles from './ProjectListSidebar.module.css';
 
 interface ProjectListSidebarProps {
   currentProjectId: string | null;
@@ -45,21 +48,75 @@ export const ProjectListSidebar: React.FC<ProjectListSidebarProps> = ({
   const queryClient = useQueryClient();
   const { navigate } = useRouter();
   const lastReorderRef = useRef<string>('');
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [contentScrollEdges, setContentScrollEdges] = React.useState({ top: false, bottom: false });
+  const titleId = `project-list-sidebar-title-${React.useId().replace(/:/g, '')}`;
+
+  const updateContentScrollEdges = useCallback(() => {
+    const scrollElement = contentRef.current;
+
+    if (!scrollElement) {
+      setContentScrollEdges((current) => (
+        current.top || current.bottom ? { top: false, bottom: false } : current
+      ));
+      return;
+    }
+
+    const maxScrollTop = scrollElement.scrollHeight - scrollElement.clientHeight;
+    const hasOverflow = maxScrollTop > 1;
+    const nextEdges = {
+      top: hasOverflow && scrollElement.scrollTop > 1,
+      bottom: hasOverflow && scrollElement.scrollTop < maxScrollTop - 1,
+    };
+
+    setContentScrollEdges((current) => (
+      current.top === nextEdges.top && current.bottom === nextEdges.bottom
+        ? current
+        : nextEdges
+    ));
+  }, []);
+
+  const handleContentScroll = useCallback(() => {
+    updateContentScrollEdges();
+  }, [updateContentScrollEdges]);
 
   const { data: projects = [], isLoading } = useQuery({
     queryKey: ['testCaseProjects'],
     queryFn: api.getProjects,
   });
 
+  const getProjectHref = useCallback((projectId: string) => {
+    const href = `${projectHrefBase}/${projectId}`;
+
+    if (projectHrefBase !== '/tms/projects' || typeof window === 'undefined') {
+      return href;
+    }
+
+    const tab = new URLSearchParams(window.location.search).get('tab');
+    return tab ? `${href}?tab=${tab}` : href;
+  }, [projectHrefBase]);
+
   const createProjectMutation = useMutation({
     mutationFn: api.createProjectQuick,
     onSuccess: (newProject) => {
       toast.success('Проект создан');
       queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
-      navigate(`${projectHrefBase}/${newProject.id}`);
+      navigate(getProjectHref(newProject.id));
     },
     onError: (error: Error) => {
       toast.error(`Ошибка создания проекта: ${error.message}`);
+    },
+  });
+
+  const renameMutation = useMutation({
+    mutationFn: ({ projectId, name }: { projectId: string; name: string }) =>
+      api.updateProject(projectId, { name }),
+    onSuccess: () => {
+      toast.success('Проект переименован');
+      queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
+    },
+    onError: (error: unknown) => {
+      toast.error(`Ошибка переименования проекта: ${getProjectErrorMessage(error)}`);
     },
   });
 
@@ -112,38 +169,27 @@ export const ProjectListSidebar: React.FC<ProjectListSidebarProps> = ({
     }
   }, [queryClient]);
 
-  const items = useMemo<ProjectSidebarModel[]>(() => projects.map((project) => {
+  const handleRenameProject = useCallback((projectId: string, name: string) => {
+    renameMutation.mutate({ projectId, name });
+  }, [renameMutation]);
+
+  const items = useMemo<NavigationListEntry[]>(() => projects.map((project) => {
     const isArchived = project.status === 'ARCHIVED';
 
     return {
       id: project.id,
       title: project.name,
-      href: `${projectHrefBase}/${project.id}`,
+      href: getProjectHref(project.id),
       description: project.description,
-      archived: isArchived,
-      archivedLabel: 'В архиве',
-      showIcon: false,
-      trailingText: formatChatDateSmart(project.updatedAt),
-      metrics: [
-        {
-          key: 'total',
-          label: 'Всего тест-кейсов',
-          value: project.totalTestCases,
-          icon: <FileText size={12} />,
-        },
-        {
-          key: 'active',
-          label: 'Активные',
-          value: project.activeTestCases,
-          icon: <CheckCircle size={12} />,
-        },
-        {
-          key: 'draft',
-          label: 'Черновики',
-          value: project.draftTestCases,
-          icon: <Clock size={12} />,
-        },
-      ],
+      timestamp: project.updatedAt,
+      isMuted: isArchived,
+      badge: isArchived ? <Archive size={14} aria-label="В архиве" /> : undefined,
+      searchText: [
+        project.name,
+        project.description ?? '',
+        project.status,
+        project.jiraProjectKey ?? '',
+      ].join(' '),
       actions: [
         {
           key: 'edit',
@@ -174,32 +220,87 @@ export const ProjectListSidebar: React.FC<ProjectListSidebarProps> = ({
       ],
     };
   }), [
+    getProjectHref,
     handleArchiveProject,
     handleDeleteProject,
     handleUnarchiveProject,
     onEditProject,
-    projectHrefBase,
     projects,
   ]);
 
+  React.useLayoutEffect(() => {
+    updateContentScrollEdges();
+
+    const scrollElement = contentRef.current;
+    if (!scrollElement || typeof ResizeObserver === 'undefined') {
+      return undefined;
+    }
+
+    const resizeObserver = new ResizeObserver(updateContentScrollEdges);
+    resizeObserver.observe(scrollElement);
+    if (scrollElement.firstElementChild instanceof Element) {
+      resizeObserver.observe(scrollElement.firstElementChild);
+    }
+
+    return () => resizeObserver.disconnect();
+  }, [isLoading, items.length, projectSearchTerm, updateContentScrollEdges]);
+
+  const sidebarClasses = [
+    projectSidebarStyles.sidebar,
+    styles.sidebar,
+  ].filter(Boolean).join(' ');
+  const contentFrameClasses = [
+    styles.sidebarContentFrame,
+    contentScrollEdges.top ? styles.sidebarContentScrolledTop : '',
+    contentScrollEdges.bottom ? styles.sidebarContentScrolledBottom : '',
+  ].filter(Boolean).join(' ');
+
   return (
-    <ProjectSidebar
-      title="Проекты"
-      ariaLabel="Список проектов"
-      items={items}
-      activeId={currentProjectId}
-      isLoading={isLoading}
-      searchValue={projectSearchTerm}
-      onSearchChange={setProjectSearchTerm}
-      searchPlaceholder="Поиск проектов..."
-      searchAriaLabel="Поиск проектов"
-      emptyText="Нет проектов."
-      emptySearchText="Проекты не найдены."
-      createActionLabel="Создать проект"
-      isCreating={createProjectMutation.isPending}
-      onCreate={() => createProjectMutation.mutate()}
-      onSelect={onSelectProject}
-      onReorder={handleReorderProjects}
-    />
+    <aside
+      className={sidebarClasses}
+      aria-labelledby={titleId}
+    >
+      <ProjectSidebarHeader
+        title="Проекты"
+        titleId={titleId}
+        layout="searchAction"
+        searchValue={projectSearchTerm}
+        onSearchChange={setProjectSearchTerm}
+        searchPlaceholder="Поиск проектов..."
+        searchAriaLabel="Поиск проектов"
+        createActionLabel="Создать проект"
+        isCreating={createProjectMutation.isPending}
+        onCreate={() => createProjectMutation.mutate()}
+      />
+
+      <div className={contentFrameClasses}>
+        <ScrollOverlay
+          ref={contentRef}
+          className={`${projectSidebarStyles.content} ${styles.sidebarContent}`}
+          hideHorizontalScrollbar
+          hideScrollbarsWhenIdle
+          verticalOverlayOffsetX={0}
+          verticalOverlayScope="parent"
+          onScroll={handleContentScroll}
+        >
+          <NavigationList
+            items={items}
+            isLoading={isLoading}
+            activeItemId={currentProjectId}
+            searchTerm={projectSearchTerm}
+            titleTypography="compact"
+            emptyLabel="Нет проектов."
+            emptySearchLabel="Проекты не найдены."
+            fallbackDescription="Нет описания"
+            loadingLabel="Загрузка проектов"
+            highlightCacheKey="tms-project-list"
+            getItemUrl={(item) => item.href}
+            onNavigate={onSelectProject}
+            onRename={handleRenameProject}
+            onReorder={handleReorderProjects}
+          />
+        </ScrollOverlay>
+      </div>
+    </aside>
   );
 };

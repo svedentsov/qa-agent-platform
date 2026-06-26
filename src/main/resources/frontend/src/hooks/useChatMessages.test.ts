@@ -21,6 +21,31 @@ describe('transformMessageDtoToModel', () => {
       isStreaming: false,
     });
   });
+
+  it('normalizes zero fast-route stats from persisted chat history', () => {
+    const dto: ServerMessageDto = {
+      id: 'message-fast',
+      parentId: null,
+      role: 'ASSISTANT',
+      content: 'Fast answer',
+      createdAt: '2026-06-24T10:00:00.000Z',
+      generationStats: {
+        model: 'fast-indexed-extractive',
+        totalTokens: 0,
+        durationMs: 8,
+        tokensPerSecond: 0,
+        tokenMetricsApplicable: false,
+      },
+    };
+
+    expect(transformMessageDtoToModel(dto).generationStats).toEqual({
+      model: 'fast-indexed-extractive',
+      totalTokens: null,
+      durationMs: 8,
+      tokensPerSecond: null,
+      tokenMetricsApplicable: false,
+    });
+  });
 });
 
 describe('mergeTransientMessageState', () => {

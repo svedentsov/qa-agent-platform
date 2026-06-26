@@ -14,7 +14,7 @@
 
 .header {
   display: flex;
-  min-height: 92px;
+  min-height: 48px;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--density-gap);
@@ -84,7 +84,7 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  height: 36px;
+  height: 32px;
   border: 1px solid hsl(var(--border));
   border-radius: 8px;
   font: inherit;
@@ -96,7 +96,7 @@
 }
 
 .iconButton {
-  width: 36px;
+  width: 32px;
   padding: 0;
   background: hsl(var(--background));
   color: hsl(var(--muted-foreground));

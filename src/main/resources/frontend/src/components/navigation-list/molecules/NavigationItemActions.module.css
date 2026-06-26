@@ -61,18 +61,6 @@
     opacity: 1;
 }
 
-/* Показываем кнопку при наведении на родительский элемент чата */
-:global(.chatItem:hover) .moreButton,
-:global(.chatItem:focus-within) .moreButton {
-    opacity: 1;
-}
-
-/* Скрываем статус при наведении (если не стриминг) */
-:global(.chatItem:not(.streaming):hover) .statusIcon,
-:global(.chatItem:not(.streaming):focus-within) .statusIcon {
-    opacity: 0;
-}
-
 /* Выпадающее меню */
 .menuDropdown {
     position: fixed !important;
@@ -115,9 +103,33 @@
     outline: none;
 }
 
+.menuItem:disabled {
+    cursor: default;
+    opacity: 0.5;
+}
+
+.menuItem:disabled:hover {
+    background: transparent;
+}
+
 .menuItem svg {
     flex-shrink: 0;
     color: hsl(var(--muted-foreground));
+}
+
+.menuIcon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    color: hsl(var(--muted-foreground));
+}
+
+.menuIcon svg {
+    width: 14px;
+    height: 14px;
 }
 
 .menuItem:hover svg,
@@ -137,5 +149,9 @@
 }
 
 .menuItemDanger svg {
+    color: hsl(var(--destructive));
+}
+
+.menuItemDanger .menuIcon {
     color: hsl(var(--destructive));
 }

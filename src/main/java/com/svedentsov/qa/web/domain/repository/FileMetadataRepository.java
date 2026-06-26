@@ -24,6 +24,9 @@ public interface FileMetadataRepository extends ReactiveCrudRepository<FileMetad
 
     Flux<FileMetadata> findAllByOrderByCreatedAtDesc();
 
+    @Query("SELECT * FROM file_metadata WHERE space_id IS NOT NULL ORDER BY created_at DESC")
+    Flux<FileMetadata> findAllWithSpaceIdOrderByCreatedAtDesc();
+
     Flux<FileMetadata> findBySpaceIdOrderByCreatedAtDesc(UUID spaceId);
 
     Mono<Void> deleteAllByIdIn(Collection<UUID> ids);

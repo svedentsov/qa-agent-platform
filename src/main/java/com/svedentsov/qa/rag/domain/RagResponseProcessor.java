@@ -27,7 +27,9 @@ public class RagResponseProcessor {
     private static final Pattern OWNER_FIELD_VALUE = Pattern.compile("(?i)\\b(?:escalation owner|release gate owner|cache test owner|owner)\\s*:\\s*([A-Z][A-Za-z0-9_-]*(?:\\s+[A-Z][A-Za-z0-9_-]*){0,3})\\b");
     private static final Pattern RATE_LIMIT_FIELD_VALUE = Pattern.compile("(?i)\\bapi rate limit\\s*:\\s*([^\\.]+)");
     private static final Pattern ROLLBACK_CODE_FIELD_VALUE = Pattern.compile("(?i)\\brollback code\\s*:\\s*([A-Za-z0-9_-]+(?:-[A-Za-z0-9_-]+)*)");
+    private static final Pattern RUSSIAN_ROLLBACK_CODE_FIELD_VALUE = Pattern.compile("(?iu)код\\s+отката\\s*[:=\\-]\\s*([A-Za-z0-9_-]+(?:-[A-Za-z0-9_-]+)*)");
     private static final Pattern CACHE_TEST_CODE_FIELD_VALUE = Pattern.compile("(?i)\\bcache test code\\s*:\\s*([A-Za-z0-9_-]+(?:-[A-Za-z0-9_-]+)*)");
+    private static final Pattern RUSSIAN_GENERIC_CODE_FIELD_VALUE = Pattern.compile("(?iu)код(?:\\s+[^:.;]{1,40})?\\s*[:=\\-]\\s*([A-Za-z0-9_-]+(?:-[A-Za-z0-9_-]+)*)");
     private static final Pattern RETRY_POLICY_FIELD_VALUE = Pattern.compile("(?i)\\bcheckout retry policy\\s*:\\s*([^\\.]+)");
     private static final Pattern RETRY_WINDOW_FIELD_VALUE = Pattern.compile("(?i)\\bproduction retry window is\\s*([^\\.]+)");
     private static final Pattern FEATURE_FLAG_FIELD_VALUE = Pattern.compile("(?i)\\bfeature flag\\s*:\\s*([A-Za-z0-9_-]+)");
@@ -142,9 +144,9 @@ public class RagResponseProcessor {
             String sourceValue = matcher.group().trim();
             String number = sourceValue.replaceAll("(?i)\\s*requests\\s+per\\s+minute", "");
             List<String> localizedVariants = List.of(
-                    number + " \u0437\u0430\u043f\u0440\u043e\u0441\u043e\u0432 \u0432 \u043c\u0438\u043d\u0443\u0442\u0443",
-                    number + " \u0437\u0430\u043f\u0440\u043e\u0441\u0430 \u0432 \u043c\u0438\u043d\u0443\u0442\u0443",
-                    number + " \u0437\u0430\u043f\u0440\u043e\u0441 \u0432 \u043c\u0438\u043d\u0443\u0442\u0443"
+                    number + " запросов в минуту",
+                    number + " запроса в минуту",
+                    number + " запрос в минуту"
             );
             for (String localizedVariant : localizedVariants) {
                 if (stabilized.contains(localizedVariant)) {
@@ -184,11 +186,11 @@ public class RagResponseProcessor {
     }
 
     private void addLocalizedUnitVariants(List<String> variants, String value) {
-        addUnitVariants(variants, value, "days", List.of("\u0434\u0435\u043d\u044c", "\u0434\u043d\u044f", "\u0434\u043d\u0435\u0439"));
-        addUnitVariants(variants, value, "minutes", List.of("\u043c\u0438\u043d\u0443\u0442\u0430", "\u043c\u0438\u043d\u0443\u0442\u044b", "\u043c\u0438\u043d\u0443\u0442"));
-        addUnitVariants(variants, value, "hour", List.of("\u0447\u0430\u0441", "\u0447\u0430\u0441\u0430", "\u0447\u0430\u0441\u043e\u0432"));
-        addUnitVariants(variants, value, "hours", List.of("\u0447\u0430\u0441", "\u0447\u0430\u0441\u0430", "\u0447\u0430\u0441\u043e\u0432"));
-        addUnitVariants(variants, value, "s", List.of("\u0441\u0435\u043a\u0443\u043d\u0434\u0430", "\u0441\u0435\u043a\u0443\u043d\u0434\u044b", "\u0441\u0435\u043a\u0443\u043d\u0434"));
+        addUnitVariants(variants, value, "days", List.of("день", "дня", "дней"));
+        addUnitVariants(variants, value, "minutes", List.of("минута", "минуты", "минут"));
+        addUnitVariants(variants, value, "hour", List.of("час", "часа", "часов"));
+        addUnitVariants(variants, value, "hours", List.of("час", "часа", "часов"));
+        addUnitVariants(variants, value, "s", List.of("секунда", "секунды", "секунд"));
     }
 
     private void addUnitVariants(List<String> variants, String value, String sourceUnit, List<String> localizedUnits) {
@@ -261,9 +263,11 @@ public class RagResponseProcessor {
         if (lower.contains("rate") || lower.contains("limit")) {
             appendMissingField(answer, sources, RATE_LIMIT_FIELD_VALUE, "API rate limit", missingLines);
         }
-        if (lower.contains("rollback") || lower.contains("code")) {
+        if (lower.contains("rollback") || lower.contains("code") || lower.contains("код")) {
             appendMissingField(answer, sources, ROLLBACK_CODE_FIELD_VALUE, "Rollback code", missingLines);
+            appendMissingField(answer, sources, RUSSIAN_ROLLBACK_CODE_FIELD_VALUE, "Rollback code", missingLines);
             appendMissingField(answer, sources, CACHE_TEST_CODE_FIELD_VALUE, "Cache test code", missingLines);
+            appendMissingField(answer, sources, RUSSIAN_GENERIC_CODE_FIELD_VALUE, "Code", missingLines);
         }
         if (lower.contains("retry")) {
             appendMissingField(answer, sources, RETRY_POLICY_FIELD_VALUE, "Checkout retry policy", missingLines);
@@ -338,10 +342,10 @@ public class RagResponseProcessor {
         String lower = query.toLowerCase();
         return lower.contains("token")
                 || lower.contains("exact")
-                || lower.contains("\u0442\u043e\u043a\u0435\u043d")
-                || lower.contains("\u0442\u043e\u0447\u043d")
-                || lower.contains("\u043a\u043e\u0434")
-                || lower.contains("\u0438\u0434\u0435\u043d\u0442\u0438\u0444\u0438\u043a\u0430\u0442\u043e\u0440");
+                || lower.contains("токен")
+                || lower.contains("точн")
+                || lower.contains("код")
+                || lower.contains("идентификатор");
     }
 
     private boolean shouldSurfaceOwner(String query) {
@@ -349,7 +353,7 @@ public class RagResponseProcessor {
             return false;
         }
         String lower = query.toLowerCase();
-        return lower.contains("owner") || lower.contains("\u0432\u043b\u0430\u0434\u0435\u043b");
+        return lower.contains("owner") || lower.contains("владел");
     }
 
     private String unescapeJsonString(String value) {

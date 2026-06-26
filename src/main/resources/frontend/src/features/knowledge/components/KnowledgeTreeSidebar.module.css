@@ -1,69 +1,99 @@
 .sidebar {
+  --project-sidebar-padding: 0;
   display: flex;
   flex-direction: column;
-  height: 100%;
-  width: 247px;
-  flex-shrink: 0;
-  background-color: hsl(var(--background));
-  border-right: 1px solid hsl(var(--border));
-  scrollbar-width: thin;
-  scrollbar-color: hsl(var(--muted-foreground) / 0.2) transparent;
+  gap: var(--density-gap);
+  padding: var(--density-gap) var(--density-gap) 0;
+  box-sizing: border-box;
+  overflow-x: hidden;
+  overflow-y: hidden;
+  border-right-color: hsl(var(--border));
 }
 
-.sidebar::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-.sidebar::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.sidebar::-webkit-scrollbar-thumb {
-  background: hsl(var(--muted-foreground) / 0.2);
-  border-radius: 0;
-}
-
-.sidebar:hover::-webkit-scrollbar-thumb {
-  background: hsl(var(--muted-foreground) / 0.4);
-}
-
-.sidebar::-webkit-scrollbar-corner {
-  background: transparent;
-}
-
-.top {
+.sidebarContentFrame {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
+  flex-direction: column;
+  padding: 0;
+  flex-grow: 1;
+  min-height: 0;
   position: relative;
-  padding: 0.75rem;
-  border-bottom: 1px solid hsl(var(--border));
-  flex-shrink: 0;
+  width: calc(100% + (var(--density-gap) * 2));
+  margin-left: calc(var(--density-gap) * -1);
 }
 
-.title {
-  margin: 0;
-  padding-right: 2rem;
-  font-size: 0.875rem;
-  font-weight: 600;
+.sidebarContentFrame::before,
+.sidebarContentFrame::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: calc(var(--density-gap) * -1);
+  height: 1px;
+  background: hsl(var(--border));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+  z-index: 6;
+}
+
+.sidebarContentFrame::before {
+  top: 0;
+}
+
+.sidebarContentFrame::after {
+  bottom: 0;
+}
+
+.sidebarContentScrolledTop::before,
+.sidebarContentScrolledBottom::after {
+  opacity: 1;
+}
+
+.sidebarContent {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0;
+}
+
+.treeToggle,
+.treeToggleSpacer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+}
+
+.treeToggle {
+  padding: 0;
+  border: none;
+  border-radius: calc(var(--radius) - 2px);
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.treeToggle:hover {
+  background-color: hsl(var(--accent));
   color: hsl(var(--foreground));
 }
 
-.content {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 0.5rem;
-  overflow-y: auto;
+.treeToggle:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
 }
 
-.centered {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2rem 0;
+.treeToggle svg {
+  width: 12px;
+  height: 12px;
+  transition: transform 0.15s ease;
+}
+
+.treeToggle[data-expanded="true"] svg {
+  transform: rotate(90deg);
 }
 
 .spinner {
@@ -72,59 +102,13 @@
 }
 
 @keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
+  from {
+    transform: rotate(0deg);
+  }
 
-.emptyState {
-  padding: 1rem;
-  color: hsl(var(--muted-foreground));
-  text-align: center;
-}
-
-.item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.625rem 0.75rem;
-  border: none;
-  border-radius: var(--radius);
-  background: transparent;
-  color: hsl(var(--foreground));
-  cursor: pointer;
-  text-align: left;
-}
-
-.item:hover {
-  background-color: hsl(var(--accent) / 0.5);
-}
-
-.itemActive {
-  background-color: hsl(var(--accent));
-}
-
-.itemLabel {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.875rem;
-  min-width: 0;
-}
-
-.itemIcon {
-  color: hsl(var(--muted-foreground));
-  flex: 0 0 auto;
-}
-
-.itemTitle {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 0.875rem;
-  font-weight: 400;
-  line-height: 1.35;
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .renameForm {

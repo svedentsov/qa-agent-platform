@@ -165,7 +165,7 @@ describe('RunLineagePage', () => {
     expect(screen.getAllByText('trace_coverage').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Покрытие трассировки').length).toBeGreaterThan(0);
     expect(screen.getByText('Доказательство трассировки')).toBeTruthy();
-    expect(screen.queryByText(/Export|Import|\u042d\u043a\u0441\u043f\u043e\u0440\u0442|\u0418\u043c\u043f\u043e\u0440\u0442/i)).toBeNull();
+    expect(screen.queryByText(/Export|Import|Экспорт|Импорт/i)).toBeNull();
   });
 
   it('updates selected signal and metric when a lineage row is clicked', async () => {

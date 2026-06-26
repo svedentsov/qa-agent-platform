@@ -4,8 +4,10 @@
     display: flex;
     align-items: center;
     gap: var(--density-gap);
-    min-height: 52px;
-    padding: var(--density-gap) var(--page-side-padding);
+    height: 48px;
+    min-height: 48px;
+    max-height: 48px;
+    padding: 0 var(--page-side-padding);
     border-bottom: 1px solid hsl(var(--border));
     background-color: hsl(var(--background));
     position: sticky;

@@ -31,11 +31,22 @@ public class FastRagFactIndexService {
     private static final Pattern PLAN_SLA_PATTERN = Pattern.compile(
             "(?i)\\bplan\\s+([A-Za-z0-9_-]+)\\s+has\\s+SLA\\s+([^.;]+?)\\s+and\\s+owner\\s+([^.;]+?)(?=[.;]|$)");
     private static final Pattern API_RATE_LIMIT_PATTERN = Pattern.compile("(?i)\\bapi rate limit\\s*:\\s*([^.;]+)");
-    private static final Pattern ROLLBACK_CODE_PATTERN = Pattern.compile("(?i)\\brollback code\\s*:\\s*([A-Za-z0-9_-]+(?:-[A-Za-z0-9_-]+)*)");
-    private static final Pattern CACHE_TEST_CODE_PATTERN = Pattern.compile("(?i)\\bcache test code\\s*:\\s*([A-Za-z0-9_-]+(?:-[A-Za-z0-9_-]+)*)");
+    private static final Pattern ROLLBACK_CODE_PATTERN = Pattern.compile("(?iu)(?:\\brollback code|код\\s+отката)\\s*[:=\\-]\\s*([A-Za-z0-9_-]+(?:-[A-Za-z0-9_-]+)*)");
+    private static final Pattern CACHE_TEST_CODE_PATTERN = Pattern.compile("(?iu)(?:\\bcache test code|код(?:\\s+[^:.;]{1,40})?)\\s*[:=\\-]\\s*([A-Za-z0-9_-]+(?:-[A-Za-z0-9_-]+)*)");
     private static final Pattern EXACT_TOKEN_PATTERN = Pattern.compile("(?i)\\bexact\\s+(?:[a-z]+\\s+){0,4}token\\s*:\\s*([A-Za-z0-9][A-Za-z0-9_-]*(?:[-_][A-Za-z0-9]+)+)");
     private static final Pattern FEATURE_FLAG_PATTERN = Pattern.compile("(?i)\\bfeature flag\\s*:\\s*([A-Za-z0-9_-]+)");
     private static final Pattern RETRY_WINDOW_PATTERN = Pattern.compile("(?i)\\bproduction retry window is\\s*([^.;]+)");
+    private static final Pattern OWNER_PATTERN = Pattern.compile(
+            "(?iu)\\b(?:escalation owner|release gate owner|cache test owner|owner)\\s*[:=\\-]\\s*([^.;]+)"
+                    + "|\\b(?:owned by|owner is)\\s+([^.;]+)"
+                    + "|(?:ответственн(?:ый|ая|ое|ые)?)(?:\\s+за\\s+[^:.;]+)?\\s*[:=\\-]\\s*([^.;]+)"
+                    + "|(?:владелец)(?:\\s+[^:.;]{1,40})?\\s*[:=\\-]\\s*([^.;]+)"
+                    + "|(?:обрабатываются|сопровождаются)\\s+([^.;]+)"
+    );
+    private static final Pattern SUPPORT_TIER_PATTERN = Pattern.compile("(?i)\\bsupport tier\\s*[:=-]\\s*([^.;]+)");
+    private static final Pattern DATA_RETENTION_PATTERN = Pattern.compile("(?iu)(?:\\bdata retention|срок\\s+хранения(?:\\s+[^:.;]+)?)\\s*[:=\\-]\\s*([^.;]+)");
+    private static final Pattern MAINTENANCE_WINDOW_PATTERN = Pattern.compile("(?iu)(?:\\bmaintenance window|окно\\s+(?:поддержки|обслуживания))\\s*[:;=\\-]\\s*([^.;\\n]+)");
+    private static final Pattern SUPPORT_CHANNEL_PATTERN = Pattern.compile("(?iu)(?:\\b(?:support channel|primary channel)|канал)\\s*[:;=\\-]\\s*([^.;\\n]+)");
     private static final Pattern NON_TOKEN = Pattern.compile("[^\\p{L}\\p{N}_-]+");
 
     private final DatabaseClient databaseClient;
@@ -62,6 +73,10 @@ public class FastRagFactIndexService {
     }
 
     public Mono<List<FastRagFact>> lookup(String query, int limit, List<String> docTypes) {
+        return lookup(query, limit, docTypes, List.of());
+    }
+
+    public Mono<List<FastRagFact>> lookup(String query, int limit, List<String> docTypes, List<String> sourceNames) {
         List<String> attributes = attributesForQuery(query);
         if (attributes.isEmpty()) {
             return Mono.just(List.of());
@@ -69,7 +84,7 @@ public class FastRagFactIndexService {
 
         StringBuilder sql = new StringBuilder("""
                 SELECT id, document_id, source_name, source_type, source_version, entity, attribute, value,
-                       confidence, source_span, source_offset_start, source_offset_end, metadata
+                       confidence, source_span, source_offset_start, source_offset_end, metadata::text AS metadata
                 FROM rag_fast_facts
                 WHERE attribute IN (
                 """);
@@ -87,6 +102,14 @@ public class FastRagFactIndexService {
         if (!docTypeParams.isEmpty()) {
             sql.append(" AND source_type IN (").append(String.join(", ", docTypeParams)).append(")\n");
         }
+        List<String> safeSourceNames = safeSourceNames(sourceNames);
+        List<String> sourceNameParams = new ArrayList<>();
+        for (int i = 0; i < safeSourceNames.size(); i++) {
+            sourceNameParams.add(":sourceName" + i);
+        }
+        if (!sourceNameParams.isEmpty()) {
+            sql.append(" AND lower(source_name) IN (").append(String.join(", ", sourceNameParams)).append(")\n");
+        }
         sql.append("""
                 ORDER BY confidence DESC, created_at DESC
                 LIMIT :limit
@@ -99,6 +122,9 @@ public class FastRagFactIndexService {
         }
         for (int i = 0; i < safeDocTypes.size(); i++) {
             spec = spec.bind("docType" + i, safeDocTypes.get(i));
+        }
+        for (int i = 0; i < safeSourceNames.size(); i++) {
+            spec = spec.bind("sourceName" + i, safeSourceNames.get(i).toLowerCase(Locale.ROOT));
         }
 
         String normalizedQuery = normalize(query);
@@ -171,6 +197,11 @@ public class FastRagFactIndexService {
         collectSingleField(facts, request, sourceVersion, text, baseMetadata, EXACT_TOKEN_PATTERN, "Exact token", "token");
         collectSingleField(facts, request, sourceVersion, text, baseMetadata, FEATURE_FLAG_PATTERN, "RAG", "feature_flag");
         collectSingleField(facts, request, sourceVersion, text, baseMetadata, RETRY_WINDOW_PATTERN, "Production retry", "window");
+        collectSingleField(facts, request, sourceVersion, text, baseMetadata, OWNER_PATTERN, "Owner", "owner");
+        collectSingleField(facts, request, sourceVersion, text, baseMetadata, SUPPORT_TIER_PATTERN, "Support", "support_tier");
+        collectSingleField(facts, request, sourceVersion, text, baseMetadata, DATA_RETENTION_PATTERN, "Data", "data_retention");
+        collectSingleField(facts, request, sourceVersion, text, baseMetadata, MAINTENANCE_WINDOW_PATTERN, "Maintenance", "maintenance_window");
+        collectSingleField(facts, request, sourceVersion, text, baseMetadata, SUPPORT_CHANNEL_PATTERN, "Support", "support_channel");
         return facts;
     }
 
@@ -188,9 +219,23 @@ public class FastRagFactIndexService {
                                     Map<String, Object> baseMetadata, Pattern pattern, String entity, String attribute) {
         Matcher matcher = pattern.matcher(text);
         while (matcher.find()) {
-            facts.add(fact(request, sourceVersion, baseMetadata, entity, attribute, matcher.group(1).trim(),
+            String value = firstMatchedGroup(matcher);
+            if (value == null || value.isBlank()) {
+                continue;
+            }
+            facts.add(fact(request, sourceVersion, baseMetadata, entity, attribute, value,
                     matcher.group().trim(), matcher.start(), matcher.end()));
         }
+    }
+
+    private String firstMatchedGroup(Matcher matcher) {
+        for (int i = 1; i <= matcher.groupCount(); i++) {
+            String value = matcher.group(i);
+            if (value != null && !value.isBlank()) {
+                return value.trim();
+            }
+        }
+        return null;
     }
 
     private FactDraft fact(IndexingRequest request, Object sourceVersion, Map<String, Object> baseMetadata, String entity,
@@ -222,13 +267,25 @@ public class FastRagFactIndexService {
         String lower = query == null ? "" : query.toLowerCase(Locale.ROOT);
         Set<String> attributes = new LinkedHashSet<>();
         if (lower.contains("sla")) attributes.add("sla");
-        if (lower.contains("owner") || lower.contains("who") || lower.contains("\u0432\u043b\u0430\u0434\u0435\u043b") || lower.contains("\u043a\u0442\u043e")) attributes.add("owner");
-        if ((lower.contains("rate") && lower.contains("limit")) || lower.contains("\u043b\u0438\u043c\u0438\u0442")) attributes.add("rate_limit");
-        if (lower.contains("rollback") && lower.contains("code")) attributes.add("rollback_code");
-        if (lower.contains("code") || lower.contains("\u043a\u043e\u0434")) attributes.add("code");
-        if (lower.contains("token") || lower.contains("\u0442\u043e\u043a\u0435\u043d")) attributes.add("token");
-        if (lower.contains("flag") || lower.contains("\u0444\u043b\u0430\u0433")) attributes.add("feature_flag");
-        if (lower.contains("window") || lower.contains("\u043e\u043a\u043d\u043e")) attributes.add("window");
+        if (lower.contains("owner") || lower.contains("who") || lower.contains("владел") || lower.contains("кто")) attributes.add("owner");
+        if ((lower.contains("rate") && lower.contains("limit")) || lower.contains("лимит")) attributes.add("rate_limit");
+        boolean asksCode = lower.contains("code") || lower.contains("код");
+        boolean asksRollbackCode = (lower.contains("rollback") || lower.contains("откат")) && asksCode;
+        boolean asksCacheTestCode = lower.contains("cache") && asksCode;
+        if (asksRollbackCode) attributes.add("rollback_code");
+        if (asksCacheTestCode || (asksCode && !asksRollbackCode)) attributes.add("code");
+        if (lower.contains("token") || lower.contains("токен")) attributes.add("token");
+        if (lower.contains("flag") || lower.contains("флаг")) attributes.add("feature_flag");
+        boolean asksMaintenanceWindow = (lower.contains("maintenance") && (lower.contains("window") || lower.contains("окно")))
+                || (lower.contains("окно") && lower.contains("поддерж"));
+        if (asksMaintenanceWindow) {
+            attributes.add("maintenance_window");
+        } else if (lower.contains("window") || lower.contains("окно")) {
+            attributes.add("window");
+        }
+        if (lower.contains("support tier") || lower.contains("tier")) attributes.add("support_tier");
+        if (lower.contains("retention") || lower.contains("хран")) attributes.add("data_retention");
+        if (lower.contains("support channel") || lower.contains("primary channel") || lower.contains("channel") || lower.contains("канал")) attributes.add("support_channel");
         return List.copyOf(attributes);
     }
 
@@ -245,7 +302,8 @@ public class FastRagFactIndexService {
             return normalizedQuery.contains(entityTokens.get(0));
         }
         long matched = entityTokens.stream().filter(normalizedQuery::contains).count();
-        return matched >= Math.max(1, entityTokens.size() - 1);
+        int requiredMatches = entityTokens.size() <= 2 ? entityTokens.size() : entityTokens.size() - 1;
+        return matched >= requiredMatches;
     }
 
     private List<String> safeDocTypes(List<String> docTypes) {
@@ -254,6 +312,18 @@ public class FastRagFactIndexService {
         }
         return docTypes.stream()
                 .filter(type -> type != null && type.matches("[A-Za-z0-9_.-]+"))
+                .distinct()
+                .toList();
+    }
+
+    private List<String> safeSourceNames(List<String> sourceNames) {
+        if (sourceNames == null || sourceNames.isEmpty()) {
+            return List.of();
+        }
+        return sourceNames.stream()
+                .map(sourceName -> sourceName == null ? "" : sourceName.trim())
+                .filter(sourceName -> !sourceName.isBlank())
+                .filter(sourceName -> sourceName.length() <= 160)
                 .distinct()
                 .toList();
     }

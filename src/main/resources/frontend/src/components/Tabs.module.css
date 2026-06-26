@@ -8,7 +8,7 @@
   padding: 0.125rem;
   border-radius: var(--radius);
   border: 1px solid hsl(var(--border-subtle));
-  height: 2.25rem;
+  height: 32px;
   box-sizing: border-box;
 }
 
@@ -24,7 +24,7 @@
 }
 
 .tab {
-  padding: 0.375rem 0.875rem;
+  padding: 0 0.75rem;
   font-size: 0.875rem;
   font-weight: 500;
   color: hsl(var(--foreground));

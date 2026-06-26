@@ -82,7 +82,7 @@ class RagResponseProcessorTest {
         );
 
         String stabilized = processor.stabilizeFinalAnswerFromSources(
-                "Retention limit: 180 \u0434\u043d\u0435\u0439. Retry window: 15 \u043c\u0438\u043d\u0443\u0442. Gold plan SLA: 1 \u0447\u0430\u0441.",
+                "Retention limit: 180 дней. Retry window: 15 минут. Gold plan SLA: 1 час.",
                 List.of(citation),
                 "preserve exact units"
         );
@@ -91,9 +91,9 @@ class RagResponseProcessorTest {
                 .contains("180 days")
                 .contains("15 minutes")
                 .contains("1 hour")
-                .doesNotContain("180 \u0434\u043d\u0435\u0439")
-                .doesNotContain("15 \u043c\u0438\u043d\u0443\u0442")
-                .doesNotContain("1 \u0447\u0430\u0441");
+                .doesNotContain("180 дней")
+                .doesNotContain("15 минут")
+                .doesNotContain("1 час");
     }
 
     @Test
@@ -107,7 +107,7 @@ class RagResponseProcessorTest {
         );
 
         String stabilized = processor.stabilizeFinalAnswerFromSources(
-                "API rate limit: 120 \u0437\u0430\u043f\u0440\u043e\u0441\u043e\u0432 \u0432 \u043c\u0438\u043d\u0443\u0442\u0443.",
+                "API rate limit: 120 запросов в минуту.",
                 List.of(citation),
                 "rate limit rollback code and owner"
         );
@@ -116,7 +116,7 @@ class RagResponseProcessorTest {
                 .contains("120 requests per minute")
                 .contains("Blue-17 [[kb-beta]]")
                 .contains("Mira Ops [[kb-beta]]")
-                .doesNotContain("120 \u0437\u0430\u043f\u0440\u043e\u0441\u043e\u0432 \u0432 \u043c\u0438\u043d\u0443\u0442\u0443");
+                .doesNotContain("120 запросов в минуту");
     }
 
     @Test
@@ -165,5 +165,25 @@ class RagResponseProcessorTest {
 
         assertThat(stabilized)
                 .contains("cache-red-11 [[kb-cache-a]]");
+    }
+
+    @Test
+    void appendsRequestedRussianGenericCode() {
+        SourceCitation citation = new SourceCitation(
+                "Russian Ticket",
+                "Код заявки: RU-TICKET-008. Владелец заявки: Елена Смирнова.",
+                Map.of(),
+                "kb-ru-ticket",
+                null
+        );
+
+        String stabilized = processor.stabilizeFinalAnswerFromSources(
+                "Я не нашел информации по этому вопросу в выбранных источниках.",
+                List.of(citation),
+                "Какой код заявки указан?"
+        );
+
+        assertThat(stabilized)
+                .contains("RU-TICKET-008 [[kb-ru-ticket]]");
     }
 }

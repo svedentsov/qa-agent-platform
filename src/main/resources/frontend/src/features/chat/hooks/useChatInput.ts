@@ -538,8 +538,7 @@ export const useChatInput = ({
         setPendingPrompt(null);
         programmaticPromptTriggerRef.current = null;
         promptInsertRangeRef.current = null;
-        onClearSelection();
-    }, [buildPromptUsage, incrementPromptUsage, interactionMode, onClearSelection, onSendMessage, pushMessageHistory, selectedFileIds, selectedModelName]);
+    }, [buildPromptUsage, incrementPromptUsage, interactionMode, onSendMessage, pushMessageHistory, selectedFileIds, selectedModelName]);
 
     const insertPromptText = useCallback((prompt: UserPrompt, renderedContent: string, variables: Record<string, unknown>) => {
         if (promptInsertMode === 'send') {
@@ -899,7 +898,6 @@ export const useChatInput = ({
         setIsIncompleteAgentCommand(false);
         setMentionCounts({ agentMentions: 0, knowledgeMentions: 0 });
         setUsedPromptDrafts([]);
-        onClearSelection();
     };
 
     const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {

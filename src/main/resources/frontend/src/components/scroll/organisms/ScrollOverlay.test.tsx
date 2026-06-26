@@ -238,4 +238,135 @@ describe('ScrollOverlay wheel routing', () => {
       expect(verticalOverlay.className).toContain('overlayVisible');
     });
   });
+
+  it('restores the idle vertical overlay when the scroll area is already hovered after remount', async () => {
+    render(
+      <div data-testid="hover-parent">
+        <ScrollOverlay
+          data-testid="scroll-area"
+          hideHorizontalScrollbar
+          hideScrollbarsWhenIdle
+          scrollRight={false}
+          verticalOverlayScope="parent"
+        >
+          <div>Tall content</div>
+        </ScrollOverlay>
+      </div>
+    );
+
+    const hoverParent = screen.getByTestId('hover-parent') as HTMLDivElement;
+    const scrollArea = screen.getByTestId('scroll-area') as HTMLDivElement;
+    defineElementMetric(scrollArea, 'scrollWidth', 400);
+    defineElementMetric(scrollArea, 'clientWidth', 400);
+    defineElementMetric(scrollArea, 'scrollHeight', 1000);
+    defineElementMetric(scrollArea, 'clientHeight', 300);
+    defineElementRect(scrollArea, {
+      top: 0,
+      left: 0,
+      right: 400,
+      bottom: 300,
+      width: 400,
+      height: 300,
+    });
+    defineElementRect(hoverParent, {
+      top: 0,
+      left: 0,
+      right: 400,
+      bottom: 300,
+      width: 400,
+      height: 300,
+    });
+    Object.defineProperty(hoverParent, 'matches', {
+      configurable: true,
+      value: (selector: string) => selector === ':hover',
+    });
+    Object.defineProperty(scrollArea, 'scrollTop', {
+      configurable: true,
+      value: 0,
+      writable: true,
+    });
+
+    fireEvent.scroll(scrollArea);
+
+    await waitFor(() => {
+      const verticalOverlay = document.querySelector('[class*="overlayVertical"]') as HTMLDivElement | null;
+      expect(verticalOverlay).not.toBeNull();
+      expect(verticalOverlay?.className).toContain('overlayVisible');
+    });
+  });
+
+  it('restores the idle vertical overlay from the last pointer position after remount', async () => {
+    const renderOverlay = (instanceKey: string) => (
+      <div data-testid="hover-parent">
+        <ScrollOverlay
+          key={instanceKey}
+          data-testid="scroll-area"
+          hideHorizontalScrollbar
+          hideScrollbarsWhenIdle
+          scrollRight={false}
+          verticalOverlayScope="parent"
+        >
+          <div>Tall content</div>
+        </ScrollOverlay>
+      </div>
+    );
+
+    const setupScrollArea = () => {
+      const hoverParent = screen.getByTestId('hover-parent') as HTMLDivElement;
+      const scrollArea = screen.getByTestId('scroll-area') as HTMLDivElement;
+      defineElementMetric(scrollArea, 'scrollWidth', 400);
+      defineElementMetric(scrollArea, 'clientWidth', 400);
+      defineElementMetric(scrollArea, 'scrollHeight', 1000);
+      defineElementMetric(scrollArea, 'clientHeight', 300);
+      defineElementRect(scrollArea, {
+        top: 0,
+        left: 0,
+        right: 400,
+        bottom: 300,
+        width: 400,
+        height: 300,
+      });
+      defineElementRect(hoverParent, {
+        top: 0,
+        left: 0,
+        right: 400,
+        bottom: 300,
+        width: 400,
+        height: 300,
+      });
+      Object.defineProperty(scrollArea, 'scrollTop', {
+        configurable: true,
+        value: 0,
+        writable: true,
+      });
+      return scrollArea;
+    };
+
+    const { rerender } = render(renderOverlay('before'));
+    const firstScrollArea = setupScrollArea();
+
+    const pointerMoveEvent = new Event('pointermove');
+    Object.defineProperties(pointerMoveEvent, {
+      clientX: { configurable: true, value: 24 },
+      clientY: { configurable: true, value: 24 },
+    });
+    window.dispatchEvent(pointerMoveEvent);
+    fireEvent.scroll(firstScrollArea);
+
+    await waitFor(() => {
+      const verticalOverlay = document.querySelector('[class*="overlayVertical"]') as HTMLDivElement | null;
+      expect(verticalOverlay).not.toBeNull();
+      expect(verticalOverlay?.className).toContain('overlayVisible');
+    });
+
+    rerender(renderOverlay('after'));
+    const remountedScrollArea = setupScrollArea();
+    fireEvent.scroll(remountedScrollArea);
+
+    await waitFor(() => {
+      const verticalOverlay = document.querySelector('[class*="overlayVertical"]') as HTMLDivElement | null;
+      expect(verticalOverlay).not.toBeNull();
+      expect(verticalOverlay?.className).toContain('overlayVisible');
+    });
+  });
 });

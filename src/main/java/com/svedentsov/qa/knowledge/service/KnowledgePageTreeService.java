@@ -105,8 +105,8 @@ public class KnowledgePageTreeService {
                     .then(syncFileNodes(fileRepository.findBySpaceIdOrderByCreatedAtDesc(spaceId)));
         }
 
-        return syncPageNodes(pageRepository.findAllByOrderByUpdatedAtDesc())
-                .then(syncFileNodes(fileRepository.findAllByOrderByCreatedAtDesc()));
+        return syncPageNodes(pageRepository.findAllWithSpaceIdOrderByUpdatedAtDesc())
+                .then(syncFileNodes(fileRepository.findAllWithSpaceIdOrderByCreatedAtDesc()));
     }
 
     private Mono<Void> syncPageNodes(Flux<KnowledgePage> pages) {

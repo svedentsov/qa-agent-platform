@@ -14,6 +14,7 @@ import com.svedentsov.qa.shared.caching.VectorCacheService;
 import com.svedentsov.qa.shared.processing.PiiRedactionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.stereotype.Service;
@@ -45,6 +46,9 @@ public class IndexingPipelineService {
     private final GraphStorageService graphStorageService;
     private final KnowledgeVersionRepository knowledgeVersionRepository;
     private final FastRagFactIndexService fastRagFactIndexService;
+
+    @Value("${app.expansion.graph.enabled:true}")
+    private boolean graphExpansionEnabled;
 
     private final Map<String, Disposable> activeIndexingJobs = new ConcurrentHashMap<>();
 
@@ -108,6 +112,10 @@ public class IndexingPipelineService {
     }
 
     private Mono<Void> processGraphFromParents(List<Document> parents) {
+        if (!graphExpansionEnabled) {
+            log.debug("Skipping graph extraction for {} parent chunks because app.expansion.graph.enabled=false", parents.size());
+            return Mono.empty();
+        }
         return Flux.fromIterable(parents)
                 .flatMap(parent -> {
                     log.debug("Extracting graph from parent chunk {}", parent.getMetadata().get("chunkId"));

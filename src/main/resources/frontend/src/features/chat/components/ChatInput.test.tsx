@@ -14,6 +14,7 @@ class ResizeObserverMock {
 
 const apiMocks = vi.hoisted(() => ({
     getAgents: vi.fn(),
+    getFiles: vi.fn(),
     getKnowledgePages: vi.fn(),
     getModels: vi.fn(),
 }));
@@ -151,6 +152,7 @@ describe('ChatInput', () => {
 
     beforeEach(() => {
         apiMocks.getAgents.mockResolvedValue([]);
+        apiMocks.getFiles.mockResolvedValue({ content: [] });
         apiMocks.getKnowledgePages.mockResolvedValue([]);
         apiMocks.getModels.mockResolvedValue([]);
         promptApiMocks.getAllPrompts.mockResolvedValue([]);

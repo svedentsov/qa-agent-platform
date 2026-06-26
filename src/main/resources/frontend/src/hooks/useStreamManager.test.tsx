@@ -255,6 +255,139 @@ describe('useStreamManager', () => {
       });
   });
 
+  it('normalizes zero fast-route stats from SSE before storing the final message', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: {
+          retry: false,
+        },
+      },
+    });
+    const assistantMessage: Message = {
+      id: 'assistant-fast-stats',
+      type: 'assistant',
+      text: '',
+      createdAt: '2026-06-22T10:00:00.000Z',
+      isStreaming: true,
+    };
+
+    queryClient.setQueryData<Message[]>(['messages', 'session-1'], [assistantMessage]);
+    mocks.streamChatResponse.mockImplementation(async function* () {
+      yield { type: 'content', text: 'fast answer' };
+      yield {
+        type: 'stats',
+        model: 'fast-indexed-extractive',
+        totalTokens: 0,
+        durationMs: 8,
+        tokensPerSecond: 0,
+        tokenMetricsApplicable: false,
+      };
+      yield { type: 'done', message: 'ok' };
+    });
+
+    const { result } = renderHook(() => useStreamManager(), {
+      wrapper: createWrapper(queryClient),
+    });
+
+    let streamPromise!: Promise<void>;
+    act(() => {
+      streamPromise = result.current.startStream(
+        'session-1',
+        'question',
+        'assistant-fast-stats',
+        [],
+      );
+    });
+
+    await act(async () => {
+      await streamPromise;
+    });
+
+    expect(queryClient.getQueryData<Message[]>(['messages', 'session-1'])?.[0])
+      .toMatchObject({
+        id: 'assistant-fast-stats',
+        text: 'fast answer',
+        generationStats: {
+          model: 'fast-indexed-extractive',
+          totalTokens: null,
+          durationMs: 8,
+          tokensPerSecond: null,
+          tokenMetricsApplicable: false,
+        },
+      });
+  });
+
+  it('updates cached generation stats as soon as the SSE stats event arrives', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: {
+          retry: false,
+        },
+      },
+    });
+    const assistantMessage: Message = {
+      id: 'assistant-live-stats',
+      type: 'assistant',
+      text: '',
+      createdAt: '2026-06-22T10:00:00.000Z',
+      isStreaming: true,
+    };
+    let releaseStream!: () => void;
+    const streamHold = new Promise<void>(resolve => {
+      releaseStream = resolve;
+    });
+
+    queryClient.setQueryData<Message[]>(['messages', 'session-1'], [assistantMessage]);
+    mocks.streamChatResponse.mockImplementation(async function* () {
+      yield { type: 'content', text: 'fast answer' };
+      yield {
+        type: 'stats',
+        model: 'fast-indexed-extractive',
+        totalTokens: 0,
+        durationMs: 8,
+        tokensPerSecond: 0,
+        tokenMetricsApplicable: false,
+      };
+      await streamHold;
+      yield { type: 'done', message: 'ok' };
+    });
+
+    const { result } = renderHook(() => useStreamManager(), {
+      wrapper: createWrapper(queryClient),
+    });
+
+    let streamPromise!: Promise<void>;
+    act(() => {
+      streamPromise = result.current.startStream(
+        'session-1',
+        'question',
+        'assistant-live-stats',
+        [],
+      );
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(33);
+    });
+
+    const expectedStats = {
+      model: 'fast-indexed-extractive',
+      totalTokens: null,
+      durationMs: 8,
+      tokensPerSecond: null,
+      tokenMetricsApplicable: false,
+    };
+    expect(queryClient.getQueryData<Message[]>(['messages', 'session-1'])?.[0].generationStats)
+      .toEqual(expectedStats);
+    expect(useStreamingStore.getState().activeStreams.get('assistant-live-stats')?.generationStats)
+      .toEqual(expectedStats);
+
+    await act(async () => {
+      releaseStream();
+      await streamPromise;
+    });
+  });
+
   it('keeps an agent-mode SSE lifecycle step when the stream has no workflow trace', async () => {
     const queryClient = new QueryClient({
       defaultOptions: {

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { ThinkingStep, WorkflowTraceEvent } from '../types';
+import { GenerationStats, ThinkingStep, WorkflowTraceEvent } from '../types';
 
 export interface TaskState {
   taskId: string | null;
@@ -8,6 +8,7 @@ export interface TaskState {
   thinkingSteps: ThinkingStep[];
   startTime: number | null;
   text: string;
+  generationStats?: GenerationStats;
   workflowTrace: WorkflowTraceEvent[];
 }
 

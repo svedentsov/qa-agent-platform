@@ -1,21 +1,38 @@
 .wrapper {
     position: relative;
+    width: 100%;
 }
 
 .list {
     list-style: none;
     padding: 0;
-    margin: 0;
+    margin: 0 0 0 var(--density-gap);
+    width: calc(100% - (var(--density-gap) * 2));
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 0;
     position: relative;
 }
 
 /* Ensure list items are above the highlight */
-.list > li {
+.list > li:not(.highlight) {
     position: relative;
+    z-index: 2;
+}
+
+.highlight {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    box-sizing: border-box;
+    border: none;
+    background-color: hsl(var(--accent));
+    border-radius: var(--radius);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
     z-index: 1;
+    pointer-events: none;
+    transition: none;
 }
 
 /* Drag and Drop Styles */

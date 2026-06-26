@@ -14,6 +14,8 @@ interface ChatControllerProps {
     sessionId: string;
 }
 
+const EMPTY_FILE_SELECTION = new Set<string>();
+
 export const useChatController = ({ sessionId }: ChatControllerProps) => {
     const { navigate } = useRouter();
     const { sessions, isLoading: sessionsLoading, setActiveBranch } = useChatSessions();
@@ -22,8 +24,10 @@ export const useChatController = ({ sessionId }: ChatControllerProps) => {
     const interaction = useChatInteraction(sessionId, messages);
     const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
 
-    const { getSelectedIds, clearSelection } = useFileSelectionStore();
-    const selectedFileIds = getSelectedIds(sessionId);
+    const selectedFileIds = useFileSelectionStore(
+        useCallback(state => state.selections.get(sessionId) ?? EMPTY_FILE_SELECTION, [sessionId])
+    );
+    const clearSelection = useFileSelectionStore(state => state.clearSelection);
 
     const { isDragging, ...dndHandlers } = useChatDragAndDrop(interaction.handleUploadAndAttach);
 

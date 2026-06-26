@@ -83,7 +83,8 @@ public class GenerationService {
                                     answer.modelName(),
                                     answer.totalTokens(),
                                     answer.durationMs(),
-                                    0.0
+                                    0.0,
+                                    answer.totalTokens() != null && answer.totalTokens() > 0
                             )));
                         }
                         return Flux.concat(parts, Flux.just(new StreamingResponsePart.Done("Завершено без контекста")));
@@ -108,7 +109,8 @@ public class GenerationService {
                                 resolvedModelName,
                                 usage.getTotalTokens().intValue(),
                                 duration,
-                                tps
+                                tps,
+                                true
                         )));
                     }
                     return parts;

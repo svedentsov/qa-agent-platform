@@ -5,6 +5,7 @@ import com.svedentsov.qa.agent.orchestration.security.WorkflowSecurityContextKey
 import com.svedentsov.qa.knowledge.service.KnowledgeBaseService;
 import com.svedentsov.qa.orchestration.dto.InteractionMode;
 import com.svedentsov.qa.orchestration.dto.UniversalRequest;
+import com.svedentsov.qa.rag.domain.retrieval.DocumentFtsRepository;
 import com.svedentsov.qa.shared.security.RequestIdentity;
 import com.svedentsov.qa.web.application.service.FileContentService;
 import org.junit.jupiter.api.BeforeEach;
@@ -13,7 +14,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.ai.document.Document;
-import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
 import java.util.List;
@@ -33,11 +34,14 @@ class AgentWorkflowContextEnricherTest {
     @Mock
     private FileContentService fileContentService;
 
+    @Mock
+    private DocumentFtsRepository ftsRepository;
+
     private AgentWorkflowContextEnricher enricher;
 
     @BeforeEach
     void setUp() {
-        enricher = new AgentWorkflowContextEnricher(knowledgeBaseService, fileContentService);
+        enricher = new AgentWorkflowContextEnricher(knowledgeBaseService, fileContentService, ftsRepository);
     }
 
     @Test
@@ -51,7 +55,7 @@ class AgentWorkflowContextEnricherTest {
                 })
                 .verifyComplete();
 
-        verifyNoInteractions(knowledgeBaseService, fileContentService);
+        verifyNoInteractions(knowledgeBaseService, fileContentService, ftsRepository);
     }
 
     @Test
@@ -86,7 +90,7 @@ class AgentWorkflowContextEnricherTest {
                 })
                 .verifyComplete();
 
-        verifyNoInteractions(knowledgeBaseService, fileContentService);
+        verifyNoInteractions(knowledgeBaseService, fileContentService, ftsRepository);
     }
 
     @Test
@@ -113,8 +117,8 @@ class AgentWorkflowContextEnricherTest {
         );
         UniversalRequest request = request(List.of(fileId), List.of(pageId));
 
-        when(knowledgeBaseService.getDocuments(List.of(pageId))).thenReturn(Flux.just(pageDocument));
-        when(fileContentService.getDocuments(List.of(fileId))).thenReturn(Flux.just(fileDocument));
+        when(ftsRepository.findIndexedByExplicitSources(List.of(pageId), List.of(fileId), 6))
+                .thenReturn(Mono.just(List.of(pageDocument, fileDocument)));
 
         StepVerifier.create(enricher.enrich(request))
                 .assertNext(context -> {
@@ -141,8 +145,8 @@ class AgentWorkflowContextEnricherTest {
         UUID pageId = UUID.randomUUID();
         UniversalRequest request = request(null, List.of(pageId));
 
-        when(knowledgeBaseService.getDocuments(List.of(pageId))).thenReturn(Flux.empty());
-        when(fileContentService.getDocuments(null)).thenReturn(Flux.empty());
+        when(ftsRepository.findIndexedByExplicitSources(List.of(pageId), null, 6))
+                .thenReturn(Mono.just(List.of()));
 
         StepVerifier.create(enricher.enrich(request))
                 .assertNext(context -> assertThat(context.payload())
@@ -157,8 +161,8 @@ class AgentWorkflowContextEnricherTest {
         Document document = new Document(longText, Map.of("source", "Long page"));
         UniversalRequest request = request(null, List.of(pageId));
 
-        when(knowledgeBaseService.getDocuments(List.of(pageId))).thenReturn(Flux.just(document));
-        when(fileContentService.getDocuments(null)).thenReturn(Flux.empty());
+        when(ftsRepository.findIndexedByExplicitSources(List.of(pageId), null, 6))
+                .thenReturn(Mono.just(List.of(document)));
 
         StepVerifier.create(enricher.enrich(request))
                 .assertNext(context -> {

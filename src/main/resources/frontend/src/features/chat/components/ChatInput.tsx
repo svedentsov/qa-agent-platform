@@ -3,12 +3,12 @@ import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent as 
 import { CornerDownLeft, Square, Plus, Loader2, Bot, Book, X, FileText, AtSign, Library, Check, MessageCircle } from 'lucide-react';
 import { Tooltip } from '../../../components/Tooltip';
 import { useChatInput } from '../hooks/useChatInput';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { api } from '@/api';
 import { SelectionPopover, selectionPopoverStyles } from '@/components/shared/molecules';
 import { ScrollOverlay } from '@/components/scroll';
 import { useClickOutside } from '@/hooks/useClickOutside';
-import { ChatAgentMention, ChatInteractionMode, FileDto, OllamaModel, PromptUsage } from '@/types';
+import { ChatAgentMention, ChatInteractionMode, OllamaModel, PromptUsage } from '@/types';
 import { PromptVariableDialog } from './PromptVariableDialog';
 import { PromptPickerMenu } from './PromptPickerMenu';
 import styles from './ChatInput.module.css';
@@ -144,7 +144,6 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
         selectedFileIds, onClearSelection, layoutMode
     } = props;
 
-    const queryClient = useQueryClient();
     const modelSelectorRef = useRef<HTMLDivElement>(null);
     const inputWrapperRef = useRef<HTMLDivElement>(null);
     const editableScrollAreaRef = useRef<HTMLDivElement>(null);
@@ -162,7 +161,12 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
         queryFn: api.getModels,
         staleTime: 30_000,
     });
-    const filesData = queryClient.getQueryData<{content: FileDto[]}>(['files', 0, 20, {id:'createdAt', desc:true}, '']);
+    const filesQueryKey = useMemo(() => ['files', 0, 20, { id: 'createdAt', desc: true }, ''] as const, []);
+    const { data: filesData } = useQuery({
+        queryKey: filesQueryKey,
+        queryFn: () => api.getFiles({ page: 0, size: 20, sort: 'createdAt', direction: 'DESC', query: '' }),
+        staleTime: 30_000,
+    });
     const attachedFiles = (filesData?.content || []).filter(f => selectedFileIds.has(f.id));
     const chatModels = useMemo(() => models.filter(isChatCapableModel), [models]);
     const modelOptions = useMemo<ModelOption[]>(() => [

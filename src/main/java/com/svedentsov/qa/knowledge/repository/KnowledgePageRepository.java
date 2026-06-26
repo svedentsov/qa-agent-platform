@@ -19,6 +19,9 @@ public interface KnowledgePageRepository extends ReactiveCrudRepository<Knowledg
      */
     Flux<KnowledgePage> findAllByOrderByUpdatedAtDesc();
 
+    @Query("SELECT * FROM knowledge_pages WHERE space_id IS NOT NULL ORDER BY updated_at DESC")
+    Flux<KnowledgePage> findAllWithSpaceIdOrderByUpdatedAtDesc();
+
     /**
      * Найти страницы по статусу
      */

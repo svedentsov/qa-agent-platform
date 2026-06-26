@@ -68,7 +68,8 @@ public sealed interface UniversalResponse {
             String model,
             Integer totalTokens,
             Long durationMs,
-            Double tokensPerSecond
+            Double tokensPerSecond,
+            boolean tokenMetricsApplicable
     ) implements UniversalResponse {
     }
 
@@ -80,7 +81,7 @@ public sealed interface UniversalResponse {
             case StreamingResponsePart.Done d -> new Done(d.message());
             case StreamingResponsePart.Error e -> new Error(e.message());
             case StreamingResponsePart.Statistics s ->
-                    new Statistics(s.model(), s.totalTokens(), s.durationMs(), s.tokensPerSecond());
+                    new Statistics(s.model(), s.totalTokens(), s.durationMs(), s.tokensPerSecond(), s.tokenMetricsApplicable());
         };
     }
 

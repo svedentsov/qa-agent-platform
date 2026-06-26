@@ -5,6 +5,7 @@ import com.svedentsov.qa.orchestration.dto.MessageDto;
 import com.svedentsov.qa.orchestration.dto.InteractionMode;
 import com.svedentsov.qa.orchestration.dto.UniversalRequest;
 import com.svedentsov.qa.orchestration.dto.UniversalResponse;
+import com.svedentsov.qa.rag.api.dto.RagQueryRequest;
 import com.svedentsov.qa.rag.fast.FastRagEligibilityPolicy;
 import com.svedentsov.qa.orchestration.handlers.IntentHandler;
 import com.svedentsov.qa.shared.task.TaskSubmissionResponse;
@@ -58,12 +59,32 @@ public class UniversalFacade {
     }
 
     private boolean shouldRouteToRag(UniversalRequest request) {
+        var ragRequest = request.toRagQueryRequest();
         if (request.mode() == InteractionMode.AGENT) {
-            return false;
+            return isExplicitRagRequest(request)
+                    || fastRagEligibilityPolicy.isEligible(routeEligibilityRequest(ragRequest));
         }
         return isExplicitRagRequest(request)
                 || request.ragOptions() != null
-                || fastRagEligibilityPolicy.isIndexedLookupEligible(request.toRagQueryRequest());
+                || fastRagEligibilityPolicy.isIndexedLookupEligible(ragRequest)
+                || fastRagEligibilityPolicy.isControlledNoAnswerEligible(ragRequest);
+    }
+
+    private RagQueryRequest routeEligibilityRequest(RagQueryRequest request) {
+        if (request == null || request.modelName() == null || request.modelName().isBlank()) {
+            return request;
+        }
+        return new RagQueryRequest(
+                request.query(),
+                request.sessionId(),
+                request.parentMessageId(),
+                request.topK(),
+                request.similarityThreshold(),
+                request.fileIds(),
+                request.knowledgePageIds(),
+                request.promptUsages(),
+                null
+        );
     }
 
     private boolean hasCustomAgentMention(UniversalRequest request) {

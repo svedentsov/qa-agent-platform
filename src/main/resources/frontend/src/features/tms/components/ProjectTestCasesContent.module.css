@@ -145,7 +145,7 @@
     font-weight: 500;
     cursor: pointer;
     transition: all 0.2s ease;
-    height: 2.25rem;
+    height: 32px;
     white-space: nowrap;
 }
 
@@ -196,7 +196,7 @@
     font-weight: 500;
     cursor: pointer;
     transition: all 0.2s ease;
-    height: 2.25rem;
+    height: 32px;
     white-space: nowrap;
 }
 
@@ -217,7 +217,7 @@
     font-weight: 500;
     cursor: pointer;
     transition: all 0.2s ease;
-    height: 2.25rem;
+    height: 32px;
     white-space: nowrap;
 }
 
@@ -433,7 +433,7 @@
     font-weight: 500;
     cursor: pointer;
     transition: all 0.2s ease;
-    height: 2.25rem;
+    height: 32px;
     white-space: nowrap;
 }
 
@@ -933,7 +933,7 @@
     font-weight: 500;
     cursor: pointer;
     transition: all 0.2s ease;
-    height: 2.25rem;
+    height: 32px;
 }
 
 .secondaryBtn:hover {

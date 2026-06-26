@@ -104,7 +104,7 @@ describe('useChatController', () => {
         });
         mocks.useFileSelectionStore.mockImplementation((selector) => {
             const state = {
-                getSelectedIds: mocks.getSelectedIds,
+                selections: new Map([['session-1', new Set(['file-1'])]]),
                 clearSelection: mocks.clearSelection,
             };
             return selector ? selector(state) : state;
@@ -132,7 +132,6 @@ describe('useChatController', () => {
         mocks.useRouter.mockReturnValue({
             navigate: mocks.navigate,
         });
-        mocks.getSelectedIds.mockReturnValue([]);
         mocks.getScrollPosition.mockReturnValue(undefined);
     });
 
@@ -153,5 +152,11 @@ describe('useChatController', () => {
         rerender({ sessionId: 'session-1' });
 
         expect(mocks.scrollToBottom).toHaveBeenCalledTimes(1);
+    });
+
+    it('subscribes to selected file ids for the current session', () => {
+        const { result } = renderHook(() => useChatController({ sessionId: 'session-1' }));
+
+        expect(Array.from(result.current.state.selectedFileIds)).toEqual(['file-1']);
     });
 });

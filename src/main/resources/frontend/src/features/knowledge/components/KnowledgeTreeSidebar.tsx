@@ -1,10 +1,11 @@
 ﻿import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Loader2, Save } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
-import toast from 'react-hot-toast';
 import { Button, ModalOverlay } from '../../../components';
-import { ProjectSidebar } from '../../../components/project-sidebar';
-import type { ProjectSidebarFilter, ProjectSidebarItem, ProjectSidebarMoveHandler } from '../../../components/project-sidebar';
+import { NavigationList } from '../../../components/navigation-list';
+import type { NavigationListEntry } from '../../../components/navigation-list';
+import { ScrollOverlay } from '../../../components/scroll';
+import { ProjectSidebarHeader } from '../../../components/project-sidebar/molecules/ProjectSidebarHeader';
 import { useKnowledgeRouteTransition } from '../hooks/useKnowledgeRouteTransition';
 import { useKnowledgeStore } from '../store/useKnowledgeStore';
 import { UnifiedItem } from '../types';
@@ -19,12 +20,12 @@ import {
   buildPageBySourceFileId,
   buildPageNodeIdsWithChildren,
   buildParentByTreeNodeId,
-  buildTreeMovePlan,
   buildVisibleKnowledgeTreeItems,
   readCollapsedTreeNodeIds,
   saveCollapsedTreeNodeIds,
   toSidebarId,
 } from './knowledgeTreeSidebarModel';
+import projectSidebarStyles from '../../../components/project-sidebar/styles/ProjectSidebar.module.css';
 import styles from './KnowledgeTreeSidebar.module.css';
 
 interface KnowledgeTreeSidebarProps {
@@ -69,6 +70,8 @@ export const KnowledgeTreeSidebar: React.FC<KnowledgeTreeSidebarProps> = ({
     renamingPage,
   } = useKnowledgeTreePageActions({ currentSpaceId, activeItemId });
   const contentRef = useRef<HTMLDivElement>(null);
+  const [contentScrollEdges, setContentScrollEdges] = useState({ top: false, bottom: false });
+  const titleId = `knowledge-tree-sidebar-title-${React.useId().replace(/:/g, '')}`;
   const treeStorageScope = currentSpaceId ?? 'all';
   const treeScrollStorageKey = `${TREE_SCROLL_STORAGE_PREFIX}${treeStorageScope}`;
   const treeCollapsedStorageKey = `${TREE_COLLAPSED_STORAGE_PREFIX}${treeStorageScope}`;
@@ -157,7 +160,7 @@ export const KnowledgeTreeSidebar: React.FC<KnowledgeTreeSidebarProps> = ({
     navigateWithTransition(getEditHref(item));
   }, [getEditHref, navigateWithTransition, warmTreeItem]);
 
-  const sidebarItems = useMemo<ProjectSidebarItem[]>(() => {
+  const sidebarItems = useMemo<NavigationListEntry[]>(() => {
     return buildKnowledgeSidebarItems({
       displayedItems,
       pageNodeIdsWithChildren,
@@ -166,6 +169,8 @@ export const KnowledgeTreeSidebar: React.FC<KnowledgeTreeSidebarProps> = ({
       deletingPageId,
       showEditActions,
       spinnerClassName: styles.spinner,
+      treeToggleClassName: styles.treeToggle,
+      treeToggleSpacerClassName: styles.treeToggleSpacer,
       getOpenHref,
       onOpenTreeItem: handleOpenTreeItem,
       onOpenRenamePageModal: handleOpenRenamePageModal,
@@ -189,6 +194,18 @@ export const KnowledgeTreeSidebar: React.FC<KnowledgeTreeSidebarProps> = ({
     const activeItem = visibleItems.find((item) => item.id === activeItemId);
     return activeItem ? toSidebarId(activeItem) : null;
   }, [activeItemId, visibleItems]);
+
+  const activeProgressIds = useMemo(() => {
+    const progressIds = new Set<string>();
+
+    visibleItems.forEach((item) => {
+      if (item.id === deletingPageId || (item.treeNodeId && item.treeNodeId === creatingSubpageNodeId)) {
+        progressIds.add(toSidebarId(item));
+      }
+    });
+
+    return progressIds;
+  }, [creatingSubpageNodeId, deletingPageId, visibleItems]);
 
   const handleSelect = useCallback((sidebarId: string) => {
     const item = itemBySidebarId.get(sidebarId);
@@ -216,7 +233,7 @@ export const KnowledgeTreeSidebar: React.FC<KnowledgeTreeSidebarProps> = ({
   const canPersistTreeOrder = useMemo(() => {
     return displayedItems.length === visibleItems.length
       && visibleItems.length > 0
-      && visibleItems.every((item) => Boolean(item.treeNodeId));
+      && visibleItems.every((item) => Boolean(item.treeNodeId) && !item.parentTreeNodeId);
   }, [displayedItems.length, visibleItems]);
 
   const handleReorder = useCallback(async (nextSidebarIds: string[]) => {
@@ -232,42 +249,12 @@ export const KnowledgeTreeSidebar: React.FC<KnowledgeTreeSidebarProps> = ({
     await queryClient.invalidateQueries({ queryKey: ['knowledge-page-tree', currentSpaceId ?? null] });
   }, [currentSpaceId, itemBySidebarId, queryClient]);
 
-  const handleMoveTreeItem = useCallback<ProjectSidebarMoveHandler>(async ({ itemId, targetId, placement }) => {
-    const draggedItem = itemBySidebarId.get(itemId);
-    const targetItem = targetId ? itemBySidebarId.get(targetId) : null;
-
-    const movePlan = buildTreeMovePlan(visibleItems, draggedItem, targetItem, placement, parentByTreeNodeId);
-    if (movePlan.status === 'skip') {
-      return;
-    }
-    if (movePlan.status === 'invalid-file-parent') {
-      toast.error('Нельзя создать дочерний узел для файла');
-      return;
-    }
-    if (movePlan.status === 'inside-own-branch') {
-      toast.error('Нельзя переместить узел внутрь собственной ветки');
-      return;
-    }
-
-    try {
-      await knowledgeApi.moveKnowledgePageTreeNode(movePlan.draggedNodeId, {
-        parentId: movePlan.parentId,
-        sortOrder: movePlan.siblingOrder.sortOrder,
-      });
-      await knowledgeApi.reorderKnowledgePageTree(movePlan.siblingOrder.nodeIds);
-      await queryClient.invalidateQueries({ queryKey: ['knowledge-page-tree', currentSpaceId ?? null] });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Не удалось переместить страницу';
-      toast.error(message);
-    }
-  }, [currentSpaceId, itemBySidebarId, parentByTreeNodeId, queryClient, visibleItems]);
-
-  const filterItem = useCallback<ProjectSidebarFilter>((item, searchValue) => {
+  const filterItem = useCallback((item: NavigationListEntry, searchValue: string) => {
     const normalizedSearch = searchValue.trim().toLowerCase();
     const sourceItem = itemBySidebarId.get(item.id);
     return [
       item.title,
-      item.description ?? '',
+      typeof item.description === 'string' ? item.description : '',
       sourceItem?.type === 'page' ? 'страница' : sourceItem?.type === 'file' ? 'файл' : 'раздел',
       sourceItem?.fileName ?? '',
     ].some((value) => value.toLowerCase().includes(normalizedSearch));
@@ -317,41 +304,122 @@ export const KnowledgeTreeSidebar: React.FC<KnowledgeTreeSidebarProps> = ({
     }
   }, [treeScrollStorageKey]);
 
+  const updateContentScrollEdges = useCallback(() => {
+    const scrollElement = contentRef.current;
+
+    if (!scrollElement) {
+      setContentScrollEdges((current) => (
+        current.top || current.bottom ? { top: false, bottom: false } : current
+      ));
+      return;
+    }
+
+    const maxScrollTop = scrollElement.scrollHeight - scrollElement.clientHeight;
+    const hasOverflow = maxScrollTop > 1;
+    const nextEdges = {
+      top: hasOverflow && scrollElement.scrollTop > 1,
+      bottom: hasOverflow && scrollElement.scrollTop < maxScrollTop - 1,
+    };
+
+    setContentScrollEdges((current) => (
+      current.top === nextEdges.top && current.bottom === nextEdges.bottom
+        ? current
+        : nextEdges
+    ));
+  }, []);
+
+  const handleContentScroll = useCallback(() => {
+    saveTreeScrollPosition();
+    updateContentScrollEdges();
+  }, [saveTreeScrollPosition, updateContentScrollEdges]);
+
   useLayoutEffect(() => {
-    const frameId = window.requestAnimationFrame(restoreTreeScrollPosition);
+    const frameId = window.requestAnimationFrame(() => {
+      restoreTreeScrollPosition();
+      updateContentScrollEdges();
+    });
     return () => {
       saveTreeScrollPosition();
       window.cancelAnimationFrame(frameId);
     };
-  }, [displayedItems.length, restoreTreeScrollPosition, saveTreeScrollPosition]);
+  }, [displayedItems.length, restoreTreeScrollPosition, saveTreeScrollPosition, updateContentScrollEdges]);
+
+  useLayoutEffect(() => {
+    updateContentScrollEdges();
+
+    const scrollElement = contentRef.current;
+    if (!scrollElement || typeof ResizeObserver === 'undefined') {
+      return undefined;
+    }
+
+    const resizeObserver = new ResizeObserver(updateContentScrollEdges);
+    resizeObserver.observe(scrollElement);
+    if (scrollElement.firstElementChild instanceof Element) {
+      resizeObserver.observe(scrollElement.firstElementChild);
+    }
+
+    return () => resizeObserver.disconnect();
+  }, [displayedItems.length, isTreeLoading, itemSearchTerm, updateContentScrollEdges]);
+
+  const sidebarClasses = [
+    projectSidebarStyles.sidebar,
+    styles.sidebar,
+    className ?? '',
+  ].filter(Boolean).join(' ');
+  const contentFrameClasses = [
+    styles.sidebarContentFrame,
+    contentScrollEdges.top ? styles.sidebarContentScrolledTop : '',
+    contentScrollEdges.bottom ? styles.sidebarContentScrolledBottom : '',
+  ].filter(Boolean).join(' ');
 
   return (
     <>
-      <ProjectSidebar
-      className={className}
-      variant="docsTree"
-      title="Страницы"
-      items={sidebarItems}
-      activeId={activeSidebarId}
-      isLoading={isTreeLoading}
-      searchValue={itemSearchTerm}
-      onSearchChange={setItemSearchTerm}
-      searchPlaceholder="Поиск страниц и файлов..."
-      searchAriaLabel="Поиск в базе знаний"
-      emptyText="Нет страниц и файлов."
-      emptySearchText="Ничего не найдено."
-      createActionLabel="Создать страницу"
-      onCreate={() => navigateWithTransition('/knowledge/new')}
-      onSelect={handleSelect}
-      onItemIntent={handleItemIntent}
-      onReorder={canPersistTreeOrder ? handleReorder : undefined}
-      onMoveItem={canPersistTreeOrder ? handleMoveTreeItem : undefined}
-      allowDropInto={canPersistTreeOrder}
-      filterItem={filterItem}
-      ariaLabel="Дерево базы знаний"
-        contentRef={contentRef}
-        onContentScroll={saveTreeScrollPosition}
-      />
+      <aside className={sidebarClasses} aria-labelledby={titleId}>
+        <ProjectSidebarHeader
+          title="Страницы"
+          titleId={titleId}
+          layout="searchAction"
+          searchValue={itemSearchTerm}
+          onSearchChange={setItemSearchTerm}
+          searchPlaceholder="Поиск страниц и файлов..."
+          searchAriaLabel="Поиск в базе знаний"
+          createActionLabel="Создать страницу"
+          onCreate={() => navigateWithTransition('/knowledge/new')}
+        />
+
+        <div className={contentFrameClasses}>
+          <ScrollOverlay
+            ref={contentRef}
+            className={`${projectSidebarStyles.content} ${styles.sidebarContent}`}
+            hideHorizontalScrollbar
+            hideScrollbarsWhenIdle
+            verticalOverlayOffsetX={0}
+            verticalOverlayScope="parent"
+            onScroll={handleContentScroll}
+          >
+            <NavigationList
+              items={sidebarItems}
+              isLoading={isTreeLoading}
+              activeItemId={activeSidebarId}
+              activeProgressIds={activeProgressIds}
+              searchTerm={itemSearchTerm}
+              density="compact"
+              showItemActions={false}
+              showItemContextMenu
+              emptyLabel="Нет страниц и файлов."
+              emptySearchLabel="Ничего не найдено."
+              fallbackDescription="Нет описания"
+              loadingLabel="Загрузка страниц"
+              highlightCacheKey="knowledge-tree-sidebar"
+              filterItem={filterItem}
+              getItemUrl={(item) => item.href}
+              onNavigate={handleSelect}
+              onItemIntent={handleItemIntent}
+              onReorder={canPersistTreeOrder ? handleReorder : undefined}
+            />
+          </ScrollOverlay>
+        </div>
+      </aside>
 
       <ModalOverlay
         isOpen={Boolean(renamingPage)}

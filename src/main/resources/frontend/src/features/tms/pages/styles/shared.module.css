@@ -94,7 +94,7 @@
   border: 1px solid hsl(var(--border-subtle));
   border-radius: var(--radius);
   overflow: hidden;
-  height: 2.25rem;
+  height: 32px;
 }
 
 .navigation-buttons button {
@@ -118,7 +118,7 @@
   padding: 0.125rem;
   border-radius: var(--radius);
   border: 1px solid hsl(var(--border-subtle));
-  height: 2.25rem;
+  height: 32px;
   box-sizing: border-box;
   flex: 0 0 auto;
 }
@@ -134,7 +134,7 @@
 }
 
 .header-tab {
-  padding: 0.375rem 0.875rem;
+  padding: 0 0.75rem;
   font-size: 0.875rem;
   font-weight: 500;
   color: hsl(var(--foreground));
@@ -166,7 +166,7 @@
   justify-content: center;
   gap: 8px;
   padding: 0 1rem;
-  height: 2.25rem;
+  height: 32px;
   border-radius: var(--radius);
   font-size: 0.875rem;
   font-weight: 500;
@@ -694,7 +694,7 @@
   flex-wrap: nowrap;
   gap: 1.5rem;
   padding: 0 0.75rem;
-  height: 2.25rem;
+  height: 32px;
   background: hsl(var(--card));
   border: 1px solid hsl(var(--border-subtle));
   border-radius: var(--radius);

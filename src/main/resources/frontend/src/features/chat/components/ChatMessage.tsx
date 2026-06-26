@@ -75,12 +75,13 @@ export const ChatMessage: FC<ChatMessageProps> = memo((props) => {
           return {
               ...message,
               text: activeStream.text || "",
+              generationStats: activeStream.generationStats ?? message.generationStats,
               workflowTrace: activeStream.workflowTrace,
               isStreaming: true
           };
       }
       return message;
-  }, [message, activeStream?.text, activeStream?.workflowTrace, !!activeStream]);
+  }, [message, activeStream?.text, activeStream?.generationStats, activeStream?.workflowTrace, !!activeStream]);
 
   return (
     <>

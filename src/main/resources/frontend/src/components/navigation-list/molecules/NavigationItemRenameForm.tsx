@@ -1,32 +1,15 @@
 import React, { memo, useRef, useEffect } from 'react';
-import styles from './ChatItemRenameForm.module.css';
+import styles from './NavigationItemRenameForm.module.css';
 
-export interface ChatItemRenameFormProps {
-  /** Текущее значение */
+export interface NavigationItemRenameFormProps {
   value: string;
-  /** Callback при изменении значения */
   onChange: (value: string) => void;
-  /** Callback при отправке формы */
   onSubmit: () => void;
-  /** Callback при отмене */
   onCancel: () => void;
-  /** Дополнительный className */
   className?: string;
 }
 
-/**
- * Молекула: ChatItemRenameForm
- * Форма для переименования чата
- * 
- * Использование:
- * <ChatItemRenameForm
- *   value={name}
- *   onChange={setName}
- *   onSubmit={handleRename}
- *   onCancel={handleCancel}
- * />
- */
-export const ChatItemRenameForm: React.FC<ChatItemRenameFormProps> = memo(({
+export const NavigationItemRenameForm: React.FC<NavigationItemRenameFormProps> = memo(({
   value,
   onChange,
   onSubmit,
@@ -66,12 +49,12 @@ export const ChatItemRenameForm: React.FC<ChatItemRenameFormProps> = memo(({
         onKeyDown={handleKeyDown}
         onClick={(e) => e.stopPropagation()}
         className={styles.input}
-        aria-label="Новое имя чата"
+        aria-label="Новое имя"
       />
     </form>
   );
 });
 
-ChatItemRenameForm.displayName = 'ChatItemRenameForm';
+NavigationItemRenameForm.displayName = 'NavigationItemRenameForm';
 
-export default ChatItemRenameForm;
+export default NavigationItemRenameForm;

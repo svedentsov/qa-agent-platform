@@ -21,7 +21,7 @@
     align-items: center;
     justify-content: center;
     gap: 6px;
-    height: 34px;
+    height: 32px;
     min-width: 0;
     max-width: 180px;
     padding: 0 12px;
@@ -58,8 +58,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 34px;
-    height: 34px;
+    width: 32px;
+    height: 32px;
     color: hsl(var(--muted-foreground));
     flex: 0 0 auto;
 }
@@ -84,8 +84,8 @@
 
 .spaceSettingsButton {
     flex: 0 0 auto;
-    width: 36px;
-    height: 36px;
+    width: 32px;
+    height: 32px;
     padding: 0;
 }
 
@@ -120,7 +120,7 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    height: 38px;
+    height: 32px;
     padding: 0 12px;
     color: hsl(var(--foreground));
     font: inherit;

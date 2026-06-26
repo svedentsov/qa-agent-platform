@@ -9,6 +9,7 @@ export interface SearchInputProps extends Omit<InputHTMLAttributes<HTMLInputElem
   value: string;
   onChange: (newValue: string) => void;
   isAlwaysHighlighted?: boolean;
+  wrapperClassName?: string;
   size?: SearchInputSize;
 }
 
@@ -17,6 +18,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(({
   onChange,
   placeholder = "Поиск...",
   isAlwaysHighlighted = false,
+  wrapperClassName,
   size = 'small',
   ...props
 }, ref) => {
@@ -30,6 +32,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(({
   const wrapperClasses = [
       styles.searchWrapper,
       size === 'small' ? styles.searchWrapperSmall : '',
+      wrapperClassName,
       isAlwaysHighlighted && value ? styles.wrapperHighlighted : ''
   ].filter(Boolean).join(' ');
 
@@ -51,6 +54,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(({
           type="button"
           onClick={() => onChange('')}
           className={styles.clearButton}
+          data-button-height="auto"
           aria-label="Очистить поиск"
         >
           <X size={16} />

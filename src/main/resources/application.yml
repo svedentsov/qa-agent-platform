@@ -240,12 +240,14 @@ app:
     max-file-size-mb: 10
     allowed-mime-types:
       - "text/plain"
+      - "text/csv"
       - "text/markdown"
       - "application/json"
       - "application/xml"
       - "text/xml"
       - "application/pdf"
       - "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+      - "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
       - "application/msword"
       - "text/x-java-source"
       - "text/yaml"

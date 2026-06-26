@@ -148,6 +148,26 @@ tasks.withType(Test).configureEach {
     jvmArgs '-Xshare:off'
 }
 
+tasks.register('ragFastPathGate', Test) {
+    group = 'verification'
+    description = 'Runs the RAG fast-path quality and latency gate suite.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    jvmArgs '-Xshare:off'
+    shouldRunAfter(tasks.named('test'))
+    outputs.upToDateWhen { false }
+    filter {
+        includeTestsMatching 'com.svedentsov.qa.rag.fast.RagFastPathGoldenBenchmarkTest'
+        includeTestsMatching 'com.svedentsov.qa.rag.fast.RagFastPathPostgresBenchmarkTest'
+        includeTestsMatching 'com.svedentsov.qa.rag.fast.RagRouteDecisionServiceTest'
+        includeTestsMatching 'com.svedentsov.qa.rag.fast.FastRagAnswerServiceTest'
+        includeTestsMatching 'com.svedentsov.qa.rag.fast.FastRagSourceScopeExtractorTest'
+        includeTestsMatching 'com.svedentsov.qa.rag.domain.retrieval.DocumentFtsRepositoryTest'
+        includeTestsMatching 'com.svedentsov.qa.orchestration.RagApplicationServiceTest'
+    }
+}
+
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }

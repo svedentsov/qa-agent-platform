@@ -189,7 +189,7 @@ public class ChatApplicationService {
                     long durationMs = System.currentTimeMillis() - startTime;
                     int tokens = totalTokens(usageRef.get(), fullResponseBuilder.toString());
                     double tps = durationMs > 0 ? (double) tokens / (durationMs / 1000.0) : 0.0;
-                    return (UniversalResponse) new UniversalResponse.Statistics(resolvedModelName, tokens, durationMs, tps);
+                    return (UniversalResponse) new UniversalResponse.Statistics(resolvedModelName, tokens, durationMs, tps, tokens > 0);
                 }),
                 Mono.just((UniversalResponse) new UniversalResponse.Sources(List.of(), List.of(), finalPromptContent)),
                 Mono.defer(() -> {

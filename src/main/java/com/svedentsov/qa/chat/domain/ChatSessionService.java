@@ -52,12 +52,13 @@ public class ChatSessionService {
         } else {
             sessionsFlux = chatSessionRepository.findByUserNameOrderBySortOrderAscUpdatedAtDesc(username);
         }
-        return sessionsFlux.flatMap(session ->
-                chatMessageRepository.findTopBySessionIdOrderByCreatedAtDesc(session.getSessionId())
-                        .doOnNext(session::setLastMessage)
-                        .thenReturn(session)
-                        .defaultIfEmpty(session)
-        );
+        return sessionsFlux.collectList()
+                .flatMapMany(sessions -> Flux.fromIterable(sessions)
+                        .concatMap(session ->
+                                chatMessageRepository.findTopBySessionIdOrderByCreatedAtDesc(session.getSessionId())
+                                        .doOnNext(session::setLastMessage)
+                                        .thenReturn(session)
+                        ));
         });
     }
 

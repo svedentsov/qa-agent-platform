@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps, ReactNode } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KnowledgeTreeSidebar } from './KnowledgeTreeSidebar';
 import type { UnifiedItem } from '../types';
 
@@ -20,99 +20,6 @@ vi.mock('../../../components', () => ({
   ),
 }));
 
-vi.mock('../../../components/project-sidebar', () => ({
-  ProjectSidebar: ({
-    items,
-    onSelect,
-  }: {
-    items: Array<{
-      id: string;
-      href: string;
-      title: string;
-      icon?: ReactNode;
-      iconAriaLabel?: string;
-      iconAriaExpanded?: boolean;
-      onIconClick?: () => void;
-      actionIcon?: ReactNode;
-      trailingText?: ReactNode;
-      treeToggleLabel?: string;
-      treeToggleExpanded?: boolean;
-      onTreeToggle?: () => void;
-      actions?: Array<{
-        key: string;
-        label: string;
-        icon?: ReactNode;
-        onClick?: () => void;
-      }>;
-    }>;
-    onSelect: (id: string) => void;
-  }) => (
-    <nav aria-label="mock project sidebar">
-      {items.map((item) => (
-        <div key={item.id}>
-          <a
-            href={item.href}
-            onClick={(event) => {
-              event.preventDefault();
-              onSelect(item.id);
-            }}
-          >
-            {item.icon ? (
-              <button
-                type="button"
-                aria-label={item.iconAriaLabel}
-                aria-expanded={item.iconAriaExpanded}
-                onClick={(event) => {
-                  event.preventDefault();
-                  item.onIconClick?.();
-                }}
-              >
-                {item.icon}
-              </button>
-            ) : null}
-            <span>{item.title}</span>
-            {item.onTreeToggle ? (
-              <button
-                type="button"
-                aria-label={item.treeToggleLabel}
-                aria-expanded={item.treeToggleExpanded}
-                onClick={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  item.onTreeToggle?.();
-                }}
-              />
-            ) : null}
-            {item.trailingText ? (
-              <span data-testid={`trailing-${item.id}`}>
-                {item.trailingText}
-              </span>
-            ) : null}
-          </a>
-          {item.actionIcon ? (
-            <div data-testid={`action-slot-${item.id}`}>
-              {item.actionIcon}
-            </div>
-          ) : null}
-          {item.actions?.map((action) => (
-            <button
-              key={action.key}
-              type="button"
-              onClick={(event) => {
-                event.preventDefault();
-                action.onClick?.();
-              }}
-            >
-              {action.icon}
-              <span>{action.label}</span>
-            </button>
-          ))}
-        </div>
-      ))}
-    </nav>
-  ),
-}));
-
 vi.mock('../hooks/useKnowledgeRouteTransition', () => ({
   useKnowledgeRouteTransition: () => ({
     navigateWithTransition: vi.fn(),
@@ -125,6 +32,18 @@ vi.mock('../store/useKnowledgeStore', () => ({
     setItemSearchTerm: vi.fn(),
   }),
 }));
+
+class ResizeObserverMock {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
+const getNavigationItem = (title: string) => {
+  const item = screen.getByText(title).closest('[role="button"]');
+  expect(item).not.toBeNull();
+  return item as HTMLElement;
+};
 
 const makePage = (overrides: Partial<UnifiedItem>): UnifiedItem => ({
   id: 'page',
@@ -171,10 +90,17 @@ const renderSidebar = (
 };
 
 describe('KnowledgeTreeSidebar', () => {
+  const originalResizeObserver = globalThis.ResizeObserver;
+
+  beforeEach(() => {
+    globalThis.ResizeObserver = ResizeObserverMock as unknown as typeof ResizeObserver;
+  });
+
   afterEach(() => {
     cleanup();
     sessionStorage.clear();
     vi.clearAllMocks();
+    globalThis.ResizeObserver = originalResizeObserver;
   });
 
   it('does not render folder indicators for nested pages', () => {
@@ -186,9 +112,9 @@ describe('KnowledgeTreeSidebar', () => {
       makePage({ id: 'leaf', title: 'Leaf page', treeNodeId: 'node-leaf', updatedAt: '2026-06-04T02:00:00Z' }),
     ]);
 
-    const parentLink = screen.getByRole('link', { name: /Parent page/i });
-    const pageWithFileLink = screen.getByRole('link', { name: /Page with file/i });
-    const leafLink = screen.getByRole('link', { name: /Leaf page/i });
+    const parentLink = getNavigationItem('Parent page');
+    const pageWithFileLink = getNavigationItem('Page with file');
+    const leafLink = getNavigationItem('Leaf page');
 
     expect(parentLink.querySelector('svg.lucide-folder-open')).toBeNull();
     expect(parentLink.querySelector('svg.lucide-folder')).toBeNull();
@@ -214,11 +140,11 @@ describe('KnowledgeTreeSidebar', () => {
 
     expect(screen.getByText('Child page')).toBeTruthy();
 
-    await user.click(screen.getByRole('link', { name: /Parent page/i }));
+    await user.click(getNavigationItem('Parent page'));
 
     expect(screen.queryByText('Child page')).toBeNull();
 
-    const closedParentLink = screen.getByRole('link', { name: /Parent page/i });
+    const closedParentLink = getNavigationItem('Parent page');
     expect(closedParentLink.querySelector('svg.lucide-folder')).toBeNull();
     expect(screen.queryByTestId('trailing-tree:node-parent')).toBeNull();
     expect(screen.queryByTestId('action-slot-tree:node-parent')).toBeNull();
@@ -237,7 +163,7 @@ describe('KnowledgeTreeSidebar', () => {
 
     const view = renderSidebar([parent, child], { onOpenItem });
 
-    await user.click(screen.getByRole('link', { name: /Parent page/i }));
+    await user.click(getNavigationItem('Parent page'));
 
     expect(onOpenItem).toHaveBeenCalledTimes(1);
     expect(onOpenItem).toHaveBeenCalledWith(parent);
@@ -254,7 +180,7 @@ describe('KnowledgeTreeSidebar', () => {
       </QueryClientProvider>
     );
 
-    await user.click(screen.getByRole('link', { name: /Parent page/i }));
+    await user.click(getNavigationItem('Parent page'));
 
     expect(onOpenItem).toHaveBeenCalledTimes(2);
     expect(screen.queryByText('Child page')).toBeNull();
@@ -269,7 +195,7 @@ describe('KnowledgeTreeSidebar', () => {
 
     let view = renderSidebar(items, { activeItemId: 'parent' });
 
-    await user.click(screen.getByRole('link', { name: /Parent page/i }));
+    await user.click(getNavigationItem('Parent page'));
 
     expect(screen.queryByText('Child page')).toBeNull();
 
@@ -282,7 +208,7 @@ describe('KnowledgeTreeSidebar', () => {
 
     expect(screen.queryByText('Child page')).toBeNull();
 
-    await user.click(screen.getByRole('link', { name: /Parent page/i }));
+    await user.click(getNavigationItem('Parent page'));
 
     expect(screen.getByText('Child page')).toBeTruthy();
 

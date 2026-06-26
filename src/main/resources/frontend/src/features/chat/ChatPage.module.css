@@ -9,10 +9,11 @@
 }
 
 .chatSidebarLayer {
+    --chat-sidebar-width: var(--_sidebar-expanded-width, 247px);
     display: flex;
     flex: 0 0 auto;
-    width: 247px;
-    max-width: 247px;
+    width: var(--chat-sidebar-width);
+    max-width: var(--chat-sidebar-width);
     min-width: 0;
     min-height: 0;
     height: 100%;
@@ -21,7 +22,7 @@
 }
 
 .chatSidebarLayer > * {
-    flex: 0 0 247px;
+    flex: 0 0 var(--chat-sidebar-width);
 }
 
 .chatSidebarLayerCollapsed {
@@ -58,11 +59,12 @@
 
 @media (max-width: 900px) {
     .chatSidebarLayer {
+        --chat-sidebar-width: min(82vw, 320px);
         position: absolute;
         inset: 0 auto 0 0;
         z-index: 45;
-        width: min(82vw, 320px);
-        max-width: min(82vw, 320px);
+        width: var(--chat-sidebar-width);
+        max-width: var(--chat-sidebar-width);
         transform: translateX(calc(-100% - 1px));
         box-shadow: 12px 0 28px rgb(0 0 0 / 0.16);
     }
@@ -77,8 +79,8 @@
     }
 
     .chatSidebarLayerCollapsed {
-        width: min(82vw, 320px);
-        max-width: min(82vw, 320px);
+        width: var(--chat-sidebar-width);
+        max-width: var(--chat-sidebar-width);
         transform: translateX(calc(-100% - 1px));
     }
 

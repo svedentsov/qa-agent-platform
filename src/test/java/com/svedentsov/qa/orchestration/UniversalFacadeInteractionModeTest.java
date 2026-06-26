@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -151,6 +152,23 @@ class UniversalFacadeInteractionModeTest {
     }
 
     @Test
+    void chatModeWithControlledNoAnswerLookupUsesRagHandlerWithoutRouterInference() {
+        IntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
+        IntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
+        UniversalFacade facade = facade(chatHandler, ragHandler);
+        UniversalRequest request = request("What pending token is configured?", InteractionMode.CHAT);
+
+        when(taskOrchestrator.executeStream(any(UniversalRequest.class), same(ragHandler)))
+                .thenReturn(Flux.just(new UniversalResponse.Content("rag")));
+
+        StepVerifier.create(facade.processStream(request))
+                .expectNext(new UniversalResponse.Content("rag"))
+                .verifyComplete();
+
+        verifyNoInteractions(intentRouter, dialogManager);
+    }
+
+    @Test
     void chatModePlainQuestionWithoutFactIntentStaysChat() {
         IntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
         IntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
@@ -169,7 +187,7 @@ class UniversalFacadeInteractionModeTest {
     }
 
     @Test
-    void agentModeWithKnowledgePagesUsesWorkflowHandler() {
+    void agentModeWithKnowledgePagesUsesRagHandler() {
         IntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
         IntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
         IntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
@@ -181,19 +199,41 @@ class UniversalFacadeInteractionModeTest {
                 List.of(UUID.randomUUID())
         );
 
-        when(dialogManager.getHistoryForRequest(request)).thenReturn(Mono.just(List.of()));
-        when(taskOrchestrator.executeStream(any(UniversalRequest.class), same(agentHandler)))
-                .thenReturn(Flux.just(new UniversalResponse.Content("agent")));
+        when(taskOrchestrator.executeStream(any(UniversalRequest.class), same(ragHandler)))
+                .thenReturn(Flux.just(new UniversalResponse.Content("rag")));
 
         StepVerifier.create(facade.processStream(request))
-                .expectNext(new UniversalResponse.Content("agent"))
+                .expectNext(new UniversalResponse.Content("rag"))
                 .verifyComplete();
 
-        verifyNoInteractions(intentRouter);
+        verifyNoInteractions(intentRouter, dialogManager);
     }
 
     @Test
-    void agentModeWithFilesUsesWorkflowHandler() {
+    void agentModeWithKnowledgePagesUsesRagHandlerForFactQuestion() {
+        IntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
+        IntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
+        IntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
+        UniversalFacade facade = facade(chatHandler, ragHandler, agentHandler);
+        UniversalRequest request = request(
+                "What SLA and owner does the attached policy have?",
+                InteractionMode.AGENT,
+                null,
+                List.of(UUID.randomUUID())
+        );
+
+        when(taskOrchestrator.executeStream(any(UniversalRequest.class), same(ragHandler)))
+                .thenReturn(Flux.just(new UniversalResponse.Content("rag")));
+
+        StepVerifier.create(facade.processStream(request))
+                .expectNext(new UniversalResponse.Content("rag"))
+                .verifyComplete();
+
+        verifyNoInteractions(intentRouter, dialogManager);
+    }
+
+    @Test
+    void agentModeWithFilesUsesRagHandler() {
         IntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
         IntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
         IntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
@@ -205,15 +245,140 @@ class UniversalFacadeInteractionModeTest {
                 null
         );
 
-        when(dialogManager.getHistoryForRequest(request)).thenReturn(Mono.just(List.of()));
-        when(taskOrchestrator.executeStream(any(UniversalRequest.class), same(agentHandler)))
-                .thenReturn(Flux.just(new UniversalResponse.Content("agent")));
+        when(taskOrchestrator.executeStream(any(UniversalRequest.class), same(ragHandler)))
+                .thenReturn(Flux.just(new UniversalResponse.Content("rag")));
 
         StepVerifier.create(facade.processStream(request))
-                .expectNext(new UniversalResponse.Content("agent"))
+                .expectNext(new UniversalResponse.Content("rag"))
                 .verifyComplete();
 
-        verifyNoInteractions(intentRouter);
+        verifyNoInteractions(intentRouter, dialogManager);
+    }
+
+    @Test
+    void agentModeWithEmptySelectedFileUsesRagHandlerForControlledNoAnswer() {
+        IntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
+        IntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
+        IntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
+        UniversalFacade facade = facade(chatHandler, ragHandler, agentHandler);
+        UniversalRequest request = request(
+                "Summarize the selected empty file.",
+                InteractionMode.AGENT,
+                List.of(UUID.randomUUID()),
+                null
+        );
+
+        when(taskOrchestrator.executeStream(any(UniversalRequest.class), same(ragHandler)))
+                .thenReturn(Flux.just(new UniversalResponse.Content("rag")));
+
+        StepVerifier.create(facade.processStream(request))
+                .expectNext(new UniversalResponse.Content("rag"))
+                .verifyComplete();
+
+        verifyNoInteractions(intentRouter, dialogManager);
+    }
+
+    @Test
+    void agentModeWithFilesUsesRagHandlerForFactQuestion() {
+        IntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
+        IntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
+        IntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
+        UniversalFacade facade = facade(chatHandler, ragHandler, agentHandler);
+        UniversalRequest request = request(
+                "What owner is configured in the attached file?",
+                InteractionMode.AGENT,
+                List.of(UUID.randomUUID()),
+                null
+        );
+
+        when(taskOrchestrator.executeStream(any(UniversalRequest.class), same(ragHandler)))
+                .thenReturn(Flux.just(new UniversalResponse.Content("rag")));
+
+        StepVerifier.create(facade.processStream(request))
+                .expectNext(new UniversalResponse.Content("rag"))
+                .verifyComplete();
+
+        verifyNoInteractions(intentRouter, dialogManager);
+    }
+
+    @Test
+    void agentModeWithIndexedFactLookupUsesRagHandlerWithoutAttachment() {
+        IntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
+        IntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
+        IntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
+        UniversalFacade facade = facade(chatHandler, ragHandler, agentHandler);
+        UniversalRequest request = request("What MET-003 token is indexed?", InteractionMode.AGENT);
+
+        when(taskOrchestrator.executeStream(any(UniversalRequest.class), same(ragHandler)))
+                .thenReturn(Flux.just(new UniversalResponse.Content("rag")));
+
+        StepVerifier.create(facade.processStream(request))
+                .expectNext(new UniversalResponse.Content("rag"))
+                .verifyComplete();
+
+        verifyNoInteractions(intentRouter, dialogManager);
+    }
+
+    @Test
+    void agentModeWithExactIdentifierSourceLookupUsesRagHandlerWithoutAttachment() {
+        IntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
+        IntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
+        IntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
+        UniversalFacade facade = facade(chatHandler, ragHandler, agentHandler);
+        UniversalRequest request = request("На каких страницах встречается информация UNSELECTED-065?", InteractionMode.AGENT);
+
+        when(taskOrchestrator.executeStream(any(UniversalRequest.class), same(ragHandler)))
+                .thenReturn(Flux.just(new UniversalResponse.Content("rag")));
+
+        StepVerifier.create(facade.processStream(request))
+                .expectNext(new UniversalResponse.Content("rag"))
+                .verifyComplete();
+
+        verifyNoInteractions(intentRouter, dialogManager);
+    }
+
+    @Test
+    void agentModeWithExactIdentifierSourceLookupAndModelOverrideUsesRagHandlerWithoutAttachment() {
+        IntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
+        IntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
+        IntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
+        UniversalFacade facade = facade(chatHandler, ragHandler, agentHandler);
+        UniversalRequest request = request(
+                "На каких страницах встречается информация UNSELECTED-065?",
+                InteractionMode.AGENT,
+                null,
+                null,
+                "llama3.1:8b"
+        );
+
+        when(taskOrchestrator.executeStream(
+                argThat(routedRequest -> "llama3.1:8b".equals(routedRequest.modelName())),
+                same(ragHandler)
+        )).thenReturn(Flux.just(new UniversalResponse.Content("rag")));
+
+        StepVerifier.create(facade.processStream(request))
+                .expectNext(new UniversalResponse.Content("rag"))
+                .verifyComplete();
+
+        verifyNoInteractions(intentRouter, dialogManager);
+    }
+
+    @Test
+    void agentModeWithControlledNoAnswerLookupUsesRagHandlerWithoutAttachment() {
+        IntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
+        IntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
+        IntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
+        UniversalFacade facade = facade(chatHandler, ragHandler, agentHandler);
+        UniversalRequest request = request("What pending token is configured?", InteractionMode.AGENT);
+
+        when(taskOrchestrator.executeStream(any(UniversalRequest.class), same(ragHandler)))
+                .thenReturn(Flux.just(new UniversalResponse.Content("rag")));
+
+        StepVerifier.create(facade.processStream(request))
+                .expectNext(new UniversalResponse.Content("rag"))
+                .verifyComplete();
+
+        verifyNoInteractions(intentRouter, dialogManager);
     }
 
     private UniversalFacade facade(IntentHandler... handlers) {
@@ -236,6 +401,16 @@ class UniversalFacadeInteractionModeTest {
             List<UUID> fileIds,
             List<UUID> knowledgePageIds
     ) {
+        return request(query, mode, fileIds, knowledgePageIds, null);
+    }
+
+    private UniversalRequest request(
+            String query,
+            InteractionMode mode,
+            List<UUID> fileIds,
+            List<UUID> knowledgePageIds,
+            String modelName
+    ) {
         return new UniversalRequest(
                 query,
                 UUID.randomUUID(),
@@ -248,7 +423,7 @@ class UniversalFacadeInteractionModeTest {
                 knowledgePageIds,
                 null,
                 null,
-                null,
+                modelName,
                 mode
         );
     }

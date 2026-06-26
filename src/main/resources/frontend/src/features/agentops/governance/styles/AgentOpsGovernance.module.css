@@ -355,7 +355,7 @@
 .signalContractTabs {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  min-height: 42px;
+  min-height: 32px;
   border-bottom: 1px solid var(--border-color);
   padding: 0 12px;
 }
@@ -7095,7 +7095,7 @@
   align-items: center;
   gap: 8px;
   overflow-x: auto;
-  min-height: 42px;
+  min-height: 32px;
   padding: 2px 0 4px;
 }
 
@@ -7106,8 +7106,8 @@
   gap: 7px;
   box-sizing: border-box;
   flex: 0 0 auto;
-  height: 38px;
-  min-height: 38px;
+  height: 32px;
+  min-height: 32px;
   border: 1px solid var(--border-color);
   border-radius: 10px;
   padding: 0 12px;
@@ -7141,7 +7141,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 44px;
+  min-height: 32px;
   overflow-x: auto;
   padding: 2px 0 4px;
 }
@@ -7152,8 +7152,8 @@
   justify-content: center !important;
   box-sizing: border-box;
   flex: 0 0 auto;
-  height: 38px !important;
-  min-height: 38px !important;
+  height: 32px !important;
+  min-height: 32px !important;
   min-width: fit-content !important;
   border: 1px solid var(--border-color) !important;
   border-radius: 10px;

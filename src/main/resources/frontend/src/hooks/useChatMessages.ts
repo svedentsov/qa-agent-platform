@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api';
 import { Message, ServerMessageDto } from '../types';
 import toast from 'react-hot-toast';
+import { normalizeGenerationStats } from '../features/chat/utils/generationStats';
 
 export const transformMessageDtoToModel = (dto: ServerMessageDto): Message => ({
   id: dto.id,
@@ -16,7 +17,7 @@ export const transformMessageDtoToModel = (dto: ServerMessageDto): Message => ({
   finalPrompt: dto.finalPrompt,
   trustScoreReport: dto.trustScoreReport,
   validationReport: dto.validationReport,
-  generationStats: dto.generationStats,
+  generationStats: normalizeGenerationStats(dto.generationStats),
   attachments: dto.attachments,
   promptUsages: dto.promptUsages,
   workflowTrace: dto.workflowTrace,

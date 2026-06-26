@@ -57,7 +57,7 @@
 .primaryButton,
 .secondaryButton,
 .resetButton {
-  height: 34px;
+  height: 32px;
   border: 1px solid var(--border-color);
   background: #ffffff;
   color: #344054;

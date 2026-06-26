@@ -45,6 +45,15 @@ export type {
   TableOfContentsItemSelectHandler,
 } from './table-of-contents';
 
+// Navigation list (Atomic Design)
+export { NavigationList, NavigationListItem, NavigationItemRenameForm } from './navigation-list';
+export type {
+  NavigationListEntry,
+  NavigationListProps,
+  NavigationListItemProps,
+  NavigationItemRenameFormProps,
+} from './navigation-list';
+
 // Контейнеры - составные компоненты из элементов
 export { SectionHeader, FormGroup, CollapsibleSection } from './containers';
 export type { 

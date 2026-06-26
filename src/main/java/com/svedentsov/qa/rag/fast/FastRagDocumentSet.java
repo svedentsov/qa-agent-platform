@@ -9,11 +9,16 @@ public record FastRagDocumentSet(
         Mode mode
 ) {
     public boolean isIndexed() {
-        return mode == Mode.INDEXED;
+        return mode == Mode.INDEXED || mode == Mode.EXPLICIT_INDEXED;
+    }
+
+    public boolean isExplicit() {
+        return mode == Mode.EXPLICIT || mode == Mode.EXPLICIT_INDEXED;
     }
 
     public enum Mode {
         EXPLICIT,
+        EXPLICIT_INDEXED,
         INDEXED
     }
 }

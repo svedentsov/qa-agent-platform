@@ -20,6 +20,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyIterable;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -110,17 +111,9 @@ class KnowledgePageTreeServiceTest {
     }
 
     @Test
-    void getTreeDoesNotAssignDefaultSpaceToUnboundPages() {
-        UUID pageId = UUID.randomUUID();
-        KnowledgePage unboundPage = KnowledgePage.builder()
-                .id(pageId)
-                .title("Unbound page")
-                .build();
-
-        when(pageRepository.findAllByOrderByUpdatedAtDesc()).thenReturn(Flux.just(unboundPage));
-        when(fileRepository.findAllByOrderByCreatedAtDesc()).thenReturn(Flux.empty());
-        when(treeRepository.deleteByItemTypeAndItemId(KnowledgePageTreeService.TYPE_PAGE, pageId))
-                .thenReturn(Mono.just(1));
+    void getTreeDoesNotScanUnboundPagesInAllSpacesView() {
+        when(pageRepository.findAllWithSpaceIdOrderByUpdatedAtDesc()).thenReturn(Flux.empty());
+        when(fileRepository.findAllWithSpaceIdOrderByCreatedAtDesc()).thenReturn(Flux.empty());
         when(treeRepository.findAllByOrderBySpaceIdAscParentIdAscSortOrderAscTitleAsc())
                 .thenReturn(Flux.empty());
 
@@ -128,22 +121,17 @@ class KnowledgePageTreeServiceTest {
                 .assertNext(nodes -> assertThat(nodes).isEmpty())
                 .verifyComplete();
 
-        verify(treeRepository).deleteByItemTypeAndItemId(KnowledgePageTreeService.TYPE_PAGE, pageId);
+        verify(pageRepository, never()).findAllByOrderByUpdatedAtDesc();
+        verify(treeRepository, never()).deleteByItemTypeAndItemId(
+                org.mockito.ArgumentMatchers.eq(KnowledgePageTreeService.TYPE_PAGE),
+                org.mockito.ArgumentMatchers.any(UUID.class)
+        );
     }
 
     @Test
-    void getTreeDoesNotAssignDefaultSpaceToUnboundFiles() {
-        UUID fileId = UUID.randomUUID();
-        FileMetadata unboundFile = FileMetadata.builder()
-                .id(fileId)
-                .fileName("requirements.docx")
-                .fileSize(128L)
-                .build();
-
-        when(pageRepository.findAllByOrderByUpdatedAtDesc()).thenReturn(Flux.empty());
-        when(fileRepository.findAllByOrderByCreatedAtDesc()).thenReturn(Flux.just(unboundFile));
-        when(treeRepository.deleteByItemTypeAndItemId(KnowledgePageTreeService.TYPE_FILE, fileId))
-                .thenReturn(Mono.just(1));
+    void getTreeDoesNotScanUnboundFilesInAllSpacesView() {
+        when(pageRepository.findAllWithSpaceIdOrderByUpdatedAtDesc()).thenReturn(Flux.empty());
+        when(fileRepository.findAllWithSpaceIdOrderByCreatedAtDesc()).thenReturn(Flux.empty());
         when(treeRepository.findAllByOrderBySpaceIdAscParentIdAscSortOrderAscTitleAsc())
                 .thenReturn(Flux.empty());
 
@@ -151,6 +139,10 @@ class KnowledgePageTreeServiceTest {
                 .assertNext(nodes -> assertThat(nodes).isEmpty())
                 .verifyComplete();
 
-        verify(treeRepository).deleteByItemTypeAndItemId(KnowledgePageTreeService.TYPE_FILE, fileId);
+        verify(fileRepository, never()).findAllByOrderByCreatedAtDesc();
+        verify(treeRepository, never()).deleteByItemTypeAndItemId(
+                org.mockito.ArgumentMatchers.eq(KnowledgePageTreeService.TYPE_FILE),
+                org.mockito.ArgumentMatchers.any(UUID.class)
+        );
     }
 }

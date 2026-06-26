@@ -115,13 +115,13 @@
 /* Размеры кнопок */
 .buttonSmall {
   padding: 6px 10px 6px 8px;
-  height: 2rem;
+  height: 32px;
   font-size: 0.75rem;
 }
 
 .buttonMedium {
   padding: 0 10px 0 8px;
-  height: 2.25rem;
+  height: 32px;
 }
 
 .buttonLarge {

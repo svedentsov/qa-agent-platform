@@ -18,7 +18,7 @@
     --project-sidebar-padding: 0.75rem;
     --project-sidebar-item-padding: 0.6rem 0.75rem;
     --project-sidebar-item-gap: 0;
-    --button-height: 36px;
+    --button-height: 32px;
     --button-square-size: var(--button-height);
     --density-gap: 8px;
     --page-side-padding: 8px;
@@ -196,7 +196,7 @@ body button[class*="toggleButtonIconOnly"]:not([data-button-width="auto"]) {
     justify-content: space-between;
     flex-wrap: wrap;
     gap: var(--density-gap);
-    min-height: 36px;
+    min-height: 32px;
     margin: var(--density-gap) var(--page-side-padding) 0;
     padding: 0;
 }
@@ -212,7 +212,7 @@ body button[class*="toggleButtonIconOnly"]:not([data-button-width="auto"]) {
     display: flex;
     align-items: center;
     width: min(250px, 100%);
-    height: 34px;
+    height: 32px;
     gap: 0.5rem;
     box-sizing: border-box;
     border: 1px solid hsl(var(--border-subtle));
@@ -239,7 +239,7 @@ body button[class*="toggleButtonIconOnly"]:not([data-button-width="auto"]) {
 
 .data-table-filter-control,
 .data-table-select-control {
-    height: 34px;
+    height: 32px;
     box-sizing: border-box;
     border: 1px solid hsl(var(--border-subtle));
     border-radius: var(--radius);
@@ -567,7 +567,7 @@ main.page-content > [class*="Page"] {
 }
 
 .app-error-state__actions button {
-    height: 36px;
+    height: 32px;
     padding: 0 14px;
     border: 1px solid hsl(var(--border));
     border-radius: var(--radius);
@@ -946,9 +946,9 @@ th,
     }
 
     [class*="userAvatar"] {
-        width: 36px !important;
-        height: 36px !important;
-        min-width: 36px !important;
+        width: 32px !important;
+        height: 32px !important;
+        min-width: 32px !important;
     }
 
     [class*="userButton"],

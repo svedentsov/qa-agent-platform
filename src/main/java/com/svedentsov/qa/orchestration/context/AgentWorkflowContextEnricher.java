@@ -4,6 +4,7 @@ import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.agent.orchestration.security.WorkflowSecurityContextKeys;
 import com.svedentsov.qa.knowledge.service.KnowledgeBaseService;
 import com.svedentsov.qa.orchestration.dto.UniversalRequest;
+import com.svedentsov.qa.rag.domain.retrieval.DocumentFtsRepository;
 import com.svedentsov.qa.shared.security.RequestIdentity;
 import com.svedentsov.qa.web.application.service.FileContentService;
 import lombok.RequiredArgsConstructor;
@@ -35,6 +36,7 @@ public class AgentWorkflowContextEnricher {
 
     private final KnowledgeBaseService knowledgeBaseService;
     private final FileContentService fileContentService;
+    private final DocumentFtsRepository ftsRepository;
 
     public Mono<AgentContext> enrich(UniversalRequest request) {
         return Mono.deferContextual(contextView -> {
@@ -58,10 +60,8 @@ public class AgentWorkflowContextEnricher {
     }
 
     private Flux<Document> explicitDocuments(UniversalRequest request) {
-        return Flux.concat(
-                knowledgeBaseService.getDocuments(request.knowledgePageIds()),
-                fileContentService.getDocuments(request.fileIds())
-        );
+        return ftsRepository.findIndexedByExplicitSources(request.knowledgePageIds(), request.fileIds(), MAX_DOCUMENTS)
+                .flatMapMany(Flux::fromIterable);
     }
 
     private AgentContext enrich(AgentContext baseContext, List<Document> documents) {

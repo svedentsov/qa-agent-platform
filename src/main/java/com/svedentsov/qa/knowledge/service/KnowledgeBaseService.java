@@ -145,12 +145,14 @@ public class KnowledgeBaseService {
 
     private void triggerBackgroundIndexing(KnowledgePage savedPage) {
         String documentId = "kb::" + savedPage.getId();
+        boolean sourcedFromFile = savedPage.getSourceFileId() != null;
         Map<String, Object> metadata = new HashMap<>();
-        metadata.put("doc_type", "knowledge_page");
-        metadata.put("source", "Knowledge Base");
+        metadata.put("doc_type", sourcedFromFile ? "user_file" : "knowledge_page");
+        metadata.put("source", savedPage.getTitle());
         metadata.put("page_id", savedPage.getId().toString());
-        if (savedPage.getSourceFileId() != null) {
+        if (sourcedFromFile) {
             metadata.put("source_file_id", savedPage.getSourceFileId().toString());
+            metadata.put("file_id", savedPage.getSourceFileId().toString());
         }
         if (savedPage.getArtifactPayloadJson() != null) {
             metadata.put("artifact_payload_json", savedPage.getArtifactPayloadJson().asString());

@@ -1,0 +1,166 @@
+package com.svedentsov.qa.rag.fast;
+
+import com.svedentsov.qa.rag.domain.RagResponseProcessor;
+import com.svedentsov.qa.rag.domain.model.RagAnswer;
+import com.svedentsov.qa.rag.domain.model.SourceCitation;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+import reactor.core.publisher.Mono;
+
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+@Component
+@RequiredArgsConstructor
+public class FastRagFactAnswerBuilder {
+
+    private final RagResponseProcessor responseProcessor;
+
+    public Mono<RagAnswer> toAnswer(String query, List<FastRagFact> facts, long durationMs) {
+        if (facts == null || facts.isEmpty()) {
+            return Mono.empty();
+        }
+        Set<String> requestedAttributes = requestedFactAttributes(query);
+        Set<String> foundAttributes = facts.stream().map(FastRagFact::attribute).collect(Collectors.toCollection(LinkedHashSet::new));
+        if (!requestedAttributes.isEmpty() && !foundAttributes.containsAll(requestedAttributes)) {
+            return Mono.empty();
+        }
+        Set<String> entities = facts.stream().map(FastRagFact::entity).collect(Collectors.toCollection(LinkedHashSet::new));
+        if (entities.size() > 1 || hasConflictingFacts(facts)) {
+            return Mono.empty();
+        }
+        String answer = formatFactAnswer(facts);
+        if (answer == null || answer.isBlank()) {
+            return Mono.empty();
+        }
+        List<SourceCitation> citations = factCitations(facts);
+        answer = responseProcessor.stabilizeFinalAnswerFromSources(answer, citations, query);
+        return Mono.just(new RagAnswer(
+                answer,
+                citations,
+                List.of(),
+                FastRagAnswerService.FAST_FACT_PROMPT_MARKER,
+                null,
+                null,
+                0,
+                durationMs,
+                FastRagAnswerService.FAST_FACT_MODEL_NAME
+        ));
+    }
+
+    public Set<String> requestedFactAttributes(String query) {
+        String lower = query == null ? "" : query.toLowerCase(java.util.Locale.ROOT);
+        Set<String> attributes = new LinkedHashSet<>();
+        if (lower.contains("sla")) attributes.add("sla");
+        if (lower.contains("owner") || lower.contains("who") || lower.contains("владел") || lower.contains("кто")) attributes.add("owner");
+        if ((lower.contains("rate") && lower.contains("limit")) || lower.contains("лимит")) attributes.add("rate_limit");
+        boolean asksCodeBlock = lower.contains("code block");
+        boolean asksCode = (lower.contains("code") && !asksCodeBlock) || lower.contains("код");
+        boolean asksRollbackCode = (lower.contains("rollback") || lower.contains("откат")) && asksCode;
+        boolean asksCacheTestCode = lower.contains("cache") && asksCode;
+        if (asksRollbackCode) {
+            attributes.add("rollback_code");
+        }
+        if (asksCacheTestCode || (asksCode && !asksRollbackCode)) {
+            attributes.add("code");
+        }
+        if (lower.contains("token") || lower.contains("токен")) attributes.add("token");
+        if (lower.contains("flag") || lower.contains("флаг")) attributes.add("feature_flag");
+        boolean asksMaintenanceWindow = (lower.contains("maintenance") && (lower.contains("window") || lower.contains("окно")))
+                || (lower.contains("окно") && lower.contains("поддерж"));
+        if (asksMaintenanceWindow) {
+            attributes.add("maintenance_window");
+        } else if (lower.contains("window") || lower.contains("окно")) {
+            attributes.add("window");
+        }
+        if (lower.contains("support tier") || lower.contains("tier")) attributes.add("support_tier");
+        if (lower.contains("retention") || lower.contains("хран")) attributes.add("data_retention");
+        if (lower.contains("support channel") || lower.contains("primary channel") || lower.contains("channel") || lower.contains("канал")) attributes.add("support_channel");
+        if (lower.contains("checklist")) attributes.add("checklist");
+        return attributes;
+    }
+
+    private boolean hasConflictingFacts(List<FastRagFact> facts) {
+        Map<String, Set<String>> valuesByAttribute = new java.util.LinkedHashMap<>();
+        for (FastRagFact fact : facts) {
+            valuesByAttribute.computeIfAbsent(fact.attribute(), ignored -> new LinkedHashSet<>()).add(fact.value());
+        }
+        return valuesByAttribute.values().stream().anyMatch(values -> values.size() > 1);
+    }
+
+    private String formatFactAnswer(List<FastRagFact> facts) {
+        String entity = facts.get(0).entity();
+        Map<String, String> values = new java.util.LinkedHashMap<>();
+        for (FastRagFact fact : facts) {
+            values.putIfAbsent(fact.attribute(), fact.value());
+        }
+        if (values.containsKey("sla") && values.containsKey("owner")) {
+            return entity + ": SLA " + values.get("sla") + ", owner " + values.get("owner") + ".";
+        }
+        return values.entrySet().stream()
+                .map(entry -> factLabel(entry.getKey()) + ": " + entry.getValue() + ".")
+                .distinct()
+                .collect(Collectors.joining("\n"));
+    }
+
+    private List<SourceCitation> factCitations(List<FastRagFact> facts) {
+        return facts.stream()
+                .map(fact -> new SourceCitation(
+                        fact.sourceName(),
+                        trimSnippet(fact.sourceSpan()),
+                        factMetadata(fact),
+                        fact.id() == null ? fact.documentId() : fact.id().toString(),
+                        (float) fact.confidence()
+                ))
+                .toList();
+    }
+
+    private Map<String, Object> factMetadata(FastRagFact fact) {
+        Map<String, Object> metadata = new java.util.LinkedHashMap<>();
+        if (fact.metadata() != null) {
+            metadata.putAll(fact.metadata());
+        }
+        metadata.put("fact_id", fact.id() == null ? "" : fact.id().toString());
+        metadata.put("documentId", fact.documentId());
+        metadata.put("source_version", fact.sourceVersion());
+        metadata.put("source_type", fact.sourceType());
+        metadata.put("attribute", fact.attribute());
+        metadata.put("entity", fact.entity());
+        metadata.put("source_offset_start", fact.sourceOffsetStart());
+        metadata.put("source_offset_end", fact.sourceOffsetEnd());
+        metadata.put("rag_fast_level", FastRagAnswerService.FAST_LEVEL_FACT_INDEX);
+        metadata.put("rag_index_freshness", "INDEXED");
+        metadata.putIfAbsent("rag_acl_decision", "INHERITED");
+        return metadata;
+    }
+
+    private String factLabel(String attribute) {
+        return switch (attribute) {
+            case "sla" -> "SLA";
+            case "owner" -> "Owner";
+            case "rate_limit" -> "API rate limit";
+            case "rollback_code" -> "Rollback code";
+            case "code" -> "Code";
+            case "token" -> "Exact token";
+            case "feature_flag" -> "Feature flag";
+            case "window" -> "Production retry window";
+            case "support_tier" -> "Support tier";
+            case "data_retention" -> "Data retention";
+            case "maintenance_window" -> "Maintenance window";
+            case "support_channel" -> "Support channel";
+            case "checklist" -> "QA checklist items";
+            default -> attribute;
+        };
+    }
+
+    private String trimSnippet(String value) {
+        if (value == null || value.isBlank()) {
+            return "";
+        }
+        String normalized = value.trim().replaceAll("\\s+", " ");
+        return normalized.length() <= 320 ? normalized : normalized.substring(0, 317) + "...";
+    }
+}

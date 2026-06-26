@@ -7,6 +7,7 @@ import { useNotificationStore } from '../state/notificationStore';
 import { useSessionStore } from '../state/sessionStore';
 import { useStreamingStore } from '../state/streamingStore';
 import { cleanLlmResponse } from '../utils/formatters';
+import { normalizeGenerationStats } from '../features/chat/utils/generationStats';
 
 const STREAM_TEXT_FLUSH_INTERVAL_MS = 33;
 const CANCELLED_GENERATION_TEXT = 'Генерация остановлена пользователем.';
@@ -196,12 +197,20 @@ export function useStreamManager() {
                 finalMessage.finalPrompt = event.finalPrompt;
                 break;
             case 'stats':
-                finalMessage.generationStats = {
+                finalMessage.generationStats = normalizeGenerationStats({
                     model: event.model,
                     totalTokens: event.totalTokens,
                     durationMs: event.durationMs,
-                    tokensPerSecond: event.tokensPerSecond
-                };
+                    tokensPerSecond: event.tokensPerSecond,
+                    tokenMetricsApplicable: event.tokenMetricsApplicable
+                });
+                updateStreamState(assistantMessageId, { generationStats: finalMessage.generationStats });
+                queryClient.setQueryData<Message[]>(['messages', sessionId], (oldData = []) =>
+                  oldData.map(msg => msg.id === assistantMessageId ? {
+                    ...msg,
+                    generationStats: finalMessage.generationStats,
+                  } : msg)
+                );
                 break;
             case 'error':
                 flushPendingContent();
@@ -235,8 +244,6 @@ export function useStreamManager() {
         contentFlushTimer = null;
       }
       flushPendingContent();
-      stopStreamInStore(assistantMessageId);
-      removeAbortController(assistantMessageId);
       const finalizedSteps = collectedThinkingSteps.map(step => ({
           ...step,
           status: 'COMPLETED' as const
@@ -245,6 +252,8 @@ export function useStreamManager() {
       queryClient.setQueryData<Message[]>(['messages', sessionId], (oldData = []) =>
         oldData.map(msg => msg.id === assistantMessageId ? finalMessage : msg)
       );
+      stopStreamInStore(assistantMessageId);
+      removeAbortController(assistantMessageId);
       queryClient.setQueriesData<ChatSession[]>({ queryKey: ['chatSessions'] }, (oldSessions) => {
           if (!oldSessions) return [];
           const updatedSessions = oldSessions.map(session => {

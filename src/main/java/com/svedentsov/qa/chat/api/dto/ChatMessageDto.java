@@ -46,9 +46,10 @@ public record ChatMessageDto(
     @Schema(description = "Метрики генерации ответа")
     public record GenerationStatsDto(
             String model,
-            int totalTokens,
-            long durationMs,
-            double tokensPerSecond
+            Integer totalTokens,
+            Long durationMs,
+            Double tokensPerSecond,
+            boolean tokenMetricsApplicable
     ) {
     }
 
@@ -77,16 +78,7 @@ public record ChatMessageDto(
             TrustScoreReport trustReport,
             ValidationReport validationReport
     ) {
-        GenerationStatsDto stats = null;
-        if (entity.getTotalTokens() != null && entity.getDurationMs() != null && entity.getDurationMs() > 0) {
-            double speed = (double) entity.getTotalTokens() / (entity.getDurationMs() / 1000.0);
-            stats = new GenerationStatsDto(
-                    entity.getModelName() != null ? entity.getModelName() : "unknown",
-                    entity.getTotalTokens(),
-                    entity.getDurationMs(),
-                    speed
-            );
-        }
+        GenerationStatsDto stats = generationStats(entity);
         String finalPromptToUse = auditPrompt != null ? auditPrompt : entity.getFinalPrompt();
         return new ChatMessageDto(
                 entity.getId(),
@@ -107,6 +99,26 @@ public record ChatMessageDto(
                 entity.getWorkflowTrace(),
                 entity.getInteractionMode()
         );
+    }
+
+    private static GenerationStatsDto generationStats(ChatMessage entity) {
+        String model = entity.getModelName() != null && !entity.getModelName().isBlank()
+                ? entity.getModelName()
+                : null;
+        Integer totalTokens = entity.getTotalTokens() != null && entity.getTotalTokens() > 0
+                ? entity.getTotalTokens()
+                : null;
+        Long durationMs = entity.getDurationMs() != null && entity.getDurationMs() > 0
+                ? entity.getDurationMs()
+                : null;
+        Double speed = null;
+        if (totalTokens != null && durationMs != null && durationMs > 0) {
+            speed = (double) totalTokens / (durationMs / 1000.0);
+        }
+        if (model == null && totalTokens == null && durationMs == null) {
+            return null;
+        }
+        return new GenerationStatsDto(model, totalTokens, durationMs, speed, totalTokens != null);
     }
 
     private static List<SourceCitation> effectiveCitations(ChatMessage message, List<SourceCitation> auditCitations) {

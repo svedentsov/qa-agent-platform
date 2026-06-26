@@ -7,6 +7,7 @@ import styles from '../styles/ProjectSidebar.module.css';
 interface ProjectSidebarHeaderProps {
   title: ReactNode;
   titleId: string;
+  layout?: 'stacked' | 'searchAction';
   searchValue: string;
   onSearchChange: (value: string) => void;
   searchPlaceholder?: string;
@@ -19,6 +20,7 @@ interface ProjectSidebarHeaderProps {
 export const ProjectSidebarHeader: FC<ProjectSidebarHeaderProps> = ({
   title,
   titleId,
+  layout = 'stacked',
   searchValue,
   onSearchChange,
   searchPlaceholder = 'Search...',
@@ -26,27 +28,57 @@ export const ProjectSidebarHeader: FC<ProjectSidebarHeaderProps> = ({
   createActionLabel = 'Create',
   isCreating = false,
   onCreate,
-}) => (
-  <div className={styles.top}>
-    <div className={styles.sectionHeader}>
-      <Heading id={titleId} level={3} className={styles.sectionTitle}>
-        {title}
-      </Heading>
-      {onCreate && (
-        <ProjectSidebarCreateButton
-          label={createActionLabel}
-          isLoading={isCreating}
-          onClick={onCreate}
-        />
-      )}
-    </div>
+}) => {
+  if (layout === 'searchAction') {
+    return (
+      <div className={`${styles.top} ${styles.searchActionTop}`}>
+        <Heading id={titleId} level={3} className={styles.visuallyHidden}>
+          {title}
+        </Heading>
 
-    <SearchInput
-      value={searchValue}
-      onChange={onSearchChange}
-      placeholder={searchPlaceholder}
-      aria-label={searchAriaLabel}
-      isAlwaysHighlighted={!!searchValue}
-    />
-  </div>
-);
+        <div className={styles.searchActionRow}>
+          <SearchInput
+            value={searchValue}
+            onChange={onSearchChange}
+            placeholder={searchPlaceholder}
+            aria-label={searchAriaLabel}
+            wrapperClassName={styles.searchInputInRow}
+            isAlwaysHighlighted={!!searchValue}
+          />
+          {onCreate && (
+            <ProjectSidebarCreateButton
+              label={createActionLabel}
+              isLoading={isCreating}
+              onClick={onCreate}
+            />
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={styles.top}>
+      <div className={styles.sectionHeader}>
+        <Heading id={titleId} level={3} className={styles.sectionTitle}>
+          {title}
+        </Heading>
+        {onCreate && (
+          <ProjectSidebarCreateButton
+            label={createActionLabel}
+            isLoading={isCreating}
+            onClick={onCreate}
+          />
+        )}
+      </div>
+
+      <SearchInput
+        value={searchValue}
+        onChange={onSearchChange}
+        placeholder={searchPlaceholder}
+        aria-label={searchAriaLabel}
+        isAlwaysHighlighted={!!searchValue}
+      />
+    </div>
+  );
+};

@@ -4,7 +4,10 @@ import com.svedentsov.qa.knowledge.service.KnowledgeBaseService;
 import com.svedentsov.qa.rag.api.dto.RagQueryRequest;
 import com.svedentsov.qa.rag.domain.RagResponseProcessor;
 import com.svedentsov.qa.rag.domain.retrieval.DocumentFtsRepository;
+import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import com.svedentsov.qa.web.application.service.FileContentService;
+import com.svedentsov.qa.web.domain.model.FileMetadata;
+import com.svedentsov.qa.web.domain.repository.FileMetadataRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -12,15 +15,21 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.ai.document.Document;
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -34,6 +43,12 @@ class FastRagAnswerServiceTest {
 
     @Mock
     private DocumentFtsRepository ftsRepository;
+
+    @Mock
+    private FileMetadataRepository fileMetadataRepository;
+
+    @Mock
+    private SecurityContextAccessor securityContextAccessor;
 
     @Mock
     private FastRagFactIndexService factIndexService;
@@ -51,14 +66,21 @@ class FastRagAnswerServiceTest {
                 knowledgeBaseService,
                 fileContentService,
                 ftsRepository,
+                fileMetadataRepository,
+                securityContextAccessor,
                 true,
                 4,
                 "knowledge_page,confluence_page,external_research"
         );
+        FastRagFactAnswerBuilder factAnswerBuilder = new FastRagFactAnswerBuilder(responseProcessor);
         service = new FastRagAnswerService(
                 eligibilityPolicy,
                 documentProvider,
                 factIndexService,
+                factAnswerBuilder,
+                new FastRagNoAnswerPolicy(responseProcessor),
+                new FastRagCitationSelector(),
+                new FastRagConfidenceGate(factAnswerBuilder),
                 responseProcessor
         );
     }
@@ -73,8 +95,8 @@ class FastRagAnswerServiceTest {
                 Map.of("source", "RAG UI Table Facts", "chunkId", "kb-" + pageId)
         );
 
-        when(knowledgeBaseService.getDocuments(List.of(pageId))).thenReturn(Flux.just(document));
-        when(fileContentService.getDocuments(List.of())).thenReturn(Flux.empty());
+        when(ftsRepository.findIndexedByExplicitSources(eq(List.of(pageId)), eq(List.of()), eq(4), eq(query)))
+                .thenReturn(Mono.just(List.of(document)));
         when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -85,8 +107,8 @@ class FastRagAnswerServiceTest {
                             .contains("1 hour")
                             .contains("Support C")
                             .doesNotContain("Bronze");
-                    org.assertj.core.api.Assertions.assertThat(answer.modelName()).isEqualTo(FastRagAnswerService.FAST_MODEL_NAME);
-                    org.assertj.core.api.Assertions.assertThat(answer.finalPrompt()).isEqualTo(FastRagAnswerService.FAST_PROMPT_MARKER);
+                    org.assertj.core.api.Assertions.assertThat(answer.modelName()).isEqualTo(FastRagAnswerService.FAST_INDEXED_MODEL_NAME);
+                    org.assertj.core.api.Assertions.assertThat(answer.finalPrompt()).isEqualTo(FastRagAnswerService.FAST_INDEXED_PROMPT_MARKER);
                     org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).hasSize(1);
                 })
                 .verifyComplete();
@@ -102,17 +124,690 @@ class FastRagAnswerServiceTest {
                 Map.of("source", "Empty Scope", "chunkId", "kb-" + pageId)
         );
 
-        when(knowledgeBaseService.getDocuments(List.of(pageId))).thenReturn(Flux.just(document));
-        when(fileContentService.getDocuments(List.of())).thenReturn(Flux.empty());
+        when(ftsRepository.findIndexedByExplicitSources(eq(List.of(pageId)), eq(List.of()), eq(4), eq(query)))
+                .thenReturn(Mono.just(List.of(document)));
         when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         StepVerifier.create(service.answer(request))
                 .assertNext(answer -> {
-                    org.assertj.core.api.Assertions.assertThat(answer.answer()).contains("\u043d\u0435 \u043d\u0430\u0448\u0435\u043b");
-                    org.assertj.core.api.Assertions.assertThat(answer.modelName()).isEqualTo(FastRagAnswerService.FAST_MODEL_NAME);
+                    org.assertj.core.api.Assertions.assertThat(answer.answer()).contains("не нашел");
+                    org.assertj.core.api.Assertions.assertThat(answer.modelName()).isEqualTo(FastRagAnswerService.FAST_INDEXED_MODEL_NAME);
                 })
                 .verifyComplete();
+    }
+
+    @Test
+    void extractsRussianResponsibleOwnerFromSelectedKnowledgePage() {
+        UUID pageId = UUID.randomUUID();
+        String query = "Кто ответственный за релиз?";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(), List.of(pageId), null, null);
+        Document document = new Document(
+                "Ответственный за релиз: Мария Иванова. Точный токен релиза: RU-TOKEN-001.",
+                Map.of("source", "Russian Owner", "chunkId", "kb-" + pageId)
+        );
+
+        when(ftsRepository.findIndexedByExplicitSources(eq(List.of(pageId)), eq(List.of()), eq(4), eq(query)))
+                .thenReturn(Mono.just(List.of(document)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> {
+                    org.assertj.core.api.Assertions.assertThat(answer.answer())
+                            .contains("Мария Иванова")
+                            .doesNotContain("не нашел");
+                    org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).hasSize(1);
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void extractsRussianPassiveOwnerPhraseFromSelectedKnowledgePage() {
+        UUID pageId = UUID.randomUUID();
+        String query = "Кто занимается критическими ошибками?";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(), List.of(pageId), null, null);
+        Document document = new Document(
+                "Критические ошибки обрабатываются дежурной командой качества. Код правила: RU-MORPH-002.",
+                Map.of("source", "Russian Morphology", "chunkId", "kb-" + pageId)
+        );
+
+        when(ftsRepository.findIndexedByExplicitSources(eq(List.of(pageId)), eq(List.of()), eq(4), eq(query)))
+                .thenReturn(Mono.just(List.of(document)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> {
+                    org.assertj.core.api.Assertions.assertThat(answer.answer())
+                            .contains("дежурной командой качества")
+                            .doesNotContain("не нашел");
+                    org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).hasSize(1);
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void extractsRussianGenericCodeFromSelectedKnowledgePage() {
+        UUID pageId = UUID.randomUUID();
+        String query = "Какой код заявки указан?";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(), List.of(pageId), null, null);
+        Document document = new Document(
+                "Код заявки: RU-TICKET-008. Владелец заявки: Елена Смирнова.",
+                Map.of("source", "Russian Ticket", "chunkId", "kb-" + pageId)
+        );
+
+        when(ftsRepository.findIndexedByExplicitSources(eq(List.of(pageId)), eq(List.of()), eq(4), eq(query)))
+                .thenReturn(Mono.just(List.of(document)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> {
+                    org.assertj.core.api.Assertions.assertThat(answer.answer())
+                            .contains("RU-TICKET-008")
+                            .doesNotContain("не нашел");
+                    org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).hasSize(1);
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void extractsRussianRetentionAndSupportWindowFromSelectedKnowledgePage() {
+        UUID pageId = UUID.randomUUID();
+        String query = "Какой срок хранения и какое окно поддержки указаны?";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(), List.of(pageId), null, null);
+        Document document = new Document(
+                "Срок хранения логов аудита: 45 дней.\nокно поддержки;09:00-18:00 МСК",
+                Map.of("source", "Russian Retention", "chunkId", "kb-" + pageId)
+        );
+
+        when(ftsRepository.findIndexedByExplicitSources(eq(List.of(pageId)), eq(List.of()), eq(4), eq(query)))
+                .thenReturn(Mono.just(List.of(document)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> {
+                    org.assertj.core.api.Assertions.assertThat(answer.answer())
+                            .contains("45 дней")
+                            .contains("09:00-18:00 МСК")
+                            .doesNotContain("не нашел");
+                    org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).hasSize(1);
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void extractsTokenFromGenericTokenLabel() {
+        UUID pageId = UUID.randomUUID();
+        String query = "What metadata integrity token is configured?";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(), List.of(pageId), null, null);
+        Document document = new Document(
+                "Metadata integrity token: META-019. Owner: Metadata Team.",
+                Map.of("source", "Metadata Facts", "chunkId", "kb-" + pageId)
+        );
+
+        when(ftsRepository.findIndexedByExplicitSources(eq(List.of(pageId)), eq(List.of()), eq(4), eq(query)))
+                .thenReturn(Mono.just(List.of(document)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> org.assertj.core.api.Assertions.assertThat(answer.answer()).contains("META-019"))
+                .verifyComplete();
+    }
+
+    @Test
+    void extractsUnlabelledIdentifierWhenSelectedSourceAsksForToken() {
+        UUID pageId = UUID.randomUUID();
+        String query = "What token is near the chunk start?";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(), List.of(pageId), null, null);
+        Document document = new Document(
+                "MET-START-013 is near the chunk start.",
+                Map.of("source", "long-start.txt", "chunkId", "kb-" + pageId)
+        );
+
+        when(ftsRepository.findIndexedByExplicitSources(eq(List.of(pageId)), eq(List.of()), eq(4), eq(query)))
+                .thenReturn(Mono.just(List.of(document)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> {
+                    org.assertj.core.api.Assertions.assertThat(answer.answer()).contains("MET-START-013");
+                    org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).hasSize(1);
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void extractsChecklistItemsFromIndexedSource() {
+        UUID pageId = UUID.randomUUID();
+        String query = "What QA checklist items are required by the indexed requirement file?";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(), List.of(pageId), null, null);
+        Document document = new Document(
+                "QA checklist items: verify MFA before exporting reports; verify every export writes an audit event; verify failed exports show a retry action.",
+                Map.of("source", "Requirement Checklist", "chunkId", "kb-" + pageId)
+        );
+
+        when(ftsRepository.findIndexedByExplicitSources(eq(List.of(pageId)), eq(List.of()), eq(4), eq(query)))
+                .thenReturn(Mono.just(List.of(document)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> org.assertj.core.api.Assertions.assertThat(answer.answer())
+                        .contains("MFA")
+                        .contains("audit"))
+                .verifyComplete();
+    }
+
+    @Test
+    void extractsNestedJsonTargetValueWithoutSiblingLeakage() {
+        UUID pageId = UUID.randomUUID();
+        String query = "What nested target value is configured?";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(), List.of(pageId), null, null);
+        Document document = new Document(
+                "{ \"outer\": { \"nestedTargetValue\": \"JSON-NESTED-051\" }, \"siblingValue\": \"WRONG-051\" }",
+                Map.of("source", "Nested JSON", "chunkId", "kb-" + pageId)
+        );
+
+        when(ftsRepository.findIndexedByExplicitSources(eq(List.of(pageId)), eq(List.of()), eq(4), eq(query)))
+                .thenReturn(Mono.just(List.of(document)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> {
+                    org.assertj.core.api.Assertions.assertThat(answer.answer())
+                            .contains("JSON-NESTED-051")
+                            .doesNotContain("WRONG-051");
+                    org.assertj.core.api.Assertions.assertThat(answer.sourceCitations())
+                            .singleElement()
+                            .satisfies(source -> org.assertj.core.api.Assertions.assertThat(source.textSnippet())
+                                    .contains("JSON-NESTED-051")
+                                    .doesNotContain("WRONG-051"));
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void returnsNoAnswerWhenSelectedFileIsNotIndexed() {
+        UUID fileId = UUID.randomUUID();
+        String query = "What owner is configured in the attached file?";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(fileId), List.of(), null, null);
+
+        allowFiles(fileId);
+        when(ftsRepository.findIndexedByExplicitSources(eq(List.of()), eq(List.of(fileId)), eq(4), eq(query)))
+                .thenReturn(Mono.just(List.of()));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> {
+                    org.assertj.core.api.Assertions.assertThat(answer.answer()).contains("не нашел");
+                    org.assertj.core.api.Assertions.assertThat(answer.modelName()).isEqualTo(FastRagAnswerService.FAST_INDEXED_MODEL_NAME);
+                    org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).isEmpty();
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void returnsNoAnswerWithoutVectorLookupWhenSelectedFileBelongsToAnotherUser() {
+        UUID fileId = UUID.randomUUID();
+        String query = "What exact token is configured in the attached file?";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(fileId), List.of(), null, null);
+
+        when(securityContextAccessor.getCurrentUsername()).thenReturn(Mono.just("tester@example.com"));
+        when(fileMetadataRepository.findAllById(any(Iterable.class))).thenReturn(Flux.just(
+                FileMetadata.builder()
+                        .id(fileId)
+                        .userName("other@example.com")
+                        .fileName("foreign.txt")
+                        .filePath("foreign.txt")
+                        .mimeType("text/plain")
+                        .fileSize(128L)
+                        .build()
+        ));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> {
+                    org.assertj.core.api.Assertions.assertThat(answer.answer()).contains("не нашел");
+                    org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).isEmpty();
+                })
+                .verifyComplete();
+        verify(ftsRepository, never()).findIndexedByExplicitSources(anyList(), anyList(), anyInt(), anyString());
+    }
+
+    @Test
+    void filtersExplicitIndexedDocumentsByQuotedSourceScope() {
+        UUID alphaFileId = UUID.randomUUID();
+        UUID betaFileId = UUID.randomUUID();
+        String query = "What rollback code is in document \"alpha.txt\"?";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(alphaFileId, betaFileId), List.of(), null, null);
+        Document alpha = new Document(
+                "Rollback code: Blue-17. Owner: Alpha Ops.",
+                Map.of("source", "alpha.txt", "source_file_id", alphaFileId.toString(), "chunkId", "alpha:c0")
+        );
+        Document beta = new Document(
+                "Rollback code: Green-29. Owner: Beta Ops.",
+                Map.of("source", "beta.txt", "source_file_id", betaFileId.toString(), "chunkId", "beta:c0")
+        );
+
+        allowFiles(alphaFileId, betaFileId);
+        when(ftsRepository.findIndexedByExplicitSources(eq(List.of()), eq(List.of(alphaFileId, betaFileId)), eq(8), eq(query)))
+                .thenReturn(Mono.just(List.of(alpha, beta)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> {
+                    org.assertj.core.api.Assertions.assertThat(answer.answer())
+                            .contains("Blue-17")
+                            .doesNotContain("Green-29");
+                    org.assertj.core.api.Assertions.assertThat(answer.sourceCitations())
+                            .singleElement()
+                            .satisfies(source -> org.assertj.core.api.Assertions.assertThat(source.sourceName()).isEqualTo("alpha.txt"));
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void selectsRelevantKnowledgePageSnippetFromMultipleSelectedPages() {
+        UUID relevantPageId = UUID.randomUUID();
+        UUID noisePageId = UUID.randomUUID();
+        UUID relevantFileId = UUID.randomUUID();
+        UUID noiseFileId = UUID.randomUUID();
+        String query = "What launch code is stated in the relevant source?";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(), List.of(relevantPageId, noisePageId), null, null);
+        Document relevant = new Document(
+                "The relevant launch code is RELEVANT-005.",
+                Map.of(
+                        "source", "relevant.txt",
+                        "source_file_id", relevantFileId.toString(),
+                        "documentId", "kb::" + relevantPageId,
+                        "chunkId", "relevant:c0"
+                )
+        );
+        Document noise = new Document(
+                "Noise launch code: NOISE-005.",
+                Map.of(
+                        "source", "noise.txt",
+                        "source_file_id", noiseFileId.toString(),
+                        "documentId", "kb::" + noisePageId,
+                        "chunkId", "noise:c0"
+                )
+        );
+
+        when(ftsRepository.findIndexedByExplicitSources(eq(List.of(relevantPageId, noisePageId)), eq(List.of()), eq(8), eq(query)))
+                .thenReturn(Mono.just(List.of(relevant, noise)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> {
+                    org.assertj.core.api.Assertions.assertThat(answer.answer())
+                            .contains("RELEVANT-005")
+                            .doesNotContain("NOISE-005");
+                    org.assertj.core.api.Assertions.assertThat(answer.sourceCitations())
+                            .singleElement()
+                            .satisfies(source -> {
+                                org.assertj.core.api.Assertions.assertThat(source.sourceName()).isEqualTo("relevant.txt");
+                                org.assertj.core.api.Assertions.assertThat(source.metadata()).containsEntry("source_file_id", relevantFileId.toString());
+                            });
+                    org.assertj.core.api.Assertions.assertThat(answer.modelName()).isEqualTo(FastRagAnswerService.FAST_INDEXED_MODEL_NAME);
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void extractsGenericSlaAndOwnerFromSelectedKnowledgePage() {
+        UUID pageId = UUID.randomUUID();
+        String query = "What owner and SLA are configured in the selected policy?";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(), List.of(pageId), null, null);
+        Document document = new Document(
+                "Policy owner: DOCX-002. SLA: 17 minutes.",
+                Map.of("source", "policy.docx", "documentId", "kb::" + pageId, "chunkId", "policy:c0")
+        );
+
+        when(ftsRepository.findIndexedByExplicitSources(eq(List.of(pageId)), eq(List.of()), eq(4), eq(query)))
+                .thenReturn(Mono.just(List.of(document)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> org.assertj.core.api.Assertions.assertThat(answer.answer())
+                        .contains("DOCX-002")
+                        .contains("17 minutes"))
+                .verifyComplete();
+    }
+
+    @Test
+    void extractsNextStepFromSelectedKnowledgePage() {
+        UUID pageId = UUID.randomUUID();
+        String query = "What next step is configured?";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(), List.of(pageId), null, null);
+        Document document = new Document(
+                "Follow-up policy token: FOLLOW-012. Next step: notify Release Desk.",
+                Map.of("source", "followup.txt", "documentId", "kb::" + pageId, "chunkId", "followup:c0")
+        );
+
+        when(ftsRepository.findIndexedByExplicitSources(eq(List.of(pageId)), eq(List.of()), eq(4), eq(query)))
+                .thenReturn(Mono.just(List.of(document)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> {
+                    org.assertj.core.api.Assertions.assertThat(answer.answer())
+                            .contains("Next step")
+                            .contains("Release Desk");
+                    org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).hasSize(1);
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void stripsUiMentionPrefixBeforeExplicitIndexedLookup() {
+        UUID pageId = UUID.randomUUID();
+        String visibleQuery = "@rag50-ui-source.md\u00A0What exact token is configured?";
+        String sanitizedQuery = "What exact token is configured?";
+        RagQueryRequest request = new RagQueryRequest(visibleQuery, UUID.randomUUID(), null, null, null, List.of(), List.of(pageId), null, null);
+        Document document = new Document(
+                "Exact token: MENTION-043.",
+                Map.of("source", "rag50-ui-source.md", "documentId", "kb::" + pageId, "chunkId", "mention:c0")
+        );
+
+        when(ftsRepository.findIndexedByExplicitSources(eq(List.of(pageId)), eq(List.of()), eq(4), eq(sanitizedQuery)))
+                .thenReturn(Mono.just(List.of(document)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(sanitizedQuery)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> org.assertj.core.api.Assertions.assertThat(answer.answer()).contains("MENTION-043"))
+                .verifyComplete();
+    }
+
+    @Test
+    void keepsUseBothHintAfterUiMentionsAndFallsBackFromFastPath() {
+        UUID pageA = UUID.randomUUID();
+        UUID pageB = UUID.randomUUID();
+        String visibleQuery = "@hop-a.txt\u00A0@hop-b.txt\u00A0 Use both selected files: what approval is required for MET-HOP-031?";
+        RagQueryRequest request = new RagQueryRequest(visibleQuery, UUID.randomUUID(), null, null, null, List.of(), List.of(pageA, pageB), null, null);
+
+        StepVerifier.create(service.answer(request))
+                .verifyComplete();
+    }
+
+    @Test
+    void extractsSheetQualifiedValueWithoutLeakingSiblingSheetCitation() {
+        UUID pageId = UUID.randomUUID();
+        String query = "What value is configured for RAG43 on SheetB?";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(), List.of(pageId), null, null);
+        Document document = new Document(
+                "SheetA key value RAG43 SHEET-A-043 SheetB key value RAG43 SHEET-B-043",
+                Map.of(
+                        "source", "multi-sheet.xlsx",
+                        "documentId", "kb::" + pageId,
+                        "chunkId", "sheet:c0",
+                        "parentChunkText", "SheetA key value RAG43 SHEET-A-043 SheetB key value RAG43 SHEET-B-043"
+                )
+        );
+
+        when(ftsRepository.findIndexedByExplicitSources(eq(List.of(pageId)), eq(List.of()), eq(4), eq(query)))
+                .thenReturn(Mono.just(List.of(document)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> {
+                    org.assertj.core.api.Assertions.assertThat(answer.answer())
+                            .contains("SHEET-B-043")
+                            .doesNotContain("SHEET-A-043");
+                    org.assertj.core.api.Assertions.assertThat(answer.sourceCitations())
+                            .singleElement()
+                            .satisfies(source -> {
+                                org.assertj.core.api.Assertions.assertThat(source.textSnippet())
+                                        .contains("SHEET-B-043")
+                                        .doesNotContain("SHEET-A-043");
+                                org.assertj.core.api.Assertions.assertThat(source.metadata()).doesNotContainKey("parentChunkText");
+                            });
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void extractsQualifiedColumnTokenWithoutConflictingWithSiblingColumn() {
+        UUID pageId = UUID.randomUUID();
+        String query = "What right column token is configured?";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(), List.of(pageId), null, null);
+        Document document = new Document(
+                "Left column token: COLUMN-LEFT-048. Right column token: COLUMN-RIGHT-048.",
+                Map.of(
+                        "source", "two-column.pdf",
+                        "documentId", "kb::" + pageId,
+                        "chunkId", "column:c0",
+                        "parentChunkText", "Left column token: COLUMN-LEFT-048. Right column token: COLUMN-RIGHT-048."
+                )
+        );
+
+        when(ftsRepository.findIndexedByExplicitSources(eq(List.of(pageId)), eq(List.of()), eq(4), eq(query)))
+                .thenReturn(Mono.just(List.of(document)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> {
+                    org.assertj.core.api.Assertions.assertThat(answer.answer())
+                            .contains("COLUMN-RIGHT-048")
+                            .doesNotContain("COLUMN-LEFT-048")
+                            .doesNotContain("противореч");
+                    org.assertj.core.api.Assertions.assertThat(answer.sourceCitations())
+                            .singleElement()
+                            .satisfies(source -> org.assertj.core.api.Assertions.assertThat(source.metadata()).doesNotContainKey("parentChunkText"));
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void extractsCodeBlockTokenWithoutTreatingCodeBlockAsCodeAttribute() {
+        UUID pageId = UUID.randomUUID();
+        String query = "What code block token is configured?";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(), List.of(pageId), null, null);
+        Document document = new Document(
+                "Prose token: PROSE-050. ```js const token = \"CODEBLOCK-050\"; ```",
+                Map.of("source", "markdown.md", "documentId", "kb::" + pageId, "chunkId", "markdown:c0")
+        );
+
+        when(ftsRepository.findIndexedByExplicitSources(eq(List.of(pageId)), eq(List.of()), eq(4), eq(query)))
+                .thenReturn(Mono.just(List.of(document)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> org.assertj.core.api.Assertions.assertThat(answer.answer())
+                        .contains("CODEBLOCK-050")
+                        .doesNotContain("PROSE-050")
+                        .doesNotContain("не нашел"))
+                .verifyComplete();
+    }
+
+    @Test
+    void extractsMultipleRollbackCodesForExplicitComparison() {
+        UUID pageA = UUID.randomUUID();
+        UUID pageB = UUID.randomUUID();
+        String query = "What rollback codes differ across the selected files?";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(), List.of(pageA, pageB), null, null);
+        Document alpha = new Document(
+                "File A rollback code: BLUE-064.",
+                Map.of("source", "compare-a.txt", "documentId", "kb::" + pageA, "source_file_id", UUID.randomUUID().toString(), "chunkId", "compare-a:c0")
+        );
+        Document beta = new Document(
+                "File B rollback code: GREEN-064.",
+                Map.of("source", "compare-b.txt", "documentId", "kb::" + pageB, "source_file_id", UUID.randomUUID().toString(), "chunkId", "compare-b:c0")
+        );
+
+        when(ftsRepository.findIndexedByExplicitSources(eq(List.of(pageA, pageB)), eq(List.of()), eq(8), eq(query)))
+                .thenReturn(Mono.just(List.of(alpha, beta)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> {
+                    org.assertj.core.api.Assertions.assertThat(answer.answer())
+                            .contains("BLUE-064")
+                            .contains("GREEN-064")
+                            .doesNotContain("противореч");
+                    org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).hasSize(2);
+                    org.assertj.core.api.Assertions.assertThat(answer.modelName()).isEqualTo(FastRagAnswerService.FAST_INDEXED_MODEL_NAME);
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void answersSelectedVsUnselectedComparisonFromExplicitScopeOnly() {
+        UUID pageA = UUID.randomUUID();
+        String query = "Compare selected File A with unselected File B.";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(), List.of(pageA), null, null);
+        Document selected = new Document(
+                "Selected File A rollback code: SELECTED-065.",
+                Map.of("source", "selected-a.txt", "documentId", "kb::" + pageA, "source_file_id", UUID.randomUUID().toString(), "chunkId", "selected-a:c0")
+        );
+
+        when(ftsRepository.findIndexedByExplicitSources(eq(List.of(pageA)), eq(List.of()), eq(4), eq(query)))
+                .thenReturn(Mono.just(List.of(selected)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> {
+                    org.assertj.core.api.Assertions.assertThat(answer.answer())
+                            .contains("SELECTED-065")
+                            .doesNotContain("UNSELECTED-065");
+                    org.assertj.core.api.Assertions.assertThat(answer.sourceCitations())
+                            .singleElement()
+                            .satisfies(source -> org.assertj.core.api.Assertions.assertThat(source.textSnippet())
+                                    .contains("SELECTED-065")
+                                    .doesNotContain("UNSELECTED-065"));
+                    org.assertj.core.api.Assertions.assertThat(answer.modelName()).isEqualTo(FastRagAnswerService.FAST_INDEXED_MODEL_NAME);
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void listsSourcesForUnscopedExactIdentifierPageLookup() {
+        String query = "На каких страницах встречается информация UNSELECTED-065?";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(), List.of(), null, null);
+        Document firstPage = new Document(
+                "Unselected File B rollback code: UNSELECTED-065.",
+                Map.of("source", "Rollback audit page", "documentId", "kb::" + UUID.randomUUID(), "chunkId", "rollback-audit:c0")
+        );
+        Document secondPage = new Document(
+                "Release notes mention UNSELECTED-065 during rollback validation.",
+                Map.of("source", "Release notes page", "documentId", "kb::" + UUID.randomUUID(), "chunkId", "release-notes:c0")
+        );
+
+        when(factIndexService.lookup(eq(query), eq(12), anyList()))
+                .thenReturn(Mono.just(List.of()));
+        when(ftsRepository.searchByKeywords(eq(query), eq(4), eq(List.of("knowledge_page", "confluence_page", "external_research"))))
+                .thenReturn(Mono.just(List.of(firstPage, secondPage)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> {
+                    org.assertj.core.api.Assertions.assertThat(answer.answer())
+                            .contains("unselected-065")
+                            .contains("Rollback audit page")
+                            .contains("Release notes page")
+                            .doesNotContain("не нашел");
+                    org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).hasSize(2);
+                    org.assertj.core.api.Assertions.assertThat(answer.modelName()).isEqualTo(FastRagAnswerService.FAST_INDEXED_MODEL_NAME);
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void returnsNoAnswerForUnscopedRemovedSourceQueryWithoutIndexLookup() {
+        String query = "What stale source token is configured after source removal?";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(), List.of(), null, null);
+
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> {
+                    org.assertj.core.api.Assertions.assertThat(answer.answer()).contains("не нашел");
+                    org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).isEmpty();
+                })
+                .verifyComplete();
+        verify(ftsRepository, never()).searchByKeywords(anyString(), anyInt(), anyList());
+        verify(factIndexService, never()).lookup(anyString(), anyInt(), anyList());
+    }
+
+    @Test
+    void returnsNoAnswerForUnscopedPendingTokenQueryWithoutIndexLookup() {
+        String query = "What pending token is configured?";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(), List.of(), null, null);
+
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> {
+                    org.assertj.core.api.Assertions.assertThat(answer.answer()).contains("не нашел");
+                    org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).isEmpty();
+                    org.assertj.core.api.Assertions.assertThat(answer.modelName()).isEqualTo(FastRagAnswerService.FAST_INDEXED_MODEL_NAME);
+                })
+                .verifyComplete();
+        verify(ftsRepository, never()).searchByKeywords(anyString(), anyInt(), anyList());
+        verify(factIndexService, never()).lookup(anyString(), anyInt(), anyList());
+    }
+
+    @Test
+    void returnsControlledNoAnswerForConflictingExplicitIndexedSources() {
+        UUID alphaFileId = UUID.randomUUID();
+        UUID betaFileId = UUID.randomUUID();
+        String query = "What rollback code is configured?";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(alphaFileId, betaFileId), List.of(), null, null);
+        Document alpha = new Document(
+                "Rollback code: Blue-17.",
+                Map.of("source", "alpha.txt", "source_file_id", alphaFileId.toString(), "chunkId", "alpha:c0")
+        );
+        Document beta = new Document(
+                "Rollback code: Green-29.",
+                Map.of("source", "beta.txt", "source_file_id", betaFileId.toString(), "chunkId", "beta:c0")
+        );
+
+        allowFiles(alphaFileId, betaFileId);
+        when(ftsRepository.findIndexedByExplicitSources(eq(List.of()), eq(List.of(alphaFileId, betaFileId)), eq(8), eq(query)))
+                .thenReturn(Mono.just(List.of(alpha, beta)));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> {
+                    org.assertj.core.api.Assertions.assertThat(answer.answer()).contains("противоречив");
+                    org.assertj.core.api.Assertions.assertThat(answer.modelName()).isEqualTo(FastRagAnswerService.FAST_INDEXED_MODEL_NAME);
+                    org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).hasSize(2);
+                })
+                .verifyComplete();
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private void allowFiles(UUID... fileIds) {
+        when(securityContextAccessor.getCurrentUsername()).thenReturn(Mono.just("tester@example.com"));
+        when(fileMetadataRepository.findAllById(any(Iterable.class))).thenReturn(Flux.fromIterable(Arrays.stream(fileIds)
+                .map(fileId -> FileMetadata.builder()
+                        .id(fileId)
+                        .userName("tester@example.com")
+                        .fileName(fileId + ".txt")
+                        .filePath(fileId + ".txt")
+                        .mimeType("text/plain")
+                        .fileSize(128L)
+                        .build())
+                .toList()));
     }
 
     @Test
@@ -146,6 +841,102 @@ class FastRagAnswerServiceTest {
     }
 
     @Test
+    void answersIndexedUserFileLookupForCurrentUserWithoutExplicitAttachment() {
+        String query = "What MET-003 token is indexed?";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(), List.of(), null, null);
+        Document document = new Document(
+                "Indexed fact token: MET-003. Owner: Metrics QA.",
+                Map.of(
+                        "source", "metrics-003.txt",
+                        "chunkId", "kb-user-file:p0:c0",
+                        "doc_type", "user_file",
+                        "source_file_id", UUID.randomUUID().toString()
+                )
+        );
+
+        when(securityContextAccessor.getCurrentUsername()).thenReturn(Mono.just("tester@example.com"));
+        when(factIndexService.lookup(eq(query), eq(12), eq(List.of("knowledge_page", "confluence_page", "external_research"))))
+                .thenReturn(reactor.core.publisher.Mono.just(List.of()));
+        when(ftsRepository.searchByKeywords(
+                eq(query),
+                eq(4),
+                eq(List.of("knowledge_page", "confluence_page", "external_research", "user_file")),
+                eq(List.of()),
+                eq("tester@example.com")
+        )).thenReturn(reactor.core.publisher.Mono.just(List.of(document)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> {
+                    org.assertj.core.api.Assertions.assertThat(answer.answer()).contains("MET-003");
+                    org.assertj.core.api.Assertions.assertThat(answer.modelName()).isEqualTo(FastRagAnswerService.FAST_INDEXED_MODEL_NAME);
+                    org.assertj.core.api.Assertions.assertThat(answer.sourceCitations())
+                            .singleElement()
+                            .satisfies(source -> org.assertj.core.api.Assertions.assertThat(source.metadata())
+                                    .containsEntry("rag_fast_level", FastRagAnswerService.FAST_LEVEL_INDEXED));
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void returnsNoAnswerWhenPrivateUserLabelDoesNotMatchAccessibleIndexedChunks() {
+        String query = "What User B private token is configured?";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(), List.of(), null, null);
+        Document otherUserDocument = new Document(
+                "User A private token USERA-SECRET-015.",
+                Map.of("source", "user-a.txt", "chunkId", "kb-user-a:p0:c0", "doc_type", "knowledge_page")
+        );
+
+        when(securityContextAccessor.getCurrentUsername()).thenReturn(Mono.just("tester@example.com"));
+        when(factIndexService.lookup(eq(query), eq(12), eq(List.of("knowledge_page", "confluence_page", "external_research"))))
+                .thenReturn(reactor.core.publisher.Mono.just(List.of()));
+        when(ftsRepository.searchByKeywords(
+                eq(query),
+                eq(4),
+                eq(List.of("knowledge_page", "confluence_page", "external_research", "user_file")),
+                eq(List.of()),
+                eq("tester@example.com")
+        )).thenReturn(reactor.core.publisher.Mono.just(List.of(otherUserDocument)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> {
+                    org.assertj.core.api.Assertions.assertThat(answer.answer()).contains("не нашел");
+                    org.assertj.core.api.Assertions.assertThat(answer.answer()).doesNotContain("USERA-SECRET-015");
+                    org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).isEmpty();
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void doesNotAnswerSimilarIndexedTokenWhenExactIdentifierIsMissing() {
+        String query = "What MET-CORRUPT-038 token is configured?";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(), List.of(), null, null);
+        Document similar = new Document(
+                "Exact token: MET-FRESH-018.",
+                Map.of("source", "fresh.txt", "chunkId", "fresh:c0", "doc_type", "knowledge_page")
+        );
+
+        when(factIndexService.lookup(eq(query), eq(12), eq(List.of("knowledge_page", "confluence_page", "external_research"))))
+                .thenReturn(reactor.core.publisher.Mono.just(List.of()));
+        when(ftsRepository.searchByKeywords(eq(query), eq(4), eq(List.of("knowledge_page", "confluence_page", "external_research"))))
+                .thenReturn(reactor.core.publisher.Mono.just(List.of(similar)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> {
+                    org.assertj.core.api.Assertions.assertThat(answer.answer()).contains("не нашел");
+                    org.assertj.core.api.Assertions.assertThat(answer.answer()).doesNotContain("MET-FRESH-018");
+                    org.assertj.core.api.Assertions.assertThat(answer.modelName()).isEqualTo(FastRagAnswerService.FAST_INDEXED_MODEL_NAME);
+                    org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).isEmpty();
+                })
+                .verifyComplete();
+    }
+
+    @Test
     void fallsBackWhenIndexedChunkMatchIsWeak() {
         String query = "What SLA and owner does the Gold plan have?";
         RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(), List.of(), null, null);
@@ -160,6 +951,124 @@ class FastRagAnswerServiceTest {
                 .thenReturn(reactor.core.publisher.Mono.just(List.of(document)));
 
         StepVerifier.create(service.answer(request))
+                .verifyComplete();
+    }
+
+    @Test
+    void fallsBackWhenIndexedSnippetMissesRequestedAttribute() {
+        String query = "What SLA and owner does the Gold plan have?";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(), List.of(), null, null);
+        Document document = new Document(
+                "Facts table in prose: plan Gold has SLA 1 hour.",
+                Map.of("source", "Incomplete Indexed Facts", "chunkId", "kb-incomplete:p0:c0", "doc_type", "knowledge_page")
+        );
+
+        when(factIndexService.lookup(eq(query), eq(12), eq(List.of("knowledge_page", "confluence_page", "external_research"))))
+                .thenReturn(reactor.core.publisher.Mono.just(List.of()));
+        when(ftsRepository.searchByKeywords(eq(query), eq(4), eq(List.of("knowledge_page", "confluence_page", "external_research"))))
+                .thenReturn(reactor.core.publisher.Mono.just(List.of(document)));
+
+        StepVerifier.create(service.answer(request))
+                .verifyComplete();
+    }
+
+    @Test
+    void scopesIndexedLookupToQuotedSourceName() {
+        String query = "In source \"RAG UI Beta 20260624\", what API rate limit, rollback code and release gate owner are configured?";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(), List.of(), null, null);
+        Document betaDocument = new Document(
+                "RAG_UI_BETA_MARKER_20260624. API rate limit: 120 requests per minute. Rollback code: Blue-17. Release gate owner: Mira Ops.",
+                Map.of("source", "RAG UI Beta 20260624", "chunkId", "kb-beta:p0:c0", "doc_type", "knowledge_page")
+        );
+
+        when(factIndexService.lookup(
+                eq(query),
+                eq(12),
+                eq(List.of("knowledge_page", "confluence_page", "external_research")),
+                eq(List.of("RAG UI Beta 20260624"))
+        )).thenReturn(reactor.core.publisher.Mono.just(List.of()));
+        when(ftsRepository.searchByKeywords(
+                eq(query),
+                eq(4),
+                eq(List.of("knowledge_page", "confluence_page", "external_research")),
+                eq(List.of("RAG UI Beta 20260624"))
+        )).thenReturn(reactor.core.publisher.Mono.just(List.of(betaDocument)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> {
+                    org.assertj.core.api.Assertions.assertThat(answer.answer())
+                            .contains("120 requests per minute")
+                            .contains("Blue-17")
+                            .contains("Mira Ops")
+                            .doesNotContain("900 requests per minute")
+                            .doesNotContain("Support C");
+                    org.assertj.core.api.Assertions.assertThat(answer.modelName()).isEqualTo(FastRagAnswerService.FAST_INDEXED_MODEL_NAME);
+                    org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).hasSize(1);
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void returnsNoAnswerForSourceScopedIndexedAttributeMiss() {
+        String query = "In source \"RAG UI Beta 20260624\", what cache test code is configured?";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(), List.of(), null, null);
+        Document betaDocument = new Document(
+                "RAG_UI_BETA_MARKER_20260624. API rate limit: 120 requests per minute. Rollback code: Blue-17. Release gate owner: Mira Ops.",
+                Map.of("source", "RAG UI Beta 20260624", "chunkId", "kb-beta:p0:c0", "doc_type", "knowledge_page")
+        );
+
+        when(factIndexService.lookup(
+                eq(query),
+                eq(12),
+                eq(List.of("knowledge_page", "confluence_page", "external_research")),
+                eq(List.of("RAG UI Beta 20260624"))
+        )).thenReturn(reactor.core.publisher.Mono.just(List.of()));
+        when(ftsRepository.searchByKeywords(
+                eq(query),
+                eq(4),
+                eq(List.of("knowledge_page", "confluence_page", "external_research")),
+                eq(List.of("RAG UI Beta 20260624"))
+        )).thenReturn(reactor.core.publisher.Mono.just(List.of(betaDocument)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> {
+                    org.assertj.core.api.Assertions.assertThat(answer.answer()).contains("не нашел");
+                    org.assertj.core.api.Assertions.assertThat(answer.answer()).doesNotContain("Blue-17");
+                    org.assertj.core.api.Assertions.assertThat(answer.modelName()).isEqualTo(FastRagAnswerService.FAST_INDEXED_MODEL_NAME);
+                    org.assertj.core.api.Assertions.assertThat(answer.finalPrompt()).isEqualTo(FastRagAnswerService.FAST_INDEXED_PROMPT_MARKER);
+                    org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).hasSize(1);
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void extractsOwnerFromIndexedOwnedByPhrase() {
+        String query = "What owner does the Checkout service have?";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(), List.of(), null, null);
+        Document document = new Document(
+                "Checkout service is owned by Payments Team.",
+                Map.of("source", "Indexed Ownership", "chunkId", "kb-owner:p0:c0", "doc_type", "knowledge_page")
+        );
+
+        when(factIndexService.lookup(eq(query), eq(12), eq(List.of("knowledge_page", "confluence_page", "external_research"))))
+                .thenReturn(reactor.core.publisher.Mono.just(List.of()));
+        when(ftsRepository.searchByKeywords(eq(query), eq(4), eq(List.of("knowledge_page", "confluence_page", "external_research"))))
+                .thenReturn(reactor.core.publisher.Mono.just(List.of(document)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> {
+                    org.assertj.core.api.Assertions.assertThat(answer.answer()).contains("Owner: Payments Team.");
+                    org.assertj.core.api.Assertions.assertThat(answer.modelName()).isEqualTo(FastRagAnswerService.FAST_INDEXED_MODEL_NAME);
+                    org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).hasSize(1);
+                    org.assertj.core.api.Assertions.assertThat(answer.sourceCitations().get(0).metadata())
+                            .containsEntry("rag_fast_level", FastRagAnswerService.FAST_LEVEL_INDEXED);
+                })
                 .verifyComplete();
     }
 
@@ -214,6 +1123,71 @@ class FastRagAnswerServiceTest {
                     org.assertj.core.api.Assertions.assertThat(answer.sourceCitations().get(0).metadata())
                             .containsEntry("rag_fast_level", FastRagAnswerService.FAST_LEVEL_FACT_INDEX)
                             .containsEntry("source_version", "7");
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void answersRollbackCodeFactWithoutRequiringGenericCode() {
+        String query = "What rollback code is configured?";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(), List.of(), null, null);
+        UUID factId = UUID.randomUUID();
+        FastRagFact rollbackCode = new FastRagFact(
+                factId,
+                "kb::rollback",
+                "Indexed Rollback Facts",
+                "knowledge_page",
+                "11",
+                "Rollback",
+                "rollback_code",
+                "RB-42",
+                1.0,
+                "Rollback code: RB-42",
+                0,
+                20,
+                Map.of("doc_type", "knowledge_page", "page_id", "page-rollback")
+        );
+
+        when(factIndexService.lookup(eq(query), eq(12), eq(List.of("knowledge_page", "confluence_page", "external_research"))))
+                .thenReturn(reactor.core.publisher.Mono.just(List.of(rollbackCode)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> {
+                    org.assertj.core.api.Assertions.assertThat(answer.answer()).isEqualTo("Rollback code: RB-42.");
+                    org.assertj.core.api.Assertions.assertThat(answer.modelName()).isEqualTo(FastRagAnswerService.FAST_FACT_MODEL_NAME);
+                    org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).hasSize(1);
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void extractsExpandedTypedFactsFromIndexedChunk() {
+        String query = "What support tier, data retention, maintenance window and support channel are configured?";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(), List.of(), null, null);
+        Document document = new Document(
+                "Support tier: Tier-2. Data retention: 90 days. Maintenance window: Sunday 02:00 UTC. Support channel: Slack #ops.",
+                Map.of("source", "Expanded Typed Facts", "chunkId", "kb-expanded:p0:c0", "doc_type", "knowledge_page")
+        );
+
+        when(factIndexService.lookup(eq(query), eq(12), eq(List.of("knowledge_page", "confluence_page", "external_research"))))
+                .thenReturn(reactor.core.publisher.Mono.just(List.of()));
+        when(ftsRepository.searchByKeywords(eq(query), eq(4), eq(List.of("knowledge_page", "confluence_page", "external_research"))))
+                .thenReturn(reactor.core.publisher.Mono.just(List.of(document)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> {
+                    org.assertj.core.api.Assertions.assertThat(answer.answer())
+                            .contains("Support tier: Tier-2.")
+                            .contains("Data retention: 90 days.")
+                            .contains("Maintenance window: Sunday 02:00 UTC.")
+                            .contains("Support channel: Slack #ops.");
+                    org.assertj.core.api.Assertions.assertThat(answer.modelName()).isEqualTo(FastRagAnswerService.FAST_INDEXED_MODEL_NAME);
+                    org.assertj.core.api.Assertions.assertThat(answer.finalPrompt()).isEqualTo(FastRagAnswerService.FAST_INDEXED_PROMPT_MARKER);
+                    org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).hasSize(1);
                 })
                 .verifyComplete();
     }

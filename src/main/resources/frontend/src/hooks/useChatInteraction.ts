@@ -9,14 +9,46 @@ import { useFileSelectionStore } from '../state/useFileSelectionStore';
 import { useFileUpload } from '../features/knowledge/hooks/useFileUpload';
 import { cleanLlmResponse } from '../utils/formatters';
 
+const hasIds = (ids?: string[]) => Array.isArray(ids) && ids.length > 0;
+
+const attachmentIds = (message: Message, type: 'FILE' | 'KNOWLEDGE') =>
+    message.attachments
+        ?.filter(attachment => attachment.type === type)
+        .map(attachment => attachment.id)
+        .filter(Boolean) ?? [];
+
+const latestAgentSourceContext = (messages: Message[]) => {
+    for (let index = messages.length - 1; index >= 0; index -= 1) {
+        const message = messages[index];
+        if (message.type !== 'user') {
+            continue;
+        }
+
+        const fileIds = hasIds(message.fileIds) ? message.fileIds : attachmentIds(message, 'FILE');
+        const knowledgePageIds = hasIds(message.knowledgePageIds) ? message.knowledgePageIds : attachmentIds(message, 'KNOWLEDGE');
+
+        if (hasIds(fileIds) || hasIds(knowledgePageIds)) {
+            return {
+                fileIds: hasIds(fileIds) ? fileIds : undefined,
+                knowledgePageIds: hasIds(knowledgePageIds) ? knowledgePageIds : undefined,
+            };
+        }
+    }
+
+    return {};
+};
+
 const useFileAttachment = (sessionId: string) => {
     const { uploadFilesAsync, isUploading } = useFileUpload();
-    const { toggleSelection } = useFileSelectionStore();
+    const { toggleSelection, getSelectedIds } = useFileSelectionStore();
 
     const handleUploadAndAttach = useCallback((file: File) => {
         const promise = uploadFilesAsync([file]).then(({ successful }) => {
             if (successful.length > 0) {
-                toggleSelection(sessionId, successful[0].id);
+                const uploadedFileId = successful[0].id;
+                if (!getSelectedIds(sessionId).has(uploadedFileId)) {
+                    toggleSelection(sessionId, uploadedFileId);
+                }
             }
         });
 
@@ -25,7 +57,7 @@ const useFileAttachment = (sessionId: string) => {
             success: 'Файл успешно загружен и прикреплен.',
             error: 'Ошибка при загрузке файла.',
         });
-    }, [uploadFilesAsync, sessionId, toggleSelection]);
+    }, [getSelectedIds, uploadFilesAsync, sessionId, toggleSelection]);
 
     return { handleUploadAndAttach, isUploading };
 };
@@ -53,12 +85,21 @@ const useMessageSender = (sessionId: string) => {
 
     const sendMessage = useCallback((inputText: string, fileIds?: string[], knowledgePageIds?: string[], promptUsages?: PromptUsage[], modelName?: string, interactionMode: ChatInteractionMode = 'CHAT', agentMentions?: ChatAgentMention[]) => {
         const historyBeforeSend = queryClient.getQueryData<Message[]>(['messages', sessionId]) || [];
+        const shouldInheritAgentSourceContext = interactionMode === 'AGENT'
+            && fileIds === undefined
+            && knowledgePageIds === undefined;
+        const inheritedSourceContext = shouldInheritAgentSourceContext
+            ? latestAgentSourceContext(historyBeforeSend)
+            : {};
+        const resolvedFileIds = hasIds(fileIds) ? fileIds : inheritedSourceContext.fileIds ?? fileIds;
+        const resolvedKnowledgePageIds = hasIds(knowledgePageIds) ? knowledgePageIds : inheritedSourceContext.knowledgePageIds ?? knowledgePageIds;
         const userMessage: Message = {
             id: uuidv4(),
             type: 'user',
             text: inputText,
             createdAt: new Date().toISOString(),
-            fileIds,
+            fileIds: resolvedFileIds,
+            knowledgePageIds: resolvedKnowledgePageIds,
             promptUsages,
             agentMentions,
             modelName,
@@ -98,7 +139,7 @@ const useMessageSender = (sessionId: string) => {
             });
         });
 
-        startStream(sessionId, inputText, assistantMessage.id, [...historyBeforeSend, userMessage], fileIds, knowledgePageIds, undefined, promptUsages, modelName, interactionMode, agentMentions);
+        startStream(sessionId, inputText, assistantMessage.id, [...historyBeforeSend, userMessage], resolvedFileIds, resolvedKnowledgePageIds, undefined, promptUsages, modelName, interactionMode, agentMentions);
     }, [queryClient, sessionId, startStream]);
 
     const regenerateMessage = useCallback((messageToRegenerate: Message, currentMessages: Message[]) => {
@@ -152,7 +193,7 @@ const useMessageSender = (sessionId: string) => {
         }
 
         const modelName = userMessage.modelName ?? (messageToRegenerate.type === 'assistant' ? messageToRegenerate.generationStats?.model : undefined);
-        startStream(sessionId, userMessage.text, newAssistantMessage.id, historySlice, userMessage.fileIds, undefined, parentMessageId, userMessage.promptUsages, modelName, userMessage.interactionMode, userMessage.agentMentions);
+        startStream(sessionId, userMessage.text, newAssistantMessage.id, historySlice, userMessage.fileIds, userMessage.knowledgePageIds, parentMessageId, userMessage.promptUsages, modelName, userMessage.interactionMode, userMessage.agentMentions);
     }, [activateBranchInCache, queryClient, sessionId, startStream]);
 
     return { sendMessage, regenerateMessage, stopStream };

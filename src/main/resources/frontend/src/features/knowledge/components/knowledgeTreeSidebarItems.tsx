@@ -1,5 +1,6 @@
-import { ExternalLink, Loader2, MoveRight, Pencil, Plus, TextCursorInput, Trash2 } from 'lucide-react';
-import type { ProjectSidebarItem } from '../../../components/project-sidebar';
+import type { MouseEvent, ReactNode } from 'react';
+import { ChevronRight, ExternalLink, Loader2, MoveRight, Pencil, Plus, TextCursorInput, Trash2 } from 'lucide-react';
+import type { NavigationListEntry } from '../../../components/navigation-list';
 import type { UnifiedItem } from '../types';
 import { toSidebarId } from './knowledgeTreeSidebarModel';
 
@@ -11,6 +12,8 @@ interface BuildKnowledgeSidebarItemsOptions {
   deletingPageId: string | null;
   showEditActions: boolean;
   spinnerClassName: string;
+  treeToggleClassName: string;
+  treeToggleSpacerClassName: string;
   getOpenHref: (item: UnifiedItem) => string;
   onOpenTreeItem: (item: UnifiedItem) => void;
   onOpenRenamePageModal: (item: UnifiedItem) => void;
@@ -21,6 +24,79 @@ interface BuildKnowledgeSidebarItemsOptions {
   onToggleTreeNodeCollapsed: (treeNodeId: string) => void;
 }
 
+const normalizeDescription = (value?: string | null) => {
+  return value?.replace(/\s+/g, ' ').trim();
+};
+
+const getItemDescription = (item: UnifiedItem) => {
+  if (item.type === 'folder') {
+    return 'Раздел базы знаний';
+  }
+
+  if (item.type === 'file') {
+    return normalizeDescription(item.mimeType) || 'Файл базы знаний';
+  }
+
+  return normalizeDescription(item.content) || 'Страница базы знаний';
+};
+
+const getItemTypeSearchLabel = (item: UnifiedItem) => {
+  if (item.type === 'page') {
+    return 'страница';
+  }
+
+  if (item.type === 'file') {
+    return 'файл';
+  }
+
+  return 'раздел';
+};
+
+const buildTreeLeadingControl = ({
+  item,
+  hasNestedItems,
+  isCollapsed,
+  treeToggleClassName,
+  treeToggleSpacerClassName,
+  onToggleTreeNodeCollapsed,
+}: {
+  item: UnifiedItem;
+  hasNestedItems: boolean;
+  isCollapsed: boolean;
+  treeToggleClassName: string;
+  treeToggleSpacerClassName: string;
+  onToggleTreeNodeCollapsed: (treeNodeId: string) => void;
+}): ReactNode => {
+  if (!item.treeNodeId) {
+    return undefined;
+  }
+
+  if (!hasNestedItems) {
+    return <span className={treeToggleSpacerClassName} aria-hidden="true" />;
+  }
+
+  const handleToggle = (event: MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    onToggleTreeNodeCollapsed(item.treeNodeId!);
+  };
+
+  return (
+    <button
+      type="button"
+      className={treeToggleClassName}
+      aria-label={isCollapsed ? 'Показать вложения' : 'Скрыть вложения'}
+      aria-expanded={!isCollapsed}
+      data-expanded={!isCollapsed ? 'true' : undefined}
+      data-button-height="auto"
+      data-button-width="auto"
+      onClick={handleToggle}
+    >
+      <ChevronRight size={12} />
+    </button>
+  );
+};
+
 export function buildKnowledgeSidebarItems({
   displayedItems,
   pageNodeIdsWithChildren,
@@ -29,6 +105,8 @@ export function buildKnowledgeSidebarItems({
   deletingPageId,
   showEditActions,
   spinnerClassName,
+  treeToggleClassName,
+  treeToggleSpacerClassName,
   getOpenHref,
   onOpenTreeItem,
   onOpenRenamePageModal,
@@ -37,12 +115,13 @@ export function buildKnowledgeSidebarItems({
   onDeletePage,
   onEditTreeItem,
   onToggleTreeNodeCollapsed,
-}: BuildKnowledgeSidebarItemsOptions): ProjectSidebarItem[] {
+}: BuildKnowledgeSidebarItemsOptions): NavigationListEntry[] {
   return displayedItems.map((item) => {
     const hasNestedItems = item.type === 'page'
       && Boolean(item.treeNodeId && pageNodeIdsWithChildren.has(item.treeNodeId));
     const isCollapsed = Boolean(item.treeNodeId && collapsedTreeNodeIds.has(item.treeNodeId));
     const isDeletingPage = deletingPageId === item.id;
+    const description = getItemDescription(item);
     const itemActions = item.type === 'folder'
       ? []
       : [
@@ -110,14 +189,24 @@ export function buildKnowledgeSidebarItems({
       id: toSidebarId(item),
       title: item.title,
       href: getOpenHref(item),
-      showIcon: false,
-      depth: item.treeDepth ?? 0,
-      canHaveChildren: item.type !== 'file',
-      treeToggleLabel: hasNestedItems ? (isCollapsed ? 'Показать вложения' : 'Скрыть вложения') : undefined,
-      treeToggleExpanded: hasNestedItems ? !isCollapsed : undefined,
-      onTreeToggle: hasNestedItems && item.treeNodeId
-        ? () => onToggleTreeNodeCollapsed(item.treeNodeId!)
-        : undefined,
+      description,
+      indentLevel: item.treeDepth ?? 0,
+      leadingControl: buildTreeLeadingControl({
+        item,
+        hasNestedItems,
+        isCollapsed,
+        treeToggleClassName,
+        treeToggleSpacerClassName,
+        onToggleTreeNodeCollapsed,
+      }),
+      searchText: [
+        item.title,
+        description,
+        getItemTypeSearchLabel(item),
+        item.fileName ?? '',
+        item.mimeType ?? '',
+        item.status ?? '',
+      ].join(' '),
       actions,
     };
   });

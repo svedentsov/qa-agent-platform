@@ -46,6 +46,37 @@
   transition: border-color 0.2s ease-in-out;
 }
 
+.searchActionTop {
+  gap: var(--density-gap);
+}
+
+.searchActionRow {
+  display: flex;
+  align-items: center;
+  gap: var(--density-gap);
+  width: 100%;
+  min-width: 0;
+}
+
+.searchInputInRow {
+  --search-height: 32px;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: none;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .sectionHeader {
   display: flex;
   align-items: center;
@@ -66,7 +97,13 @@
   align-items: center;
   justify-content: center;
   width: 32px;
+  min-width: 32px;
+  max-width: 32px;
   height: 32px;
+  min-height: 32px;
+  max-height: 32px;
+  flex: 0 0 32px;
+  aspect-ratio: 1 / 1;
   border-radius: var(--radius);
   border: none;
   background-color: hsl(var(--primary));

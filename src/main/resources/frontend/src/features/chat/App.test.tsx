@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 
@@ -77,10 +77,10 @@ const messages = [
 const createControllerState = (
   isScrollable: boolean,
   scrollOverrides: Partial<{ isAtTop: boolean; isAtBottom: boolean }> = {},
-  stateOverrides: Partial<{ isStreaming: boolean }> = {}
+  stateOverrides: Partial<{ isStreaming: boolean; messages: any[] }> = {}
 ) => ({
   state: {
-    messages,
+    messages: stateOverrides.messages ?? messages,
     isDragging: false,
     isLoading: false,
     error: null,
@@ -204,5 +204,34 @@ describe('App chat scroll controls', () => {
     render(<App sessionId="session-1" />);
 
     expect(document.querySelector('[class*="chatScrollControls"]')).toBeNull();
+  });
+
+  it('uses fast-route duration instead of a zero-token chip when only duration is available', () => {
+    mocks.useChatController.mockReturnValue(createControllerState(false, {}, {
+      messages: [
+        messages[0],
+        {
+          ...messages[1],
+          generationStats: {
+            model: 'fast-indexed-extractive',
+            totalTokens: 0,
+            durationMs: 8,
+            tokensPerSecond: 0,
+          },
+        },
+      ],
+    }));
+
+    render(<App sessionId="session-1" />);
+
+    expect(screen.getByRole('button', { name: 'Показать детали метрик' }).textContent).toBe('8 ms');
+    expect(screen.queryByText('0 токенов')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Показать детали метрик' }));
+
+    expect(screen.getByText('Длительность')).toBeTruthy();
+    expect(screen.getAllByText('8 ms').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('нет данных').length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText('0,00 ток/с')).toBeNull();
   });
 });

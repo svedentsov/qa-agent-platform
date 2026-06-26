@@ -20,10 +20,16 @@ import { useChatPreferencesStore } from '../../state/useChatPreferencesStore';
 import { useDebounce } from '../../hooks/useDebounce';
 import { ChatMessage } from './components/ChatMessage';
 import { ChatInput } from './components/ChatInput';
-import { ChatItemRenameForm } from './components/molecules/ChatItemRenameForm';
+import { NavigationItemRenameForm } from '../../components/navigation-list';
 import { Tooltip } from '../../components/Tooltip';
 import { ScrollOverlay } from '../../components/scroll/organisms/ScrollOverlay';
 import { useChatTurnMarkers } from './hooks/useChatTurnMarkers';
+import {
+  formatGenerationDuration,
+  formatTokenSpeed,
+  formatTokenTotal,
+  summarizeMessageGenerationStats,
+} from './utils/generationStats';
 import styles from './App.module.css';
 import chatViewStyles from '../../components/markdown/ChatMarkdownView.module.css';
 
@@ -39,18 +45,39 @@ interface AppProps {
 type ChatScrollLongPressDirection = 'up' | 'down';
 
 const CHAT_SCROLL_LONG_PRESS_DELAY_MS = 500;
+const CODEX_E2E_CHAT_SEND_PARAM = 'codexE2eChatSend';
 
-const pluralRu = (count: number, one: string, few: string, many: string) => {
-  const abs = Math.abs(count);
-  const mod10 = abs % 10;
-  const mod100 = abs % 100;
-  if (mod10 === 1 && mod100 !== 11) {
-    return one;
+const isLocalE2EHost = () => {
+  if (typeof window === 'undefined') {
+    return false;
   }
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
-    return few;
+
+  return ['localhost', '127.0.0.1', '[::1]', '::1'].includes(window.location.hostname);
+};
+
+const stringIdsOrUndefined = (value: unknown): string[] | undefined => {
+  if (!Array.isArray(value)) {
+    return undefined;
   }
-  return many;
+
+  return value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
+};
+
+const parseCodexE2EChatPayload = (rawPayload: string) => {
+  const parsed = JSON.parse(rawPayload) as Record<string, unknown>;
+  const text = typeof parsed.text === 'string' ? parsed.text : '';
+  const interactionMode = parsed.interactionMode === 'AGENT' ? 'AGENT' : 'CHAT';
+  const modelName = typeof parsed.modelName === 'string' && parsed.modelName.trim().length > 0
+    ? parsed.modelName
+    : undefined;
+
+  return {
+    text,
+    fileIds: stringIdsOrUndefined(parsed.fileIds),
+    knowledgePageIds: stringIdsOrUndefined(parsed.knowledgePageIds),
+    modelName,
+    interactionMode,
+  };
 };
 
 export const App: FC<AppProps> = ({
@@ -62,6 +89,7 @@ export const App: FC<AppProps> = ({
   onRenameChat,
 }) => {
   const { state, actions, refs, scroll } = useChatController({ sessionId });
+  const sendMessage = actions.sendMessage;
   const headerTitle = chatTitle?.trim() || 'ChatGPT';
   const [isRenamingTitle, setIsRenamingTitle] = useState(false);
   const [draftChatName, setDraftChatName] = useState(headerTitle);
@@ -73,6 +101,7 @@ export const App: FC<AppProps> = ({
   const scrollButtonLongPressDirectionRef = useRef<ChatScrollLongPressDirection | null>(null);
   const scrollButtonLongPressActivatedRef = useRef(false);
   const skipScrollButtonClickRef = useRef(false);
+  const processedE2EPayloadRef = useRef<string | null>(null);
   const [composerOverlayHeight, setComposerOverlayHeight] = useState(128);
   const [isComposerHovered, setIsComposerHovered] = useState(false);
   const [activeScrollButtonLongPress, setActiveScrollButtonLongPress] = useState<ChatScrollLongPressDirection | null>(null);
@@ -116,33 +145,13 @@ export const App: FC<AppProps> = ({
     ? 'РџСЂРѕРєСЂСѓС‚РёС‚СЊ Рє СЃР»РµРґСѓСЋС‰РµРјСѓ СЃРѕРѕР±С‰РµРЅРёСЋ РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ'
     : 'РџСЂРѕРєСЂСѓС‚РёС‚СЊ РІ РЅРёР· С‡Р°С‚Р°';
   const messageCountLabel = `${state.messages.length.toLocaleString('ru-RU')} сообщений`;
-  const tokenSummary = useMemo(() => {
-    const stats = state.messages
-      .map(message => message.generationStats)
-      .filter((statsItem): statsItem is NonNullable<typeof statsItem> => Boolean(statsItem));
-    const totalTokens = stats.reduce((sum, statsItem) => sum + (statsItem.totalTokens || 0), 0);
-    const totalDurationMs = stats.reduce((sum, statsItem) => sum + (statsItem.durationMs || 0), 0);
-    const latestModel = stats.length > 0 ? stats[stats.length - 1].model : null;
-    const tokensPerSecond = totalDurationMs > 0 ? totalTokens / (totalDurationMs / 1000) : 0;
-
-    return {
-      totalTokens,
-      totalDurationMs,
-      latestModel,
-      responseCount: stats.length,
-      tokensPerSecond,
-    };
-  }, [state.messages]);
-  const formattedTokenCount = tokenSummary.totalTokens.toLocaleString('ru-RU');
-  const tokenNoun = pluralRu(tokenSummary.totalTokens, 'токен', 'токена', 'токенов');
-  const formattedTokenSpeed = tokenSummary.tokensPerSecond.toLocaleString('ru-RU', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-  const formattedDuration = `${(tokenSummary.totalDurationMs / 1000).toLocaleString('ru-RU', {
-    minimumFractionDigits: tokenSummary.totalDurationMs >= 10000 ? 1 : 2,
-    maximumFractionDigits: tokenSummary.totalDurationMs >= 10000 ? 1 : 2,
-  })} с`;
+  const tokenSummary = useMemo(() => summarizeMessageGenerationStats(state.messages), [state.messages]);
+  const formattedTokenCount = formatTokenTotal(tokenSummary.totalTokens) ?? 'нет данных';
+  const formattedTokenSpeed = formatTokenSpeed(tokenSummary.tokensPerSecond) ?? 'нет данных';
+  const formattedDuration = formatGenerationDuration(tokenSummary.totalDurationMs) ?? 'нет данных';
+  const tokenChipLabel = formatTokenTotal(tokenSummary.totalTokens)
+    ?? formatGenerationDuration(tokenSummary.totalDurationMs)
+    ?? 'нет метрик';
   const layoutButtonTitle = contentLayout === 'centered' ? 'Макет: по центру' : 'Макет: на всю ширину';
   const metricsButtonTitle = showGenerationMetrics ? 'Метрики генерации: показывать' : 'Метрики генерации: скрывать';
   const chatContainerStyle = useMemo(() => ({
@@ -155,6 +164,42 @@ export const App: FC<AppProps> = ({
       setDraftChatName(headerTitle);
     }
   }, [headerTitle, isRenamingTitle]);
+
+  useEffect(() => {
+    if (!isLocalE2EHost() || state.isLoading || state.isStreaming) {
+      return;
+    }
+
+    const url = new URL(window.location.href);
+    const rawPayload = url.searchParams.get(CODEX_E2E_CHAT_SEND_PARAM);
+    if (!rawPayload || processedE2EPayloadRef.current === rawPayload) {
+      return;
+    }
+
+    try {
+      const payload = parseCodexE2EChatPayload(rawPayload);
+      const hasText = payload.text.trim().length > 0;
+      const hasFiles = (payload.fileIds?.length ?? 0) > 0;
+      const hasKnowledge = (payload.knowledgePageIds?.length ?? 0) > 0;
+      if (!hasText && !hasFiles && !hasKnowledge) {
+        return;
+      }
+
+      processedE2EPayloadRef.current = rawPayload;
+      url.searchParams.delete(CODEX_E2E_CHAT_SEND_PARAM);
+      window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+      sendMessage(
+        payload.text,
+        payload.fileIds,
+        payload.knowledgePageIds,
+        undefined,
+        payload.modelName,
+        payload.interactionMode,
+      );
+    } catch (error) {
+      console.warn('Failed to process Codex E2E chat payload:', error);
+    }
+  }, [sendMessage, state.isLoading, state.isStreaming]);
 
   useEffect(() => {
     if (!isTokenDetailsOpen) {
@@ -421,7 +466,7 @@ export const App: FC<AppProps> = ({
           <div className={styles.headerTitleWrap}>
             <div className={styles.headerTitleLine}>
               {isRenamingTitle && onRenameChat ? (
-                <ChatItemRenameForm
+                <NavigationItemRenameForm
                   value={draftChatName}
                   onChange={setDraftChatName}
                   onSubmit={submitInlineRename}
@@ -456,7 +501,7 @@ export const App: FC<AppProps> = ({
               )}
             </div>
             <div className={styles.tokenContainer} ref={tokenDetailsRef}>
-              <Tooltip content="Детали токенов" position="bottom">
+              <Tooltip content="Детали метрик" position="bottom">
                 <button
                   type="button"
                   data-button-height="auto"
@@ -464,13 +509,13 @@ export const App: FC<AppProps> = ({
                   className={styles.tokenChip}
                   onClick={() => setIsTokenDetailsOpen(isOpen => !isOpen)}
                   aria-expanded={isTokenDetailsOpen}
-                  aria-label="Показать детали токенов"
+                  aria-label="Показать детали метрик"
                 >
-                  {formattedTokenCount} {tokenNoun}
+                  {tokenChipLabel}
                 </button>
               </Tooltip>
               {isTokenDetailsOpen && (
-                <div className={styles.tokenDetailsPopover} role="dialog" aria-label="Детали токенов">
+                <div className={styles.tokenDetailsPopover} role="dialog" aria-label="Детали метрик">
                   <div className={styles.tokenDetailsRow}>
                     <span>Всего токенов</span>
                     <strong>{formattedTokenCount}</strong>
@@ -489,7 +534,7 @@ export const App: FC<AppProps> = ({
                   </div>
                   <div className={styles.tokenDetailsRow}>
                     <span>Скорость</span>
-                    <strong>{formattedTokenSpeed} ток/с</strong>
+                    <strong>{formattedTokenSpeed}</strong>
                   </div>
                 </div>
               )}

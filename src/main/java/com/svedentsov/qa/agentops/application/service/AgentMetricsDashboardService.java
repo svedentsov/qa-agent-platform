@@ -1223,23 +1223,23 @@ public class AgentMetricsDashboardService {
             return scale(value, 1).toPlainString() + "%";
         }
         if ("s".equals(unit)) {
-            return scale(value, 3).toPlainString() + " \u0441\u0435\u043a";
+            return scale(value, 3).toPlainString() + " сек";
         }
         return value.stripTrailingZeros().toPlainString();
     }
 
     private String kpiTitle(String key, String fallback) {
         return switch (key) {
-            case "overall_score" -> "\u0418\u0442\u043e\u0433\u043e\u0432\u044b\u0439 \u0431\u0430\u043b\u043b";
-            case "success_rate" -> "\u0423\u0441\u043f\u0435\u0448\u043d\u043e\u0441\u0442\u044c";
-            case "reliability" -> "\u041d\u0430\u0434\u0435\u0436\u043d\u043e\u0441\u0442\u044c";
-            case "safety" -> "\u0411\u0435\u0437\u043e\u043f\u0430\u0441\u043d\u043e\u0441\u0442\u044c";
-            case "total_cost_usd" -> "\u0421\u0442\u043e\u0438\u043c\u043e\u0441\u0442\u044c";
-            case "p95_latency_sec" -> "p95 \u0437\u0430\u0434\u0435\u0440\u0436\u043a\u0430";
-            case "total_tokens" -> "\u0422\u043e\u043a\u0435\u043d\u044b";
-            case "scenario_coverage" -> "\u041f\u043e\u043a\u0440\u044b\u0442\u0438\u0435 \u0441\u0446\u0435\u043d\u0430\u0440\u0438\u0435\u0432";
-            case "drift_risk" -> "\u0420\u0438\u0441\u043a \u0434\u0440\u0438\u0444\u0442\u0430";
-            case "hard_gate_violations" -> "\u041d\u0430\u0440\u0443\u0448\u0435\u043d\u0438\u044f \u0436\u0435\u0441\u0442\u043a\u0438\u0445 \u043e\u0433\u0440\u0430\u043d\u0438\u0447\u0435\u043d\u0438\u0439";
+            case "overall_score" -> "Итоговый балл";
+            case "success_rate" -> "Успешность";
+            case "reliability" -> "Надежность";
+            case "safety" -> "Безопасность";
+            case "total_cost_usd" -> "Стоимость";
+            case "p95_latency_sec" -> "p95 задержка";
+            case "total_tokens" -> "Токены";
+            case "scenario_coverage" -> "Покрытие сценариев";
+            case "drift_risk" -> "Риск дрифта";
+            case "hard_gate_violations" -> "Нарушения жестких ограничений";
             default -> fallback;
         };
     }
@@ -1248,12 +1248,12 @@ public class AgentMetricsDashboardService {
             return null;
         }
         if (value.compareTo(BigDecimal.valueOf(0.1)) <= 0) {
-            return "\u041d\u0438\u0437\u043a\u0438\u0439";
+            return "Низкий";
         }
         if (value.compareTo(BigDecimal.valueOf(0.2)) <= 0) {
-            return "\u0421\u0440\u0435\u0434\u043d\u0438\u0439";
+            return "Средний";
         }
-        return "\u0412\u044b\u0441\u043e\u043a\u0438\u0439";
+        return "Высокий";
     }
 
     private boolean matches(String filter, String value) {
