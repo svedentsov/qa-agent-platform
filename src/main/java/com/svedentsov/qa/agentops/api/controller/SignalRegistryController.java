@@ -27,14 +27,14 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/agentops/signals")
 @RequiredArgsConstructor
-@Tag(name = "AgentOps Signal Registry", description = "Raw and derived signals used by AgentOps metrics")
+@Tag(name = "Реестр сигналов AgentOps", description = "Сырые и производные сигналы, используемые метриками AgentOps")
 public class SignalRegistryController {
 
     private final RawSignalRegistryService signalRegistryService;
     private final AgentOpsPermissionService permissionService;
 
     @GetMapping
-    @Operation(summary = "Search signals")
+    @Operation(summary = "Найти сигналы")
     public Mono<RawSignalRegistryResponse> searchSignals(
             @RequestParam(required = false) String query,
             @RequestParam(required = false) String signalType,
@@ -69,7 +69,7 @@ public class SignalRegistryController {
     }
 
     @GetMapping("/filters")
-    @Operation(summary = "Get signal registry filters")
+    @Operation(summary = "Получить фильтры реестра сигналов")
     public Mono<RawSignalRegistryResponse.RawSignalFiltersResponse> getFilters(
             @RequestParam(required = false) String signalType
     ) {
@@ -78,16 +78,16 @@ public class SignalRegistryController {
     }
 
     @PostMapping
-    @Operation(summary = "Create signal")
+    @Operation(summary = "Создать сигнал")
     public Mono<RawSignalRegistryResponse.RawSignalDetailResponse> createSignal(@RequestBody SignalUpsertRequest request) {
         return permissionService.require("AGENTOPS_MANAGE")
                 .then(signalRegistryService.createSignal(request));
     }
 
     @GetMapping("/{signalId}")
-    @Operation(summary = "Get signal details")
+    @Operation(summary = "Получить детали сигнала")
     public Mono<RawSignalRegistryResponse.RawSignalDetailResponse> getSignalDetail(
-            @Parameter(description = "Signal id")
+            @Parameter(description = "Идентификатор сигнала")
             @PathVariable UUID signalId
     ) {
         return permissionService.require("AGENTOPS_VIEW")
@@ -95,7 +95,7 @@ public class SignalRegistryController {
     }
 
     @PutMapping("/{signalId}")
-    @Operation(summary = "Update signal")
+    @Operation(summary = "Обновить сигнал")
     public Mono<RawSignalRegistryResponse.RawSignalDetailResponse> updateSignal(
             @PathVariable UUID signalId,
             @RequestBody SignalUpsertRequest request
@@ -105,7 +105,7 @@ public class SignalRegistryController {
     }
 
     @PatchMapping("/{signalId}/status")
-    @Operation(summary = "Update signal status")
+    @Operation(summary = "Обновить статус сигнала")
     public Mono<RawSignalRegistryResponse.RawSignalDetailResponse> updateSignalStatus(
             @PathVariable UUID signalId,
             @RequestBody SignalStatusUpdateRequest request
@@ -115,7 +115,7 @@ public class SignalRegistryController {
     }
 
     @PutMapping("/{signalId}/metric-links")
-    @Operation(summary = "Replace signal metric links")
+    @Operation(summary = "Заменить связи сигнала с метриками")
     public Mono<RawSignalRegistryResponse.RawSignalDetailResponse> updateSignalMetricLinks(
             @PathVariable UUID signalId,
             @RequestBody SignalMetricLinksUpdateRequest request
@@ -125,7 +125,7 @@ public class SignalRegistryController {
     }
 
     @GetMapping("/{signalId}/runs")
-    @Operation(summary = "Get related runs for signal")
+    @Operation(summary = "Получить связанные с сигналом запуски")
     public Flux<RawSignalRegistryResponse.RelatedRunDto> getSignalRuns(
             @PathVariable UUID signalId,
             @RequestParam(defaultValue = "50") int limit
@@ -135,7 +135,7 @@ public class SignalRegistryController {
     }
 
     @GetMapping("/{signalId}/history")
-    @Operation(summary = "Get signal change history")
+    @Operation(summary = "Получить историю изменений сигнала")
     public Flux<RawSignalRegistryResponse.SignalHistoryEventDto> getSignalHistory(
             @PathVariable UUID signalId,
             @RequestParam(defaultValue = "50") int limit

@@ -1,6 +1,6 @@
 import React, { FC, useCallback, useEffect, useMemo, useState } from 'react';
 import { FlaskConical, Layers, Pencil, Trash2, WandSparkles } from 'lucide-react';
-import { AgentCategory, AgentDefinition, AgentLevel } from '../../types';
+import type { AgentCategory, AgentDefinition, AgentLevel } from './types';
 import { useAgentsPageStore } from './useAgentsPageStore';
 import { usePageTitleStore } from '../../state/usePageTitleStore';
 import { useRouter } from '../../hooks/useRouter';

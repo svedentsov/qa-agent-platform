@@ -21,14 +21,14 @@ const LANGUAGE_LABELS: Record<string, string> = {
   markdown: 'Markdown',
   mermaid: 'Mermaid',
   md: 'Markdown',
-  plaintext: 'Plain Text',
+  plaintext: 'Обычный текст',
   py: 'Python',
   python: 'Python',
   rust: 'Rust',
   sh: 'Bash',
   shell: 'Bash',
   sql: 'SQL',
-  text: 'Plain Text',
+  text: 'Обычный текст',
   ts: 'TypeScript',
   tsx: 'TSX',
   typescript: 'TypeScript',
@@ -113,8 +113,8 @@ export const CodeBlock: FC<CodeBlockProps> = memo(({ language, children, filePat
         style={codeStyle}
         language={highlightedLanguage}
         PreTag="div"
+        CodeTag={CodeTag}
         className={styles.syntaxHighlighter}
-        codeTagProps={{ component: CodeTag } as any}
       >
         {String(children).replace(/\n$/, '')}
       </SyntaxHighlighter>

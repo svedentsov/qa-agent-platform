@@ -96,7 +96,7 @@ export const SUPPORTED_LANGUAGES = [
   { value: 'bash', label: 'Bash/Shell', aliases: ['shell', 'sh'] },
   { value: 'css', label: 'CSS', aliases: [] },
   { value: 'dockerfile', label: 'Dockerfile', aliases: [] },
-  { value: 'plaintext', label: 'Plain Text', aliases: ['text'] },
+  { value: 'plaintext', label: 'Обычный текст', aliases: ['text'] },
 ] as const;
 
 export type Language = typeof SUPPORTED_LANGUAGES[number]['value'];
@@ -244,7 +244,7 @@ const markdownCodeTokenizer: NonNullable<Parameters<typeof registerCodeHighlight
   },
 };
 
-const DEFAULT_CODE_LABEL = 'Code';
+const DEFAULT_CODE_LABEL = 'Код';
 
 function getCodeLanguageLabel(language: string | null): string {
   if (!language) {
@@ -254,7 +254,7 @@ function getCodeLanguageLabel(language: string | null): string {
   const normalized = normalizeLanguage(language);
 
   if (normalized === 'plaintext') {
-    return 'Plain Text';
+    return 'Обычный текст';
   }
 
   const supportedLanguage = SUPPORTED_LANGUAGES.find((lang) => lang.value === normalized);

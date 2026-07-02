@@ -14,7 +14,6 @@
  *   - FilterField - поле фильтра с label
  *   - FilterControlsPanel - раскладка inline-фильтров
  * - Organisms: 
- *   - TableToolbar - панель инструментов (deprecated, используйте DataTableToolbar)
  *   - DataTableToolbar - универсальная панель инструментов над таблицей с данными
  */
 
@@ -48,8 +47,5 @@ export { FilterField } from './molecules';
 export type { FilterFieldProps } from './molecules';
 
 // Organisms
-export { TableToolbar } from './organisms';
-export type { TableToolbarProps } from './organisms';
-
 export { DataTableToolbar } from './organisms';
 export type { DataTableToolbarProps } from './organisms';

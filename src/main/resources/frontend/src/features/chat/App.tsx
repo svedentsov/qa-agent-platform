@@ -3,15 +3,7 @@ import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import {
   ArrowDown,
   ArrowUp,
-  Eye,
-  EyeOff,
-  GitCompareArrows,
-  LayoutTemplate,
   MessageSquarePlus,
-  MoreVertical,
-  Monitor,
-  PanelLeft,
-  Plus,
   UploadCloud,
 } from 'lucide-react';
 import { useChatController } from './hooks/useChatController';
@@ -20,16 +12,10 @@ import { useChatPreferencesStore } from '../../state/useChatPreferencesStore';
 import { useDebounce } from '../../hooks/useDebounce';
 import { ChatMessage } from './components/ChatMessage';
 import { ChatInput } from './components/ChatInput';
-import { NavigationItemRenameForm } from '../../components/navigation-list';
-import { Tooltip } from '../../components/Tooltip';
+import { ChatHeader } from './components/ChatHeader';
 import { ScrollOverlay } from '../../components/scroll/organisms/ScrollOverlay';
 import { useChatTurnMarkers } from './hooks/useChatTurnMarkers';
-import {
-  formatGenerationDuration,
-  formatTokenSpeed,
-  formatTokenTotal,
-  summarizeMessageGenerationStats,
-} from './utils/generationStats';
+import { useCodexE2EChatAutosend } from './hooks/useCodexE2EChatAutosend';
 import styles from './App.module.css';
 import chatViewStyles from '../../components/markdown/ChatMarkdownView.module.css';
 
@@ -45,40 +31,6 @@ interface AppProps {
 type ChatScrollLongPressDirection = 'up' | 'down';
 
 const CHAT_SCROLL_LONG_PRESS_DELAY_MS = 500;
-const CODEX_E2E_CHAT_SEND_PARAM = 'codexE2eChatSend';
-
-const isLocalE2EHost = () => {
-  if (typeof window === 'undefined') {
-    return false;
-  }
-
-  return ['localhost', '127.0.0.1', '[::1]', '::1'].includes(window.location.hostname);
-};
-
-const stringIdsOrUndefined = (value: unknown): string[] | undefined => {
-  if (!Array.isArray(value)) {
-    return undefined;
-  }
-
-  return value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
-};
-
-const parseCodexE2EChatPayload = (rawPayload: string) => {
-  const parsed = JSON.parse(rawPayload) as Record<string, unknown>;
-  const text = typeof parsed.text === 'string' ? parsed.text : '';
-  const interactionMode = parsed.interactionMode === 'AGENT' ? 'AGENT' : 'CHAT';
-  const modelName = typeof parsed.modelName === 'string' && parsed.modelName.trim().length > 0
-    ? parsed.modelName
-    : undefined;
-
-  return {
-    text,
-    fileIds: stringIdsOrUndefined(parsed.fileIds),
-    knowledgePageIds: stringIdsOrUndefined(parsed.knowledgePageIds),
-    modelName,
-    interactionMode,
-  };
-};
 
 export const App: FC<AppProps> = ({
   sessionId,
@@ -90,18 +42,13 @@ export const App: FC<AppProps> = ({
 }) => {
   const { state, actions, refs, scroll } = useChatController({ sessionId });
   const sendMessage = actions.sendMessage;
-  const headerTitle = chatTitle?.trim() || 'ChatGPT';
-  const [isRenamingTitle, setIsRenamingTitle] = useState(false);
-  const [draftChatName, setDraftChatName] = useState(headerTitle);
-  const [isTokenDetailsOpen, setIsTokenDetailsOpen] = useState(false);
-  const tokenDetailsRef = useRef<HTMLDivElement>(null);
+  const headerTitle = chatTitle?.trim() || 'Чат';
   const composerOverlayRef = useRef<HTMLDivElement>(null);
   const composerHoverTargetRef = useRef<HTMLDivElement>(null);
   const scrollButtonLongPressTimerRef = useRef<number | null>(null);
   const scrollButtonLongPressDirectionRef = useRef<ChatScrollLongPressDirection | null>(null);
   const scrollButtonLongPressActivatedRef = useRef(false);
   const skipScrollButtonClickRef = useRef(false);
-  const processedE2EPayloadRef = useRef<string | null>(null);
   const [composerOverlayHeight, setComposerOverlayHeight] = useState(128);
   const [isComposerHovered, setIsComposerHovered] = useState(false);
   const [activeScrollButtonLongPress, setActiveScrollButtonLongPress] = useState<ChatScrollLongPressDirection | null>(null);
@@ -138,98 +85,15 @@ export const App: FC<AppProps> = ({
   const canScrollUp = turnNavigation.canScrollToPreviousTurn || !scroll.isAtTop;
   const canScrollDown = turnNavigation.canScrollToNextTurn || !scroll.isAtBottom;
   const shouldShowChatScrollControls = scroll.isScrollable && state.messages.length > 0;
-  const scrollDownTooltip = turnNavigation.canScrollToNextTurn
-    ? 'Рљ СЃР»РµРґСѓСЋС‰РµРјСѓ СЃРѕРѕР±С‰РµРЅРёСЋ'
-    : 'Рљ РЅРёР·Сѓ С‡Р°С‚Р°';
-  const scrollDownAriaLabel = turnNavigation.canScrollToNextTurn
-    ? 'РџСЂРѕРєСЂСѓС‚РёС‚СЊ Рє СЃР»РµРґСѓСЋС‰РµРјСѓ СЃРѕРѕР±С‰РµРЅРёСЋ РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ'
-    : 'РџСЂРѕРєСЂСѓС‚РёС‚СЊ РІ РЅРёР· С‡Р°С‚Р°';
-  const messageCountLabel = `${state.messages.length.toLocaleString('ru-RU')} сообщений`;
-  const tokenSummary = useMemo(() => summarizeMessageGenerationStats(state.messages), [state.messages]);
-  const formattedTokenCount = formatTokenTotal(tokenSummary.totalTokens) ?? 'нет данных';
-  const formattedTokenSpeed = formatTokenSpeed(tokenSummary.tokensPerSecond) ?? 'нет данных';
-  const formattedDuration = formatGenerationDuration(tokenSummary.totalDurationMs) ?? 'нет данных';
-  const tokenChipLabel = formatTokenTotal(tokenSummary.totalTokens)
-    ?? formatGenerationDuration(tokenSummary.totalDurationMs)
-    ?? 'нет метрик';
-  const layoutButtonTitle = contentLayout === 'centered' ? 'Макет: по центру' : 'Макет: на всю ширину';
-  const metricsButtonTitle = showGenerationMetrics ? 'Метрики генерации: показывать' : 'Метрики генерации: скрывать';
   const chatContainerStyle = useMemo(() => ({
     '--chat-composer-overlay-height': `${composerOverlayHeight}px`,
   }) as CSSProperties, [composerOverlayHeight]);
-  const trimmedDraftChatName = draftChatName.trim();
 
-  useEffect(() => {
-    if (!isRenamingTitle) {
-      setDraftChatName(headerTitle);
-    }
-  }, [headerTitle, isRenamingTitle]);
-
-  useEffect(() => {
-    if (!isLocalE2EHost() || state.isLoading || state.isStreaming) {
-      return;
-    }
-
-    const url = new URL(window.location.href);
-    const rawPayload = url.searchParams.get(CODEX_E2E_CHAT_SEND_PARAM);
-    if (!rawPayload || processedE2EPayloadRef.current === rawPayload) {
-      return;
-    }
-
-    try {
-      const payload = parseCodexE2EChatPayload(rawPayload);
-      const hasText = payload.text.trim().length > 0;
-      const hasFiles = (payload.fileIds?.length ?? 0) > 0;
-      const hasKnowledge = (payload.knowledgePageIds?.length ?? 0) > 0;
-      if (!hasText && !hasFiles && !hasKnowledge) {
-        return;
-      }
-
-      processedE2EPayloadRef.current = rawPayload;
-      url.searchParams.delete(CODEX_E2E_CHAT_SEND_PARAM);
-      window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
-      sendMessage(
-        payload.text,
-        payload.fileIds,
-        payload.knowledgePageIds,
-        undefined,
-        payload.modelName,
-        payload.interactionMode,
-      );
-    } catch (error) {
-      console.warn('Failed to process Codex E2E chat payload:', error);
-    }
-  }, [sendMessage, state.isLoading, state.isStreaming]);
-
-  useEffect(() => {
-    if (!isTokenDetailsOpen) {
-      return undefined;
-    }
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setIsTokenDetailsOpen(false);
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isTokenDetailsOpen]);
-
-  useEffect(() => {
-    if (!isTokenDetailsOpen) {
-      return undefined;
-    }
-
-    const handlePointerDown = (event: PointerEvent) => {
-      if (tokenDetailsRef.current && !tokenDetailsRef.current.contains(event.target as Node)) {
-        setIsTokenDetailsOpen(false);
-      }
-    };
-
-    document.addEventListener('pointerdown', handlePointerDown);
-    return () => document.removeEventListener('pointerdown', handlePointerDown);
-  }, [isTokenDetailsOpen]);
+  useCodexE2EChatAutosend({
+    isLoading: state.isLoading,
+    isStreaming: state.isStreaming,
+    sendMessage,
+  });
 
   useEffect(() => {
     const overlay = composerOverlayRef.current;
@@ -292,32 +156,6 @@ export const App: FC<AppProps> = ({
       window.removeEventListener('mouseleave', resetComposerHoverState);
     };
   }, []);
-
-  const startInlineRename = useCallback(() => {
-    setDraftChatName(headerTitle);
-    setIsRenamingTitle(true);
-  }, [headerTitle]);
-
-  const cancelInlineRename = useCallback(() => {
-    setIsRenamingTitle(false);
-    setDraftChatName(headerTitle);
-  }, [headerTitle]);
-
-  const submitInlineRename = useCallback(() => {
-    if (!trimmedDraftChatName) {
-      setDraftChatName(headerTitle);
-      setIsRenamingTitle(false);
-      return;
-    }
-
-    if (trimmedDraftChatName !== headerTitle) {
-      onRenameChat?.(trimmedDraftChatName);
-    } else {
-      setDraftChatName(headerTitle);
-    }
-
-    setIsRenamingTitle(false);
-  }, [headerTitle, onRenameChat, trimmedDraftChatName]);
 
   const scrollChatToEdge = useCallback((direction: ChatScrollLongPressDirection) => {
     if (direction === 'down') {
@@ -461,159 +299,18 @@ export const App: FC<AppProps> = ({
           </div>
       )}
 
-      <header className={styles.chatHeader}>
-        <div className={styles.headerTitleCluster}>
-          <div className={styles.headerTitleWrap}>
-            <div className={styles.headerTitleLine}>
-              {isRenamingTitle && onRenameChat ? (
-                <NavigationItemRenameForm
-                  value={draftChatName}
-                  onChange={setDraftChatName}
-                  onSubmit={submitInlineRename}
-                  onCancel={cancelInlineRename}
-                  className={styles.headerRenameForm}
-                />
-              ) : (
-                onRenameChat ? (
-                  <div className={styles.headerTitleTooltip}>
-                    <Tooltip content={headerTitle} position="bottom">
-                      <h1 className={styles.headerTitle}>
-                        <button
-                          type="button"
-                          data-button-height="auto"
-                          data-button-width="auto"
-                          className={styles.headerTitleButton}
-                          onClick={startInlineRename}
-                          aria-label="Переименовать чат"
-                        >
-                          {headerTitle}
-                        </button>
-                      </h1>
-                    </Tooltip>
-                  </div>
-                ) : (
-                  <div className={styles.headerTitleTooltip}>
-                    <Tooltip content={headerTitle} position="bottom">
-                      <h1 className={styles.headerTitle}>{headerTitle}</h1>
-                    </Tooltip>
-                  </div>
-                )
-              )}
-            </div>
-            <div className={styles.tokenContainer} ref={tokenDetailsRef}>
-              <Tooltip content="Детали метрик" position="bottom">
-                <button
-                  type="button"
-                  data-button-height="auto"
-                  data-button-width="auto"
-                  className={styles.tokenChip}
-                  onClick={() => setIsTokenDetailsOpen(isOpen => !isOpen)}
-                  aria-expanded={isTokenDetailsOpen}
-                  aria-label="Показать детали метрик"
-                >
-                  {tokenChipLabel}
-                </button>
-              </Tooltip>
-              {isTokenDetailsOpen && (
-                <div className={styles.tokenDetailsPopover} role="dialog" aria-label="Детали метрик">
-                  <div className={styles.tokenDetailsRow}>
-                    <span>Всего токенов</span>
-                    <strong>{formattedTokenCount}</strong>
-                  </div>
-                  <div className={styles.tokenDetailsRow}>
-                    <span>Ответов</span>
-                    <strong>{tokenSummary.responseCount.toLocaleString('ru-RU')}</strong>
-                  </div>
-                  <div className={styles.tokenDetailsRow}>
-                    <span>Модель</span>
-                    <strong>{tokenSummary.latestModel || 'нет данных'}</strong>
-                  </div>
-                  <div className={styles.tokenDetailsRow}>
-                    <span>Длительность</span>
-                    <strong>{formattedDuration}</strong>
-                  </div>
-                  <div className={styles.tokenDetailsRow}>
-                    <span>Скорость</span>
-                    <strong>{formattedTokenSpeed}</strong>
-                  </div>
-                </div>
-              )}
-            </div>
-            <span className={styles.headerMeta}>{messageCountLabel}</span>
-          </div>
-        </div>
-        <div className={styles.chatHeaderActions}>
-          {onToggleChatSidebar && (
-            <Tooltip content={isChatSidebarOpen ? 'Скрыть историю чатов' : 'Показать историю чатов'} position="bottom">
-              <button
-                type="button"
-                data-button-height="auto"
-                data-button-width="auto"
-                className={styles.headerIconButton}
-                onClick={onToggleChatSidebar}
-                aria-label={isChatSidebarOpen ? 'Скрыть историю чатов' : 'Показать историю чатов'}
-                aria-expanded={isChatSidebarOpen}
-              >
-                <PanelLeft size={18} strokeWidth={2} />
-              </button>
-            </Tooltip>
-          )}
-          <Tooltip content={layoutButtonTitle} position="bottom">
-            <button
-              type="button"
-              data-button-height="auto"
-              data-button-width="auto"
-              className={`${styles.headerIconButton} ${contentLayout === 'centered' ? styles.headerIconButtonActive : ''}`}
-              onClick={toggleContentLayout}
-              aria-label={contentLayout === 'centered' ? 'Переключить чат на всю ширину' : 'Переключить чат по центру'}
-              aria-pressed={contentLayout === 'centered'}
-            >
-              {contentLayout === 'centered'
-                ? <LayoutTemplate size={18} strokeWidth={2} />
-                : <Monitor size={18} strokeWidth={2} />}
-            </button>
-          </Tooltip>
-          <Tooltip content={metricsButtonTitle} position="bottom">
-            <button
-              type="button"
-              data-button-height="auto"
-              data-button-width="auto"
-              className={`${styles.headerIconButton} ${showGenerationMetrics ? styles.headerIconButtonActive : ''}`}
-              onClick={toggleGenerationMetrics}
-              aria-label={showGenerationMetrics ? 'Скрыть метрики генерации' : 'Показать метрики генерации'}
-              aria-pressed={showGenerationMetrics}
-            >
-              {showGenerationMetrics
-                ? <Eye size={18} strokeWidth={2} />
-                : <EyeOff size={18} strokeWidth={2} />}
-            </button>
-          </Tooltip>
-          <Tooltip content="Сравнить" position="bottom">
-            <span className={`${styles.headerIconButton} ${styles.headerDecorativeIcon} ${styles.wideHeaderAction}`} aria-hidden="true">
-              <GitCompareArrows size={18} strokeWidth={2} />
-            </span>
-          </Tooltip>
-          {onCreateChat && (
-            <Tooltip content="Новый чат" position="bottom">
-              <button
-                type="button"
-                data-button-height="auto"
-                data-button-width="auto"
-                className={`${styles.headerIconButton} ${styles.newChatButton}`}
-                onClick={onCreateChat}
-                aria-label="Создать новый чат"
-              >
-                <Plus size={19} strokeWidth={2.25} />
-              </button>
-            </Tooltip>
-          )}
-          <Tooltip content="Еще" position="bottom">
-            <span className={`${styles.headerIconButton} ${styles.headerDecorativeIcon}`} aria-hidden="true">
-              <MoreVertical size={19} strokeWidth={2.1} />
-            </span>
-          </Tooltip>
-        </div>
-      </header>
+      <ChatHeader
+        headerTitle={headerTitle}
+        messages={state.messages}
+        contentLayout={contentLayout}
+        showGenerationMetrics={showGenerationMetrics}
+        isChatSidebarOpen={isChatSidebarOpen}
+        onToggleChatSidebar={onToggleChatSidebar}
+        onCreateChat={onCreateChat}
+        onRenameChat={onRenameChat}
+        onToggleContentLayout={toggleContentLayout}
+        onToggleGenerationMetrics={toggleGenerationMetrics}
+      />
 
       <ScrollOverlay
         className={chatMessageContainerClass}
@@ -736,7 +433,14 @@ export const App: FC<AppProps> = ({
             onSendMessage={actions.sendMessage}
             isLoading={state.isStreaming}
             onStopGenerating={actions.stopGenerating}
+            onRequestRuntimeStatus={actions.requestRuntimeStatus}
+            onSteerRuntime={actions.steerRuntime}
+            onApproveRuntime={actions.approveRuntime}
+            onRejectRuntime={actions.rejectRuntime}
+            onCancelRuntime={actions.cancelRuntime}
+            onResumeRuntime={actions.resumeRuntime}
             onUpload={actions.uploadFile}
+            onToggleFileSelection={actions.toggleFileSelection}
             isUploading={state.isUploading}
             selectedFileIds={state.selectedFileIds}
             onClearSelection={actions.clearFileSelection}

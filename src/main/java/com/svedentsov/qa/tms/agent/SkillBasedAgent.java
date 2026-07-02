@@ -84,8 +84,8 @@ public abstract class SkillBasedAgent extends AbstractLlmAgent {
         AgentSkill<?> rawSkill = skillRegistry.getSkill(skillName);
 
         if (rawSkill == null) {
-            log.warn("Skill not found: {}", skillName);
-            return Mono.error(new SkillNotFoundException("Skill not found: " + skillName));
+            log.warn("Навык не найден: {}", skillName);
+            return Mono.error(new SkillNotFoundException("Навык не найден: " + skillName));
         }
 
         // Получаем требуемые Tools для этого Skill

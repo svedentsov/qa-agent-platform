@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { FolderPlus, Loader2, Link, Unlink } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { UnifiedItem } from '../types';
+import { getUnifiedFileProjectId, UnifiedItem } from '../types';
 import { TestCaseProject } from '../../tms/types';
 import * as testCaseApi from '../../tms/api/testCaseApi';
 import { api } from '../../../api';
@@ -36,8 +36,7 @@ export const LinkToProjectModal: React.FC<LinkToProjectModalProps> = ({
   // Сброс выбранного проекта при открытии
   useEffect(() => {
     if (item && item.type === 'file') {
-      const file = item.originalItem as any;
-      setSelectedProjectId(file.projectId || '');
+      setSelectedProjectId(getUnifiedFileProjectId(item) || '');
     }
   }, [item]);
 
@@ -47,7 +46,7 @@ export const LinkToProjectModal: React.FC<LinkToProjectModalProps> = ({
       const activeProjects = await testCaseApi.getActiveProjects();
       setProjects(activeProjects);
     } catch (error) {
-      console.error('Failed to load projects:', error);
+      console.error('Не удалось загрузить проекты:', error);
       toast.error('Не удалось загрузить список проектов');
     } finally {
       setIsLoading(false);
@@ -74,7 +73,7 @@ export const LinkToProjectModal: React.FC<LinkToProjectModalProps> = ({
       onLinked();
       onClose();
     } catch (error) {
-      console.error('Failed to link file to project:', error);
+      console.error('Не удалось привязать файл к проекту:', error);
       toast.error('Ошибка при привязке файла к проекту');
     } finally {
       setIsSubmitting(false);
@@ -95,7 +94,7 @@ export const LinkToProjectModal: React.FC<LinkToProjectModalProps> = ({
       onLinked();
       onClose();
     } catch (error) {
-      console.error('Failed to unlink file:', error);
+      console.error('Не удалось отвязать файл:', error);
       toast.error('Ошибка при отвязке файла');
     } finally {
       setIsSubmitting(false);
@@ -104,8 +103,7 @@ export const LinkToProjectModal: React.FC<LinkToProjectModalProps> = ({
 
   if (!item) return null;
 
-  const file = item.originalItem as any;
-  const currentProjectId = file?.projectId;
+  const currentProjectId = getUnifiedFileProjectId(item);
 
   return (
     <ModalOverlay

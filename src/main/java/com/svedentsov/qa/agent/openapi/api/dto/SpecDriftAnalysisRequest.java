@@ -8,7 +8,7 @@ import org.hibernate.validator.constraints.URL;
 import java.util.HashMap;
 import java.util.Map;
 
-@Schema(description = "DTO для запроса на анализ расхождений (drift) OpenAPI спецификации")
+@Schema(description = "DTO для запроса на анализ дрейфа OpenAPI спецификации")
 public record SpecDriftAnalysisRequest(
         @Schema(description = "URL для загрузки OpenAPI спецификации", example = "https://petstore3.swagger.io/api/v3/openapi.json")
         @URL

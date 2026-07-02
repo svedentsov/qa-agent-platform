@@ -224,8 +224,8 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
 
   // Мутация ревью
   const reviewMutation = useMutation({
-    mutationFn: ({ id, decision, comments }: { id: string; decision: string; comments?: string }) =>
-      api.reviewTestCase(id, { decision: decision as any, comments }),
+    mutationFn: ({ id, decision, comments }: { id: string; decision: ReviewDecisionType; comments?: string }) =>
+      api.reviewTestCase(id, { decision, comments }),
     onSuccess: () => {
       toast.success('Решение по ревью сохранено');
       queryClient.invalidateQueries({ queryKey: ['testCase', testCaseId] });
@@ -272,7 +272,7 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
   };
 
   // Обработчик ревью
-  const handleReview = (decision: string, comments?: string) => {
+  const handleReview = (decision: ReviewDecisionType, comments?: string) => {
     if (!testCaseId) return;
     reviewMutation.mutate({ id: testCaseId, decision, comments });
   };
@@ -295,7 +295,7 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
       await api.archiveProject(projectId);
       queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
     } catch (error) {
-      console.error('Failed to archive project:', error);
+      console.error('Не удалось архивировать проект:', error);
     }
   }, [queryClient]);
 
@@ -304,7 +304,7 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
       await api.unarchiveProject(projectId);
       queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
     } catch (error) {
-      console.error('Failed to unarchive project:', error);
+      console.error('Не удалось восстановить проект из архива:', error);
     }
   }, [queryClient]);
 

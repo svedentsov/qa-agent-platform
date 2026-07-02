@@ -48,7 +48,7 @@ public class MetricsHubSnapshotService {
                 )
                 .flatMap(snapshot -> deserialize(snapshot.getPayloadJson()))
                 .onErrorResume(error -> {
-                    log.warn("Failed to read Metrics Hub snapshot cache: {}", error.getMessage());
+                    log.warn("Не удалось прочитать кэш снимка центра метрик: {}", error.getMessage());
                     return Mono.empty();
                 });
     }
@@ -88,7 +88,7 @@ public class MetricsHubSnapshotService {
                     return spec.fetch().rowsUpdated().then();
                 })
                 .onErrorResume(error -> {
-                    log.warn("Failed to write Metrics Hub snapshot cache: {}", error.getMessage());
+                    log.warn("Не удалось записать кэш снимка центра метрик: {}", error.getMessage());
                     return Mono.empty();
                 });
     }

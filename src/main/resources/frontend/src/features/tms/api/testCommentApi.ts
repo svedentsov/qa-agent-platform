@@ -23,7 +23,7 @@ export interface UpdateCommentRequest {
  * Создать комментарий к тест-кейсу
  */
 export const createComment = async (testCaseId: string, request: CreateCommentRequest): Promise<TestCaseComment> => {
-  const response = await api.post(`${BASE_URL}/test-cases/${testCaseId}/comments`, request);
+  const response = await api.post<TestCaseComment>(`${BASE_URL}/test-cases/${testCaseId}/comments`, request);
   return response.data;
 };
 
@@ -31,7 +31,7 @@ export const createComment = async (testCaseId: string, request: CreateCommentRe
  * Получить комментарий по ID
  */
 export const getComment = async (id: string): Promise<TestCaseComment> => {
-  const response = await api.get(`${BASE_URL}/comments/${id}`);
+  const response = await api.get<TestCaseComment>(`${BASE_URL}/comments/${id}`);
   return response.data;
 };
 
@@ -39,7 +39,7 @@ export const getComment = async (id: string): Promise<TestCaseComment> => {
  * Получить все комментарии тест-кейса
  */
 export const getCommentsByTestCase = async (testCaseId: string): Promise<TestCaseComment[]> => {
-  const response = await api.get(`${BASE_URL}/test-cases/${testCaseId}/comments`);
+  const response = await api.get<TestCaseComment[]>(`${BASE_URL}/test-cases/${testCaseId}/comments`);
   return response.data;
 };
 
@@ -47,7 +47,7 @@ export const getCommentsByTestCase = async (testCaseId: string): Promise<TestCas
  * Получить корневые комментарии (без ответов)
  */
 export const getRootComments = async (testCaseId: string): Promise<TestCaseComment[]> => {
-  const response = await api.get(`${BASE_URL}/test-cases/${testCaseId}/comments/root`);
+  const response = await api.get<TestCaseComment[]>(`${BASE_URL}/test-cases/${testCaseId}/comments/root`);
   return response.data;
 };
 
@@ -55,7 +55,7 @@ export const getRootComments = async (testCaseId: string): Promise<TestCaseComme
  * Получить ответы на комментарий
  */
 export const getReplies = async (parentCommentId: string): Promise<TestCaseComment[]> => {
-  const response = await api.get(`${BASE_URL}/comments/${parentCommentId}/replies`);
+  const response = await api.get<TestCaseComment[]>(`${BASE_URL}/comments/${parentCommentId}/replies`);
   return response.data;
 };
 
@@ -63,7 +63,7 @@ export const getReplies = async (parentCommentId: string): Promise<TestCaseComme
  * Обновить комментарий
  */
 export const updateComment = async (id: string, request: UpdateCommentRequest): Promise<TestCaseComment> => {
-  const response = await api.put(`${BASE_URL}/comments/${id}`, request);
+  const response = await api.put<TestCaseComment>(`${BASE_URL}/comments/${id}`, request);
   return response.data;
 };
 
@@ -71,7 +71,7 @@ export const updateComment = async (id: string, request: UpdateCommentRequest): 
  * Удалить комментарий
  */
 export const deleteComment = async (id: string): Promise<void> => {
-  await api.delete(`${BASE_URL}/comments/${id}`);
+  await api.delete<void>(`${BASE_URL}/comments/${id}`);
 };
 
 // ==================== Resolution ====================
@@ -80,7 +80,7 @@ export const deleteComment = async (id: string): Promise<void> => {
  * Разрешить вопрос
  */
 export const resolveComment = async (id: string): Promise<TestCaseComment> => {
-  const response = await api.post(`${BASE_URL}/comments/${id}/resolve`);
+  const response = await api.post<TestCaseComment>(`${BASE_URL}/comments/${id}/resolve`);
   return response.data;
 };
 
@@ -88,7 +88,7 @@ export const resolveComment = async (id: string): Promise<TestCaseComment> => {
  * Получить открытые вопросы
  */
 export const getOpenQuestions = async (testCaseId: string): Promise<TestCaseComment[]> => {
-  const response = await api.get(`${BASE_URL}/test-cases/${testCaseId}/questions/open`);
+  const response = await api.get<TestCaseComment[]>(`${BASE_URL}/test-cases/${testCaseId}/questions/open`);
   return response.data;
 };
 
@@ -98,7 +98,7 @@ export const getOpenQuestions = async (testCaseId: string): Promise<TestCaseComm
  * Получить комментарии с упоминанием пользователя
  */
 export const getCommentsWithMention = async (username: string): Promise<TestCaseComment[]> => {
-  const response = await api.get(`${BASE_URL}/comments/mentions/${username}`);
+  const response = await api.get<TestCaseComment[]>(`${BASE_URL}/comments/mentions/${username}`);
   return response.data;
 };
 
@@ -108,7 +108,7 @@ export const getCommentsWithMention = async (username: string): Promise<TestCase
  * Добавить реакцию на комментарий
  */
 export const addReaction = async (commentId: string, reaction: string): Promise<TestCaseComment> => {
-  const response = await api.post(`${BASE_URL}/comments/${commentId}/reactions`, { reaction });
+  const response = await api.post<TestCaseComment>(`${BASE_URL}/comments/${commentId}/reactions`, { reaction });
   return response.data;
 };
 
@@ -116,7 +116,7 @@ export const addReaction = async (commentId: string, reaction: string): Promise<
  * Удалить реакцию с комментария
  */
 export const removeReaction = async (commentId: string, reaction: string): Promise<TestCaseComment> => {
-  const response = await api.delete(`${BASE_URL}/comments/${commentId}/reactions`, {
+  const response = await api.delete<TestCaseComment>(`${BASE_URL}/comments/${commentId}/reactions`, {
     params: { reaction }
   });
   return response.data;
@@ -128,7 +128,7 @@ export const removeReaction = async (commentId: string, reaction: string): Promi
  * Получить количество комментариев
  */
 export const getCommentCount = async (testCaseId: string): Promise<number> => {
-  const response = await api.get(`${BASE_URL}/test-cases/${testCaseId}/comments/count`);
+  const response = await api.get<number>(`${BASE_URL}/test-cases/${testCaseId}/comments/count`);
   return response.data;
 };
 
@@ -136,7 +136,7 @@ export const getCommentCount = async (testCaseId: string): Promise<number> => {
  * Получить количество открытых вопросов
  */
 export const getOpenQuestionsCount = async (testCaseId: string): Promise<number> => {
-  const response = await api.get(`${BASE_URL}/test-cases/${testCaseId}/questions/count`);
+  const response = await api.get<number>(`${BASE_URL}/test-cases/${testCaseId}/questions/count`);
   return response.data;
 };
 
@@ -144,7 +144,7 @@ export const getOpenQuestionsCount = async (testCaseId: string): Promise<number>
  * Получить недавние комментарии проекта
  */
 export const getRecentComments = async (projectId: string, limit = 20): Promise<TestCaseComment[]> => {
-  const response = await api.get(`${BASE_URL}/projects/${projectId}/comments/recent`, {
+  const response = await api.get<TestCaseComment[]>(`${BASE_URL}/projects/${projectId}/comments/recent`, {
     params: { limit }
   });
   return response.data;

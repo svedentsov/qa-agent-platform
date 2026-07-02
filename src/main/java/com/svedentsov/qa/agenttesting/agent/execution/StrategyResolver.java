@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Resolves AI Agent Testing execution strategy by mode with ADAPTIVE fallback.
+ * Выбирает стратегию выполнения тестирования AI-агентов по режиму с резервным ADAPTIVE.
  */
 @Slf4j
 @Component("agentTestingStrategyResolver")
@@ -21,7 +21,7 @@ public class StrategyResolver {
         for (AiAgentTestingExecutionStrategy strategy : strategyList) {
             strategies.put(strategy.getMode(), strategy);
         }
-        log.info("AI Agent Testing strategy resolver initialized with {} strategies", strategies.size());
+        log.info("Резолвер стратегий тестирования AI-агентов инициализирован: {} стратегий", strategies.size());
     }
 
     public AiAgentTestingExecutionStrategy resolve() {
@@ -36,10 +36,10 @@ public class StrategyResolver {
             return strategy;
         }
 
-        log.warn("No strategy found for mode {}, falling back to ADAPTIVE", target);
+        log.warn("Для режима {} стратегия не найдена, используем ADAPTIVE", target);
         strategy = strategies.get(AiAgentTestingExecutionMode.ADAPTIVE);
         if (strategy == null) {
-            throw new IllegalStateException("No fallback ADAPTIVE strategy registered");
+            throw new IllegalStateException("Резервная стратегия ADAPTIVE не зарегистрирована");
         }
         return strategy;
     }
@@ -53,7 +53,7 @@ public class StrategyResolver {
         try {
             mode = AiAgentTestingExecutionMode.valueOf(modeName.trim().toUpperCase());
         } catch (IllegalArgumentException e) {
-            log.warn("Unknown AI Agent Testing execution mode '{}', using ADAPTIVE", modeName);
+            log.warn("Неизвестный режим выполнения тестирования AI-агентов '{}', используем ADAPTIVE", modeName);
             return resolve(AiAgentTestingExecutionMode.ADAPTIVE);
         }
 

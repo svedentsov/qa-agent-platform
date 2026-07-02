@@ -154,7 +154,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
             return next;
           });
           toast.error('Не удалось изменить статус задачи');
-          console.error('Failed to update issue status:', err);
+          console.error('Не удалось обновить статус задачи:', err);
         }
         return;
       }

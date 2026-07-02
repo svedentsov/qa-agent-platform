@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import { useRouter } from '../../hooks/useRouter';
 import { api, IntegrationDto } from '../../api';
 import { INTEGRATIONS_CONFIG, IntegrationDef } from './IntegrationsConfig';
+import { integrationErrorMessage, parseIntegrationCustomParams } from './integrationFormUtils';
 import styles from './AddIntegrationPage.module.css';
 
 interface AddIntegrationPageProps {
@@ -51,13 +52,9 @@ export const AddIntegrationPage: FC<AddIntegrationPageProps> = ({ integrationId 
                 try {
                     const data = await api.getIntegrationById(integrationId);
                     setFormData(data);
-                    try {
-                        setCustomParamsState(JSON.parse(data.customParams || '{}'));
-                    } catch {
-                        setCustomParamsState({});
-                    }
-                } catch (e: any) {
-                    toast.error(`Ошибка загрузки: ${e.message}`);
+                    setCustomParamsState(parseIntegrationCustomParams(data.customParams));
+                } catch (error) {
+                    toast.error(`Ошибка загрузки: ${integrationErrorMessage(error)}`);
                 } finally {
                     setIsLoading(false);
                 }
@@ -96,7 +93,7 @@ export const AddIntegrationPage: FC<AddIntegrationPageProps> = ({ integrationId 
         }));
     }, [customParamsState]);
 
-    const handleChange = (field: keyof IntegrationDto, value: any) => {
+    const handleChange = <K extends keyof IntegrationDto>(field: K, value: IntegrationDto[K]) => {
         setFormData(prev => ({ ...prev, [field]: value }));
     };
 
@@ -110,8 +107,8 @@ export const AddIntegrationPage: FC<AddIntegrationPageProps> = ({ integrationId 
             await api.saveIntegration(formData);
             toast.success(integrationId ? 'Интеграция сохранена' : 'Интеграция создана');
             navigate('/integrations');
-        } catch (e: any) {
-            toast.error(`Ошибка сохранения: ${e.message}`);
+        } catch (error) {
+            toast.error(`Ошибка сохранения: ${integrationErrorMessage(error)}`);
         } finally {
             setIsSaving(false);
         }
@@ -135,8 +132,8 @@ export const AddIntegrationPage: FC<AddIntegrationPageProps> = ({ integrationId 
             await api.deleteIntegration(integrationId);
             toast.success('Интеграция удалена');
             navigate('/integrations');
-        } catch (e: any) {
-            toast.error(`Ошибка удаления: ${e.message}`);
+        } catch (error) {
+            toast.error(`Ошибка удаления: ${integrationErrorMessage(error)}`);
         }
     };
 

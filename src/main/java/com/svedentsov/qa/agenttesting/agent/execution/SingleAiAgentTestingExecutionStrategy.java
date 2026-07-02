@@ -32,7 +32,7 @@ public class SingleAiAgentTestingExecutionStrategy extends AbstractAiAgentTestin
 
         if (requestedSkills.isEmpty()) {
             return Mono.just(report(getMode(), List.of(
-                    AiAgentTestingSkillResult.failure("single-execution", "No executable skills available.")
+                    AiAgentTestingSkillResult.failure("single-execution", "Нет доступных исполняемых навыков.")
             )));
         }
 
@@ -42,14 +42,14 @@ public class SingleAiAgentTestingExecutionStrategy extends AbstractAiAgentTestin
             executable = skillExecutor.firstExecutable(skillExecutor.sortedAvailableSkillNames());
         }
         if (executable.isEmpty()) {
-            log.warn("Single strategy: no executable skills found. Requested: {}", requestedSkills);
+            log.warn("Одиночная стратегия: исполняемые навыки не найдены. Запрошено: {}", requestedSkills);
             return Mono.just(report(getMode(), List.of(
-                    AiAgentTestingSkillResult.failure("single-execution", "No executable skills available.")
+                    AiAgentTestingSkillResult.failure("single-execution", "Нет доступных исполняемых навыков.")
             )));
         }
 
         selected = executable.get();
-        log.info("Single strategy selected skill '{}' for execution", selected);
+        log.info("Одиночная стратегия выбрала навык '{}' для выполнения", selected);
         return skillExecutor.execute(context, selected)
                 .map(result -> report(getMode(), List.of(result)));
     }

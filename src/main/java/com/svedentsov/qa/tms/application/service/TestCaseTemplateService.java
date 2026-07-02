@@ -118,7 +118,7 @@ public class TestCaseTemplateService {
                 .switchIfEmpty(Mono.just(getDefaultPrompt(TestType.POSITIVE)));
     }
 
-    // ... getDefaultPrompt ... (оставляем без изменений)
+    // Базовый шаблон используется только если пользовательский шаблон не задан.
 
     private TestCaseTemplate toEntity(TestCaseTemplateRequest request, String createdBy) {
         return TestCaseTemplate.builder()
@@ -181,6 +181,48 @@ public class TestCaseTemplateService {
     }
 
     private String getDefaultPrompt(TestType type) {
-        return "Default prompt"; // Placeholder
+        TestType safeType = type != null ? type : TestType.POSITIVE;
+        return switch (safeType) {
+            case NEGATIVE -> """
+                    Сформируй негативный тест-кейс для пункта: {{draftItem}}.
+                    Контекст: {{context}}.
+                    Укажи предусловия, шаги, ожидаемый результат и проверяемую ошибку.
+                    """;
+            case EDGE_CASE -> """
+                    Сформируй граничный тест-кейс для пункта: {{draftItem}}.
+                    Контекст: {{context}}.
+                    Опиши границу данных, шаги, ожидаемый результат и риск регрессии.
+                    """;
+            case SECURITY -> """
+                    Сформируй тест-кейс безопасности для пункта: {{draftItem}}.
+                    Контекст: {{context}}.
+                    Проверь права доступа, обработку чувствительных данных и ожидаемую защитную реакцию.
+                    """;
+            case PERFORMANCE -> """
+                    Сформируй тест-кейс производительности для пункта: {{draftItem}}.
+                    Контекст: {{context}}.
+                    Укажи нагрузку, метрики, порог успешности и ожидаемое поведение системы.
+                    """;
+            case API -> """
+                    Сформируй API тест-кейс для пункта: {{draftItem}}.
+                    Контекст: {{context}}.
+                    Укажи endpoint, метод, входные данные, ожидаемый статус и тело ответа.
+                    """;
+            case UI -> """
+                    Сформируй UI тест-кейс для пункта: {{draftItem}}.
+                    Контекст: {{context}}.
+                    Опиши пользовательские действия, видимые состояния и ожидаемые проверки интерфейса.
+                    """;
+            case E2E -> """
+                    Сформируй сквозной E2E тест-кейс для пункта: {{draftItem}}.
+                    Контекст: {{context}}.
+                    Опиши полный пользовательский путь, данные, проверки и финальное состояние.
+                    """;
+            default -> """
+                    Сформируй тест-кейс для пункта: {{draftItem}}.
+                    Контекст: {{context}}.
+                    Укажи предусловия, шаги, ожидаемый результат, приоритет и критерии успешности.
+                    """;
+        };
     }
 }

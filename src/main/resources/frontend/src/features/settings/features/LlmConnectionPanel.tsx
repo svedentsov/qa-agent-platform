@@ -11,25 +11,28 @@ import { SettingInput, SettingSelect } from '../primitives/Inputs';
 const CAPABILITIES = [
     {
         id: 'FASTEST',
-        label: 'Fastest (Скорость)',
+        label: 'Самая быстрая (скорость)',
         description: 'Для простых задач: HyDE, классификация, проверка промптов. По умолчанию: gpt-oss:20b.'
     },
     {
         id: 'FAST_RELIABLE',
-        label: 'Fast & Reliable (Маршрутизация)',
-        description: 'Для задач средней сложности, требующих JSON-вывода: Router, Keyword Extraction. По умолчанию: gpt-oss:20b.'
+        label: 'Быстрая и надежная (маршрутизация)',
+        description: 'Для задач средней сложности, требующих JSON-вывода: маршрутизатор, извлечение ключевых слов. По умолчанию: gpt-oss:20b.'
     },
     {
         id: 'BALANCED',
-        label: 'Balanced (RAG & Chat)',
+        label: 'Сбалансированная (поиск по базе знаний и чат)',
         description: 'Основная модель для генерации ответов и сложных рассуждений. По умолчанию: gpt-oss:20b.'
     },
     {
         id: 'VISION',
-        label: 'Vision (Мультимодальность)',
+        label: 'Зрение (мультимодальность)',
         description: 'Для задач, привязанных к визуальной роли в маршрутизаторе. По умолчанию: gpt-oss:20b.'
     },
 ];
+
+const errorMessage = (error: unknown): string =>
+    error instanceof Error && error.message ? error.message : 'Неизвестная ошибка';
 
 export const LlmConnectionPanel = () => {
     const { settings, isLoading, updateSetting } = useSystemSettings();
@@ -63,11 +66,11 @@ export const LlmConnectionPanel = () => {
     const testLlmMutation = useMutation({
         mutationFn: api.checkLlmHealth,
         onSuccess: () => {
-             toast.success('Связь с LLM установлена успешно!', { icon: <CheckCircle color="hsl(142.1 76.2% 36.3%)" /> });
+             toast.success('Связь с языковой моделью установлена успешно!', { icon: <CheckCircle color="hsl(142.1 76.2% 36.3%)" /> });
              refetchModels(); // Обновляем список моделей после успешного коннекта
         },
-        onError: (e: any) => {
-             toast.error(`Ошибка связи с LLM: ${e.message}`, { icon: <AlertCircle color="hsl(0 84.2% 60.2%)" /> });
+        onError: (error) => {
+             toast.error(`Ошибка связи с языковой моделью: ${errorMessage(error)}`, { icon: <AlertCircle color="hsl(0 84.2% 60.2%)" /> });
         }
     });
 
@@ -82,7 +85,7 @@ export const LlmConnectionPanel = () => {
                     Подключение к Ollama
                 </h3>
                 <SettingRow
-                    label="Ollama Base URL"
+                    label="Базовый адрес Ollama"
                     description="Адрес сервера Ollama API. Должен быть доступен с бэкенда."
                     settingKey="spring.ai.ollama.base-url"
                 >

@@ -44,7 +44,7 @@ export function useScrollManager(dependencies: DependencyList) {
     const isScrollingRef = useRef(false);
     const shouldStickToBottomRef = useRef(false);
 
-    const messages = (dependencies[0] as any[]) || [];
+    const messages = Array.isArray(dependencies[0]) ? dependencies[0] : [];
     const isStreaming = Boolean(dependencies[1]);
     const prevMessagesLengthRef = useRef(0);
     const isInitialLoadRef = useRef(true);

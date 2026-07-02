@@ -11,7 +11,7 @@ import org.hibernate.validator.constraints.URL;
 import java.util.List;
 import java.util.Map;
 
-@Schema(description = "Параметры запроса для генерации Executive Dashboard")
+@Schema(description = "Параметры запроса для генерации панели руководителя")
 public record ExecutiveDashboardRequest(
         @Schema(description = "Период для анализа исторических данных в днях", defaultValue = "90")
         @NotNull @Min(30) @Max(365)
@@ -24,7 +24,7 @@ public record ExecutiveDashboardRequest(
     public AgentContext toAgentContext() {
         return new AgentContext(Map.of(
                 "analysisPeriodDays", this.analysisPeriodDays,
-                "days", this.analysisPeriodDays, // For compatibility
+                "days", this.analysisPeriodDays, // Для совместимости
                 "competitorUrls", this.competitorUrls
         ));
     }

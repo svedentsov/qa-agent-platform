@@ -46,7 +46,7 @@ public class ObservabilitySnapshotService {
                     return Mono.empty();
                 }))
                 .onErrorResume(e -> {
-                    log.warn("Failed to read snapshot cache, fallback to live aggregation: {}", e.getMessage());
+                    log.warn("Не удалось прочитать кэш снимка, используется живая агрегация: {}", e.getMessage());
                     return Mono.empty();
                 });
     }
@@ -78,7 +78,7 @@ public class ObservabilitySnapshotService {
                     return spec.fetch().rowsUpdated().then();
                 })
                 .onErrorResume(e -> {
-                    log.warn("Failed to write snapshot cache: {}", e.getMessage());
+                    log.warn("Не удалось записать кэш снимка: {}", e.getMessage());
                     return Mono.empty();
                 });
     }

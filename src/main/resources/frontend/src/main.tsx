@@ -97,6 +97,12 @@ const queryClient = new QueryClient({
 const AIAgentTestingRuntimeDiagnosticsPage = React.lazy(() => import('./features/ai-agent-testing/AIAgentTestingRuntimeDiagnosticsPage')
     .then((module) => ({ default: module.AIAgentTestingRuntimeDiagnosticsPage })));
 
+const AgentRuntimeTaskBoardPage = React.lazy(() => import('./features/ai-agent-testing/AgentRuntimeTaskBoardPage')
+    .then((module) => ({ default: module.AgentRuntimeTaskBoardPage })));
+
+const AgentRuntimeTrajectoriesPage = React.lazy(() => import('./features/ai-agent-testing/AgentRuntimeTrajectoriesPage')
+    .then((module) => ({ default: module.AgentRuntimeTrajectoriesPage })));
+
 const ScenarioBuilderPage = React.lazy(() => import('./features/agentops/scenario-builder')
     .then((module) => ({ default: module.ScenarioBuilderPage })));
 
@@ -211,7 +217,7 @@ class AppErrorBoundary extends React.Component<AppErrorBoundaryProps, AppErrorBo
 
     componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
         document.documentElement.classList.remove('knowledge-route-transition-exit', 'knowledge-route-transition-enter');
-        console.error('Application render error:', error, errorInfo);
+        console.error('Ошибка рендера приложения:', error, errorInfo);
     }
 
     private handleRecover = () => {
@@ -280,6 +286,22 @@ const PageRouter = () => {
     if (pathname.startsWith('/agentops/scenario-coverage-matrix')) {
         navigate(`${pathname.replace('/agentops/scenario-coverage-matrix', '/ai-agent-testing/scenario-coverage-matrix')}${search}`);
         return null;
+    }
+
+    if (pathname === '/ai-agent-testing/task-board') {
+        return (
+            <React.Suspense fallback={<div className="page-loading">Загрузка доски задач агентского режима...</div>}>
+                <AgentRuntimeTaskBoardPage />
+            </React.Suspense>
+        );
+    }
+
+    if (pathname === '/ai-agent-testing/trajectories') {
+        return (
+            <React.Suspense fallback={<div className="page-loading">Загрузка записей выполнения...</div>}>
+                <AgentRuntimeTrajectoriesPage />
+            </React.Suspense>
+        );
     }
 
     if (pathname.startsWith('/ai-agent-testing/runs/') && pathname.endsWith('/diagnostics')) {

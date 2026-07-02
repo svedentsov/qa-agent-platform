@@ -1,6 +1,6 @@
 import React, { FC } from 'react';
 import { CheckCircle, Clock, Loader2, XCircle } from 'lucide-react';
-import { PipelineStage, PipelineStatus } from '../../../types';
+import type { PipelineStage, PipelineStatus } from '../types/pipelineApiTypes';
 import styles from './PipelineGraph.module.css';
 
 interface PipelineGraphProps {

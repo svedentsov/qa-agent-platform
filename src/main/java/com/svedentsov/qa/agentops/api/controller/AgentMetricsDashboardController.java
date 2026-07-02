@@ -25,7 +25,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/agentops/agents")
 @RequiredArgsConstructor
-@Tag(name = "AgentOps Agent Metrics", description = "Agent metrics dashboard")
+@Tag(name = "Метрики агента AgentOps", description = "Панель метрик агента")
 public class AgentMetricsDashboardController {
 
     private final AgentMetricsDashboardService dashboardService;
@@ -33,7 +33,7 @@ public class AgentMetricsDashboardController {
     private final AgentOpsPermissionService permissionService;
 
     @GetMapping("/metrics-dashboard")
-    @Operation(summary = "Get agent metrics dashboard")
+    @Operation(summary = "Получить панель метрик агента")
     public Mono<AgentMetricsDashboardResponse> getDashboard(
             @RequestParam(required = false) UUID projectId,
             @RequestParam(required = false) UUID modelVersionId,
@@ -68,7 +68,7 @@ public class AgentMetricsDashboardController {
     }
 
     @PostMapping("/metrics-dashboard/evaluation-runs")
-    @Operation(summary = "Start evaluation runs from agent metrics dashboard context")
+    @Operation(summary = "Запустить оценки из контекста панели метрик агента")
     public Mono<ResponseEntity<AgentMetricsEvaluationRunResponse>> startEvaluationRuns(
             @RequestBody(required = false) AgentMetricsEvaluationRunRequest request
     ) {

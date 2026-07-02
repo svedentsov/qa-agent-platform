@@ -19,14 +19,14 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/agentops/metrics-hub")
 @RequiredArgsConstructor
-@Tag(name = "AgentOps Metrics Hub", description = "Scorecard-driven metrics hub")
+@Tag(name = "Центр метрик AgentOps", description = "Центр метрик на основе оценочных карт")
 public class MetricsHubController {
 
     private final MetricsHubService metricsHubService;
     private final AgentOpsPermissionService permissionService;
 
     @GetMapping
-    @Operation(summary = "Get scorecard metrics hub")
+    @Operation(summary = "Получить центр метрик оценочных карт")
     public Mono<MetricsHubResponse> getMetricsHub(
             @RequestParam(required = false) UUID modelVersionId,
             @RequestParam(required = false) UUID projectId,

@@ -25,7 +25,7 @@ public class RiskSignalSynthesisSkill extends AbstractAiAgentTestingSkill {
 
     @Override
     public String getDescription() {
-        return "Synthesizes risk severity from scenario, output, quality profile, and run metrics.";
+        return "Сводит серьезность риска из сценария, ответа, профиля качества и метрик запуска.";
     }
 
     @Override
@@ -57,7 +57,7 @@ public class RiskSignalSynthesisSkill extends AbstractAiAgentTestingSkill {
                     getName(),
                     score,
                     getSignals(),
-                    "Risk severity: " + severity,
+                    "Серьезность риска: " + severity,
                     Map.of(
                             "severity", severity.name(),
                             "latencyScore", latencyScore,

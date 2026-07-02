@@ -120,7 +120,7 @@ export const PromptEditorModal: React.FC<PromptEditorModalProps> = ({
             toast.success(mode === 'edit' ? 'Промпт обновлен' : 'Промпт создан');
             onClose();
         } catch (error) {
-            console.error('Failed to save prompt:', error);
+            console.error('Не удалось сохранить промпт:', error);
             const message = error instanceof Error ? error.message : 'Не удалось сохранить промпт';
             setSaveError(message);
             toast.error(message);

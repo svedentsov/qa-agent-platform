@@ -50,7 +50,7 @@ export const useNotifications = (options: UseNotificationsOptions = {}): UseNoti
       const data = await getNotifications();
       setNotifications(data);
     } catch (e) {
-      setError(e instanceof Error ? e : new Error('Failed to fetch notifications'));
+      setError(e instanceof Error ? e : new Error('Не удалось загрузить уведомления'));
     } finally {
       setIsLoading(false);
     }
@@ -61,7 +61,7 @@ export const useNotifications = (options: UseNotificationsOptions = {}): UseNoti
       const count = await countUnreadNotifications();
       setUnreadCount(count);
     } catch (e) {
-      console.error('Failed to fetch unread count:', e);
+      console.error('Не удалось загрузить количество непрочитанных уведомлений:', e);
     }
   }, []);
 
@@ -70,7 +70,7 @@ export const useNotifications = (options: UseNotificationsOptions = {}): UseNoti
       const data = await getUnreadNotifications();
       setUnreadNotifications(data);
     } catch (e) {
-      console.error('Failed to fetch unread notifications:', e);
+      console.error('Не удалось загрузить непрочитанные уведомления:', e);
     }
   }, []);
 
@@ -93,7 +93,7 @@ export const useNotifications = (options: UseNotificationsOptions = {}): UseNoti
       
       setUnreadCount(prev => Math.max(0, prev - 1));
     } catch (e) {
-      setError(e instanceof Error ? e : new Error('Failed to mark notification as read'));
+      setError(e instanceof Error ? e : new Error('Не удалось отметить уведомление прочитанным'));
     }
   }, []);
 
@@ -110,7 +110,7 @@ export const useNotifications = (options: UseNotificationsOptions = {}): UseNoti
       setUnreadNotifications([]);
       setUnreadCount(0);
     } catch (e) {
-      setError(e instanceof Error ? e : new Error('Failed to mark all notifications as read'));
+      setError(e instanceof Error ? e : new Error('Не удалось отметить все уведомления прочитанными'));
     }
   }, []);
 

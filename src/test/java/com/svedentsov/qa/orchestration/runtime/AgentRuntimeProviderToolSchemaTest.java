@@ -1,0 +1,135 @@
+package com.svedentsov.qa.orchestration.runtime;
+
+import com.svedentsov.qa.orchestration.runtime.capability.AgentCapability;
+import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalog;
+import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityType;
+import com.svedentsov.qa.orchestration.runtime.capability.CapabilityAvailability;
+import com.svedentsov.qa.orchestration.runtime.provider.AgentRuntimeProviderToolSchema;
+import org.junit.jupiter.api.Test;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class AgentRuntimeProviderToolSchemaTest {
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void exportsProviderToolDefinitionsWithTargetEnumsAndRequiredFields() {
+        AgentCapabilityCatalog catalog = new AgentCapabilityCatalog(
+                11,
+                CapabilityProfile.AGENT,
+                Instant.now(),
+                List.of(
+                        capability("root-cause-analyzer", AgentCapabilityType.SYSTEM_AGENT, true),
+                        capability("jira-ticket-creator", AgentCapabilityType.TOOL_AGENT, false),
+                        capability("release-readiness-pipeline", AgentCapabilityType.PIPELINE, true),
+                        capability("skill:api-e2e", AgentCapabilityType.SKILL, true)
+                ),
+                List.of()
+        );
+
+        List<Map<String, Object>> definitions = AgentRuntimeProviderToolSchema.definitions(catalog);
+
+        assertThat(definitions).hasSize(AgentRuntimeDecisionType.values().length);
+        Map<String, Object> finalAnswer = toolByName(definitions, "FINAL_ANSWER");
+        Map<String, Object> callAgentTarget = targetSchema(toolByName(definitions, "CALL_AGENT"));
+        Map<String, Object> pipelineTarget = targetSchema(toolByName(definitions, "CALL_PIPELINE"));
+        Map<String, Object> skillTarget = targetSchema(toolByName(definitions, "SKILL_VIEW"));
+
+        assertThat(required(finalAnswer)).containsExactly("answer");
+        assertThat((List<String>) callAgentTarget.get("enum"))
+                .containsExactly("root-cause-analyzer")
+                .doesNotContain("jira-ticket-creator");
+        assertThat((String) callAgentTarget.get("description"))
+                .contains("toolsetFingerprint=" + catalog.toolsetFingerprint());
+        assertThat((List<String>) pipelineTarget.get("enum"))
+                .containsExactly("release-readiness-pipeline");
+        assertThat((List<String>) skillTarget.get("enum"))
+                .containsExactly("skill:api-e2e");
+    }
+
+    @Test
+    void keepsOptionalTargetSchemaForNonTargetDecisionWithoutCatalog() {
+        Map<String, Object> capabilitySearchTarget = targetSchema(toolByName(
+                AgentRuntimeProviderToolSchema.definitions(null),
+                "CAPABILITY_SEARCH"
+        ));
+
+        assertThat(capabilitySearchTarget)
+                .containsEntry("type", "string")
+                .containsKey("description")
+                .doesNotContainKey("enum");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void exportsDeepImmutableProviderToolDefinitions() {
+        AgentCapabilityCatalog catalog = new AgentCapabilityCatalog(
+                12,
+                CapabilityProfile.AGENT,
+                Instant.now(),
+                List.of(capability("root-cause-analyzer", AgentCapabilityType.SYSTEM_AGENT, true)),
+                List.of()
+        );
+
+        List<Map<String, Object>> definitions = AgentRuntimeProviderToolSchema.definitions(catalog);
+        Map<String, Object> callAgent = toolByName(definitions, "CALL_AGENT");
+        Map<String, Object> parameters = (Map<String, Object>) callAgent.get("parameters");
+        Map<String, Object> properties = (Map<String, Object>) parameters.get("properties");
+        Map<String, Object> query = (Map<String, Object>) properties.get("query");
+        Map<String, Object> target = (Map<String, Object>) properties.get("target");
+        List<String> targetEnum = (List<String>) target.get("enum");
+
+        assertThatThrownBy(() -> definitions.add(Map.of("name", "mutation")))
+                .isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> callAgent.put("late", true))
+                .isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> parameters.put("late", true))
+                .isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> properties.put("late", true))
+                .isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> query.put("late", true))
+                .isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> targetEnum.add("late-capability"))
+                .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> targetSchema(Map<String, Object> tool) {
+        Map<String, Object> parameters = (Map<String, Object>) tool.get("parameters");
+        Map<String, Object> properties = (Map<String, Object>) parameters.get("properties");
+        return (Map<String, Object>) properties.get("target");
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<String> required(Map<String, Object> tool) {
+        Map<String, Object> parameters = (Map<String, Object>) tool.get("parameters");
+        return (List<String>) parameters.get("required");
+    }
+
+    private Map<String, Object> toolByName(List<Map<String, Object>> tools, String name) {
+        return tools.stream()
+                .filter(tool -> name.equals(tool.get("name")))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private AgentCapability capability(String name, AgentCapabilityType type, boolean available) {
+        return new AgentCapability(
+                name,
+                type,
+                "Тестовая возможность",
+                CapabilityProfile.AGENT,
+                true,
+                false,
+                false,
+                available ? CapabilityAvailability.available() : CapabilityAvailability.unavailable("disabled"),
+                Map.of(),
+                List.of("test")
+        );
+    }
+}

@@ -224,6 +224,8 @@ export const RootSidebar = () => {
         { href: '/ai-agent-testing', label: 'Обзор тестирования', icon: <Sparkles size={18} /> },
         { href: '/ai-agent-testing/scenarios', label: 'Сценарии', icon: <ClipboardCheck size={18} /> },
         { href: '/ai-agent-testing/scenarios/new', label: 'Новый сценарий', icon: <Sparkles size={18} /> },
+        { href: '/ai-agent-testing/trajectories', label: 'Записи выполнения', icon: <Activity size={18} /> },
+        { href: '/ai-agent-testing/task-board', label: 'Доска задач', icon: <ListTodo size={18} /> },
         { href: '/ai-agent-testing/scenario-library', label: 'Библиотека сценариев', icon: <Library size={18} /> },
         { href: '/agentops/support-quality', label: 'Доменные оценки', icon: <ShieldCheck size={18} /> },
       ],

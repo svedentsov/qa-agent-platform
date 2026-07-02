@@ -49,7 +49,7 @@ public class AutonomousAgentAspect {
                         emotionStateService.recordEvent(
                                 CoreEmotionStateService.EmotionEvent.AGENT_FAILURE,
                                 agentName,
-                                Map.of("error", error.getMessage() != null ? error.getMessage() : "Unknown error")
+                                Map.of("error", error.getMessage() != null ? error.getMessage() : "Неизвестная ошибка")
                         ).subscribe();
                     });
         }

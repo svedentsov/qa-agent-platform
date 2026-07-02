@@ -28,7 +28,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/agentops/evaluation-alerts")
 @RequiredArgsConstructor
-@Tag(name = "AgentOps: оповещения об оценках", description = "Операционный экран оповещений об оценках AI-агентов")
+@Tag(name = "AgentOps: оповещения об оценках", description = "Операционный экран оповещений об оценках ИИ-агентов")
 public class AgentOpsEvaluationAlertsDashboardController {
 
     private final AgentOpsEvaluationAlertsDashboardService dashboardService;

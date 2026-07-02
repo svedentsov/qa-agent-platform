@@ -25,14 +25,14 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/agentops")
 @RequiredArgsConstructor
-@Tag(name = "AgentOps Support Quality", description = "Support quality scenario package evaluation")
+@Tag(name = "Качество поддержки AgentOps", description = "Оценка пакета сценариев качества поддержки")
 public class SupportQualityController {
 
     private final SupportQualityService supportQualityService;
     private final AgentOpsPermissionService permissionService;
 
     @GetMapping("/support-quality")
-    @Operation(summary = "Get support quality evaluation page data")
+    @Operation(summary = "Получить данные страницы оценки качества поддержки")
     public Mono<ResponseEntity<SupportQualityPageResponse>> getSupportQualityPage(
             @RequestParam(required = false) UUID projectId,
             @RequestParam(required = false) String packageCode,
@@ -61,7 +61,7 @@ public class SupportQualityController {
     }
 
     @PostMapping("/evaluation-runs")
-    @Operation(summary = "Start support quality evaluation run")
+    @Operation(summary = "Запустить оценку качества поддержки")
     public Mono<ResponseEntity<SupportQualityRunStartResponse>> startEvaluationRun(
             @RequestBody(required = false) SupportQualityRunRequest request
     ) {
@@ -72,7 +72,7 @@ public class SupportQualityController {
     }
 
     @GetMapping("/evaluation-runs/{runId}/preview")
-    @Operation(summary = "Get support quality evaluation run preview")
+    @Operation(summary = "Получить предпросмотр запуска оценки качества поддержки")
     public Mono<ResponseEntity<SupportQualityPageResponse.RunPreviewDto>> getRunPreview(@PathVariable UUID runId) {
         return permissionService.require("AGENTOPS_VIEW")
                 .then(supportQualityService.getRunPreview(runId))
@@ -81,7 +81,7 @@ public class SupportQualityController {
     }
 
     @GetMapping("/evaluation-runs/{runId}/dialog")
-    @Operation(summary = "Get support quality evaluation dialog payload")
+    @Operation(summary = "Получить данные диалога оценки качества поддержки")
     public Mono<ResponseEntity<SupportQualityPageResponse.DialogPayloadDto>> getRunDialog(@PathVariable UUID runId) {
         return permissionService.require("AGENTOPS_VIEW")
                 .then(supportQualityService.getDialog(runId))
@@ -90,7 +90,7 @@ public class SupportQualityController {
     }
 
     @GetMapping("/evaluation-runs/{runId}/log")
-    @Operation(summary = "Get support quality evaluation log payload")
+    @Operation(summary = "Получить данные журнала оценки качества поддержки")
     public Mono<ResponseEntity<SupportQualityPageResponse.LogPayloadDto>> getRunLog(@PathVariable UUID runId) {
         return permissionService.require("AGENTOPS_VIEW")
                 .then(supportQualityService.getLog(runId))

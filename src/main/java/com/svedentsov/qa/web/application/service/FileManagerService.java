@@ -1,11 +1,11 @@
 package com.svedentsov.qa.web.application.service;
 
-import com.svedentsov.qa.indexing.IndexingPipelineService;
 import com.svedentsov.qa.ingestion.ContentExtractionService;
 import com.svedentsov.qa.knowledge.domain.KnowledgePage;
 import com.svedentsov.qa.knowledge.repository.KnowledgePageRepository;
 import com.svedentsov.qa.knowledge.repository.KnowledgePageTreeNodeRepository;
 import com.svedentsov.qa.knowledge.service.KnowledgeBaseService;
+import com.svedentsov.qa.orchestration.runtime.AgentSafePathValidator;
 import com.svedentsov.qa.shared.exception.AccessDeniedException;
 import com.svedentsov.qa.shared.exception.ProcessingException;
 import com.svedentsov.qa.shared.exception.ResourceNotFoundException;
@@ -43,13 +43,13 @@ public class FileManagerService {
 
     private final FileMetadataRepository fileMetadataRepository;
     private final FileManagerProperties properties;
-    private final IndexingPipelineService indexingPipelineService;
     private final DatabaseClient databaseClient;
     private final ContentExtractionService contentExtractionService;
     private final KnowledgeBaseService knowledgeBaseService;
     private final KnowledgePageRepository knowledgePageRepository;
     private final KnowledgePageTreeNodeRepository treeNodeRepository;
     private final SecurityContextAccessor securityContextAccessor;
+    private final AgentSafePathValidator safePathValidator;
 
     private Path rootLocation;
     private static final Set<String> ALLOWED_SORT_COLUMNS =
@@ -74,7 +74,7 @@ public class FileManagerService {
 
     @Transactional
     public Mono<FileMetadata> uploadFile(FilePart filePart, UUID spaceId) {
-        String originalFilename = filePart.filename();
+        String originalFilename = validateOriginalFilename(filePart.filename());
         validateFile(filePart);
 
         return securityContextAccessor.getCurrentUsername()
@@ -93,13 +93,13 @@ public class FileManagerService {
     }
 
     private Mono<FileMetadata> updateExistingFile(FilePart filePart, FileMetadata metadata) {
-        Path destinationFile = Paths.get(metadata.getFilePath());
+        Path destinationFile = requireStoredPathUnderRoot(metadata.getFilePath());
         return saveFileAndSyncKnowledgePage(filePart, destinationFile, metadata);
     }
 
     private Mono<FileMetadata> createNewFile(FilePart filePart, String username, String originalFilename, UUID spaceId) {
         String storedFileName = UUID.randomUUID() + "-" + originalFilename;
-        Path destinationFile = this.rootLocation.resolve(storedFileName).normalize();
+        Path destinationFile = safeDestination(storedFileName);
         FileMetadata metadata = FileMetadata.builder()
                 .userName(username)
                 .fileName(originalFilename)
@@ -123,38 +123,12 @@ public class FileManagerService {
                         metadata.setFileSize(0L);
                     }
 
-                    boolean existingFile = metadata.getId() != null;
                     return fileMetadataRepository.save(metadata)
-                            .flatMap(savedMetadata -> {
-                                Mono<Void> legacyCleanup = existingFile
-                                        ? removeLegacyFileIndex(savedMetadata)
-                                        : Mono.empty();
-                                return legacyCleanup
-                                        .then(upsertKnowledgePageFromFile(savedMetadata, fileContent))
-                                        .thenReturn(savedMetadata);
-                            })
+                            .flatMap(savedMetadata -> upsertKnowledgePageFromFile(savedMetadata, fileContent)
+                                    .thenReturn(savedMetadata))
                             .doOnSuccess(savedMetadata ->
                                     log.info("Файл {} сохранен. Страница базы знаний ожидает ручной индексации.", savedMetadata.getFileName()));
                 });
-    }
-
-    private Mono<Void> removeLegacyFileIndex(FileMetadata metadata) {
-        if (metadata.getId() == null) {
-            return Mono.empty();
-        }
-
-        String documentId = metadata.getId().toString();
-        return indexingPipelineService.delete(List.of(documentId))
-                .doOnNext(deleted -> {
-                    if (deleted > 0) {
-                        log.info("Удалено {} устаревших файловых чанков для documentId={}", deleted, documentId);
-                    }
-                })
-                .onErrorResume(error -> {
-                    log.warn("Не удалось удалить устаревший файловый индекс для {}", metadata.getFileName(), error);
-                    return Mono.empty();
-                })
-                .then();
     }
 
     private Mono<KnowledgePage> upsertKnowledgePageFromFile(FileMetadata metadata, String fileContent) {
@@ -238,14 +212,11 @@ public class FileManagerService {
                     Flux<Void> deleteFromDiskFlux = Flux.fromIterable(metadataList)
                             .flatMap(metadata -> Mono.fromRunnable(() -> {
                                 try {
-                                    Files.deleteIfExists(Paths.get(metadata.getFilePath()));
+                                    Files.deleteIfExists(requireStoredPathUnderRoot(metadata.getFilePath()));
                                 } catch (IOException e) {
                                     throw new ProcessingException("Ошибка удаления файла с диска", e);
                                 }
                             }).subscribeOn(Schedulers.boundedElastic()).then());
-
-                    List<String> documentIds = metadataList.stream().map(m -> m.getId().toString()).toList();
-                    Mono<Long> deleteFromVectorStoreMono = indexingPipelineService.delete(documentIds);
 
                     Mono<Void> deleteKnowledgePagesMono = Flux.fromIterable(fileIds)
                             .flatMap(this::deleteKnowledgePagesForFile)
@@ -256,7 +227,7 @@ public class FileManagerService {
                             .flatMap(fileId -> treeNodeRepository.deleteByItemTypeAndItemId("FILE", fileId))
                             .then();
 
-                    return Mono.when(deleteFromDiskFlux, deleteFromVectorStoreMono, deleteFromDbMono, deleteFromTreeMono).then();
+                    return Mono.when(deleteFromDiskFlux, deleteFromDbMono, deleteFromTreeMono).then();
                 }));
     }
 
@@ -284,7 +255,7 @@ public class FileManagerService {
                         return Mono.error(new AccessDeniedException("Доступ запрещен."));
                     }
                     return Mono.fromCallable(() -> {
-                        Path filePath = Path.of(metadata.getFilePath());
+                        Path filePath = requireStoredPathUnderRoot(metadata.getFilePath());
                         Files.writeString(filePath, content);
                         long newSize = Files.size(filePath);
                         metadata.setFileSize(newSize);
@@ -293,8 +264,7 @@ public class FileManagerService {
                     }).subscribeOn(Schedulers.boundedElastic());
                 })
                 .flatMap(fileMetadataRepository::save)
-                .flatMap(updatedMetadata -> removeLegacyFileIndex(updatedMetadata)
-                        .then(upsertKnowledgePageFromFile(updatedMetadata, content))
+                .flatMap(updatedMetadata -> upsertKnowledgePageFromFile(updatedMetadata, content)
                         .thenReturn(updatedMetadata))
                 .doOnSuccess(updatedMetadata ->
                         log.info("Файл {} обновлен. Страница базы знаний ожидает ручной переиндексации.", updatedMetadata.getFileName()));
@@ -338,8 +308,7 @@ public class FileManagerService {
                     return loadFileContent(metadata)
                             .flatMap(content -> {
                                 log.info("Файл {} отправлен на переиндексацию через страницу базы знаний...", metadata.getFileName());
-                                return removeLegacyFileIndex(metadata)
-                                        .then(upsertKnowledgePageFromFile(metadata, content))
+                                return upsertKnowledgePageFromFile(metadata, content)
                                         .flatMap(page -> knowledgeBaseService.reindexPages(List.of(page.getId())).then());
                             });
                 })
@@ -371,15 +340,22 @@ public class FileManagerService {
     }
 
     private Mono<String> loadFileContent(FileMetadata metadata) {
-        return extractContentFromDisk(metadata)
-                .onErrorResume(error -> isMissingFileError(error)
-                        ? loadCachedKnowledgePageContent(metadata, error)
-                        : Mono.error(error));
+        return Mono.defer(() -> {
+            Path filePath = requireStoredPathUnderRoot(metadata.getFilePath());
+            if (!Files.exists(filePath)) {
+                return loadCachedKnowledgePageContent(metadata, new java.nio.file.NoSuchFileException(filePath.toString()));
+            }
+
+            return extractContentFromDisk(metadata, filePath)
+                    .onErrorResume(error -> isMissingFileError(error)
+                            ? loadCachedKnowledgePageContent(metadata, error)
+                            : Mono.error(error));
+        });
     }
 
-    private Mono<String> extractContentFromDisk(FileMetadata metadata) {
+    private Mono<String> extractContentFromDisk(FileMetadata metadata, Path filePath) {
         return Mono.fromCallable(() ->
-                        contentExtractionService.extractContent(Path.of(metadata.getFilePath()), metadata.getMimeType())
+                        contentExtractionService.extractContent(filePath, metadata.getMimeType())
                 )
                 .subscribeOn(Schedulers.boundedElastic());
     }
@@ -445,9 +421,36 @@ public class FileManagerService {
         }
     }
 
+    private String validateOriginalFilename(String filename) {
+        String normalized = filename == null ? "" : filename.trim();
+        if (normalized.isBlank()
+                || normalized.contains("/")
+                || normalized.contains("\\")
+                || normalized.contains("\0")) {
+            throw new IllegalArgumentException("Небезопасное имя файла: " + filename);
+        }
+        return normalized;
+    }
+
+    private Path safeDestination(String storedFileName) {
+        AgentSafePathValidator.SafePathDecision decision =
+                safePathValidator.resolveUnderRoot(rootLocation, storedFileName, "uploadedFilePath");
+        decision.requireAccepted();
+        return Path.of(decision.normalized());
+    }
+
+    private Path requireStoredPathUnderRoot(String filePath) {
+        Path candidate = Paths.get(filePath).toAbsolutePath().normalize();
+        Path root = rootLocation.toAbsolutePath().normalize();
+        if (!candidate.startsWith(root)) {
+            throw new IllegalArgumentException("Сохраненный путь файла выходит за пределы каталога загрузок");
+        }
+        return candidate;
+    }
+
     private void validateMimeType(String mimeType) {
         if (mimeType == null || mimeType.isBlank() || !properties.getAllowedMimeTypes().contains(mimeType)) {
-            throw new IllegalArgumentException("Unsupported file type: " + mimeType);
+            throw new IllegalArgumentException("Неподдерживаемый тип файла: " + mimeType);
         }
     }
 

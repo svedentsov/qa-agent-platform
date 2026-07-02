@@ -15,16 +15,16 @@ import java.util.List;
 @Profile("!production")
 public class LocalAccessibilityScanner implements AccessibilityScanner {
 
-    private final AccessibilityScannerService mockScannerService;
+    private final AccessibilityScannerService scannerService;
 
-    public LocalAccessibilityScanner(AccessibilityScannerService mockScannerService) {
-        this.mockScannerService = mockScannerService;
-        log.info("Mock LocalAccessibilityScanner adapter is active. External scanner calls are disabled.");
+    public LocalAccessibilityScanner(AccessibilityScannerService scannerService) {
+        this.scannerService = scannerService;
+        log.info("Активен локальный адаптер LocalAccessibilityScanner.");
     }
 
     @Override
     public Mono<List<AccessibilityViolation>> scan(String htmlContent) {
-        return Mono.fromCallable(() -> mockScannerService.scan(htmlContent))
+        return Mono.fromCallable(() -> scannerService.scan(htmlContent))
                 .subscribeOn(Schedulers.boundedElastic());
     }
 }

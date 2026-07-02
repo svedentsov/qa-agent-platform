@@ -30,7 +30,7 @@ public class StrategyResolver {
         for (ExecutionStrategy strategy : strategyList) {
             strategies.put(strategy.getMode(), strategy);
         }
-        log.info("StrategyResolver initialized with {} strategies", strategies.size());
+        log.info("StrategyResolver инициализирован: {} стратегий", strategies.size());
     }
 
     /**
@@ -44,7 +44,7 @@ public class StrategyResolver {
         ExecutionStrategy strategy = strategies.get(executionMode);
 
         if (strategy == null) {
-            log.warn("No strategy found for mode: {}, falling back to ADAPTIVE", mode);
+            log.warn("Для режима {} стратегия не найдена, используем ADAPTIVE", mode);
             strategy = strategies.get(ExecutionMode.ADAPTIVE);
         }
 

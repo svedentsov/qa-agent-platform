@@ -8,7 +8,6 @@ import { MessageAttachments } from './MessageAttachments';
 import { BranchControls } from './BranchControls';
 import { ThinkingThoughts } from './ThinkingThoughts';
 import { Sources } from './Sources';
-import { WorkflowTracePanel } from './WorkflowTracePanel';
 import { SourceViewerModal } from './SourceViewerModal';
 import { TrustScoreIndicator } from './TrustScoreIndicator';
 import { ValidationBadge } from './ValidationBadge';
@@ -75,13 +74,29 @@ export const ChatMessage: FC<ChatMessageProps> = memo((props) => {
           return {
               ...message,
               text: activeStream.text || "",
+              sources: activeStream.sources ?? message.sources,
+              queryFormationHistory: activeStream.queryFormationHistory ?? message.queryFormationHistory,
+              finalPrompt: activeStream.finalPrompt ?? message.finalPrompt,
+              trustScoreReport: activeStream.trustScoreReport ?? message.trustScoreReport,
+              validationReport: activeStream.validationReport ?? message.validationReport,
               generationStats: activeStream.generationStats ?? message.generationStats,
               workflowTrace: activeStream.workflowTrace,
               isStreaming: true
           };
       }
       return message;
-  }, [message, activeStream?.text, activeStream?.generationStats, activeStream?.workflowTrace, !!activeStream]);
+  }, [
+      message,
+      activeStream?.text,
+      activeStream?.sources,
+      activeStream?.queryFormationHistory,
+      activeStream?.finalPrompt,
+      activeStream?.trustScoreReport,
+      activeStream?.validationReport,
+      activeStream?.generationStats,
+      activeStream?.workflowTrace,
+      !!activeStream
+  ]);
 
   return (
     <>
@@ -91,7 +106,7 @@ export const ChatMessage: FC<ChatMessageProps> = memo((props) => {
       >
         <div className={`${styles.contentWrapper} ${chatViewStyles.contentWrapper}`}>
           {!isUser && (
-              <ThinkingThoughts message={effectiveMessage} />
+              <ThinkingThoughts message={effectiveMessage} sessionId={props.sessionId} />
           )}
           {effectiveMessage.attachments && effectiveMessage.attachments.length > 0 && (
               <MessageAttachments attachments={effectiveMessage.attachments} />
@@ -107,9 +122,6 @@ export const ChatMessage: FC<ChatMessageProps> = memo((props) => {
               />
           )}
           <MessageMeta message={effectiveMessage} showMetrics={showGenerationMetrics} isEditing={isEditing} />
-          {!isEditing && !isUser && (
-              <WorkflowTracePanel trace={effectiveMessage.workflowTrace} />
-          )}
           {!isEditing && !isUser && (
               <Sources message={effectiveMessage} onViewSource={setViewingSource} />
           )}

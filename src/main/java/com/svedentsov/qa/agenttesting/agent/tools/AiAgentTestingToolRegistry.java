@@ -22,17 +22,17 @@ public class AiAgentTestingToolRegistry {
         if (discoveredTools != null) {
             discoveredTools.forEach(this::register);
         }
-        log.info("AI Agent Testing tool registry initialized with {} tools", tools.size());
+        log.info("Реестр инструментов тестирования AI-агентов инициализирован: {} инструментов", tools.size());
     }
 
     public AiAgentTestingToolRegistry register(AiAgentTestingTool<?, ?> tool) {
         if (tool == null || tool.getName() == null || tool.getName().isBlank()) {
-            log.warn("Attempted to register AI Agent Testing tool with null/blank name");
+            log.warn("Попытка зарегистрировать инструмент тестирования AI-агентов с пустым именем");
             return this;
         }
 
         if (tools.containsKey(tool.getName())) {
-            log.warn("Tool '{}' already registered in AI Agent Testing registry, replacing", tool.getName());
+            log.warn("Инструмент '{}' уже зарегистрирован в реестре тестирования AI-агентов, заменяем", tool.getName());
         }
         tools.put(tool.getName(), tool);
         return this;
@@ -45,7 +45,7 @@ public class AiAgentTestingToolRegistry {
     public AiAgentTestingTool<?, ?> getTool(String name) {
         AiAgentTestingTool<?, ?> tool = tools.get(name);
         if (tool == null && name != null) {
-            log.warn("Requested tool '{}' was not found", name);
+            log.warn("Запрошенный инструмент '{}' не найден", name);
         }
         return tool;
     }

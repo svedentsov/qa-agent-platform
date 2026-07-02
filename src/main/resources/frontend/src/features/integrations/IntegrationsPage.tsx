@@ -12,17 +12,17 @@ import {
     CHECKBOX_COLUMN_WIDTH,
     ColumnDef,
     DataTable,
-    RowActionItem,
-    RowActionsMenu,
     SortState,
     useTableSelection,
     useTableSettings
 } from '../../components/table';
+import { RowActionItem, RowActionsMenu } from '../../components/menu';
 import { useRouter } from '../../hooks/useRouter';
 import { formatDateTimeFull } from '../../utils/formatters';
 import { IntegrationTypeId } from './IntegrationsConfig';
 import { IntegrationConfigPanel } from './components/IntegrationConfigPanel';
 import { IntegrationTypeModal } from './components/IntegrationTypeModal';
+import { integrationErrorMessage, parseIntegrationCustomParams } from './integrationFormUtils';
 import styles from './IntegrationsPage.module.css';
 import { useIntegrationsStore } from './useIntegrationsStore';
 import sharedStyles from '../knowledge/styles/shared.module.css';
@@ -39,6 +39,19 @@ const COLUMNS: ColumnDef<IntegrationDto>[] = [
     { key: 'errors', label: 'Ошибки', width: '90px', sortable: false, visible: true, order: 7, align: 'right' },
     { key: 'actions', label: '', width: '50px', sortable: false, visible: true, order: 8 }
 ];
+
+const getIntegrationSortText = (integration: IntegrationDto, field: string): string => {
+    switch (field) {
+        case 'name':
+            return integration.name;
+        case 'description':
+            return integration.description;
+        case 'type':
+            return integration.type;
+        default:
+            return '';
+    }
+};
 
 export const IntegrationsPage: FC = () => {
     const { pathname, navigate } = useRouter();
@@ -142,8 +155,8 @@ export const IntegrationsPage: FC = () => {
                 return sortState.desc ? -cmp : cmp;
             }
 
-            const aVal = String((a as unknown as Record<string, unknown>)[sortState.field] ?? '');
-            const bVal = String((b as unknown as Record<string, unknown>)[sortState.field] ?? '');
+            const aVal = getIntegrationSortText(a, sortState.field);
+            const bVal = getIntegrationSortText(b, sortState.field);
             const cmp = aVal.localeCompare(bVal, 'ru');
             return sortState.desc ? -cmp : cmp;
         });
@@ -253,13 +266,8 @@ export const IntegrationsPage: FC = () => {
             return;
         }
 
-        let spaceKey = '';
-        try {
-            const params = JSON.parse(integration.customParams || '{}');
-            spaceKey = params.spaceKey || params.spaces || '';
-        } catch (e) {
-            // noop
-        }
+        const params = parseIntegrationCustomParams(integration.customParams);
+        let spaceKey = params.spaceKey || params.spaces || '';
 
         if (spaceKey.includes(',')) {
             spaceKey = spaceKey.split(',')[0].trim();
@@ -275,7 +283,7 @@ export const IntegrationsPage: FC = () => {
         toast.promise(api.triggerConfluenceSync(spaceKey, integration.id), {
             loading: `Запуск индексации ${spaceKey}...`,
             success: `Индексация ${spaceKey} запущена`,
-            error: (err) => `Ошибка: ${err.message}`
+            error: (error: unknown) => `Ошибка: ${integrationErrorMessage(error)}`
         });
     }, []);
 

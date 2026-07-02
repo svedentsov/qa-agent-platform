@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { AgentExecutionHistoryDto, AgentExecutionStats } from '../../types';
+import type { AgentExecutionHistoryDto, AgentExecutionStats } from './types';
 import { api } from '../../api';
 import { SortState } from '../../components/table/types';
 
@@ -76,7 +76,7 @@ export const useAgentHistoryStore = create<AgentHistoryState>((set, get) => ({
             const stats = await api.getAgentExecutionStats(agentName);
             set({ stats });
         } catch (error) {
-            console.error('Failed to fetch agent stats:', error);
+            console.error('Не удалось загрузить статистику агента:', error);
         }
     },
 

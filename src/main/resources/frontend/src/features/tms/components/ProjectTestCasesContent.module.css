@@ -1402,7 +1402,7 @@
     background: hsl(var(--accent));
 }
 
-/* AI Agents Tab Content */
+/* Содержимое вкладки ИИ-агентов */
 .agentsTabContent {
     flex: 1;
     min-height: 0;

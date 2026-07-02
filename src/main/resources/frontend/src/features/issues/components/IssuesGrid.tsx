@@ -50,7 +50,7 @@ export const IssuesGrid: React.FC<IssuesGridProps> = ({
   const columns = useMemo<ColumnDef<IssueResponse>[]>(() => [
     {
       key: 'key',
-      label: 'Р—Р°РґР°С‡Р°',
+      label: 'Задача',
       width: '350px',
       sortable: true,
       visible: true,
@@ -64,7 +64,7 @@ export const IssuesGrid: React.FC<IssuesGridProps> = ({
     },
     {
       key: 'status',
-      label: 'РЎС‚Р°С‚СѓСЃ',
+      label: 'Статус',
       width: '120px',
       sortable: true,
       visible: true,
@@ -73,7 +73,7 @@ export const IssuesGrid: React.FC<IssuesGridProps> = ({
     },
     {
       key: 'priority',
-      label: 'РџСЂРёРѕСЂРёС‚РµС‚',
+      label: 'Приоритет',
       width: '120px',
       sortable: true,
       visible: true,
@@ -86,7 +86,7 @@ export const IssuesGrid: React.FC<IssuesGridProps> = ({
     },
     {
       key: 'assignee',
-      label: 'РСЃРїРѕР»РЅРёС‚РµР»СЊ',
+      label: 'Исполнитель',
       width: '180px',
       sortable: true,
       visible: true,
@@ -100,7 +100,7 @@ export const IssuesGrid: React.FC<IssuesGridProps> = ({
     },
     {
       key: 'commentCount',
-      label: 'РљРѕРјРјРµРЅС‚Р°СЂРёРё',
+      label: 'Комментарии',
       width: '120px',
       sortable: true,
       visible: true,
@@ -114,7 +114,7 @@ export const IssuesGrid: React.FC<IssuesGridProps> = ({
     },
     {
       key: 'updatedAt',
-      label: 'РћР±РЅРѕРІР»РµРЅРѕ',
+      label: 'Обновлено',
       width: '150px',
       sortable: true,
       visible: true,

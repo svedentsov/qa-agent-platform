@@ -18,7 +18,16 @@ import java.util.Map;
 
 @Slf4j
 @Component
-@AgentMetadata(level = AgentLevel.L2, category = AgentCategory.DATA, tags = {"data-subset", "masking", "pii", "sql"})
+@AgentMetadata(
+        level = AgentLevel.L2,
+        category = AgentCategory.DATA,
+        tags = {"data-subset", "masking", "pii", "sql"},
+        requiresApproval = true,
+        permissions = {"DATA_MASKING_APPROVE"},
+        readScopes = {"database:schema", "database:sample"},
+        writeScopes = {"database:masked-subset"},
+        riskLevel = "HIGH"
+)
 @RequiredArgsConstructor
 public class DataSubsetMaskerAgent implements ToolAgent {
 
@@ -47,6 +56,21 @@ public class DataSubsetMaskerAgent implements ToolAgent {
         String goal = (String) context.payload().get("goal");
         int limit = toInt(context.payload().get("limit"), 100);
         boolean dryRun = isDryRun(context.payload());
+
+        if (!hasText(tableSchema) || !hasText(goal)) {
+            return Mono.just(new AgentResult(
+                    getName(),
+                    AgentResult.Status.FAILURE,
+                    "Data subset masking requires tableSchema and goal before SQL generation.",
+                    Map.of(
+                            "missingFields", List.of(
+                                    hasText(tableSchema) ? "" : "tableSchema",
+                                    hasText(goal) ? "" : "goal"
+                            ).stream().filter(this::hasText).toList(),
+                            "dryRun", dryRun
+                    )
+            ));
+        }
 
         return generateSql(tableSchema, goal, limit)
                 .flatMap(generatedSql -> Mono.fromCallable(() -> {
@@ -100,5 +124,9 @@ public class DataSubsetMaskerAgent implements ToolAgent {
                 "limit", limit * 5
         )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED)
                 .map(tuple -> tuple.getT1().replaceAll("(?i)```sql|```", "").trim()));
+    }
+
+    private boolean hasText(String value) {
+        return value != null && !value.isBlank();
     }
 }

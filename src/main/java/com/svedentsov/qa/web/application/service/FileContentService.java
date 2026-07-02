@@ -46,7 +46,9 @@ public class FileContentService {
                                                 "file_id", metadata.getId().toString(),
                                                 "source_file_id", metadata.getId().toString(),
                                                 "chunkId", "file-" + metadata.getId(), // Для цитирования
-                                                "doc_type", "user_file"
+                                                "doc_type", "user_file",
+                                                "file_size", metadata.getFileSize() == null ? 0L : metadata.getFileSize(),
+                                                "content_chars", content.length()
                                         );
                                         return new Document(content, meta);
                                     })

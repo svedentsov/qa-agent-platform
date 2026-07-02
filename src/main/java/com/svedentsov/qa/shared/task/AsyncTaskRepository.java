@@ -13,6 +13,7 @@ import java.util.UUID;
 @Repository
 public interface AsyncTaskRepository extends ReactiveCrudRepository<AsyncTask, UUID> {
 
+    @Query("SELECT * FROM async_tasks WHERE session_id = :sessionId AND status = :status ORDER BY created_at ASC LIMIT 1")
     Mono<AsyncTask> findBySessionIdAndStatus(UUID sessionId, TaskStatus status);
 
     @Query("SELECT * FROM async_tasks WHERE status = 'RUNNING'")

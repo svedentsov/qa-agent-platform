@@ -9,6 +9,6 @@ import org.springframework.validation.annotation.Validated;
 public record ConfluenceProperties(
         @NotBlank String baseUrl,
         @NotBlank String apiUser,
-        @NotBlank String apiToken
+        String apiToken
 ) {
 }

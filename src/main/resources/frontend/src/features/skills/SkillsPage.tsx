@@ -15,7 +15,7 @@ import {
 import { Button } from '../../components/elements';
 import { usePageTitleStore } from '../../state/usePageTitleStore';
 import { useRouter } from '../../hooks/useRouter';
-import type { SkillFile } from '../../types';
+import type { SkillFile } from './skillApiTypes';
 import { CUSTOM_AGENTS_CHANGED_EVENT, readCustomAgents, type CustomAgentRecord } from '../agents/customAgents';
 import {
   archiveSkill,

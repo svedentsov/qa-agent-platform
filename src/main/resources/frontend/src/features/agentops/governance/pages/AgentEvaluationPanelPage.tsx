@@ -62,7 +62,7 @@ const RunCommandBar: React.FC<{
   const score = overallScoreValue(data);
   const status = panelStatusValue(data);
   const chips = [
-    ['Run', runId ? runId.slice(0, 8) : '—'],
+    ['Запуск', runId ? runId.slice(0, 8) : '—'],
     ['Уровень', displayValue(resolvedAgentLevel(data), 'не указан')],
     ['Модель', displayValue(data.header.modelName, 'не указана')],
     ['Окружение', displayValue(data.header.environment, 'не указано')],

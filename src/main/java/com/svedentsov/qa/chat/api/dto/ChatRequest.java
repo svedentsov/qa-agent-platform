@@ -8,6 +8,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
@@ -24,19 +26,24 @@ public record ChatRequest(
         @Schema(description = "Опциональный ID родительского сообщения (если это регенерация)")
         UUID parentMessageId,
 
-        @Schema(description = "Prompts applied to the user message")
+        @Schema(description = "Промпты, примененные к сообщению пользователя")
         List<PromptUsageDto> promptUsages,
 
-        @Schema(description = "Agents explicitly selected in the chat input")
+        @Schema(description = "Агенты, явно выбранные в поле ввода чата")
         List<AgentInvocationDto> agentMentions,
 
         @Schema(description = "Опциональное имя LLM-модели для выполнения запроса")
         @Size(max = 128)
         String modelName,
 
-        @Schema(description = "Режим обработки сообщения. CHAT - обычный чат, AGENT - агентский workflow")
+        @Schema(description = "Режим обработки сообщения. CHAT - обычный чат, AGENT - агентский рабочий процесс")
         InteractionMode mode
 ) {
+    public ChatRequest {
+        promptUsages = immutableList(promptUsages);
+        agentMentions = immutableList(agentMentions);
+    }
+
     public UniversalRequest toUniversalRequest() {
         return new UniversalRequest(
                 this.message,
@@ -53,5 +60,9 @@ public record ChatRequest(
                 this.modelName,
                 this.mode
         );
+    }
+
+    private static <T> List<T> immutableList(List<T> values) {
+        return values == null ? null : Collections.unmodifiableList(new ArrayList<>(values));
     }
 }

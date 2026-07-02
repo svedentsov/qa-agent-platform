@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-@Schema(description = "Универсальный DTO для полного (не-потокового) ответа")
+@Schema(description = "Универсальный объект передачи данных для полного непотокового ответа")
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record UniversalSyncResponse(
         String answer,

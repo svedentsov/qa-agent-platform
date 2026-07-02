@@ -19,14 +19,14 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/agentops/agents")
 @RequiredArgsConstructor
-@Tag(name = "AgentOps Agent Evaluation", description = "Agent score and verdict overview")
+@Tag(name = "Оценка агента AgentOps", description = "Обзор оценки агента и вердикта")
 public class AgentEvaluationController {
 
     private final AgentEvaluationOverviewService overviewService;
     private final AgentOpsPermissionService permissionService;
 
     @GetMapping("/evaluation-overview")
-    @Operation(summary = "Get agent evaluation overview")
+    @Operation(summary = "Получить обзор оценки агента")
     public Mono<AgentEvaluationOverviewResponse> getOverview(
             @RequestParam(required = false) UUID projectId,
             @RequestParam(required = false) UUID modelVersionId,

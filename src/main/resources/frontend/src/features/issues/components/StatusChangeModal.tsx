@@ -3,6 +3,7 @@ import { X, Check } from 'lucide-react';
 import { IssueStatus } from '../types';
 import { StatusBadge } from './StatusBadge';
 import toast from 'react-hot-toast';
+import { issueErrorMessage } from '../issueErrorMessage';
 import styles from './StatusChangeModal.module.css';
 
 interface StatusChangeModalProps {
@@ -49,8 +50,8 @@ export const StatusChangeModal: React.FC<StatusChangeModalProps> = ({
             toast.success(`Статус изменен на ${selectedStatus}`);
             onStatusChanged();
             onClose();
-        } catch (err: any) {
-            toast.error(err.message || 'Ошибка при изменении статуса');
+        } catch (err) {
+            toast.error(issueErrorMessage(err, 'Ошибка при изменении статуса'));
         } finally {
             setIsSubmitting(false);
         }

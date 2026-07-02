@@ -1,6 +1,6 @@
 import React, { FC, useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { X, Bot, ExternalLink, FileText } from 'lucide-react';
-import { AgentExecutionHistoryDto } from '../../types';
+import type { AgentExecutionHistoryDto } from './types';
 import { useAgentHistoryStore } from './useAgentHistoryStore';
 import { useDebounce } from '../../hooks/useDebounce';
 import { useRouter } from '../../hooks/useRouter';

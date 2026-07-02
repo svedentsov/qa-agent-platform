@@ -29,7 +29,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/agentops")
 @RequiredArgsConstructor
-@Tag(name = "AgentOps Scenario Coverage Matrix", description = "Scenario coverage matrix by agents and testing dimensions")
+@Tag(name = "Матрица покрытия сценариев AgentOps", description = "Матрица покрытия сценариев по агентам и измерениям тестирования")
 public class ScenarioCoverageMatrixController {
 
     private final ScenarioCoverageMatrixService matrixService;
@@ -37,7 +37,7 @@ public class ScenarioCoverageMatrixController {
     private final AgentOpsPermissionService permissionService;
 
     @GetMapping("/scenario-coverage-matrix")
-    @Operation(summary = "Get scenario coverage matrix")
+    @Operation(summary = "Получить матрицу покрытия сценариев")
     public Mono<ResponseEntity<ScenarioCoverageMatrixResponse>> getMatrix(
             @RequestParam(required = false) UUID projectId,
             @RequestParam(required = false) UUID modelVersionId,
@@ -83,14 +83,14 @@ public class ScenarioCoverageMatrixController {
     }
 
     @GetMapping("/scenario-coverage-matrix/saved-views")
-    @Operation(summary = "Get saved scenario coverage matrix views")
+    @Operation(summary = "Получить сохраненные представления матрицы покрытия сценариев")
     public Flux<ScenarioCoverageMatrixSavedViewResponse> getSavedViews(@RequestParam(required = false) String actor) {
         return permissionService.require("AGENTOPS_VIEW")
                 .thenMany(savedViewService.getVisibleViews(actor));
     }
 
     @PostMapping("/scenario-coverage-matrix/saved-views")
-    @Operation(summary = "Save scenario coverage matrix view")
+    @Operation(summary = "Сохранить представление матрицы покрытия сценариев")
     public Mono<ResponseEntity<ScenarioCoverageMatrixSavedViewResponse>> saveView(
             @RequestBody(required = false) ScenarioCoverageMatrixSavedViewRequest request
     ) {
@@ -101,7 +101,7 @@ public class ScenarioCoverageMatrixController {
     }
 
     @DeleteMapping("/scenario-coverage-matrix/saved-views/{viewId}")
-    @Operation(summary = "Delete scenario coverage matrix saved view")
+    @Operation(summary = "Удалить сохраненное представление матрицы покрытия сценариев")
     public Mono<ResponseEntity<Void>> deleteView(
             @PathVariable UUID viewId,
             @RequestParam(required = false) String actor

@@ -19,7 +19,7 @@ public class JsonShapeInspectionTool implements AiAgentTestingTool<JsonShapeInsp
 
     @Override
     public String getDescription() {
-        return "Compares expected and actual JSON shape for scenario oracle checks.";
+        return "Сравнивает ожидаемую и фактическую структуру JSON для проверок сценарного оракула.";
     }
 
     @Override
@@ -34,7 +34,7 @@ public class JsonShapeInspectionTool implements AiAgentTestingTool<JsonShapeInsp
         Map<String, String> missing = new LinkedHashMap<>();
         expected.keySet().stream()
                 .filter(key -> !actual.containsKey(key))
-                .forEach(key -> missing.put(key, "Missing top-level key"));
+                .forEach(key -> missing.put(key, "Отсутствует ключ верхнего уровня"));
         double score = expected.isEmpty() ? 1.0 : Math.max(0.0, 1.0 - (missing.size() / (double) expected.size()));
         return new Output(score, missing, missing.isEmpty());
     }

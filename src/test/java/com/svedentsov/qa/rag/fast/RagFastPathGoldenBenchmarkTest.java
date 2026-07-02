@@ -89,15 +89,21 @@ class RagFastPathGoldenBenchmarkTest {
                 "knowledge_page,confluence_page,external_research"
         );
         FastRagFactAnswerBuilder factAnswerBuilder = new FastRagFactAnswerBuilder(responseProcessor);
+        FastRagNoAnswerPolicy noAnswerPolicy = new FastRagNoAnswerPolicy(responseProcessor);
+        FastRagCitationSelector citationSelector = new FastRagCitationSelector();
+        FastRagConfidenceGate confidenceGate = new FastRagConfidenceGate(factAnswerBuilder);
         service = new FastRagAnswerService(
                 eligibilityPolicy,
                 documentProvider,
                 factIndexService,
                 factAnswerBuilder,
-                new FastRagNoAnswerPolicy(responseProcessor),
-                new FastRagCitationSelector(),
-                new FastRagConfidenceGate(factAnswerBuilder),
-                responseProcessor
+                noAnswerPolicy,
+                new FastRagDocumentAnswerSynthesizer(
+                        noAnswerPolicy,
+                        citationSelector,
+                        confidenceGate,
+                        responseProcessor
+                )
         );
 
         lenient().when(knowledgeBaseService.getDocuments(anyList())).thenReturn(Flux.empty());

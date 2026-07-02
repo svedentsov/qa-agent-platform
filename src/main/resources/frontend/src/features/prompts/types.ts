@@ -2,6 +2,11 @@
  * Типы для модуля Prompts
  */
 
+export interface PromptSummary {
+    name: string;
+    content: string;
+}
+
 // Тип переменной промпта
 export interface PromptVariable {
     name: string;

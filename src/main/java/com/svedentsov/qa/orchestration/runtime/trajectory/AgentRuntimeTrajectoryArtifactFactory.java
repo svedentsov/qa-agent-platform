@@ -1,0 +1,312 @@
+package com.svedentsov.qa.orchestration.runtime.trajectory;
+
+import com.svedentsov.qa.orchestration.dto.InteractionMode;
+import com.svedentsov.qa.orchestration.runtime.AgentContextReferences;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeDecisionArgumentsSnapshot;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeImmutableMaps;
+import com.svedentsov.qa.orchestration.runtime.AgentTurnContextBuilder;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Формирует replay/eval артефакты для сохраненной runtime-траектории.
+ */
+final class AgentRuntimeTrajectoryArtifactFactory {
+
+    AgentRuntimeTrajectoryArtifacts build(
+            UUID sessionId,
+            UUID userMessageId,
+            UUID assistantMessageId,
+            UUID taskId,
+            InteractionMode interactionMode,
+            String userContent,
+            String assistantContent,
+            List<Map<String, Object>> trace,
+            AgentContextReferences contextReferences
+    ) {
+        TrajectorySummary summary = summarize(trace);
+        Map<String, Object> verificationEvidence = verificationEvidence(trace, contextReferences);
+        return new AgentRuntimeTrajectoryArtifacts(
+                summary.status(),
+                summary.finalEvent(),
+                summary.containsError(),
+                sha256(userContent),
+                sha256(assistantContent),
+                replayFixture(
+                        sessionId,
+                        userMessageId,
+                        assistantMessageId,
+                        taskId,
+                        interactionMode,
+                        userContent,
+                        assistantContent,
+                        trace,
+                        summary,
+                        contextReferences,
+                        verificationEvidence
+                ),
+                evalSummary(summary, trace, contextReferences, verificationEvidence),
+                verificationEvidence
+        );
+    }
+
+    private TrajectorySummary summarize(List<Map<String, Object>> trace) {
+        String finalEvent = null;
+        boolean containsError = false;
+        boolean fallback = false;
+        boolean pendingApproval = false;
+        boolean recoverable = false;
+        boolean finalAnswer = false;
+        for (Map<String, Object> event : trace) {
+            String name = eventName(event);
+            if (name != null) {
+                finalEvent = name;
+                String normalized = name.toLowerCase(Locale.ROOT);
+                containsError = containsError || normalized.contains("error") || normalized.contains("failed");
+                fallback = fallback || normalized.contains("fallback");
+                recoverable = recoverable || normalized.contains("recoverable_checkpoint");
+                finalAnswer = finalAnswer || normalized.contains("final");
+            }
+            String eventText = stringValue(event);
+            eventText = eventText == null ? "" : eventText.toLowerCase(Locale.ROOT);
+            containsError = containsError || eventText.contains("error") || eventText.contains("exception");
+            pendingApproval = pendingApproval || eventText.contains("pending_approval") || eventText.contains("approval_required");
+        }
+        String status;
+        if (recoverable) {
+            status = "RECOVERABLE_FAILURE";
+        } else if (pendingApproval) {
+            status = "PENDING_APPROVAL";
+        } else if (fallback) {
+            status = "FALLBACK";
+        } else if (containsError && !finalAnswer) {
+            status = "FAILED";
+        } else {
+            status = "COMPLETED";
+        }
+        return new TrajectorySummary(status, finalEvent, containsError, fallback, pendingApproval, recoverable, finalAnswer);
+    }
+
+    private AgentRuntimeTrajectoryReplayFixture replayFixture(
+            UUID sessionId,
+            UUID userMessageId,
+            UUID assistantMessageId,
+            UUID taskId,
+            InteractionMode interactionMode,
+            String userContent,
+            String assistantContent,
+            List<Map<String, Object>> trace,
+            TrajectorySummary summary,
+            AgentContextReferences contextReferences,
+            Map<String, Object> verificationEvidence
+    ) {
+        return new AgentRuntimeTrajectoryReplayFixture(
+                fixtureType(summary),
+                true,
+                stringValue(sessionId),
+                stringValue(userMessageId),
+                stringValue(assistantMessageId),
+                stringValue(taskId),
+                interactionMode == null ? null : interactionMode.name(),
+                summary.status(),
+                summary.status(),
+                trace.stream().map(this::eventName).filter(eventName -> eventName != null).toList(),
+                summary.finalEvent(),
+                summary.finalEvent(),
+                trace.size(),
+                failureSignals(summary),
+                regressionAssertions(summary, trace.size()),
+                sha256(userContent),
+                sha256(assistantContent),
+                length(userContent),
+                length(assistantContent),
+                false,
+                contextReferences.toTraceDetails(),
+                contextReferences.referenceSetHash(),
+                contextReferences.referenceCount(),
+                false,
+                verificationEvidence,
+                "сырые промпты, контент, ответы, токены и секреты скрыты"
+        );
+    }
+
+    private AgentRuntimeTrajectoryEvalSummary evalSummary(
+            TrajectorySummary summary,
+            List<Map<String, Object>> trace,
+            AgentContextReferences contextReferences,
+            Map<String, Object> verificationEvidence
+    ) {
+        return new AgentRuntimeTrajectoryEvalSummary(
+                summary.status(),
+                trace.size(),
+                summary.finalEvent(),
+                summary.containsError(),
+                summary.fallback(),
+                summary.pendingApproval(),
+                summary.recoverable(),
+                fixtureType(summary),
+                true,
+                failureFixture(summary),
+                summary.finalAnswer(),
+                contextReferences.referenceSetHash(),
+                contextReferences.referenceCount(),
+                false,
+                verificationEvidence,
+                stringValue(verificationEvidence.get("status")),
+                stringValue(verificationEvidence.get("staleReason")),
+                true
+        );
+    }
+
+    private String fixtureType(TrajectorySummary summary) {
+        if (summary == null) {
+            return "unknown-turn";
+        }
+        if (summary.recoverable()) {
+            return "recoverable-failure-turn";
+        }
+        if ("FAILED".equals(summary.status())) {
+            return "failed-turn";
+        }
+        if (summary.pendingApproval()) {
+            return "pending-approval-turn";
+        }
+        if (summary.fallback()) {
+            return "fallback-turn";
+        }
+        return "successful-turn";
+    }
+
+    private boolean failureFixture(TrajectorySummary summary) {
+        return summary != null && (summary.recoverable() || "FAILED".equals(summary.status()) || summary.containsError());
+    }
+
+    private Map<String, Object> failureSignals(TrajectorySummary summary) {
+        return new AgentRuntimeTrajectoryFailureSignals(
+                summary.containsError(),
+                summary.fallback(),
+                summary.pendingApproval(),
+                summary.recoverable(),
+                summary.finalAnswer()
+        ).toMap();
+    }
+
+    private List<Map<String, Object>> regressionAssertions(TrajectorySummary summary, int eventCount) {
+        return List.of(
+                new AgentRuntimeTrajectoryRegressionAssertion("status", summary.status()).toMap(),
+                new AgentRuntimeTrajectoryRegressionAssertion("finalEvent", summary.finalEvent()).toMap(),
+                new AgentRuntimeTrajectoryRegressionAssertion("eventCount", eventCount).toMap(),
+                new AgentRuntimeTrajectoryRegressionAssertion("contentStored", false).toMap(),
+                new AgentRuntimeTrajectoryRegressionAssertion("redacted", true).toMap(),
+                new AgentRuntimeTrajectoryRegressionAssertion("fixtureType", fixtureType(summary)).toMap()
+        );
+    }
+
+    private String eventName(Map<String, Object> event) {
+        Object value = event == null ? null : firstNonNull(event.get("event"), event.get("eventType"));
+        String name = stringValue(value);
+        name = name == null ? null : name.trim();
+        return name == null || name.isBlank() ? null : name;
+    }
+
+    private Map<String, Object> verificationEvidence(
+            List<Map<String, Object>> trace,
+            AgentContextReferences contextReferences
+    ) {
+        Map<String, Object> fallback = AgentRuntimeTrajectoryVerificationEvidenceDetails
+                .notRun(contextReferences)
+                .toMap();
+        if (trace == null || trace.isEmpty()) {
+            return fallback;
+        }
+        for (Map<String, Object> event : trace) {
+            Map<String, Object> details = mapValue(event.get("details"));
+            Map<String, Object> nestedEvidence = mapValue(details.get(AgentTurnContextBuilder.VERIFICATION_EVIDENCE_KEY));
+            if (!nestedEvidence.isEmpty()) {
+                return safeEvidence(nestedEvidence, contextReferences);
+            }
+            if (details.containsKey("verificationEvidenceStatus")
+                    || details.containsKey("verificationEvidenceId")
+                    || details.containsKey("verificationEvidenceStaleReason")) {
+                return AgentRuntimeTrajectoryVerificationEvidenceDetails
+                        .fromReferenceFields(details, contextReferences)
+                        .toMap();
+            }
+        }
+        return fallback;
+    }
+
+    private Map<String, Object> safeEvidence(Map<String, Object> evidence, AgentContextReferences contextReferences) {
+        return AgentRuntimeTrajectoryVerificationEvidenceDetails
+                .fromEvidence(evidence, contextReferences)
+                .toMap();
+    }
+
+    private Map<String, Object> mapValue(Object value) {
+        if (!(value instanceof Map<?, ?> raw)) {
+            return Map.of();
+        }
+        return AgentRuntimeImmutableMaps.copyStringKeys(raw);
+    }
+
+    private String sha256(String value) {
+        if (value == null) {
+            return null;
+        }
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
+            StringBuilder builder = new StringBuilder(digest.length * 2);
+            for (byte item : digest) {
+                builder.append(String.format("%02x", item));
+            }
+            return builder.toString();
+        } catch (NoSuchAlgorithmException error) {
+            throw new IllegalStateException("SHA-256 недоступен", error);
+        }
+    }
+
+    private int length(String value) {
+        return value == null ? 0 : value.length();
+    }
+
+    private String stringValue(UUID value) {
+        return value == null ? null : value.toString();
+    }
+
+    private String stringValue(Object value) {
+        return AgentRuntimeDecisionArgumentsSnapshot.stringValueOrNull(value);
+    }
+
+    private Object firstNonNull(Object first, Object second) {
+        return first != null ? first : second;
+    }
+
+    record AgentRuntimeTrajectoryArtifacts(
+            String status,
+            String finalEvent,
+            boolean containsError,
+            String userContentHash,
+            String assistantContentHash,
+            AgentRuntimeTrajectoryReplayFixture replayFixture,
+            AgentRuntimeTrajectoryEvalSummary evalSummary,
+            Map<String, Object> verificationEvidence
+    ) {
+    }
+
+    private record TrajectorySummary(
+            String status,
+            String finalEvent,
+            boolean containsError,
+            boolean fallback,
+            boolean pendingApproval,
+            boolean recoverable,
+            boolean finalAnswer
+    ) {
+    }
+}

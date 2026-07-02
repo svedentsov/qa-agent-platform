@@ -187,7 +187,7 @@ class TestCaseControllerValidationTest {
 
         when(testCaseImportExportService.importTestCases(any(ImportTestCasesRequest.class), anyString()))
                 .thenReturn(Mono.error(new IllegalArgumentException(
-                        "Invalid CSV row 2: expected at least 11 columns, got 6"
+                        "Invalid CSV row 2: expected at least 12 columns, got 6"
                 )));
 
         webTestClient.post()

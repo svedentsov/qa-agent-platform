@@ -1,4 +1,4 @@
-import { AgentDefinition } from '../../types';
+import type { AgentDefinition } from './types';
 
 export interface CustomAgentRecord {
   id: string;

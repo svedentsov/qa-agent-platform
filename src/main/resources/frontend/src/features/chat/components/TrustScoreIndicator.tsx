@@ -29,7 +29,7 @@ export const TrustScoreIndicator: FC<TrustScoreIndicatorProps> = ({ report }) =>
           <div className={styles.metricItem}>
             <CheckCircle size={16} className={styles.metricIcon} />
             <div>
-              <div className={styles.metricName}>Уверенность AI</div>
+              <div className={styles.metricName}>Уверенность ИИ</div>
               <div className={styles.metricValue}>{report.confidenceScore}/100</div>
             </div>
           </div>

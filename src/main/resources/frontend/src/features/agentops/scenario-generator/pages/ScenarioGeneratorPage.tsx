@@ -361,7 +361,7 @@ export function ScenarioGeneratorPage() {
     savePresetMutation.mutate({
       projectId,
       name: `Пресет ${new Date().toLocaleDateString('ru-RU')}`,
-      description: 'Пользовательский пресет генератора AI-сценариев',
+      description: 'Пользовательский пресет генератора ИИ-сценариев',
       settings: {
         agentId,
         domainCode,
@@ -538,7 +538,7 @@ export function ScenarioGeneratorPage() {
       <header className={styles.pageHeader}>
         <div>
           <h1>Генерация тестовых сценариев</h1>
-          <p>AI-ассистент анализирует контекст и предлагает релевантные сценарии для выбранного агента</p>
+          <p>ИИ-ассистент анализирует контекст и предлагает релевантные сценарии для выбранного агента</p>
         </div>
         <div className={styles.headerActions}>
           <button

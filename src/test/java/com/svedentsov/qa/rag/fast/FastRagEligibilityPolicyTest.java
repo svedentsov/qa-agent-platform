@@ -86,6 +86,34 @@ class FastRagEligibilityPolicyTest {
                 .isEqualTo(FastRagEligibilityPolicy.Reason.ELIGIBLE_INDEXED_EXACT_IDENTIFIER);
     }
 
+    @Test
+    void keepsOutputFileLookupWithExactIdentifierEligible() {
+        RagQueryRequest request = unscopedRequest("выведи файл RAG_UI_ALPHA_MARKER_20260624");
+
+        assertThat(policy.isIndexedLookupEligible(request)).isTrue();
+        assertThat(policy.decide(request).reason())
+                .isEqualTo(FastRagEligibilityPolicy.Reason.ELIGIBLE_INDEXED_EXACT_IDENTIFIER);
+    }
+
+    @Test
+    void keepsExactFileContentLookupEligibleWhenUiModelIsSelected() {
+        RagQueryRequest request = new RagQueryRequest(
+                "ЧТо в файле QA Agent E2E Knowledge Context AGENT_KNOWLEDGE_CONTEXT_OK_1782909289651?",
+                UUID.randomUUID(),
+                null,
+                null,
+                null,
+                List.of(),
+                List.of(),
+                null,
+                "gpt-oss:20b"
+        );
+
+        assertThat(policy.isIndexedLookupEligible(request)).isTrue();
+        assertThat(policy.decide(request).reason())
+                .isEqualTo(FastRagEligibilityPolicy.Reason.ELIGIBLE_INDEXED_EXACT_IDENTIFIER);
+    }
+
     private RagQueryRequest request(String query) {
         return new RagQueryRequest(
                 query,

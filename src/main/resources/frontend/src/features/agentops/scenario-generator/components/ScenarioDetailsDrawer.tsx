@@ -387,9 +387,9 @@ function qualityStatusLabel(value?: string | null) {
     review: 'Нужно ревью',
     blocked: 'Есть блокеры',
     disabled: 'Отключен',
-    legacy: 'Без проверки',
+    not_reviewed: 'Без проверки',
   };
-  return labels[value ?? ''] ?? 'Нет данных';
+  return labels[value ?? 'not_reviewed'] ?? 'Нет данных';
 }
 
 function qualityGateModeLabel(value?: string | null) {
@@ -397,7 +397,7 @@ function qualityGateModeLabel(value?: string | null) {
     strict: 'Строгий',
     advisory: 'Рекомендательный',
     disabled: 'Отключен',
-    legacy: 'Без проверки',
+    not_configured: 'Без проверки',
   };
-  return labels[value ?? 'strict'] ?? value ?? 'Строгий';
+  return labels[value ?? 'not_configured'] ?? value ?? 'Без проверки';
 }

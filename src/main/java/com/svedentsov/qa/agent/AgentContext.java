@@ -1,14 +1,20 @@
 package com.svedentsov.qa.agent;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 public record AgentContext(UUID sessionId, String traceId, Map<String, Object> payload) {
 
     public AgentContext {
-        payload = payload != null ? payload : new HashMap<>();
+        payload = immutablePayload(payload);
     }
 
     public AgentContext(Map<String, Object> payload) {
@@ -103,5 +109,40 @@ public record AgentContext(UUID sessionId, String traceId, Map<String, Object> p
         public AgentContext build() {
             return new AgentContext(sessionId, traceId, payload);
         }
+    }
+
+    private static Map<String, Object> immutablePayload(Map<String, Object> source) {
+        if (source == null || source.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        source.forEach((key, value) -> result.put(key, immutableValue(value)));
+        return Collections.unmodifiableMap(result);
+    }
+
+    private static Object immutableValue(Object value) {
+        if (value instanceof Map<?, ?> map) {
+            return immutableMap(map);
+        }
+        if (value instanceof List<?> list) {
+            List<Object> result = new ArrayList<>(list.size());
+            list.forEach(item -> result.add(immutableValue(item)));
+            return Collections.unmodifiableList(result);
+        }
+        if (value instanceof Set<?> set) {
+            Set<Object> result = new LinkedHashSet<>();
+            set.forEach(item -> result.add(immutableValue(item)));
+            return Collections.unmodifiableSet(result);
+        }
+        return value;
+    }
+
+    private static Map<?, ?> immutableMap(Map<?, ?> source) {
+        if (source.isEmpty()) {
+            return Map.of();
+        }
+        Map<Object, Object> result = new LinkedHashMap<>();
+        source.forEach((key, value) -> result.put(key, immutableValue(value)));
+        return Collections.unmodifiableMap(result);
     }
 }

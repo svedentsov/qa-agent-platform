@@ -60,7 +60,7 @@ export const AIReviewPanel: React.FC<AIReviewPanelProps> = ({
       <div className={`${sharedStyles['info-card']} ${styles.panel}`}>
         <div className={styles.loading}>
           <Sparkles className={styles.spinning} size={24} />
-          <span>AI анализирует тест-кейс...</span>
+          <span>ИИ анализирует тест-кейс...</span>
         </div>
       </div>
     );
@@ -71,10 +71,10 @@ export const AIReviewPanel: React.FC<AIReviewPanelProps> = ({
       <div className={`${sharedStyles['info-card']} ${styles.panel}`}>
         <h4 className={styles.title}>
           <Sparkles size={20} />
-          AI-ревью
+          ИИ-ревью
         </h4>
         <p className={styles.description}>
-          Получите экспертную оценку качества тест-кейса от AI
+          Получите экспертную оценку качества тест-кейса от ИИ
         </p>
         <Button onClick={onReview} icon={<Sparkles size={16} />}>
           Запустить ревью
@@ -90,7 +90,7 @@ export const AIReviewPanel: React.FC<AIReviewPanelProps> = ({
       <div className={styles.header}>
         <h4 className={styles.title}>
           <Sparkles size={20} />
-          AI-ревью
+          ИИ-ревью
         </h4>
         <Button
           variant="ghost"

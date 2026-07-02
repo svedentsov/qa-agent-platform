@@ -86,6 +86,21 @@ class PlanValidatorAgentTest {
     }
 
     @Test
+    void rejectsRequiredInputWhenOnlyObsoleteContextFieldIsProvided() {
+        stubAgent("reader", definition("reader", contractRequiringInput("reader", "requirementsText"), AgentPolicy.none()));
+
+        AgentResult result = validator.execute(new AgentContext(Map.of(
+                "plan", List.of(node("step-1", "reader", Map.of(), List.of())),
+                "context", Map.of("mode", "AGENT", "requirementsText", "Checkout flow")
+        ))).block();
+
+        assertInvalid(result);
+        assertThat(errors(result)).anySatisfy(error -> assertThat(error)
+                .contains("step-1")
+                .contains("$.requirementsText is required"));
+    }
+
+    @Test
     void allowsRequiredInputFromDeclaredDependencyOutputReference() {
         stubAgent("producer", definition("producer", AgentContract.defaultFor("producer"), AgentPolicy.none()));
         stubAgent("consumer", definition("consumer", contractRequiringInput("consumer", "artifact"), AgentPolicy.none()));

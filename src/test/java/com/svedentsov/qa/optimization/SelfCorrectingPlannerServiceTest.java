@@ -133,7 +133,7 @@ class SelfCorrectingPlannerServiceTest {
                 ```json
                 {"workflow":{"steps":[
                   {"stepId":"summarize","tool":"bug-report-summarizer","parameters":{"rawReportText":"Checkout returns 500"},"after":[]},
-                  {"node":{"nodeId":"explain","agent":"explainer","input":{"userQuestion":"Explain risk"},"dependsOn":["summarize"]}}
+                  {"node":{"nodeId":"explain","agent":"explainer","input":{"question":"Explain risk","context":{"risk":"HIGH"}},"dependsOn":["summarize"]}}
                 ]}}
                 ```
                 """;
@@ -163,7 +163,9 @@ class SelfCorrectingPlannerServiceTest {
                     ComputableGraph.Node explain = plan.get(1);
                     assertThat(explain.id()).isEqualTo("explain");
                     assertThat(explain.agentName()).isEqualTo("explainer");
-                    assertThat(explain.arguments()).containsEntry("userQuestion", "Explain risk");
+                    assertThat(explain.arguments()).containsEntry("question", "Explain risk");
+                    assertThat((Map<String, Object>) explain.arguments().get("context"))
+                            .containsEntry("risk", "HIGH");
                     assertThat(explain.dependencies()).containsExactly("summarize");
                 })
                 .verifyComplete();
@@ -176,7 +178,7 @@ class SelfCorrectingPlannerServiceTest {
                 """;
         String correctedPlanJson = """
                 [
-                  {"id":"explain","agentName":"explainer","arguments":{"userQuestion":"Create checkout checklist","technicalContext":"ecommerce checkout"},"dependencies":[]}
+                  {"id":"explain","agentName":"explainer","arguments":{"question":"Create checkout checklist","context":{"domain":"ecommerce checkout"}},"dependencies":[]}
                 ]
                 """;
 
@@ -204,7 +206,8 @@ class SelfCorrectingPlannerServiceTest {
                     ComputableGraph.Node step = plan.getFirst();
                     assertThat(step.id()).isEqualTo("explain");
                     assertThat(step.agentName()).isEqualTo("explainer");
-                    assertThat(step.arguments()).containsEntry("technicalContext", "ecommerce checkout");
+                    assertThat((Map<String, Object>) step.arguments().get("context"))
+                            .containsEntry("domain", "ecommerce checkout");
                 })
                 .verifyComplete();
     }
@@ -225,8 +228,8 @@ class SelfCorrectingPlannerServiceTest {
                     ComputableGraph.Node step = plan.getFirst();
                     assertThat(step.id()).isEqualTo("read-only-checklist");
                     assertThat(step.agentName()).isEqualTo("read-only-checklist");
-                    assertThat(step.arguments()).containsEntry("userQuestion", "Create checkout checklist");
-                    assertThat((Map<String, Object>) step.arguments().get("technicalContext"))
+                    assertThat(step.arguments()).containsEntry("question", "Create checkout checklist");
+                    assertThat((Map<String, Object>) step.arguments().get("context"))
                             .containsEntry("route", "deterministic-checklist");
                     assertThat(step.dependencies()).isEmpty();
                 })
@@ -251,8 +254,8 @@ class SelfCorrectingPlannerServiceTest {
                     ComputableGraph.Node step = plan.getFirst();
                     assertThat(step.id()).isEqualTo("read-only-checklist");
                     assertThat(step.agentName()).isEqualTo("read-only-checklist");
-                    assertThat(step.arguments()).containsEntry("userQuestion", "checkout smoke reload test");
-                    assertThat((Map<String, Object>) step.arguments().get("technicalContext"))
+                    assertThat(step.arguments()).containsEntry("question", "checkout smoke reload test");
+                    assertThat((Map<String, Object>) step.arguments().get("context"))
                             .containsEntry("route", "deterministic-checklist");
                     assertThat(step.dependencies()).isEmpty();
                 })
@@ -285,8 +288,8 @@ class SelfCorrectingPlannerServiceTest {
                     assertThat(plan).hasSize(1);
                     ComputableGraph.Node step = plan.getFirst();
                     assertThat(step.agentName()).isEqualTo("read-only-checklist");
-                    assertThat(step.arguments()).containsEntry("userQuestion", "use selected knowledge context for checkout smoke");
-                    assertThat((Map<String, Object>) step.arguments().get("technicalContext"))
+                    assertThat(step.arguments()).containsEntry("question", "use selected knowledge context for checkout smoke");
+                    assertThat((Map<String, Object>) step.arguments().get("context"))
                             .containsEntry("route", "deterministic-checklist")
                             .containsEntry("knowledgeContext", knowledgeContext);
                 })
@@ -326,7 +329,9 @@ class SelfCorrectingPlannerServiceTest {
                     ComputableGraph.Node step = plan.getFirst();
                     assertThat(step.id()).isEqualTo("explain-request");
                     assertThat(step.agentName()).isEqualTo("explainer");
-                    assertThat(step.arguments()).containsEntry("userQuestion", "Summarize checkout coverage risks");
+                    assertThat(step.arguments()).containsEntry("question", "Summarize checkout coverage risks");
+                    assertThat((Map<String, Object>) step.arguments().get("context"))
+                            .containsEntry("fallbackReason", "Планировщик не смог построить валидный инструментальный план");
                     assertThat(step.dependencies()).isEmpty();
                 })
                 .verifyComplete();

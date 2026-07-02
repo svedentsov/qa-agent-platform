@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Message } from '../../../types';
@@ -45,9 +45,22 @@ const renderActions = (
     );
 };
 
+const rect = (top: number, left: number, width: number, height: number): DOMRect => ({
+    x: left,
+    y: top,
+    top,
+    left,
+    width,
+    height,
+    right: left + width,
+    bottom: top + height,
+    toJSON: () => ({}),
+} as DOMRect);
+
 describe('MessageActions', () => {
     afterEach(() => {
         cleanup();
+        document.getElementById('tooltip-root')?.remove();
         vi.clearAllMocks();
     });
 
@@ -94,6 +107,45 @@ describe('MessageActions', () => {
             'Создать промпт из сообщения',
             'Повторить генерацию или запрос',
         ]);
+    });
+
+    it('renders message action tooltips below their buttons', async () => {
+        const tooltipRoot = document.createElement('div');
+        tooltipRoot.id = 'tooltip-root';
+        document.body.appendChild(tooltipRoot);
+        const getBoundingClientRect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+            .mockImplementation(function (this: HTMLElement) {
+                if (this.getAttribute('role') === 'tooltip') {
+                    return rect(0, 0, 96, 24);
+                }
+                if (this.querySelector('button[aria-label="Скопировать"]')) {
+                    return rect(100, 50, 32, 24);
+                }
+                return rect(0, 0, 0, 0);
+            });
+
+        renderActions(userMessage, {
+            isLastInTurn: true,
+        });
+
+        const tooltipPositions = Array.from(tooltipRoot.querySelectorAll('[role="tooltip"]'))
+            .map(tooltip => tooltip.getAttribute('data-position'));
+
+        expect(tooltipPositions).toHaveLength(5);
+        expect(tooltipPositions).toEqual(['bottom', 'bottom', 'bottom', 'bottom', 'bottom']);
+
+        const copyButton = screen.getByRole('button', { name: 'Скопировать' });
+        fireEvent.mouseEnter(copyButton.parentElement!);
+        const copyTooltip = Array.from(tooltipRoot.querySelectorAll('[role="tooltip"]'))
+            .find(tooltip => tooltip.textContent === 'Скопировать') as HTMLElement;
+
+        await waitFor(() => {
+            expect(copyTooltip.className).toContain('visible');
+            expect(copyTooltip.style.top).toBe('132px');
+            expect(copyTooltip.style.left).toBe('18px');
+        });
+
+        getBoundingClientRect.mockRestore();
     });
 
     it('does not render in-message stop controls while streaming', () => {

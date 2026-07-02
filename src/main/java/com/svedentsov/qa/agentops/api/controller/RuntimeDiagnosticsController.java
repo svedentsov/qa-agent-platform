@@ -24,14 +24,14 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/agentops/runs")
 @RequiredArgsConstructor
-@Tag(name = "Диагностика выполнения AgentOps", description = "Единая диагностика выполнения запуска AI-агента")
+@Tag(name = "Диагностика выполнения AgentOps", description = "Единая диагностика выполнения запуска ИИ-агента")
 public class RuntimeDiagnosticsController {
 
     private final RuntimeDiagnosticsService diagnosticsService;
     private final AgentOpsPermissionService permissionService;
 
     @GetMapping("/{runId}/runtime-diagnostics")
-    @Operation(summary = "Получить сводную диагностику выполнения запуска AI-агента")
+    @Operation(summary = "Получить сводную диагностику выполнения запуска ИИ-агента")
     public Mono<ResponseEntity<RuntimeDiagnosticsResponse>> getRuntimeDiagnostics(
             @PathVariable UUID runId,
             @RequestParam(required = false) UUID modelVersionId,
@@ -66,7 +66,7 @@ public class RuntimeDiagnosticsController {
     }
 
     @GetMapping(value = "/{runId}/runtime-diagnostics/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    @Operation(summary = "Подписаться на live-обновления диагностики выполнения запуска AI-агента")
+    @Operation(summary = "Подписаться на обновления диагностики выполнения запуска ИИ-агента в реальном времени")
     public Flux<ServerSentEvent<RuntimeDiagnosticsResponse>> streamRuntimeDiagnostics(
             @PathVariable UUID runId,
             @RequestParam(required = false) UUID modelVersionId,

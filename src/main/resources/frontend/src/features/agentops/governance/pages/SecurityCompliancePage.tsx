@@ -110,7 +110,7 @@ const applicabilityLabel = (value?: string | null): string => {
 
 const agentTypeLabel = (value: string): string => {
   const labels: Record<string, string> = {
-    llm_agent: 'LLM-агент',
+    llm_agent: 'Агент языковой модели',
     rag_agent: 'RAG-агент',
     code_agent: 'Код-агент',
     assistant: 'Ассистент',

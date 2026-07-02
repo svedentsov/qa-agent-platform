@@ -1,5 +1,6 @@
 package com.svedentsov.qa.tms.agent.api.controller;
 
+import com.svedentsov.qa.tms.agent.api.dto.AgentIntegrationStatusResponse;
 import com.svedentsov.qa.tms.agent.domain.entity.AgentIntegrationConfig;
 import com.svedentsov.qa.tms.agent.domain.repository.AgentIntegrationConfigRepository;
 import com.svedentsov.qa.tms.domain.testrun.entity.TestExecutionLog;
@@ -9,7 +10,6 @@ import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -87,11 +87,8 @@ public class AgentIntegrationController {
     // ========== Integration Status ==========
 
     @GetMapping("/status")
-    public Mono<Map<String, Object>> getIntegrationStatus() {
+    public Mono<AgentIntegrationStatusResponse> getIntegrationStatus() {
         return integrationConfigRepository.count()
-                .map(count -> Map.of(
-                        "totalConfigs", count,
-                        "status", "ACTIVE"
-                ));
+                .map(count -> new AgentIntegrationStatusResponse(count, "ACTIVE"));
     }
 }

@@ -2,6 +2,7 @@ import React, { FC, useState, useEffect, useMemo } from 'react';
 import { X, Loader2, Save, Trash2, CheckCircle2, Activity } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { INTEGRATIONS_CONFIG, IntegrationTypeId } from '../IntegrationsConfig';
+import { integrationErrorMessage, parseIntegrationCustomParams } from '../integrationFormUtils';
 import { api, IntegrationDto } from '@/api';
 import styles from './IntegrationConfigPanel.module.css';
 
@@ -68,13 +69,9 @@ export const IntegrationConfigPanel: FC<IntegrationConfigPanelProps> = ({
                 try {
                     const data = await api.getIntegrationById(integrationId);
                     setFormData(data);
-                    try {
-                        setCustomParamsState(JSON.parse(data.customParams || '{}'));
-                    } catch {
-                        setCustomParamsState({});
-                    }
-                } catch (e: any) {
-                    toast.error(`Ошибка загрузки: ${e.message}`);
+                    setCustomParamsState(parseIntegrationCustomParams(data.customParams));
+                } catch (error) {
+                    toast.error(`Ошибка загрузки: ${integrationErrorMessage(error)}`);
                     onClose();
                 } finally {
                     setIsLoading(false);
@@ -124,7 +121,7 @@ export const IntegrationConfigPanel: FC<IntegrationConfigPanelProps> = ({
         }));
     }, [customParamsState]);
 
-    const handleChange = (field: keyof IntegrationDto, value: any) => {
+    const handleChange = <K extends keyof IntegrationDto>(field: K, value: IntegrationDto[K]) => {
         setFormData(prev => ({ ...prev, [field]: value }));
     };
 
@@ -139,8 +136,8 @@ export const IntegrationConfigPanel: FC<IntegrationConfigPanelProps> = ({
             toast.success(integrationId ? 'Интеграция обновлена' : 'Интеграция создана');
             onSuccess();
             onClose();
-        } catch (e: any) {
-            toast.error(`Ошибка сохранения: ${e.message}`);
+        } catch (error) {
+            toast.error(`Ошибка сохранения: ${integrationErrorMessage(error)}`);
         } finally {
             setIsSaving(false);
         }
@@ -165,8 +162,8 @@ export const IntegrationConfigPanel: FC<IntegrationConfigPanelProps> = ({
             toast.success('Удалено');
             onSuccess();
             onClose();
-        } catch (e: any) {
-            toast.error(`Ошибка удаления: ${e.message}`);
+        } catch (error) {
+            toast.error(`Ошибка удаления: ${integrationErrorMessage(error)}`);
         }
     };
 

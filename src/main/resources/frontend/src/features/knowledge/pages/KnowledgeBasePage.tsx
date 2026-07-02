@@ -21,7 +21,7 @@ import { KnowledgeTreeSidebar } from '../components/KnowledgeTreeSidebar';
 import { KnowledgePageHeader } from '../components/KnowledgePageHeader';
 import { useKnowledgeStore } from '../store/useKnowledgeStore';
 import { UnifiedItem } from '../types';
-import { FileDto } from '../../../types';
+import type { FileDto } from '../types/fileApiTypes';
 import sharedStyles from '../styles/shared.module.css';
 import styles from './KnowledgeBasePage.module.css';
 
@@ -52,9 +52,12 @@ export const KnowledgeBasePage: FC = () => {
         sortDirection,
         filePagination,
         filteredAndSortedItems,
+        paginatedItems,
         isLoading,
         fileInputRef,
+        currentPage,
         totalPages,
+        totalItems,
 
         // Setters
         setTypeFilter,
@@ -177,6 +180,7 @@ export const KnowledgeBasePage: FC = () => {
         statusFilter !== 'ALL',
         sortBy !== 'title' || sortDirection !== 'asc',
     ].filter(Boolean).length;
+    const hasPagination = totalItems > 0;
 
     const handleSelectSpace = useCallback((spaceId: string | null) => {
         setSelectedSpaceId(spaceId);
@@ -332,25 +336,39 @@ export const KnowledgeBasePage: FC = () => {
                             />
                         )}
 
-                        <KnowledgeDataTable
-                            className={styles.tableWrapper}
-                            items={filteredAndSortedItems}
-                            selectedIds={selectedIds}
-                            sortBy={sortBy}
-                            sortDirection={sortDirection}
-                            isLoading={isLoading}
-                            searchTerm={searchTerm}
-                            onSort={handleSort}
-                            onSelectAll={handleSelectAll}
-                            onSelectIds={handleSelectIds}
-                            onSelectRow={handleSelectRow}
-                            onView={handleView}
-                            onDelete={handleDelete}
-                            onEdit={handleEdit}
-                            onMoveToSpace={handleMovePageToSpace}
-                            onGenerateTests={handleGenerateTests}
-                            onLinkToProject={handleLinkToProject}
-                        />
+                        <div className={styles.tableBlock}>
+                            <div className={styles.tableSurface}>
+                                <KnowledgeDataTable
+                                    className={styles.tableWrapper}
+                                    items={paginatedItems}
+                                    selectedIds={selectedIds}
+                                    sortBy={sortBy}
+                                    sortDirection={sortDirection}
+                                    isLoading={isLoading}
+                                    searchTerm={searchTerm}
+                                    onSort={handleSort}
+                                    onSelectAll={handleSelectAll}
+                                    onSelectIds={handleSelectIds}
+                                    onSelectRow={handleSelectRow}
+                                    onView={handleView}
+                                    onDelete={handleDelete}
+                                    onEdit={handleEdit}
+                                    onMoveToSpace={handleMovePageToSpace}
+                                    onGenerateTests={handleGenerateTests}
+                                    onLinkToProject={handleLinkToProject}
+                                />
+                            </div>
+
+                            {hasPagination && (
+                                <PaginationControls
+                                    page={currentPage}
+                                    pageSize={filePagination.size}
+                                    totalPages={totalPages}
+                                    onPageChange={(p) => setFilePagination(prev => ({...prev, page: p}))}
+                                    onPageSizeChange={(size) => setFilePagination(prev => ({...prev, page: 0, size}))}
+                                />
+                            )}
+                        </div>
 
                         <GenerateTestsModal
                             isOpen={isGenerateTestsModalOpen}
@@ -374,15 +392,6 @@ export const KnowledgeBasePage: FC = () => {
                             onMoved={() => setMovePageToSpaceItem(null)}
                         />
 
-                        {totalPages > 1 && (
-                            <PaginationControls
-                                page={filePagination.page}
-                                totalPages={totalPages}
-                                onPageChange={(p) => setFilePagination(prev => ({...prev, page: p}))}
-                            />
-                        )}
-
-                        
                         </>
                     </div>
 

@@ -1,7 +1,10 @@
 package com.svedentsov.qa.optimization;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.svedentsov.qa.agent.AgentCategory;
 import com.svedentsov.qa.agent.AgentContext;
+import com.svedentsov.qa.agent.AgentLevel;
+import com.svedentsov.qa.agent.AgentMetadata;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.ToolAgent;
 import com.svedentsov.qa.agent.jira.domain.JiraTicketCreatorAgent;
@@ -16,6 +19,16 @@ import java.util.Map;
 
 @Slf4j
 @Component
+@AgentMetadata(
+        level = AgentLevel.L2,
+        category = AgentCategory.KNOWLEDGE,
+        tags = {"curation", "knowledge-base", "jira", "write-action"},
+        requiresApproval = true,
+        permissions = {"JIRA_WRITE", "KNOWLEDGE_CURATION_APPROVE"},
+        writeScopes = {"jira:issue", "knowledge-base:curation"},
+        externalIntegrations = {"jira"},
+        riskLevel = "HIGH"
+)
 @RequiredArgsConstructor
 public class CurationActionAgent implements ToolAgent {
 

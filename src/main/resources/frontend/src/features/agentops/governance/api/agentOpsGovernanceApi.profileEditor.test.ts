@@ -15,6 +15,35 @@ describe('API редактора профиля оценки AgentOps', () => {
     vi.clearAllMocks();
   });
 
+  it('загружает пресеты и создает черновик через endpoints редактора профиля', async () => {
+    vi.mocked(api.get).mockResolvedValue({
+      data: [
+        {
+          code: 'universal',
+          name: 'Универсальный',
+        },
+      ],
+    });
+    vi.mocked(api.post).mockResolvedValue({ data: { draft: { modelVersionId: 'v2' } } });
+
+    await expect(agentOpsGovernanceApi.getEvaluationProfilePresets()).resolves.toEqual([
+      {
+        code: 'universal',
+        name: 'Универсальный',
+      },
+    ]);
+    await agentOpsGovernanceApi.createEvaluationProfileDraft({
+      name: 'Новый профиль',
+      updatedBy: '  qa-admin  ',
+    });
+
+    expect(api.get).toHaveBeenCalledWith('/agentops/evaluation-profile-editor/presets');
+    expect(api.post).toHaveBeenCalledWith('/agentops/evaluation-profile-editor/drafts', {
+      name: 'Новый профиль',
+      updatedBy: 'qa-admin',
+    });
+  });
+
   it('загружает рабочую область через агрегированный endpoint', async () => {
     vi.mocked(api.get).mockResolvedValue({
       data: {
@@ -67,5 +96,15 @@ describe('API редактора профиля оценки AgentOps', () => {
     expect(api.post).toHaveBeenCalledWith('/agentops/evaluation-profile-editor/drafts/v1/publish?requestedBy=qa-admin');
     expect(JSON.stringify(vi.mocked(api.put).mock.calls)).not.toMatch(/export|import|download|upload/i);
     expect(JSON.stringify(vi.mocked(api.post).mock.calls)).not.toMatch(/export|import|download|upload/i);
+  });
+
+  it('применяет пресет через отдельный endpoint редактора профиля', async () => {
+    vi.mocked(api.post).mockResolvedValue({ data: { draft: { presetCode: 'security-agent' } } });
+
+    await agentOpsGovernanceApi.applyEvaluationProfilePreset('v1', 'security-agent', 'qa-admin');
+
+    expect(api.post).toHaveBeenCalledWith(
+      '/agentops/evaluation-profile-editor/drafts/v1/apply-preset?presetCode=security-agent&requestedBy=qa-admin'
+    );
   });
 });

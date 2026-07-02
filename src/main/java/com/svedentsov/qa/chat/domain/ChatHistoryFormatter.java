@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Collectors;
 
 @Service
@@ -29,7 +30,7 @@ public class ChatHistoryFormatter {
 
     public String formatEntry(String role, String content, OffsetDateTime timestamp) {
         String tsStr = timestamp != null ? timestamp.format(TIMESTAMP_FORMATTER) : "";
-        return String.format("%s %s:\n%s", tsStr, role, content);
+        return String.format("%s %s:\n%s", tsStr, roleLabel(role), content);
     }
 
     private String formatSingleMessage(ChatMessage message) {
@@ -39,9 +40,20 @@ public class ChatHistoryFormatter {
         if (message.getRole() == MessageRole.ASSISTANT
                 && message.getFinalPrompt() != null
                 && message.getFinalPrompt().contains("<doc")) {
-            sb.append("\n[Context: Based on internal knowledge base]");
+            sb.append("\n[Контекст: на основе внутренней базы знаний]");
         }
 
         return sb.toString();
+    }
+
+    private String roleLabel(String role) {
+        if (role == null || role.isBlank()) {
+            return "Сообщение";
+        }
+        return switch (role.trim().toUpperCase(Locale.ROOT)) {
+            case "USER" -> "Пользователь";
+            case "ASSISTANT" -> "Ассистент";
+            default -> role;
+        };
     }
 }

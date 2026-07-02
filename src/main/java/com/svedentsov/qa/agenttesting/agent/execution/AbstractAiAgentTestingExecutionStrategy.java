@@ -163,7 +163,7 @@ public abstract class AbstractAiAgentTestingExecutionStrategy implements AiAgent
             String reason,
             List<String> requestedSkills
     ) {
-        String text = StringUtils.hasText(reason) ? reason : "No executable skills";
+        String text = StringUtils.hasText(reason) ? reason : "Нет исполняемых навыков";
         List<String> safeRequested = safeList(requestedSkills);
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("reason", text);

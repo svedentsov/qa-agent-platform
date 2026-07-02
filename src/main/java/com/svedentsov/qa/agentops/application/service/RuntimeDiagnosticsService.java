@@ -256,7 +256,7 @@ public class RuntimeDiagnosticsService {
 
     private List<RuntimeDiagnosticsResponse.BreadcrumbDto> breadcrumbs(UUID runId) {
         return List.of(
-                breadcrumb("Тестирование AI-агентов", "/ai-agent-testing", false),
+                breadcrumb("Тестирование ИИ-агентов", "/ai-agent-testing", false),
                 breadcrumb("Прогоны", "/ai-agent-testing", false),
                 breadcrumb("Запуск #" + compactId(runId), "/ai-agent-testing/runs/" + runId, false),
                 breadcrumb("Диагностика", null, true)

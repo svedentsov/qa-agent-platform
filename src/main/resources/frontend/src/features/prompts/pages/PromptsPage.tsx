@@ -5,7 +5,7 @@
 import React, { useEffect, useCallback, useMemo, useState } from 'react';
 import { Plus, FileText, RotateCcw, AlertCircle, Layers } from 'lucide-react';
 import { usePromptStore } from '../store/usePromptStore';
-import { UserPrompt } from '../types';
+import { SortBy, UserPrompt } from '../types';
 import { CategoryEditorModal, PromptEditorModal, PromptDataTable, PromptDetailPanel } from '../components';
 import { Button } from '../../../components/elements';
 import { Content } from '../../../components/containers';
@@ -25,6 +25,20 @@ const isTypingTarget = (target: EventTarget | null) => {
 const blurActiveElement = () => {
     if (document.activeElement instanceof HTMLElement) {
         document.activeElement.blur();
+    }
+};
+
+const promptSortValue = (prompt: UserPrompt, sortBy: SortBy): string | number | undefined => {
+    switch (sortBy) {
+        case 'category':
+            return prompt.categoryName ?? '';
+        case 'usageCount':
+            return prompt.usageCount;
+        case 'updatedAt':
+            return prompt.updatedAt;
+        case 'name':
+        default:
+            return prompt.name;
     }
 };
 
@@ -110,8 +124,8 @@ export const PromptsPage: React.FC = () => {
 
     const displayedPrompts = useMemo(() => {
         return [...filteredPrompts].sort((a, b) => {
-            const valA = (a as Record<string, unknown>)[sortBy];
-            const valB = (b as Record<string, unknown>)[sortBy];
+            const valA = promptSortValue(a, sortBy);
+            const valB = promptSortValue(b, sortBy);
 
             if (typeof valA === 'string' && typeof valB === 'string') {
                 const dateA = Date.parse(valA);

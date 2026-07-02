@@ -58,7 +58,7 @@ export const ProjectDetailPage: React.FC = () => {
       setDrafts(draftsData);
       setTestCases(testCasesData);
     } catch (error) {
-      console.error('Failed to load project data:', error);
+      console.error('Не удалось загрузить данные проекта:', error);
     } finally {
       setLoading(false);
     }
@@ -80,7 +80,7 @@ export const ProjectDetailPage: React.FC = () => {
       setShowImportModal(false);
       loadData();
     } catch (error) {
-      console.error('Failed to import:', error);
+      console.error('Не удалось выполнить импорт:', error);
     }
   };
 
@@ -90,7 +90,7 @@ export const ProjectDetailPage: React.FC = () => {
       // Poll for updates
       setTimeout(loadData, 2000);
     } catch (error) {
-      console.error('Failed to generate draft:', error);
+      console.error('Не удалось сгенерировать черновик:', error);
     }
   };
 
@@ -101,7 +101,7 @@ export const ProjectDetailPage: React.FC = () => {
       await api.archiveProject(projectId);
       navigate('/tms');
     } catch (error) {
-      console.error('Failed to archive project:', error);
+      console.error('Не удалось архивировать проект:', error);
     }
   };
 

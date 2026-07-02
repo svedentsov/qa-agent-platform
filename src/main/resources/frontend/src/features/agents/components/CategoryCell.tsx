@@ -1,6 +1,6 @@
 import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AgentCategory, CategoryInfo } from '../../../types';
+import type { AgentCategory, CategoryInfo } from '../types';
 import tooltipStyles from '../../../components/shared/tooltip.module.css';
 import styles from './CategoryCell.module.css';
 

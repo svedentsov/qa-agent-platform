@@ -34,12 +34,12 @@ export async function saveScenarioCoverageMatrixView(
 }
 
 export async function deleteScenarioCoverageMatrixView(viewId: string): Promise<void> {
-  await api.delete(`/agentops/scenario-coverage-matrix/saved-views/${viewId}`);
+  await api.delete<void>(`/agentops/scenario-coverage-matrix/saved-views/${viewId}`);
 }
 
 export async function createScenarioCoverageRecommendation(
   payload: ScenarioCoverageRecommendationRequest
 ): Promise<unknown> {
-  const response = await api.post('/agentops/recommendations', payload);
+  const response = await api.post<unknown>('/agentops/recommendations', payload);
   return response.data;
 }

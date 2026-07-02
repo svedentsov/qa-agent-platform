@@ -1,0 +1,209 @@
+package com.svedentsov.qa.orchestration.runtime.trajectory;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.svedentsov.qa.orchestration.dto.InteractionMode;
+import com.svedentsov.qa.orchestration.runtime.AgentContextReferenceResolver;
+import com.svedentsov.qa.orchestration.runtime.AgentContextReferences;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeImmutableMaps;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeJsonObjectPayload;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeJsonTracePayload;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeLogSanitizer;
+import io.r2dbc.postgresql.codec.Json;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.r2dbc.core.R2dbcEntityTemplate;
+import org.springframework.lang.Nullable;
+import org.springframework.stereotype.Service;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Persisted журнал выполнения агентского runtime: trace, artifacts, replay/eval данные и ссылки на использованный контекст.
+ *
+ * <p>Сервис хранит траекторию как проверяемый след выполнения, поэтому перед записью применяет
+ * redaction и нормализует JSON-структуры. Он не управляет самим циклом агента и не принимает
+ * решений планировщика.</p>
+ */
+@Service
+@Slf4j
+public class AgentRuntimeTrajectoryService {
+
+    private final AgentRuntimeTrajectoryRepository repository;
+    private final ObjectMapper objectMapper;
+    private final AgentContextReferenceResolver contextReferenceResolver;
+    private final AgentRuntimeTrajectoryWriter trajectoryWriter;
+    private final AgentRuntimeTrajectoryRedactor redactor = new AgentRuntimeTrajectoryRedactor();
+    private final AgentRuntimeTrajectoryArtifactFactory artifactFactory = new AgentRuntimeTrajectoryArtifactFactory();
+    private final AgentRuntimeTrajectoryReplayEvaluator replayEvaluator = new AgentRuntimeTrajectoryReplayEvaluator();
+
+    @Autowired
+    public AgentRuntimeTrajectoryService(
+            AgentRuntimeTrajectoryRepository repository,
+            R2dbcEntityTemplate entityTemplate,
+            ObjectMapper objectMapper,
+            @Nullable AgentContextReferenceResolver contextReferenceResolver
+    ) {
+        this.repository = repository;
+        this.objectMapper = objectMapper;
+        this.contextReferenceResolver = contextReferenceResolver == null
+                ? new AgentContextReferenceResolver()
+                : contextReferenceResolver;
+        this.trajectoryWriter = new AgentRuntimeTrajectoryWriter(entityTemplate, objectMapper);
+    }
+
+    public AgentRuntimeTrajectoryService(
+            AgentRuntimeTrajectoryRepository repository,
+            R2dbcEntityTemplate entityTemplate,
+            ObjectMapper objectMapper
+    ) {
+        this(repository, entityTemplate, objectMapper, new AgentContextReferenceResolver());
+    }
+
+    public Mono<AgentRuntimeTrajectory> recordTurn(
+            UUID sessionId,
+            UUID userMessageId,
+            UUID assistantMessageId,
+            UUID taskId,
+            InteractionMode interactionMode,
+            String userContent,
+            String assistantContent,
+            List<Map<String, Object>> workflowTrace
+    ) {
+        if (sessionId == null || assistantMessageId == null || workflowTrace == null || workflowTrace.isEmpty()) {
+            return Mono.empty();
+        }
+        List<Map<String, Object>> redactedTrace = redactor.redactTrace(workflowTrace);
+        AgentContextReferences contextReferences = contextReferenceResolver.resolveTraceReferences(sessionId, taskId, redactedTrace);
+        AgentRuntimeTrajectoryArtifactFactory.AgentRuntimeTrajectoryArtifacts artifacts = artifactFactory.build(
+                sessionId,
+                userMessageId,
+                assistantMessageId,
+                taskId,
+                interactionMode,
+                userContent,
+                assistantContent,
+                redactedTrace,
+                contextReferences
+        );
+        return trajectoryWriter.write(new AgentRuntimeTrajectoryWriter.WriteRequest(
+                sessionId,
+                userMessageId,
+                assistantMessageId,
+                taskId,
+                interactionMode,
+                redactedTrace,
+                artifacts
+        ));
+    }
+
+    public Mono<Void> recordTurnBestEffort(
+            UUID sessionId,
+            UUID userMessageId,
+            UUID assistantMessageId,
+            UUID taskId,
+            InteractionMode interactionMode,
+            String userContent,
+            String assistantContent,
+            List<Map<String, Object>> workflowTrace
+    ) {
+        return recordTurn(sessionId, userMessageId, assistantMessageId, taskId, interactionMode, userContent, assistantContent, workflowTrace)
+                .then()
+                .onErrorResume(error -> {
+                    log.warn(
+                            "Не удалось сохранить траекторию агентского режима. ID сообщения ассистента={}, ошибка={}",
+                            assistantMessageId,
+                            AgentRuntimeLogSanitizer.errorSummary(error)
+                    );
+                    return Mono.empty();
+                });
+    }
+
+    public Flux<AgentRuntimeTrajectory> list(UUID sessionId, int limit) {
+        if (sessionId == null) {
+            return Flux.error(new IllegalArgumentException("Нужно указать ID сессии"));
+        }
+        int effectiveLimit = Math.max(1, Math.min(limit, 200));
+        return repository.findBySessionIdOrderByCreatedAtDesc(sessionId).take(effectiveLimit);
+    }
+
+    public Mono<AgentRuntimeTrajectory> getByAssistantMessageId(UUID assistantMessageId) {
+        if (assistantMessageId == null) {
+            return Mono.error(new IllegalArgumentException("Нужно указать ID сообщения ассистента"));
+        }
+        return repository.findByAssistantMessageId(assistantMessageId)
+                .switchIfEmpty(Mono.error(new IllegalArgumentException("Траектория не найдена для ID сообщения ассистента: " + assistantMessageId)));
+    }
+
+    public Mono<ReplayEvalResult> replayEval(UUID trajectoryId) {
+        if (trajectoryId == null) {
+            return Mono.error(new IllegalArgumentException("Нужно указать ID траектории"));
+        }
+        return repository.findById(trajectoryId)
+                .switchIfEmpty(Mono.error(new IllegalArgumentException("Траектория не найдена: " + trajectoryId)))
+                .map(this::evaluateReplayArtifacts);
+    }
+
+    public List<Map<String, Object>> parseTrace(AgentRuntimeTrajectory trajectory) {
+        return parseTraceJson(trajectory == null ? null : trajectory.getTraceJson());
+    }
+
+    public Map<String, Object> parseReplayFixture(AgentRuntimeTrajectory trajectory) {
+        return parseObjectJson(trajectory == null ? null : trajectory.getReplayFixtureJson());
+    }
+
+    public Map<String, Object> parseEvalSummary(AgentRuntimeTrajectory trajectory) {
+        return parseObjectJson(trajectory == null ? null : trajectory.getEvalSummaryJson());
+    }
+
+    private List<Map<String, Object>> parseTraceJson(Json json) {
+        if (json == null || json.asString() == null || json.asString().isBlank()) {
+            return List.of();
+        }
+        return AgentRuntimeJsonTracePayload.parseOrEmpty(json.asString(), objectMapper);
+    }
+
+    private Map<String, Object> parseObjectJson(Json json) {
+        if (json == null || json.asString() == null || json.asString().isBlank()) {
+            return Map.of();
+        }
+        try {
+            return AgentRuntimeJsonObjectPayload.parseOrEmpty(json.asString(), objectMapper);
+        } catch (JsonProcessingException error) {
+            return Map.of();
+        }
+    }
+
+    private ReplayEvalResult evaluateReplayArtifacts(AgentRuntimeTrajectory trajectory) {
+        return replayEvaluator.evaluate(
+                trajectory,
+                parseTrace(trajectory),
+                parseReplayFixture(trajectory),
+                parseEvalSummary(trajectory)
+        );
+    }
+
+    public record ReplayEvalResult(
+            UUID trajectoryId,
+            UUID sessionId,
+            UUID assistantMessageId,
+            String trajectoryStatus,
+            boolean replayReady,
+            boolean evalPassed,
+            List<String> checks,
+            List<String> failures,
+            Map<String, Object> summary,
+            Instant checkedAt
+    ) {
+        public ReplayEvalResult {
+            checks = List.copyOf(checks == null ? List.of() : checks);
+            failures = List.copyOf(failures == null ? List.of() : failures);
+            summary = AgentRuntimeImmutableMaps.copyNestedNullableValues(summary);
+        }
+    }
+}

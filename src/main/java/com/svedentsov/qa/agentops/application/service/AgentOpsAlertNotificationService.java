@@ -82,7 +82,7 @@ public class AgentOpsAlertNotificationService {
                 .toBodilessEntity()
                 .then(saveNotification(alert, "webhook", target, "sent", null))
                 .onErrorResume(error -> {
-                    log.warn("AgentOps alert webhook delivery failed for alert {}: {}", alert.getId(), error.getMessage());
+                    log.warn("Не удалось доставить webhook-уведомление AgentOps для алерта {}: {}", alert.getId(), error.getMessage());
                     return saveNotification(alert, "webhook", target, "failed", error.getMessage());
                 });
     }

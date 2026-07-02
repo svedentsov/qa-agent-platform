@@ -8,6 +8,22 @@ import { useRef } from 'react';
 
 const CHAT_SESSIONS_QUERY_KEY = ['chatSessions'];
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null;
+
+const reorderErrorMessage = (error: unknown): string => {
+    if (!isRecord(error)) {
+        return 'Неизвестная ошибка';
+    }
+    const responseBody = error.responseBody;
+    if (isRecord(responseBody) && typeof responseBody.message === 'string' && responseBody.message.trim()) {
+        return responseBody.message.trim();
+    }
+    return typeof error.message === 'string' && error.message.trim()
+        ? error.message.trim()
+        : 'Неизвестная ошибка';
+};
+
 export function useChatSessions(searchTerm?: string) {
     const queryClient = useQueryClient();
     const { sessionId: currentSessionId } = useRouter();
@@ -87,26 +103,23 @@ export function useChatSessions(searchTerm?: string) {
         },
     });
 
-    // Track last reorder request to prevent duplicates
+    // Запоминаем последний запрос сортировки, чтобы не отправлять дубли.
     const lastReorderRef = useRef<string>('');
 
     const reorderChatsMutation = useMutation({
         mutationFn: async (sessionIds: string[]) => {
-            // Prevent duplicate requests
             const requestKey = sessionIds.join(',');
             if (lastReorderRef.current === requestKey) {
-                console.log('Skipping duplicate reorder request:', requestKey);
                 return;
             }
             lastReorderRef.current = requestKey;
-            
-            console.log('Reordering chats:', sessionIds);
+
             try {
                 await api.reorderChats(sessionIds);
-                console.log('Reorder success');
             } catch (err) {
-                console.error('Reorder failed:', err);
-                lastReorderRef.current = ''; // Reset on error to allow retry
+                console.error('Не удалось сохранить порядок чатов:', err);
+                // Сбрасываем ключ после ошибки, чтобы пользователь мог повторить сохранение.
+                lastReorderRef.current = '';
                 throw err;
             }
         },
@@ -115,10 +128,10 @@ export function useChatSessions(searchTerm?: string) {
             toast.success('Порядок чатов сохранён');
             queryClient.invalidateQueries({ queryKey: CHAT_SESSIONS_QUERY_KEY });
         },
-        onError: (error: any) => {
-            console.error('Reorder error details:', error);
+        onError: (error: Error) => {
+            console.error('Подробности ошибки сохранения порядка чатов:', error);
             lastReorderRef.current = '';
-            const message = error?.responseBody?.message || error?.message || 'Неизвестная ошибка';
+            const message = reorderErrorMessage(error);
             toast.error(`Ошибка сохранения порядка: ${message}`);
         },
     });

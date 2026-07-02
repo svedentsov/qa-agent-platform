@@ -11,7 +11,7 @@ import reactor.core.publisher.Mono;
 @RestController
 @RequestMapping("/api/v1/monitor")
 @RequiredArgsConstructor
-@Tag(name = "Consciousness Monitor", description = "API для наблюдения за внутренним состоянием AI")
+@Tag(name = "Монитор состояния", description = "API для наблюдения за внутренним состоянием ИИ")
 public class ConsciousnessController {
 
     private final CoreEmotionStateService emotionStateService;

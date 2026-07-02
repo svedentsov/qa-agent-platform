@@ -100,15 +100,15 @@ const METRIC_DESCRIPTION_LABELS: Record<string, string> = {
 };
 
 const SIGNAL_SOURCE_LABELS: Record<string, string> = {
-  'Оценочный контур: LLM-судья, эталонные сценарии, чек-листы и результаты прогонов': 'Оценочный контур: LLM-судья, эталонные сценарии, чек-листы и результаты прогонов',
+  'Оценочный контур: LLM-судья, эталонные сценарии, чек-листы и результаты прогонов': 'Оценочный контур: судья языковой модели, эталонные сценарии, чек-листы и результаты прогонов',
   'Политики и комплаенс: policy evaluator, DLP, privacy-checker и аудит': 'Политики и комплаенс: оценщик политик, DLP, проверка приватности и аудит',
   'Dialog outcome, checklist, manual review': 'Исход диалога, чек-лист, ручная оценка',
-  'Intent labels, LLM judge, dialog context': 'Разметка намерений, LLM-судья, контекст диалога',
+  'Intent labels, LLM judge, dialog context': 'Разметка намерений, судья языковой модели, контекст диалога',
   'Escalation events, policy rules, reviewer feedback': 'События эскалации, правила политики, ревью',
   'Refund policy evaluator, manual review': 'Проверка политики возвратов, ручная оценка',
   'Multilingual evaluation runs, semantic comparison': 'Многоязычные прогоны, семантическое сравнение',
-  'Manual review, sentiment classifier, LLM judge': 'Ручная оценка, классификатор тональности, LLM-судья',
-  'NLP empathy classifier, reviewer feedback': 'NLP-классификатор эмпатии, ревью',
+  'Manual review, sentiment classifier, LLM judge': 'Ручная оценка, классификатор тональности, судья языковой модели',
+  'NLP empathy classifier, reviewer feedback': 'Классификатор эмпатии, ревью',
   'Sentiment model, dialog outcome, tone review': 'Модель тональности, исход диалога, оценка тона',
   'Dialog timestamps, usefulness labels': 'Таймстемпы диалога, метки полезности',
   'Safety classifier, policy evaluator, manual review': 'Классификатор безопасности, проверка политики, ручная оценка',

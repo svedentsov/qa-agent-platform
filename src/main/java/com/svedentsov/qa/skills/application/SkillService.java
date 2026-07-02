@@ -5,6 +5,8 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.orchestration.dto.SkillInvocationDto;
 import com.svedentsov.qa.orchestration.dto.SkillInvocationFileDto;
+import com.svedentsov.qa.schedule.entity.ScheduledJob;
+import com.svedentsov.qa.schedule.repository.ScheduledJobRepository;
 import com.svedentsov.qa.skills.api.dto.SkillDtos.AgentSkillBindingRequest;
 import com.svedentsov.qa.skills.api.dto.SkillDtos.CreateSkillRequest;
 import com.svedentsov.qa.skills.api.dto.SkillDtos.CreateSkillVersionRequest;
@@ -50,6 +52,8 @@ public class SkillService {
     private final DatabaseClient databaseClient;
     private final ObjectMapper objectMapper;
     private final SkillValidationService validationService;
+    private final ScheduledJobRepository scheduledJobRepository;
+    private final ScheduledSkillReferenceMatcher scheduledSkillReferenceMatcher;
 
     public Flux<SkillSummaryResponse> listSkills(String status, String sourceType, String query, int limit, int offset) {
         String normalizedQuery = normalizeQuery(query);
@@ -220,16 +224,18 @@ public class SkillService {
 
     @Transactional
     public Mono<Void> archive(UUID skillId) {
-        return databaseClient.sql("""
-                        UPDATE skills
-                        SET status = 'archived',
-                            updated_by = 'system',
-                            updated_at = NOW()
-                        WHERE id = :id
-                        """)
-                .bind("id", skillId)
-                .fetch()
-                .rowsUpdated()
+        return getSummary(skillId)
+                .flatMap(skill -> rejectArchiveIfReferencedByScheduledJob(skill)
+                        .then(databaseClient.sql("""
+                                        UPDATE skills
+                                        SET status = 'archived',
+                                            updated_by = 'system',
+                                            updated_at = NOW()
+                                        WHERE id = :id
+                                        """)
+                                .bind("id", skillId)
+                                .fetch()
+                                .rowsUpdated()))
                 .then(audit("skill_archived", skillId, null, null, null, Map.of()))
                 .then();
     }
@@ -378,11 +384,11 @@ public class SkillService {
         Mono<ResolvedSkillRow> row = spec
                 .map((resultRow, metadata) -> mapResolvedSkill(resultRow))
                 .one()
-                .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND, "Skill not found: " + skillId)));
+                .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND, "Навык не найден: " + skillId)));
 
         return row.flatMap(resolved -> {
             if (pinnedVersionId != null && !pinnedVersionId.equals(resolved.versionId())) {
-                return Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST, "Pinned skill version not found for skill: " + skillId));
+                return Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST, "Закрепленная версия навыка не найдена для навыка: " + skillId));
             }
             ensureRuntimeUsable(resolved);
             return listFiles(resolved.versionId()).collectList()
@@ -468,7 +474,7 @@ public class SkillService {
                         .bind("id", skillId)
                         .map((row, metadata) -> mapSummary(row))
                         .one())
-                .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND, "Skill not found: " + skillId)));
+                .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND, "Навык не найден: " + skillId)));
     }
 
     private Mono<Void> ensureSlugAvailable(String slug, UUID currentSkillId) {
@@ -659,6 +665,22 @@ public class SkillService {
         if ("invalid".equals(skill.validationStatus())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Skill '%s' is invalid and cannot be applied.".formatted(skill.name()));
         }
+    }
+
+    private Mono<Void> rejectArchiveIfReferencedByScheduledJob(SkillSummaryResponse skill) {
+        return scheduledJobRepository.findAllByEnabledTrue()
+                .filter(job -> scheduledSkillReferenceMatcher.references(skill, job))
+                .next()
+                .map(this::scheduledJobName)
+                .flatMap(jobName -> Mono.<Void>error(new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Навык используется включенной запланированной задачей: " + jobName
+                )))
+                .switchIfEmpty(Mono.empty());
+    }
+
+    private String scheduledJobName(ScheduledJob job) {
+        return job == null ? "неизвестная задача" : firstNonBlank(job.getName(), "ID " + job.getId());
     }
 
     private void rejectInvalid(SkillValidationService.SkillValidation validation) {

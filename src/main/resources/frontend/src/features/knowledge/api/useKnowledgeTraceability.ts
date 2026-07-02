@@ -43,8 +43,8 @@ export const useKnowledgeTraceability = (
       setRelations(rels);
       setLinkedTestCases(cases);
     } catch (err) {
-      console.error('Error fetching traceability relations:', err);
-      setError(err instanceof Error ? err.message : 'Failed to fetch relations');
+      console.error('Не удалось загрузить связи трассируемости:', err);
+      setError(err instanceof Error ? err.message : 'Не удалось загрузить связи');
     } finally {
       setLoading(false);
     }
@@ -57,7 +57,7 @@ export const useKnowledgeTraceability = (
       const count = await getTestCaseCount(knowledgePageId);
       setTestCaseCount(count);
     } catch (err) {
-      console.error('Error fetching test case count:', err);
+      console.error('Не удалось загрузить количество тест-кейсов:', err);
     }
   }, [knowledgePageId]);
 
@@ -67,8 +67,8 @@ export const useKnowledgeTraceability = (
       await refreshRelations();
       await refreshTestCaseCount();
     } catch (err) {
-      console.error('Error removing relation:', err);
-      setError(err instanceof Error ? err.message : 'Failed to remove relation');
+      console.error('Не удалось удалить связь:', err);
+      setError(err instanceof Error ? err.message : 'Не удалось удалить связь');
     }
   }, [refreshRelations, refreshTestCaseCount]);
 

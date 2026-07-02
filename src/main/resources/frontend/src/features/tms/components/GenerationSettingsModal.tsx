@@ -24,7 +24,7 @@ const TEST_TYPE_OPTIONS: { value: TestCaseTypeType; label: string; description: 
 ];
 
 const PRIORITY_OPTIONS: { value: 'AUTO' | PriorityType; label: string; description: string }[] = [
-  { value: 'AUTO', label: 'Автоматический', description: 'LLM сам определит приоритет для каждого тест-кейса' },
+  { value: 'AUTO', label: 'Автоматический', description: 'Языковая модель сама определит приоритет для каждого тест-кейса' },
   { value: Priority.HIGH, label: 'Высокий', description: 'Все тест-кейсы с высоким приоритетом' },
   { value: Priority.MEDIUM, label: 'Средний', description: 'Все тест-кейсы со средним приоритетом' },
   { value: Priority.LOW, label: 'Низкий', description: 'Все тест-кейсы с низким приоритетом' },

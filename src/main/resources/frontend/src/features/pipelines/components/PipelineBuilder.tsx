@@ -3,13 +3,13 @@ import {
     Plus, Trash2, GripVertical, Save, X, ChevronDown, ChevronUp,
     ArrowRight, Copy, FileText
 } from 'lucide-react';
-import { 
-    CustomPipeline, 
-    PipelineStageConfig, 
-    AgentConfig, 
-    AgentDefinition,
-    PipelineStage 
-} from '../../../types';
+import type { AgentDefinition } from '../../agents/types';
+import type {
+    AgentConfig,
+    CustomPipeline,
+    PipelineStage,
+    PipelineStageConfig,
+} from '../types/pipelineApiTypes';
 import { api } from '../../../api';
 import { PipelineGraph } from './PipelineGraph';
 import styles from './PipelineBuilder.module.css';
@@ -125,8 +125,8 @@ export const PipelineBuilder: FC<PipelineBuilderProps> = ({
                 result = await api.createCustomPipeline(pipeline);
             }
             onSave(result);
-        } catch (e: any) {
-            setError(e.message || 'Ошибка сохранения');
+        } catch (error) {
+            setError(error instanceof Error && error.message ? error.message : 'Ошибка сохранения');
         } finally {
             setLoading(false);
         }

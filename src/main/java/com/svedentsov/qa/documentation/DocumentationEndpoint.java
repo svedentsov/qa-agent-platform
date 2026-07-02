@@ -12,13 +12,13 @@ import reactor.core.publisher.Mono;
 @Component
 @Endpoint(id = "docs")
 @RequiredArgsConstructor
-@Tag(name = "Documentation", description = "API для генерации документации")
+@Tag(name = "Документация", description = "API для генерации документации")
 public class DocumentationEndpoint {
 
     private final DocumentationGeneratorService documentationGeneratorService;
 
     @ReadOperation(produces = MediaType.TEXT_MARKDOWN_VALUE)
-    @Operation(summary = "Сгенерировать каталог AI-агентов в формате Markdown")
+    @Operation(summary = "Сгенерировать каталог ИИ-агентов в формате Markdown")
     public Mono<String> generateAgentsDocumentation() {
         return documentationGeneratorService.generateAgentsMarkdown();
     }

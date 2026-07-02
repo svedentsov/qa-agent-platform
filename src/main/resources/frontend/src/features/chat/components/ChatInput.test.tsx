@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChatInput } from './ChatInput';
-import { RouterProvider } from '@/hooks/useRouter';
+import { RouterProvider, useRouter } from '@/hooks/useRouter';
 import { UserPrompt } from '@/features/prompts/types';
 import { CUSTOM_AGENTS_STORAGE_KEY } from '@/features/agents/customAgents';
 
@@ -65,7 +66,14 @@ const renderInput = (
                 <ChatInput
                     onSendMessage={vi.fn()}
                     onStopGenerating={vi.fn()}
+                    onRequestRuntimeStatus={vi.fn()}
+                    onSteerRuntime={vi.fn()}
+                    onApproveRuntime={vi.fn()}
+                    onRejectRuntime={vi.fn()}
+                    onCancelRuntime={vi.fn()}
+                    onResumeRuntime={vi.fn()}
                     onUpload={vi.fn()}
+                    onToggleFileSelection={vi.fn()}
                     isLoading={false}
                     isUploading={false}
                     selectedFileIds={new Set()}
@@ -73,6 +81,51 @@ const renderInput = (
                     layoutMode="full"
                     {...props}
                 />
+            </RouterProvider>
+        </QueryClientProvider>
+    );
+};
+
+const renderKeyedInput = (
+    props: Partial<React.ComponentProps<typeof ChatInput>> = {}
+) => {
+    const queryClient = new QueryClient({
+        defaultOptions: {
+            queries: {
+                retry: false,
+            },
+        },
+    });
+
+    const KeyedChatInput = () => {
+        const { pathname, search } = useRouter();
+        return (
+            <ChatInput
+                key={`${pathname}${search}`}
+                onSendMessage={vi.fn()}
+                onStopGenerating={vi.fn()}
+                onRequestRuntimeStatus={vi.fn()}
+                onSteerRuntime={vi.fn()}
+                onApproveRuntime={vi.fn()}
+                onRejectRuntime={vi.fn()}
+                onCancelRuntime={vi.fn()}
+                onResumeRuntime={vi.fn()}
+                onUpload={vi.fn()}
+                onToggleFileSelection={vi.fn()}
+                isLoading={false}
+                isUploading={false}
+                selectedFileIds={new Set()}
+                onClearSelection={vi.fn()}
+                layoutMode="full"
+                {...props}
+            />
+        );
+    };
+
+    return render(
+        <QueryClientProvider client={queryClient}>
+            <RouterProvider>
+                <KeyedChatInput />
             </RouterProvider>
         </QueryClientProvider>
     );
@@ -163,6 +216,7 @@ describe('ChatInput', () => {
     afterEach(() => {
         cleanup();
         window.localStorage.clear();
+        window.history.replaceState(null, '', '/');
         vi.clearAllMocks();
     });
 
@@ -173,10 +227,11 @@ describe('ChatInput', () => {
     it('exposes accessible toolbar actions for prompt workflows', () => {
         renderInput();
 
-        expect(screen.getByRole('button', { name: 'Переключить режим: сейчас чат' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Переключить режим: сейчас агент' })).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Прикрепить файл' })).toBeTruthy();
         expect(screen.getByRole('button', { name: /Выбрать модель/ })).toBeTruthy();
-        expect(screen.getByRole('button', { name: 'Упомянуть источник знаний' })).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'Упомянуть источник знаний' })).toBeNull();
+        expect(screen.getByRole('button', { name: 'Выбрать загруженный файл' })).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Вставить промпт' })).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Отправить запрос' })).toBeTruthy();
     });
@@ -199,6 +254,51 @@ describe('ChatInput', () => {
         expect(toolbarButtons.indexOf(sendButton)).toBe(toolbarButtons.indexOf(modelButton) + 1);
     });
 
+    it('moves keyboard focus from the editor to the toolbar on Tab', () => {
+        renderInput();
+
+        const editor = screen.getByRole('textbox');
+        const modeButton = screen.getAllByRole('button')[0];
+        const agentButton = screen.getAllByRole('button')[1];
+
+        editor.focus();
+        fireEvent.keyDown(editor, { key: 'Tab' });
+
+        expect(document.activeElement).toBe(modeButton);
+
+        fireEvent.keyDown(modeButton, { key: 'Tab' });
+
+        expect(document.activeElement).toBe(agentButton);
+    });
+
+    it('activates primary toolbar actions from the keyboard', () => {
+        renderInput();
+
+        const buttons = screen.getAllByRole('button');
+        const modeButton = buttons[0];
+        const agentButton = buttons[1];
+
+        fireEvent.keyDown(modeButton, { key: 'Enter' });
+        expect(modeButton.getAttribute('aria-pressed')).toBe('false');
+
+        fireEvent.keyDown(agentButton, { key: 'Enter' });
+        expect(agentButton.getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('submits the message when the send button is activated from the keyboard', () => {
+        const onSendMessage = vi.fn();
+        renderInput({ onSendMessage });
+
+        const editor = screen.getByRole('textbox');
+        setEditorText(editor, 'Keyboard submit');
+        const buttons = screen.getAllByRole('button');
+        const sendButton = buttons[buttons.length - 1];
+
+        fireEvent.keyDown(sendButton, { key: 'Enter' });
+
+        expect(onSendMessage).toHaveBeenCalledWith('Keyboard submit', undefined, undefined, [], undefined, 'AGENT', []);
+    });
+
     it('renders the model selector as text without a chevron icon', () => {
         renderInput();
 
@@ -218,6 +318,50 @@ describe('ChatInput', () => {
 
         expect(toolbarButtons.indexOf(attachButton)).toBe(toolbarButtons.indexOf(promptButton) + 1);
         expect(attachIcon?.classList.contains('lucide-plus')).toBe(true);
+    });
+
+    it('selects an existing uploaded file from the visible file picker', async () => {
+        const onToggleFileSelection = vi.fn();
+        renderInput(
+            { onToggleFileSelection },
+            [{ id: 'file-1', fileName: 'requirements.md' }]
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'Выбрать загруженный файл' }));
+        const fileOption = await screen.findByRole('menuitemcheckbox', { name: /requirements\.md/ });
+
+        expect(fileOption.getAttribute('aria-checked')).toBe('false');
+        fireEvent.click(fileOption);
+
+        expect(onToggleFileSelection).toHaveBeenCalledWith('file-1');
+    });
+
+    it('clears selected files after submitting a message with attachments', () => {
+        const onSendMessage = vi.fn();
+        const onClearSelection = vi.fn();
+        renderInput(
+            {
+                onSendMessage,
+                onClearSelection,
+                selectedFileIds: new Set(['file-1']),
+            },
+            [{ id: 'file-1', fileName: 'requirements.md' }]
+        );
+
+        const editor = screen.getByRole('textbox');
+        setEditorText(editor, 'Summarize selected file');
+        fireEvent.click(screen.getByRole('button', { name: 'Отправить запрос' }));
+
+        expect(onSendMessage).toHaveBeenCalledWith(
+            'Summarize selected file',
+            ['file-1'],
+            undefined,
+            [],
+            undefined,
+            'AGENT',
+            []
+        );
+        expect(onClearSelection).toHaveBeenCalled();
     });
 
     it('uses an Enter shortcut affordance for message submission', () => {
@@ -263,37 +407,65 @@ describe('ChatInput', () => {
         expect(onSendMessage).not.toHaveBeenCalled();
     });
 
-    it('places agent and knowledge mention buttons after the mode switch', () => {
+    it('shows an empty state when the agent filter has no matches', async () => {
+        window.localStorage.setItem(CUSTOM_AGENTS_STORAGE_KEY, JSON.stringify([
+            {
+                id: 'custom-filter-agent',
+                name: 'Filter Match Agent',
+                description: 'Agent used to verify the picker filter.',
+                prompt: 'Filter carefully.',
+                createdAt: '2026-06-20T09:00:00.000Z',
+                updatedAt: '2026-06-20T09:00:00.000Z',
+            },
+        ]));
+        renderInput();
+
+        const editor = screen.getByRole('textbox');
+        fireEvent.click(screen.getByRole('button', { name: 'Вызвать агента' }));
+
+        expect(await screen.findByText('Filter Match Agent')).toBeTruthy();
+
+        insertTextAtCaret(editor, 'NO_SUCH_AGENT_E2E070');
+
+        expect(await screen.findByText('Агенты не найдены')).toBeTruthy();
+        expect(screen.queryByText('Filter Match Agent')).toBeNull();
+    });
+
+    it('places prompt, upload, and file selection actions after the agent button', () => {
         renderInput();
 
         const toolbarButtons = screen.getAllByRole('button');
-        const modeButton = screen.getByRole('button', { name: 'Переключить режим: сейчас чат' });
+        const modeButton = screen.getByRole('button', { name: 'Переключить режим: сейчас агент' });
         const agentButton = screen.getByRole('button', { name: 'Вызвать агента' });
-        const knowledgeButton = screen.getByRole('button', { name: 'Упомянуть источник знаний' });
+        const promptButton = screen.getByRole('button', { name: 'Вставить промпт' });
+        const uploadButton = screen.getByRole('button', { name: 'Прикрепить файл' });
+        const fileButton = screen.getByRole('button', { name: 'Выбрать загруженный файл' });
 
         expect(toolbarButtons.indexOf(agentButton)).toBe(toolbarButtons.indexOf(modeButton) + 1);
-        expect(toolbarButtons.indexOf(knowledgeButton)).toBe(toolbarButtons.indexOf(agentButton) + 1);
+        expect(toolbarButtons.indexOf(promptButton)).toBe(toolbarButtons.indexOf(agentButton) + 1);
+        expect(toolbarButtons.indexOf(uploadButton)).toBe(toolbarButtons.indexOf(promptButton) + 1);
+        expect(toolbarButtons.indexOf(fileButton)).toBe(toolbarButtons.indexOf(uploadButton) + 1);
     });
 
-    it('defaults to chat mode and sends agent mode after toggling', () => {
+    it('defaults to agent mode and sends chat mode after toggling', () => {
         const onSendMessage = vi.fn();
         renderInput({ onSendMessage });
 
-        const modeButton = screen.getByRole('button', { name: 'Переключить режим: сейчас чат' });
-        expect(modeButton.getAttribute('aria-pressed')).toBe('false');
-        expect(modeButton.textContent).toContain('Чат');
+        const modeButton = screen.getByRole('button', { name: 'Переключить режим: сейчас агент' });
+        expect(modeButton.getAttribute('aria-pressed')).toBe('true');
+        expect(modeButton.textContent).toContain('Агент');
 
         fireEvent.click(modeButton);
 
-        const agentModeButton = screen.getByRole('button', { name: 'Переключить режим: сейчас агент' });
-        expect(agentModeButton.getAttribute('aria-pressed')).toBe('true');
-        expect(agentModeButton.textContent).toContain('Агент');
+        const chatModeButton = screen.getByRole('button', { name: 'Переключить режим: сейчас чат' });
+        expect(chatModeButton.getAttribute('aria-pressed')).toBe('false');
+        expect(chatModeButton.textContent).toContain('Чат');
 
         const editor = screen.getByRole('textbox');
         setEditorText(editor, 'Run the agent workflow');
         fireEvent.keyDown(editor, { key: 'Enter' });
 
-        expect(onSendMessage).toHaveBeenCalledWith('Run the agent workflow', [], [], [], undefined, 'AGENT', []);
+        expect(onSendMessage).toHaveBeenCalledWith('Run the agent workflow', undefined, undefined, [], undefined, 'CHAT', []);
     });
 
     it('sends the selected model name with the submitted message', async () => {
@@ -334,7 +506,7 @@ describe('ChatInput', () => {
         setEditorText(editor, 'Explain coverage gaps');
         fireEvent.keyDown(editor, { key: 'Enter' });
 
-        expect(onSendMessage).toHaveBeenCalledWith('Explain coverage gaps', [], [], [], 'llama3.2:latest', 'CHAT', []);
+        expect(onSendMessage).toHaveBeenCalledWith('Explain coverage gaps', undefined, undefined, [], 'llama3.2:latest', 'AGENT', []);
         expect(window.localStorage.getItem('chat.selectedModelName')).toBe('llama3.2:latest');
     });
 
@@ -351,7 +523,7 @@ describe('ChatInput', () => {
         setEditorText(editor, 'Use the default model');
         fireEvent.keyDown(editor, { key: 'Enter' });
 
-        expect(onSendMessage).toHaveBeenCalledWith('Use the default model', [], [], [], undefined, 'CHAT', []);
+        expect(onSendMessage).toHaveBeenCalledWith('Use the default model', undefined, undefined, [], undefined, 'AGENT', []);
     });
 
     it('clears a stored embedding model because it cannot be used for chat generation', async () => {
@@ -378,7 +550,7 @@ describe('ChatInput', () => {
         setEditorText(editor, 'Use auto model');
         fireEvent.keyDown(editor, { key: 'Enter' });
 
-        expect(onSendMessage).toHaveBeenCalledWith('Use auto model', [], [], [], undefined, 'CHAT', []);
+        expect(onSendMessage).toHaveBeenCalledWith('Use auto model', undefined, undefined, [], undefined, 'AGENT', []);
     });
 
     it('keeps the composer container free from conditional elevation classes', () => {
@@ -584,12 +756,12 @@ describe('ChatInput', () => {
         fireEvent.keyDown(editor, { key: 'Enter' });
 
         expect(onSendMessage).toHaveBeenCalledWith(
-            expect.stringContaining('Compare both sources'),
-            [],
+            'Compare both sources',
+            undefined,
             ['page-alpha', 'page-beta'],
             [],
             undefined,
-            'CHAT',
+            'AGENT',
             []
         );
     });
@@ -649,11 +821,11 @@ describe('ChatInput', () => {
 
         expect(onSendMessage).toHaveBeenCalledWith(
             '/E2EMultiAlpha\u00A0/E2EMultiBeta\u00A0Run combined review',
-            [],
-            [],
+            undefined,
+            undefined,
             [],
             undefined,
-            'CHAT',
+            'AGENT',
             [
                 {
                     id: 'custom-alpha',
@@ -710,11 +882,11 @@ describe('ChatInput', () => {
 
         expect(onSendMessage).toHaveBeenCalledWith(
             '/SkillfulAgent\u00A0Review this test',
-            [],
-            [],
+            undefined,
+            undefined,
             [],
             undefined,
-            'CHAT',
+            'AGENT',
             [
                 {
                     id: 'custom-alpha',
@@ -736,8 +908,8 @@ describe('ChatInput', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Вставить промпт' }));
         const promptDialog = screen.getByRole('dialog', { name: 'Выбрать промпт' });
         expect(screen.getByText('Промпты не найдены')).toBeTruthy();
-        expect(screen.queryByText('Популярные')).toBeNull();
-        expect(promptDialog.textContent).not.toContain('Отправить');
+        expect(within(promptDialog).getByRole('button', { name: 'Популярные' })).toBeTruthy();
+        expect(within(promptDialog).getByRole('button', { name: 'Отправить' })).toBeTruthy();
 
         fireEvent.keyDown(editor, { key: 'Escape' });
 
@@ -884,6 +1056,68 @@ describe('ChatInput', () => {
         expect(editor.textContent).toBe('');
     });
 
+    it('keeps a URL prompt in the editor when the app remounts routes by search', async () => {
+        window.history.replaceState(null, '', '/chat?sessionId=session-1&promptId=prompt-url');
+        promptApiMocks.getAllPrompts.mockResolvedValue([
+            makePrompt({
+                id: 'prompt-url',
+                name: 'что содержит файл?',
+                content: 'что содержит файл?',
+                variables: [],
+            }),
+        ]);
+
+        renderKeyedInput();
+
+        const editor = screen.getByRole('textbox');
+
+        await waitFor(() => {
+            expect(editor.textContent).toBe('что содержит файл?');
+        });
+        expect(screen.getByText('1 промпт')).toBeTruthy();
+        expect(window.location.search).toBe('?sessionId=session-1');
+    });
+
+    it('sends a prompt directly from the picker in send mode', async () => {
+        const onSendMessage = vi.fn();
+        promptApiMocks.getAllPrompts.mockResolvedValue([
+            makePrompt({
+                id: 'prompt-send',
+                name: 'что содержит файл?',
+                content: 'что содержит файл?',
+                variables: [],
+                usageCount: 2,
+            }),
+        ]);
+        renderInput({ onSendMessage });
+
+        const editor = screen.getByRole('textbox');
+        fireEvent.click(screen.getByRole('button', { name: 'Вставить промпт' }));
+        const promptDialog = await screen.findByRole('dialog', { name: 'Выбрать промпт' });
+        fireEvent.click(within(promptDialog).getByRole('button', { name: 'Отправить' }));
+        fireEvent.click(within(promptDialog).getByRole('option', { name: /что содержит файл/ }));
+
+        await waitFor(() => {
+            expect(onSendMessage).toHaveBeenCalledWith(
+                'что содержит файл?',
+                undefined,
+                undefined,
+                [
+                    expect.objectContaining({
+                        promptId: 'prompt-send',
+                        promptName: 'что содержит файл?',
+                        variables: {},
+                        insertMode: 'send',
+                    }),
+                ],
+                undefined,
+                'AGENT'
+            );
+        });
+        expect(promptApiMocks.incrementUsage).not.toHaveBeenCalled();
+        expect(editor.textContent).toBe('');
+    });
+
     it('closes the prompt picker and cleans the trigger after canceling variable input', async () => {
         promptApiMocks.getAllPrompts.mockResolvedValue([makePrompt()]);
         renderInput();
@@ -903,9 +1137,24 @@ describe('ChatInput', () => {
         expect(editor.textContent).toBe('');
     });
 
-    it('shows distinct disabled states for uploading, streaming, and over-limit input', () => {
+    it('shows distinct disabled states for uploading, streaming, and over-limit input', async () => {
         const onStopGenerating = vi.fn();
-        const { rerender } = renderInput({ isUploading: true, onStopGenerating });
+        const onRequestRuntimeStatus = vi.fn();
+        const onSteerRuntime = vi.fn().mockResolvedValue(true);
+        const onApproveRuntime = vi.fn();
+        const onRejectRuntime = vi.fn();
+        const onCancelRuntime = vi.fn();
+        const onResumeRuntime = vi.fn();
+        const { rerender } = renderInput({
+            isUploading: true,
+            onStopGenerating,
+            onRequestRuntimeStatus,
+            onSteerRuntime,
+            onApproveRuntime,
+            onRejectRuntime,
+            onCancelRuntime,
+            onResumeRuntime,
+        });
 
         expect(screen.getByText('Файл загружается')).toBeTruthy();
         expect((screen.getByRole('button', { name: 'Отправить запрос' }) as HTMLButtonElement).disabled).toBe(true);
@@ -924,7 +1173,14 @@ describe('ChatInput', () => {
                     <ChatInput
                         onSendMessage={vi.fn()}
                         onStopGenerating={onStopGenerating}
+                        onRequestRuntimeStatus={onRequestRuntimeStatus}
+                        onSteerRuntime={onSteerRuntime}
+                        onApproveRuntime={onApproveRuntime}
+                        onRejectRuntime={onRejectRuntime}
+                        onCancelRuntime={onCancelRuntime}
+                        onResumeRuntime={onResumeRuntime}
                         onUpload={vi.fn()}
+                        onToggleFileSelection={vi.fn()}
                         isLoading={true}
                         isUploading={false}
                         selectedFileIds={new Set()}
@@ -935,11 +1191,95 @@ describe('ChatInput', () => {
             </QueryClientProvider>
         );
 
-        expect(screen.getByText('Идет генерация')).toBeTruthy();
+        expect(screen.getByText('Сессия занята: сообщение можно отправить после завершения. Команды управления доступны.')).toBeTruthy();
         const stopButton = screen.getByRole('button', { name: 'Остановить генерацию' }) as HTMLButtonElement;
         expect(stopButton.disabled).toBe(false);
+        const statusButton = screen.getByRole('button', { name: 'Проверить статус агентского режима' }) as HTMLButtonElement;
+        expect(statusButton.disabled).toBe(false);
+        const editor = screen.getByRole('textbox');
+        const steerButton = screen.getByRole('button', { name: 'Отправить уточняющую инструкцию' }) as HTMLButtonElement;
+        expect(steerButton.disabled).toBe(false);
+        fireEvent.click(steerButton);
+        await waitFor(() => expect(onSteerRuntime).toHaveBeenCalledWith(''));
+        onSteerRuntime.mockClear();
+        editor.textContent = 'prefer the shorter plan';
+        fireEvent.input(editor);
+        expect(steerButton.disabled).toBe(false);
+        fireEvent.click(steerButton);
+        await waitFor(() => expect(onSteerRuntime).toHaveBeenCalledWith('prefer the shorter plan'));
+        expect(editor.textContent).toBe('');
+        fireEvent.click(statusButton);
+        expect(onRequestRuntimeStatus).toHaveBeenCalled();
+        const runtimeActionsButton = screen.getByRole('button', { name: 'Действия агентского режима' }) as HTMLButtonElement;
+        expect(runtimeActionsButton.disabled).toBe(false);
+        fireEvent.click(runtimeActionsButton);
+        fireEvent.mouseDown(screen.getByRole('menuitem', { name: /Подтвердить действие/ }));
+        expect(onApproveRuntime).toHaveBeenCalled();
+        fireEvent.click(runtimeActionsButton);
+        fireEvent.mouseDown(screen.getByRole('menuitem', { name: /Отклонить действие/ }));
+        expect(onRejectRuntime).toHaveBeenCalled();
+        fireEvent.click(runtimeActionsButton);
+        fireEvent.mouseDown(screen.getByRole('menuitem', { name: /Отменить выполнение/ }));
+        expect(onCancelRuntime).toHaveBeenCalled();
+        fireEvent.click(runtimeActionsButton);
+        fireEvent.mouseDown(screen.getByRole('menuitem', { name: /Возобновить выполнение/ }));
+        expect(onResumeRuntime).toHaveBeenCalled();
         fireEvent.click(stopButton);
         expect(onStopGenerating).toHaveBeenCalled();
+    });
+
+    it('does not treat an immediate second submit click as stop generation', () => {
+        const onSendMessage = vi.fn();
+        const onStopGenerating = vi.fn();
+        const queryClient = new QueryClient({
+            defaultOptions: {
+                queries: {
+                    retry: false,
+                },
+            },
+        });
+
+        const Harness = () => {
+            const [isLoading, setIsLoading] = useState(false);
+            return (
+                <QueryClientProvider client={queryClient}>
+                    <RouterProvider>
+                        <ChatInput
+                            onSendMessage={(...args) => {
+                                onSendMessage(...args);
+                                setIsLoading(true);
+                            }}
+                            onStopGenerating={onStopGenerating}
+                            onRequestRuntimeStatus={vi.fn()}
+                            onSteerRuntime={vi.fn()}
+                            onApproveRuntime={vi.fn()}
+                            onRejectRuntime={vi.fn()}
+                            onCancelRuntime={vi.fn()}
+                            onResumeRuntime={vi.fn()}
+                            onUpload={vi.fn()}
+                            onToggleFileSelection={vi.fn()}
+                            isLoading={isLoading}
+                            isUploading={false}
+                            selectedFileIds={new Set()}
+                            onClearSelection={vi.fn()}
+                            layoutMode="full"
+                        />
+                    </RouterProvider>
+                </QueryClientProvider>
+            );
+        };
+
+        render(<Harness />);
+
+        const editor = screen.getByRole('textbox');
+        setEditorText(editor, 'Отправить один раз');
+        fireEvent.click(screen.getByRole('button', { name: 'Отправить запрос' }));
+
+        expect(onSendMessage).toHaveBeenCalledTimes(1);
+        const stopButton = screen.getByRole('button', { name: 'Остановить генерацию' });
+        fireEvent.click(stopButton);
+
+        expect(onStopGenerating).not.toHaveBeenCalled();
     });
 
     it('keeps pasted multiline plain text and updates the character counter', () => {

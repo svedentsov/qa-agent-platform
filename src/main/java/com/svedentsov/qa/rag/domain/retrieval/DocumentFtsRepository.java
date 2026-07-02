@@ -59,8 +59,16 @@ public class DocumentFtsRepository {
         String exactRankExpression = exactTokens.isEmpty()
                 ? "0"
                 : java.util.stream.IntStream.range(0, exactTokens.size())
-                .mapToObj(i -> "CASE WHEN content ILIKE :exactToken" + i + " THEN 1 ELSE 0 END")
+                .mapToObj(i -> "CASE WHEN content ILIKE :exactToken" + i
+                        + " OR COALESCE(metadata ->> 'source', '') ILIKE :exactToken" + i
+                        + " THEN 1 ELSE 0 END")
                 .collect(Collectors.joining(" + "));
+        String exactMatchPredicate = exactTokens.isEmpty()
+                ? ""
+                : java.util.stream.IntStream.range(0, exactTokens.size())
+                .mapToObj(i -> "content ILIKE :exactToken" + i
+                        + " OR COALESCE(metadata ->> 'source', '') ILIKE :exactToken" + i)
+                .collect(Collectors.joining(" OR "));
         log.debug("Running FTS search with query: {}", tsQueryString);
 
         StringBuilder sql = new StringBuilder("""
@@ -68,9 +76,11 @@ public class DocumentFtsRepository {
                        ts_rank(content_tsv, to_tsquery('public.russian_nostop', :query)) as rank,
                        %s as exact_rank
                 FROM vector_store
-                WHERE content_tsv @@ to_tsquery('public.russian_nostop', :query)
+                WHERE (%s)
                   AND COALESCE(metadata ->> 'index_status', 'INDEXED') = 'INDEXED'
-                """.formatted(exactRankExpression));
+                """.formatted(exactRankExpression, exactTokens.isEmpty()
+                ? "content_tsv @@ to_tsquery('public.russian_nostop', :query)"
+                : "content_tsv @@ to_tsquery('public.russian_nostop', :query) OR " + exactMatchPredicate));
         List<String> docTypeParams = new ArrayList<>();
         for (int i = 0; i < safeDocTypes.size(); i++) {
             docTypeParams.add(":docType" + i);

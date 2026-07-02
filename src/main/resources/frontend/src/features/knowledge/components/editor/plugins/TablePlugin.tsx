@@ -8,7 +8,7 @@ export function TablePlugin(): null {
 
   useEffect(() => {
     if (!editor.hasNodes([TableNode])) {
-      console.error('TablePlugin: TableNode not registered on editor');
+      console.error('TablePlugin: TableNode не зарегистрирован в редакторе');
       return;
     }
 

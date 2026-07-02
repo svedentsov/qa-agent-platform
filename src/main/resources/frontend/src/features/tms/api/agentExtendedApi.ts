@@ -199,7 +199,7 @@ export const executeCoverageAnalyzer = async (
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(request),
   });
-  if (!response.ok) throw new Error('Failed to execute coverage analyzer');
+  if (!response.ok) throw new Error('Не удалось выполнить анализ покрытия');
   return response.json();
 };
 
@@ -214,7 +214,7 @@ export const executeTestCaseGenerator = async (
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(request),
   });
-  if (!response.ok) throw new Error('Failed to execute test case generator');
+  if (!response.ok) throw new Error('Не удалось выполнить генератор тест-кейсов');
   return response.json();
 };
 
@@ -229,7 +229,7 @@ export const executeTestDesigner = async (
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(request),
   });
-  if (!response.ok) throw new Error('Failed to execute test designer');
+  if (!response.ok) throw new Error('Не удалось выполнить проектировщик тестов');
   return response.json();
 };
 
@@ -244,7 +244,7 @@ export const executeDebtAnalyzer = async (
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(request),
   });
-  if (!response.ok) throw new Error('Failed to execute debt analyzer');
+  if (!response.ok) throw new Error('Не удалось выполнить анализ тестового долга');
   return response.json();
 };
 
@@ -259,7 +259,7 @@ export const executeClustering = async (
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(request),
   });
-  if (!response.ok) throw new Error('Failed to execute clustering');
+  if (!response.ok) throw new Error('Не удалось выполнить кластеризацию');
   return response.json();
 };
 

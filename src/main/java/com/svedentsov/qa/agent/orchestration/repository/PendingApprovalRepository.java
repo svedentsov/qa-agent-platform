@@ -3,6 +3,7 @@ package com.svedentsov.qa.agent.orchestration.repository;
 import com.svedentsov.qa.agent.orchestration.model.ApprovalStatus;
 import com.svedentsov.qa.agent.orchestration.model.PendingApproval;
 import com.svedentsov.qa.agent.orchestration.model.PendingApproval.ApprovalType;
+import org.springframework.data.r2dbc.repository.Query;
 import org.springframework.data.r2dbc.repository.R2dbcRepository;
 import org.springframework.stereotype.Repository;
 import reactor.core.publisher.Flux;
@@ -16,6 +17,51 @@ import java.util.UUID;
  */
 @Repository
 public interface PendingApprovalRepository extends R2dbcRepository<PendingApproval, String> {
+
+    @Query("SELECT * FROM pending_approvals WHERE id = CAST(:id AS uuid)")
+    Mono<PendingApproval> findByIdAsUuid(String id);
+
+    @Query("""
+            UPDATE pending_approvals
+            SET status = :status,
+                approved_by = :approvedBy,
+                approved_at = :approvedAt,
+                comment = :comment
+            WHERE id = CAST(:id AS uuid)
+            RETURNING *
+            """)
+    Mono<PendingApproval> approveByUuid(
+            String id,
+            String status,
+            String approvedBy,
+            Instant approvedAt,
+            String comment
+    );
+
+    @Query("""
+            UPDATE pending_approvals
+            SET status = :status,
+                rejected_by = :rejectedBy,
+                rejected_at = :rejectedAt,
+                rejection_reason = :rejectionReason
+            WHERE id = CAST(:id AS uuid)
+            RETURNING *
+            """)
+    Mono<PendingApproval> rejectByUuid(
+            String id,
+            String status,
+            String rejectedBy,
+            Instant rejectedAt,
+            String rejectionReason
+    );
+
+    @Query("""
+            UPDATE pending_approvals
+            SET status = :status
+            WHERE id = CAST(:id AS uuid)
+            RETURNING *
+            """)
+    Mono<PendingApproval> updateStatusByUuid(String id, String status);
 
     /**
      * Находит все запросы по статусу.

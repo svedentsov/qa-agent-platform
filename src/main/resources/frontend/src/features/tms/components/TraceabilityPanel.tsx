@@ -560,7 +560,6 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
               >
                 <ArrowLeft size={14} />
                 <span style={{ fontSize: '14px' }}>Назад</span>
-                РќР°Р·Р°Рґ
               </button>
               {evaluationResults.has(selectedSourceForPanel.id) && (
                 <button 
@@ -571,7 +570,6 @@ export const TraceabilityPanel: React.FC<TraceabilityPanelProps> = ({
                 >
                   <RefreshCw size={14} className={evaluatingLinkId === selectedSourceForPanel.id ? 'animate-spin' : ''} />
                   <span style={{ fontSize: '14px' }}>Переоценить</span>
-                  РџРµСЂРµРѕС†РµРЅРёС‚СЊ
                 </button>
               )}
             </>

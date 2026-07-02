@@ -2,9 +2,11 @@ import React, { FC, useState, useEffect, useRef, useCallback } from 'react';
 import { Sparkles, Wrench, Book, Loader2, AlertCircle, Send, Bot, CheckCircle, XCircle, Clock, BarChart3 } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api';
-import { AgentDefinition, AgentResult, AgentExecutionHistoryDto, AgentExecutionStats } from '../../types';
+import type { AgentRuntimeJsonObject } from '../../types';
+import type { AgentDefinition, AgentExecutionHistoryDto, AgentExecutionStats, AgentResult } from './types';
 import toast from 'react-hot-toast';
 import { usePageTitleStore } from '../../state/usePageTitleStore';
+import { agentRunArgumentsErrorMessage, parseAgentRunArguments } from './agentRunArguments';
 import { AgentDetailsToolbar } from './components/AgentDetailsToolbar';
 import styles from './AgentDetails.module.css';
 
@@ -226,20 +228,20 @@ const KnowledgeView: FC<{ agent: AgentDefinition }> = ({ agent }) => {
 
 const RunView: FC<{ agent: AgentDefinition }> = ({ agent }) => {
     const [input, setInput] = useState('{}');
-    const [history, setHistory] = useState<Array<{role: 'user' | 'ai', content: any}>>([]);
+    const [history, setHistory] = useState<Array<{role: 'user' | 'ai', content: string | AgentResult}>>([]);
 
-    const testMutation = useMutation({
-        mutationFn: (args: any) => api.testAgent(agent.name, args),
+    const testMutation = useMutation<AgentResult, Error, AgentRuntimeJsonObject>({
+        mutationFn: (args) => api.testAgent(agent.name, args),
         onSuccess: (data) => setHistory(prev => [...prev, { role: 'ai', content: data }]),
         onError: (e: Error) => toast.error(e.message)
     });
 
     const handleRun = () => {
         try {
-            const args = JSON.parse(input);
+            const args = parseAgentRunArguments(input);
             setHistory(prev => [...prev, { role: 'user', content: input }]);
             testMutation.mutate(args);
-        } catch (e) { toast.error("Ошибка JSON"); }
+        } catch (error) { toast.error(agentRunArgumentsErrorMessage(error)); }
     };
 
     return (

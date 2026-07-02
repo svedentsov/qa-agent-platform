@@ -35,7 +35,7 @@ interface EnrichmentProgressState {
 }
 
 /**
- * Хук для подписки на SSE события прогресса обогащения.
+ * Хук для подписки на события потока прогресса обогащения.
  */
 export function useEnrichmentProgress(options: UseEnrichmentProgressOptions = {}) {
   const {
@@ -90,7 +90,6 @@ export function useEnrichmentProgress(options: UseEnrichmentProgressOptions = {}
   const connect = useCallback(() => {
     // Проверяем, нужно ли подключаться
     if (!enabled) {
-      console.log('[SSE] Connection disabled, skipping');
       return;
     }
     
@@ -98,7 +97,6 @@ export function useEnrichmentProgress(options: UseEnrichmentProgressOptions = {}
     if (eventSourceRef.current) {
       const readyState = eventSourceRef.current.readyState;
       if (readyState === EventSource.OPEN || readyState === EventSource.CONNECTING) {
-        console.log('[SSE] Connection already active, readyState:', readyState);
         return;
       }
       // Соединение закрыто, очищаем
@@ -111,20 +109,17 @@ export function useEnrichmentProgress(options: UseEnrichmentProgressOptions = {}
 
     const url = `/api/tms/enrichment/progress/stream${params.toString() ? '?' + params.toString() : ''}`;
     
-    console.log('[SSE] Creating new connection to:', url);
-
     try {
       const eventSource = new EventSource(url);
       eventSourceRef.current = eventSource;
 
       eventSource.onopen = () => {
-        console.log('[SSE] Connected to enrichment progress stream');
         reconnectAttemptsRef.current = 0;
         setState(prev => ({ ...prev, isConnected: true }));
       };
 
       eventSource.onerror = (error) => {
-        console.error('[SSE] Connection error:', error, 'readyState:', eventSource.readyState);
+        console.error('Ошибка соединения с потоком событий:', error, 'состояние:', eventSource.readyState);
         
         // Закрываем соединение
         if (eventSource.readyState !== EventSource.CLOSED) {
@@ -138,50 +133,43 @@ export function useEnrichmentProgress(options: UseEnrichmentProgressOptions = {}
           const delay = Math.min(1000 * Math.pow(2, reconnectAttemptsRef.current), 30000);
           reconnectAttemptsRef.current++;
 
-          console.log(`[SSE] Reconnecting in ${delay}ms (attempt ${reconnectAttemptsRef.current}/5)`);
-          
           reconnectTimeoutRef.current = setTimeout(() => {
             if (mountedRef.current) {
               connect();
             }
           }, delay);
         } else if (reconnectAttemptsRef.current >= 5) {
-          console.error('[SSE] Max reconnection attempts reached. Stopping reconnection.');
+          console.error('Достигнут лимит попыток переподключения к потоку событий. Переподключение остановлено.');
         }
       };
 
-      // Handle connected event (initial connection confirmation)
+      // Подтверждение начального подключения.
       eventSource.addEventListener('connected', (event: MessageEvent) => {
-        console.log('[SSE] Received connected event:', event.data);
         reconnectAttemptsRef.current = 0;
         setState(prev => ({ ...prev, isConnected: true }));
       });
 
-      // Handle heartbeat events (keep-alive)
+      // Heartbeat подтверждает, что соединение живо.
       eventSource.addEventListener('heartbeat', () => {
-        // Heartbeat received, connection is alive
-        console.log('[SSE] Heartbeat received');
-        // Reset reconnect attempts on successful heartbeat
         reconnectAttemptsRef.current = 0;
       });
 
-      // Handle different event types
+      // Обрабатываем разные типы событий.
       const eventTypes = ['STARTED', 'PROCESSING', 'COMPLETED', 'FAILED', 'SESSION_COMPLETED'];
       
       eventTypes.forEach(eventType => {
         eventSource.addEventListener(eventType, (event: MessageEvent) => {
           try {
             const data = JSON.parse(event.data) as EnrichmentProgressEvent;
-            console.log('[SSE] Received event:', eventType, data);
-            
+
             setState(prev => {
               const newSessions = new Map(prev.sessions);
               const newTestCaseProgress = new Map(prev.testCaseProgress);
 
-              // Update session
+              // Обновляем состояние сессии.
               newSessions.set(data.sessionId, data);
 
-              // Update test case progress
+              // Обновляем прогресс тест-кейса.
               if (data.testCaseId) {
                 newTestCaseProgress.set(data.testCaseId, data);
               }
@@ -194,24 +182,23 @@ export function useEnrichmentProgress(options: UseEnrichmentProgressOptions = {}
               };
             });
 
-            // Call callbacks через ref
+            // Вызываем колбэки через ref.
             onEventRef.current?.(data);
             
             if (data.status === 'SESSION_COMPLETED') {
               onSessionCompletedRef.current?.(data);
             }
           } catch (e) {
-            console.error('[SSE] Failed to parse event:', e);
+            console.error('Не удалось разобрать событие потока:', e);
           }
         });
       });
 
-      // Also listen for generic 'message' events
+      // Также слушаем универсальные message-события.
       eventSource.onmessage = (event: MessageEvent) => {
         try {
           const data = JSON.parse(event.data) as EnrichmentProgressEvent;
-          console.log('[SSE] Received message:', data);
-          
+
           setState(prev => {
             const newSessions = new Map(prev.sessions);
             const newTestCaseProgress = new Map(prev.testCaseProgress);
@@ -235,11 +222,11 @@ export function useEnrichmentProgress(options: UseEnrichmentProgressOptions = {}
             onSessionCompletedRef.current?.(data);
           }
         } catch (e) {
-          console.error('[SSE] Failed to parse message:', e);
+          console.error('Не удалось разобрать сообщение потока:', e);
         }
       };
     } catch (e) {
-      console.error('[SSE] Failed to create EventSource:', e);
+      console.error('Не удалось создать подключение к потоку событий:', e);
     }
   }, [enabled, projectId, sessionId]); // Убраны onEvent и onSessionCompleted из зависимостей
 

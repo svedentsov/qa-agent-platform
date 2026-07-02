@@ -25,7 +25,7 @@ export const ExecutionHistoryPanel: React.FC<ExecutionHistoryPanelProps> = ({
       const data = await getAgentHistory(testCaseId);
       setHistory(data);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to fetch history');
+      setError(e instanceof Error ? e.message : 'Не удалось загрузить историю');
     } finally {
       setIsLoading(false);
     }

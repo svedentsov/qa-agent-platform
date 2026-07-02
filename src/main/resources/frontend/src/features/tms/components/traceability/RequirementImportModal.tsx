@@ -12,6 +12,7 @@ import {
   RequirementType,
 } from '../../api/requirementsApi';
 import { ModalOverlay, Button } from '../../../../components';
+import { FileDto, KnowledgePage, Page } from '../../../../types';
 import styles from '../ImportSourceModal.module.css';
 
 interface RequirementImportModalProps {
@@ -24,6 +25,7 @@ interface RequirementImportModalProps {
 
 type ExtractionMode = 'STRICT' | 'BALANCED' | 'MAX_COVERAGE';
 type ImportPriority = 'AUTO' | RequirementPriority;
+type SelectableKnowledgePage = KnowledgePage & { id: string };
 
 const TYPE_OPTIONS: { value: RequirementType; label: string }[] = [
   { value: 'FUNCTIONAL', label: 'Функциональные' },
@@ -62,6 +64,10 @@ const ensureSuccessfulExtraction = (result: {
 
   const detailsError = typeof result.details?.error === 'string' ? result.details.error : undefined;
   throw new Error(result.summary || result.error || detailsError || 'Извлечение требований завершилось с ошибкой');
+};
+
+const hasKnowledgePageId = (page: KnowledgePage): page is SelectableKnowledgePage => {
+  return typeof page.id === 'string' && page.id.trim().length > 0;
 };
 
 export const RequirementImportModal: React.FC<RequirementImportModalProps> = ({
@@ -106,23 +112,22 @@ export const RequirementImportModal: React.FC<RequirementImportModalProps> = ({
     setConfidenceThreshold(MODE_THRESHOLDS[mode]);
   };
 
-  const knowledgeQuery = useQuery({
+  const knowledgeQuery = useQuery<KnowledgePage[]>({
     queryKey: ['knowledge-pages-for-requirements'],
     queryFn: () => knowledgeApi.getKnowledgePages(),
     enabled: isOpen,
   });
 
-  const filesQuery = useQuery({
+  const filesQuery = useQuery<FileDto[]>({
     queryKey: ['files-for-requirements'],
     queryFn: async () => {
-      const response = await fileApi.getFiles({ page: 0, size: 100, sort: 'createdAt', direction: 'DESC', query: '' });
-      const page = (response as any)?.data ?? response;
-      return page?.content ?? [];
+      const page: Page<FileDto> = await fileApi.getFiles({ page: 0, size: 100, sort: 'createdAt', direction: 'DESC', query: '' });
+      return page.content;
     },
     enabled: isOpen,
   });
 
-  const availablePages = useMemo(() => knowledgeQuery.data || [], [knowledgeQuery.data]);
+  const availablePages = useMemo(() => (knowledgeQuery.data || []).filter(hasKnowledgePageId), [knowledgeQuery.data]);
   const availableFiles = useMemo(() => filesQuery.data || [], [filesQuery.data]);
 
   const extractMutation = useMutation({
@@ -139,13 +144,10 @@ export const RequirementImportModal: React.FC<RequirementImportModalProps> = ({
       return;
     }
 
-    const pagesToProcess = selectedPageIds
-      .map((pageId) => availablePages.find((p: any) => p.id === pageId))
-      .filter(Boolean);
-
-    const filesToProcess = selectedFileIds
-      .map((fileId) => availableFiles.find((f: any) => f.id === fileId))
-      .filter(Boolean);
+    const selectedPageIdSet = new Set(selectedPageIds);
+    const selectedFileIdSet = new Set(selectedFileIds);
+    const pagesToProcess = availablePages.filter((page) => selectedPageIdSet.has(page.id));
+    const filesToProcess = availableFiles.filter((file) => selectedFileIdSet.has(file.id));
 
     onExtractStart?.();
     onClose();
@@ -176,7 +178,7 @@ export const RequirementImportModal: React.FC<RequirementImportModalProps> = ({
           successCount += 1;
         } catch (error) {
           failureCount += 1;
-          console.error('Failed to extract from page:', page.id, error);
+          console.error('Не удалось извлечь требования из страницы:', page.id, error);
         }
       }
 
@@ -184,11 +186,11 @@ export const RequirementImportModal: React.FC<RequirementImportModalProps> = ({
         if (!file) continue;
         const request: ExtractRequest = {
           projectId,
-          documentTitle: file.fileName || file.title || 'Untitled',
+          documentTitle: file.fileName || 'Без названия',
           documentContent: '',
           sourceType: 'FILE',
           sourceId: file.id,
-          sourceReference: file.fileName || file.title,
+          sourceReference: file.fileName,
           confidenceThreshold,
           extractionMode,
           types: selectedTypes,
@@ -201,7 +203,7 @@ export const RequirementImportModal: React.FC<RequirementImportModalProps> = ({
           successCount += 1;
         } catch (error) {
           failureCount += 1;
-          console.error('Failed to extract from file:', file.id, error);
+          console.error('Не удалось извлечь требования из файла:', file.id, error);
         }
       }
 
@@ -223,7 +225,7 @@ export const RequirementImportModal: React.FC<RequirementImportModalProps> = ({
     };
 
     processExtraction().catch((error) => {
-      console.error('Requirement extraction failed:', error);
+      console.error('Извлечение требований завершилось с ошибкой:', error);
       setIsExtracting(false);
       onImportComplete?.();
       toast.error('Не удалось завершить извлечение требований');
@@ -393,7 +395,7 @@ export const RequirementImportModal: React.FC<RequirementImportModalProps> = ({
           </div>
         ) : (
           <div className={styles.fileList} role="list">
-            {availablePages.map((page: any) => {
+            {availablePages.map((page) => {
               const isChecked = selectedPageIds.includes(page.id);
               return (
                 <label key={page.id} className={styles.fileItem}>
@@ -440,7 +442,7 @@ export const RequirementImportModal: React.FC<RequirementImportModalProps> = ({
           </div>
         ) : (
           <div className={styles.fileList} role="list">
-            {availableFiles.map((file: any) => {
+            {availableFiles.map((file) => {
               const isChecked = selectedFileIds.includes(file.id);
               return (
                 <label key={file.id} className={styles.fileItem}>
@@ -455,7 +457,7 @@ export const RequirementImportModal: React.FC<RequirementImportModalProps> = ({
                       setSelectedFileIds(Array.from(next));
                     }}
                   />
-                  <span className={styles.fileName}>{file.fileName || file.title}</span>
+                  <span className={styles.fileName}>{file.fileName || 'Без названия'}</span>
                   {file.fileSize && <span className={styles.fileMeta}>{(file.fileSize / 1024).toFixed(1)} KB</span>}
                 </label>
               );

@@ -42,6 +42,6 @@ export type {
   AgentResultType,
   AgentResult
 } from './AgentResultViewer';
-// AI Agents Table Components
+// Компоненты таблицы ИИ-агентов
 export { AIAgentsTable, AIAgentHistoryTable } from './AIAgentsTable';
 export type { AgentConfig, ExecutionRecord } from './AIAgentsTable';

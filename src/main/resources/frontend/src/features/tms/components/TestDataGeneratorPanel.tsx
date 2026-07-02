@@ -9,7 +9,8 @@ import {
   SessionResponse,
   ChatResponse,
   ClarifyingQuestion,
-  ExportFormat
+  ExportFormat,
+  GeneratedDataRow
 } from '../api/testDataConversationalApi';
 import styles from './TestDataGeneratorPanel.module.css';
 
@@ -19,14 +20,14 @@ interface Message {
   content: string;
   timestamp: Date;
   clarifyingQuestions?: ClarifyingQuestion[];
-  dataPreview?: Record<string, any>[];
+  dataPreview?: GeneratedDataRow[];
   readyForGeneration?: boolean;
 }
 
 interface TestDataGeneratorPanelProps {
   projectId?: string;
   testCaseId?: string;
-  onDataGenerated?: (data: Record<string, any>[]) => void;
+  onDataGenerated?: (data: GeneratedDataRow[]) => void;
   onBindingCreated?: (testCaseId: string) => void;
 }
 
@@ -41,7 +42,7 @@ export const TestDataGeneratorPanel: React.FC<TestDataGeneratorPanelProps> = ({
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
-  const [generatedData, setGeneratedData] = useState<Record<string, any>[] | null>(null);
+  const [generatedData, setGeneratedData] = useState<GeneratedDataRow[] | null>(null);
   const [recordCount, setRecordCount] = useState(100);
   const [showPreview, setShowPreview] = useState(false);
   
@@ -67,7 +68,7 @@ export const TestDataGeneratorPanel: React.FC<TestDataGeneratorPanelProps> = ({
         timestamp: new Date()
       }]);
     } catch (error) {
-      console.error('Failed to create session:', error);
+      console.error('Не удалось создать сессию:', error);
     }
   }, [projectId]);
 
@@ -110,7 +111,7 @@ export const TestDataGeneratorPanel: React.FC<TestDataGeneratorPanelProps> = ({
         setSession(prev => prev ? { ...prev, readyForGeneration: true } : null);
       }
     } catch (error) {
-      console.error('Failed to send message:', error);
+      console.error('Не удалось отправить сообщение:', error);
       setMessages(prev => [...prev, {
         id: `error-${Date.now()}`,
         role: 'assistant',
@@ -159,7 +160,7 @@ export const TestDataGeneratorPanel: React.FC<TestDataGeneratorPanelProps> = ({
         }]);
       }
     } catch (error) {
-      console.error('Failed to generate:', error);
+      console.error('Не удалось сгенерировать:', error);
     } finally {
       setIsGenerating(false);
     }
@@ -183,7 +184,7 @@ export const TestDataGeneratorPanel: React.FC<TestDataGeneratorPanelProps> = ({
         onBindingCreated?.(testCaseId);
       }
     } catch (error) {
-      console.error('Failed to bind:', error);
+      console.error('Не удалось привязать данные:', error);
     }
   };
 

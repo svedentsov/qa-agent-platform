@@ -16,12 +16,12 @@ export const runGenerationPipeline = async (
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(options),
   });
-  if (!response.ok) throw new Error('Failed to run pipeline');
+  if (!response.ok) throw new Error('Не удалось запустить пайплайн');
   return response.json();
 };
 
 /**
- * Запустить расширенный пайплайн с AI-ревью
+ * Запустить расширенный пайплайн с ИИ-ревью
  */
 export const runEnhancedPipeline = async (
   projectId: string,
@@ -37,7 +37,7 @@ export const runEnhancedPipeline = async (
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(options),
   });
-  if (!response.ok) throw new Error('Failed to run enhanced pipeline');
+  if (!response.ok) throw new Error('Не удалось запустить расширенный пайплайн');
   return response.json();
 };
 
@@ -46,7 +46,7 @@ export const runEnhancedPipeline = async (
  */
 export const getPipelineStatus = async (executionId: string): Promise<PipelineExecution> => {
   const response = await fetch(`${API_BASE}/pipelines/executions/${executionId}/status`);
-  if (!response.ok) throw new Error('Failed to get pipeline status');
+  if (!response.ok) throw new Error('Не удалось получить статус пайплайна');
   return response.json();
 };
 
@@ -57,7 +57,7 @@ export const cancelPipeline = async (executionId: string): Promise<PipelineExecu
   const response = await fetch(`${API_BASE}/pipelines/executions/${executionId}/cancel`, {
     method: 'POST',
   });
-  if (!response.ok) throw new Error('Failed to cancel pipeline');
+  if (!response.ok) throw new Error('Не удалось отменить пайплайн');
   return response.json();
 };
 
@@ -91,7 +91,7 @@ export const getPipelineHistory = async (
   const response = await fetch(
     `${API_BASE}/projects/${projectId}/pipelines/history?${query.toString()}`
   );
-  if (!response.ok) throw new Error('Failed to get pipeline history');
+  if (!response.ok) throw new Error('Не удалось загрузить историю пайплайнов');
   return response.json();
 };
 
@@ -100,6 +100,6 @@ export const getPipelineHistory = async (
  */
 export const getPipelineExecution = async (executionId: string): Promise<PipelineExecution> => {
   const response = await fetch(`${API_BASE}/pipelines/executions/${executionId}`);
-  if (!response.ok) throw new Error('Failed to get pipeline execution');
+  if (!response.ok) throw new Error('Не удалось загрузить выполнение пайплайна');
   return response.json();
 };

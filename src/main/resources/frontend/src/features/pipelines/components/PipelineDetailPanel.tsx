@@ -4,7 +4,7 @@ import {
     Loader2, X, CheckCircle, XCircle, Clock, Sparkles, Loader2 as Spinner 
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
-import { PipelineDefinition, PipelineStats, PipelineExecution } from '../../../types';
+import type { PipelineDefinition, PipelineExecution, PipelineStats } from '../types/pipelineApiTypes';
 import { api } from '../../../api';
 import { usePipelinesStore } from '../usePipelinesStore';
 import { PipelineGraph } from './PipelineGraph';
@@ -151,7 +151,7 @@ export const PipelineDetailPanel: FC<PipelineDetailPanelProps> = ({
             const args = JSON.parse(inputJson);
             runPipeline(pipeline.name, args);
         } catch (e) {
-            console.error('Invalid JSON');
+            console.error('Некорректный JSON');
         }
     };
 

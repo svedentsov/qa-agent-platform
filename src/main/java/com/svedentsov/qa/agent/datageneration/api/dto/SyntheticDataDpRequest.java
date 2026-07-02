@@ -20,7 +20,7 @@ public record SyntheticDataDpRequest(
         @NotNull @Min(10) @Max(1000)
         Integer recordCount,
 
-        @Schema(description = "Параметр приватности Epsilon (меньше = приватнее)", defaultValue = "1.0")
+        @Schema(description = "Параметр приватности эпсилон (меньше = приватнее)", defaultValue = "1.0")
         @NotNull
         Double epsilon
 ) {

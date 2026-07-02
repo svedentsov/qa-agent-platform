@@ -38,7 +38,7 @@ export const GenerationMetrics: FC<GenerationMetricsProps> = ({ stats }) => {
     };
 
     return (
-        <div className={styles.container} aria-label="РњРµС‚СЂРёРєРё РіРµРЅРµСЂР°С†РёРё">
+        <div className={styles.container} aria-label="Метрики генерации">
             {model && (
                 <div
                     className={styles.badge}

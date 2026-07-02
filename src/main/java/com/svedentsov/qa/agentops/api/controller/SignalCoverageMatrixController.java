@@ -25,14 +25,14 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/agentops")
 @RequiredArgsConstructor
-@Tag(name = "AgentOps Signal Coverage Matrix", description = "Signal coverage matrix and reviewer input ingestion")
+@Tag(name = "Матрица покрытия сигналов AgentOps", description = "Матрица покрытия сигналов и прием замечаний ревьюера")
 public class SignalCoverageMatrixController {
 
     private final SignalCoverageMatrixService matrixService;
     private final AgentOpsPermissionService permissionService;
 
     @GetMapping("/signal-coverage-matrix")
-    @Operation(summary = "Get signal coverage matrix")
+    @Operation(summary = "Получить матрицу покрытия сигналов")
     public Mono<ResponseEntity<SignalCoverageMatrixResponse>> getMatrix(
             @RequestParam(required = false) UUID projectId,
             @RequestParam(required = false) UUID modelVersionId,
@@ -68,7 +68,7 @@ public class SignalCoverageMatrixController {
     }
 
     @PostMapping("/runs/{runId}/reviewer-input")
-    @Operation(summary = "Record reviewer input as runtime signals")
+    @Operation(summary = "Записать замечания ревьюера как сигналы среды выполнения")
     public Mono<ResponseEntity<SignalCoverageMatrixResponse.ReviewerInputResponse>> recordReviewerInput(
             @PathVariable UUID runId,
             @RequestBody(required = false) ReviewerInputRequest request

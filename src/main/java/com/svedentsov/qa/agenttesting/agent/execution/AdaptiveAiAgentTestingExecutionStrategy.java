@@ -55,7 +55,7 @@ public class AdaptiveAiAgentTestingExecutionStrategy extends AbstractAiAgentTest
         AiAgentTestingExecutionMode targetMode = decision.mode();
         AiAgentTestingExecutionPlan delegatedPlan = planFor(targetMode, skillNames, plan.failFast());
 
-        log.debug("Adaptive strategy selected {} for agent {} (reason: {})",
+        log.debug("Адаптивная стратегия выбрала режим {} для агента {} (причина: {})",
                 targetMode,
                 context == null ? "unknown-agent" : context.agentName(),
                 decision.reason()
@@ -96,26 +96,26 @@ public class AdaptiveAiAgentTestingExecutionStrategy extends AbstractAiAgentTest
         boolean hasQualityHint = hasQualitySignals(safeContext.qualityProfile());
 
         if (hint.contains("batch")) {
-            return new Decision(AiAgentTestingExecutionMode.BATCH, "Hint contains batch");
+            return new Decision(AiAgentTestingExecutionMode.BATCH, "Подсказка указывает на пакетное выполнение");
         }
         if (hint.contains("single") || hint.contains("oracle") || hint.contains("policy")) {
-            return new Decision(AiAgentTestingExecutionMode.SINGLE, "Hint indicates single execution");
+            return new Decision(AiAgentTestingExecutionMode.SINGLE, "Подсказка указывает на одиночное выполнение");
         }
         if (hint.contains("combined") || (hint.contains("quality") && hasQualityHints(skillNames) && hasQualityHint)) {
-            return new Decision(AiAgentTestingExecutionMode.COMBINED, "Hint indicates combined execution");
+            return new Decision(AiAgentTestingExecutionMode.COMBINED, "Подсказка указывает на комбинированное выполнение");
         }
         if (hint.contains("auto") || hint.contains("adaptive")) {
-            return new Decision(AiAgentTestingExecutionMode.AUTO, "Hint requests adaptive/autonomous execution");
+            return new Decision(AiAgentTestingExecutionMode.AUTO, "Подсказка запрашивает адаптивное или автономное выполнение");
         }
 
         if (skillNames.size() <= 2) {
-            return new Decision(AiAgentTestingExecutionMode.SINGLE, "Small skill list defaults to single");
+            return new Decision(AiAgentTestingExecutionMode.SINGLE, "Короткий список навыков по умолчанию выполняется одиночно");
         }
         if (hasQualityHint) {
-            return new Decision(AiAgentTestingExecutionMode.COMBINED, "Quality signals detected");
+            return new Decision(AiAgentTestingExecutionMode.COMBINED, "Обнаружены сигналы качества");
         }
 
-        return new Decision(AiAgentTestingExecutionMode.SEQUENTIAL, "Default sequential strategy");
+        return new Decision(AiAgentTestingExecutionMode.SEQUENTIAL, "Последовательная стратегия по умолчанию");
     }
 
     private AiAgentTestingExecutionPlan planFor(

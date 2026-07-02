@@ -1,6 +1,6 @@
 import React, { FC, memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AgentLevel } from '../../../types';
+import type { AgentLevel } from '../types';
 import tooltipStyles from '../../../components/shared/tooltip.module.css';
 import styles from './AgentLevelIndicator.module.css';
 
@@ -17,31 +17,31 @@ interface LevelConfig {
 const LEVEL_MAP: Record<AgentLevel, LevelConfig> = {
   L2: {
     count: 2,
-    title: 'Уровень L2: Инструменты (Tools)',
+    title: 'Уровень L2: Инструменты',
     description:
-      'Атомарные, детерминированные или AI-управляемые инструменты, выполняющие одну простую и четко определенную функцию.',
+      'Атомарные, детерминированные или управляемые ИИ инструменты, выполняющие одну простую и четко определенную функцию.',
   },
   L3: {
     count: 3,
-    title: 'Уровень L3: Специалисты (Specialists)',
+    title: 'Уровень L3: Специалисты',
     description:
       'Агенты с глубокой экспертизой в узкой области, выполняют сложный анализ и генерируют специализированные отчеты.',
   },
   L4: {
     count: 4,
-    title: 'Уровень L4: Оркестраторы (Orchestrators)',
+    title: 'Уровень L4: Оркестраторы',
     description:
-      'Мета-агенты, декомпозирующие сложную задачу на этапы, строящие план и контролирующие выполнение workflow.',
+      'Мета-агенты, декомпозирующие сложную задачу на этапы, строящие план и контролирующие выполнение рабочего процесса.',
   },
   L5: {
     count: 5,
-    title: 'Уровень L5: Губернаторы (Governors)',
+    title: 'Уровень L5: Губернаторы',
     description:
       'Стратегические мета-агенты, анализирующие данные на уровне портфеля проектов и формирующие роадмапы.',
   },
   L6: {
     count: 6,
-    title: 'Уровень L6: Ядро Сознания (Core)',
+    title: 'Уровень L6: Ядро сознания',
     description:
       'Мета-когнитивный слой, отвечающий за саморефлексию, автономную постановку целей и управление состоянием системы.',
   },

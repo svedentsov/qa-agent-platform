@@ -7,9 +7,11 @@ import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import com.svedentsov.qa.web.application.service.FileContentService;
 import com.svedentsov.qa.web.domain.model.FileMetadata;
 import com.svedentsov.qa.web.domain.repository.FileMetadataRepository;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.document.Document;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.util.Arrays;
@@ -25,6 +27,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Service
+@Slf4j
 public class FastRagDocumentProvider {
 
     private static final String USER_FILE_DOC_TYPE = "user_file";
@@ -75,7 +78,11 @@ public class FastRagDocumentProvider {
                         return ftsRepository.findIndexedByExplicitSources(knowledgePageIds, fileIds, explicitLimit, request.query())
                                 .map(documents -> filterBySourceScope(request.query(), documents))
                                 .map(this::markIndexedDocuments)
-                                .map(documents -> new FastRagDocumentSet(documents, FastRagDocumentSet.Mode.EXPLICIT_INDEXED));
+                                .flatMap(documents -> explicitDocumentsWithFallback(knowledgePageIds, fileIds, documents, explicitLimit))
+                                .map(result -> new FastRagDocumentSet(
+                                        result.documents(),
+                                        result.indexedOnly() ? FastRagDocumentSet.Mode.EXPLICIT_INDEXED : FastRagDocumentSet.Mode.EXPLICIT
+                                ));
                     });
         }
         if (indexedSearchEnabled && eligibilityPolicy.isIndexedLookupEligible(request)) {
@@ -93,6 +100,9 @@ public class FastRagDocumentProvider {
             return documentLookup
                     .map(documents -> filterByRequestedIdentifiers(request.query(), documents))
                     .map(documents -> filterByRequestedUserLabel(request.query(), documents))
+                    .flatMap(documents -> documents.isEmpty()
+                            ? fallbackKnowledgeTitleDocuments(request.query(), limit)
+                            : Mono.just(documents))
                     .map(this::markIndexedDocuments)
                     .map(documents -> new FastRagDocumentSet(documents, FastRagDocumentSet.Mode.INDEXED));
         }
@@ -147,6 +157,115 @@ public class FastRagDocumentProvider {
         return ids;
     }
 
+    private Mono<ExplicitDocuments> explicitDocumentsWithFallback(
+            List<UUID> knowledgePageIds,
+            List<UUID> fileIds,
+            List<Document> indexedDocuments,
+            int limit
+    ) {
+        List<Document> indexed = indexedDocuments == null ? List.of() : indexedDocuments;
+        List<UUID> missingPageIds = missingIds(knowledgePageIds, indexed, true);
+        List<UUID> missingFileIds = missingIds(fileIds, indexed, false);
+        if (missingPageIds.isEmpty() && missingFileIds.isEmpty()) {
+            return Mono.just(new ExplicitDocuments(indexed, true));
+        }
+
+        return Flux.concat(
+                        fallbackKnowledgeDocuments(missingPageIds),
+                        fallbackFileDocuments(missingFileIds)
+                )
+                .map(this::markFallbackDocument)
+                .collectList()
+                .map(fallbackDocuments -> {
+                    List<Document> combined = new ArrayList<>(indexed.size() + fallbackDocuments.size());
+                    combined.addAll(indexed);
+                    combined.addAll(fallbackDocuments);
+                    if (combined.size() > limit) {
+                        combined = combined.subList(0, limit);
+                    }
+                    return new ExplicitDocuments(combined, fallbackDocuments.isEmpty());
+                });
+    }
+
+    private Flux<Document> fallbackKnowledgeDocuments(List<UUID> pageIds) {
+        if (pageIds == null || pageIds.isEmpty()) {
+            return Flux.empty();
+        }
+        return Flux.defer(() -> {
+                    Flux<Document> documents = knowledgeBaseService.getDocuments(pageIds);
+                    return documents == null ? Flux.empty() : documents;
+                })
+                .onErrorResume(error -> {
+                    log.warn("Failed to load fallback fast-RAG knowledge context for {} selected pages: {}",
+                            pageIds.size(), error.getMessage());
+                    return Flux.empty();
+                });
+    }
+
+    private Flux<Document> fallbackFileDocuments(List<UUID> fileIds) {
+        if (fileIds == null || fileIds.isEmpty()) {
+            return Flux.empty();
+        }
+        return Flux.defer(() -> {
+                    Flux<Document> documents = fileContentService.getDocuments(fileIds);
+                    return documents == null ? Flux.empty() : documents;
+                })
+                .onErrorResume(error -> {
+                    log.warn("Failed to load fallback fast-RAG file context for {} selected files: {}",
+                            fileIds.size(), error.getMessage());
+                    return Flux.empty();
+                });
+    }
+
+    private List<UUID> missingIds(List<UUID> requestedIds, List<Document> documents, boolean knowledgePage) {
+        if (requestedIds == null || requestedIds.isEmpty()) {
+            return List.of();
+        }
+        return requestedIds.stream()
+                .filter(id -> id != null && !documentMatchesId(documents, id, knowledgePage))
+                .distinct()
+                .toList();
+    }
+
+    private boolean documentMatchesId(List<Document> documents, UUID id, boolean knowledgePage) {
+        if (documents == null || documents.isEmpty() || id == null) {
+            return false;
+        }
+        String plainId = id.toString();
+        String documentId = knowledgePage ? "kb::" + plainId : plainId;
+        return documents.stream().anyMatch(document -> documentMatchesId(document, plainId, documentId, knowledgePage));
+    }
+
+    private boolean documentMatchesId(Document document, String plainId, String documentId, boolean knowledgePage) {
+        if (document == null || document.getMetadata() == null) {
+            return false;
+        }
+        Map<String, Object> metadata = document.getMetadata();
+        if (metadataValueEquals(metadata, "documentId", documentId)
+                || metadataValueEquals(metadata, "document_id", documentId)
+                || metadataValueContains(metadata, "chunkId", plainId)
+                || metadataValueContains(metadata, "chunk_id", plainId)) {
+            return true;
+        }
+        if (knowledgePage) {
+            return metadataValueEquals(metadata, "page_id", plainId)
+                    || metadataValueEquals(metadata, "pageId", plainId);
+        }
+        return metadataValueEquals(metadata, "source_file_id", plainId)
+                || metadataValueEquals(metadata, "file_id", plainId)
+                || metadataValueEquals(metadata, "fileId", plainId);
+    }
+
+    private boolean metadataValueEquals(Map<String, Object> metadata, String key, String expected) {
+        Object value = metadata.get(key);
+        return value != null && expected.equals(String.valueOf(value));
+    }
+
+    private boolean metadataValueContains(Map<String, Object> metadata, String key, String expected) {
+        Object value = metadata.get(key);
+        return value != null && String.valueOf(value).contains(expected);
+    }
+
     private List<Document> filterBySourceScope(String query, List<Document> documents) {
         List<String> sourceNames = FastRagSourceScopeExtractor.sourceNames(query);
         if (sourceNames.isEmpty() || documents == null || documents.isEmpty()) {
@@ -168,7 +287,9 @@ public class FastRagDocumentProvider {
         return documents.stream()
                 .filter(document -> {
                     String text = document == null || document.getText() == null ? "" : document.getText().toLowerCase(Locale.ROOT);
-                    return identifiers.stream().allMatch(text::contains);
+                    String source = sourceName(document).toLowerCase(Locale.ROOT);
+                    return identifiers.stream()
+                            .allMatch(identifier -> text.contains(identifier) || source.contains(identifier));
                 })
                 .toList();
     }
@@ -186,6 +307,55 @@ public class FastRagDocumentProvider {
             }
         }
         return identifiers;
+    }
+
+    private Mono<List<Document>> fallbackKnowledgeTitleDocuments(String query, int limit) {
+        if (!isSourceContentLookup(query)) {
+            return Mono.just(List.of());
+        }
+        String identifier = mostSpecificIdentifier(query);
+        if (identifier.isBlank()) {
+            return Mono.just(List.of());
+        }
+        return knowledgeBaseService.searchDocumentsByTitle("%" + identifier + "%", limit)
+                .map(this::markFallbackDocument)
+                .collectList();
+    }
+
+    private String mostSpecificIdentifier(String query) {
+        List<String> identifiers = identifierTokens(query);
+        String best = "";
+        for (String identifier : identifiers) {
+            if (identifier != null && identifier.length() > best.length()) {
+                best = identifier;
+            }
+        }
+        return best;
+    }
+
+    private boolean isSourceContentLookup(String query) {
+        if (query == null || query.isBlank()) {
+            return false;
+        }
+        String lower = query.toLowerCase(Locale.ROOT);
+        return lower.contains("what is in")
+                || lower.contains("content of")
+                || lower.contains("file content")
+                || lower.contains("document content")
+                || lower.contains("show file")
+                || lower.contains("show document")
+                || lower.contains("read file")
+                || lower.contains("read document")
+                || lower.contains("что содержит")
+                || lower.contains("что в файле")
+                || lower.contains("что в документ")
+                || lower.contains("содержимое")
+                || lower.contains("покажи файл")
+                || lower.contains("покажи документ")
+                || lower.contains("прочитай файл")
+                || lower.contains("прочитай документ")
+                || lower.contains("выведи файл")
+                || lower.contains("выведи документ");
     }
 
     private List<Document> filterByRequestedUserLabel(String query, List<Document> documents) {
@@ -250,5 +420,21 @@ public class FastRagDocumentProvider {
             marked.add(new Document(document.getId(), document.getText(), metadata));
         }
         return marked;
+    }
+
+    private Document markFallbackDocument(Document document) {
+        if (document == null) {
+            return null;
+        }
+        Map<String, Object> metadata = new LinkedHashMap<>();
+        if (document.getMetadata() != null) {
+            metadata.putAll(document.getMetadata());
+        }
+        metadata.put("fast_mode", "EXPLICIT_FALLBACK");
+        metadata.putIfAbsent("rag_index_freshness", "UNINDEXED_FALLBACK");
+        return new Document(document.getId(), document.getText(), metadata);
+    }
+
+    private record ExplicitDocuments(List<Document> documents, boolean indexedOnly) {
     }
 }

@@ -2,17 +2,47 @@
     display: flex;
     justify-content: flex-end;
     align-items: center;
-    padding: 0.75rem 1.5rem;
-    border-top: 1px solid hsl(var(--border));
+    gap: var(--density-gap);
+    flex-wrap: wrap;
+    min-height: calc(var(--button-height) + var(--density-gap));
+    padding: var(--density-gap) 0 0;
     background-color: hsl(var(--background));
     flex-shrink: 0;
+    box-sizing: border-box;
+}
+
+.rowsPerPage,
+.navigationGroup {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--density-gap);
+}
+
+.rowsPerPageLabel {
+    font-size: var(--font-size-sm);
+    color: hsl(var(--muted-foreground));
+    white-space: nowrap;
+}
+
+.pageSizeSelect {
+    height: var(--button-height);
+    min-height: var(--button-height);
+    padding: 0 calc(var(--density-gap) * 3) 0 var(--density-gap);
+    border: 1px solid hsl(var(--border-subtle));
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+    border-radius: var(--radius);
+    font-size: var(--font-size-sm);
+    cursor: pointer;
 }
 
 .pageButton {
     display: inline-flex;
+    justify-content: center;
     align-items: center;
-    gap: 0.5rem;
-    padding: 0.5rem 1rem;
+    width: var(--button-height);
+    height: var(--button-height);
+    padding: 0;
     border: 1px solid hsl(var(--border-subtle));
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));
@@ -32,7 +62,8 @@
 }
 
 .pageInfo {
-    margin: 0 1rem;
+    margin: 0;
     font-size: var(--font-size-sm);
     color: hsl(var(--muted-foreground));
+    white-space: nowrap;
 }

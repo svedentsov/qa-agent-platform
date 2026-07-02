@@ -35,7 +35,7 @@ export const PipelineProgressIndicator: React.FC<PipelineProgressIndicatorProps>
   const [isFailed, setIsFailed] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string>('');
 
-  // Подписываемся на SSE события
+  // Подписываемся на события потока
   const { events, isConnected } = usePipelineEvents({
     executionId,
     onEvent: (event) => {

@@ -245,7 +245,7 @@ export const TestCaseGeneratorModal: React.FC<TestCaseGeneratorModalProps> = ({
               </div>
               <h4 className={styles.generatingTitle}>Генерация тест-кейсов...</h4>
               <p className={styles.generatingText}>
-                AI анализирует требования и создаёт структурированные тест-кейсы
+                ИИ анализирует требования и создает структурированные тест-кейсы
               </p>
               <div className={styles.generatingProgress}>
                 <div className={styles.progressBar}>

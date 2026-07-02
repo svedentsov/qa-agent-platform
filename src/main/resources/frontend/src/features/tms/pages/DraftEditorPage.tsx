@@ -59,7 +59,7 @@ export const DraftEditorPage: React.FC = () => {
       setDraft(data);
       setItems(data.draftItems || []);
     } catch (err) {
-      console.error('Failed to load draft:', err);
+      console.error('Не удалось загрузить черновик:', err);
       setError('Не удалось загрузить черновик');
     } finally {
       setLoading(false);
@@ -78,7 +78,7 @@ export const DraftEditorPage: React.FC = () => {
       });
       alert('Черновик сохранен');
     } catch (err) {
-      console.error('Failed to save draft:', err);
+      console.error('Не удалось сохранить черновик:', err);
       setError('Не удалось сохранить черновик');
     } finally {
       setSaving(false);
@@ -122,7 +122,7 @@ export const DraftEditorPage: React.FC = () => {
       setShowReviewModal(false);
       navigate(`/tms/projects/${draft.projectId}`);
     } catch (err) {
-      console.error('Failed to review draft:', err);
+      console.error('Не удалось выполнить ревью черновика:', err);
       setError('Не удалось выполнить ревью');
     } finally {
       setSaving(false);
@@ -139,7 +139,7 @@ export const DraftEditorPage: React.FC = () => {
       alert('Генерация тест-кейсов запущена');
       navigate(`/tms/projects/${draft.projectId}`);
     } catch (err) {
-      console.error('Failed to generate test cases:', err);
+      console.error('Не удалось сгенерировать тест-кейсы:', err);
       setError('Не удалось запустить генерацию тест-кейсов');
     } finally {
       setSaving(false);

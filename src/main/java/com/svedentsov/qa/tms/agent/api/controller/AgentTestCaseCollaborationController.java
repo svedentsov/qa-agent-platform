@@ -1,5 +1,6 @@
 package com.svedentsov.qa.tms.agent.api.controller;
 
+import com.svedentsov.qa.tms.agent.api.dto.AgentCollaborationDashboardResponse;
 import com.svedentsov.qa.tms.agent.domain.entity.*;
 import com.svedentsov.qa.tms.agent.domain.repository.AgentApprovalWorkflowRepository;
 import com.svedentsov.qa.tms.agent.domain.repository.AgentDelegationRepository;
@@ -409,7 +410,7 @@ public class AgentTestCaseCollaborationController {
 
     @GetMapping("/dashboard/{projectId}")
     @Operation(summary = "Получить dashboard совместной работы")
-    public Mono<java.util.HashMap<String, Object>> getDashboard(@PathVariable UUID projectId) {
+    public Mono<AgentCollaborationDashboardResponse> getDashboard(@PathVariable UUID projectId) {
         return Mono.zip(
                 mappingRepository.findAllByProjectId(projectId).count(),
                 delegationRepository.findAllByProjectId(projectId)
@@ -419,15 +420,13 @@ public class AgentTestCaseCollaborationController {
                 timelineRepository.findTop10ByProjectIdOrderByCreatedAtDesc(projectId).collectList(),
                 activityService.countActiveForProject(projectId),
                 activityService.getActiveActivitiesForProject(projectId).collectList()
-        ).map(tuple -> {
-            java.util.HashMap<String, Object> stats = new java.util.HashMap<>();
-            stats.put("activeMappings", tuple.getT1());
-            stats.put("pendingDelegations", tuple.getT2());
-            stats.put("pendingApprovals", tuple.getT3());
-            stats.put("recentEvents", tuple.getT4());
-            stats.put("activeAgentsCount", tuple.getT5());
-            stats.put("activeAgents", tuple.getT6());
-            return stats;
-        });
+        ).map(tuple -> new AgentCollaborationDashboardResponse(
+                tuple.getT1(),
+                tuple.getT2(),
+                tuple.getT3(),
+                tuple.getT4(),
+                tuple.getT5(),
+                tuple.getT6()
+        ));
     }
 }

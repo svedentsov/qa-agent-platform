@@ -2,11 +2,13 @@ import React, { FC, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, BarChart3, BookOpen, Code2, FlaskConical, Loader2, Play, Sparkles, Wrench, X } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AgentDefinition, AgentExecutionHistoryDto } from '../../../types';
+import type { AgentRuntimeJsonObject } from '../../../types';
+import type { AgentDefinition, AgentExecutionHistoryDto } from '../types';
 import { api } from '../../../api';
 import { useRouter } from '../../../hooks/useRouter';
 import { DRAFT_TESTBENCH_PATH, hasDraftTestbench } from '../testbench/navigation';
 import { isCustomAgentDefinition } from '../customAgents';
+import { agentRunArgumentsErrorMessage, parseAgentRunArguments } from '../agentRunArguments';
 import { loadSkills, readSkills, SKILLS_CHANGED_EVENT, type SkillRecord } from '../../skills';
 import styles from './AgentDetailsDrawer.module.css';
 
@@ -51,6 +53,23 @@ const formatDuration = (ms: number | null): string => {
   const minutes = Math.floor(ms / 60000);
   const seconds = Math.floor((ms % 60000) / 1000);
   return `${minutes}m ${seconds}s`;
+};
+
+const formatExecutionStatus = (status?: string | null): string => {
+  switch (status) {
+    case 'COMPLETED':
+      return 'Завершен';
+    case 'FAILED':
+      return 'Ошибка';
+    case 'RUNNING':
+      return 'Выполняется';
+    case 'PENDING':
+      return 'Ожидает';
+    case 'CANCELLED':
+      return 'Отменен';
+    default:
+      return status || '-';
+  }
 };
 
 const buildDescription = (agent: AgentDefinition): string => {
@@ -116,11 +135,11 @@ const PromptTabContent: FC<{ agent: AgentDefinition }> = ({ agent }) => {
 
   if (isCustomAgent) {
     return (
-      <SectionCard title="Prompt">
+      <SectionCard title="Промпт">
         {agent.prompt ? (
           <pre className={styles.promptCode}>{agent.prompt}</pre>
         ) : (
-          <div className={styles.emptyText}>Prompt не задан.</div>
+          <div className={styles.emptyText}>Промпт не задан.</div>
         )}
       </SectionCard>
     );
@@ -130,17 +149,17 @@ const PromptTabContent: FC<{ agent: AgentDefinition }> = ({ agent }) => {
     return (
       <div className={styles.tabLoading}>
         <Loader2 size={18} className={styles.spinner} />
-        <span>Загрузка prompt...</span>
+        <span>Загрузка промпта...</span>
       </div>
     );
   }
 
   if (contentQuery.isError) {
     return (
-      <SectionCard title="Prompt">
+      <SectionCard title="Промпт">
         <div className={styles.tabError}>
           <AlertCircle size={16} />
-          <span>Не удалось загрузить prompt.</span>
+          <span>Не удалось загрузить промпт.</span>
         </div>
         <button
           type="button"
@@ -149,20 +168,20 @@ const PromptTabContent: FC<{ agent: AgentDefinition }> = ({ agent }) => {
             contentQuery.refetch();
           }}
         >
-          Retry
+          Повторить
         </button>
       </SectionCard>
     );
   }
 
   return (
-    <SectionCard title="Prompt">
+    <SectionCard title="Промпт">
       <textarea
         className={styles.promptEditor}
         value={value}
         onChange={(event) => setValue(event.target.value)}
         spellCheck={false}
-        aria-label="Prompt editor"
+        aria-label="Редактор промпта"
       />
       <div className={styles.promptActions}>
         <button
@@ -218,7 +237,7 @@ const StatsTabContent: FC<{ agent: AgentDefinition }> = ({ agent }) => {
 
   if (statsQuery.isError || historyQuery.isError) {
     return (
-      <SectionCard title="Stats">
+      <SectionCard title="Статистика">
         <div className={styles.tabError}>
           <AlertCircle size={16} />
           <span>Не удалось загрузить статистику.</span>
@@ -231,7 +250,7 @@ const StatsTabContent: FC<{ agent: AgentDefinition }> = ({ agent }) => {
             historyQuery.refetch();
           }}
         >
-          Retry
+          Повторить
         </button>
       </SectionCard>
     );
@@ -267,7 +286,7 @@ const StatsTabContent: FC<{ agent: AgentDefinition }> = ({ agent }) => {
           <div className={styles.historyList}>
             {history.map((item: AgentExecutionHistoryDto) => (
               <div key={item.id} className={styles.historyRow}>
-                <span className={styles.historyStatus}>{item.status}</span>
+                <span className={styles.historyStatus}>{formatExecutionStatus(item.status)}</span>
                 <span className={styles.historyTime}>{formatDateTime(item.startedAt)}</span>
                 <span className={styles.historyDuration}>{formatDuration(item.durationMs)}</span>
               </div>
@@ -371,7 +390,7 @@ const RunTabContent: FC<{ agent: AgentDefinition }> = ({ agent }) => {
   const isCustomAgent = isCustomAgentDefinition(agent);
 
   const runMutation = useMutation({
-    mutationFn: (payload: Record<string, unknown>) => api.testAgent(agent.name, payload),
+    mutationFn: (payload: AgentRuntimeJsonObject) => api.testAgent(agent.name, payload),
     onSuccess: (data) => setResult(JSON.stringify(data, null, 2)),
     onError: (error) => setResult((error as Error).message),
   });
@@ -379,7 +398,7 @@ const RunTabContent: FC<{ agent: AgentDefinition }> = ({ agent }) => {
   if (isCustomAgent) {
     return (
       <SectionCard title="Запуск">
-        <div className={styles.emptyText}>Запуск пользовательских агентов будет доступен после подключения runtime.</div>
+        <div className={styles.emptyText}>Запуск пользовательских агентов будет доступен после подключения среды выполнения.</div>
       </SectionCard>
     );
   }
@@ -390,17 +409,17 @@ const RunTabContent: FC<{ agent: AgentDefinition }> = ({ agent }) => {
         className={styles.runInput}
         value={input}
         onChange={(event) => setInput(event.target.value)}
-        aria-label="Agent run payload"
+        aria-label="Параметры запуска агента"
       />
       <button
         type="button"
         className={styles.runButton}
         onClick={() => {
           try {
-            const payload = JSON.parse(input);
+            const payload = parseAgentRunArguments(input);
             runMutation.mutate(payload);
-          } catch {
-            setResult('Некорректный JSON.');
+          } catch (error) {
+            setResult(agentRunArgumentsErrorMessage(error));
           }
         }}
       >
@@ -465,13 +484,13 @@ export const AgentDetailsDrawer: FC<AgentDetailsDrawerProps> = ({
   };
 
   return (
-    <aside className={styles.drawer} style={{ width: `${width}px` }} aria-label="Agent details drawer">
+    <aside className={styles.drawer} style={{ width: `${width}px` }} aria-label="Детали агента">
       <div
         className={styles.resizeHandle}
         onMouseDown={handleResizeStart}
         role="separator"
         aria-orientation="vertical"
-        aria-label="Resize details panel"
+        aria-label="Изменить ширину панели деталей"
       />
       <div className={styles.stickyStack}>
         <div className={styles.headerSticky}>
@@ -493,14 +512,14 @@ export const AgentDetailsDrawer: FC<AgentDetailsDrawerProps> = ({
                 </button>
               ) : null}
             </div>
-            <button type="button" className={styles.closeButton} onClick={onClose} aria-label="Close drawer">
+            <button type="button" className={styles.closeButton} onClick={onClose} aria-label="Закрыть панель">
               <X size={16} />
             </button>
           </div>
         </div>
 
         <div className={styles.tabsSticky}>
-          <div className={styles.tabsRow} role="tablist" aria-label="Agent tabs">
+          <div className={styles.tabsRow} role="tablist" aria-label="Вкладки агента">
             {TABS.map((tab) => (
               <button
                 key={tab.id}
@@ -531,7 +550,7 @@ export const AgentDetailsDrawer: FC<AgentDetailsDrawerProps> = ({
               <span>Не удалось загрузить детали агента.</span>
             </div>
             <button type="button" className={styles.retryButton} onClick={() => detailsQuery.refetch()}>
-              Retry
+              Повторить
             </button>
           </SectionCard>
         ) : activeTab === 'prompt' ? (

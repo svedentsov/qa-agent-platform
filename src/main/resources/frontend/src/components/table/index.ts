@@ -31,12 +31,6 @@ export type { AuthorCellProps } from './atoms/AuthorCell';
 export { SelectionRect } from './atoms/SelectionRect';
 export type { SelectionRectProps } from './atoms/SelectionRect';
 
-// Menu components (re-exported from menu module for backward compatibility)
-export { ContextMenu } from '../menu/molecules';
-export type { ContextMenuItem } from '../menu/molecules';
-export { RowActionsMenu } from '../menu/organisms';
-export type { RowActionItem } from '../menu/organisms';
-
 // Hooks
 export { useTableSettings, useTableSelection } from './hooks/useTableSettings';
 export { useDragSelection } from './hooks/useDragSelection';

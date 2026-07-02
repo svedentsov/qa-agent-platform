@@ -1,6 +1,7 @@
 import React from 'react';
 import { Sparkles, ExternalLink, Check, AlertTriangle, X } from 'lucide-react';
 import {
+  LinkType,
   RequirementDto,
   RequirementLinkDto,
   getLinkTypeLabel
@@ -35,13 +36,13 @@ const getCoverageFillClass = (score: number): string => {
   return styles.none;
 };
 
-const getLinkIcon = (linkType: string): React.ReactNode => {
+const getLinkIcon = (linkType: LinkType): React.ReactNode => {
   switch (linkType) {
-    case 'VALIDATES':
-      return <Check size={10} className={styles.linkIcon} style={{ color: '#10b981' }} />;
     case 'COVERS':
       return <Check size={10} className={styles.linkIcon} style={{ color: '#3b82f6' }} />;
-    case 'REFERENCES':
+    case 'PARTIALLY_COVERS':
+      return <AlertTriangle size={10} className={styles.linkIcon} style={{ color: '#f59e0b' }} />;
+    case 'RELATED':
       return <ExternalLink size={10} className={styles.linkIcon} style={{ color: '#8b5cf6' }} />;
     default:
       return <Check size={10} className={styles.linkIcon} />;
@@ -102,7 +103,7 @@ export const RequirementCard: React.FC<RequirementCardProps> = ({
               {getLinkIcon(link.linkType)}
               <span>{link.testCase?.title || `TC-${link.testCaseId.slice(0, 8)}`}</span>
               <span style={{ color: '#6b7280', fontSize: '10px' }}>
-                ({getLinkTypeLabel(link.linkType as any)})
+                ({getLinkTypeLabel(link.linkType)})
               </span>
             </div>
           ))}
@@ -146,7 +147,7 @@ export const RequirementCard: React.FC<RequirementCardProps> = ({
             onClick={(e) => { e.stopPropagation(); onAiSuggest?.(); }}
           >
             <Sparkles size={12} />
-            AI: Создать тесты
+            ИИ: создать тесты
           </button>
         )}
       </div>

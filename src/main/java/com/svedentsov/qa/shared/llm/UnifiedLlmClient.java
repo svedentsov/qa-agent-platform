@@ -31,17 +31,17 @@ import java.util.Map;
 @Component
 public class UnifiedLlmClient {
 
-    private final LlmClient legacyLlmClient;
+    private final LlmClient defaultLlmClient;
     private final PromptService promptService;
     private final LlmRouterService llmRouterService;
     private final OpenAiResponsesClient openAiResponsesClient;
 
     public UnifiedLlmClient(
-            LlmClient legacyLlmClient,
+            LlmClient defaultLlmClient,
             PromptService promptService,
             LlmRouterService llmRouterService,
             OpenAiResponsesClient openAiResponsesClient) {
-        this.legacyLlmClient = legacyLlmClient;
+        this.defaultLlmClient = defaultLlmClient;
         this.promptService = promptService;
         this.llmRouterService = llmRouterService;
         this.openAiResponsesClient = openAiResponsesClient;
@@ -68,7 +68,7 @@ public class UnifiedLlmClient {
      * @return ответ LLM как строка
      */
     public Mono<String> call(String prompt, ModelCapability capability) {
-        return legacyLlmClient.callChat(new Prompt(prompt), capability)
+        return defaultLlmClient.callChat(new Prompt(prompt), capability)
                 .map(Tuple2::getT1)
                 .doOnError(e -> log.error("Вызов LLM завершился ошибкой: {}", e.getMessage()));
     }
@@ -81,7 +81,7 @@ public class UnifiedLlmClient {
      * @return ответ LLM как строка (JSON)
      */
     public Mono<String> callForJson(String prompt, ModelCapability capability) {
-        return legacyLlmClient.callChat(new Prompt(prompt), capability, true)
+        return defaultLlmClient.callChat(new Prompt(prompt), capability, true)
                 .map(Tuple2::getT1)
                 .doOnError(e -> log.error("JSON-вызов LLM завершился ошибкой: {}", e.getMessage()));
     }
@@ -93,6 +93,36 @@ public class UnifiedLlmClient {
      * @param fallback значение, возвращаемое при ошибке
      * @return ответ LLM или резервное значение
      */
+    public Mono<TokenUsageResponse> callForJsonWithTokenUsage(String prompt, ModelCapability capability) {
+        return callForJsonWithTokenUsage(prompt, capability, LlmRequestOptions.ollama(true, false, null))
+                .doOnError(e -> log.error("JSON LLM call with token usage failed: {}", e.getMessage()));
+    }
+
+    public Mono<TokenUsageResponse> callForJsonWithTokenUsage(
+            String prompt,
+            ModelCapability capability,
+            LlmRequestOptions options) {
+        LlmRequestOptions safeOptions = options == null
+                ? LlmRequestOptions.ollama(true, false, null)
+                : options;
+        Mono<TokenUsageResponse> llmResponse = safeOptions.isOpenAi()
+                ? callOpenAiWithTokenUsage(prompt, capability, safeOptions)
+                : defaultLlmClient.callChatWithTokenUsage(
+                                new Prompt(prompt),
+                                capability,
+                                safeOptions.json(),
+                                safeOptions.applySystemPrompt(),
+                                safeOptions.maxOutputTokens(),
+                                safeOptions.modelName())
+                        .map(response -> new TokenUsageResponse(
+                                response.text(),
+                                response.promptTokens(),
+                                response.completionTokens()
+                        ));
+        return llmResponse.doOnError(e -> log.error("LLM call with token usage through provider {} failed: {}",
+                safeOptions.effectiveProvider(), e.getMessage()));
+    }
+
     public Mono<String> callWithFallback(String prompt, String fallback) {
         return call(prompt)
                 .onErrorResume(e -> {
@@ -169,7 +199,7 @@ public class UnifiedLlmClient {
             ModelCapability capability,
             Integer maxOutputTokens) {
         return promptService.renderAsync(templateName, params)
-                .flatMap(prompt -> legacyLlmClient.callChatWithTokenUsage(new Prompt(prompt), capability, true, false, maxOutputTokens)
+                .flatMap(prompt -> defaultLlmClient.callChatWithTokenUsage(new Prompt(prompt), capability, true, false, maxOutputTokens)
                         .map(response -> new TokenUsageResponse(
                                 response.text(),
                                 response.promptTokens(),
@@ -190,7 +220,7 @@ public class UnifiedLlmClient {
         return promptService.renderAsync(templateName, params)
                 .flatMap(prompt -> safeOptions.isOpenAi()
                         ? callOpenAiWithTokenUsage(prompt, capability, safeOptions)
-                        : legacyLlmClient.callChatWithTokenUsage(
+                        : defaultLlmClient.callChatWithTokenUsage(
                                         new Prompt(prompt),
                                         capability,
                                         safeOptions.json(),
@@ -214,13 +244,19 @@ public class UnifiedLlmClient {
                 .flatMap(model -> openAiResponsesClient.call(prompt, new OpenAiResponsesClient.OpenAiRequestOptions(
                                 model,
                                 options.json(),
-                                options.maxOutputTokens(),
-                                options.structuredOutputSchema()))
-                        .map(response -> new TokenUsageResponse(
-                                response.text(),
-                                response.inputTokens(),
-                                response.outputTokens()
-                        )));
+                                 options.maxOutputTokens(),
+                                 options.structuredOutputSchema(),
+                                 options.tools(),
+                                 options.toolChoice(),
+                                 options.inputItems(),
+                                 options.previousResponseId(),
+                                 options.store()))
+                         .map(response -> new TokenUsageResponse(
+                                 response.text(),
+                                 response.inputTokens(),
+                                 response.outputTokens(),
+                                 response.responseId()
+                         )));
     }
 
     // ==================== Вызовы с объектом Prompt ====================
@@ -233,7 +269,7 @@ public class UnifiedLlmClient {
      * @return кортеж (ответ, промпт)
      */
     public Mono<Tuple2<String, Prompt>> callWithPrompt(Prompt prompt, ModelCapability capability) {
-        return legacyLlmClient.callChat(prompt, capability)
+        return defaultLlmClient.callChat(prompt, capability)
                 .doOnError(e -> log.error("Вызов LLM с Prompt завершился ошибкой: {}", e.getMessage()));
     }
 
@@ -245,7 +281,7 @@ public class UnifiedLlmClient {
      * @return кортеж (ответ, промпт)
      */
     public Mono<Tuple2<String, Prompt>> callWithPromptForJson(Prompt prompt, ModelCapability capability) {
-        return legacyLlmClient.callChat(prompt, capability, true)
+        return defaultLlmClient.callChat(prompt, capability, true)
                 .doOnError(e -> log.error("JSON-вызов LLM с Prompt завершился ошибкой: {}", e.getMessage()));
     }
 
@@ -259,7 +295,7 @@ public class UnifiedLlmClient {
      * @return поток ответов LLM
      */
     public Flux<String> stream(String prompt, ModelCapability capability) {
-        return legacyLlmClient.streamChat(new Prompt(prompt), capability)
+        return defaultLlmClient.streamChat(new Prompt(prompt), capability)
                 .doOnError(e -> log.error("Потоковый вызов LLM завершился ошибкой: {}", e.getMessage()));
     }
 
@@ -271,7 +307,7 @@ public class UnifiedLlmClient {
      * @return поток ответов LLM
      */
     public Flux<String> streamWithPrompt(Prompt prompt, ModelCapability capability) {
-        return legacyLlmClient.streamChat(prompt, capability)
+        return defaultLlmClient.streamChat(prompt, capability)
                 .doOnError(e -> log.error("Потоковый вызов LLM с Prompt завершился ошибкой: {}", e.getMessage()));
     }
 
@@ -283,7 +319,7 @@ public class UnifiedLlmClient {
      * @return поток ChatResponse
      */
     public Flux<ChatResponse> streamChatResponse(Prompt prompt, ModelCapability capability) {
-        return legacyLlmClient.streamChatResponse(prompt, capability, true)
+        return defaultLlmClient.streamChatResponse(prompt, capability, true)
                 .doOnError(e -> log.error("Потоковый вызов LLM с ChatResponse завершился ошибкой: {}", e.getMessage()));
     }
 
@@ -329,18 +365,6 @@ public class UnifiedLlmClient {
         return call(prompt, ModelCapability.VISION);
     }
 
-    // ==================== Access to Legacy Client ====================
-
-    /**
-     * Предоставляет доступ к legacy LlmClient для продвинутых сценариев.
-     * Использовать только если методы UnifiedLlmClient недостаточны.
-     *
-     * @return legacy LlmClient
-     */
-    public LlmClient getLegacyClient() {
-        return legacyLlmClient;
-    }
-
     /**
      * Предоставляет доступ к PromptService для продвинутых сценариев.
      *
@@ -360,7 +384,7 @@ public class UnifiedLlmClient {
      * @return ответ с токенами
      */
     public Mono<TokenUsageResponse> callWithTokenUsage(String prompt, ModelCapability capability) {
-        return legacyLlmClient.callChatWithTokenUsage(new Prompt(prompt), capability)
+        return defaultLlmClient.callChatWithTokenUsage(new Prompt(prompt), capability)
                 .map(response -> new TokenUsageResponse(
                         response.text(),
                         response.promptTokens(),
@@ -392,8 +416,13 @@ public class UnifiedLlmClient {
     public record TokenUsageResponse(
             String text,
             long promptTokens,
-            long completionTokens
+            long completionTokens,
+            String providerResponseId
     ) {
+        public TokenUsageResponse(String text, long promptTokens, long completionTokens) {
+            this(text, promptTokens, completionTokens, null);
+        }
+
         public long totalTokens() {
             return promptTokens + completionTokens;
         }

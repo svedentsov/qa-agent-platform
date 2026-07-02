@@ -107,7 +107,7 @@ export const UserMenu: FC = memo(() => {
             trigger={trigger}
             isOpen={isOpen}
             onClose={() => setIsOpen(false)}
-            triggerRef={triggerRef as any}
+            triggerRef={triggerRef}
             position="right-end"
         >
             {menuContent}

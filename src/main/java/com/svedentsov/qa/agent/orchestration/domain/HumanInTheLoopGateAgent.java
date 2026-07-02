@@ -12,7 +12,6 @@ import reactor.core.publisher.Mono;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
-import java.util.UUID;
 
 /**
  * L2 Tool Agent для ожидания утверждения от человека.
@@ -102,12 +101,9 @@ public class HumanInTheLoopGateAgent implements ToolAgent {
      */
     private Mono<AgentResult> createApprovalRequest(String actionToApprove, String approver,
                                                     Integer timeoutMinutes, String context) {
-        String approvalId = UUID.randomUUID().toString();
-
-        log.info("HumanInTheLoopGate: создание запроса на утверждение {} для {}", approvalId, approver);
+        log.info("HumanInTheLoopGate: создание запроса на утверждение для {}", approver);
 
         PendingApproval approval = PendingApproval.builder()
-                .id(approvalId)
                 .actionToApprove(actionToApprove)
                 .approver(approver)
                 .context(context)
@@ -118,6 +114,7 @@ public class HumanInTheLoopGateAgent implements ToolAgent {
 
         return approvalRepository.save(approval)
                 .map(saved -> {
+                    String approvalId = saved.getId();
                     String summary = String.format("Запрос на утверждение создан. ID: %s. Ожидание решения от %s",
                             approvalId, approver != null ? approver : "любого пользователя");
 
@@ -142,7 +139,7 @@ public class HumanInTheLoopGateAgent implements ToolAgent {
     private Mono<AgentResult> checkApprovalStatus(String approvalId) {
         log.debug("HumanInTheLoopGate: проверка статуса запроса {}", approvalId);
 
-        return approvalRepository.findById(approvalId)
+        return approvalRepository.findByIdAsUuid(approvalId)
                 .map(approval -> {
                     if (approval.getStatus() == ApprovalStatus.APPROVED) {
                         return new AgentResult(
@@ -171,8 +168,7 @@ public class HumanInTheLoopGateAgent implements ToolAgent {
                     } else if (approval.getStatus() == ApprovalStatus.EXPIRED ||
                             Instant.now().isAfter(approval.getExpiresAt())) {
                         // Обновляем статус на EXPIRED
-                        approval.setStatus(ApprovalStatus.EXPIRED);
-                        approvalRepository.save(approval).subscribe();
+                        approvalRepository.updateStatusByUuid(approval.getId(), ApprovalStatus.EXPIRED.name()).subscribe();
 
                         return new AgentResult(
                                 getName(),

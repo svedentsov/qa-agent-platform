@@ -197,5 +197,5 @@ export const getMergeRecord = async (mergeId: string): Promise<MergeHistoryRecor
  * Откатить объединение
  */
 export const rollbackMerge = async (mergeId: string): Promise<void> => {
-  await api.post(`/tms/merge/rollback/${mergeId}`);
+  await api.post<void>(`/tms/merge/rollback/${mergeId}`);
 };

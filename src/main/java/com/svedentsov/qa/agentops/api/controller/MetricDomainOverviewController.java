@@ -24,7 +24,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/agentops/metric-domains")
 @RequiredArgsConstructor
-@Tag(name = "AgentOps Metric Domains", description = "Metric domain catalog overview for governance screens")
+@Tag(name = "Домены метрик AgentOps", description = "Обзор каталога доменов метрик для экранов управления")
 public class MetricDomainOverviewController {
 
     private final MetricDomainOverviewService overviewService;
@@ -32,7 +32,7 @@ public class MetricDomainOverviewController {
     private final AgentOpsPermissionService permissionService;
 
     @GetMapping
-    @Operation(summary = "Get metric domain catalog overview")
+    @Operation(summary = "Получить обзор каталога доменов метрик")
     public Mono<ResponseEntity<MetricDomainOverviewResponse>> getOverview(
             @RequestParam(required = false) UUID projectId,
             @RequestParam(required = false) String domainCode,
@@ -50,7 +50,7 @@ public class MetricDomainOverviewController {
     }
 
     @PostMapping("/{domainCode}/simulate")
-    @Operation(summary = "Run metric domain scoring simulation")
+    @Operation(summary = "Запустить симуляцию расчета оценки домена метрик")
     public Mono<ResponseEntity<ScoringSimulationResponse>> simulateDomain(
             @PathVariable String domainCode,
             @RequestBody(required = false) ScoringSimulationRequest request

@@ -8,6 +8,6 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties(prefix = "app.integrations.git")
 public record GitProperties(
         @NotBlank String repositoryUrl,
-        @NotBlank String personalAccessToken
+        String personalAccessToken
 ) {
 }

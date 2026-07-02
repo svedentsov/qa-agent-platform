@@ -13,7 +13,7 @@ public abstract class AbstractAiAgentTestingSkill implements AiAgentTestingSkill
     ) {
         AiAgentTestingTool<?, ?> tool = tools.get(toolName);
         if (tool == null) {
-            throw new IllegalStateException("Required tool is missing: " + toolName);
+            throw new IllegalStateException("Отсутствует обязательный инструмент: " + toolName);
         }
         return (AiAgentTestingTool<TInput, TOutput>) tool;
     }

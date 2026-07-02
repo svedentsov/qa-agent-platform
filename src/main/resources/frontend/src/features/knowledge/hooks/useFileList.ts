@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { api } from '@/api';
-import { FileDto, Page } from '@/types';
+import type { Page } from '@/types';
+import type { FileDto } from '../types/fileApiTypes';
 
 const FILES_QUERY_KEY = 'files';
 

@@ -4,7 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.util.UUID;
 
-@Schema(description = "DTO для ответа от QA Copilot")
+@Schema(description = "DTO для ответа от QA-помощника")
 public record CopilotResponse(
         @Schema(description = "Ответ ассистента в формате Markdown")
         String responseMessage,

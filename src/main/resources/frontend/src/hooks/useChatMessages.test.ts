@@ -59,7 +59,7 @@ describe('mergeTransientMessageState', () => {
         createdAt: '2026-06-24T10:00:01.000Z',
         interactionMode: 'AGENT',
         thinkingProcess: [
-          { name: 'SSE-поток агентского режима открыт', status: 'COMPLETED' },
+          { name: 'Поток событий агентского режима открыт', status: 'COMPLETED' },
         ],
         workflowTrace: [
           { event: 'workflow_completed', message: 'trace' },
@@ -82,7 +82,7 @@ describe('mergeTransientMessageState', () => {
       .toMatchObject({
         id: 'server-assistant',
         thinkingProcess: [
-          { name: 'SSE-поток агентского режима открыт', status: 'COMPLETED' },
+          { name: 'Поток событий агентского режима открыт', status: 'COMPLETED' },
         ],
         workflowTrace: [
           { event: 'workflow_completed', message: 'trace' },

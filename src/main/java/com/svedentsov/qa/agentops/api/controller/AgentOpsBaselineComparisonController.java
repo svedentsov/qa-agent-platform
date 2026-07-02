@@ -21,7 +21,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/agentops/runs/{candidateRunId}/baseline-comparison")
 @RequiredArgsConstructor
-@Tag(name = "AgentOps Baseline Comparison", description = "Сравнение запуска-кандидата с эталоном для тестирования ИИ-агентов")
+@Tag(name = "Сравнение с эталоном AgentOps", description = "Сравнение запуска-кандидата с эталоном для тестирования ИИ-агентов")
 public class AgentOpsBaselineComparisonController {
 
     private final AgentOpsBaselineComparisonService comparisonService;

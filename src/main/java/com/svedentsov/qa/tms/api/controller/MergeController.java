@@ -4,6 +4,7 @@ import com.svedentsov.qa.tms.agent.skills.TestCaseMergeSkill;
 import com.svedentsov.qa.tms.api.dto.MergeDtos.MergeExecuteRequest;
 import com.svedentsov.qa.tms.api.dto.MergeDtos.MergeHistoryRecord;
 import com.svedentsov.qa.tms.api.dto.MergeDtos.MergePreviewRequest;
+import com.svedentsov.qa.tms.api.dto.MergeDtos.MergePreviewResponse;
 import com.svedentsov.qa.tms.api.dto.MergeDtos.MergeResultResponse;
 import com.svedentsov.qa.tms.application.service.TestCaseMergePersistenceService;
 import com.svedentsov.qa.tms.application.service.merge.MergeValidator;
@@ -21,7 +22,6 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -40,7 +40,7 @@ public class MergeController {
 
     @PostMapping("/preview")
     @Operation(summary = "Предпросмотр объединения")
-    public Mono<ResponseEntity<Object>> previewMerge(
+    public Mono<ResponseEntity<MergePreviewResponse>> previewMerge(
             @Valid @RequestBody MergePreviewRequest request,
             @Parameter(hidden = true)
             @RequestHeader(value = "X-User-Name", required = true) String userName) {
@@ -50,7 +50,7 @@ public class MergeController {
         ValidationResult validation = validator.validateIds(request.testCaseIds());
         if (!validation.valid()) {
             return Mono.just(ResponseEntity.badRequest()
-                    .body(java.util.Map.of("success", false, "error", validation.errorMessage())));
+                    .body(MergePreviewResponse.error(validation.errorMessage())));
         }
 
         TestCaseMergeSkill.Context context = TestCaseMergeSkill.Context.forPreview(
@@ -60,16 +60,16 @@ public class MergeController {
                 .map(result -> {
                     if (!result.isSuccess()) {
                         return ResponseEntity.badRequest()
-                                .<Object>body(java.util.Map.of("success", false, "error", result.getErrorMessage()));
+                                .body(MergePreviewResponse.error(result.getErrorMessage()));
                     }
                     // preview - это MergePreviewResponse, возвращаем напрямую
-                    Object preview = result.get("preview");
-                    return ResponseEntity.ok().<Object>body(preview);
+                    MergePreviewResponse preview = result.getAs("preview", MergePreviewResponse.class);
+                    return ResponseEntity.ok(preview);
                 })
                 .onErrorResume(e -> {
                     log.error("Preview merge failed: {}", e.getMessage());
-                    return Mono.just(ResponseEntity.<Object>internalServerError()
-                            .body(Map.of("success", false, "error", e.getMessage())));
+                    return Mono.just(ResponseEntity.internalServerError()
+                            .body(MergePreviewResponse.error(e.getMessage())));
                 });
     }
 
@@ -101,7 +101,6 @@ public class MergeController {
                         return ResponseEntity.badRequest()
                                 .body(MergeResultResponse.error(result.getErrorMessage()));
                     }
-                    java.util.Map<String, Object> data = result.getData();
                     return ResponseEntity.ok(new MergeResultResponse(
                             true, null,
                             result.getAs("mergedTestCaseId", UUID.class),

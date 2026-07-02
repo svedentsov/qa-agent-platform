@@ -39,14 +39,14 @@ public class BatchAiAgentTestingExecutionStrategy extends AbstractAiAgentTesting
             selected = skillExecutor.firstExecutable(skillExecutor.sortedAvailableSkillNames());
         }
         if (selected.isEmpty()) {
-            log.warn("Batch strategy: no executable skills for agent {}", context.agentName());
+            log.warn("Пакетная стратегия: нет исполняемых навыков для агента {}", context.agentName());
             AiAgentTestingSkillResult failed = AiAgentTestingSkillResult.failure(
                     "batch-execution",
-                    "No executable skill available for batch mode."
+                    "Нет доступного исполняемого навыка для пакетного режима."
             );
             return Mono.just(report(getMode(), List.of(failed)));
         }
-        log.info("Batch strategy selected skill '{}' for execution", selected.get());
+        log.info("Пакетная стратегия выбрала навык '{}' для выполнения", selected.get());
         return skillExecutor.execute(context, selected.get())
                 .map(result -> report(getMode(), List.of(result)));
     }

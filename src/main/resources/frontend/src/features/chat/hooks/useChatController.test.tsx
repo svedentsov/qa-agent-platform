@@ -1,4 +1,4 @@
-import { cleanup, renderHook } from '@testing-library/react';
+import { cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useChatController } from './useChatController';
 
@@ -80,6 +80,7 @@ describe('useChatController', () => {
         mocks.useChatSessions.mockReturnValue({
             sessions: [{ sessionId: 'session-1', activeBranches: {} }],
             isLoading: false,
+            isFetching: false,
             setActiveBranch: vi.fn(),
         });
         mocks.useChatMessages.mockReturnValue({
@@ -158,5 +159,66 @@ describe('useChatController', () => {
         const { result } = renderHook(() => useChatController({ sessionId: 'session-1' }));
 
         expect(Array.from(result.current.state.selectedFileIds)).toEqual(['file-1']);
+    });
+
+    it('keeps the current deep-linked session when message history returns 404 but the session exists', () => {
+        const notFoundError = Object.assign(new Error('Not found'), { status: 404 });
+        mocks.useChatMessages.mockReturnValue({
+            messages: [],
+            isLoading: false,
+            error: notFoundError,
+            updateMessage: vi.fn(),
+            deleteMessage: vi.fn(),
+        });
+
+        const { result } = renderHook(() => useChatController({ sessionId: 'session-1' }));
+
+        expect(mocks.navigate).not.toHaveBeenCalled();
+        expect(result.current.state.error).toBeNull();
+    });
+
+    it('waits for session refresh before redirecting a 404 history response', () => {
+        const notFoundError = Object.assign(new Error('Not found'), { status: 404 });
+        mocks.useChatSessions.mockReturnValue({
+            sessions: [{ sessionId: 'session-2', activeBranches: {} }],
+            isLoading: false,
+            isFetching: true,
+            setActiveBranch: vi.fn(),
+        });
+        mocks.useChatMessages.mockReturnValue({
+            messages: [],
+            isLoading: false,
+            error: notFoundError,
+            updateMessage: vi.fn(),
+            deleteMessage: vi.fn(),
+        });
+
+        const { result } = renderHook(() => useChatController({ sessionId: 'session-1' }));
+
+        expect(mocks.navigate).not.toHaveBeenCalled();
+        expect(result.current.state.error).toBeNull();
+    });
+
+    it('redirects to chat root when a 404 history response belongs to an unknown loaded session', async () => {
+        const notFoundError = Object.assign(new Error('Not found'), { status: 404 });
+        mocks.useChatSessions.mockReturnValue({
+            sessions: [{ sessionId: 'session-2', activeBranches: {} }],
+            isLoading: false,
+            isFetching: false,
+            setActiveBranch: vi.fn(),
+        });
+        mocks.useChatMessages.mockReturnValue({
+            messages: [],
+            isLoading: false,
+            error: notFoundError,
+            updateMessage: vi.fn(),
+            deleteMessage: vi.fn(),
+        });
+
+        renderHook(() => useChatController({ sessionId: 'session-1' }));
+
+        await waitFor(() => {
+            expect(mocks.navigate).toHaveBeenCalledWith('/chat');
+        });
     });
 });

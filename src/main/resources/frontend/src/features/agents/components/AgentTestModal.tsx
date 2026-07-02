@@ -2,9 +2,11 @@ import React, { FC, useState, useEffect } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { api } from '../../../api';
-import { AgentDefinition, AgentResult } from '../../../types';
+import type { AgentRuntimeJsonObject } from '../../../types';
+import type { AgentDefinition, AgentResult } from '../types';
 import { Modal } from '../../../components/Modal';
 import { CodeBlock } from '../../chat/components/CodeBlock';
+import { agentRunArgumentsErrorMessage, parseAgentRunArguments } from '../agentRunArguments';
 import styles from './AgentTestModal.module.css';
 
 interface AgentTestModalProps {
@@ -80,7 +82,7 @@ export const AgentTestModal: FC<AgentTestModalProps> = ({ isOpen, onClose, agent
       }
   }, [isOpen, agent?.name]);
 
-  const testMutation = useMutation<AgentResult, Error, { agentName: string; args: Record<string, any> }>({
+  const testMutation = useMutation<AgentResult, Error, { agentName: string; args: AgentRuntimeJsonObject }>({
     mutationFn: (variables) => api.testAgent(variables.agentName, variables.args),
     onSuccess: (data) => {
       setResult(data);
@@ -96,11 +98,11 @@ export const AgentTestModal: FC<AgentTestModalProps> = ({ isOpen, onClose, agent
     e.preventDefault();
     if (!agent) return;
 
-    let parsedArgs: Record<string, any>;
+    let parsedArgs: AgentRuntimeJsonObject;
     try {
-      parsedArgs = JSON.parse(args);
+      parsedArgs = parseAgentRunArguments(args);
     } catch (error) {
-      toast.error('Ошибка в JSON аргументов. Проверьте синтаксис.');
+      toast.error(agentRunArgumentsErrorMessage(error));
       return;
     }
 

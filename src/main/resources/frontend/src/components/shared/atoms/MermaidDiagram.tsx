@@ -375,7 +375,7 @@ export const MermaidDiagram: FC<MermaidDiagramProps> = memo(({
       downloadBlob(pngBlob, 'mermaid-diagram.png');
     }).catch((pngError) => {
       // Keep a console breadcrumb for browser-only export failures.
-      console.error('Mermaid PNG export failed', pngError);
+      console.error('Не удалось экспортировать Mermaid PNG', pngError);
       toast.error('Не удалось скачать PNG.');
     });
   }, [colorMode, normalizedChart, svg]);

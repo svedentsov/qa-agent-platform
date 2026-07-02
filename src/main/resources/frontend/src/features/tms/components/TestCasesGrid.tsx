@@ -122,7 +122,7 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
     useEffect(() => {
         getTokenCosts()
             .then(setTokenCosts)
-            .catch(err => console.warn('Failed to load token costs:', err));
+            .catch(err => console.warn('Не удалось загрузить стоимость токенов:', err));
     }, []);
 
     // Обработчик быстрого обновления полей

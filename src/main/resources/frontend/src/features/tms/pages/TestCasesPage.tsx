@@ -110,7 +110,7 @@ export const TestCasesPage: React.FC = () => {
       await api.archiveProject(projectId);
       queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
     } catch (error) {
-      console.error('Failed to archive project:', error);
+      console.error('Не удалось архивировать проект:', error);
     }
   }, [queryClient]);
 
@@ -119,7 +119,7 @@ export const TestCasesPage: React.FC = () => {
       await api.unarchiveProject(projectId);
       queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
     } catch (error) {
-      console.error('Failed to unarchive project:', error);
+      console.error('Не удалось восстановить проект из архива:', error);
     }
   }, [queryClient]);
 

@@ -303,7 +303,7 @@ const buildLocalReadiness = (
       code: 'trace',
       label: 'Трассировка',
       status: 'passed',
-      message: 'Трассировка включена для диагностики и evidence.',
+      message: 'Трассировка включена для диагностики и доказательств.',
     });
   }
 
@@ -1287,7 +1287,7 @@ const ScenarioBuilderGuidance = ({
     },
     {
       key: 'gate',
-      title: '4. Gate',
+      title: '4. Проверка',
       description: 'Проверьте эталон, трассировку и предупреждения.',
       status: checkStatus(['baseline', 'trace']),
     },
@@ -1329,7 +1329,7 @@ const ScenarioBuilderGuidance = ({
       </div>
       <div className={styles.readinessGate}>
         <div>
-          <strong>{readiness.launchEnabled ? 'Gate пройден' : `${readiness.blockers} блокеров`}</strong>
+          <strong>{readiness.launchEnabled ? 'Проверка пройдена' : `${readiness.blockers} блокеров`}</strong>
           <span>{readiness.warnings} предупреждений</span>
         </div>
         <button type="button" className={styles.ghostButton} onClick={onShowErrors}>

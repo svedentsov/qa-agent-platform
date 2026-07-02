@@ -3,6 +3,7 @@ import { AlertCircle, MessageSquare, Send, User } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { getIssueComments, createIssueComment } from '../api/issuesApi';
 import { IssueCommentDto } from '../types';
+import { issueErrorMessage } from '../issueErrorMessage';
 import { formatRelativeTime } from '../utils/formatters';
 import styles from './CommentsList.module.css';
 
@@ -11,7 +12,7 @@ interface CommentsListProps {
 }
 
 const getCommentAuthor = (comment: IssueCommentDto): string => {
-    return comment.createdBy || comment.authorId || 'Unknown author';
+    return comment.createdBy || comment.authorId || 'Неизвестный автор';
 };
 
 const getCommentDate = (comment: IssueCommentDto): string => {
@@ -31,7 +32,7 @@ export const CommentsList: React.FC<CommentsListProps> = ({ issueId }) => {
         try {
             const data = await getIssueComments(issueId);
             setComments(data);
-        } catch (err: any) {
+        } catch {
             setComments([]);
             setError('Комментарии временно недоступны');
         } finally {
@@ -54,8 +55,8 @@ export const CommentsList: React.FC<CommentsListProps> = ({ issueId }) => {
             setNewComment('');
             setError(null);
             toast.success('Комментарий добавлен');
-        } catch (err: any) {
-            toast.error(err.message || 'Не удалось добавить комментарий');
+        } catch (err) {
+            toast.error(issueErrorMessage(err, 'Не удалось добавить комментарий'));
         } finally {
             setIsSaving(false);
         }

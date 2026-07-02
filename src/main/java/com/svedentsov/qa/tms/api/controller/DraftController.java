@@ -15,7 +15,6 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -86,7 +85,7 @@ public class DraftController {
 
     @PostMapping("/{id}/generate-test-cases")
     @Operation(summary = "Сгенерировать детальные тест-кейсы из черновика (асинхронно)")
-    public Mono<ResponseEntity<Map<String, Object>>> generateTestCasesFromDraft(
+    public Mono<ResponseEntity<GenerateTestCasesAcceptedResponse>> generateTestCasesFromDraft(
             @PathVariable UUID id,
             @Valid @RequestBody GenerateTestCasesRequest request,
             @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
@@ -103,10 +102,6 @@ public class DraftController {
                 );
 
         return Mono.just(ResponseEntity.accepted()
-                .body(Map.of(
-                        "message", "Генерация тест-кейсов запущена",
-                        "draftId", id.toString(),
-                        "status", "IN_PROGRESS"
-                )));
+                .body(GenerateTestCasesAcceptedResponse.inProgress(id)));
     }
 }

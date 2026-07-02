@@ -21,14 +21,14 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/agentops/source-health")
 @RequiredArgsConstructor
-@Tag(name = "AgentOps Source Health", description = "Signal source health and quality events")
+@Tag(name = "Здоровье источников AgentOps", description = "Здоровье источников сигналов и события качества")
 public class SourceHealthController {
 
     private final SourceHealthService sourceHealthService;
     private final AgentOpsPermissionService permissionService;
 
     @GetMapping
-    @Operation(summary = "Get source health dashboard")
+    @Operation(summary = "Получить панель здоровья источников")
     public Mono<SourceHealthResponse> getDashboard(
             @RequestParam(required = false) UUID sourceId,
             @RequestParam(defaultValue = "true") boolean openOnly,
@@ -57,7 +57,7 @@ public class SourceHealthController {
     }
 
     @PostMapping("/recalculate")
-    @Operation(summary = "Recalculate source health snapshots")
+    @Operation(summary = "Пересчитать снимки здоровья источников")
     public Mono<Integer> recalculate() {
         return permissionService.require("AGENTOPS_SOURCE_HEALTH_ADMIN")
                 .then(sourceHealthService.recalculateSnapshots());

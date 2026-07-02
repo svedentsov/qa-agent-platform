@@ -207,7 +207,7 @@ public class TmsDuplicateScanAgent extends UnifiedTmsAgent {
                                                 skillRegistry.getSkill(DuplicateDetectionSkill.NAME);
 
                                 if (skill == null) {
-                                    return Mono.error(new IllegalStateException("DuplicateDetectionSkill not found"));
+                                    return Mono.error(new IllegalStateException("Навык DuplicateDetectionSkill не найден"));
                                 }
 
                                 // Выполняем сканирование

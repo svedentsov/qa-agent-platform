@@ -83,7 +83,7 @@ export interface DataPreviewResponse {
  * Создать новую сессию генерации
  */
 export const createSession = async (projectId?: string): Promise<ConversationalSession> => {
-  const response = await api.post(`${BASE_URL}/sessions`, { projectId });
+  const response = await api.post<ConversationalSession>(`${BASE_URL}/sessions`, { projectId });
   return response.data;
 };
 
@@ -91,7 +91,7 @@ export const createSession = async (projectId?: string): Promise<ConversationalS
  * Получить информацию о сессии
  */
 export const getSession = async (sessionId: string): Promise<ConversationalSession> => {
-  const response = await api.get(`${BASE_URL}/sessions/${sessionId}`);
+  const response = await api.get<ConversationalSession>(`${BASE_URL}/sessions/${sessionId}`);
   return response.data;
 };
 
@@ -99,7 +99,7 @@ export const getSession = async (sessionId: string): Promise<ConversationalSessi
  * Удалить сессию
  */
 export const deleteSession = async (sessionId: string): Promise<void> => {
-  await api.delete(`${BASE_URL}/sessions/${sessionId}`);
+  await api.delete<void>(`${BASE_URL}/sessions/${sessionId}`);
 };
 
 // ==================== Chat API ====================
@@ -108,7 +108,7 @@ export const deleteSession = async (sessionId: string): Promise<void> => {
  * Отправить сообщение в диалоге
  */
 export const sendMessage = async (sessionId: string, message: string): Promise<ChatResponse> => {
-  const response = await api.post(`${BASE_URL}/sessions/${sessionId}/chat`, { message });
+  const response = await api.post<ChatResponse>(`${BASE_URL}/sessions/${sessionId}/chat`, { message });
   return response.data;
 };
 
@@ -121,7 +121,7 @@ export const generateDataset = async (
   sessionId: string,
   recordCount?: number
 ): Promise<GenerationResponse> => {
-  const response = await api.post(`${BASE_URL}/sessions/${sessionId}/generate`, { recordCount });
+  const response = await api.post<GenerationResponse>(`${BASE_URL}/sessions/${sessionId}/generate`, { recordCount });
   return response.data;
 };
 
@@ -132,7 +132,7 @@ export const getDataPreview = async (
   sessionId: string,
   limit = 10
 ): Promise<DataPreviewResponse> => {
-  const response = await api.get(`${BASE_URL}/sessions/${sessionId}/preview?limit=${limit}`);
+  const response = await api.get<DataPreviewResponse>(`${BASE_URL}/sessions/${sessionId}/preview?limit=${limit}`);
   return response.data;
 };
 
@@ -146,7 +146,7 @@ export const bindToTestCase = async (
   testCaseId: string,
   testCase?: Record<string, unknown>
 ): Promise<DataBinding> => {
-  const response = await api.post(
+  const response = await api.post<DataBinding>(
     `${BASE_URL}/sessions/${sessionId}/bind/${testCaseId}`,
     { testCase }
   );
@@ -164,7 +164,7 @@ export const exportData = async (
   sessionId: string,
   format: ExportFormat = 'JSON'
 ): Promise<Blob> => {
-  const response = await api.get(`${BASE_URL}/sessions/${sessionId}/export?format=${format}`, {
+  const response = await api.get<Blob>(`${BASE_URL}/sessions/${sessionId}/export?format=${format}`, {
     responseType: 'blob'
   });
   return response.data;
@@ -177,7 +177,7 @@ export const exportDataAsString = async (
   sessionId: string,
   format: ExportFormat = 'JSON'
 ): Promise<string> => {
-  const response = await api.get(`${BASE_URL}/sessions/${sessionId}/export?format=${format}`, {
+  const response = await api.get<string>(`${BASE_URL}/sessions/${sessionId}/export?format=${format}`, {
     responseType: 'text'
   });
   return response.data;

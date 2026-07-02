@@ -24,7 +24,7 @@ interface UsePipelineEventsReturn {
 const API_BASE_URL = import.meta.env.VITE_API_URL || '';
 
 /**
- * Хук для подписки на SSE события выполнения пайплайнов.
+ * Хук для подписки на события потока выполнения пайплайнов.
  * Позволяет отслеживать прогресс выполнения в реальном времени.
  */
 export const usePipelineEvents = (options: UsePipelineEventsOptions = {}): UsePipelineEventsReturn => {
@@ -71,20 +71,18 @@ export const usePipelineEvents = (options: UsePipelineEventsOptions = {}): UsePi
         setIsConnected(true);
         setError(null);
         setReconnectAttempts(0);
-        console.log('[SSE] Connected to pipeline events stream');
       };
 
       eventSource.onerror = (err) => {
         setIsConnected(false);
-        const newError = new Error('SSE connection error');
+        const newError = new Error('Ошибка соединения с потоком событий');
         setError(newError);
-        console.error('[SSE] Connection error:', err);
+        console.error('Ошибка соединения с потоком событий:', err);
 
         // Автоматическое переподключение
         if (autoReconnect && reconnectAttempts < maxReconnectAttempts) {
           const delay = Math.min(1000 * Math.pow(2, reconnectAttempts), 30000);
-          console.log(`[SSE] Reconnecting in ${delay}ms (attempt ${reconnectAttempts + 1}/${maxReconnectAttempts})`);
-          
+
           reconnectTimeoutRef.current = setTimeout(() => {
             setReconnectAttempts(prev => prev + 1);
             connect();
@@ -98,7 +96,6 @@ export const usePipelineEvents = (options: UsePipelineEventsOptions = {}): UsePi
           
           // Игнорируем heartbeat события (они нужны только для поддержания соединения)
           if (event.stageName === 'heartbeat' || event.data?.heartbeat) {
-            console.debug('[SSE] Heartbeat received');
             return;
           }
           
@@ -125,12 +122,12 @@ export const usePipelineEvents = (options: UsePipelineEventsOptions = {}): UsePi
             setIsConnected(false);
           }
         } catch (e) {
-          console.error('[SSE] Failed to parse event:', e);
+          console.error('Не удалось разобрать событие потока:', e);
         }
       };
 
     } catch (e) {
-      setError(e instanceof Error ? e : new Error('Failed to create EventSource'));
+      setError(e instanceof Error ? e : new Error('Не удалось создать подключение к потоку событий'));
     }
   }, [executionId, autoReconnect, reconnectAttempts, maxReconnectAttempts, onEvent, onCompleted, onFailed, onWaitingApproval, isTerminalEvent]);
 

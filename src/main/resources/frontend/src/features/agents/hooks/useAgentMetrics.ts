@@ -1,11 +1,11 @@
-// React hook for agent metrics (polling-based)
+// React hook для метрик агентов на основе polling.
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { AgentMetricsSummary, CostMetricsDto, AgentExecutionEvent, AlertListResponse, AlertDto } from '../types';
+import { AgentMetricsSummary, CostMetricsDto, AgentExecutionEvent, AlertListResponse, AlertDto, AlertStatsResponse } from '../types';
 import { agentMetricsApi } from '../api/agentMetricsApi';
 
 interface UseAgentMetricsOptions {
   enabled?: boolean;
-  pollInterval?: number; // in milliseconds
+  pollInterval?: number; // в миллисекундах
   start?: string;
   end?: string;
   granularity?: string;
@@ -21,7 +21,7 @@ interface UseAgentMetricsResult {
   refetch: () => void;
 }
 
-// Helper to get default time range (last 24 hours)
+// Helper для диапазона по умолчанию: последние 24 часа.
 const getDefaultTimeRange = () => {
   const end = new Date();
   const start = new Date(end.getTime() - 24 * 60 * 60 * 1000);
@@ -36,7 +36,7 @@ export const useAgentMetrics = (
 ): UseAgentMetricsResult => {
   const {
     enabled = true,
-    pollInterval = 30000, // 30 seconds default
+    pollInterval = 30000, // 30 секунд по умолчанию
     start: initialStart,
     end: initialEnd,
     granularity = 'daily',
@@ -58,7 +58,7 @@ export const useAgentMetrics = (
     try {
       setError(null);
       
-      // Parallel fetch for efficiency
+      // Параллельная загрузка для скорости.
       const [summaryData, costData, executionsData, alertsData] = await Promise.all([
         agentMetricsApi.getMetricsSummary(initialStart || start, initialEnd || end, granularity),
         agentMetricsApi.getCostMetrics(initialStart || start, initialEnd || end),
@@ -72,7 +72,7 @@ export const useAgentMetrics = (
       setAlerts(alertsData);
     } catch (e) {
       setError(e as Error);
-      console.error('Failed to fetch agent metrics:', e);
+      console.error('Не удалось загрузить метрики агента:', e);
     } finally {
       setIsLoading(false);
     }
@@ -83,12 +83,12 @@ export const useAgentMetrics = (
     fetchData();
   }, [fetchData]);
 
-  // Initial fetch and polling
+  // Первичная загрузка и polling.
   useEffect(() => {
     if (enabled) {
       fetchData();
 
-      // Set up polling
+      // Настраиваем polling.
       intervalRef.current = setInterval(fetchData, pollInterval);
     }
 
@@ -121,7 +121,7 @@ interface UseAlertsOptions {
 
 interface UseAlertsResult {
   alerts: AlertDto[];
-  stats: { active: number; critical: number; warning: number } | null;
+  stats: Pick<AlertStatsResponse, 'active' | 'critical' | 'warning'> | null;
   isLoading: boolean;
   error: Error | null;
   acknowledgeAlert: (alertId: string) => Promise<void>;
@@ -139,7 +139,7 @@ export const useAlerts = (options: UseAlertsOptions = {}): UseAlertsResult => {
   } = options;
 
   const [alerts, setAlerts] = useState<AlertDto[]>([]);
-  const [stats, setStats] = useState<{ active: number; critical: number; warning: number } | null>(null);
+  const [stats, setStats] = useState<Pick<AlertStatsResponse, 'active' | 'critical' | 'warning'> | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
 
@@ -153,7 +153,7 @@ export const useAlerts = (options: UseAlertsOptions = {}): UseAlertsResult => {
       
       const [alertsData, statsData] = await Promise.all([
         agentMetricsApi.getAlerts({ status, severity, agentId, limit: 100 }),
-        agentMetricsApi.getAlertStats() as Promise<{ active: number; critical: number; warning: number }>,
+        agentMetricsApi.getAlertStats(),
       ]);
 
       setAlerts(alertsData.alerts);

@@ -11,7 +11,7 @@ interface ValidationBadgeProps {
 export const ValidationBadge: FC<ValidationBadgeProps> = ({ report }) => {
   if (report.isValid) {
     return (
-        <div className={`${styles.badge} ${styles.valid}`} title="Ответ прошел проверку AI-критика на отсутствие галлюцинаций.">
+        <div className={`${styles.badge} ${styles.valid}`} title="Ответ прошел проверку ИИ-критика на отсутствие галлюцинаций.">
             <ShieldCheck size={12} />
             <span>Проверено</span>
         </div>
@@ -20,7 +20,7 @@ export const ValidationBadge: FC<ValidationBadgeProps> = ({ report }) => {
 
   const tooltipContent = (
       <div className={styles.tooltip}>
-          <h4>Замечания AI-критика:</h4>
+          <h4>Замечания ИИ-критика:</h4>
           <ul>
               {report.findings.map((f, i) => (
                   <li key={i}>{f.description}</li>

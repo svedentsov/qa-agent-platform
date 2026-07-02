@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Size;
 import java.util.Map;
 import java.util.Optional;
 
-@Schema(description = "DTO для запроса к SDLC Orchestrator")
+@Schema(description = "DTO для запроса к SDLC-оркестратору")
 public record SdlcRequest(
         @Schema(description = "Высокоуровневая цель на естественном языке", requiredMode = Schema.RequiredMode.REQUIRED, example = "Проведи полный аудит готовности к релизу для ветки feature/new-payment-system")
         @NotBlank @Size(max = 1024)

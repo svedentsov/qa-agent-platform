@@ -52,7 +52,7 @@ const signalTypeLabel = (value?: string | null): string => ({
 }[value ?? ''] ?? value ?? 'сигнал');
 
 const sourceLabel = (value?: string | null): string => ({
-  judge: 'LLM-судья',
+  judge: 'Судья языковой модели',
   event: 'Событие',
   manual: 'Вручную',
   system: 'Система',

@@ -1,0 +1,43 @@
+import type { ChatSession, ServerMessageDto } from '../types/chatTypes';
+
+type ApiClient = <T>(endpoint: string, options?: RequestInit) => Promise<T>;
+type ApiClientVoid = (endpoint: string, options?: RequestInit) => Promise<void>;
+type HandleApi = <T>(apiCall: () => Promise<T>) => Promise<T>;
+
+interface ChatApiDependencies {
+    apiClient: ApiClient;
+    apiClientVoid: ApiClientVoid;
+    handleApi: HandleApi;
+}
+
+export const createChatApi = ({apiClient, apiClientVoid, handleApi}: ChatApiDependencies) => ({
+    getChatSessions: (query?: string) => {
+        const endpoint = query ? `/chats?query=${encodeURIComponent(query)}` : '/chats';
+        return handleApi(() => apiClient<ChatSession[]>(endpoint));
+    },
+    createNewChat: () => handleApi(() => apiClient<ChatSession>('/chats', {method: 'POST'})),
+    updateChatName: (params: { sessionId: string; newName: string }) => handleApi(() => apiClientVoid(`/chats/${params.sessionId}`, {
+        method: 'PUT',
+        body: JSON.stringify({newName: params.newName})
+    })),
+    fetchMessages: (sessionId: string): Promise<ServerMessageDto[]> =>
+        handleApi(() => apiClient<ServerMessageDto[]>(`/chats/${sessionId}/messages`)),
+    deleteChatSession: (sessionId: string) => handleApi(() => apiClientVoid(`/chats/${sessionId}`, {method: 'DELETE'})),
+    updateMessage: (params: { messageId: string; newContent: string }) => handleApi(() => apiClientVoid(`/messages/${params.messageId}`, {
+        method: 'PUT',
+        body: JSON.stringify({newContent: params.newContent})
+    })),
+    deleteMessage: (messageId: string) => handleApi(() => apiClientVoid(`/messages/${messageId}`, {method: 'DELETE'})),
+    sendFeedback: (params: { requestId: string; isHelpful: boolean }) => handleApi(() => apiClientVoid('/feedback', {
+        method: 'POST',
+        body: JSON.stringify({requestId: params.requestId, isHelpful: params.isHelpful})
+    })),
+    setActiveBranch: (params: { sessionId: string; parentId: string; childId: string }) => handleApi(() => apiClientVoid(`/chats/${params.sessionId}/active-branch`, {
+        method: 'PUT',
+        body: JSON.stringify({parentMessageId: params.parentId, activeChildId: params.childId})
+    })),
+    reorderChats: (sessionIds: string[]) => handleApi(() => apiClientVoid('/chats/reorder', {
+        method: 'PUT',
+        body: JSON.stringify(sessionIds)
+    })),
+});

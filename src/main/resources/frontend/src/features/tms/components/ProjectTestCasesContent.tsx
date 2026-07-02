@@ -430,9 +430,8 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
                             <TraceabilityGraph
                                 requirements={requirements}
                                 linksMap={linksMap}
-                                onNodeClick={(node) => {
+                                onNodeClick={() => {
                                     // Можно добавить переход к требованию
-                                    console.log('Node clicked:', node);
                                 }}
                             />
                         </div>

@@ -134,7 +134,7 @@ export interface CreateIssueRequest {
 }
 
 export interface UpdateIssueRequest extends Partial<CreateIssueRequest> {
-  id: string;
+  id?: string;
 }
 
 export interface IssueSearchRequest {

@@ -1,7 +1,10 @@
 package com.svedentsov.qa.chat.api.dto;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.chat.domain.model.ChatMessage;
 import com.svedentsov.qa.chat.domain.model.MessageRole;
 import com.svedentsov.qa.evaluation.model.ValidationReport;
@@ -14,6 +17,9 @@ import com.svedentsov.qa.rag.domain.model.SourceCitation;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -43,6 +49,18 @@ public record ChatMessageDto(
         List<Map<String, Object>> workflowTrace,
         InteractionMode interactionMode
 ) {
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    private static final TypeReference<List<Map<String, Object>>> WORKFLOW_TRACE_TYPE = new TypeReference<>() {
+    };
+
+    public ChatMessageDto {
+        sourceCitations = immutableSourceCitations(sourceCitations);
+        queryFormationHistory = immutableQueryFormationHistory(queryFormationHistory);
+        attachments = immutableStringMapList(attachments);
+        promptUsages = immutableList(promptUsages);
+        workflowTrace = immutableObjectMapList(workflowTrace);
+    }
+
     @Schema(description = "Метрики генерации ответа")
     public record GenerationStatsDto(
             String model,
@@ -96,9 +114,24 @@ public record ChatMessageDto(
                 stats,
                 entity.getAttachments(),
                 entity.getPromptUsages(),
-                entity.getWorkflowTrace(),
+                workflowTrace(entity),
                 entity.getInteractionMode()
         );
+    }
+
+    private static List<Map<String, Object>> workflowTrace(ChatMessage entity) {
+        if (entity.getWorkflowTrace() == null) {
+            return null;
+        }
+        String json = entity.getWorkflowTrace().asString();
+        if (json == null || json.isBlank()) {
+            return null;
+        }
+        try {
+            return OBJECT_MAPPER.readValue(json, WORKFLOW_TRACE_TYPE);
+        } catch (JsonProcessingException e) {
+            return null;
+        }
     }
 
     private static GenerationStatsDto generationStats(ChatMessage entity) {
@@ -126,5 +159,88 @@ public record ChatMessageDto(
             return auditCitations;
         }
         return message.getSourceCitations();
+    }
+
+    private static <T> List<T> immutableList(List<T> values) {
+        return values == null ? null : Collections.unmodifiableList(new ArrayList<>(values));
+    }
+
+    private static List<SourceCitation> immutableSourceCitations(List<SourceCitation> values) {
+        if (values == null) {
+            return null;
+        }
+        List<SourceCitation> snapshot = new ArrayList<>(values.size());
+        for (SourceCitation citation : values) {
+            snapshot.add(citation == null ? null : new SourceCitation(
+                    citation.sourceName(),
+                    citation.textSnippet(),
+                    immutableObjectMap(citation.metadata()),
+                    citation.chunkId(),
+                    citation.similarityScore()
+            ));
+        }
+        return Collections.unmodifiableList(snapshot);
+    }
+
+    private static List<QueryFormationStep> immutableQueryFormationHistory(List<QueryFormationStep> values) {
+        if (values == null) {
+            return null;
+        }
+        List<QueryFormationStep> snapshot = new ArrayList<>(values.size());
+        for (QueryFormationStep step : values) {
+            snapshot.add(step == null ? null : new QueryFormationStep(
+                    step.stepName(),
+                    step.description(),
+                    immutableJsonValue(step.result())
+            ));
+        }
+        return Collections.unmodifiableList(snapshot);
+    }
+
+    private static List<Map<String, String>> immutableStringMapList(List<Map<String, String>> values) {
+        if (values == null) {
+            return null;
+        }
+        List<Map<String, String>> snapshot = new ArrayList<>(values.size());
+        for (Map<String, String> value : values) {
+            snapshot.add(value == null ? null : Collections.unmodifiableMap(new LinkedHashMap<>(value)));
+        }
+        return Collections.unmodifiableList(snapshot);
+    }
+
+    private static List<Map<String, Object>> immutableObjectMapList(List<Map<String, Object>> values) {
+        if (values == null) {
+            return null;
+        }
+        List<Map<String, Object>> snapshot = new ArrayList<>(values.size());
+        for (Map<String, Object> value : values) {
+            snapshot.add(immutableObjectMap(value));
+        }
+        return Collections.unmodifiableList(snapshot);
+    }
+
+    private static Map<String, Object> immutableObjectMap(Map<String, Object> values) {
+        if (values == null) {
+            return null;
+        }
+        Map<String, Object> snapshot = new LinkedHashMap<>();
+        values.forEach((key, value) -> snapshot.put(key, immutableJsonValue(value)));
+        return Collections.unmodifiableMap(snapshot);
+    }
+
+    private static Object immutableJsonValue(Object value) {
+        if (value instanceof Map<?, ?> map) {
+            Map<Object, Object> snapshot = new LinkedHashMap<>();
+            map.forEach((key, nestedValue) -> snapshot.put(key, immutableJsonValue(nestedValue)));
+            return Collections.unmodifiableMap(snapshot);
+        }
+        if (value instanceof List<?> list) {
+            List<Object> snapshot = new ArrayList<>(list.size());
+            for (Object item : list) {
+                snapshot.add(immutableJsonValue(item));
+            }
+            return Collections.unmodifiableList(snapshot);
+        }
+        return value;
     }
 }

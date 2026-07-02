@@ -1,6 +1,7 @@
 package com.svedentsov.qa.agent.filesystem.tools;
 
 import com.svedentsov.qa.agent.filesystem.model.FileSystemResult;
+import com.svedentsov.qa.orchestration.runtime.AgentSafePathValidator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -23,6 +24,8 @@ import java.util.stream.Stream;
 @Component
 @RequiredArgsConstructor
 public class FileOperations {
+
+    private final AgentSafePathValidator safePathValidator;
 
     @Value("${app.project.base-path:./}")
     private String projectBasePath;
@@ -416,17 +419,16 @@ public class FileOperations {
 
     private Path resolveSafePath(String path) {
         if (path == null || path.isEmpty()) {
-            return Paths.get(projectBasePath);
+            return Paths.get(projectBasePath).toAbsolutePath().normalize();
         }
 
-        Path resolved = Paths.get(projectBasePath).resolve(path).normalize();
-
-        // Проверка на path traversal
-        if (!resolved.startsWith(Paths.get(projectBasePath).normalize())) {
-            throw new SecurityException("Path traversal detected: " + path);
-        }
-
-        return resolved;
+        AgentSafePathValidator.SafePathDecision decision = safePathValidator.resolveUnderRoot(
+                Paths.get(projectBasePath),
+                path,
+                "fileSystemPath"
+        );
+        decision.requireAccepted();
+        return Path.of(decision.normalized());
     }
 
     private Instant getLastModified(Path path) {

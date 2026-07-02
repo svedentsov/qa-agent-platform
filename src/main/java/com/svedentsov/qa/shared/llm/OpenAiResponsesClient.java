@@ -1,7 +1,9 @@
 package com.svedentsov.qa.shared.llm;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.shared.exception.ProcessingException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -18,11 +20,22 @@ public class OpenAiResponsesClient {
 
     private final WebClient webClient;
     private final LlmRouterService.LlmProperties llmProperties;
+    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final LocalModelEndpointNormalizer endpointNormalizer;
 
     public OpenAiResponsesClient(
             WebClient.Builder webClientBuilder,
             LlmRouterService.LlmProperties llmProperties) {
+        this(webClientBuilder, llmProperties, new LocalModelEndpointNormalizer());
+    }
+
+    @Autowired
+    public OpenAiResponsesClient(
+            WebClient.Builder webClientBuilder,
+            LlmRouterService.LlmProperties llmProperties,
+            LocalModelEndpointNormalizer endpointNormalizer) {
         this.llmProperties = llmProperties;
+        this.endpointNormalizer = endpointNormalizer == null ? new LocalModelEndpointNormalizer() : endpointNormalizer;
         this.webClient = webClientBuilder
                 .baseUrl(normalizeBaseUrl(openAiProperties().getBaseUrl()))
                 .build();
@@ -61,18 +74,18 @@ public class OpenAiResponsesClient {
 
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", safeOptions.model().trim());
-        body.put("input", List.of(Map.of(
-                "role", "user",
-                "content", List.of(Map.of(
-                        "type", "input_text",
-                        "text", prompt == null ? "" : prompt
-                ))
-        )));
-        body.put("store", false);
+        body.put("input", requestInputItems(prompt, safeOptions));
+        body.put("store", safeOptions.store() == null ? false : safeOptions.store());
+        if (hasText(safeOptions.previousResponseId())) {
+            body.put("previous_response_id", safeOptions.previousResponseId().trim());
+        }
         if (safeOptions.maxOutputTokens() != null && safeOptions.maxOutputTokens() > 0) {
             body.put("max_output_tokens", safeOptions.maxOutputTokens());
         }
-        if (safeOptions.hasJsonSchema()) {
+        if (safeOptions.hasTools()) {
+            body.put("tools", safeOptions.tools());
+            body.put("tool_choice", safeOptions.toolChoice() == null ? "required" : safeOptions.toolChoice());
+        } else if (safeOptions.hasJsonSchema()) {
             body.put("text", Map.of(
                     "format", jsonSchemaFormat(safeOptions.jsonSchema())
             ));
@@ -105,13 +118,16 @@ public class OpenAiResponsesClient {
 
         String text = extractText(root);
         if (!hasText(text)) {
+            text = extractToolCallsText(root);
+        }
+        if (!hasText(text)) {
             throw new ProcessingException("OpenAI Responses API не вернул текст результата.");
         }
 
         JsonNode usage = root.path("usage");
         long inputTokens = firstLong(usage, "input_tokens", "prompt_tokens");
         long outputTokens = firstLong(usage, "output_tokens", "completion_tokens");
-        return new OpenAiResponse(text, inputTokens, outputTokens);
+        return new OpenAiResponse(text, inputTokens, outputTokens, firstText(root, "id", "response_id", "responseId"));
     }
 
     private void applyHeaders(HttpHeaders headers, LlmRouterService.LlmProperties.OpenAi properties) {
@@ -155,6 +171,145 @@ public class OpenAiResponsesClient {
         return "";
     }
 
+    private String extractToolCallsText(JsonNode root) {
+        List<Map<String, Object>> toolCalls = new ArrayList<>();
+        String responseId = firstText(root, "id", "response_id", "responseId");
+        JsonNode output = root.path("output");
+        if (output.isArray()) {
+            for (JsonNode item : output) {
+                if (isResponsesFunctionCall(item)) {
+                    toolCalls.add(toPlannerToolCall(item, responseId));
+                }
+            }
+        }
+        JsonNode rootToolCalls = root.path("tool_calls");
+        if (rootToolCalls.isArray()) {
+            for (JsonNode item : rootToolCalls) {
+                toolCalls.add(toPlannerToolCall(item, responseId));
+            }
+        }
+        JsonNode choices = root.path("choices");
+        if (choices.isArray()) {
+            for (JsonNode choice : choices) {
+                JsonNode choiceToolCalls = choice.path("message").path("tool_calls");
+                if (choiceToolCalls.isArray()) {
+                    for (JsonNode item : choiceToolCalls) {
+                        toolCalls.add(toPlannerToolCall(item, responseId));
+                    }
+                }
+            }
+        }
+        if (toolCalls.isEmpty()) {
+            return "";
+        }
+        try {
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("tool_calls", toolCalls);
+            if (hasText(responseId)) {
+                payload.put("response_id", responseId);
+            }
+            return objectMapper.writeValueAsString(payload);
+        } catch (Exception error) {
+            throw new ProcessingException("OpenAI Responses API returned unserializable tool calls.");
+        }
+    }
+
+    private boolean isResponsesFunctionCall(JsonNode node) {
+        return node != null && node.isObject()
+                && "function_call".equalsIgnoreCase(node.path("type").asText(""));
+    }
+
+    private Map<String, Object> toPlannerToolCall(JsonNode node, String responseId) {
+        String toolCallId = firstText(node, "call_id", "callId", "id");
+        String itemId = firstText(node, "id");
+        String toolName = firstText(node.path("function"), "name");
+        if (!hasText(toolName)) {
+            toolName = firstText(node.path("functionCall"), "name");
+        }
+        if (!hasText(toolName)) {
+            toolName = firstText(node, "name");
+        }
+
+        Map<String, Object> function = new LinkedHashMap<>();
+        function.put("name", toolName == null ? "" : toolName);
+        function.put("arguments", plannerArgumentsText(node));
+
+        Map<String, Object> toolCall = new LinkedHashMap<>();
+        toolCall.put("id", hasText(toolCallId) ? toolCallId : "");
+        if (hasText(itemId)) {
+            toolCall.put("responseItemId", itemId);
+        }
+        if (hasText(responseId)) {
+            toolCall.put("providerResponseId", responseId);
+            toolCall.put("response_id", responseId);
+        }
+        if (hasText(toolCallId)) {
+            toolCall.put("call_id", toolCallId);
+        }
+        toolCall.put("type", "function");
+        toolCall.put("function", function);
+        return toolCall;
+    }
+
+    private String plannerArgumentsText(JsonNode node) {
+        JsonNode arguments = firstNode(
+                node.path("function").path("arguments"),
+                node.path("function").path("args"),
+                node.path("functionCall").path("arguments"),
+                node.path("functionCall").path("args"),
+                node.path("arguments"),
+                node.path("input"),
+                node.path("args")
+        );
+        if (arguments == null || arguments.isMissingNode() || arguments.isNull()) {
+            return "{}";
+        }
+        if (arguments.isTextual()) {
+            return arguments.asText();
+        }
+        if (arguments.isObject()) {
+            try {
+                return objectMapper.writeValueAsString(arguments);
+            } catch (Exception error) {
+                throw new ProcessingException("OpenAI Responses API returned unserializable tool-call arguments.");
+            }
+        }
+        return "{}";
+    }
+
+    private List<Map<String, Object>> requestInputItems(String prompt, OpenAiRequestOptions options) {
+        List<Map<String, Object>> input = new ArrayList<>();
+        if (options != null && options.hasInputItems()) {
+            input.addAll(options.inputItems());
+        }
+        if (input.isEmpty() || !hasText(options == null ? null : options.previousResponseId())) {
+            input.add(userInputItem(prompt));
+        }
+        return List.copyOf(input);
+    }
+
+    private Map<String, Object> userInputItem(String prompt) {
+        return Map.of(
+                "role", "user",
+                "content", List.of(Map.of(
+                        "type", "input_text",
+                        "text", prompt == null ? "" : prompt
+                ))
+        );
+    }
+
+    private JsonNode firstNode(JsonNode... nodes) {
+        if (nodes == null) {
+            return null;
+        }
+        for (JsonNode node : nodes) {
+            if (node != null && !node.isMissingNode() && !node.isNull()) {
+                return node;
+            }
+        }
+        return null;
+    }
+
     private long firstLong(JsonNode node, String... fields) {
         if (node == null || node.isMissingNode() || node.isNull()) {
             return 0L;
@@ -176,8 +331,7 @@ public class OpenAiResponsesClient {
     }
 
     private String normalizeBaseUrl(String value) {
-        String baseUrl = hasText(value) ? value.trim() : "https://api.openai.com/v1";
-        return baseUrl.endsWith("/") ? baseUrl : baseUrl + "/";
+        return endpointNormalizer.normalizeOpenAiCompatibleBaseUrl(value);
     }
 
     private String sanitizeErrorBody(String body) {
@@ -191,6 +345,19 @@ public class OpenAiResponsesClient {
         return ": " + compact;
     }
 
+    private String firstText(JsonNode node, String... fields) {
+        if (node == null || node.isMissingNode() || node.isNull()) {
+            return null;
+        }
+        for (String field : fields) {
+            JsonNode value = node.get(field);
+            if (value != null && value.isValueNode() && hasText(value.asText())) {
+                return value.asText().trim();
+            }
+        }
+        return null;
+    }
+
     private boolean hasText(String value) {
         return value != null && !value.isBlank();
     }
@@ -199,8 +366,39 @@ public class OpenAiResponsesClient {
             String model,
             boolean json,
             Integer maxOutputTokens,
-            JsonSchemaResponseFormat jsonSchema
+            JsonSchemaResponseFormat jsonSchema,
+            List<Map<String, Object>> tools,
+            Object toolChoice,
+            List<Map<String, Object>> inputItems,
+            String previousResponseId,
+            Boolean store
     ) {
+        public OpenAiRequestOptions {
+            tools = tools == null ? List.of() : List.copyOf(tools);
+            inputItems = inputItems == null ? List.of() : List.copyOf(inputItems);
+            previousResponseId = previousResponseId == null || previousResponseId.isBlank()
+                    ? null
+                    : previousResponseId.trim();
+        }
+
+        public OpenAiRequestOptions(
+                String model,
+                boolean json,
+                Integer maxOutputTokens,
+                JsonSchemaResponseFormat jsonSchema) {
+            this(model, json, maxOutputTokens, jsonSchema, List.of(), null, List.of(), null, null);
+        }
+
+        public OpenAiRequestOptions(
+                String model,
+                boolean json,
+                Integer maxOutputTokens,
+                JsonSchemaResponseFormat jsonSchema,
+                List<Map<String, Object>> tools,
+                Object toolChoice) {
+            this(model, json, maxOutputTokens, jsonSchema, tools, toolChoice, List.of(), null, null);
+        }
+
         public OpenAiRequestOptions(String model, boolean json, Integer maxOutputTokens) {
             this(model, json, maxOutputTokens, null);
         }
@@ -208,8 +406,19 @@ public class OpenAiResponsesClient {
         boolean hasJsonSchema() {
             return jsonSchema != null && jsonSchema.isUsable();
         }
+
+        boolean hasTools() {
+            return tools != null && !tools.isEmpty();
+        }
+
+        boolean hasInputItems() {
+            return inputItems != null && !inputItems.isEmpty();
+        }
     }
 
-    public record OpenAiResponse(String text, long inputTokens, long outputTokens) {
+    public record OpenAiResponse(String text, long inputTokens, long outputTokens, String responseId) {
+        public OpenAiResponse(String text, long inputTokens, long outputTokens) {
+            this(text, inputTokens, outputTokens, null);
+        }
     }
 }

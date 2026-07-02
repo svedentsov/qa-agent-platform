@@ -1,7 +1,9 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import * as knowledgeApi from '../api/knowledgeApi';
-import { KnowledgePage, FileDto, KnowledgePageTreeNode, Page } from '../../../types';
+import type { Page } from '../../../types';
+import type { FileDto } from '../types/fileApiTypes';
+import type { KnowledgePage, KnowledgePageTreeNode } from '../types/knowledgeApiTypes';
 import { UnifiedItem } from '../types';
 import { naturalCompare } from '../utils';
 

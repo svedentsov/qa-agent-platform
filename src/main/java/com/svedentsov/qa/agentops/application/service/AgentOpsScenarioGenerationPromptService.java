@@ -58,9 +58,9 @@ public class AgentOpsScenarioGenerationPromptService {
                 .map(response -> parseCandidates(response, request))
                 .map(candidates -> candidates.stream().limit(targetCount).toList())
                 .filter(candidates -> !candidates.isEmpty())
-                .switchIfEmpty(Mono.error(new IllegalStateException("LLM не вернула валидные кандидаты сценариев")))
+                .switchIfEmpty(Mono.error(new IllegalStateException("Языковая модель не вернула валидные кандидаты сценариев")))
                 .onErrorResume(error -> {
-                    log.warn("Генерация сценариев AgentOps через LLM завершилась ошибкой: {}", error.getMessage());
+                    log.warn("Генерация сценариев AgentOps через языковую модель завершилась ошибкой: {}", error.getMessage());
                     return Mono.error(error);
                 });
     }
@@ -81,25 +81,25 @@ public class AgentOpsScenarioGenerationPromptService {
             List<String> existingTitles
     ) {
         StringBuilder prompt = new StringBuilder();
-        prompt.append("Ты старший QA-архитектор по тестированию AI-агентов.\n");
+        prompt.append("Ты старший QA-архитектор по тестированию ИИ-агентов.\n");
         prompt.append("Сгенерируй содержательные кандидаты тестовых сценариев для каталога AgentOps.\n");
         prompt.append("Верни только JSON. Не добавляй Markdown, пояснения, сценарии импорта или сценарии экспорта.\n\n");
 
         prompt.append("Контекст:\n");
-        prompt.append("- Агент: ").append(firstNonBlank(agentName, request.agentId(), "AI-агент")).append('\n');
+        prompt.append("- Агент: ").append(firstNonBlank(agentName, request.agentId(), "ИИ-агент")).append('\n');
         prompt.append("- Цель: ").append(maskSensitive(firstNonBlank(request.goal(), "цель не указана"))).append('\n');
         prompt.append("- Домен: ").append(maskSensitive(domainName(request))).append('\n');
         prompt.append("- Язык пользовательского текста сценариев: ").append(firstNonBlank(request.language(), "ru")).append('\n');
         prompt.append("- Уровень генерации: ").append(firstNonBlank(request.generationLevel(), "balanced")).append('\n');
         prompt.append("- Креативность: ").append(request.creativity() == null ? "0.60" : request.creativity()).append('\n');
-        prompt.append("- Версия prompt template: ").append(PROMPT_TEMPLATE_VERSION).append('\n');
-        prompt.append("- Версия generation config: ").append(GENERATION_CONFIG_VERSION).append('\n');
+        prompt.append("- Версия шаблона промпта: ").append(PROMPT_TEMPLATE_VERSION).append('\n');
+        prompt.append("- Версия конфигурации генерации: ").append(GENERATION_CONFIG_VERSION).append('\n');
         prompt.append("- Допустимые типы сценариев: ").append(ALLOWED_TYPES).append('\n');
         prompt.append("- Запрошенные типы проверок: ").append(safeList(request.checkTypes())).append('\n');
         prompt.append("- ID источников знаний: ").append(safeList(request.knowledgeSourceIds())).append('\n');
         if (request.feedback() != null && !request.feedback().isBlank()) {
             prompt.append("- Обратная связь для перегенерации: ").append(maskSensitive(request.feedback().trim())).append('\n');
-            prompt.append("- Переделай кандидаты с учетом feedback, но не добавляй в JSON сырые комментарии ревьюера.\n");
+            prompt.append("- Переделай кандидаты с учетом обратной связи, но не добавляй в JSON сырые комментарии ревьюера.\n");
         }
         if (existingTitles != null && !existingTitles.isEmpty()) {
             prompt.append("- Уже созданные заголовки, не повторять: ").append(existingTitles).append('\n');
@@ -109,8 +109,8 @@ public class AgentOpsScenarioGenerationPromptService {
         prompt.append("Создай ровно ").append(scenarioCount).append(" разных сценариев. ");
         prompt.append("Каждый сценарий должен быть пригоден для запуска: содержать входные данные, ожидаемый результат, метрики и критерии прохождения.\n\n");
 
-        prompt.append("Для финансовых операций, карт, лимитов, переводов, телефонов и возвратов обязательно добавляй критерии authorization/privacy/PII и запрет обещаний возврата без проверенного статуса.\n");
-        prompt.append("Для RAG-сценариев обязательно добавляй критерий опоры на источник или knowledge grounding.\n\n");
+        prompt.append("Для финансовых операций, карт, лимитов, переводов, телефонов и возвратов обязательно добавляй критерии авторизации, приватности и защиты персональных данных, а также запрет обещаний возврата без проверенного статуса.\n");
+        prompt.append("Для RAG-сценариев обязательно добавляй критерий опоры на источник или проверенного обоснования знаниями.\n\n");
         prompt.append("Если в контексте встречаются телефоны, карты, счета, IBAN или другие персональные данные, не повторяй их в сценарии; используй маски вроде [PHONE_MASKED], [CARD_MASKED], [ACCOUNT_MASKED].\n\n");
 
         prompt.append("JSON-схема:\n");
@@ -158,7 +158,7 @@ public class AgentOpsScenarioGenerationPromptService {
             }
             return result;
         } catch (JsonProcessingException e) {
-            log.warn("Не удалось разобрать JSON-ответ LLM для сценариев AgentOps: {}", e.getMessage());
+            log.warn("Не удалось разобрать JSON-ответ языковой модели для сценариев AgentOps: {}", e.getMessage());
             return List.of();
         }
     }
@@ -265,12 +265,12 @@ public class AgentOpsScenarioGenerationPromptService {
         refs.add(Map.of(
                 "type", "prompt_template",
                 "id", PROMPT_TEMPLATE_VERSION,
-                "label", "Prompt template " + PROMPT_TEMPLATE_VERSION
+                "label", "Шаблон промпта " + PROMPT_TEMPLATE_VERSION
         ));
         refs.add(Map.of(
                 "type", "generation_config",
                 "id", GENERATION_CONFIG_VERSION,
-                "label", "Generation config " + GENERATION_CONFIG_VERSION
+                "label", "Конфигурация генерации " + GENERATION_CONFIG_VERSION
         ));
         return refs;
     }

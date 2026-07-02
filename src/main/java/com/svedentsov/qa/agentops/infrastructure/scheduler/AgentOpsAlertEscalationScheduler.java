@@ -22,10 +22,10 @@ public class AgentOpsAlertEscalationScheduler {
         escalationProcessor.processDueEscalations(alertingProperties.getEscalationBatchSize())
                 .doOnNext(count -> {
                     if (count > 0) {
-                        log.info("Processed {} AgentOps alert escalation steps", count);
+                        log.info("Обработано шагов эскалации оповещений AgentOps: {}", count);
                     }
                 })
-                .doOnError(error -> log.warn("Failed to process AgentOps alert escalations: {}", error.getMessage()))
+                .doOnError(error -> log.warn("Не удалось обработать эскалации оповещений AgentOps: {}", error.getMessage()))
                 .onErrorComplete()
                 .subscribe();
     }
@@ -35,10 +35,10 @@ public class AgentOpsAlertEscalationScheduler {
         autoCloseProcessor.processStaleAlerts(alertingProperties.getAutoCloseBatchSize())
                 .doOnNext(count -> {
                     if (count > 0) {
-                        log.info("Auto-closed {} stale AgentOps alerts", count);
+                        log.info("Автоматически закрыто устаревших оповещений AgentOps: {}", count);
                     }
                 })
-                .doOnError(error -> log.warn("Failed to process AgentOps alert auto-close rules: {}", error.getMessage()))
+                .doOnError(error -> log.warn("Не удалось обработать правила авто-закрытия оповещений AgentOps: {}", error.getMessage()))
                 .onErrorComplete()
                 .subscribe();
     }

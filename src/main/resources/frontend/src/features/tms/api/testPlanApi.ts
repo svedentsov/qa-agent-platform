@@ -43,7 +43,7 @@ export interface UpdatePlanItemRequest {
  * Создать план тестирования
  */
 export const createPlan = async (request: CreatePlanRequest): Promise<TestPlan> => {
-  const response = await api.post(BASE_URL, request);
+  const response = await api.post<TestPlan>(BASE_URL, request);
   return response.data;
 };
 
@@ -51,7 +51,7 @@ export const createPlan = async (request: CreatePlanRequest): Promise<TestPlan> 
  * Получить план тестирования по ID
  */
 export const getPlan = async (id: string): Promise<TestPlan> => {
-  const response = await api.get(`${BASE_URL}/${id}`);
+  const response = await api.get<TestPlan>(`${BASE_URL}/${id}`);
   return response.data;
 };
 
@@ -59,7 +59,7 @@ export const getPlan = async (id: string): Promise<TestPlan> => {
  * Получить все планы проекта
  */
 export const getPlansByProject = async (projectId: string): Promise<TestPlan[]> => {
-  const response = await api.get(`${BASE_URL}/project/${projectId}`);
+  const response = await api.get<TestPlan[]>(`${BASE_URL}/project/${projectId}`);
   return response.data;
 };
 
@@ -67,7 +67,7 @@ export const getPlansByProject = async (projectId: string): Promise<TestPlan[]> 
  * Получить активные планы проекта
  */
 export const getActivePlansByProject = async (projectId: string): Promise<TestPlan[]> => {
-  const response = await api.get(`${BASE_URL}/project/${projectId}/active`);
+  const response = await api.get<TestPlan[]>(`${BASE_URL}/project/${projectId}/active`);
   return response.data;
 };
 
@@ -75,7 +75,7 @@ export const getActivePlansByProject = async (projectId: string): Promise<TestPl
  * Получить дочерние планы
  */
 export const getChildPlans = async (planId: string): Promise<TestPlan[]> => {
-  const response = await api.get(`${BASE_URL}/${planId}/children`);
+  const response = await api.get<TestPlan[]>(`${BASE_URL}/${planId}/children`);
   return response.data;
 };
 
@@ -83,7 +83,7 @@ export const getChildPlans = async (planId: string): Promise<TestPlan[]> => {
  * Обновить план тестирования
  */
 export const updatePlan = async (id: string, request: UpdatePlanRequest): Promise<TestPlan> => {
-  const response = await api.put(`${BASE_URL}/${id}`, request);
+  const response = await api.put<TestPlan>(`${BASE_URL}/${id}`, request);
   return response.data;
 };
 
@@ -91,14 +91,14 @@ export const updatePlan = async (id: string, request: UpdatePlanRequest): Promis
  * Удалить план тестирования
  */
 export const deletePlan = async (id: string): Promise<void> => {
-  await api.delete(`${BASE_URL}/${id}`);
+  await api.delete<void>(`${BASE_URL}/${id}`);
 };
 
 /**
  * Архивировать план тестирования
  */
 export const archivePlan = async (id: string): Promise<TestPlan> => {
-  const response = await api.post(`${BASE_URL}/${id}/archive`);
+  const response = await api.post<TestPlan>(`${BASE_URL}/${id}/archive`);
   return response.data;
 };
 
@@ -108,7 +108,7 @@ export const archivePlan = async (id: string): Promise<TestPlan> => {
  * Добавить тест-кейс в план
  */
 export const addTestCaseToPlan = async (planId: string, testCaseId: string): Promise<TestPlanItem> => {
-  const response = await api.post(`${BASE_URL}/${planId}/test-cases`, { testCaseId });
+  const response = await api.post<TestPlanItem>(`${BASE_URL}/${planId}/test-cases`, { testCaseId });
   return response.data;
 };
 
@@ -116,21 +116,21 @@ export const addTestCaseToPlan = async (planId: string, testCaseId: string): Pro
  * Добавить несколько тест-кейсов в план
  */
 export const addTestCasesToPlan = async (planId: string, testCaseIds: string[]): Promise<void> => {
-  await api.post(`${BASE_URL}/${planId}/test-cases/bulk`, { testCaseIds });
+  await api.post<void>(`${BASE_URL}/${planId}/test-cases/bulk`, { testCaseIds });
 };
 
 /**
  * Удалить тест-кейс из плана
  */
 export const removeTestCaseFromPlan = async (planId: string, testCaseId: string): Promise<void> => {
-  await api.delete(`${BASE_URL}/${planId}/test-cases/${testCaseId}`);
+  await api.delete<void>(`${BASE_URL}/${planId}/test-cases/${testCaseId}`);
 };
 
 /**
  * Получить элементы плана
  */
 export const getPlanItems = async (planId: string): Promise<TestPlanItem[]> => {
-  const response = await api.get(`${BASE_URL}/${planId}/items`);
+  const response = await api.get<TestPlanItem[]>(`${BASE_URL}/${planId}/items`);
   return response.data;
 };
 
@@ -138,7 +138,7 @@ export const getPlanItems = async (planId: string): Promise<TestPlanItem[]> => {
  * Получить тест-кейсы плана
  */
 export const getPlanTestCases = async (planId: string): Promise<TestCase[]> => {
-  const response = await api.get(`${BASE_URL}/${planId}/test-cases`);
+  const response = await api.get<TestCase[]>(`${BASE_URL}/${planId}/test-cases`);
   return response.data;
 };
 
@@ -146,7 +146,7 @@ export const getPlanTestCases = async (planId: string): Promise<TestCase[]> => {
  * Получить включённые элементы плана
  */
 export const getEnabledPlanItems = async (planId: string): Promise<TestPlanItem[]> => {
-  const response = await api.get(`${BASE_URL}/${planId}/items/enabled`);
+  const response = await api.get<TestPlanItem[]>(`${BASE_URL}/${planId}/items/enabled`);
   return response.data;
 };
 
@@ -154,14 +154,14 @@ export const getEnabledPlanItems = async (planId: string): Promise<TestPlanItem[
  * Переупорядочить элементы плана
  */
 export const reorderPlanItems = async (planId: string, itemIds: string[]): Promise<void> => {
-  await api.put(`${BASE_URL}/${planId}/items/reorder`, itemIds);
+  await api.put<void>(`${BASE_URL}/${planId}/items/reorder`, itemIds);
 };
 
 /**
  * Обновить элемент плана
  */
 export const updatePlanItem = async (itemId: string, request: UpdatePlanItemRequest): Promise<TestPlanItem> => {
-  const response = await api.put(`${BASE_URL}/items/${itemId}`, request);
+  const response = await api.put<TestPlanItem>(`${BASE_URL}/items/${itemId}`, request);
   return response.data;
 };
 
@@ -171,21 +171,21 @@ export const updatePlanItem = async (itemId: string, request: UpdatePlanItemRequ
  * Включить/выключить все элементы плана
  */
 export const enableAllItems = async (planId: string, enabled: boolean): Promise<void> => {
-  await api.post(`${BASE_URL}/${planId}/items/enable?enabled=${enabled}`);
+  await api.post<void>(`${BASE_URL}/${planId}/items/enable?enabled=${enabled}`);
 };
 
 /**
  * Очистить план
  */
 export const clearPlan = async (planId: string): Promise<void> => {
-  await api.delete(`${BASE_URL}/${planId}/items`);
+  await api.delete<void>(`${BASE_URL}/${planId}/items`);
 };
 
 /**
  * Клонировать план
  */
 export const clonePlan = async (planId: string, newName: string): Promise<TestPlan> => {
-  const response = await api.post(`${BASE_URL}/${planId}/clone`, { newName });
+  const response = await api.post<TestPlan>(`${BASE_URL}/${planId}/clone`, { newName });
   return response.data;
 };
 
@@ -195,7 +195,7 @@ export const clonePlan = async (planId: string, newName: string): Promise<TestPl
  * Поиск планов
  */
 export const searchPlans = async (projectId: string, query: string): Promise<TestPlan[]> => {
-  const response = await api.get(`${BASE_URL}/project/${projectId}/search`, {
+  const response = await api.get<TestPlan[]>(`${BASE_URL}/project/${projectId}/search`, {
     params: { query }
   });
   return response.data;
@@ -205,7 +205,7 @@ export const searchPlans = async (projectId: string, query: string): Promise<Tes
  * Найти планы по тегу
  */
 export const findPlansByTag = async (projectId: string, tag: string): Promise<TestPlan[]> => {
-  const response = await api.get(`${BASE_URL}/project/${projectId}/by-tag`, {
+  const response = await api.get<TestPlan[]>(`${BASE_URL}/project/${projectId}/by-tag`, {
     params: { tag }
   });
   return response.data;

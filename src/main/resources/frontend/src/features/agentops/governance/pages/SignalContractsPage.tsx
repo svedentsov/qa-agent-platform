@@ -261,7 +261,7 @@ export const SignalContractsPage: React.FC = () => {
                     <span>{change.changeType}</span>
                     <span>{change.fromType ?? '—'} → {change.toType ?? '—'}</span>
                     <span className={`${styles.signalContractBadge} ${statusTone(change.compatibility)}`}>
-                      {change.breaking ? 'Breaking' : statusLabel(change.compatibility)}
+                      {change.breaking ? 'Ломающее изменение' : statusLabel(change.compatibility)}
                     </span>
                   </div>
                 ))}
@@ -339,16 +339,16 @@ interface ContractTableProps {
 const ContractTable: React.FC<ContractTableProps> = ({ contracts, selectedId, loading, onSelect }) => (
   <section className={styles.signalContractTablePanel}>
     <div className={styles.signalContractTableHeader}>
-      <span>Signal Contract</span>
-      <span>Version</span>
-      <span>Fields</span>
-      <span>Required</span>
-      <span>Source</span>
-      <span>Metrics</span>
-      <span>Breaking</span>
-      <span>Status</span>
-      <span>Owner</span>
-      <span>Updated</span>
+      <span>Сигнальный контракт</span>
+      <span>Версия</span>
+      <span>Поля</span>
+      <span>Обязательные</span>
+      <span>Источник</span>
+      <span>Метрики</span>
+      <span>Ломающее</span>
+      <span>Статус</span>
+      <span>Владелец</span>
+      <span>Обновлено</span>
     </div>
     <div className={styles.signalContractTableBody}>
       {contracts.map((contract) => (

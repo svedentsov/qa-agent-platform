@@ -242,7 +242,7 @@ export const TraceabilityGraph: React.FC<TraceabilityGraphProps> = ({
                             style={{ marginTop: '16px' }}
                         >
                             <Sparkles size={14} />
-                            AI: Извлечь требования
+                            ИИ: извлечь требования
                         </button>
                     )}
                 </div>
@@ -283,7 +283,7 @@ export const TraceabilityGraph: React.FC<TraceabilityGraphProps> = ({
                 {onBuildConnections && (
                     <button className={styles.buildButton} onClick={onBuildConnections}>
                         <RefreshCw size={16} />
-                        AI: Построить связи
+                        ИИ: построить связи
                     </button>
                 )}
             </div>

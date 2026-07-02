@@ -47,7 +47,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/agentops/scenario-generator")
 @RequiredArgsConstructor
-@Tag(name = "AgentOps Scenario Generator", description = "AI-assisted generated scenario catalog API")
+@Tag(name = "Генератор сценариев AgentOps", description = "API каталога сценариев, сгенерированных с помощью ИИ")
 public class AgentOpsScenarioGeneratorController {
 
     private final AgentOpsScenarioCatalogService catalogService;
@@ -56,7 +56,7 @@ public class AgentOpsScenarioGeneratorController {
     private final AgentOpsPermissionService permissionService;
 
     @GetMapping("/workspace")
-    @Operation(summary = "Get scenario generator workspace options")
+    @Operation(summary = "Получить настройки рабочего пространства генератора сценариев")
     public Mono<ResponseEntity<ScenarioGeneratorWorkspaceResponse>> getWorkspace(
             @RequestParam(required = false) UUID projectId
     ) {
@@ -66,7 +66,7 @@ public class AgentOpsScenarioGeneratorController {
     }
 
     @GetMapping("/context")
-    @Operation(summary = "Get selected agent and generation context")
+    @Operation(summary = "Получить выбранного агента и контекст генерации")
     public Mono<ResponseEntity<ScenarioGeneratorContextResponse>> getContext(
             @RequestParam(required = false) UUID projectId,
             @RequestParam(required = false) String agentId,
@@ -88,8 +88,8 @@ public class AgentOpsScenarioGeneratorController {
 
     @PostMapping("/generation-runs")
     @Operation(
-            summary = "Generate test scenarios for an agent",
-            description = "Uses the configured LLM, prompt/config versioning, review mode, regeneration feedback and quality gates. Import/export generation is intentionally out of scope."
+            summary = "Сгенерировать тестовые сценарии для агента",
+            description = "Использует настроенную языковую модель, версии промпта и конфигурации, режим ревью, обратную связь по повторной генерации и проверки качества. Импорт и экспорт генерации намеренно не входят в этот endpoint."
     )
     public Mono<ResponseEntity<ScenarioGenerationRunResponse>> generate(
             @RequestBody(required = false) ScenarioGenerationRequest request
@@ -102,8 +102,8 @@ public class AgentOpsScenarioGeneratorController {
 
     @PostMapping("/generation-runs/preview")
     @Operation(
-            summary = "Preview generation launch",
-            description = "Performs a dry-run readiness check, cost guard validation and sanitized prompt preview without creating scenarios."
+            summary = "Предварительно проверить запуск генерации",
+            description = "Выполняет пробную проверку готовности, проверку ограничения стоимости и безопасный предпросмотр промпта без создания сценариев."
     )
     public Mono<ResponseEntity<ScenarioGenerationPreviewResponse>> preview(
             @RequestBody(required = false) ScenarioGenerationRequest request
@@ -116,8 +116,8 @@ public class AgentOpsScenarioGeneratorController {
 
     @PostMapping("/estimate")
     @Operation(
-            summary = "Estimate scenario generation cost and duration",
-            description = "Returns an approximate generation estimate. Import/export operations are intentionally not part of this endpoint."
+            summary = "Оценить стоимость и длительность генерации сценариев",
+            description = "Возвращает приблизительную оценку генерации. Операции импорта и экспорта намеренно не входят в этот endpoint."
     )
     public Mono<ResponseEntity<ScenarioGenerationEstimateResponse>> estimate(
             @RequestBody(required = false) ScenarioGenerationRequest request
@@ -129,7 +129,7 @@ public class AgentOpsScenarioGeneratorController {
     }
 
     @GetMapping("/generation-runs/{generationRunId}/progress")
-    @Operation(summary = "Get generation run progress")
+    @Operation(summary = "Получить прогресс запуска генерации")
     public Mono<ResponseEntity<ScenarioGenerationProgressResponse>> getProgress(@PathVariable UUID generationRunId) {
         return permissionService.require("AGENTOPS_VIEW")
                 .then(generatorService.progress(generationRunId))
@@ -138,7 +138,7 @@ public class AgentOpsScenarioGeneratorController {
     }
 
     @PostMapping("/generation-runs/{generationRunId}/cancel")
-    @Operation(summary = "Cancel a running scenario generation")
+    @Operation(summary = "Отменить выполняющуюся генерацию сценариев")
     public Mono<ResponseEntity<ScenarioGenerationProgressResponse>> cancelGeneration(@PathVariable UUID generationRunId) {
         return permissionService.require("AGENTOPS_MODEL_EDIT")
                 .then(generatorService.cancel(generationRunId))
@@ -147,7 +147,7 @@ public class AgentOpsScenarioGeneratorController {
     }
 
     @PostMapping("/generation-runs/{generationRunId}/retry")
-    @Operation(summary = "Retry scenario generation using the original launch parameters")
+    @Operation(summary = "Повторить генерацию сценариев с исходными параметрами запуска")
     public Mono<ResponseEntity<ScenarioGenerationRunResponse>> retryGeneration(@PathVariable UUID generationRunId) {
         return permissionService.require("AGENTOPS_MODEL_EDIT")
                 .then(generatorService.retry(generationRunId))
@@ -156,7 +156,7 @@ public class AgentOpsScenarioGeneratorController {
     }
 
     @GetMapping(value = "/generation-runs/{generationRunId}/progress/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    @Operation(summary = "Stream generation run progress")
+    @Operation(summary = "Передавать прогресс запуска генерации потоком событий")
     public Flux<ServerSentEvent<ScenarioGenerationProgressResponse>> streamProgress(@PathVariable UUID generationRunId) {
         return permissionService.require("AGENTOPS_VIEW")
                 .thenMany(Flux.interval(Duration.ZERO, Duration.ofSeconds(2))
@@ -169,7 +169,7 @@ public class AgentOpsScenarioGeneratorController {
     }
 
     @GetMapping("/scenarios")
-    @Operation(summary = "Get generated scenario catalog")
+    @Operation(summary = "Получить каталог сгенерированных сценариев")
     public Mono<ResponseEntity<ScenarioCatalogResponse>> getCatalog(
             @RequestParam(required = false) UUID projectId,
             @RequestParam(required = false) String agentId,
@@ -210,7 +210,7 @@ public class AgentOpsScenarioGeneratorController {
     }
 
     @GetMapping("/scenarios/{scenarioId}")
-    @Operation(summary = "Get generated scenario details")
+    @Operation(summary = "Получить детали сгенерированного сценария")
     public Mono<ResponseEntity<GeneratedScenarioDetailsResponse>> getDetails(@PathVariable UUID scenarioId) {
         return permissionService.require("AGENTOPS_VIEW")
                 .then(catalogService.getDetails(scenarioId))
@@ -219,7 +219,7 @@ public class AgentOpsScenarioGeneratorController {
     }
 
     @PostMapping("/scenarios/{scenarioId}/duplicates/{duplicateId}/dismiss")
-    @Operation(summary = "Dismiss a duplicate link for generated scenario")
+    @Operation(summary = "Отклонить связь с дубликатом для сгенерированного сценария")
     public Mono<ResponseEntity<GeneratedScenarioDetailsResponse>> dismissDuplicate(
             @PathVariable UUID scenarioId,
             @PathVariable UUID duplicateId
@@ -231,7 +231,7 @@ public class AgentOpsScenarioGeneratorController {
     }
 
     @PostMapping("/scenarios/{scenarioId}/duplicates/{duplicateId}/archive-current")
-    @Operation(summary = "Archive current generated scenario while resolving duplicate risk")
+    @Operation(summary = "Архивировать текущий сгенерированный сценарий при разборе риска дубликата")
     public Mono<ResponseEntity<GeneratedScenarioDetailsResponse>> archiveCurrentDuplicate(
             @PathVariable UUID scenarioId,
             @PathVariable UUID duplicateId
@@ -243,7 +243,7 @@ public class AgentOpsScenarioGeneratorController {
     }
 
     @PostMapping("/scenarios/{scenarioId}/duplicates/{duplicateId}/archive-duplicate")
-    @Operation(summary = "Archive generated duplicate scenario when possible")
+    @Operation(summary = "Архивировать сгенерированный сценарий-дубликат, если это возможно")
     public Mono<ResponseEntity<GeneratedScenarioDetailsResponse>> archiveDuplicate(
             @PathVariable UUID scenarioId,
             @PathVariable UUID duplicateId
@@ -255,7 +255,7 @@ public class AgentOpsScenarioGeneratorController {
     }
 
     @PatchMapping("/scenarios/{scenarioId}/status")
-    @Operation(summary = "Update generated scenario status")
+    @Operation(summary = "Обновить статус сгенерированного сценария")
     public Mono<ResponseEntity<GeneratedScenarioCardResponse>> updateStatus(
             @PathVariable UUID scenarioId,
             @RequestBody(required = false) ScenarioStatusUpdateRequest request
@@ -268,8 +268,8 @@ public class AgentOpsScenarioGeneratorController {
 
     @PatchMapping("/scenarios/status")
     @Operation(
-            summary = "Bulk update generated scenario statuses",
-            description = "Applies review workflow actions to selected scenarios, for example approve, move to draft or archive."
+            summary = "Массово обновить статусы сгенерированных сценариев",
+            description = "Применяет действия процесса ревью к выбранным сценариям, например утверждение, перевод в черновик или архивирование."
     )
     public Mono<ResponseEntity<ScenarioBulkStatusUpdateResponse>> updateStatuses(
             @RequestBody(required = false) ScenarioBulkStatusUpdateRequest request
@@ -281,7 +281,7 @@ public class AgentOpsScenarioGeneratorController {
     }
 
     @PostMapping("/scenarios/{scenarioId}/publish")
-    @Operation(summary = "Publish generated scenario into AgentOps scenario package")
+    @Operation(summary = "Опубликовать сгенерированный сценарий в пакет сценариев AgentOps")
     public Mono<ResponseEntity<GeneratedScenarioCardResponse>> publish(@PathVariable UUID scenarioId) {
         return permissionService.require("AGENTOPS_MODEL_EDIT")
                 .then(selectionRunService.publish(scenarioId))
@@ -290,7 +290,7 @@ public class AgentOpsScenarioGeneratorController {
     }
 
     @PostMapping("/scenarios/run-selected")
-    @Operation(summary = "Run selected generated scenarios through Support Quality runtime")
+    @Operation(summary = "Запустить выбранные сгенерированные сценарии через среду выполнения качества поддержки")
     public Mono<ResponseEntity<ScenarioSelectionRunResponse>> runSelected(
             @RequestBody(required = false) ScenarioSelectionRunRequest request
     ) {
@@ -301,7 +301,7 @@ public class AgentOpsScenarioGeneratorController {
     }
 
     @PostMapping("/presets")
-    @Operation(summary = "Save scenario generation preset")
+    @Operation(summary = "Сохранить пресет генерации сценариев")
     public Mono<ResponseEntity<ScenarioGenerationPresetResponse>> savePreset(
             @RequestBody(required = false) ScenarioGenerationPresetRequest request
     ) {

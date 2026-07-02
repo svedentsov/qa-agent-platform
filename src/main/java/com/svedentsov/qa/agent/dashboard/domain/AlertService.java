@@ -2,6 +2,7 @@ package com.svedentsov.qa.agent.dashboard.domain;
 
 import com.svedentsov.qa.agent.dashboard.model.AlertDto;
 import com.svedentsov.qa.agent.dashboard.model.AlertDto.*;
+import com.svedentsov.qa.agent.dashboard.model.AlertStatsResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -9,7 +10,6 @@ import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
 import java.time.Instant;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -271,28 +271,24 @@ public class AlertService {
     /**
      * Получение статистики алертов
      */
-    public Mono<Map<String, Object>> getAlertStats() {
-        return Mono.fromCallable(() -> {
-            Map<String, Object> stats = new HashMap<>();
-
-            stats.put("total", activeAlerts.size());
-            stats.put("active", activeAlerts.values().stream()
-                    .filter(a -> a.getStatus() == AlertStatus.ACTIVE)
-                    .count());
-            stats.put("acknowledged", activeAlerts.values().stream()
-                    .filter(a -> a.getStatus() == AlertStatus.ACKNOWLEDGED)
-                    .count());
-            stats.put("resolved", activeAlerts.values().stream()
-                    .filter(a -> a.getStatus() == AlertStatus.RESOLVED)
-                    .count());
-            stats.put("critical", activeAlerts.values().stream()
-                    .filter(a -> a.getSeverity() == Severity.CRITICAL && a.getStatus() == AlertStatus.ACTIVE)
-                    .count());
-            stats.put("warning", activeAlerts.values().stream()
-                    .filter(a -> a.getSeverity() == Severity.WARNING && a.getStatus() == AlertStatus.ACTIVE)
-                    .count());
-
-            return stats;
-        });
+    public Mono<AlertStatsResponse> getAlertStats() {
+        return Mono.fromCallable(() -> new AlertStatsResponse(
+                activeAlerts.size(),
+                activeAlerts.values().stream()
+                        .filter(a -> a.getStatus() == AlertStatus.ACTIVE)
+                        .count(),
+                activeAlerts.values().stream()
+                        .filter(a -> a.getStatus() == AlertStatus.ACKNOWLEDGED)
+                        .count(),
+                activeAlerts.values().stream()
+                        .filter(a -> a.getStatus() == AlertStatus.RESOLVED)
+                        .count(),
+                activeAlerts.values().stream()
+                        .filter(a -> a.getSeverity() == Severity.CRITICAL && a.getStatus() == AlertStatus.ACTIVE)
+                        .count(),
+                activeAlerts.values().stream()
+                        .filter(a -> a.getSeverity() == Severity.WARNING && a.getStatus() == AlertStatus.ACTIVE)
+                        .count()
+        ));
     }
 }

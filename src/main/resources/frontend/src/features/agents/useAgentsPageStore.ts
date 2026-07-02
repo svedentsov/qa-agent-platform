@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { AgentDefinition, AgentLevel, AgentCategory, CategoryInfo, AgentStats } from '../../types';
+import type { AgentCategory, AgentDefinition, AgentLevel, AgentStats, CategoryInfo } from './types';
 import { api } from '../../api';
 
 interface AgentsPageState {
@@ -58,7 +58,7 @@ export const useAgentsPageStore = create<AgentsPageState>((set, get) => ({
       const categories = await api.getAgentCategories();
       set({ categories });
     } catch (error) {
-      console.error('Failed to fetch categories:', error);
+      console.error('Не удалось загрузить категории:', error);
     }
   },
 
@@ -69,7 +69,7 @@ export const useAgentsPageStore = create<AgentsPageState>((set, get) => ({
       const stats = await api.getAgentStats();
       set({ stats });
     } catch (error) {
-      console.error('Failed to fetch stats:', error);
+      console.error('Не удалось загрузить статистику:', error);
     }
   },
 

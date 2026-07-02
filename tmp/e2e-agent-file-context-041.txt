@@ -1,0 +1,2 @@
+E2E041_FILE_CONTEXT_UPLOAD
+This file is used only for manual browser UI upload testing.

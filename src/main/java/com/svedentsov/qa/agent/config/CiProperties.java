@@ -9,6 +9,6 @@ import org.springframework.validation.annotation.Validated;
 public record CiProperties(
         @NotBlank String baseUrl,
         @NotBlank String username,
-        @NotBlank String apiToken,
+        String apiToken,
         @NotBlank String rollbackJobName) {
 }

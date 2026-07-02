@@ -22,37 +22,37 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/v1/ai-agent-testing")
 @RequiredArgsConstructor
-@Tag(name = "AI Agent Testing Structure", description = "Architecture, capabilities, and deterministic testing plans")
+@Tag(name = "Структура тестирования AI-агентов", description = "Архитектура, возможности и детерминированные планы тестирования")
 public class AiAgentTestingStructureController {
 
     private final AiAgentTestingStructureService structureService;
 
     @GetMapping("/structure")
-    @Operation(summary = "Get AI Agent Testing module structure")
+    @Operation(summary = "Получить структуру модуля тестирования AI-агентов")
     public StructureOverviewDto getStructure() {
         return structureService.overview();
     }
 
     @GetMapping("/capabilities")
-    @Operation(summary = "Get registered AI Agent Testing skills and tools")
+    @Operation(summary = "Получить зарегистрированные навыки и инструменты тестирования AI-агентов")
     public List<CapabilityDto> getCapabilities() {
         return structureService.capabilities();
     }
 
     @GetMapping("/execution-diagnostics")
-    @Operation(summary = "Get runtime AI Agent Testing execution diagnostics")
+    @Operation(summary = "Получить runtime-диагностику выполнения тестирования AI-агентов")
     public ExecutionDiagnosticsDto getExecutionDiagnostics() {
         return structureService.diagnostics();
     }
 
     @PostMapping("/execution-plan")
-    @Operation(summary = "Build deterministic quality execution plan for an agent scenario")
+    @Operation(summary = "Построить детерминированный план проверки качества для агентского сценария")
     public ExecutionPlanDto buildExecutionPlan(@RequestBody ExecutionPlanRequest request) {
         return structureService.plan(request);
     }
 
     @PostMapping("/dry-run")
-    @Operation(summary = "Run deterministic AI Agent Testing skills against provided payloads")
+    @Operation(summary = "Запустить детерминированные навыки тестирования AI-агентов на переданных данных")
     public Mono<ExecutionDryRunDto> dryRun(@RequestBody ExecutionPlanRequest request) {
         return structureService.dryRun(request);
     }

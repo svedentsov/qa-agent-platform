@@ -39,7 +39,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/agentops/scenario-builder")
 @RequiredArgsConstructor
-@Tag(name = "AgentOps Scenario Builder", description = "Scenario draft, preview, estimate and launch API")
+@Tag(name = "Конструктор сценариев AgentOps", description = "API черновиков, предпросмотра, оценки и запуска сценариев")
 public class AgentOpsScenarioBuilderController {
 
     private final AgentOpsScenarioBuilderService scenarioBuilderService;
@@ -47,7 +47,7 @@ public class AgentOpsScenarioBuilderController {
     private final AgentOpsPermissionService permissionService;
 
     @GetMapping("/workspace")
-    @Operation(summary = "Get scenario builder workspace options")
+    @Operation(summary = "Получить настройки рабочего пространства конструктора сценариев")
     public Mono<ResponseEntity<ScenarioBuilderWorkspaceResponse>> getWorkspace() {
         return permissionService.require("AGENTOPS_VIEW")
                 .then(scenarioBuilderService.getWorkspace())
@@ -55,7 +55,7 @@ public class AgentOpsScenarioBuilderController {
     }
 
     @PostMapping("/drafts")
-    @Operation(summary = "Create scenario builder draft")
+    @Operation(summary = "Создать черновик конструктора сценариев")
     public Mono<ResponseEntity<ScenarioBuilderDraftResponse>> createDraft(
             @RequestBody(required = false) ScenarioBuilderDraftRequest request
     ) {
@@ -66,7 +66,7 @@ public class AgentOpsScenarioBuilderController {
     }
 
     @PutMapping("/drafts/{draftId}")
-    @Operation(summary = "Update scenario builder draft")
+    @Operation(summary = "Обновить черновик конструктора сценариев")
     public Mono<ResponseEntity<ScenarioBuilderDraftResponse>> updateDraft(
             @PathVariable UUID draftId,
             @RequestBody(required = false) ScenarioBuilderDraftRequest request
@@ -78,7 +78,7 @@ public class AgentOpsScenarioBuilderController {
     }
 
     @GetMapping("/drafts/{draftId}")
-    @Operation(summary = "Get scenario builder draft")
+    @Operation(summary = "Получить черновик конструктора сценариев")
     public Mono<ResponseEntity<ScenarioBuilderDraftResponse>> getDraft(@PathVariable UUID draftId) {
         return permissionService.require("AGENTOPS_VIEW")
                 .then(scenarioBuilderService.getDraft(draftId))
@@ -87,7 +87,7 @@ public class AgentOpsScenarioBuilderController {
     }
 
     @GetMapping("/drafts/{draftId}/overview")
-    @Operation(summary = "Get scenario builder right-panel overview by draft")
+    @Operation(summary = "Получить обзор правой панели конструктора по черновику")
     public Mono<ResponseEntity<ScenarioBuilderOverviewResponse>> getDraftOverview(@PathVariable UUID draftId) {
         return permissionService.require("AGENTOPS_VIEW")
                 .then(scenarioOverviewService.getDraftOverview(draftId))
@@ -96,7 +96,7 @@ public class AgentOpsScenarioBuilderController {
     }
 
     @PostMapping("/preview")
-    @Operation(summary = "Preview normalized scenario builder parameters")
+    @Operation(summary = "Предпросмотреть нормализованные параметры конструктора сценариев")
     public Mono<ResponseEntity<ScenarioBuilderPreviewResponse>> preview(
             @RequestBody(required = false) ScenarioBuilderDraftRequest request
     ) {
@@ -108,12 +108,12 @@ public class AgentOpsScenarioBuilderController {
 
     @PostMapping("/estimate")
     @Operation(
-            summary = "Estimate scenario run cost, duration and risks",
-            description = "Calculates expected token usage, storage cost, duration and launch risks from the current draft without starting a run."
+            summary = "Оценить стоимость, длительность и риски запуска сценария",
+            description = "Рассчитывает ожидаемое использование токенов, стоимость хранения, длительность и риски запуска по текущему черновику без старта запуска."
     )
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Estimate was calculated"),
-            @ApiResponse(responseCode = "400", description = "Draft payload is invalid")
+            @ApiResponse(responseCode = "200", description = "Оценка рассчитана"),
+            @ApiResponse(responseCode = "400", description = "Payload черновика некорректен")
     })
     public Mono<ResponseEntity<ScenarioBuilderEstimateResponse>> estimate(
             @RequestBody(required = false) ScenarioBuilderDraftRequest request
@@ -126,12 +126,12 @@ public class AgentOpsScenarioBuilderController {
 
     @PostMapping("/simulate")
     @Operation(
-            summary = "Simulate scenario launch readiness",
-            description = "Runs a preflight simulation for the draft: validates required fields, builds planned pipeline steps, previews runtime settings and returns launch blockers without executing the agent."
+            summary = "Симулировать готовность запуска сценария",
+            description = "Выполняет предварительную симуляцию черновика: проверяет обязательные поля, строит плановые шаги конвейера, показывает настройки среды выполнения и возвращает блокеры запуска без выполнения агента."
     )
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Simulation was completed"),
-            @ApiResponse(responseCode = "400", description = "Draft payload cannot be simulated")
+            @ApiResponse(responseCode = "200", description = "Симуляция завершена"),
+            @ApiResponse(responseCode = "400", description = "Payload черновика нельзя симулировать")
     })
     public Mono<ResponseEntity<ScenarioBuilderSimulationResponse>> simulate(
             @RequestBody(required = false) ScenarioBuilderDraftRequest request
@@ -144,8 +144,8 @@ public class AgentOpsScenarioBuilderController {
 
     @PostMapping("/launch")
     @Operation(
-            summary = "Save and launch scenario builder run",
-            description = "Persists the draft, starts a real support-quality evaluation run and stores observable pipeline steps and runtime diagnostics."
+            summary = "Сохранить и запустить сценарий из конструктора",
+            description = "Сохраняет черновик, запускает реальную оценку качества поддержки и сохраняет наблюдаемые шаги конвейера и диагностику среды выполнения."
     )
     public Mono<ResponseEntity<ScenarioBuilderLaunchResponse>> launch(
             @RequestBody(required = false) ScenarioBuilderDraftRequest request
@@ -157,7 +157,7 @@ public class AgentOpsScenarioBuilderController {
     }
 
     @GetMapping("/runs/{runId}/steps")
-    @Operation(summary = "Get scenario run pipeline steps")
+    @Operation(summary = "Получить шаги конвейера запуска сценария")
     public Mono<ResponseEntity<List<ScenarioBuilderPipelineStepResponse>>> getRunSteps(@PathVariable UUID runId) {
         return permissionService.require("AGENTOPS_VIEW")
                 .then(scenarioBuilderService.getRunSteps(runId))
@@ -166,7 +166,7 @@ public class AgentOpsScenarioBuilderController {
     }
 
     @GetMapping("/runs/{runId}/overview")
-    @Operation(summary = "Get scenario builder right-panel overview by run")
+    @Operation(summary = "Получить обзор правой панели конструктора по запуску")
     public Mono<ResponseEntity<ScenarioBuilderOverviewResponse>> getRunOverview(@PathVariable UUID runId) {
         return permissionService.require("AGENTOPS_VIEW")
                 .then(scenarioOverviewService.getRunOverview(runId))
@@ -175,7 +175,7 @@ public class AgentOpsScenarioBuilderController {
     }
 
     @GetMapping(value = "/runs/{runId}/steps/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    @Operation(summary = "Stream scenario run pipeline steps")
+    @Operation(summary = "Передавать шаги конвейера запуска сценария потоком событий")
     public Flux<ServerSentEvent<List<ScenarioBuilderPipelineStepResponse>>> streamRunSteps(@PathVariable UUID runId) {
         return permissionService.require("AGENTOPS_VIEW")
                 .thenMany(scenarioBuilderService.streamRunSteps(runId))
@@ -185,7 +185,7 @@ public class AgentOpsScenarioBuilderController {
     }
 
     @PostMapping("/runs/{runId}/steps/rebuild")
-    @Operation(summary = "Rebuild scenario run pipeline steps from runtime trace events")
+    @Operation(summary = "Перестроить шаги конвейера запуска сценария по событиям трассировки")
     public Mono<ResponseEntity<ScenarioBuilderRunDiagnosticsResponse>> rebuildRunSteps(@PathVariable UUID runId) {
         return permissionService.require("AGENTOPS_MODEL_EDIT")
                 .then(scenarioBuilderService.rebuildRunSteps(runId))
@@ -194,7 +194,7 @@ public class AgentOpsScenarioBuilderController {
     }
 
     @GetMapping("/runs/{runId}/diagnostics")
-    @Operation(summary = "Get scenario run runtime diagnostics")
+    @Operation(summary = "Получить диагностику среды выполнения запуска сценария")
     public Mono<ResponseEntity<ScenarioBuilderRunDiagnosticsResponse>> getRunDiagnostics(@PathVariable UUID runId) {
         return permissionService.require("AGENTOPS_VIEW")
                 .then(scenarioBuilderService.getRunDiagnostics(runId))
@@ -203,7 +203,7 @@ public class AgentOpsScenarioBuilderController {
     }
 
     @GetMapping("/audit/runtime-integrity")
-    @Operation(summary = "Audit runtime integrity for recent scenario runs")
+    @Operation(summary = "Проверить целостность среды выполнения для последних запусков сценариев")
     public Mono<ResponseEntity<ScenarioBuilderRuntimeIntegrityAuditResponse>> auditRuntimeIntegrity(
             @RequestParam(required = false) UUID projectId,
             @RequestParam(defaultValue = "20") int limit

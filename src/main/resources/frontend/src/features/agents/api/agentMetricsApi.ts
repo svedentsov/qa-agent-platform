@@ -1,10 +1,10 @@
-// API client for Agent Monitoring
-import { AgentExecutionEvent, AgentMetricsSummary, CostMetricsDto, AlertDto, AlertListResponse, AlertRuleDto } from '../types';
+// API-клиент мониторинга агентов
+import { AgentExecutionEvent, AgentMetricsSummary, CostMetricsDto, AlertDto, AlertListResponse, AlertRuleDto, AlertStatsResponse } from '../types';
 import { buildIdentityHeaders } from '../../../api';
 
 const API_BASE = '/api/v1/agents';
 
-// ==================== Types ====================
+// ==================== Типы ====================
 
 export interface MetricsRequest {
   start: string;
@@ -56,43 +56,43 @@ export interface AnomalyResult {
   detectedAt: string;
 }
 
-// ==================== API Functions ====================
+// ==================== API-функции ====================
 
 export const agentMetricsApi = {
-  // Metrics
+  // Метрики
   getMetricsSummary: async (start: string, end: string, granularity = 'daily'): Promise<AgentMetricsSummary> => {
     const params = new URLSearchParams({ start, end, granularity });
     const response = await fetch(`${API_BASE}/metrics/summary?${params}`);
-    if (!response.ok) throw new Error('Failed to fetch metrics summary');
+    if (!response.ok) throw new Error('Не удалось загрузить сводку метрик');
     return response.json();
   },
 
   getCostMetrics: async (start: string, end: string): Promise<CostMetricsDto> => {
     const params = new URLSearchParams({ start, end });
     const response = await fetch(`${API_BASE}/metrics/costs?${params}`);
-    if (!response.ok) throw new Error('Failed to fetch cost metrics');
+    if (!response.ok) throw new Error('Не удалось загрузить метрики стоимости');
     return response.json();
   },
 
   getActiveExecutions: async (): Promise<AgentExecutionEvent[]> => {
     const response = await fetch(`${API_BASE}/active`);
-    if (!response.ok) throw new Error('Failed to fetch active executions');
+    if (!response.ok) throw new Error('Не удалось загрузить активные выполнения');
     return response.json();
   },
 
   getAgentHistory: async (agentId: string, start: string, end: string): Promise<AgentMetricsSummary['agentMetrics']> => {
     const params = new URLSearchParams({ start, end });
     const response = await fetch(`${API_BASE}/metrics/${agentId}/history?${params}`);
-    if (!response.ok) throw new Error('Failed to fetch agent history');
+    if (!response.ok) throw new Error('Не удалось загрузить историю агента');
     return response.json();
   },
 
-  // SSE / Real-time
+  // SSE / реальное время
   createEventSource: (seconds = 60): EventSource => {
     return new EventSource(`${API_BASE}/events/stream?seconds=${seconds}`);
   },
 
-  // Alerts
+  // Оповещения
   getAlerts: async (params?: {
     status?: string;
     severity?: string;
@@ -106,7 +106,7 @@ export const agentMetricsApi = {
     if (params?.limit) searchParams.set('limit', params.limit.toString());
     
     const response = await fetch(`${API_BASE}/alerts?${searchParams}`);
-    if (!response.ok) throw new Error('Failed to fetch alerts');
+    if (!response.ok) throw new Error('Не удалось загрузить оповещения');
     return response.json();
   },
 
@@ -116,7 +116,7 @@ export const agentMetricsApi = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(request),
     });
-    if (!response.ok) throw new Error('Failed to create alert');
+    if (!response.ok) throw new Error('Не удалось создать оповещение');
     return response.json();
   },
 
@@ -128,7 +128,7 @@ export const agentMetricsApi = {
       method: 'POST',
       headers: buildIdentityHeaders('/agents/alerts'),
     });
-    if (!response.ok) throw new Error('Failed to acknowledge alert');
+    if (!response.ok) throw new Error('Не удалось подтвердить оповещение');
     return response.json();
   },
 
@@ -136,21 +136,21 @@ export const agentMetricsApi = {
     const response = await fetch(`${API_BASE}/alerts/${alertId}/resolve`, {
       method: 'POST',
     });
-    if (!response.ok) throw new Error('Failed to resolve alert');
+    if (!response.ok) throw new Error('Не удалось закрыть оповещение');
     return response.json();
   },
 
-  getAlertStats: async (): Promise<Record<string, unknown>> => {
+  getAlertStats: async (): Promise<AlertStatsResponse> => {
     const response = await fetch(`${API_BASE}/alerts/stats`);
-    if (!response.ok) throw new Error('Failed to fetch alert stats');
+    if (!response.ok) throw new Error('Не удалось загрузить статистику оповещений');
     return response.json();
   },
 
-  // Alert Rules
+  // Правила оповещений
   getAlertRules: async (agentId?: string): Promise<AlertRuleDto[]> => {
     const params = agentId ? `?agentId=${agentId}` : '';
     const response = await fetch(`${API_BASE}/alerts/rules${params}`);
-    if (!response.ok) throw new Error('Failed to fetch alert rules');
+    if (!response.ok) throw new Error('Не удалось загрузить правила оповещений');
     return response.json();
   },
 
@@ -160,7 +160,7 @@ export const agentMetricsApi = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(request),
     });
-    if (!response.ok) throw new Error('Failed to create alert rule');
+    if (!response.ok) throw new Error('Не удалось создать правило оповещений');
     return response.json();
   },
 
@@ -170,7 +170,7 @@ export const agentMetricsApi = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(request),
     });
-    if (!response.ok) throw new Error('Failed to update alert rule');
+    if (!response.ok) throw new Error('Не удалось обновить правило оповещений');
     return response.json();
   },
 
@@ -178,14 +178,14 @@ export const agentMetricsApi = {
     const response = await fetch(`${API_BASE}/alerts/rules/${ruleId}`, {
       method: 'DELETE',
     });
-    if (!response.ok) throw new Error('Failed to delete alert rule');
+    if (!response.ok) throw new Error('Не удалось удалить правило оповещений');
   },
 
-  // Anomalies
+  // Аномалии
   getAnomalies: async (agentId?: string): Promise<AnomalyResult[]> => {
     const params = agentId ? `?agentId=${agentId}` : '';
     const response = await fetch(`${API_BASE}/anomalies${params}`);
-    if (!response.ok) throw new Error('Failed to fetch anomalies');
+    if (!response.ok) throw new Error('Не удалось загрузить аномалии');
     return response.json();
   },
 
@@ -194,7 +194,7 @@ export const agentMetricsApi = {
     const response = await fetch(`${API_BASE}/anomalies/check?${params}`, {
       method: 'POST',
     });
-    if (!response.ok) throw new Error('Failed to check anomaly');
+    if (!response.ok) throw new Error('Не удалось проверить аномалию');
     return response.json();
   },
 
@@ -202,7 +202,7 @@ export const agentMetricsApi = {
     const response = await fetch(`${API_BASE}/anomalies/${agentId}/reset-baseline`, {
       method: 'POST',
     });
-    if (!response.ok) throw new Error('Failed to reset baseline');
+    if (!response.ok) throw new Error('Не удалось сбросить базовую линию');
   },
 };
 

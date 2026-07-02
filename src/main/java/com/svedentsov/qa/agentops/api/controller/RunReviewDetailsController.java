@@ -18,14 +18,14 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/agentops/runs")
 @RequiredArgsConstructor
-@Tag(name = "AgentOps Run Review Details", description = "Detailed QA review workspace for a single AgentOps run")
+@Tag(name = "Детали ревью запуска AgentOps", description = "Детальная рабочая область QA-ревью одного запуска AgentOps")
 public class RunReviewDetailsController {
 
     private final RunReviewDetailsService reviewDetailsService;
     private final AgentOpsPermissionService permissionService;
 
     @GetMapping("/{runId}/review-details")
-    @Operation(summary = "Get detailed AgentOps run review data")
+    @Operation(summary = "Получить детальные данные ревью запуска AgentOps")
     public Mono<RunReviewDetailsResponse> getReviewDetails(
             @PathVariable UUID runId,
             @RequestParam(required = false) UUID modelVersionId,

@@ -18,7 +18,8 @@ import {
 import { PageHeader } from '../../../components/containers';
 import { Button } from '../../../components/elements';
 import { api } from '../../../api';
-import type { ChatSkillMention, OllamaModel, SkillRunSnapshot } from '../../../types';
+import type { ChatSkillMention, OllamaModel } from '../../../types';
+import type { SkillRunSnapshot } from '../../skills/skillApiTypes';
 import { usePageTitleStore } from '../../../state/usePageTitleStore';
 import { useRouter } from '../../../hooks/useRouter';
 import type { CustomAgentRecord } from '../customAgents';
@@ -482,11 +483,11 @@ export const AgentBuilderPage: React.FC = () => {
       setAvailableSkills(readSkills());
       void loadSkills()
         .then(setAvailableSkills)
-        .catch((error) => console.warn('Failed to load skills:', error));
+        .catch((error) => console.warn('Не удалось загрузить навыки:', error));
     };
     void loadSkills()
       .then(setAvailableSkills)
-      .catch((error) => console.warn('Failed to load skills:', error));
+      .catch((error) => console.warn('Не удалось загрузить навыки:', error));
     window.addEventListener(SKILLS_CHANGED_EVENT, refreshSkills);
     window.addEventListener('storage', refreshSkills);
     return () => {
@@ -721,7 +722,7 @@ export const AgentBuilderPage: React.FC = () => {
         skills: nextDraft.skillIds.map((skillId) => ({ skillId, enabled: true })),
       });
     } catch (error) {
-      console.warn('Failed to persist custom agent skill bindings:', error);
+      console.warn('Не удалось сохранить привязки навыков кастомного агента:', error);
     }
 
     if (!editingAgentId) {

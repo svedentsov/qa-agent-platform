@@ -25,7 +25,7 @@ public class QuotaService {
             return Mono.just(false);
         }
 
-        String userTier = getUserTierMock(username);
+        String userTier = resolveUserTier(username);
         QuotaProperties.Tier tierConfig = quotaProperties.tiers().get(userTier);
 
         if (tierConfig == null) {
@@ -53,7 +53,7 @@ public class QuotaService {
                 });
     }
 
-    private String getUserTierMock(String username) {
+    private String resolveUserTier(String username) {
         if ("admin".equals(username)) {
             return "pro";
         }

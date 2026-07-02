@@ -5,6 +5,9 @@ import * as modelsApi from '../api/modelsApi';
 import toast from 'react-hot-toast';
 import styles from './PullModelPanel.module.css';
 
+const errorMessage = (error: unknown): string =>
+    error instanceof Error && error.message ? error.message : 'Неизвестная ошибка';
+
 interface PullModelPanelProps {
     isOpen: boolean;
     onClose: () => void;
@@ -45,8 +48,8 @@ export const PullModelPanel: FC<PullModelPanelProps> = ({ isOpen, onClose, onPul
             toast.success('Загрузка модели запущена');
             onPullStarted(response.taskId, modelName.trim());
             onClose();
-        } catch (e: any) {
-            toast.error(`Ошибка запуска: ${e.message}`);
+        } catch (error) {
+            toast.error(`Ошибка запуска: ${errorMessage(error)}`);
             setIsSubmitting(false);
         }
     };

@@ -36,7 +36,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/agentops")
 @RequiredArgsConstructor
-@Tag(name = "AgentOps Signal Quality Rules", description = "Rules that validate signal completeness and correctness before metrics are calculated")
+@Tag(name = "Правила качества сигналов AgentOps", description = "Правила, проверяющие полноту и корректность сигналов перед расчетом метрик")
 public class SignalQualityRuleController {
 
     private final SignalQualityRuleQueryService queryService;
@@ -45,7 +45,7 @@ public class SignalQualityRuleController {
     private final AgentOpsPermissionService permissionService;
 
     @GetMapping("/signal-quality-rules")
-    @Operation(summary = "Search signal quality rules")
+    @Operation(summary = "Найти правила качества сигналов")
     public Mono<SignalQualityRuleListResponse> searchRules(
             @RequestParam(required = false) String query,
             @RequestParam(required = false) String domain,
@@ -60,42 +60,42 @@ public class SignalQualityRuleController {
     }
 
     @PostMapping("/signal-quality-rules")
-    @Operation(summary = "Create signal quality rule")
+    @Operation(summary = "Создать правило качества сигналов")
     public Mono<SignalQualityRuleResponse> createRule(@RequestBody SignalQualityRuleUpsertRequest request) {
         return permissionService.require("AGENTOPS_MANAGE")
                 .then(commandService.createRule(request));
     }
 
     @GetMapping("/signal-quality-rules/groups")
-    @Operation(summary = "Get signal quality rule groups")
+    @Operation(summary = "Получить группы правил качества сигналов")
     public Flux<SignalQualityReferenceResponse.GroupDto> getGroups() {
         return permissionService.require("AGENTOPS_VIEW")
                 .thenMany(queryService.getGroups());
     }
 
     @GetMapping("/signal-quality-rules/profiles")
-    @Operation(summary = "Get signal quality profiles")
+    @Operation(summary = "Получить профили качества сигналов")
     public Flux<SignalQualityReferenceResponse.ProfileDto> getProfiles() {
         return permissionService.require("AGENTOPS_VIEW")
                 .thenMany(queryService.getProfiles());
     }
 
     @GetMapping("/signal-quality-rules/history")
-    @Operation(summary = "Get recent signal quality checks")
+    @Operation(summary = "Получить последние проверки качества сигналов")
     public Flux<SignalQualityHistoryResponse> getHistory(@RequestParam(defaultValue = "50") int limit) {
         return permissionService.require("AGENTOPS_VIEW")
                 .thenMany(queryService.getHistory(limit));
     }
 
     @GetMapping("/signal-quality-rules/{ruleId}")
-    @Operation(summary = "Get signal quality rule")
+    @Operation(summary = "Получить правило качества сигналов")
     public Mono<SignalQualityRuleResponse> getRule(@PathVariable UUID ruleId) {
         return permissionService.require("AGENTOPS_VIEW")
                 .then(queryService.getRule(ruleId));
     }
 
     @PutMapping("/signal-quality-rules/{ruleId}")
-    @Operation(summary = "Update signal quality rule")
+    @Operation(summary = "Обновить правило качества сигналов")
     public Mono<SignalQualityRuleResponse> updateRule(
             @PathVariable UUID ruleId,
             @RequestBody SignalQualityRuleUpsertRequest request
@@ -105,7 +105,7 @@ public class SignalQualityRuleController {
     }
 
     @PatchMapping("/signal-quality-rules/{ruleId}/enabled")
-    @Operation(summary = "Enable or disable signal quality rule")
+    @Operation(summary = "Включить или отключить правило качества сигналов")
     public Mono<SignalQualityRuleResponse> updateEnabled(
             @PathVariable UUID ruleId,
             @RequestBody SignalQualityRuleEnabledRequest request
@@ -115,7 +115,7 @@ public class SignalQualityRuleController {
     }
 
     @PostMapping("/runs/{runId}/signal-quality-check")
-    @Operation(summary = "Run signal quality check")
+    @Operation(summary = "Запустить проверку качества сигналов")
     public Mono<SignalQualityCheckResponse> runCheck(
             @PathVariable UUID runId,
             @RequestBody(required = false) SignalQualityCheckRequest request
@@ -125,7 +125,7 @@ public class SignalQualityRuleController {
     }
 
     @GetMapping("/signal-quality-checks/{checkId}")
-    @Operation(summary = "Get signal quality check result")
+    @Operation(summary = "Получить результат проверки качества сигналов")
     public Mono<SignalQualityCheckResponse> getCheck(@PathVariable UUID checkId) {
         return permissionService.require("AGENTOPS_VIEW")
                 .then(checkService.getCheck(checkId));

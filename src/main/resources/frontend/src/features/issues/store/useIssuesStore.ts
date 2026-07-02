@@ -5,14 +5,17 @@
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
 import {
+  CreateIssueRequest,
   IssueResponse,
   IssueSearchRequest,
   IssueAnalyticsDto,
   IssueCommentDto,
   IssueLinkDto,
-  IssueStatus
+  IssueStatus,
+  UpdateIssueRequest
 } from '../types';
 import * as issuesApi from '../api/issuesApi';
+import { issueErrorMessage } from '../issueErrorMessage';
 
 interface IssuesState {
   // Состояние
@@ -32,8 +35,8 @@ interface IssuesState {
   fetchIssuesByProject: (projectId: string) => Promise<void>;
   fetchIssuesByAssignee: (assigneeId: string) => Promise<void>;
   searchIssues: (request: Partial<IssueSearchRequest>) => Promise<void>;
-  createIssue: (request: any) => Promise<IssueResponse>;
-  updateIssue: (id: string, request: any) => Promise<IssueResponse>;
+  createIssue: (request: CreateIssueRequest) => Promise<IssueResponse>;
+  updateIssue: (id: string, request: UpdateIssueRequest) => Promise<IssueResponse>;
   deleteIssue: (id: string) => Promise<void>;
   cloneIssue: (id: string) => Promise<IssueResponse>;
   bulkDeleteIssues: (ids: string[]) => Promise<void>;
@@ -82,8 +85,8 @@ export const useIssuesStore = create<IssuesState>()(
         try {
           const issue = await issuesApi.getIssueById(id);
           set({ currentIssue: issue, loading: false });
-        } catch (err: any) {
-          set({ error: err.message, loading: false });
+        } catch (err) {
+          set({ error: issueErrorMessage(err), loading: false });
         }
       },
 
@@ -92,8 +95,8 @@ export const useIssuesStore = create<IssuesState>()(
         try {
           const issues = await issuesApi.getIssuesByProject(projectId);
           set({ issues, loading: false });
-        } catch (err: any) {
-          set({ error: err.message, loading: false });
+        } catch (err) {
+          set({ error: issueErrorMessage(err), loading: false });
         }
       },
 
@@ -102,8 +105,8 @@ export const useIssuesStore = create<IssuesState>()(
         try {
           const issues = await issuesApi.getIssuesByAssignee(assigneeId);
           set({ issues, loading: false });
-        } catch (err: any) {
-          set({ error: err.message, loading: false });
+        } catch (err) {
+          set({ error: issueErrorMessage(err), loading: false });
         }
       },
 
@@ -118,8 +121,8 @@ export const useIssuesStore = create<IssuesState>()(
             totalPages: result.totalPages,
             loading: false
           });
-        } catch (err: any) {
-          set({ error: err.message, loading: false });
+        } catch (err) {
+          set({ error: issueErrorMessage(err), loading: false });
         }
       },
 
@@ -132,8 +135,8 @@ export const useIssuesStore = create<IssuesState>()(
             loading: false
           }));
           return issue;
-        } catch (err: any) {
-          set({ error: err.message, loading: false });
+        } catch (err) {
+          set({ error: issueErrorMessage(err), loading: false });
           throw err;
         }
       },
@@ -148,8 +151,8 @@ export const useIssuesStore = create<IssuesState>()(
             loading: false
           }));
           return updatedIssue;
-        } catch (err: any) {
-          set({ error: err.message, loading: false });
+        } catch (err) {
+          set({ error: issueErrorMessage(err), loading: false });
           throw err;
         }
       },
@@ -163,8 +166,8 @@ export const useIssuesStore = create<IssuesState>()(
             currentIssue: state.currentIssue?.id === id ? null : state.currentIssue,
             loading: false
           }));
-        } catch (err: any) {
-          set({ error: err.message, loading: false });
+        } catch (err) {
+          set({ error: issueErrorMessage(err), loading: false });
         }
       },
 
@@ -193,8 +196,8 @@ export const useIssuesStore = create<IssuesState>()(
           }
 
           return newIssue;
-        } catch (err: any) {
-          set({ error: err.message, loading: false });
+        } catch (err) {
+          set({ error: issueErrorMessage(err), loading: false });
           throw err;
         }
       },
@@ -207,8 +210,8 @@ export const useIssuesStore = create<IssuesState>()(
             issues: state.issues.filter(i => !ids.includes(i.id)),
             loading: false
           }));
-        } catch (err: any) {
-          set({ error: err.message, loading: false });
+        } catch (err) {
+          set({ error: issueErrorMessage(err), loading: false });
         }
       },
 
@@ -220,8 +223,8 @@ export const useIssuesStore = create<IssuesState>()(
             issues: state.issues.map(i => ids.includes(i.id) ? { ...i, status } : i),
             loading: false
           }));
-        } catch (err: any) {
-          set({ error: err.message, loading: false });
+        } catch (err) {
+          set({ error: issueErrorMessage(err), loading: false });
         }
       },
 
@@ -233,8 +236,8 @@ export const useIssuesStore = create<IssuesState>()(
             issues: state.issues.map(i => ids.includes(i.id) ? { ...i, assigneeId } : i),
             loading: false
           }));
-        } catch (err: any) {
-          set({ error: err.message, loading: false });
+        } catch (err) {
+          set({ error: issueErrorMessage(err), loading: false });
         }
       },
 
@@ -253,8 +256,8 @@ export const useIssuesStore = create<IssuesState>()(
               totalPages: result.totalPages,
               loading: false
             });
-        } catch (err: any) {
-          set({ error: err.message, loading: false });
+        } catch (err) {
+          set({ error: issueErrorMessage(err), loading: false });
         }
       },
 
@@ -263,8 +266,8 @@ export const useIssuesStore = create<IssuesState>()(
         try {
           const analytics = await issuesApi.getIssueAnalytics();
           set({ analytics, loading: false });
-        } catch (err: any) {
-          set({ error: err.message, loading: false });
+        } catch (err) {
+          set({ error: issueErrorMessage(err), loading: false });
         }
       },
 
@@ -273,8 +276,8 @@ export const useIssuesStore = create<IssuesState>()(
         try {
           const comments = await issuesApi.getIssueComments(issueId);
           set({ comments, loading: false });
-        } catch (err: any) {
-          set({ error: err.message, loading: false });
+        } catch (err) {
+          set({ error: issueErrorMessage(err), loading: false });
         }
       },
 
@@ -286,8 +289,8 @@ export const useIssuesStore = create<IssuesState>()(
             comments: [...state.comments, comment],
             loading: false
           }));
-        } catch (err: any) {
-          set({ error: err.message, loading: false });
+        } catch (err) {
+          set({ error: issueErrorMessage(err), loading: false });
         }
       },
 
@@ -296,8 +299,8 @@ export const useIssuesStore = create<IssuesState>()(
         try {
           const links = await issuesApi.getIssueLinks(issueId);
           set({ links, loading: false });
-        } catch (err: any) {
-          set({ error: err.message, loading: false });
+        } catch (err) {
+          set({ error: issueErrorMessage(err), loading: false });
         }
       },
 
@@ -309,8 +312,8 @@ export const useIssuesStore = create<IssuesState>()(
             links: [...state.links, link],
             loading: false
           }));
-        } catch (err: any) {
-          set({ error: err.message, loading: false });
+        } catch (err) {
+          set({ error: issueErrorMessage(err), loading: false });
         }
       },
 
@@ -325,7 +328,7 @@ export const useIssuesStore = create<IssuesState>()(
             delete nextFilters[key];
             return;
           }
-          (nextFilters as any)[key] = value;
+          Object.assign(nextFilters, { [key]: value });
         });
 
         return {

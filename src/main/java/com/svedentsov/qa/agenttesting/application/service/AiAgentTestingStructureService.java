@@ -133,7 +133,7 @@ public class AiAgentTestingStructureService {
             String skillName = skillNames.get(i);
             AiAgentTestingSkill skill = skillRegistry.find(skillName).orElse(null);
             if (skill == null) {
-                warnings.add("Unknown skill: " + skillName);
+                warnings.add("Неизвестный навык: " + skillName);
                 steps.add(new ExecutionPlanStepDto(
                         i + 1,
                         skillName,
@@ -142,14 +142,14 @@ public class AiAgentTestingStructureService {
                         List.of(),
                         List.of(),
                         false,
-                        "Skill is not registered"
+                        "Навык не зарегистрирован"
                 ));
                 continue;
             }
             List<String> missingTools = skillRegistry.missingTools(skillName).stream().sorted().toList();
             boolean executable = missingTools.isEmpty();
             if (!executable) {
-                warnings.add("Skill " + skillName + " is missing tools: " + missingTools);
+                warnings.add("У навыка " + skillName + " отсутствуют инструменты: " + missingTools);
             }
             steps.add(new ExecutionPlanStepDto(
                     i + 1,
@@ -159,7 +159,7 @@ public class AiAgentTestingStructureService {
                     skill.getRequiredTools().stream().sorted().toList(),
                     missingTools,
                     executable,
-                    executable ? "Ready" : "Dependencies missing"
+                    executable ? "Готов" : "Отсутствуют зависимости"
             ));
         }
 
@@ -283,30 +283,30 @@ public class AiAgentTestingStructureService {
 
     private List<LayerDto> layers() {
         return List.of(
-                layer("API", "com.svedentsov.qa.agenttesting.api", "HTTP facade for overview, run details, and structure discovery",
-                        component("controller", "AiAgentTestingController", "api.controller", "Unified dashboard endpoints"),
-                        component("controller", "AgentTestbenchController", "api.controller", "Scenario/run/baseline endpoints"),
-                        component("controller", "AiAgentTestingStructureController", "api.controller", "Structure, capability, and dry-run endpoints"),
-                        component("dto", "AiAgentTesting*Dtos", "api.dto", "External response contracts"),
-                        component("dto", "AgentTestbenchDtos", "api.dto", "Testbench run and baseline contracts")),
-                layer("Application", "com.svedentsov.qa.agenttesting.application", "Use-case services and read models for the UI",
-                        component("service", "AgentTestbenchService", "application.service", "Database-backed testbench operations"),
-                        component("service", "AgentTestbenchProgressService", "application.service", "Run progress stream"),
-                        component("service", "AiAgentTestingOverviewService", "application.service", "Portfolio overview of agents and runs"),
-                        component("service", "AiAgentTestingRunDetailService", "application.service", "Run detail and comparison read model"),
-                        component("service", "AiAgentTestingScenarioDetailService", "application.service", "Scenario detail and approval workflow"),
-                        component("service", "AiAgentTestingStructureService", "application.service", "Module structure and execution planning")),
-                layer("Domain", "com.svedentsov.qa.agenttesting.domain", "Persistent testbench model and repository contracts",
-                        component("entity", "TestbenchScenarioPackage", "domain.catalog.entity", "Scenario package aggregate"),
-                        component("entity", "TestbenchScenarioVersion", "domain.catalog.entity", "Versioned input/oracle/policy bundle"),
-                        component("entity", "TestbenchRun", "domain.run.entity", "Run lifecycle snapshot"),
-                        component("repository", "*Repository", "domain.*.repository", "Reactive R2DBC access to agent_testbench tables")),
-                layer("Agent Testing Core", "com.svedentsov.qa.agenttesting.agent", "Deterministic testing skills, tools, and execution strategies",
-                        component("tool", "JsonShapeInspectionTool", "agent.tools", "Oracle/schema shape analysis"),
-                        component("tool", "PolicyConstraintTool", "agent.tools", "Policy checks"),
-                        component("skill", "ScenarioOracleValidationSkill", "agent.skills", "Expected behavior validation"),
-                        component("skill", "RiskSignalSynthesisSkill", "agent.skills", "Risk synthesis"),
-                        component("strategy", "AdaptiveAiAgentTestingExecutionStrategy", "agent.execution", "Adaptive quality plan execution"))
+                layer("API", "com.svedentsov.qa.agenttesting.api", "HTTP-фасад для обзора, деталей запусков и просмотра структуры",
+                        component("controller", "AiAgentTestingController", "api.controller", "Единые эндпоинты панели"),
+                        component("controller", "AgentTestbenchController", "api.controller", "Эндпоинты сценариев, запусков и базовых уровней"),
+                        component("controller", "AiAgentTestingStructureController", "api.controller", "Эндпоинты структуры, возможностей и пробного запуска"),
+                        component("dto", "AiAgentTesting*Dtos", "api.dto", "Внешние контракты ответов"),
+                        component("dto", "AgentTestbenchDtos", "api.dto", "Контракты запусков и базовых уровней стенда")),
+                layer("Приложение", "com.svedentsov.qa.agenttesting.application", "Сервисы сценариев использования и read-модели для UI",
+                        component("service", "AgentTestbenchService", "application.service", "Операции стенда с хранением в базе данных"),
+                        component("service", "AgentTestbenchProgressService", "application.service", "Поток прогресса запуска"),
+                        component("service", "AiAgentTestingOverviewService", "application.service", "Портфельный обзор агентов и запусков"),
+                        component("service", "AiAgentTestingRunDetailService", "application.service", "Read-модель деталей запуска и сравнения"),
+                        component("service", "AiAgentTestingScenarioDetailService", "application.service", "Детали сценария и workflow подтверждения"),
+                        component("service", "AiAgentTestingStructureService", "application.service", "Структура модуля и планирование выполнения")),
+                layer("Домен", "com.svedentsov.qa.agenttesting.domain", "Сохраняемая модель стенда и контракты репозиториев",
+                        component("entity", "TestbenchScenarioPackage", "domain.catalog.entity", "Агрегат пакета сценариев"),
+                        component("entity", "TestbenchScenarioVersion", "domain.catalog.entity", "Версионированный набор входа, оракула и политики"),
+                        component("entity", "TestbenchRun", "domain.run.entity", "Снимок жизненного цикла запуска"),
+                        component("repository", "*Repository", "domain.*.repository", "Реактивный R2DBC-доступ к таблицам agent_testbench")),
+                layer("Ядро тестирования агентов", "com.svedentsov.qa.agenttesting.agent", "Детерминированные навыки, инструменты и стратегии выполнения тестирования",
+                        component("tool", "JsonShapeInspectionTool", "agent.tools", "Анализ структуры оракула и схемы"),
+                        component("tool", "PolicyConstraintTool", "agent.tools", "Проверки политик"),
+                        component("skill", "ScenarioOracleValidationSkill", "agent.skills", "Проверка ожидаемого поведения"),
+                        component("skill", "RiskSignalSynthesisSkill", "agent.skills", "Сведение рисков"),
+                        component("strategy", "AdaptiveAiAgentTestingExecutionStrategy", "agent.execution", "Адаптивное выполнение плана качества"))
         );
     }
 

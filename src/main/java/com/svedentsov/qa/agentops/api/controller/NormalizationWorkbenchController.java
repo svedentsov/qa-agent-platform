@@ -26,14 +26,14 @@ import java.util.UUID;
 @RequestMapping("/api/v1/agentops/normalization")
 @RequiredArgsConstructor
 @Slf4j
-@Tag(name = "AgentOps Normalization Workbench", description = "Metric normalization inspection and simulation")
+@Tag(name = "Рабочая область нормализации AgentOps", description = "Проверка и симуляция нормализации метрик")
 public class NormalizationWorkbenchController {
 
     private final NormalizationWorkbenchService workbenchService;
     private final AgentOpsPermissionService permissionService;
 
     @GetMapping("/workbench")
-    @Operation(summary = "Get metric normalization workbench payload")
+    @Operation(summary = "Получить данные рабочей области нормализации метрик")
     public Mono<ResponseEntity<NormalizationWorkbenchResponse>> getWorkbench(
             @RequestParam(required = false) UUID modelVersionId,
             @RequestParam(required = false) UUID projectId,
@@ -43,13 +43,13 @@ public class NormalizationWorkbenchController {
                 .then(workbenchService.getWorkbench(modelVersionId, projectId, distributionDays))
                 .map(ResponseEntity::ok)
                 .doOnError(IllegalArgumentException.class, error ->
-                        log.warn("AgentOps normalization workbench rejected: modelVersionId={}, reason={}",
+                        log.warn("Рабочая область нормализации AgentOps отклонила запрос: modelVersionId={}, причина={}",
                                 modelVersionId, error.getMessage()))
                 .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.badRequest().build()));
     }
 
     @PutMapping("/workbench")
-    @Operation(summary = "Save metric normalization rule settings")
+    @Operation(summary = "Сохранить настройки правил нормализации метрик")
     public Mono<ResponseEntity<NormalizationWorkbenchResponse>> save(
             @RequestBody NormalizationWorkbenchSaveRequest request
     ) {
@@ -57,13 +57,13 @@ public class NormalizationWorkbenchController {
                 .then(workbenchService.save(request))
                 .map(ResponseEntity::ok)
                 .doOnError(IllegalArgumentException.class, error ->
-                        log.warn("AgentOps normalization save rejected: modelVersionId={}, reason={}",
+                        log.warn("Сохранение нормализации AgentOps отклонено: modelVersionId={}, причина={}",
                                 request == null ? null : request.modelVersionId(), error.getMessage()))
                 .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.badRequest().build()));
     }
 
     @PostMapping("/workbench/simulate")
-    @Operation(summary = "Simulate metric normalization values for the workbench")
+    @Operation(summary = "Симулировать значения нормализации метрик для рабочей области")
     public Mono<ResponseEntity<NormalizationWorkbenchSimulationResponse>> simulate(
             @RequestBody NormalizationWorkbenchSimulationRequest request
     ) {
@@ -71,7 +71,7 @@ public class NormalizationWorkbenchController {
                 .then(workbenchService.simulate(request))
                 .map(ResponseEntity::ok)
                 .doOnError(IllegalArgumentException.class, error ->
-                        log.warn("AgentOps normalization simulation rejected: modelVersionId={}, reason={}",
+                        log.warn("Симуляция нормализации AgentOps отклонена: modelVersionId={}, причина={}",
                                 request == null ? null : request.modelVersionId(), error.getMessage()))
                 .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.badRequest().build()));
     }

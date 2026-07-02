@@ -25,14 +25,14 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/v1/agentops")
 @RequiredArgsConstructor
-@Tag(name = "AgentOps Signal Domain Usage Matrix", description = "Signal by domain usage matrix")
+@Tag(name = "Матрица использования сигналов по доменам AgentOps", description = "Матрица использования сигналов по доменам")
 public class SignalDomainUsageMatrixController {
 
     private final SignalDomainUsageMatrixService matrixService;
     private final AgentOpsPermissionService permissionService;
 
     @GetMapping("/signal-domain-usage-matrix")
-    @Operation(summary = "Get signal by domain usage matrix")
+    @Operation(summary = "Получить матрицу использования сигналов по доменам")
     public Mono<SignalDomainUsageMatrixResponse> getMatrix(
             @RequestParam(required = false) String query,
             @RequestParam(required = false) String signalType,
@@ -54,7 +54,7 @@ public class SignalDomainUsageMatrixController {
     }
 
     @PutMapping("/signal-domain-usage-matrix/cells")
-    @Operation(summary = "Update a signal domain usage cell")
+    @Operation(summary = "Обновить ячейку использования сигнала в домене")
     public Mono<SignalDomainUsageMatrixResponse.CellDto> updateCell(@RequestBody SignalDomainUsageUpdateRequest request) {
         return permissionService.require("AGENTOPS_MODEL_EDIT")
                 .onErrorResume(AccessDeniedException.class, ignored -> permissionService.require("AGENTOPS_MANAGE"))

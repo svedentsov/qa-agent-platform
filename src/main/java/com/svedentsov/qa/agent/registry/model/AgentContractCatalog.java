@@ -13,8 +13,8 @@ public final class AgentContractCatalog {
             entry("documentation-analyzer", requiredString("documentContent")),
             entry("knowledge-to-test", requiredString("documentContent")),
             entry("test-scenario-extractor", requiredString("documentContent")),
-            entry("explainer", fields(requiredStringSpec("userQuestion"), requiredAny("technicalContext"))),
-            entry("read-only-checklist", fields(requiredStringSpec("userQuestion"), requiredAny("technicalContext"))),
+            entry("explainer", fields(requiredStringSpec("question"), requiredAny("context"))),
+            entry("read-only-checklist", fields(requiredStringSpec("question"), requiredAny("context"))),
             entry("bug-report-summarizer", requiredString("rawReportText")),
             entry("bug-duplicate-detector", requiredObject("bugReportSummary")),
             entry("bug-report-enhancer", fields(requiredObjectSpec("bugReportSummary"), requiredBoolean("isDuplicate"))),
@@ -133,7 +133,7 @@ public final class AgentContractCatalog {
             if (field.type() != null) {
                 fieldSchema.put("type", field.type());
             }
-            fieldSchema.put("description", "Workflow input field '" + field.name() + "' for " + agentName);
+            fieldSchema.put("description", "Входное поле workflow `" + field.name() + "` для агента `" + agentName + "`.");
             properties.put(field.name(), fieldSchema);
         }
 

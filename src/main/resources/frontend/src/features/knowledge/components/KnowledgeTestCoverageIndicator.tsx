@@ -132,7 +132,7 @@ export const KnowledgeTestRelationsList: React.FC<KnowledgeTestRelationsListProp
                 {relation.relationType === 'depends_on' && '🔗 Зависит от'}
               </span>
               {relation.createdByAi && (
-                <span className={styles.aiBadge} title="Создано AI">🤖</span>
+                <span className={styles.aiBadge} title="Создано ИИ">🤖</span>
               )}
               {relation.confidenceScore > 0 && (
                 <span className={styles.confidence}>

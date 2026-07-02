@@ -28,14 +28,14 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/agentops/signal-contracts")
 @RequiredArgsConstructor
-@Tag(name = "AgentOps Signal Contracts", description = "Versioned event schemas, validation and impact analysis for AgentOps signals")
+@Tag(name = "Контракты сигналов AgentOps", description = "Версионированные схемы событий, валидация и анализ влияния для сигналов AgentOps")
 public class SignalContractController {
 
     private final SignalContractRegistryService signalContractRegistryService;
     private final AgentOpsPermissionService permissionService;
 
     @GetMapping
-    @Operation(summary = "Search signal contracts")
+    @Operation(summary = "Найти контракты сигналов")
     public Mono<SignalContractResponse> searchContracts(
             @RequestParam(required = false) String query,
             @RequestParam(required = false) UUID sourceId,
@@ -60,21 +60,21 @@ public class SignalContractController {
     }
 
     @PostMapping
-    @Operation(summary = "Create signal contract")
+    @Operation(summary = "Создать контракт сигнала")
     public Mono<SignalContractResponse.SignalContractDetailResponse> createContract(@RequestBody SignalContractUpsertRequest request) {
         return permissionService.require("AGENTOPS_MANAGE")
                 .then(signalContractRegistryService.createContract(request));
     }
 
     @GetMapping("/{contractId}")
-    @Operation(summary = "Get signal contract details")
+    @Operation(summary = "Получить детали контракта сигнала")
     public Mono<SignalContractResponse.SignalContractDetailResponse> getContract(@PathVariable UUID contractId) {
         return permissionService.require("AGENTOPS_VIEW")
                 .then(signalContractRegistryService.getDetail(contractId));
     }
 
     @PostMapping("/{contractId}/versions")
-    @Operation(summary = "Create signal contract version")
+    @Operation(summary = "Создать версию контракта сигнала")
     public Mono<SignalContractResponse.SignalContractDetailResponse> createVersion(
             @PathVariable UUID contractId,
             @RequestBody SignalContractVersionUpsertRequest request
@@ -84,7 +84,7 @@ public class SignalContractController {
     }
 
     @GetMapping("/{contractId}/versions/compare")
-    @Operation(summary = "Compare two signal contract versions")
+    @Operation(summary = "Сравнить две версии контракта сигнала")
     public Mono<SignalContractResponse.SignalContractCompareResponse> compareVersions(
             @PathVariable UUID contractId,
             @RequestParam(required = false) UUID fromVersionId,
@@ -95,7 +95,7 @@ public class SignalContractController {
     }
 
     @PutMapping("/versions/{versionId}")
-    @Operation(summary = "Update signal contract version")
+    @Operation(summary = "Обновить версию контракта сигнала")
     public Mono<SignalContractResponse.SignalContractDetailResponse> updateVersion(
             @PathVariable UUID versionId,
             @RequestBody SignalContractVersionUpsertRequest request
@@ -105,7 +105,7 @@ public class SignalContractController {
     }
 
     @PostMapping("/versions/{versionId}/publish")
-    @Operation(summary = "Publish signal contract version")
+    @Operation(summary = "Опубликовать версию контракта сигнала")
     public Mono<SignalContractResponse.SignalContractDetailResponse> publishVersion(
             @PathVariable UUID versionId,
             @RequestParam(required = false) String requestedBy
@@ -115,7 +115,7 @@ public class SignalContractController {
     }
 
     @PostMapping("/versions/{versionId}/validate")
-    @Operation(summary = "Validate event payload against signal contract version")
+    @Operation(summary = "Проверить данные события по версии контракта сигнала")
     public Mono<SignalContractResponse.SignalContractValidationRunDto> validatePayload(
             @PathVariable UUID versionId,
             @RequestBody(required = false) SignalContractValidationRequest request

@@ -4,28 +4,60 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-@Schema(description = "Metadata about a user prompt applied to a chat message")
+@Schema(description = "Метаданные пользовательского промпта, примененного к сообщению чата")
 public record PromptUsageDto(
-        @Schema(description = "User prompt ID")
+        @Schema(description = "Идентификатор пользовательского промпта")
         @NotNull
         UUID promptId,
 
-        @Schema(description = "Prompt name at the time of use")
+        @Schema(description = "Название промпта на момент использования")
         @Size(max = 255)
-            String promptName,
+        String promptName,
 
-            @Schema(description = "Variable values used to render the prompt")
-            Map<String, Object> variables,
+        @Schema(description = "Значения переменных, использованные для рендера промпта")
+        Map<String, Object> variables,
 
-            @Schema(description = "Client-side hash of the rendered prompt content")
-            @Size(max = 128)
-            String renderedContentHash,
+        @Schema(description = "Клиентский хэш отрендеренного содержимого промпта")
+        @Size(max = 128)
+        String renderedContentHash,
 
-            @Schema(description = "How the prompt was inserted into the chat draft: insert, replace, or send")
-            @Size(max = 32)
-            String insertMode
-    ) {
+        @Schema(description = "Способ применения промпта в черновике чата: вставить, заменить или сразу отправить")
+        @Size(max = 32)
+        String insertMode
+) {
+    public PromptUsageDto {
+        variables = immutableVariables(variables);
     }
+
+    private static Map<String, Object> immutableVariables(Map<String, Object> values) {
+        if (values == null) {
+            return null;
+        }
+        Map<String, Object> snapshot = new LinkedHashMap<>();
+        values.forEach((key, value) -> snapshot.put(key, immutableJsonValue(value)));
+        return Collections.unmodifiableMap(snapshot);
+    }
+
+    private static Object immutableJsonValue(Object value) {
+        if (value instanceof Map<?, ?> map) {
+            Map<Object, Object> snapshot = new LinkedHashMap<>();
+            map.forEach((key, nestedValue) -> snapshot.put(key, immutableJsonValue(nestedValue)));
+            return Collections.unmodifiableMap(snapshot);
+        }
+        if (value instanceof List<?> list) {
+            List<Object> snapshot = new ArrayList<>(list.size());
+            for (Object item : list) {
+                snapshot.add(immutableJsonValue(item));
+            }
+            return Collections.unmodifiableList(snapshot);
+        }
+        return value;
+    }
+}

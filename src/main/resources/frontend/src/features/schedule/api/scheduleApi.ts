@@ -106,66 +106,66 @@ export const getJobs = async (params?: JobsParams): Promise<ScheduledJobResponse
   if (params?.page !== undefined) queryParams.set('page', String(params.page));
   if (params?.size !== undefined) queryParams.set('size', String(params.size));
   const query = queryParams.toString();
-  const response = await api.get(query ? `${BASE_URL}?${query}` : BASE_URL);
+  const response = await api.get<ScheduledJobResponse[]>(query ? `${BASE_URL}?${query}` : BASE_URL);
   return response.data;
 };
 
 export const getJob = async (id: number): Promise<ScheduledJobResponse> => {
-  const response = await api.get(`${BASE_URL}/${id}`);
+  const response = await api.get<ScheduledJobResponse>(`${BASE_URL}/${id}`);
   return response.data;
 };
 
 export const getJobSummary = async (id: number): Promise<ScheduledJobSummaryResponse> => {
-  const response = await api.get(`${BASE_URL}/${id}/summary`);
+  const response = await api.get<ScheduledJobSummaryResponse>(`${BASE_URL}/${id}/summary`);
   return response.data;
 };
 
 export const createJob = async (data: CreateScheduledJobRequest): Promise<ScheduledJobResponse> => {
-  const response = await api.post(BASE_URL, data);
+  const response = await api.post<ScheduledJobResponse>(BASE_URL, data);
   return response.data;
 };
 
 export const updateJob = async (id: number, data: UpdateScheduledJobRequest): Promise<ScheduledJobResponse> => {
-  const response = await api.patch(`${BASE_URL}/${id}`, data);
+  const response = await api.patch<ScheduledJobResponse>(`${BASE_URL}/${id}`, data);
   return response.data;
 };
 
 export const rescheduleJob = async (id: number, data: RescheduleJobRequest): Promise<ScheduledJobResponse> => {
-  const response = await api.patch(`${BASE_URL}/${id}/reschedule`, data);
+  const response = await api.patch<ScheduledJobResponse>(`${BASE_URL}/${id}/reschedule`, data);
   return response.data;
 };
 
 export const validateJob = async (data: CreateScheduledJobRequest, previewCount = 5): Promise<SchedulePreviewResponse> => {
-  const response = await api.post(`${BASE_URL}/validate?previewCount=${previewCount}`, data);
+  const response = await api.post<SchedulePreviewResponse>(`${BASE_URL}/validate?previewCount=${previewCount}`, data);
   return response.data;
 };
 
 export const previewJob = async (data: CreateScheduledJobRequest, previewCount = 5): Promise<SchedulePreviewResponse> => {
-  const response = await api.post(`${BASE_URL}/preview?previewCount=${previewCount}`, data);
+  const response = await api.post<SchedulePreviewResponse>(`${BASE_URL}/preview?previewCount=${previewCount}`, data);
   return response.data;
 };
 
 export const deleteJob = async (id: number): Promise<void> => {
-  await api.delete(`${BASE_URL}/${id}`);
+  await api.delete<void>(`${BASE_URL}/${id}`);
 };
 
 export const enableJob = async (id: number): Promise<ScheduledJobResponse> => {
-  const response = await api.patch(`${BASE_URL}/${id}/enable`);
+  const response = await api.patch<ScheduledJobResponse>(`${BASE_URL}/${id}/enable`);
   return response.data;
 };
 
 export const disableJob = async (id: number): Promise<ScheduledJobResponse> => {
-  const response = await api.patch(`${BASE_URL}/${id}/disable`);
+  const response = await api.patch<ScheduledJobResponse>(`${BASE_URL}/${id}/disable`);
   return response.data;
 };
 
 export const executeJob = async (id: number): Promise<JobExecutionResponse> => {
-  const response = await api.post(`${BASE_URL}/${id}/execute`);
+  const response = await api.post<JobExecutionResponse>(`${BASE_URL}/${id}/execute`);
   return response.data;
 };
 
 export const cancelJob = async (id: number): Promise<void> => {
-  await api.post(`${BASE_URL}/${id}/cancel`);
+  await api.post<void>(`${BASE_URL}/${id}/cancel`);
 };
 
 export const getJobExecutions = async (jobId: number, params?: ExecutionsParams): Promise<JobExecutionResponse[]> => {
@@ -173,7 +173,7 @@ export const getJobExecutions = async (jobId: number, params?: ExecutionsParams)
   if (params?.page !== undefined) queryParams.set('page', String(params.page));
   if (params?.size !== undefined) queryParams.set('size', String(params.size));
   const query = queryParams.toString();
-  const response = await api.get(`${BASE_URL}/${jobId}/executions${query ? '?' + query : ''}`);
+  const response = await api.get<JobExecutionResponse[]>(`${BASE_URL}/${jobId}/executions${query ? '?' + query : ''}`);
   return response.data;
 };
 
@@ -189,22 +189,22 @@ export const getJobExecutionHistory = async (
   if (params?.size !== undefined) queryParams.set('size', String(params.size));
   if (params?.sort) queryParams.set('sort', params.sort);
   const query = queryParams.toString();
-  const response = await api.get(`${BASE_URL}/${jobId}/executions/history${query ? '?' + query : ''}`);
+  const response = await api.get<JobExecutionHistoryResponse>(`${BASE_URL}/${jobId}/executions/history${query ? '?' + query : ''}`);
   return response.data;
 };
 
 export const getExecutionDetail = async (executionId: number): Promise<JobExecutionDetailResponse> => {
-  const response = await api.get(`${BASE_URL}/executions/${executionId}`);
+  const response = await api.get<JobExecutionDetailResponse>(`${BASE_URL}/executions/${executionId}`);
   return response.data;
 };
 
 export const getExecutionAttempts = async (executionId: number): Promise<ExecutionAttemptTimelineItem[]> => {
-  const response = await api.get(`${BASE_URL}/executions/${executionId}/attempts`);
+  const response = await api.get<ExecutionAttemptTimelineItem[]>(`${BASE_URL}/executions/${executionId}/attempts`);
   return response.data;
 };
 
 export const getExecutionArtifacts = async (executionId: number): Promise<JobExecutionArtifactResponse[]> => {
-  const response = await api.get(`${BASE_URL}/executions/${executionId}/artifacts`);
+  const response = await api.get<JobExecutionArtifactResponse[]>(`${BASE_URL}/executions/${executionId}/artifacts`);
   return response.data;
 };
 
@@ -216,7 +216,7 @@ export const getExecutionLogs = async (
   if (params?.page !== undefined) queryParams.set('page', String(params.page));
   if (params?.size !== undefined) queryParams.set('size', String(params.size));
   const query = queryParams.toString();
-  const response = await api.get(`${BASE_URL}/executions/${executionId}/logs${query ? '?' + query : ''}`);
+  const response = await api.get<JobExecutionLogResponse>(`${BASE_URL}/executions/${executionId}/logs${query ? '?' + query : ''}`);
   return response.data;
 };
 
@@ -228,17 +228,17 @@ export const getScheduleAudit = async (
   if (params?.page !== undefined) queryParams.set('page', String(params.page));
   if (params?.size !== undefined) queryParams.set('size', String(params.size));
   const query = queryParams.toString();
-  const response = await api.get(`${BASE_URL}/${jobId}/audit${query ? '?' + query : ''}`);
+  const response = await api.get<ScheduleAuditResponse>(`${BASE_URL}/${jobId}/audit${query ? '?' + query : ''}`);
   return response.data;
 };
 
 export const copyScheduleParameters = async (jobId: number): Promise<ScheduleParameterCopyResponse> => {
-  const response = await api.post(`${BASE_URL}/${jobId}/parameters/copy`);
+  const response = await api.post<ScheduleParameterCopyResponse>(`${BASE_URL}/${jobId}/parameters/copy`);
   return response.data;
 };
 
 export const getStats = async (): Promise<JobStatsResponse> => {
-  const response = await api.get(`${BASE_URL}/stats`);
+  const response = await api.get<JobStatsResponse>(`${BASE_URL}/stats`);
   return response.data;
 };
 
@@ -255,27 +255,27 @@ export const getScheduleMappings = async (params?: ScheduleMappingsParams): Prom
   if (params?.size !== undefined) queryParams.set('size', String(params.size));
   if (params?.sort) queryParams.set('sort', params.sort);
   const query = queryParams.toString();
-  const response = await api.get(`${BASE_URL}/mappings${query ? '?' + query : ''}`);
+  const response = await api.get<ScheduleMappingRow[]>(`${BASE_URL}/mappings${query ? '?' + query : ''}`);
   return response.data;
 };
 
 export const getScheduleMapping = async (jobId: number): Promise<ScheduleMappingDetail> => {
-  const response = await api.get(`${BASE_URL}/mappings/${jobId}`);
+  const response = await api.get<ScheduleMappingDetail>(`${BASE_URL}/mappings/${jobId}`);
   return response.data;
 };
 
 export const validateScheduleMapping = async (jobId: number): Promise<ScheduleMappingValidationResponse> => {
-  const response = await api.post(`${BASE_URL}/mappings/${jobId}/validate`);
+  const response = await api.post<ScheduleMappingValidationResponse>(`${BASE_URL}/mappings/${jobId}/validate`);
   return response.data;
 };
 
 export const enableScheduleMapping = async (jobId: number): Promise<ScheduleMappingDetail> => {
-  const response = await api.patch(`${BASE_URL}/mappings/${jobId}/enable`);
+  const response = await api.patch<ScheduleMappingDetail>(`${BASE_URL}/mappings/${jobId}/enable`);
   return response.data;
 };
 
 export const disableScheduleMapping = async (jobId: number): Promise<ScheduleMappingDetail> => {
-  const response = await api.patch(`${BASE_URL}/mappings/${jobId}/disable`);
+  const response = await api.patch<ScheduleMappingDetail>(`${BASE_URL}/mappings/${jobId}/disable`);
   return response.data;
 };
 
@@ -292,17 +292,17 @@ export const getScheduleTimeline = async (params: ScheduleTimelineParams): Promi
   if (params.projectId) queryParams.set('projectId', params.projectId);
   appendAll(queryParams, 'targetType', params.targetType);
   if (params.query) queryParams.set('query', params.query);
-  const response = await api.get(`${BASE_URL}/timeline?${queryParams.toString()}`);
+  const response = await api.get<ScheduleTimelineResponse>(`${BASE_URL}/timeline?${queryParams.toString()}`);
   return response.data;
 };
 
 export const getScheduleResources = async (): Promise<ScheduleResourcePoolResponse[]> => {
-  const response = await api.get(`${BASE_URL}/resources`);
+  const response = await api.get<ScheduleResourcePoolResponse[]>(`${BASE_URL}/resources`);
   return response.data;
 };
 
 export const getJobResources = async (jobId: number): Promise<ScheduleResourceRequirementResponse[]> => {
-  const response = await api.get(`${BASE_URL}/${jobId}/resources`);
+  const response = await api.get<ScheduleResourceRequirementResponse[]>(`${BASE_URL}/${jobId}/resources`);
   return response.data;
 };
 
@@ -310,7 +310,7 @@ export const replaceJobResources = async (
   jobId: number,
   data: ScheduleResourceRequirementRequest[]
 ): Promise<ScheduleResourceRequirementResponse[]> => {
-  const response = await api.put(`${BASE_URL}/${jobId}/resources`, data);
+  const response = await api.put<ScheduleResourceRequirementResponse[]>(`${BASE_URL}/${jobId}/resources`, data);
   return response.data;
 };
 
@@ -323,7 +323,7 @@ export const getReliabilityLoadDashboard = async (
   if (params?.to) queryParams.set('to', params.to);
   if (params?.limit !== undefined) queryParams.set('limit', String(params.limit));
   const query = queryParams.toString();
-  const response = await api.get(`${BASE_URL}/reliability-load${query ? '?' + query : ''}`);
+  const response = await api.get<ScheduleReliabilityLoadDashboardResponse>(`${BASE_URL}/reliability-load${query ? '?' + query : ''}`);
   return response.data;
 };
 
@@ -332,7 +332,7 @@ export const getFailureDashboard = async (
 ): Promise<ScheduleFailureDashboardResponse> => {
   const queryParams = failureQueryParams(params);
   const query = queryParams.toString();
-  const response = await api.get(`${BASE_URL}/failures${query ? '?' + query : ''}`);
+  const response = await api.get<ScheduleFailureDashboardResponse>(`${BASE_URL}/failures${query ? '?' + query : ''}`);
   return response.data;
 };
 
@@ -342,32 +342,32 @@ export const getFailureDetail = async (
 ): Promise<ScheduledJobFailureDetail> => {
   const queryParams = failureQueryParams(params);
   const query = queryParams.toString();
-  const response = await api.get(`${BASE_URL}/failures/${executionId}${query ? '?' + query : ''}`);
+  const response = await api.get<ScheduledJobFailureDetail>(`${BASE_URL}/failures/${executionId}${query ? '?' + query : ''}`);
   return response.data;
 };
 
 export const retryFailureNow = async (executionId: number): Promise<ScheduleFailureActionResponse> => {
-  const response = await api.post(`${BASE_URL}/failures/${executionId}/retry-now`);
+  const response = await api.post<ScheduleFailureActionResponse>(`${BASE_URL}/failures/${executionId}/retry-now`);
   return response.data;
 };
 
 export const cancelFailure = async (executionId: number): Promise<ScheduleFailureActionResponse> => {
-  const response = await api.post(`${BASE_URL}/failures/${executionId}/cancel`);
+  const response = await api.post<ScheduleFailureActionResponse>(`${BASE_URL}/failures/${executionId}/cancel`);
   return response.data;
 };
 
 export const escalateFailure = async (executionId: number): Promise<ScheduleFailureActionResponse> => {
-  const response = await api.post(`${BASE_URL}/failures/${executionId}/escalate`);
+  const response = await api.post<ScheduleFailureActionResponse>(`${BASE_URL}/failures/${executionId}/escalate`);
   return response.data;
 };
 
 export const createFailureIssue = async (executionId: number): Promise<ScheduleFailureActionResponse> => {
-  const response = await api.post(`${BASE_URL}/failures/${executionId}/issue`);
+  const response = await api.post<ScheduleFailureActionResponse>(`${BASE_URL}/failures/${executionId}/issue`);
   return response.data;
 };
 
 export const updateJobTimeout = async (jobId: number, timeoutMs: number): Promise<ScheduleFailureActionResponse> => {
-  const response = await api.patch(`${BASE_URL}/jobs/${jobId}/timeout`, { timeoutMs });
+  const response = await api.patch<ScheduleFailureActionResponse>(`${BASE_URL}/jobs/${jobId}/timeout`, { timeoutMs });
   return response.data;
 };
 

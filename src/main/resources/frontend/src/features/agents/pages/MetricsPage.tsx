@@ -1,4 +1,4 @@
-// Metrics Analytics Page
+// Страница аналитики метрик
 import React, { useState } from 'react';
 import { 
   Card, 
@@ -38,14 +38,24 @@ import {
   DownloadOutlined
 } from '@ant-design/icons';
 import { useAgentMetrics } from '../hooks/useAgentMetrics';
-import { AgentMetricItem, ModelMetrics, ExecutionStatus } from '../types';
+import { AgentMetricItem, ExecutionStatus } from '../types';
 
 const { Title, Text } = Typography;
 const { RangePicker } = DatePicker;
 
 const { Option } = Select;
 
-// Status color mapping
+const statusLabels: Record<ExecutionStatus, string> = {
+  COMPLETED: 'Завершено',
+  FAILED: 'Ошибка',
+  RUNNING: 'Выполняется',
+  STARTED: 'Запущено',
+  QUEUED: 'В очереди',
+  TIMEOUT: 'Тайм-аут',
+  CANCELLED: 'Отменено',
+};
+
+// Цвета статусов
 const getStatusColor = (status?: ExecutionStatus): string => {
   switch (status) {
     case 'COMPLETED': return 'success';
@@ -80,21 +90,21 @@ export const MetricsPage: React.FC = () => {
   if (error) {
     return (
       <Card>
-        <Text type="danger">Error loading metrics: {error.message}</Text>
-        <Button onClick={refetch} style={{ marginLeft: 16 }}>Retry</Button>
+        <Text type="danger">Ошибка загрузки метрик: {error.message}</Text>
+        <Button onClick={refetch} style={{ marginLeft: 16 }}>Повторить</Button>
       </Card>
     );
   }
 
-  // Prepare data for execution trend chart
+  // Готовим данные для графика выполнений.
   const executionTrendData = summary?.agentMetrics?.map(agent => ({
     name: agent.agentName,
     executions: agent.executionCount,
     successRate: agent.successRate,
-    avgDuration: Math.round(agent.avgDurationMs / 1000), // convert to seconds
+    avgDuration: Math.round(agent.avgDurationMs / 1000), // переводим в секунды
   })) || [];
 
-  // Prepare data for performance comparison
+  // Готовим данные для сравнения производительности.
   const performanceData = summary?.agentMetrics?.map(agent => ({
     name: agent.agentName.length > 12 ? agent.agentName.substring(0, 12) + '...' : agent.agentName,
     duration: Math.round(agent.avgDurationMs / 1000),
@@ -103,7 +113,7 @@ export const MetricsPage: React.FC = () => {
 
   return (
     <div className="metrics-page">
-      {/* Filters */}
+      {/* Фильтры */}
       <Card style={{ marginBottom: 24 }}>
         <Space wrap>
           <Select
@@ -111,9 +121,9 @@ export const MetricsPage: React.FC = () => {
             onChange={setGranularity}
             style={{ width: 120 }}
           >
-            <Option value="hourly">Hourly</Option>
-            <Option value="daily">Daily</Option>
-            <Option value="weekly">Weekly</Option>
+            <Option value="hourly">По часам</Option>
+            <Option value="daily">По дням</Option>
+            <Option value="weekly">По неделям</Option>
           </Select>
           <RangePicker 
             showTime
@@ -127,10 +137,10 @@ export const MetricsPage: React.FC = () => {
             }}
           />
           <Button icon={<ReloadOutlined />} onClick={refetch}>
-            Refresh
+            Обновить
           </Button>
           <Button icon={<DownloadOutlined />}>
-            Export
+            Экспорт
           </Button>
         </Space>
       </Card>
@@ -141,12 +151,12 @@ export const MetricsPage: React.FC = () => {
         </div>
       ) : (
         <>
-          {/* Summary Stats */}
+          {/* Сводная статистика */}
           <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
             <Col xs={24} sm={12} md={6}>
               <Card>
                 <Statistic
-                  title="Total Agents"
+                  title="Всего агентов"
                   value={summary?.totalAgents || 0}
                   prefix={<ApiOutlined />}
                 />
@@ -155,7 +165,7 @@ export const MetricsPage: React.FC = () => {
             <Col xs={24} sm={12} md={6}>
               <Card>
                 <Statistic
-                  title="Total Executions"
+                  title="Всего выполнений"
                   value={summary?.totalExecutions || 0}
                   prefix={<RocketOutlined />}
                 />
@@ -164,7 +174,7 @@ export const MetricsPage: React.FC = () => {
             <Col xs={24} sm={12} md={6}>
               <Card>
                 <Statistic
-                  title="Success Rate"
+                  title="Доля успеха"
                   value={summary?.successRate || 0}
                   precision={1}
                   suffix="%"
@@ -176,7 +186,7 @@ export const MetricsPage: React.FC = () => {
             <Col xs={24} sm={12} md={6}>
               <Card>
                 <Statistic
-                  title="Avg Duration"
+                  title="Средняя длительность"
                   value={summary?.avgDurationMs ? (summary.avgDurationMs / 1000).toFixed(1) : 0}
                   suffix="s"
                   prefix={<ClockCircleOutlined />}
@@ -185,11 +195,11 @@ export const MetricsPage: React.FC = () => {
             </Col>
           </Row>
 
-          {/* Charts Row 1 */}
+          {/* Первая строка графиков */}
           <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
-            {/* Execution Comparison */}
+            {/* Сравнение выполнений */}
             <Col xs={24} lg={12}>
-              <Card title="Executions by Agent">
+              <Card title="Выполнения по агентам">
                 <ResponsiveContainer width="100%" height={300}>
                   <BarChart data={executionTrendData.slice(0, 8)}>
                     <CartesianGrid strokeDasharray="3 3" />
@@ -197,38 +207,38 @@ export const MetricsPage: React.FC = () => {
                     <YAxis />
                     <Tooltip />
                     <Legend />
-                    <Bar dataKey="executions" fill="#1890ff" name="Executions" />
-                    <Bar dataKey="successRate" fill="#52c41a" name="Success Rate %" />
+                    <Bar dataKey="executions" fill="#1890ff" name="Выполнения" />
+                    <Bar dataKey="successRate" fill="#52c41a" name="Доля успеха, %" />
                   </BarChart>
                 </ResponsiveContainer>
               </Card>
             </Col>
 
-            {/* Performance by Agent */}
+            {/* Производительность по агентам */}
             <Col xs={24} lg={12}>
-              <Card title="Average Duration by Agent (seconds)">
+              <Card title="Средняя длительность по агентам (секунды)">
                 <ResponsiveContainer width="100%" height={300}>
                   <BarChart data={performanceData.slice(0, 8)} layout="vertical">
                     <CartesianGrid strokeDasharray="3 3" />
                     <XAxis type="number" />
                     <YAxis dataKey="name" type="category" width={100} tick={{ fontSize: 10 }} />
-                    <Tooltip formatter={(value: number) => `${value}s`} />
-                    <Bar dataKey="duration" fill="#faad14" name="Avg Duration (s)" />
+                    <Tooltip formatter={(value: number) => `${value} с`} />
+                    <Bar dataKey="duration" fill="#faad14" name="Средняя длительность (с)" />
                   </BarChart>
                 </ResponsiveContainer>
               </Card>
             </Col>
           </Row>
 
-          {/* Agent Performance Table */}
-          <Card title="Detailed Agent Performance">
+          {/* Таблица производительности агентов */}
+          <Card title="Детальная производительность агентов">
             <Table
               dataSource={summary?.agentMetrics || []}
               rowKey="agentId"
               pagination={{ pageSize: 10 }}
               columns={[
                 {
-                  title: 'Agent',
+                  title: 'Агент',
                   dataIndex: 'agentName',
                   key: 'agentName',
                   render: (name: string, record: AgentMetricItem) => (
@@ -239,14 +249,14 @@ export const MetricsPage: React.FC = () => {
                   ),
                 },
                 {
-                  title: 'Executions',
+                  title: 'Выполнения',
                   dataIndex: 'executionCount',
                   key: 'executionCount',
                   align: 'right',
                   sorter: (a: AgentMetricItem, b: AgentMetricItem) => a.executionCount - b.executionCount,
                 },
                 {
-                  title: 'Success Rate',
+                  title: 'Доля успеха',
                   dataIndex: 'successRate',
                   key: 'successRate',
                   align: 'right',
@@ -260,22 +270,22 @@ export const MetricsPage: React.FC = () => {
                   sorter: (a: AgentMetricItem, b: AgentMetricItem) => a.successRate - b.successRate,
                 },
                 {
-                  title: 'Avg Duration',
+                  title: 'Средняя длительность',
                   dataIndex: 'avgDurationMs',
                   key: 'avgDurationMs',
                   align: 'right',
-                  render: (ms: number) => `${(ms / 1000).toFixed(1)}s`,
+                  render: (ms: number) => `${(ms / 1000).toFixed(1)} с`,
                   sorter: (a: AgentMetricItem, b: AgentMetricItem) => a.avgDurationMs - b.avgDurationMs,
                 },
                 {
-                  title: 'Total Tokens',
+                  title: 'Всего токенов',
                   dataIndex: 'totalTokens',
                   key: 'totalTokens',
                   align: 'right',
                   render: (tokens: number) => tokens.toLocaleString(),
                 },
                 {
-                  title: 'Total Cost',
+                  title: 'Общая стоимость',
                   dataIndex: 'totalCostUsd',
                   key: 'totalCostUsd',
                   align: 'right',
@@ -283,15 +293,15 @@ export const MetricsPage: React.FC = () => {
                   sorter: (a: AgentMetricItem, b: AgentMetricItem) => a.totalCostUsd - b.totalCostUsd,
                 },
                 {
-                  title: 'Last Status',
+                  title: 'Последний статус',
                   dataIndex: 'lastStatus',
                   key: 'lastStatus',
                   render: (status?: ExecutionStatus) => (
-                    <Tag color={getStatusColor(status)}>{status || 'N/A'}</Tag>
+                    <Tag color={getStatusColor(status)}>{status ? (statusLabels[status] ?? status) : 'Нет данных'}</Tag>
                   ),
                 },
                 {
-                  title: 'Last Run',
+                  title: 'Последний запуск',
                   dataIndex: 'lastExecutedAt',
                   key: 'lastExecutedAt',
                   render: (time?: string) => time ? new Date(time).toLocaleString('ru-RU') : '-',
@@ -300,9 +310,9 @@ export const MetricsPage: React.FC = () => {
             />
           </Card>
 
-          {/* Model Performance */}
+          {/* Производительность моделей */}
           {summary?.modelMetrics && Object.keys(summary.modelMetrics).length > 0 && (
-            <Card title="Performance by Model" style={{ marginTop: 24 }}>
+            <Card title="Производительность по моделям" style={{ marginTop: 24 }}>
               <Table
                 dataSource={Object.entries(summary.modelMetrics).map(([name, metrics]) => ({
                   modelName: name,
@@ -312,39 +322,39 @@ export const MetricsPage: React.FC = () => {
                 pagination={false}
                 columns={[
                   {
-                    title: 'Model',
+                    title: 'Модель',
                     dataIndex: 'modelName',
                     key: 'modelName',
                   },
                   {
-                    title: 'Executions',
+                    title: 'Выполнения',
                     dataIndex: 'executionCount',
                     key: 'executionCount',
                     align: 'right',
                   },
                   {
-                    title: 'Avg Duration',
+                    title: 'Средняя длительность',
                     dataIndex: 'avgDurationMs',
                     key: 'avgDurationMs',
                     align: 'right',
-                    render: (ms: number) => `${(ms / 1000).toFixed(1)}s`,
+                    render: (ms: number) => `${(ms / 1000).toFixed(1)} с`,
                   },
                   {
-                    title: 'Total Tokens',
+                    title: 'Всего токенов',
                     dataIndex: 'totalTokens',
                     key: 'totalTokens',
                     align: 'right',
                     render: (tokens: number) => tokens.toLocaleString(),
                   },
                   {
-                    title: 'Total Cost',
+                    title: 'Общая стоимость',
                     dataIndex: 'totalCostUsd',
                     key: 'totalCostUsd',
                     align: 'right',
                     render: (cost: number) => `$${cost.toFixed(4)}`,
                   },
                   {
-                    title: 'Cost per 1K tokens',
+                    title: 'Стоимость за 1 тыс. токенов',
                     dataIndex: 'costPer1kTokens',
                     key: 'costPer1kTokens',
                     align: 'right',

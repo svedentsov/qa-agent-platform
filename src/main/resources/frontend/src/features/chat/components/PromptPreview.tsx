@@ -7,7 +7,7 @@ interface PromptPreviewProps {
 
 export const PromptPreview: FC<PromptPreviewProps> = ({ text }) => (
     <div className={styles.preview}>
-        <span className={styles.label}>Preview</span>
+        <span className={styles.label}>Предпросмотр</span>
         <div className={styles.previewText}>{text}</div>
     </div>
 );

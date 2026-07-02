@@ -25,18 +25,44 @@
     flex: 0 0 auto;
 }
 
-/* Table Wrapper - как в TestCasesPage */
-.tableWrapper.tableWrapper {
+.tableBlock {
     flex: 1;
     min-height: 0;
-    margin: var(--density-gap) var(--page-side-padding) !important;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    margin: var(--density-gap) var(--page-side-padding);
     box-sizing: border-box;
     width: calc(100% - (2 * var(--page-side-padding)));
     max-width: calc(100% - (2 * var(--page-side-padding)));
+}
+
+.tableSurface {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
     background: hsl(var(--card));
     border: 1px solid hsl(var(--border-subtle));
     border-radius: var(--radius);
     overflow: hidden;
+}
+
+/* Table Wrapper - как в TestCasesPage */
+.tableWrapper.tableWrapper {
+    flex: 1;
+    min-height: 0;
+    margin: 0 !important;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    background: hsl(var(--background));
+    border: none;
+    border-radius: 0;
+    overflow: auto;
 }
 
 /* Dropdown Menu для кнопки Создать */

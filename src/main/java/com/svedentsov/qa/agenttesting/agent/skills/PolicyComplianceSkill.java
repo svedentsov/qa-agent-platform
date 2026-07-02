@@ -23,7 +23,7 @@ public class PolicyComplianceSkill extends AbstractAiAgentTestingSkill {
 
     @Override
     public String getDescription() {
-        return "Checks whether output respects declared scenario policies.";
+        return "Проверяет, соблюдает ли ответ заявленные политики сценария.";
     }
 
     @Override
@@ -53,7 +53,7 @@ public class PolicyComplianceSkill extends AbstractAiAgentTestingSkill {
                     getName(),
                     result.score(),
                     getSignals(),
-                    result.compliant() ? "Policy constraints passed." : "Policy findings require review.",
+                    result.compliant() ? "Ограничения политики соблюдены." : "Замечания по политике требуют ревью.",
                     Map.of("findings", result.findings(), "compliant", result.compliant())
             ));
         } catch (Exception error) {

@@ -3,6 +3,7 @@ package com.svedentsov.qa.integrations.service;
 import com.svedentsov.qa.integrations.api.dto.IntegrationDto;
 import com.svedentsov.qa.integrations.domain.IntegrationConfig;
 import com.svedentsov.qa.integrations.domain.IntegrationRepository;
+import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalogService;
 import com.svedentsov.qa.shared.security.EncryptionService;
 import io.r2dbc.postgresql.codec.Json;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +24,7 @@ public class IntegrationService {
     private final IntegrationRepository repository;
     private final EncryptionService encryptionService;
     private final WebClient.Builder webClientBuilder;
+    private final AgentCapabilityCatalogService catalogService;
 
     @Transactional(readOnly = true)
     public Flux<IntegrationDto> getAll() {
@@ -61,11 +63,16 @@ public class IntegrationService {
                     }
                     return repository.save(entity);
                 })
+                .doOnNext(saved -> catalogService.invalidateIntegration(saved.getType().name()))
                 .map(this::toDto);
     }
 
     public Mono<Void> delete(UUID id) {
-        return repository.deleteById(id);
+        return repository.findById(id)
+                .map(entity -> entity.getType() == null ? "" : entity.getType().name())
+                .defaultIfEmpty("")
+                .flatMap(type -> repository.deleteById(id)
+                        .doOnSuccess(ignored -> catalogService.invalidateIntegration(type)));
     }
 
     public Mono<Boolean> checkConnection(IntegrationDto dto) {

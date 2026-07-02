@@ -7,8 +7,11 @@ import { App as ChatApp } from './App';
 import { WelcomePage } from '../../pages/WelcomePage';
 import styles from './ChatPage.module.css';
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 export function ChatPage() {
     const { sessionId, navigate, search } = useRouter();
+    const effectiveSessionId = sessionId && UUID_PATTERN.test(sessionId) ? sessionId : null;
     const [hasRedirected, setHasRedirected] = useState(false);
     const [isChatSidebarOpen, setIsChatSidebarOpen] = useState(() => (
         typeof window === 'undefined' ? true : window.innerWidth > 900
@@ -28,7 +31,7 @@ export function ChatPage() {
         if (typeof window !== 'undefined' && window.matchMedia('(max-width: 900px)').matches) {
             closeChatSidebar();
         }
-    }, [closeChatSidebar, sessionId]);
+    }, [closeChatSidebar, effectiveSessionId]);
 
     useEffect(() => {
         if (!isChatSidebarOpen) {
@@ -60,15 +63,15 @@ export function ChatPage() {
     }, [closeChatSidebar, createChat, navigate, setChatSidebarSearchTerm]);
 
     const handleRenameChatFromHeader = useCallback((newName: string) => {
-        if (!sessionId) {
+        if (!effectiveSessionId) {
             return;
         }
 
-        renameChat({ sessionId, newName });
-    }, [renameChat, sessionId]);
+        renameChat({ sessionId: effectiveSessionId, newName });
+    }, [effectiveSessionId, renameChat]);
 
-    const currentChatTitle = sessionId
-        ? sessions.find(session => session.sessionId === sessionId)?.chatName
+    const currentChatTitle = effectiveSessionId
+        ? sessions.find(session => session.sessionId === effectiveSessionId)?.chatName
         : undefined;
 
     const renderChatLayout = (content: React.ReactNode) => (
@@ -82,7 +85,7 @@ export function ChatPage() {
                     />
                 )}
                 <div className={`${styles.chatSidebarLayer} ${isChatSidebarOpen ? styles.chatSidebarLayerOpen : styles.chatSidebarLayerCollapsed}`}>
-                    <ChatSidebar currentSessionId={sessionId} />
+                    <ChatSidebar currentSessionId={effectiveSessionId} />
                 </div>
                 {content}
             </div>
@@ -90,7 +93,7 @@ export function ChatPage() {
     );
 
     useEffect(() => {
-        if (sessionId || isLoading || hasRedirected) {
+        if (effectiveSessionId || isLoading || hasRedirected) {
             return;
         }
 
@@ -103,12 +106,6 @@ export function ChatPage() {
             navigate(`/chat?${params.toString()}`);
         };
 
-        if (sessions.length > 0) {
-            navigateToSession(sessions[0].sessionId);
-            setHasRedirected(true);
-            return;
-        }
-
         if (promptId) {
             setHasRedirected(true);
             void createChat().then((newChat) => {
@@ -117,10 +114,16 @@ export function ChatPage() {
             return;
         }
 
-        setHasRedirected(true);
-    }, [createChat, hasRedirected, isLoading, navigate, search, sessionId, sessions]);
+        if (sessions.length > 0) {
+            navigateToSession(sessions[0].sessionId);
+            setHasRedirected(true);
+            return;
+        }
 
-    if (!sessionId && isLoading) {
+        setHasRedirected(true);
+    }, [createChat, effectiveSessionId, hasRedirected, isLoading, navigate, search, sessions]);
+
+    if (!effectiveSessionId && isLoading) {
         return renderChatLayout(
             <div className={styles.chatLoadingContainer}>
                 <div className={styles.chatLoadingSpinner} />
@@ -128,14 +131,14 @@ export function ChatPage() {
         );
     }
 
-    if (!sessionId && !isLoading && sessions.length === 0) {
+    if (!effectiveSessionId && !isLoading && sessions.length === 0) {
         return renderChatLayout(<WelcomePage />);
     }
 
-    if (sessionId) {
+    if (effectiveSessionId) {
         return renderChatLayout(
             <ChatApp
-                sessionId={sessionId}
+                sessionId={effectiveSessionId}
                 chatTitle={currentChatTitle}
                 isChatSidebarOpen={isChatSidebarOpen}
                 onToggleChatSidebar={toggleChatSidebar}

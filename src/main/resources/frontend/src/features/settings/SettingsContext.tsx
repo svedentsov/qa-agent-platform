@@ -27,7 +27,7 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
 export const useSettingsContext = () => {
     const context = useContext(SettingsContext);
     if (!context) {
-        throw new Error('useSettingsContext must be used within a SettingsProvider');
+        throw new Error('useSettingsContext должен использоваться внутри SettingsProvider');
     }
     return context;
 };

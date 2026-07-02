@@ -54,7 +54,7 @@ public class RagAgentOpsRuntimeRecorder {
                         .concatMap(decision -> persistClaim(command, decision, completedAt)))
                 .then()
                 .onErrorResume(error -> {
-                    log.warn("Failed to persist RAG runtime into AgentOps for run {}: {}", command.runId(), error.getMessage());
+                    log.warn("Не удалось сохранить выполнение RAG в AgentOps для запуска {}: {}", command.runId(), error.getMessage());
                     return Mono.empty();
                 });
     }

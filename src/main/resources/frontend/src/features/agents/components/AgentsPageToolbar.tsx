@@ -1,5 +1,5 @@
 import React, { FC, useRef, useEffect } from 'react';
-import { AgentLevel, AgentCategory } from '../../../types';
+import type { AgentCategory, AgentLevel } from '../types';
 import { useAgentsPageStore, useFilteredAgents } from '../useAgentsPageStore';
 import { useSlidingHighlight } from '../../../hooks/useSlidingHighlight';
 import { SearchInput } from '../../../components/SearchInput';

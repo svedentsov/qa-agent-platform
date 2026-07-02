@@ -42,9 +42,7 @@ public class TestCaseImportExportService {
     private final TestCaseMapper mapper;
     private final ObjectMapper objectMapper;
 
-    private static final int EXPECTED_CSV_COLUMNS = 11;
-    private static final int LEGACY_CSV_COLUMNS = 11;
-    private static final int MODERN_CSV_COLUMNS = 12;
+    private static final int REQUIRED_CSV_COLUMNS = 12;
 
     private static final int CSV_COLUMN_ID = 0;
     private static final int CSV_COLUMN_TITLE = 1;
@@ -55,9 +53,7 @@ public class TestCaseImportExportService {
     private static final int CSV_COLUMN_PRECONDITIONS = 6;
     private static final int CSV_COLUMN_STEPS = 7;
     private static final int CSV_COLUMN_EXPECTED_RESULT = 8;
-    private static final int CSV_COLUMN_TAGS_LEGACY = 9;
-    private static final int CSV_COLUMN_AUTOMATED_LEGACY = 10;
-    private static final int CSV_COLUMN_AUTOMATED_MODERN = 9;
+    private static final int CSV_COLUMN_AUTOMATED = 9;
 
     // ==================== EXPORT METHODS ====================
 
@@ -111,7 +107,7 @@ public class TestCaseImportExportService {
     private ExportResult exportToCsv(List<TestCaseResponse> testCases) {
         StringWriter writer = new StringWriter();
 
-        // Р—аголовки CSV
+        // Заголовки CSV
         writer.write("ID,Title,Description,Type,Priority,Status,Preconditions,Steps,ExpectedResult,Automated,CreatedBy,CreatedAt\n");
 
         // Данные
@@ -244,14 +240,11 @@ public class TestCaseImportExportService {
             if (line.isEmpty()) continue;
 
             String[] columns = parseCsvLine(line);
-            boolean isModernFormat = columns.length >= MODERN_CSV_COLUMNS;
-            int expectedColumns = isModernFormat ? MODERN_CSV_COLUMNS : LEGACY_CSV_COLUMNS;
-
-            if (columns.length < expectedColumns) {
+            if (columns.length < REQUIRED_CSV_COLUMNS) {
                 throw new IllegalArgumentException(String.format(
                         "Invalid CSV row %d: expected at least %d columns, got %d",
                         i + 1,
-                        expectedColumns,
+                        REQUIRED_CSV_COLUMNS,
                         columns.length
                 ));
             }
@@ -266,10 +259,10 @@ public class TestCaseImportExportService {
                 dto.setPreconditions(unescapeCsv(columns[CSV_COLUMN_PRECONDITIONS]));
                 dto.setSteps(parseStepsFromCsv(columns[CSV_COLUMN_STEPS]));
                 dto.setExpectedResult(unescapeCsv(columns[CSV_COLUMN_EXPECTED_RESULT]));
-                dto.setTags(isModernFormat ? List.of() : parseList(columns[CSV_COLUMN_TAGS_LEGACY], "; "));
+                dto.setTags(List.of());
                 dto.setAutomated(parseAutomatedFromCsv(
-                        columns[isModernFormat ? CSV_COLUMN_AUTOMATED_MODERN : CSV_COLUMN_AUTOMATED_LEGACY],
-                        isModernFormat ? "CSV modern format" : "CSV legacy format"
+                        columns[CSV_COLUMN_AUTOMATED],
+                        "CSV format"
                 ));
 
                 result.add(dto);

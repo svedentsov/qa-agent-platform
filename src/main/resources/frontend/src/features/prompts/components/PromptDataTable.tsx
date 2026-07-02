@@ -69,7 +69,7 @@ export const PromptDataTable: React.FC<PromptDataTableProps> = ({ onEdit, onRowC
             await navigator.clipboard.writeText(prompt.content);
             toast.success('Содержимое промпта скопировано');
         } catch (err) {
-            console.error('Failed to copy:', err);
+            console.error('Не удалось скопировать:', err);
             toast.error('Не удалось скопировать промпт');
         }
     }, []);

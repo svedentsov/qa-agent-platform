@@ -18,6 +18,7 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Locale;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -55,19 +56,22 @@ public class RiskMatrixGeneratorAgent implements ToolAgent {
         Map<String, FileQualityImpact> qualityMap = qualityReport.riskProfiles().stream()
                 .collect(Collectors.toMap(FileQualityImpact::filePath, Function.identity()));
 
-        Map<String, CustomerImpactAnalysis> impactMap = customerImpactReport.analyses().stream()
-                .collect(Collectors.toMap(analysis -> "TODO_EXTRACT_PATH", Function.identity(), (a, b) -> a));
+        CustomerImpactAnalysis aggregateImpact = highestSeverityImpact(customerImpactReport.analyses());
 
         List<RiskMatrixItem> riskItems = qualityMap.entrySet().stream()
                 .map(entry -> {
                     String filePath = entry.getKey();
                     FileQualityImpact quality = entry.getValue();
-                    CustomerImpactAnalysis impact = impactMap.values().stream().findFirst().orElse(null); // Упрощение
 
                     int likelihood = riskScoringService.calculateLikelihood(quality);
-                    int impactScore = riskScoringService.calculateImpact(impact);
+                    int impactScore = riskScoringService.calculateImpact(aggregateImpact);
 
-                    return new RiskMatrixItem(filePath, likelihood, impactScore, Map.of("quality", quality, "impact", impact != null ? impact : "N/A"));
+                    return new RiskMatrixItem(
+                            filePath,
+                            likelihood,
+                            impactScore,
+                            Map.of("quality", quality, "impact", aggregateImpact != null ? aggregateImpact : "N/A")
+                    );
                 })
                 .sorted((a, b) -> Integer.compare(b.likelihoodScore() * b.impactScore(), a.likelihoodScore() * a.impactScore()))
                 .toList();
@@ -104,5 +108,26 @@ public class RiskMatrixGeneratorAgent implements ToolAgent {
         } catch (JsonProcessingException e) {
             return Mono.error(new ProcessingException("Ошибка сериализации элементов матрицы риска", e));
         }
+    }
+
+    private CustomerImpactAnalysis highestSeverityImpact(List<CustomerImpactAnalysis> analyses) {
+        if (analyses == null || analyses.isEmpty()) {
+            return null;
+        }
+        return analyses.stream()
+                .max((left, right) -> Integer.compare(severityRank(left), severityRank(right)))
+                .orElse(null);
+    }
+
+    private int severityRank(CustomerImpactAnalysis analysis) {
+        if (analysis == null || analysis.severity() == null) {
+            return 0;
+        }
+        return switch (analysis.severity().toLowerCase(Locale.ROOT)) {
+            case "high", "critical", "blocker" -> 3;
+            case "medium", "major" -> 2;
+            case "low", "minor" -> 1;
+            default -> 0;
+        };
     }
 }

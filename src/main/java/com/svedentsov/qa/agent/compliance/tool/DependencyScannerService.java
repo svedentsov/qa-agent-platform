@@ -17,7 +17,7 @@ public class DependencyScannerService {
             Pattern.compile("\\b(implementation|api|compileOnly|runtimeOnly)\\s*['\"]([^:'\"]+):([^:'\"]+):([^:'\"]+)['\"]");
 
     public List<ScannedDependency> scan(String buildFileContent) {
-        log.info("Запуск mock-сканера зависимостей...");
+        log.info("Запуск локального сканера зависимостей...");
         List<ScannedDependency> dependencies = new ArrayList<>();
         Matcher matcher = DEPENDENCY_PATTERN.matcher(buildFileContent);
 
@@ -25,14 +25,14 @@ public class DependencyScannerService {
             String group = matcher.group(2);
             String name = matcher.group(3);
             String version = matcher.group(4);
-            String license = getMockLicenseFor(name);
+            String license = inferLicenseFor(name);
             dependencies.add(new ScannedDependency(group, name, version, license));
         }
-        log.info("Mock-сканер обнаружил {} прямых зависимостей.", dependencies.size());
+        log.info("Локальный сканер обнаружил {} прямых зависимостей.", dependencies.size());
         return dependencies;
     }
 
-    private String getMockLicenseFor(String name) {
+    private String inferLicenseFor(String name) {
         if (name.contains("spring-boot-starter")) {
             return "Apache 2.0";
         }

@@ -29,7 +29,7 @@ import java.util.concurrent.CancellationException;
 @RestController
 @RequestMapping("/api/v1/models")
 @RequiredArgsConstructor
-@Tag(name = "Models Management", description = "API для управления LLM моделями в Ollama")
+@Tag(name = "Управление моделями", description = "API для управления моделями Ollama")
 public class ModelsController {
 
     private final OllamaManagementService ollamaService;
@@ -54,7 +54,7 @@ public class ModelsController {
     }
 
     @PostMapping("/pull")
-    @Operation(summary = "Скачать новую модель (Запуск задачи)")
+    @Operation(summary = "Скачать новую модель через фоновую задачу")
     public Mono<ResponseEntity<TaskSubmissionResponse>> pull(@Valid @RequestBody PullModelRequest request) {
         UniversalRequest universalRequest = new UniversalRequest(
                 request.name(),
@@ -67,7 +67,7 @@ public class ModelsController {
     }
 
     @GetMapping(value = "/tasks/{taskId}/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    @Operation(summary = "Отслеживать прогресс задачи (SSE)")
+    @Operation(summary = "Отслеживать прогресс задачи через поток событий")
     public Flux<UniversalResponse> trackTask(@PathVariable UUID taskId) {
         return taskLifecycleService.getTaskStream(taskId)
                 .orElse(Flux.just(new UniversalResponse.Error("Задача не найдена или уже завершена.")))

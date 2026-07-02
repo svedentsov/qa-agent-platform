@@ -58,7 +58,7 @@ export function useGenerationHistory(projectId?: string) {
         setRecords(filtered);
       }
     } catch (e) {
-      console.error('Failed to load generation history:', e);
+      console.error('Не удалось загрузить историю генерации:', e);
       setRecords([]);
     }
   }, [projectId]);
@@ -84,7 +84,7 @@ export function useGenerationHistory(projectId?: string) {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(allRecords));
       } catch (e) {
-        console.error('Failed to save generation history:', e);
+        console.error('Не удалось сохранить историю генерации:', e);
       }
       
       return allRecords.filter(r => 
@@ -179,7 +179,7 @@ export function useGenerationHistory(projectId?: string) {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(filtered));
         }
       } catch (e) {
-        console.error('Failed to clear generation history:', e);
+        console.error('Не удалось очистить историю генерации:', e);
       }
       setRecords([]);
     } else {

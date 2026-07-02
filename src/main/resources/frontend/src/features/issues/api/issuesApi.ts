@@ -213,7 +213,7 @@ export async function deleteIssueLink(issueId: string, linkId: string): Promise<
   });
 
   if (!response.ok) {
-    return parseError(response, `РќРµ СѓРґР°Р»РѕСЃСЊ СѓРґР°Р»РёС‚СЊ СЃРІСЏР·СЊ: ${response.statusText}`);
+    return parseError(response, `Не удалось удалить связь: ${response.statusText}`);
   }
 }
 

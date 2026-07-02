@@ -14,11 +14,21 @@ interface ChatControllerProps {
     sessionId: string;
 }
 
+interface HttpStatusLikeError {
+    status?: number;
+}
+
 const EMPTY_FILE_SELECTION = new Set<string>();
+
+const httpStatus = (error: unknown): number | undefined => {
+    return error && typeof error === 'object'
+        ? (error as HttpStatusLikeError).status
+        : undefined;
+};
 
 export const useChatController = ({ sessionId }: ChatControllerProps) => {
     const { navigate } = useRouter();
-    const { sessions, isLoading: sessionsLoading, setActiveBranch } = useChatSessions();
+    const { sessions, isLoading: sessionsLoading, isFetching: sessionsFetching, setActiveBranch } = useChatSessions();
     const { messages, isLoading: messagesLoading, error: historyError, updateMessage, deleteMessage } = useChatMessages(sessionId);
     const { mutate: sendFeedback, isPending: feedbackSending } = useFeedback();
     const interaction = useChatInteraction(sessionId, messages);
@@ -28,6 +38,7 @@ export const useChatController = ({ sessionId }: ChatControllerProps) => {
         useCallback(state => state.selections.get(sessionId) ?? EMPTY_FILE_SELECTION, [sessionId])
     );
     const clearSelection = useFileSelectionStore(state => state.clearSelection);
+    const toggleSelection = useFileSelectionStore(state => state.toggleSelection);
 
     const { isDragging, ...dndHandlers } = useChatDragAndDrop(interaction.handleUploadAndAttach);
 
@@ -42,11 +53,16 @@ export const useChatController = ({ sessionId }: ChatControllerProps) => {
     const { containerRef, scrollToBottom } = scrollManager;
     const prevSessionIdRef = useRef<string>(sessionId);
 
+    const isHistoryNotFound = httpStatus(historyError) === 404;
+    const isKnownSession = Boolean(currentSession);
+    const shouldSuppressHistoryNotFound = isHistoryNotFound && (sessionsLoading || sessionsFetching || isKnownSession);
+    const visibleHistoryError = shouldSuppressHistoryNotFound ? null : historyError;
+
     useEffect(() => {
-        if (historyError && (historyError as any).status === 404) {
+        if (isHistoryNotFound && !sessionsLoading && !sessionsFetching && !isKnownSession) {
             navigate('/chat');
         }
-    }, [historyError, navigate]);
+    }, [isHistoryNotFound, isKnownSession, navigate, sessionsFetching, sessionsLoading]);
 
     useLayoutEffect(() => {
         const container = containerRef.current;
@@ -92,7 +108,7 @@ export const useChatController = ({ sessionId }: ChatControllerProps) => {
             isLoading: messagesLoading || sessionsLoading,
             isStreaming: interaction.isStreaming,
             isUploading: interaction.isUploading,
-            error: historyError,
+            error: visibleHistoryError,
             editingMessageId,
             selectedFileIds,
             isFeedbackSending: feedbackSending,
@@ -102,6 +118,12 @@ export const useChatController = ({ sessionId }: ChatControllerProps) => {
             setEditingMessageId,
             sendMessage: interaction.handleSendMessage,
             stopGenerating: interaction.handleStopGenerating,
+            requestRuntimeStatus: interaction.handleRequestRuntimeStatus,
+            steerRuntime: interaction.handleSteerRuntime,
+            approveRuntime: interaction.handleApproveRuntime,
+            rejectRuntime: interaction.handleRejectRuntime,
+            cancelRuntime: interaction.handleCancelRuntime,
+            resumeRuntime: interaction.handleResumeRuntime,
             uploadFile: interaction.handleUploadAndAttach,
             regenerate: interaction.handleRegenerate,
             stopStream: interaction.stopStream,
@@ -109,6 +131,7 @@ export const useChatController = ({ sessionId }: ChatControllerProps) => {
             deleteMessage,
             selectBranch: handleSelectBranch,
             sendFeedback,
+            toggleFileSelection: (fileId: string) => toggleSelection(sessionId, fileId),
             clearFileSelection: () => clearSelection(sessionId),
             ...dndHandlers
         },

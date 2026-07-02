@@ -121,7 +121,7 @@ const sourceTypeLabel = (value?: string | null): string => {
     case 'llm':
     case 'llm-evaluation':
     case 'llm_evaluation':
-      return 'LLM-оценка';
+      return 'Оценка языковой модели';
     case 'rules':
     case 'rule':
       return 'Правила';

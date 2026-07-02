@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as scheduleApi from '../api/scheduleApi';
@@ -8,6 +8,7 @@ import { CreateJobModal } from './CreateJobModal';
 vi.mock('../api/scheduleApi', () => ({
   previewJob: vi.fn(),
   createJob: vi.fn(),
+  executeJob: vi.fn(),
 }));
 
 const preview: SchedulePreviewResponse = {
@@ -83,5 +84,20 @@ describe('CreateJobModal', () => {
 
     const saveButton = screen.getByRole('button', { name: 'Сохранить' }) as HTMLButtonElement;
     expect(saveButton.disabled).toBe(true);
+  });
+
+  it('запускает задачу при отправке через кнопку сохранить и запустить', async () => {
+    vi.mocked(scheduleApi.previewJob).mockResolvedValue(preview);
+    vi.mocked(scheduleApi.createJob).mockResolvedValue({ id: 42 } as never);
+    vi.mocked(scheduleApi.executeJob).mockResolvedValue({ id: 100, scheduledJobId: 42 } as never);
+
+    renderModal();
+
+    await waitFor(() => expect(scheduleApi.previewJob).toHaveBeenCalled());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить и запустить' }));
+
+    await waitFor(() => expect(scheduleApi.createJob).toHaveBeenCalled());
+    expect(scheduleApi.executeJob).toHaveBeenCalledWith(42);
   });
 });

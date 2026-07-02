@@ -10,6 +10,9 @@ import com.svedentsov.qa.rag.domain.model.QueryFormationStep;
 import com.svedentsov.qa.rag.domain.model.SourceCitation;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -46,9 +49,16 @@ public sealed interface UniversalResponse {
 
     record Sources(List<SourceCitation> sources, List<QueryFormationStep> queryFormationHistory,
                    String finalPrompt) implements UniversalResponse {
+        public Sources {
+            sources = immutableListOrNull(sources);
+            queryFormationHistory = immutableListOrNull(queryFormationHistory);
+        }
     }
 
     record WorkflowTrace(String event, String message, Map<String, Object> details) implements UniversalResponse {
+        public WorkflowTrace {
+            details = immutableObjectMapOrNull(details);
+        }
     }
 
     record Code(String generatedCode, String language, String finalPrompt) implements UniversalResponse {
@@ -105,5 +115,34 @@ public sealed interface UniversalResponse {
             return new Code(syncResponse.generatedCode(), syncResponse.language(), syncResponse.finalPrompt());
         }
         return new Content(syncResponse.answer() != null ? syncResponse.answer() : "");
+    }
+
+    private static <T> List<T> immutableListOrNull(List<T> values) {
+        return values == null ? null : List.copyOf(values);
+    }
+
+    private static Map<String, Object> immutableObjectMapOrNull(Map<String, Object> values) {
+        if (values == null) {
+            return null;
+        }
+        Map<String, Object> snapshot = new LinkedHashMap<>();
+        values.forEach((key, value) -> snapshot.put(key, immutableJsonValue(value)));
+        return Collections.unmodifiableMap(snapshot);
+    }
+
+    private static Object immutableJsonValue(Object value) {
+        if (value instanceof Map<?, ?> map) {
+            Map<Object, Object> snapshot = new LinkedHashMap<>();
+            map.forEach((key, nestedValue) -> snapshot.put(key, immutableJsonValue(nestedValue)));
+            return Collections.unmodifiableMap(snapshot);
+        }
+        if (value instanceof List<?> list) {
+            List<Object> snapshot = new ArrayList<>(list.size());
+            for (Object item : list) {
+                snapshot.add(immutableJsonValue(item));
+            }
+            return Collections.unmodifiableList(snapshot);
+        }
+        return value;
     }
 }

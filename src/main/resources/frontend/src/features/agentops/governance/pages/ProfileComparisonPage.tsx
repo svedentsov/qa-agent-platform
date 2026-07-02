@@ -456,7 +456,7 @@ export const ProfileComparisonPage: React.FC = () => {
       meta={(
         <>
           <span>Последнее обновление: {formatDateTime(data?.generatedAt)}</span>
-          <span>Команда AI-управления</span>
+          <span>Команда ИИ-управления</span>
         </>
       )}
       toolbar={(

@@ -40,11 +40,11 @@ public class SystemSettingsService {
     private final AccessibilityScannerProperties accessibilityProperties;
 
     private final OllamaApi ollamaApi;
-    public Mono<Map<String, Object>> getAllSettings() {
+    public Mono<Map<String, String>> getAllSettings() {
         return settingsRepository.findAll()
                 .collectMap(SystemSetting::getKey, SystemSetting::getValue)
                 .map(dbSettings -> {
-                    Map<String, Object> merged = new HashMap<>();
+                    Map<String, String> merged = new HashMap<>();
 
                     merged.put("app.llm.fallback-model", llmProperties.getFallbackModel());
 

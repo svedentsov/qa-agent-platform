@@ -41,7 +41,7 @@ export async function getAllPrompts(categoryId?: string): Promise<UserPrompt[]> 
     
     const response = await apiFetch(endpoint);
     if (!response.ok) {
-        throw new Error('Failed to fetch prompts');
+        throw new Error('Не удалось загрузить промпты');
     }
     return response.json();
 }
@@ -52,7 +52,7 @@ export async function getAllPrompts(categoryId?: string): Promise<UserPrompt[]> 
 export async function getPopularPrompts(): Promise<UserPrompt[]> {
     const response = await apiFetch('/prompts/popular');
     if (!response.ok) {
-        throw new Error('Failed to fetch popular prompts');
+        throw new Error('Не удалось загрузить популярные промпты');
     }
     return response.json();
 }
@@ -63,7 +63,7 @@ export async function getPopularPrompts(): Promise<UserPrompt[]> {
 export async function searchPrompts(query: string): Promise<UserPrompt[]> {
     const response = await apiFetch(`/prompts/search?query=${encodeURIComponent(query)}`);
     if (!response.ok) {
-        throw new Error('Failed to search prompts');
+        throw new Error('Не удалось выполнить поиск промптов');
     }
     return response.json();
 }
@@ -74,7 +74,7 @@ export async function searchPrompts(query: string): Promise<UserPrompt[]> {
 export async function getPromptById(id: string): Promise<UserPrompt> {
     const response = await apiFetch(`/prompts/${id}`);
     if (!response.ok) {
-        throw new Error('Failed to fetch prompt');
+        throw new Error('Не удалось загрузить промпт');
     }
     return response.json();
 }
@@ -91,7 +91,7 @@ export async function createPrompt(request: UserPromptCreateRequest): Promise<Us
         body: JSON.stringify(request),
     });
     if (!response.ok) {
-        throw new Error('Failed to create prompt');
+        throw new Error('Не удалось создать промпт');
     }
     return response.json();
 }
@@ -108,7 +108,7 @@ export async function updatePrompt(id: string, request: UserPromptUpdateRequest)
         body: JSON.stringify(request),
     });
     if (!response.ok) {
-        throw new Error('Failed to update prompt');
+        throw new Error('Не удалось обновить промпт');
     }
     return response.json();
 }
@@ -121,7 +121,7 @@ export async function deletePrompt(id: string): Promise<void> {
         method: 'DELETE',
     });
     if (!response.ok) {
-        throw new Error('Failed to delete prompt');
+        throw new Error('Не удалось удалить промпт');
     }
 }
 
@@ -137,7 +137,7 @@ export async function renderPrompt(id: string, variables?: Record<string, unknow
         body: JSON.stringify({ variables }),
     });
     if (!response.ok) {
-        throw new Error('Failed to render prompt');
+        throw new Error('Не удалось отрендерить промпт');
     }
     return response.text();
 }
@@ -150,7 +150,7 @@ export async function incrementUsage(id: string): Promise<void> {
         method: 'POST',
     });
     if (!response.ok) {
-        throw new Error('Failed to increment usage');
+        throw new Error('Не удалось обновить счетчик использования');
     }
 }
 
@@ -166,7 +166,7 @@ export async function extractVariables(content: string): Promise<string[]> {
         body: content,
     });
     if (!response.ok) {
-        throw new Error('Failed to extract variables');
+        throw new Error('Не удалось извлечь переменные');
     }
     return response.json();
 }
@@ -179,7 +179,7 @@ export async function extractVariables(content: string): Promise<string[]> {
 export async function getAllCategories(): Promise<PromptCategory[]> {
     const response = await apiFetch('/prompt-categories');
     if (!response.ok) {
-        throw new Error('Failed to fetch categories');
+        throw new Error('Не удалось загрузить категории');
     }
     return response.json();
 }
@@ -190,7 +190,7 @@ export async function getAllCategories(): Promise<PromptCategory[]> {
 export async function getCategoryById(id: string): Promise<PromptCategory> {
     const response = await apiFetch(`/prompt-categories/${id}`);
     if (!response.ok) {
-        throw new Error('Failed to fetch category');
+        throw new Error('Не удалось загрузить категорию');
     }
     return response.json();
 }
@@ -207,7 +207,7 @@ export async function createCategory(request: PromptCategoryRequest): Promise<Pr
         body: JSON.stringify(request),
     });
     if (!response.ok) {
-        throw new Error('Failed to create category');
+        throw new Error('Не удалось создать категорию');
     }
     return response.json();
 }
@@ -224,7 +224,7 @@ export async function updateCategory(id: string, request: PromptCategoryRequest)
         body: JSON.stringify(request),
     });
     if (!response.ok) {
-        throw new Error('Failed to update category');
+        throw new Error('Не удалось обновить категорию');
     }
     return response.json();
 }
@@ -237,7 +237,7 @@ export async function deleteCategory(id: string): Promise<void> {
         method: 'DELETE',
     });
     if (!response.ok) {
-        throw new Error('Failed to delete category');
+        throw new Error('Не удалось удалить категорию');
     }
 }
 

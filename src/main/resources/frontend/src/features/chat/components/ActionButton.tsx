@@ -9,7 +9,7 @@ interface ActionButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement
 
 export const ActionButton: FC<ActionButtonProps> = ({ children, tooltip, className, type = 'button', ...props }) => {
     return (
-        <Tooltip content={tooltip} position="top">
+        <Tooltip content={tooltip} position="bottom">
             <button
                 {...props}
                 type={type}

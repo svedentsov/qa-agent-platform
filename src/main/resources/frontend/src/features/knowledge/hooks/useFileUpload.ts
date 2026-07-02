@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { v4 as uuidv4 } from 'uuid';
 import { api } from '@/api';
-import { FileDto, UploadProgress } from '@/types';
+import type { FileDto, UploadProgress } from '../types/fileApiTypes';
 
 const CONCURRENT_UPLOADS = 3;
 const FILES_QUERY_KEY = 'files';

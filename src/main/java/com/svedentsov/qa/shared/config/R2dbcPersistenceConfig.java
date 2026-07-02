@@ -47,6 +47,7 @@ import java.util.Optional;
         "com.svedentsov.qa.agent.history",
         "com.svedentsov.qa.agent.orchestration.repository",
         "com.svedentsov.qa.agent.pipelines.core.repository",
+        "com.svedentsov.qa.orchestration.runtime",
         "com.svedentsov.qa.evaluation.domain",
         "com.svedentsov.qa.shared.task",
         "com.svedentsov.qa.web",

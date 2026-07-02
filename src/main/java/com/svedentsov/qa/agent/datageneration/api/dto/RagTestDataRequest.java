@@ -33,18 +33,18 @@ public class RagTestDataRequest {
     @Schema(description = "Язык генерации", example = "ru", defaultValue = "ru")
     private String language;
 
-    @Schema(description = "Темы в knowledge base (для out_of_domain генерации)")
+    @Schema(description = "Темы в базе знаний для генерации вне домена")
     private List<String> knowledgeBaseTopics;
 
-    @Schema(description = "Контекст диалога (для multi_turn генерации)")
+    @Schema(description = "Контекст диалога для многошаговой генерации")
     private Map<String, Object> conversationContext;
 
-    @Schema(description = "Уровень шума (для noisy генерации)",
+    @Schema(description = "Уровень шума для зашумленной генерации",
             allowableValues = {"LOW", "MEDIUM", "HIGH"},
             defaultValue = "MEDIUM")
     private String noiseLevel;
 
-    @Schema(description = "Количество шагов в диалоге (для multi_turn генерации)",
+    @Schema(description = "Количество шагов в диалоге для многошаговой генерации",
             defaultValue = "3")
     private Integer turnsCount;
 
@@ -57,6 +57,6 @@ public class RagTestDataRequest {
     @Schema(description = "Теги для фильтрации")
     private List<String> tags;
 
-    @Schema(description = "Seed для воспроизводимости")
+    @Schema(description = "Начальное значение генератора для воспроизводимости")
     private Long seed;
 }

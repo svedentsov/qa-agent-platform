@@ -1481,7 +1481,7 @@ public class EvaluationProfileComparisonService {
             case "conditional" -> "условное правило";
             case "warning", "warn" -> "предупреждение";
             case "escalate" -> "эскалация";
-            case "ai_governance" -> "AI-управление";
+            case "ai_governance" -> "ИИ-управление";
             case "security_governance" -> "комитет безопасности";
             case "orchestration_owner" -> "владелец оркестрации";
             case "threat_detection" -> "обнаружение угроз";

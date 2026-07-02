@@ -22,9 +22,9 @@ public final class BulkOperationDto {
      * Запрос на выполнение массовой операции.
      */
     public record BulkOperationRequest(
-            @NotNull(message = "operationType is required")
+            @NotNull(message = "Тип операции обязателен")
             TestCaseBulkOperation.OperationType operationType,
-            @NotEmpty(message = "targetIds cannot be empty")
+            @NotEmpty(message = "Список целевых ID не может быть пустым")
             List<UUID> targetIds,
             Map<String, Object> operationConfig
     ) {

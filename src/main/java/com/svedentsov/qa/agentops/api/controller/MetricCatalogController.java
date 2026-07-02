@@ -33,28 +33,28 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/agentops/metric-catalog")
 @RequiredArgsConstructor
-@Tag(name = "AgentOps Metric Catalog", description = "Metric definitions and metric groups for AgentOps scoring")
+@Tag(name = "Каталог метрик AgentOps", description = "Определения метрик и группы метрик для расчета оценки AgentOps")
 public class MetricCatalogController {
 
     private final MetricCatalogService metricCatalogService;
     private final AgentOpsPermissionService permissionService;
 
     @GetMapping("/groups")
-    @Operation(summary = "Get metric groups")
+    @Operation(summary = "Получить группы метрик")
     public Flux<MetricGroupResponse> getGroups() {
         return permissionService.require("AGENTOPS_VIEW")
                 .thenMany(metricCatalogService.getGroups());
     }
 
     @PostMapping("/groups")
-    @Operation(summary = "Create metric group")
+    @Operation(summary = "Создать группу метрик")
     public Mono<MetricGroupResponse> createGroup(@RequestBody MetricGroupUpsertRequest request) {
         return permissionService.require("AGENTOPS_MANAGE")
                 .then(metricCatalogService.createGroup(request));
     }
 
     @PutMapping("/groups/{groupId}")
-    @Operation(summary = "Update metric group")
+    @Operation(summary = "Обновить группу метрик")
     public Mono<MetricGroupResponse> updateGroup(
             @PathVariable UUID groupId,
             @RequestBody MetricGroupUpsertRequest request
@@ -64,7 +64,7 @@ public class MetricCatalogController {
     }
 
     @PatchMapping("/groups/{groupId}/status")
-    @Operation(summary = "Update metric group active status")
+    @Operation(summary = "Обновить активность группы метрик")
     public Mono<MetricGroupResponse> updateGroupStatus(
             @PathVariable UUID groupId,
             @RequestBody MetricGroupStatusUpdateRequest request
@@ -74,9 +74,9 @@ public class MetricCatalogController {
     }
 
     @GetMapping("/metrics")
-    @Operation(summary = "Get active metric definitions")
+    @Operation(summary = "Получить активные определения метрик")
     public Flux<MetricDefinitionResponse> getMetrics(
-            @Parameter(description = "Optional metric group id")
+            @Parameter(description = "Необязательный идентификатор группы метрик")
             @RequestParam(required = false) UUID groupId
     ) {
         return permissionService.require("AGENTOPS_VIEW")
@@ -84,14 +84,14 @@ public class MetricCatalogController {
     }
 
     @PostMapping("/metrics")
-    @Operation(summary = "Create metric definition")
+    @Operation(summary = "Создать определение метрики")
     public Mono<MetricDefinitionResponse> createMetric(@RequestBody MetricDefinitionUpsertRequest request) {
         return permissionService.require("AGENTOPS_MANAGE")
                 .then(metricCatalogService.createMetric(request));
     }
 
     @PutMapping("/metrics/{metricId}")
-    @Operation(summary = "Update metric definition")
+    @Operation(summary = "Обновить определение метрики")
     public Mono<MetricDefinitionResponse> updateMetric(
             @PathVariable UUID metricId,
             @RequestBody MetricDefinitionUpsertRequest request
@@ -101,7 +101,7 @@ public class MetricCatalogController {
     }
 
     @PatchMapping("/metrics/{metricId}/status")
-    @Operation(summary = "Update metric status")
+    @Operation(summary = "Обновить статус метрики")
     public Mono<MetricDefinitionResponse> updateMetricStatus(
             @PathVariable UUID metricId,
             @RequestBody MetricStatusUpdateRequest request
@@ -111,7 +111,7 @@ public class MetricCatalogController {
     }
 
     @GetMapping("/metrics/search")
-    @Operation(summary = "Search metric catalog")
+    @Operation(summary = "Найти метрики в каталоге")
     public Mono<MetricCatalogResponse> searchMetrics(
             @RequestParam(required = false) String query,
             @RequestParam(required = false) UUID groupId,
@@ -140,9 +140,9 @@ public class MetricCatalogController {
     }
 
     @GetMapping("/metrics/{metricId}")
-    @Operation(summary = "Get metric detail")
+    @Operation(summary = "Получить детали метрики")
     public Mono<MetricDetailResponse> getMetricDetail(
-            @Parameter(description = "Metric definition id")
+            @Parameter(description = "Идентификатор определения метрики")
             @PathVariable UUID metricId
     ) {
         return permissionService.require("AGENTOPS_VIEW")
@@ -150,9 +150,9 @@ public class MetricCatalogController {
     }
 
     @PutMapping("/metrics/{metricId}/detail")
-    @Operation(summary = "Update full metric detail")
+    @Operation(summary = "Обновить полные детали метрики")
     public Mono<MetricDetailResponse> updateMetricDetail(
-            @Parameter(description = "Metric definition id")
+            @Parameter(description = "Идентификатор определения метрики")
             @PathVariable UUID metricId,
             @RequestBody MetricDetailUpsertRequest request
     ) {
@@ -161,9 +161,9 @@ public class MetricCatalogController {
     }
 
     @GetMapping("/metrics/{metricId}/history")
-    @Operation(summary = "Get metric change history")
+    @Operation(summary = "Получить историю изменений метрики")
     public Flux<AgentOpsAuditEventResponse> getMetricHistory(
-            @Parameter(description = "Metric definition id")
+            @Parameter(description = "Идентификатор определения метрики")
             @PathVariable UUID metricId,
             @RequestParam(defaultValue = "50") int limit
     ) {

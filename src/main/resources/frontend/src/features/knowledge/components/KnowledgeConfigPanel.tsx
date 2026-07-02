@@ -183,7 +183,7 @@ export const KnowledgeConfigPanel: FC<KnowledgeConfigPanelProps> = ({
                         </div>
                     ) : (
                         <div className={styles.formContent}>
-                            {/* Embedding Model */}
+                            {/* Модель эмбеддингов */}
                             <div className={styles.fieldGroup}>
                                 <ConfigLabel settingKey={SETTING_KEYS.EMBEDDING_MODEL} animationReady={animationReady} />
                                 <select
@@ -215,7 +215,7 @@ export const KnowledgeConfigPanel: FC<KnowledgeConfigPanelProps> = ({
                                 onChange={(value) => handleChange(SETTING_KEYS.TOP_K, value)}
                             />
 
-                            {/* Similarity Threshold */}
+                            {/* Порог схожести */}
                             <SliderField
                                 settingKey={SETTING_KEYS.SIMILARITY_THRESHOLD}
                                 value={parseFloat(getValue(SETTING_KEYS.SIMILARITY_THRESHOLD) || '0.7')}
@@ -236,8 +236,8 @@ export const KnowledgeConfigPanel: FC<KnowledgeConfigPanelProps> = ({
                                 min={0}
                                 max={1}
                                 step={0.1}
-                                leftLabel="FTS"
-                                rightLabel="Vec"
+                                leftLabel="Текст"
+                                rightLabel="Вектор"
                                 valueFormatter={(v) => v.toFixed(1)}
                                 animationReady={animationReady}
                                 onChange={(value) => handleChange(SETTING_KEYS.ALPHA, value)}
@@ -256,7 +256,7 @@ export const KnowledgeConfigPanel: FC<KnowledgeConfigPanelProps> = ({
                                 </select>
                             </div>
 
-                            {/* Chunk Size & Overlap */}
+                            {/* Размер и перекрытие фрагментов */}
                             <div className={styles.row}>
                                 <NumberInputField
                                     settingKey={SETTING_KEYS.CHUNK_SIZE}

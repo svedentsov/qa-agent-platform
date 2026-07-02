@@ -8,11 +8,14 @@ import {
   DebtAnalysisResult,
   QualityGateResult,
   GeneratedTestCasesResult,
-  CoverageAnalysisData,
-  DebtAnalysisData,
-  QualityGateData,
   GeneratedTestCase
 } from './results';
+import {
+  normalizeCoverageAnalysisData,
+  normalizeDebtAnalysisData,
+  normalizeGeneratedTestCases,
+  normalizeQualityGateData
+} from './agentResultNormalizers';
 import styles from './AgentResultViewer.module.css';
 
 export type AgentResultType = 
@@ -99,7 +102,7 @@ export const AgentResultViewer: React.FC<AgentResultViewerProps> = ({
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch (err) {
-      console.error('Failed to copy:', err);
+      console.error('Не удалось скопировать результат агента:', err);
     }
   };
 
@@ -108,32 +111,30 @@ export const AgentResultViewer: React.FC<AgentResultViewerProps> = ({
   };
 
   const renderResultContent = () => {
-    const output = result.output as Record<string, unknown>;
-
     switch (result.type) {
       case 'COVERAGE_ANALYSIS':
         return (
           <CoverageAnalysisResult 
-            data={output as unknown as CoverageAnalysisData} 
+            data={normalizeCoverageAnalysisData(result.output)}
           />
         );
 
       case 'DEBT_ANALYSIS':
         return (
           <DebtAnalysisResult 
-            data={output as unknown as DebtAnalysisData} 
+            data={normalizeDebtAnalysisData(result.output)}
           />
         );
 
       case 'QUALITY_GATE':
         return (
           <QualityGateResult 
-            data={output as unknown as QualityGateData} 
+            data={normalizeQualityGateData(result.output)}
           />
         );
 
       case 'TEST_CASES':
-        const testCases = (output.testCases || output.generatedTestCases || []) as GeneratedTestCase[];
+        const testCases = normalizeGeneratedTestCases(result.output);
         return (
           <GeneratedTestCasesResult
             testCases={testCases}
@@ -145,7 +146,7 @@ export const AgentResultViewer: React.FC<AgentResultViewerProps> = ({
         return (
           <div className={styles.genericResult}>
             <pre className={styles.jsonOutput}>
-              {JSON.stringify(output, null, 2)}
+              {JSON.stringify(result.output, null, 2)}
             </pre>
           </div>
         );

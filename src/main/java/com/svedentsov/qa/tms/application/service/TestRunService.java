@@ -137,7 +137,7 @@ public class TestRunService {
                     run.setUpdatedAt(OffsetDateTime.now());
                     return runRepository.save(run);
                 })
-                .doOnSuccess(r -> log.info("Р—апущен тестовый прогон: {} (by {})", id, startedBy));
+                .doOnSuccess(r -> log.info("Запущен тестовый прогон: {} (by {})", id, startedBy));
     }
 
     @Transactional

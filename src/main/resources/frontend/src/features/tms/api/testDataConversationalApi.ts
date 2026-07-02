@@ -4,6 +4,8 @@ const BASE_URL = '/tms/test-data/conversational';
 
 // ==================== Types ====================
 
+export type GeneratedDataRow = Record<string, unknown>;
+
 export interface ClarifyingQuestion {
   id: string;
   question: string;
@@ -15,15 +17,15 @@ export interface FieldDefinition {
   name: string;
   type: string;
   constraints?: string;
-  sample?: any;
+  sample?: unknown;
   required?: boolean;
-  defaultValue?: any;
+  defaultValue?: unknown;
 }
 
 export interface DataSchema {
   fields: FieldDefinition[];
   description?: string;
-  constraints?: Record<string, any>;
+  constraints?: Record<string, unknown>;
 }
 
 export interface SessionResponse {
@@ -40,7 +42,7 @@ export interface ChatResponse {
   message: string;
   understanding?: string;
   clarifyingQuestions?: ClarifyingQuestion[];
-  dataPreview?: Record<string, any>[];
+  dataPreview?: GeneratedDataRow[];
   readyForGeneration: boolean;
   error?: string;
 }
@@ -48,7 +50,7 @@ export interface ChatResponse {
 export interface GenerationResponse {
   success: boolean;
   message: string;
-  data?: Record<string, any>[];
+  data?: GeneratedDataRow[];
   count?: number;
   error?: string;
 }
@@ -56,7 +58,7 @@ export interface GenerationResponse {
 export interface DataVariation {
   name: string;
   type: 'POSITIVE' | 'NEGATIVE' | 'BOUNDARY' | 'EDGE_CASE';
-  data: Record<string, any>;
+  data: GeneratedDataRow;
   description: string;
 }
 
@@ -92,7 +94,7 @@ export interface BindingResponse {
 }
 
 export interface DataPreviewResponse {
-  data: Record<string, any>[];
+  data: GeneratedDataRow[];
   total: number;
 }
 
@@ -104,7 +106,7 @@ export type ExportFormat = 'JSON' | 'CSV' | 'SQL';
  * Создать новую сессию генерации
  */
 export const createSession = async (projectId?: string): Promise<SessionResponse> => {
-  const response = await api.post(`${BASE_URL}/sessions`, projectId ? { projectId } : {});
+  const response = await api.post<SessionResponse>(`${BASE_URL}/sessions`, projectId ? { projectId } : {});
   return response.data;
 };
 
@@ -112,7 +114,7 @@ export const createSession = async (projectId?: string): Promise<SessionResponse
  * Получить информацию о сессии
  */
 export const getSession = async (sessionId: string): Promise<SessionResponse> => {
-  const response = await api.get(`${BASE_URL}/sessions/${sessionId}`);
+  const response = await api.get<SessionResponse>(`${BASE_URL}/sessions/${sessionId}`);
   return response.data;
 };
 
@@ -120,7 +122,7 @@ export const getSession = async (sessionId: string): Promise<SessionResponse> =>
  * Удалить сессию
  */
 export const deleteSession = async (sessionId: string): Promise<void> => {
-  await api.delete(`${BASE_URL}/sessions/${sessionId}`);
+  await api.delete<void>(`${BASE_URL}/sessions/${sessionId}`);
 };
 
 // ==================== Chat API ====================
@@ -129,7 +131,7 @@ export const deleteSession = async (sessionId: string): Promise<void> => {
  * Отправить сообщение в диалоге
  */
 export const sendMessage = async (sessionId: string, message: string): Promise<ChatResponse> => {
-  const response = await api.post(`${BASE_URL}/sessions/${sessionId}/chat`, { message });
+  const response = await api.post<ChatResponse>(`${BASE_URL}/sessions/${sessionId}/chat`, { message });
   return response.data;
 };
 
@@ -142,7 +144,7 @@ export const generateDataset = async (
   sessionId: string,
   recordCount?: number
 ): Promise<GenerationResponse> => {
-  const response = await api.post(
+  const response = await api.post<GenerationResponse>(
     `${BASE_URL}/sessions/${sessionId}/generate`,
     recordCount ? { recordCount } : {}
   );
@@ -156,7 +158,7 @@ export const getDataPreview = async (
   sessionId: string,
   limit = 10
 ): Promise<DataPreviewResponse> => {
-  const response = await api.get(`${BASE_URL}/sessions/${sessionId}/preview?limit=${limit}`);
+  const response = await api.get<DataPreviewResponse>(`${BASE_URL}/sessions/${sessionId}/preview?limit=${limit}`);
   return response.data;
 };
 
@@ -168,9 +170,9 @@ export const getDataPreview = async (
 export const bindToTestCase = async (
   sessionId: string,
   testCaseId: string,
-  testCase?: Record<string, any>
+  testCase?: GeneratedDataRow
 ): Promise<BindingResponse> => {
-  const response = await api.post(
+  const response = await api.post<BindingResponse>(
     `${BASE_URL}/sessions/${sessionId}/bind/${testCaseId}`,
     testCase ? { testCase } : {}
   );
@@ -185,8 +187,8 @@ export const bindToTestCase = async (
 export const exportData = async (
   sessionId: string,
   format: ExportFormat = 'JSON'
-): Promise<any> => {
-  const response = await api.get(`${BASE_URL}/sessions/${sessionId}/export?format=${format}`, {
+): Promise<unknown> => {
+  const response = await api.get<unknown>(`${BASE_URL}/sessions/${sessionId}/export?format=${format}`, {
     responseType: format === 'JSON' ? 'json' : 'blob'
   });
   
@@ -206,7 +208,7 @@ export const downloadData = async (
   format: ExportFormat = 'JSON',
   filename = 'test-data'
 ): Promise<void> => {
-  const response = await api.get(`${BASE_URL}/sessions/${sessionId}/export?format=${format}`, {
+  const response = await api.get<Blob>(`${BASE_URL}/sessions/${sessionId}/export?format=${format}`, {
     responseType: 'blob'
   });
   

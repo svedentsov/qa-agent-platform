@@ -52,10 +52,10 @@ class DirectInvocationHandlerTest {
         verify(orchestratorService).invokeSingle(eq("explainer"), captor.capture());
         Map<String, Object> payload = captor.getValue().payload();
         assertThat(payload)
-                .containsEntry("userQuestion", "Explain HTTP 500 for QA triage")
+                .containsEntry("question", "Explain HTTP 500 for QA triage")
                 .containsEntry("message", "Explain HTTP 500 for QA triage")
                 .containsEntry("userMessage", "Explain HTTP 500 for QA triage");
-        assertThat(payload.get("technicalContext")).isInstanceOf(Map.class);
+        assertThat(payload.get("context")).isInstanceOf(Map.class);
     }
 
     @Test

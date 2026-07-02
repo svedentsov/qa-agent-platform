@@ -1,7 +1,28 @@
 /**
  * Типы для Models feature
  */
-import { OllamaModel } from '../../types';
+export interface OllamaModel {
+    name: string;
+    model: string;
+    modified_at: string | number;
+    size: number;
+    digest: string;
+    details: {
+        parent_model: string;
+        format: string;
+        family: string;
+        families: string[];
+        parameter_size: string;
+        quantization_level: string;
+    };
+}
+
+export interface OllamaModelDetails {
+    license: string;
+    modelfile: string;
+    parameters: string;
+    template: string;
+}
 
 /**
  * Модель с ролями

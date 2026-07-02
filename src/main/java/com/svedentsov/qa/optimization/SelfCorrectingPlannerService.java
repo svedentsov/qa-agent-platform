@@ -146,7 +146,7 @@ public class SelfCorrectingPlannerService {
         if (hasExternalSideEffectIntent(goal)) {
             return Optional.empty();
         }
-        return Optional.of(readOnlyExplainerPlan(goal, readOnlyTechnicalContext(Map.of(
+        return Optional.of(readOnlyExplainerPlan(goal, readOnlyRequestContext(Map.of(
                 "mode", "AGENT",
                 "fallbackReason", "Планировщик не смог построить валидный инструментальный план"
         ), context)));
@@ -156,19 +156,19 @@ public class SelfCorrectingPlannerService {
         if (!isAgentModeContext(context) || !isReadOnlyChecklistLikeRequest(goal) || hasExternalSideEffectIntent(goal)) {
             return Optional.empty();
         }
-        return Optional.of(readOnlyChecklistPlan(goal, readOnlyTechnicalContext(Map.of(
+        return Optional.of(readOnlyChecklistPlan(goal, readOnlyRequestContext(Map.of(
                 "mode", "AGENT",
                 "route", "deterministic-checklist",
                 "reason", "Чеклист является read-only генерацией ответа и не требует LLM-планирования или LLM-выполнения инструментов"
         ), context)));
     }
 
-    private Map<String, Object> readOnlyTechnicalContext(Map<String, Object> routeContext, Map<String, Object> workflowContext) {
-        Map<String, Object> technicalContext = new LinkedHashMap<>(routeContext);
-        copyContextValue(workflowContext, technicalContext, "knowledgeContext");
-        copyContextValue(workflowContext, technicalContext, "fileIds");
-        copyContextValue(workflowContext, technicalContext, "knowledgePageIds");
-        return technicalContext;
+    private Map<String, Object> readOnlyRequestContext(Map<String, Object> routeContext, Map<String, Object> workflowContext) {
+        Map<String, Object> requestContext = new LinkedHashMap<>(routeContext);
+        copyContextValue(workflowContext, requestContext, "knowledgeContext");
+        copyContextValue(workflowContext, requestContext, "fileIds");
+        copyContextValue(workflowContext, requestContext, "knowledgePageIds");
+        return requestContext;
     }
 
     private void copyContextValue(Map<String, Object> source, Map<String, Object> target, String key) {
@@ -178,18 +178,18 @@ public class SelfCorrectingPlannerService {
         target.put(key, source.get(key));
     }
 
-    private List<ComputableGraph.Node> readOnlyExplainerPlan(String goal, Map<String, Object> technicalContext) {
-        return readOnlyPlan(goal, technicalContext, "explain-request", "explainer");
+    private List<ComputableGraph.Node> readOnlyExplainerPlan(String goal, Map<String, Object> requestContext) {
+        return readOnlyPlan(goal, requestContext, "explain-request", "explainer");
     }
 
-    private List<ComputableGraph.Node> readOnlyChecklistPlan(String goal, Map<String, Object> technicalContext) {
-        return readOnlyPlan(goal, technicalContext, "read-only-checklist", ReadOnlyChecklistAgent.NAME);
+    private List<ComputableGraph.Node> readOnlyChecklistPlan(String goal, Map<String, Object> requestContext) {
+        return readOnlyPlan(goal, requestContext, "read-only-checklist", ReadOnlyChecklistAgent.NAME);
     }
 
-    private List<ComputableGraph.Node> readOnlyPlan(String goal, Map<String, Object> technicalContext, String stepId, String agentName) {
+    private List<ComputableGraph.Node> readOnlyPlan(String goal, Map<String, Object> requestContext, String stepId, String agentName) {
         Map<String, Object> arguments = new LinkedHashMap<>();
-        arguments.put("userQuestion", goal);
-        arguments.put("technicalContext", technicalContext);
+        arguments.put("question", goal);
+        arguments.put("context", requestContext);
         return List.of(new ComputableGraph.Node(
                 stepId,
                 agentName,

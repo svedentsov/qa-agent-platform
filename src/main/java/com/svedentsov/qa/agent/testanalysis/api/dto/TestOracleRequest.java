@@ -10,7 +10,7 @@ import org.hibernate.validator.constraints.Length;
 import java.util.List;
 import java.util.Map;
 
-@Schema(description = "DTO для запроса к XAI Test Oracle")
+@Schema(description = "DTO для запроса к XAI-оракулу тестирования")
 public record TestOracleRequest(
         @Schema(description = "Исходное описание требований", requiredMode = Schema.RequiredMode.REQUIRED)
         @NotEmpty @Length(min = 20)

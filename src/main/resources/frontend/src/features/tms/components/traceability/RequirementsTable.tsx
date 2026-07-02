@@ -60,7 +60,7 @@ interface RequirementsTableProps {
   onBulkDelete?: (requirements: RequirementDto[]) => void;
   /** ID требований, для которых открыта панель деталей (выделяются) */
   detailingIds?: Set<string>;
-  /** ID требований в процессе AI-поиска (для пульсации) */
+  /** ID требований в процессе ИИ-поиска (для пульсации) */
   processingIds?: Set<string>;
   /** Callback при изменении отсортированного списка */
   onSortedRequirementsChange?: (sortedRequirements: RequirementDto[]) => void;

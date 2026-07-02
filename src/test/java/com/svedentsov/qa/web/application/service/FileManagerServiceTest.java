@@ -1,12 +1,11 @@
 package com.svedentsov.qa.web.application.service;
 
-import com.svedentsov.qa.indexing.IndexingPipelineService;
 import com.svedentsov.qa.ingestion.ContentExtractionService;
 import com.svedentsov.qa.knowledge.domain.KnowledgePage;
 import com.svedentsov.qa.knowledge.repository.KnowledgePageRepository;
 import com.svedentsov.qa.knowledge.repository.KnowledgePageTreeNodeRepository;
 import com.svedentsov.qa.knowledge.service.KnowledgeBaseService;
-import com.svedentsov.qa.shared.exception.ProcessingException;
+import com.svedentsov.qa.orchestration.runtime.AgentSafePathValidator;
 import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import com.svedentsov.qa.web.domain.model.FileMetadata;
 import com.svedentsov.qa.web.domain.repository.FileMetadataRepository;
@@ -26,15 +25,16 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
-import java.nio.file.NoSuchFileException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -49,9 +49,6 @@ class FileManagerServiceTest {
 
     @Mock
     private FileMetadataRepository fileMetadataRepository;
-
-    @Mock
-    private IndexingPipelineService indexingPipelineService;
 
     @Mock
     private DatabaseClient databaseClient;
@@ -85,16 +82,16 @@ class FileManagerServiceTest {
         service = new FileManagerService(
                 fileMetadataRepository,
                 properties,
-                indexingPipelineService,
                 databaseClient,
                 contentExtractionService,
                 knowledgeBaseService,
                 knowledgePageRepository,
                 treeNodeRepository,
-                securityContextAccessor
+                securityContextAccessor,
+                new AgentSafePathValidator()
         );
         service.init();
-        when(securityContextAccessor.getCurrentUsername()).thenReturn(Mono.just(USERNAME));
+        lenient().when(securityContextAccessor.getCurrentUsername()).thenReturn(Mono.just(USERNAME));
     }
 
     @Test
@@ -128,11 +125,10 @@ class FileManagerServiceTest {
         verify(knowledgeBaseService).savePage(pageCaptor.capture());
         assertThat(pageCaptor.getValue().getSourceFileId()).isEqualTo(fileId);
         assertThat(pageCaptor.getValue().getContent()).isEqualTo("extracted text");
-        verifyNoInteractions(indexingPipelineService);
     }
 
     @Test
-    void getFileContentFallsBackToKnowledgePageWhenStoredFileIsMissing() {
+    void getFileContentFallsBackToKnowledgePageBeforeExtractionWhenStoredFileIsMissing() {
         UUID fileId = UUID.randomUUID();
         Path missingPath = tempDir.resolve("missing-guide.docx");
         FileMetadata metadata = FileMetadata.builder()
@@ -149,20 +145,21 @@ class FileManagerServiceTest {
                 .build();
 
         when(fileMetadataRepository.findById(fileId)).thenReturn(Mono.just(metadata));
-        when(contentExtractionService.extractContent(any(Path.class), eq(metadata.getMimeType())))
-                .thenThrow(new ProcessingException("failed", new NoSuchFileException(missingPath.toString())));
         when(knowledgePageRepository.findBySourceFileId(fileId)).thenReturn(Mono.just(cachedPage));
 
         StepVerifier.create(service.getFileContent(fileId))
                 .expectNext("cached extracted content")
                 .verifyComplete();
+
+        verify(contentExtractionService, never()).extractContent(any(Path.class), eq(metadata.getMimeType()));
     }
 
     @Test
-    void reindexFileSynchronizesKnowledgePageAndTriggersManualPageReindex() {
+    void reindexFileSynchronizesKnowledgePageAndTriggersManualPageReindex() throws Exception {
         UUID fileId = UUID.randomUUID();
         UUID pageId = UUID.randomUUID();
         Path existingPath = tempDir.resolve("manual-reindex.txt");
+        Files.writeString(existingPath, "raw manual reindex text");
         FileMetadata metadata = FileMetadata.builder()
                 .id(fileId)
                 .userName(USERNAME)
@@ -174,7 +171,6 @@ class FileManagerServiceTest {
 
         when(fileMetadataRepository.findById(fileId)).thenReturn(Mono.just(metadata));
         when(contentExtractionService.extractContent(any(Path.class), eq(MIME_TYPE))).thenReturn("manual reindex text");
-        when(indexingPipelineService.delete(List.of(fileId.toString()))).thenReturn(Mono.just(0L));
         when(knowledgePageRepository.findBySourceFileId(fileId)).thenReturn(Mono.empty());
         when(knowledgeBaseService.savePage(any(KnowledgePage.class))).thenAnswer(invocation -> {
             KnowledgePage page = invocation.getArgument(0);
@@ -194,7 +190,7 @@ class FileManagerServiceTest {
     }
 
     @Test
-    void uploadFileCleansLegacyFileIndexWhenUpdatingExistingFile() {
+    void uploadFileUpdatesKnowledgePageWithoutFileLevelVectorCleanup() {
         UUID fileId = UUID.randomUUID();
         UUID pageId = UUID.randomUUID();
         Path existingPath = tempDir.resolve("existing-guide.txt");
@@ -215,7 +211,6 @@ class FileManagerServiceTest {
         when(fileMetadataRepository.findByUserNameAndFileName(USERNAME, "guide.txt")).thenReturn(Mono.just(existingMetadata));
         when(contentExtractionService.extractContent(any(Path.class), eq(MIME_TYPE))).thenReturn("updated text");
         when(fileMetadataRepository.save(any(FileMetadata.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
-        when(indexingPipelineService.delete(List.of(fileId.toString()))).thenReturn(Mono.just(4L));
         when(knowledgePageRepository.findBySourceFileId(fileId)).thenReturn(Mono.just(existingPage));
         when(knowledgeBaseService.savePage(any(KnowledgePage.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
 
@@ -223,11 +218,45 @@ class FileManagerServiceTest {
                 .expectNext(existingMetadata)
                 .verifyComplete();
 
-        verify(indexingPipelineService).delete(List.of(fileId.toString()));
-        verify(indexingPipelineService, never()).process(any());
         assertThat(existingPage.getContent()).isEqualTo("updated text");
         assertThat(existingPage.getTitle()).isEqualTo("guide.txt");
         assertThat(existingPage.getSourceFileId()).isEqualTo(fileId);
+    }
+
+    @Test
+    void uploadFileRejectsPathTraversalFilename() {
+        FilePart filePart = mock(FilePart.class);
+        when(filePart.filename()).thenReturn("../guide.txt");
+
+        assertThatThrownBy(() -> service.uploadFile(filePart))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Небезопасное имя файла");
+    }
+
+    @Test
+    void updateExistingFileRejectsStoredPathOutsideUploadRoot() {
+        UUID fileId = UUID.randomUUID();
+        Path outsidePath = tempDir.getParent().resolve("outside-guide.txt").normalize();
+        FilePart filePart = mock(FilePart.class);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.TEXT_PLAIN);
+        when(filePart.filename()).thenReturn("guide.txt");
+        when(filePart.headers()).thenReturn(headers);
+        FileMetadata existingMetadata = FileMetadata.builder()
+                .id(fileId)
+                .userName(USERNAME)
+                .fileName("guide.txt")
+                .filePath(outsidePath.toString())
+                .mimeType(MIME_TYPE)
+                .build();
+
+        when(fileMetadataRepository.findByUserNameAndFileName(USERNAME, "guide.txt")).thenReturn(Mono.just(existingMetadata));
+
+        StepVerifier.create(service.uploadFile(filePart))
+                .expectErrorSatisfies(error -> assertThat(error)
+                        .isInstanceOf(IllegalArgumentException.class)
+                        .hasMessageContaining("за пределы каталога загрузок"))
+                .verify();
     }
 
     @Test
@@ -315,7 +344,6 @@ class FileManagerServiceTest {
                 .build();
 
         when(fileMetadataRepository.findAllById(fileIds)).thenReturn(Flux.just(metadata));
-        when(indexingPipelineService.delete(List.of(fileId.toString()))).thenReturn(Mono.just(0L));
         when(knowledgePageRepository.findAllBySourceFileId(fileId)).thenReturn(Flux.just(importedPage, fragmentPage));
         when(knowledgeBaseService.deletePage(importedPageId)).thenReturn(Mono.empty());
         when(knowledgeBaseService.deletePage(fragmentPageId)).thenReturn(Mono.empty());

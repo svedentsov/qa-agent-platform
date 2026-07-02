@@ -1,4 +1,17 @@
-import { KnowledgePage, FileDto, KnowledgePageTreeNode } from '../../types';
+import type { FileDto } from './types/fileApiTypes';
+import type { KnowledgePage, KnowledgePageTreeNode } from './types/knowledgeApiTypes';
+
+export type {
+    FileDto,
+    GenerateTestsFromFileRequest,
+    GeneratedTestCase,
+    GeneratedTestCaseResponse,
+    TestCaseStep,
+    UpdateFileMimeTypeRequest,
+    UpdateFileSpaceRequest,
+    UploadProgress,
+    UploadStatus,
+} from './types/fileApiTypes';
 
 export type ItemType = 'page' | 'file' | 'folder';
 
@@ -21,6 +34,20 @@ export interface UnifiedItem {
     treeDepth?: number;
     sortOrder?: number;
     originalItem: KnowledgePage | FileDto | KnowledgePageTreeNode;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+export function getUnifiedFileProjectId(item: UnifiedItem | null | undefined): string | undefined {
+    if (item?.type !== 'file' || !isRecord(item.originalItem)) {
+        return undefined;
+    }
+
+    return typeof item.originalItem.projectId === 'string'
+        ? item.originalItem.projectId
+        : undefined;
 }
 
 export type TypeFilter = 'ALL' | 'page' | 'file';

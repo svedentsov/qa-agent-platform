@@ -119,8 +119,8 @@ export const RawMarkdownPanel: FC<{
   }, [commitRawMarkdown, markdown, onSave]);
 
   return (
-    <section className={styles.rawMarkdownPanel} aria-label="Raw Markdown">
-      <div className={styles.rawMarkdownHeader}>Raw Markdown</div>
+    <section className={styles.rawMarkdownPanel} aria-label="Исходный Markdown">
+      <div className={styles.rawMarkdownHeader}>Исходный Markdown</div>
       <textarea
         className={styles.rawMarkdownTextarea}
         value={markdown}
@@ -139,7 +139,7 @@ export const UrlMatcherPlugin: FC = () => {
 
   useEffect(() => {
     if (!editor.hasNodes([AutoLinkNode])) {
-      console.warn('UrlMatcherPlugin: AutoLinkNode not registered on editor');
+      console.warn('UrlMatcherPlugin: AutoLinkNode не зарегистрирован в редакторе');
       return;
     }
   }, [editor]);

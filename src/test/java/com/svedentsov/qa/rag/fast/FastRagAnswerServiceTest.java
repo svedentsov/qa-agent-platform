@@ -73,15 +73,21 @@ class FastRagAnswerServiceTest {
                 "knowledge_page,confluence_page,external_research"
         );
         FastRagFactAnswerBuilder factAnswerBuilder = new FastRagFactAnswerBuilder(responseProcessor);
+        FastRagNoAnswerPolicy noAnswerPolicy = new FastRagNoAnswerPolicy(responseProcessor);
+        FastRagCitationSelector citationSelector = new FastRagCitationSelector();
+        FastRagConfidenceGate confidenceGate = new FastRagConfidenceGate(factAnswerBuilder);
         service = new FastRagAnswerService(
                 eligibilityPolicy,
                 documentProvider,
                 factIndexService,
                 factAnswerBuilder,
-                new FastRagNoAnswerPolicy(responseProcessor),
-                new FastRagCitationSelector(),
-                new FastRagConfidenceGate(factAnswerBuilder),
-                responseProcessor
+                noAnswerPolicy,
+                new FastRagDocumentAnswerSynthesizer(
+                        noAnswerPolicy,
+                        citationSelector,
+                        confidenceGate,
+                        responseProcessor
+                )
         );
     }
 
@@ -103,12 +109,68 @@ class FastRagAnswerServiceTest {
         StepVerifier.create(service.answer(request))
                 .assertNext(answer -> {
                     org.assertj.core.api.Assertions.assertThat(answer.answer())
-                            .contains("Gold plan")
+                            .contains("План Gold")
                             .contains("1 hour")
                             .contains("Support C")
                             .doesNotContain("Bronze");
                     org.assertj.core.api.Assertions.assertThat(answer.modelName()).isEqualTo(FastRagAnswerService.FAST_INDEXED_MODEL_NAME);
                     org.assertj.core.api.Assertions.assertThat(answer.finalPrompt()).isEqualTo(FastRagAnswerService.FAST_INDEXED_PROMPT_MARKER);
+                    org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).hasSize(1);
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void fallsBackToSelectedKnowledgePageWhenExplicitSourceIsNotIndexedYet() {
+        UUID pageId = UUID.randomUUID();
+        String query = "What exact token is configured?";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(), List.of(pageId), null, null);
+        Document document = new Document(
+                "Exact token: KB-FALLBACK-057. Owner: QA Automation.",
+                Map.of("source", "Fallback Knowledge Page", "page_id", pageId.toString(), "chunkId", "kb-" + pageId)
+        );
+
+        when(ftsRepository.findIndexedByExplicitSources(eq(List.of(pageId)), eq(List.of()), eq(4), eq(query)))
+                .thenReturn(Mono.just(List.of()));
+        when(knowledgeBaseService.getDocuments(List.of(pageId))).thenReturn(Flux.just(document));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> {
+                    org.assertj.core.api.Assertions.assertThat(answer.answer())
+                            .contains("KB-FALLBACK-057")
+                            .doesNotContain("РЅРµ РЅР°С€РµР»");
+                    org.assertj.core.api.Assertions.assertThat(answer.modelName()).isEqualTo(FastRagAnswerService.FAST_MODEL_NAME);
+                    org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).hasSize(1);
+                })
+                .verifyComplete();
+
+        verify(knowledgeBaseService).getDocuments(List.of(pageId));
+    }
+
+    @Test
+    void answersSelectedKnowledgePageControlFactWithoutQuestionMark() {
+        UUID pageId = UUID.randomUUID();
+        String query = "контрольный факт выбранной страницы знаний";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(), List.of(pageId), null, null);
+        Document document = new Document(
+                "Контрольный факт: knowledge-page-context-AGENT_KNOWLEDGE_CONTEXT_OK_1782909289651 должен быть доступен как выбранный источник.",
+                Map.of("source", "Pending Knowledge Page", "page_id", pageId.toString(), "chunkId", "kb-" + pageId)
+        );
+
+        when(ftsRepository.findIndexedByExplicitSources(eq(List.of(pageId)), eq(List.of()), eq(4), eq(query)))
+                .thenReturn(Mono.just(List.of()));
+        when(knowledgeBaseService.getDocuments(List.of(pageId))).thenReturn(Flux.just(document));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> {
+                    org.assertj.core.api.Assertions.assertThat(answer.answer())
+                            .contains("knowledge-page-context-AGENT_KNOWLEDGE_CONTEXT_OK_1782909289651")
+                            .doesNotContain("не найден");
+                    org.assertj.core.api.Assertions.assertThat(answer.modelName()).isEqualTo(FastRagAnswerService.FAST_MODEL_NAME);
                     org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).hasSize(1);
                 })
                 .verifyComplete();
@@ -503,7 +565,7 @@ class FastRagAnswerServiceTest {
         StepVerifier.create(service.answer(request))
                 .assertNext(answer -> {
                     org.assertj.core.api.Assertions.assertThat(answer.answer())
-                            .contains("Next step")
+                            .contains("Следующий шаг")
                             .contains("Release Desk");
                     org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).hasSize(1);
                 })
@@ -731,6 +793,204 @@ class FastRagAnswerServiceTest {
     }
 
     @Test
+    void returnsIndexedSourceContentForExactIdentifierContentQuestion() {
+        String query = "что содержит файл RAG_FAST_INDEX_MARKER_20260624235844?";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(), List.of(), null, null);
+        Document markerPage = new Document(
+                "RAG_FAST_INDEX_MARKER_20260624235844. Facts table in prose: plan Bronze has SLA 12 hours and owner Support A; plan Silver has SLA 4 hours and owner Support B; plan Gold has SLA 1 hour and owner Support C. API rate limit: 900 requests per minute. Feature flag: rag-index-fastpath.",
+                Map.of("source", "RAG Indexed FastPath Facts 20260624235844", "documentId", "kb::marker", "chunkId", "marker:c0")
+        );
+
+        when(ftsRepository.searchByKeywords(eq(query), eq(4), eq(List.of("knowledge_page", "confluence_page", "external_research"))))
+                .thenReturn(Mono.just(List.of(markerPage)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> {
+                    org.assertj.core.api.Assertions.assertThat(answer.answer())
+                            .contains("Содержимое источника")
+                            .contains("Bronze")
+                            .contains("Silver")
+                            .contains("Gold")
+                            .contains("900 requests per minute")
+                            .contains("rag-index-fastpath")
+                            .doesNotContain("не нашел");
+                    org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).hasSize(1);
+                    org.assertj.core.api.Assertions.assertThat(answer.modelName()).isEqualTo(FastRagAnswerService.FAST_INDEXED_MODEL_NAME);
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void returnsIndexedSourceContentForExactIdentifierContentQuestionWithInstructionTail() {
+        String query = "что содержит файл RAG_FAST_INDEX_MARKER_20260624235844? Ответь содержательно: назови SLA для Bronze, Silver и Gold, API rate limit и feature flag. Не повторяй только маркер.";
+        String sanitizedQuery = "что содержит файл RAG_FAST_INDEX_MARKER_20260624235844?";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(), List.of(), null, null);
+        Document markerPage = new Document(
+                "RAG_FAST_INDEX_MARKER_20260624235844. Facts table in prose: plan Bronze has SLA 12 hours and owner Support A; plan Silver has SLA 4 hours and owner Support B; plan Gold has SLA 1 hour and owner Support C. API rate limit: 900 requests per minute. Feature flag: rag-index-fastpath.",
+                Map.of("source", "RAG Indexed FastPath Facts 20260624235844", "documentId", "kb::marker", "chunkId", "marker:c0")
+        );
+
+        when(ftsRepository.searchByKeywords(eq(sanitizedQuery), eq(4), eq(List.of("knowledge_page", "confluence_page", "external_research"))))
+                .thenReturn(Mono.just(List.of(markerPage)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(sanitizedQuery)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> {
+                    org.assertj.core.api.Assertions.assertThat(answer.answer())
+                            .contains("Содержимое источника")
+                            .contains("Bronze")
+                            .contains("Silver")
+                            .contains("Gold")
+                            .contains("900 requests per minute")
+                            .contains("rag-index-fastpath")
+                            .doesNotContain("не нашел");
+                    org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).hasSize(1);
+                    org.assertj.core.api.Assertions.assertThat(answer.modelName()).isEqualTo(FastRagAnswerService.FAST_INDEXED_MODEL_NAME);
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void returnsIndexedSourceContentForDocumentContentQuestionVariant() {
+        String query = "что в документе RAG_UI_CACHE_A_MARKER_20260624?";
+        String sanitizedQuery = "что содержит файл RAG_UI_CACHE_A_MARKER_20260624?";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(), List.of(), null, null);
+        Document markerPage = new Document(
+                "RAG_UI_CACHE_A_MARKER_20260624. Cache test code: cache-red-11. Cache test owner: Iris Alpha. Cache test number: 31. This page must be used only when Cache A is selected.",
+                Map.of("source", "RAG UI Cache A 20260624", "documentId", "kb::cache-a", "chunkId", "cache-a:c0")
+        );
+
+        when(ftsRepository.searchByKeywords(eq(sanitizedQuery), eq(4), eq(List.of("knowledge_page", "confluence_page", "external_research"))))
+                .thenReturn(Mono.just(List.of(markerPage)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(sanitizedQuery)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> {
+                    org.assertj.core.api.Assertions.assertThat(answer.answer())
+                            .contains("Содержимое источника")
+                            .contains("RAG_UI_CACHE_A_MARKER_20260624")
+                            .contains("cache-red-11")
+                            .contains("Iris Alpha")
+                            .doesNotContain("не нашел");
+                    org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).hasSize(1);
+                    org.assertj.core.api.Assertions.assertThat(answer.modelName()).isEqualTo(FastRagAnswerService.FAST_INDEXED_MODEL_NAME);
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void returnsIndexedSourceContentForUiFileTitleLookupWhenModelIsSelected() {
+        String query = "ЧТо в файле QA Agent E2E Knowledge Context AGENT_KNOWLEDGE_CONTEXT_OK_1782909289651?";
+        String sanitizedQuery = "что содержит файл AGENT_KNOWLEDGE_CONTEXT_OK_1782909289651?";
+        RagQueryRequest request = new RagQueryRequest(
+                query,
+                UUID.randomUUID(),
+                null,
+                null,
+                null,
+                List.of(),
+                List.of(),
+                null,
+                "gpt-oss:20b"
+        );
+        Document markerPage = new Document(
+                "Control answer: knowledge-page-context-AGENT_KNOWLEDGE_CONTEXT_OK_1782909289651 is available from the indexed knowledge page.",
+                Map.of("source", "QA Agent E2E Knowledge Context AGENT_KNOWLEDGE_CONTEXT_OK_1782909289651", "documentId", "kb::marker", "chunkId", "marker:c0")
+        );
+
+        when(ftsRepository.searchByKeywords(eq(sanitizedQuery), eq(4), eq(List.of("knowledge_page", "confluence_page", "external_research"))))
+                .thenReturn(Mono.just(List.of()));
+        when(knowledgeBaseService.searchDocumentsByTitle(eq("%agent_knowledge_context_ok_1782909289651%"), eq(4)))
+                .thenReturn(Flux.just(markerPage));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(sanitizedQuery)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> {
+                    org.assertj.core.api.Assertions.assertThat(answer.answer())
+                            .contains("Control answer")
+                            .contains("knowledge-page-context-AGENT_KNOWLEDGE_CONTEXT_OK_1782909289651")
+                            .doesNotContain("не нашел информации");
+                    org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).hasSize(1);
+                    org.assertj.core.api.Assertions.assertThat(answer.modelName()).isEqualTo(FastRagAnswerService.FAST_INDEXED_MODEL_NAME);
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void skipsFactIndexForOutputFileContentQuestion() {
+        String query = "выведи файл RAG_UI_ALPHA_MARKER_20260624";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(), List.of(), null, null);
+        Document markerPage = new Document(
+                "RAG_UI_ALPHA_MARKER_20260624. Checkout retry policy: exactly 3 retries. Escalation owner: Nova QA. Feature flag: rag-alpha-lock. This page is the authoritative source for alpha checkout retry questions.",
+                Map.of("source", "RAG UI Alpha 20260624", "documentId", "kb::alpha", "chunkId", "alpha:c0")
+        );
+
+        when(ftsRepository.searchByKeywords(eq(query), eq(4), eq(List.of("knowledge_page", "confluence_page", "external_research"))))
+                .thenReturn(Mono.just(List.of(markerPage)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> {
+                    org.assertj.core.api.Assertions.assertThat(answer.answer())
+                            .contains("Содержимое источника")
+                            .contains("RAG_UI_ALPHA_MARKER_20260624")
+                            .contains("exactly 3 retries")
+                            .contains("Nova QA")
+                            .contains("rag-alpha-lock")
+                            .doesNotContain("не нашел");
+                    org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).hasSize(1);
+                    org.assertj.core.api.Assertions.assertThat(answer.modelName()).isEqualTo(FastRagAnswerService.FAST_INDEXED_MODEL_NAME);
+                })
+                .verifyComplete();
+        verify(factIndexService, never()).lookup(anyString(), anyInt(), anyList());
+    }
+
+    @Test
+    void returnsIndexedUserFileContentWhenIdentifierIsOnlyInSourceName() {
+        String query = "что в файле rag-ru-ru20260626143017-002-morphology.txt?";
+        String sanitizedQuery = "что содержит файл rag-ru-ru20260626143017-002-morphology.txt?";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(), List.of(), null, null);
+        Document userFile = new Document(
+                "Критические ошибки обрабатываются дежурной командой качества. Код правила: RU-MORPH-002.",
+                Map.of(
+                        "source", "rag-ru-ru20260626143017-002-morphology.txt",
+                        "doc_type", "user_file",
+                        "source_file_id", "f123dc9c-4b2e-49ed-a768-dfee7448ed99",
+                        "chunkId", "morphology:c0"
+                )
+        );
+
+        when(securityContextAccessor.getCurrentUsername())
+                .thenReturn(Mono.just("svedentsov@gmail.com"));
+        when(ftsRepository.searchByKeywords(
+                eq(sanitizedQuery),
+                eq(4),
+                eq(List.of("knowledge_page", "confluence_page", "external_research", "user_file")),
+                eq(List.of()),
+                eq("svedentsov@gmail.com")
+        )).thenReturn(Mono.just(List.of(userFile)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(sanitizedQuery)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> {
+                    org.assertj.core.api.Assertions.assertThat(answer.answer())
+                            .contains("Содержимое источника \"rag-ru-ru20260626143017-002-morphology.txt\"")
+                            .contains("RU-MORPH-002")
+                            .doesNotContain("не нашел");
+                    org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).hasSize(1);
+                    org.assertj.core.api.Assertions.assertThat(answer.modelName()).isEqualTo(FastRagAnswerService.FAST_INDEXED_MODEL_NAME);
+                })
+                .verifyComplete();
+    }
+
+    @Test
     void returnsNoAnswerForUnscopedRemovedSourceQueryWithoutIndexLookup() {
         String query = "What stale source token is configured after source removal?";
         RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(), List.of(), null, null);
@@ -829,7 +1089,7 @@ class FastRagAnswerServiceTest {
         StepVerifier.create(service.answer(request))
                 .assertNext(answer -> {
                     org.assertj.core.api.Assertions.assertThat(answer.answer())
-                            .contains("Gold plan")
+                            .contains("План Gold")
                             .contains("1 hour")
                             .contains("Support C")
                             .doesNotContain("Bronze");
@@ -1063,7 +1323,7 @@ class FastRagAnswerServiceTest {
 
         StepVerifier.create(service.answer(request))
                 .assertNext(answer -> {
-                    org.assertj.core.api.Assertions.assertThat(answer.answer()).contains("Owner: Payments Team.");
+                    org.assertj.core.api.Assertions.assertThat(answer.answer()).contains("Владелец: Payments Team.");
                     org.assertj.core.api.Assertions.assertThat(answer.modelName()).isEqualTo(FastRagAnswerService.FAST_INDEXED_MODEL_NAME);
                     org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).hasSize(1);
                     org.assertj.core.api.Assertions.assertThat(answer.sourceCitations().get(0).metadata())
@@ -1116,7 +1376,7 @@ class FastRagAnswerServiceTest {
 
         StepVerifier.create(service.answer(request))
                 .assertNext(answer -> {
-                    org.assertj.core.api.Assertions.assertThat(answer.answer()).isEqualTo("Gold plan: SLA 1 hour, owner Support C.");
+                    org.assertj.core.api.Assertions.assertThat(answer.answer()).isEqualTo("Gold plan: SLA 1 hour, владелец Support C.");
                     org.assertj.core.api.Assertions.assertThat(answer.modelName()).isEqualTo(FastRagAnswerService.FAST_FACT_MODEL_NAME);
                     org.assertj.core.api.Assertions.assertThat(answer.finalPrompt()).isEqualTo(FastRagAnswerService.FAST_FACT_PROMPT_MARKER);
                     org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).hasSize(2);
@@ -1155,7 +1415,7 @@ class FastRagAnswerServiceTest {
 
         StepVerifier.create(service.answer(request))
                 .assertNext(answer -> {
-                    org.assertj.core.api.Assertions.assertThat(answer.answer()).isEqualTo("Rollback code: RB-42.");
+                    org.assertj.core.api.Assertions.assertThat(answer.answer()).isEqualTo("Код отката: RB-42.");
                     org.assertj.core.api.Assertions.assertThat(answer.modelName()).isEqualTo(FastRagAnswerService.FAST_FACT_MODEL_NAME);
                     org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).hasSize(1);
                 })
@@ -1181,10 +1441,10 @@ class FastRagAnswerServiceTest {
         StepVerifier.create(service.answer(request))
                 .assertNext(answer -> {
                     org.assertj.core.api.Assertions.assertThat(answer.answer())
-                            .contains("Support tier: Tier-2.")
-                            .contains("Data retention: 90 days.")
-                            .contains("Maintenance window: Sunday 02:00 UTC.")
-                            .contains("Support channel: Slack #ops.");
+                            .contains("Уровень поддержки: Tier-2.")
+                            .contains("Срок хранения данных: 90 days.")
+                            .contains("Окно обслуживания: Sunday 02:00 UTC.")
+                            .contains("Канал поддержки: Slack #ops.");
                     org.assertj.core.api.Assertions.assertThat(answer.modelName()).isEqualTo(FastRagAnswerService.FAST_INDEXED_MODEL_NAME);
                     org.assertj.core.api.Assertions.assertThat(answer.finalPrompt()).isEqualTo(FastRagAnswerService.FAST_INDEXED_PROMPT_MARKER);
                     org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).hasSize(1);

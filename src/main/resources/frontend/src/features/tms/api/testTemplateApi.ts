@@ -46,7 +46,7 @@ export interface UpdateTemplateRequest {
  * Создать новый шаблон
  */
 export const createTemplate = async (request: CreateTemplateRequest): Promise<TestCaseTemplate> => {
-  const response = await api.post(BASE_URL, request);
+  const response = await api.post<TestCaseTemplate>(BASE_URL, request);
   return response.data;
 };
 
@@ -54,7 +54,7 @@ export const createTemplate = async (request: CreateTemplateRequest): Promise<Te
  * Получить все активные шаблоны
  */
 export const getAllTemplates = async (): Promise<TestCaseTemplate[]> => {
-  const response = await api.get(BASE_URL);
+  const response = await api.get<TestCaseTemplate[]>(BASE_URL);
   return response.data;
 };
 
@@ -62,7 +62,7 @@ export const getAllTemplates = async (): Promise<TestCaseTemplate[]> => {
  * Получить шаблон по ID
  */
 export const getTemplate = async (id: string): Promise<TestCaseTemplate> => {
-  const response = await api.get(`${BASE_URL}/${id}`);
+  const response = await api.get<TestCaseTemplate>(`${BASE_URL}/${id}`);
   return response.data;
 };
 
@@ -70,7 +70,7 @@ export const getTemplate = async (id: string): Promise<TestCaseTemplate> => {
  * Получить шаблоны по категории
  */
 export const getTemplatesByCategory = async (category: TemplateCategoryType): Promise<TestCaseTemplate[]> => {
-  const response = await api.get(`${BASE_URL}/category/${category}`);
+  const response = await api.get<TestCaseTemplate[]>(`${BASE_URL}/category/${category}`);
   return response.data;
 };
 
@@ -78,7 +78,7 @@ export const getTemplatesByCategory = async (category: TemplateCategoryType): Pr
  * Получить шаблоны по типу теста
  */
 export const getTemplatesByType = async (type: TestCaseTypeType): Promise<TestCaseTemplate[]> => {
-  const response = await api.get(`${BASE_URL}/type/${type}`);
+  const response = await api.get<TestCaseTemplate[]>(`${BASE_URL}/type/${type}`);
   return response.data;
 };
 
@@ -86,7 +86,7 @@ export const getTemplatesByType = async (type: TestCaseTypeType): Promise<TestCa
  * Получить шаблон по умолчанию для типа теста
  */
 export const getDefaultTemplate = async (type: TestCaseTypeType): Promise<TestCaseTemplate | null> => {
-  const response = await api.get(`${BASE_URL}/default/${type}`);
+  const response = await api.get<TestCaseTemplate | null>(`${BASE_URL}/default/${type}`);
   return response.data;
 };
 
@@ -94,7 +94,7 @@ export const getDefaultTemplate = async (type: TestCaseTypeType): Promise<TestCa
  * Обновить шаблон
  */
 export const updateTemplate = async (id: string, request: UpdateTemplateRequest): Promise<TestCaseTemplate> => {
-  const response = await api.put(`${BASE_URL}/${id}`, request);
+  const response = await api.put<TestCaseTemplate>(`${BASE_URL}/${id}`, request);
   return response.data;
 };
 
@@ -102,5 +102,5 @@ export const updateTemplate = async (id: string, request: UpdateTemplateRequest)
  * Деактивировать шаблон
  */
 export const deactivateTemplate = async (id: string): Promise<void> => {
-  await api.delete(`${BASE_URL}/${id}`);
+  await api.delete<void>(`${BASE_URL}/${id}`);
 };

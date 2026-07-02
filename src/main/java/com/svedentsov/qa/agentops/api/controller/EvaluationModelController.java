@@ -64,7 +64,7 @@ import java.util.UUID;
 @RequestMapping("/api/v1/agentops/evaluation-models")
 @RequiredArgsConstructor
 @Slf4j
-@Tag(name = "AgentOps Evaluation Models", description = "Evaluation model discovery and scoring simulation")
+@Tag(name = "Модели оценки AgentOps", description = "Поиск моделей оценки и симуляция расчета")
 public class EvaluationModelController {
 
     private final EvaluationModelQueryService queryService;
@@ -81,9 +81,9 @@ public class EvaluationModelController {
     private final AgentOpsPermissionService permissionService;
 
     @GetMapping
-    @Operation(summary = "Get evaluation models available for a project")
+    @Operation(summary = "Получить модели оценки, доступные проекту")
     public Flux<EvaluationModelSummaryResponse> getModels(
-            @Parameter(description = "Optional project id. Global models are always included.")
+            @Parameter(description = "Необязательный идентификатор проекта. Глобальные модели всегда включаются.")
             @RequestParam(required = false) UUID projectId
     ) {
         return permissionService.require("AGENTOPS_VIEW")
@@ -91,7 +91,7 @@ public class EvaluationModelController {
     }
 
     @PostMapping
-    @Operation(summary = "Create evaluation model with initial draft version")
+    @Operation(summary = "Создать модель оценки с начальной черновой версией")
     public Mono<ResponseEntity<EvaluationModelSummaryResponse>> createModel(@RequestBody EvaluationModelRequest request) {
         return permissionService.require("AGENTOPS_MODEL_EDIT")
                 .then(commandService.createModel(request))
@@ -100,7 +100,7 @@ public class EvaluationModelController {
     }
 
     @PatchMapping("/{modelId}/starred")
-    @Operation(summary = "Update evaluation model favorite flag")
+    @Operation(summary = "Обновить признак избранной модели оценки")
     public Mono<ResponseEntity<EvaluationModelSummaryResponse>> updateModelStarred(
             @PathVariable UUID modelId,
             @RequestBody EvaluationModelStarredRequest request
@@ -112,14 +112,14 @@ public class EvaluationModelController {
     }
 
     @GetMapping("/{modelId}/versions")
-    @Operation(summary = "Get versions for an evaluation model")
+    @Operation(summary = "Получить версии модели оценки")
     public Flux<EvaluationModelVersionResponse> getVersions(@PathVariable UUID modelId) {
         return permissionService.require("AGENTOPS_VIEW")
                 .thenMany(queryService.getVersions(modelId));
     }
 
     @GetMapping("/versions/{modelVersionId}/rules")
-    @Operation(summary = "Get metric rules for an evaluation model version")
+    @Operation(summary = "Получить правила метрик для версии модели оценки")
     public Mono<ResponseEntity<List<EvaluationModelRuleResponse>>> getRules(@PathVariable UUID modelVersionId) {
         return permissionService.require("AGENTOPS_VIEW")
                 .thenMany(queryService.getRules(modelVersionId))
@@ -129,7 +129,7 @@ public class EvaluationModelController {
     }
 
     @GetMapping("/versions/{modelVersionId}/group-rules")
-    @Operation(summary = "Get metric group rules for an evaluation model version")
+    @Operation(summary = "Получить правила групп метрик для версии модели оценки")
     public Mono<ResponseEntity<List<EvaluationModelGroupRuleResponse>>> getGroupRules(@PathVariable UUID modelVersionId) {
         return permissionService.require("AGENTOPS_VIEW")
                 .thenMany(queryService.getGroupRules(modelVersionId))
@@ -139,7 +139,7 @@ public class EvaluationModelController {
     }
 
     @GetMapping("/versions/{modelVersionId}/configuration")
-    @Operation(summary = "Get complete configuration payload for an evaluation model version")
+    @Operation(summary = "Получить полные данные конфигурации версии модели оценки")
     public Mono<ResponseEntity<EvaluationModelConfigurationResponse>> getConfiguration(@PathVariable UUID modelVersionId) {
         return permissionService.require("AGENTOPS_VIEW")
                 .then(configurationService.getConfiguration(modelVersionId))
@@ -148,7 +148,7 @@ public class EvaluationModelController {
     }
 
     @GetMapping("/versions/{modelVersionId}/history")
-    @Operation(summary = "Get validation, simulation and audit history for an evaluation model version")
+    @Operation(summary = "Получить историю валидации, симуляций и аудита для версии модели оценки")
     public Mono<ResponseEntity<EvaluationModelHistoryResponse>> getHistory(
             @PathVariable UUID modelVersionId,
             @RequestParam(defaultValue = "25") int limit
@@ -159,7 +159,7 @@ public class EvaluationModelController {
     }
 
     @GetMapping("/versions/{modelVersionId}/policy-preview")
-    @Operation(summary = "Preview policy impact on recent scorecards")
+    @Operation(summary = "Предпросмотреть влияние политики на последние оценочные карты")
     public Mono<ResponseEntity<PolicyPreviewResponse>> getPolicyPreview(
             @PathVariable UUID modelVersionId,
             @RequestParam(required = false) UUID projectId,
@@ -176,7 +176,7 @@ public class EvaluationModelController {
     }
 
     @GetMapping("/versions/compare")
-    @Operation(summary = "Compare two evaluation model versions")
+    @Operation(summary = "Сравнить две версии модели оценки")
     public Mono<ResponseEntity<EvaluationModelVersionCompareResponse>> compareVersions(
             @RequestParam UUID leftVersionId,
             @RequestParam UUID rightVersionId
@@ -188,7 +188,7 @@ public class EvaluationModelController {
     }
 
     @PostMapping("/{modelId}/versions")
-    @Operation(summary = "Create draft version for an evaluation model")
+    @Operation(summary = "Создать черновую версию модели оценки")
     public Mono<ResponseEntity<EvaluationModelVersionResponse>> createVersion(
             @PathVariable UUID modelId,
             @RequestBody EvaluationModelVersionRequest request
@@ -200,7 +200,7 @@ public class EvaluationModelController {
     }
 
     @PutMapping("/versions/{modelVersionId}")
-    @Operation(summary = "Update editable parameters for a draft model version")
+    @Operation(summary = "Обновить редактируемые параметры черновой версии модели")
     public Mono<ResponseEntity<EvaluationModelVersionResponse>> updateVersion(
             @PathVariable UUID modelVersionId,
             @RequestBody EvaluationModelVersionUpdateRequest request
@@ -212,7 +212,7 @@ public class EvaluationModelController {
     }
 
     @PutMapping("/versions/{modelVersionId}/rules")
-    @Operation(summary = "Replace metric rules for a draft model version")
+    @Operation(summary = "Заменить правила метрик для черновой версии модели")
     public Mono<ResponseEntity<EvaluationModelValidationResponse>> updateRules(
             @PathVariable UUID modelVersionId,
             @RequestBody EvaluationModelRulesUpdateRequest request
@@ -224,7 +224,7 @@ public class EvaluationModelController {
     }
 
     @PutMapping("/versions/{modelVersionId}/group-rules")
-    @Operation(summary = "Replace metric group rules for a draft model version")
+    @Operation(summary = "Заменить правила групп метрик для черновой версии модели")
     public Mono<ResponseEntity<EvaluationModelValidationResponse>> updateGroupRules(
             @PathVariable UUID modelVersionId,
             @RequestBody EvaluationModelGroupRulesUpdateRequest request
@@ -236,7 +236,7 @@ public class EvaluationModelController {
     }
 
     @PatchMapping("/versions/{modelVersionId}/rules/bulk")
-    @Operation(summary = "Apply a bulk update to metric rules for a draft model version")
+    @Operation(summary = "Массово обновить правила метрик для черновой версии модели")
     public Mono<ResponseEntity<EvaluationModelValidationResponse>> bulkUpdateRules(
             @PathVariable UUID modelVersionId,
             @RequestBody EvaluationModelRulesBulkUpdateRequest request
@@ -248,7 +248,7 @@ public class EvaluationModelController {
     }
 
     @PatchMapping("/versions/{modelVersionId}/group-rules/bulk")
-    @Operation(summary = "Apply a bulk update to metric group rules for a draft model version")
+    @Operation(summary = "Массово обновить правила групп метрик для черновой версии модели")
     public Mono<ResponseEntity<EvaluationModelValidationResponse>> bulkUpdateGroupRules(
             @PathVariable UUID modelVersionId,
             @RequestBody EvaluationModelGroupRulesBulkUpdateRequest request
@@ -260,7 +260,7 @@ public class EvaluationModelController {
     }
 
     @PostMapping("/versions/{modelVersionId}/rebalance")
-    @Operation(summary = "Rebalance metric or group weights for a draft model version")
+    @Operation(summary = "Перебалансировать веса метрик или групп для черновой версии модели")
     public Mono<ResponseEntity<EvaluationModelValidationResponse>> rebalanceWeights(
             @PathVariable UUID modelVersionId,
             @RequestBody(required = false) WeightRebalanceRequest request
@@ -272,7 +272,7 @@ public class EvaluationModelController {
     }
 
     @PostMapping("/versions/{draftVersionId}/revert-to-source")
-    @Operation(summary = "Revert a draft evaluation model version to its source version")
+    @Operation(summary = "Откатить черновую версию модели оценки к исходной версии")
     public Mono<ResponseEntity<EvaluationModelVersionResponse>> revertToSource(
             @PathVariable UUID draftVersionId,
             @RequestParam(required = false) String requestedBy
@@ -284,7 +284,7 @@ public class EvaluationModelController {
     }
 
     @PostMapping("/versions/{modelVersionId}/validate")
-    @Operation(summary = "Validate an evaluation model version")
+    @Operation(summary = "Проверить версию модели оценки")
     public Mono<ResponseEntity<EvaluationModelValidationResponse>> validate(
             @PathVariable UUID modelVersionId,
             @RequestParam(required = false) String requestedBy
@@ -296,7 +296,7 @@ public class EvaluationModelController {
     }
 
     @PostMapping("/versions/{modelVersionId}/publish")
-    @Operation(summary = "Publish a valid evaluation model version")
+    @Operation(summary = "Опубликовать корректную версию модели оценки")
     public Mono<ResponseEntity<EvaluationModelVersionResponse>> publish(
             @PathVariable UUID modelVersionId,
             @RequestParam(required = false) String requestedBy
@@ -308,7 +308,7 @@ public class EvaluationModelController {
     }
 
     @PostMapping("/versions/{modelVersionId}/simulate")
-    @Operation(summary = "Simulate score calculation for a model version")
+    @Operation(summary = "Симулировать расчет оценки для версии модели")
     public Mono<ResponseEntity<ScoringSimulationResponse>> simulate(
             @PathVariable UUID modelVersionId,
             @RequestBody ScoringSimulationRequest request
@@ -317,13 +317,13 @@ public class EvaluationModelController {
                 .then(scoringSimulationService.simulate(modelVersionId, request))
                 .map(ResponseEntity::ok)
                 .doOnError(IllegalArgumentException.class, error ->
-                        log.warn("AgentOps scoring simulation rejected: modelVersionId={}, reason={}",
+                        log.warn("Симуляция расчета оценки AgentOps отклонена: modelVersionId={}, причина={}",
                                 modelVersionId, error.getMessage()))
                 .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.badRequest().build()));
     }
 
     @PostMapping("/versions/{modelVersionId}/what-if")
-    @Operation(summary = "Run raw-signal-aware what-if simulation for a model version")
+    @Operation(summary = "Запустить симуляцию «что если» для версии модели с учетом сырых сигналов")
     public Mono<ResponseEntity<WhatIfSimulationResponse>> whatIf(
             @PathVariable UUID modelVersionId,
             @RequestBody WhatIfSimulationRequest request
@@ -332,13 +332,13 @@ public class EvaluationModelController {
                 .then(whatIfSimulationService.simulate(modelVersionId, request))
                 .map(ResponseEntity::ok)
                 .doOnError(IllegalArgumentException.class, error ->
-                        log.warn("AgentOps what-if simulation rejected: modelVersionId={}, reason={}",
+                        log.warn("Симуляция «что если» AgentOps отклонена: modelVersionId={}, причина={}",
                                 modelVersionId, error.getMessage()))
                 .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.badRequest().build()));
     }
 
     @PostMapping("/versions/{modelVersionId}/what-if/scenarios")
-    @Operation(summary = "Save a what-if scenario inside AgentOps")
+    @Operation(summary = "Сохранить сценарий «что если» в AgentOps")
     public Mono<ResponseEntity<WhatIfScenarioResponse>> saveWhatIfScenario(
             @PathVariable UUID modelVersionId,
             @RequestBody WhatIfScenarioRequest request
@@ -347,13 +347,13 @@ public class EvaluationModelController {
                 .then(whatIfScenarioService.save(modelVersionId, request))
                 .map(ResponseEntity::ok)
                 .doOnError(IllegalArgumentException.class, error ->
-                        log.warn("AgentOps what-if scenario rejected: modelVersionId={}, reason={}",
+                        log.warn("Сценарий «что если» AgentOps отклонен: modelVersionId={}, причина={}",
                                 modelVersionId, error.getMessage()))
                 .onErrorResume(IllegalArgumentException.class, error -> Mono.just(ResponseEntity.badRequest().build()));
     }
 
     @GetMapping("/versions/{modelVersionId}/what-if/scenarios")
-    @Operation(summary = "List saved what-if scenarios for a model version")
+    @Operation(summary = "Получить сохраненные сценарии «что если» для версии модели")
     public Flux<WhatIfScenarioResponse> getWhatIfScenarios(
             @PathVariable UUID modelVersionId,
             @RequestParam(required = false) UUID projectId,
@@ -366,7 +366,7 @@ public class EvaluationModelController {
     }
 
     @GetMapping("/what-if/scenarios/{scenarioId}")
-    @Operation(summary = "Get saved what-if scenario")
+    @Operation(summary = "Получить сохраненный сценарий «что если»")
     public Mono<ResponseEntity<WhatIfScenarioResponse>> getWhatIfScenario(@PathVariable UUID scenarioId) {
         return permissionService.require("AGENTOPS_VIEW")
                 .then(whatIfScenarioService.get(scenarioId))
@@ -375,7 +375,7 @@ public class EvaluationModelController {
     }
 
     @PostMapping("/versions/{modelVersionId}/scorecards")
-    @Operation(summary = "Calculate and persist a scorecard for a model version")
+    @Operation(summary = "Рассчитать и сохранить оценочную карту для версии модели")
     public Mono<ResponseEntity<ScorecardResponse>> calculateScorecard(
             @PathVariable UUID modelVersionId,
             @RequestBody ScorecardCalculationRequest request

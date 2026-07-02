@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Pattern;
 
 import java.util.Map;
 
-@Schema(description = "DTO для запроса на генерацию сводного QA-дашборда")
+@Schema(description = "DTO для запроса на генерацию сводной QA-панели")
 public record DashboardRequest(
         @Schema(description = "Исходная Git-ссылка", requiredMode = Schema.RequiredMode.REQUIRED, example = "main")
         @NotBlank @Pattern(regexp = "^[\\w\\-./]+$")

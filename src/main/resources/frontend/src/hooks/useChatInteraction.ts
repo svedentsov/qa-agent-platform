@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { v4 as uuidv4 } from 'uuid';
-import { Message, ChatSession, PromptUsage, ChatAgentMention, ChatInteractionMode } from '../types';
+import { Message, ChatSession, PromptUsage, ChatAgentMention, ChatInteractionMode, AgentRuntimeControlCommandType } from '../types';
 import { useStreamManager } from './useStreamManager';
 import { useStreamingStore } from '../state/streamingStore';
 import { useFileSelectionStore } from '../state/useFileSelectionStore';
@@ -10,6 +10,7 @@ import { useFileUpload } from '../features/knowledge/hooks/useFileUpload';
 import { cleanLlmResponse } from '../utils/formatters';
 
 const hasIds = (ids?: string[]) => Array.isArray(ids) && ids.length > 0;
+const SOURCE_NAME_PATTERN = /[\p{L}\p{N}._-]+\.(?:txt|md|pdf|csv|json|docx?|xlsx?|ya?ml)/giu;
 
 const attachmentIds = (message: Message, type: 'FILE' | 'KNOWLEDGE') =>
     message.attachments
@@ -17,7 +18,23 @@ const attachmentIds = (message: Message, type: 'FILE' | 'KNOWLEDGE') =>
         .map(attachment => attachment.id)
         .filter(Boolean) ?? [];
 
-const latestAgentSourceContext = (messages: Message[]) => {
+const sourceNames = (value?: string) => {
+    if (!value) {
+        return [];
+    }
+    SOURCE_NAME_PATTERN.lastIndex = 0;
+    return Array.from(value.matchAll(SOURCE_NAME_PATTERN))
+        .map(match => match[0]?.trim().toLowerCase())
+        .filter(Boolean);
+};
+
+const attachmentNames = (message: Message) =>
+    message.attachments
+        ?.map(attachment => attachment.name?.trim().toLowerCase())
+        .filter(Boolean) ?? [];
+
+const latestAgentSourceContext = (messages: Message[], query?: string) => {
+    const mentionedNames = sourceNames(query);
     for (let index = messages.length - 1; index >= 0; index -= 1) {
         const message = messages[index];
         if (message.type !== 'user') {
@@ -28,6 +45,13 @@ const latestAgentSourceContext = (messages: Message[]) => {
         const knowledgePageIds = hasIds(message.knowledgePageIds) ? message.knowledgePageIds : attachmentIds(message, 'KNOWLEDGE');
 
         if (hasIds(fileIds) || hasIds(knowledgePageIds)) {
+            if (mentionedNames.length > 0) {
+                const names = attachmentNames(message);
+                const matchesNamedSource = names.some(name => mentionedNames.includes(name));
+                if (!matchesNamedSource) {
+                    continue;
+                }
+            }
             return {
                 fileIds: hasIds(fileIds) ? fileIds : undefined,
                 knowledgePageIds: hasIds(knowledgePageIds) ? knowledgePageIds : undefined,
@@ -64,7 +88,7 @@ const useFileAttachment = (sessionId: string) => {
 
 const useMessageSender = (sessionId: string) => {
     const queryClient = useQueryClient();
-    const { startStream, stopStream } = useStreamManager();
+    const { startStream, stopStream, requestStreamStatus, requestStreamSteer, requestStreamControl } = useStreamManager();
     const activateBranchInCache = useCallback((parentMessageId: string, childMessageId: string) => {
         queryClient.setQueriesData<ChatSession[]>({ queryKey: ['chatSessions'] }, (oldSessions) =>
             oldSessions?.map(session => {
@@ -83,13 +107,13 @@ const useMessageSender = (sessionId: string) => {
         );
     }, [queryClient, sessionId]);
 
-    const sendMessage = useCallback((inputText: string, fileIds?: string[], knowledgePageIds?: string[], promptUsages?: PromptUsage[], modelName?: string, interactionMode: ChatInteractionMode = 'CHAT', agentMentions?: ChatAgentMention[]) => {
+    const sendMessage = useCallback((inputText: string, fileIds?: string[], knowledgePageIds?: string[], promptUsages?: PromptUsage[], modelName?: string, interactionMode: ChatInteractionMode = 'AGENT', agentMentions?: ChatAgentMention[]) => {
         const historyBeforeSend = queryClient.getQueryData<Message[]>(['messages', sessionId]) || [];
         const shouldInheritAgentSourceContext = interactionMode === 'AGENT'
             && fileIds === undefined
             && knowledgePageIds === undefined;
         const inheritedSourceContext = shouldInheritAgentSourceContext
-            ? latestAgentSourceContext(historyBeforeSend)
+            ? latestAgentSourceContext(historyBeforeSend, inputText)
             : {};
         const resolvedFileIds = hasIds(fileIds) ? fileIds : inheritedSourceContext.fileIds ?? fileIds;
         const resolvedKnowledgePageIds = hasIds(knowledgePageIds) ? knowledgePageIds : inheritedSourceContext.knowledgePageIds ?? knowledgePageIds;
@@ -196,17 +220,25 @@ const useMessageSender = (sessionId: string) => {
         startStream(sessionId, userMessage.text, newAssistantMessage.id, historySlice, userMessage.fileIds, userMessage.knowledgePageIds, parentMessageId, userMessage.promptUsages, modelName, userMessage.interactionMode, userMessage.agentMentions);
     }, [activateBranchInCache, queryClient, sessionId, startStream]);
 
-    return { sendMessage, regenerateMessage, stopStream };
+    return { sendMessage, regenerateMessage, stopStream, requestStreamStatus, requestStreamSteer, requestStreamControl };
 };
 
 export function useChatInteraction(sessionId: string, messages: Message[]) {
     const queryClient = useQueryClient();
-    const { sendMessage, regenerateMessage, stopStream } = useMessageSender(sessionId);
+    const { sendMessage, regenerateMessage, stopStream, requestStreamStatus, requestStreamSteer, requestStreamControl } = useMessageSender(sessionId);
     const { handleUploadAndAttach, isUploading } = useFileAttachment(sessionId);
     const activeStreams = useStreamingStore((state) => state.activeStreams);
 
     const isStreaming = useMemo(() => {
         return messages.some(m => m.isStreaming && activeStreams.has(m.id));
+    }, [messages, activeStreams]);
+
+    const getActiveStreamingMessageId = useCallback(() => {
+        const streamingMessage = messages.find(m => m.isStreaming && activeStreams.has(m.id));
+        if (streamingMessage) {
+            return streamingMessage.id;
+        }
+        return Array.from(activeStreams.keys()).at(-1) ?? null;
     }, [messages, activeStreams]);
 
     const handleRegenerate = useCallback((message: Message) => {
@@ -215,16 +247,45 @@ export function useChatInteraction(sessionId: string, messages: Message[]) {
     }, [queryClient, sessionId, regenerateMessage]);
 
     const handleStopGenerating = useCallback(() => {
-        const streamingMessage = messages.find(m => m.isStreaming && activeStreams.has(m.id));
-        if (streamingMessage) {
-            stopStream(streamingMessage.id);
+        const streamingMessageId = getActiveStreamingMessageId();
+        if (streamingMessageId) {
+            stopStream(streamingMessageId);
         }
-    }, [messages, activeStreams, stopStream]);
+    }, [getActiveStreamingMessageId, stopStream]);
+
+    const handleRequestRuntimeStatus = useCallback(() => {
+        const streamingMessageId = getActiveStreamingMessageId();
+        if (streamingMessageId) {
+            requestStreamStatus(streamingMessageId);
+        }
+    }, [getActiveStreamingMessageId, requestStreamStatus]);
+
+    const handleSteerRuntime = useCallback((message: string) => {
+        const streamingMessageId = getActiveStreamingMessageId();
+        if (!streamingMessageId) {
+            return Promise.resolve(false);
+        }
+        return requestStreamSteer(streamingMessageId, message);
+    }, [getActiveStreamingMessageId, requestStreamSteer]);
+
+    const handleRuntimeControl = useCallback((type: Extract<AgentRuntimeControlCommandType, 'APPROVE' | 'REJECT' | 'CANCEL' | 'RESUME'>) => {
+        const streamingMessageId = getActiveStreamingMessageId();
+        if (!streamingMessageId) {
+            return Promise.resolve(false);
+        }
+        return requestStreamControl(streamingMessageId, type);
+    }, [getActiveStreamingMessageId, requestStreamControl]);
 
     return {
         handleSendMessage: sendMessage,
         handleRegenerate,
         handleStopGenerating,
+        handleRequestRuntimeStatus,
+        handleSteerRuntime,
+        handleApproveRuntime: () => handleRuntimeControl('APPROVE'),
+        handleRejectRuntime: () => handleRuntimeControl('REJECT'),
+        handleCancelRuntime: () => handleRuntimeControl('CANCEL'),
+        handleResumeRuntime: () => handleRuntimeControl('RESUME'),
         handleUploadAndAttach,
         stopStream,
         isStreaming,

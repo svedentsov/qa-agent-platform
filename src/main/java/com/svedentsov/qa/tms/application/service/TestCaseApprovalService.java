@@ -157,16 +157,16 @@ public class TestCaseApprovalService {
     public Mono<PendingApproval> approve(UUID approvalId, String approvedBy, String comments) {
         log.info("Approving request {} by {}", approvalId, approvedBy);
 
-        return approvalRepository.findById(approvalId.toString())
+        return approvalRepository.findByIdAsUuid(approvalId.toString())
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Approval not found: " + approvalId)))
                 .filter(a -> a.getStatus() == ApprovalStatus.PENDING)
-                .flatMap(approval -> {
-                    approval.setStatus(ApprovalStatus.APPROVED);
-                    approval.setApprovedBy(approvedBy);
-                    approval.setApprovedAt(Instant.now());
-                    approval.setComment(comments);
-
-                    return approvalRepository.save(approval)
+                .flatMap(approval -> approvalRepository.approveByUuid(
+                                approval.getId(),
+                                ApprovalStatus.APPROVED.name(),
+                                approvedBy,
+                                Instant.now(),
+                                comments
+                        )
                             .flatMap(saved -> {
                                 // Обновляем статус тест-кейса
                                 if (saved.getTestCaseId() != null) {
@@ -175,8 +175,7 @@ public class TestCaseApprovalService {
                                             .thenReturn(saved);
                                 }
                                 return Mono.just(saved);
-                            });
-                })
+                            }))
                 .doOnSuccess(a -> log.info("Approved: {}", approvalId));
     }
 
@@ -191,16 +190,16 @@ public class TestCaseApprovalService {
     public Mono<PendingApproval> reject(UUID approvalId, String rejectedBy, String rejectionReason) {
         log.info("Rejecting request {} by {}: {}", approvalId, rejectedBy, rejectionReason);
 
-        return approvalRepository.findById(approvalId.toString())
+        return approvalRepository.findByIdAsUuid(approvalId.toString())
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Approval not found: " + approvalId)))
                 .filter(a -> a.getStatus() == ApprovalStatus.PENDING)
-                .flatMap(approval -> {
-                    approval.setStatus(ApprovalStatus.REJECTED);
-                    approval.setRejectedBy(rejectedBy);
-                    approval.setRejectedAt(Instant.now());
-                    approval.setRejectionReason(rejectionReason);
-
-                    return approvalRepository.save(approval)
+                .flatMap(approval -> approvalRepository.rejectByUuid(
+                                approval.getId(),
+                                ApprovalStatus.REJECTED.name(),
+                                rejectedBy,
+                                Instant.now(),
+                                rejectionReason
+                        )
                             .flatMap(saved -> {
                                 // Возвращаем тест-кейс на редактирование
                                 if (saved.getTestCaseId() != null) {
@@ -209,8 +208,7 @@ public class TestCaseApprovalService {
                                             .thenReturn(saved);
                                 }
                                 return Mono.just(saved);
-                            });
-                })
+                            }))
                 .doOnSuccess(a -> log.info("Rejected: {}", approvalId));
     }
 
@@ -253,7 +251,7 @@ public class TestCaseApprovalService {
      * @return запрос
      */
     public Mono<PendingApproval> getApproval(UUID approvalId) {
-        return approvalRepository.findById(approvalId.toString())
+        return approvalRepository.findByIdAsUuid(approvalId.toString())
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Approval not found: " + approvalId)));
     }
 

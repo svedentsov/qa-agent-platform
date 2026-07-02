@@ -2,6 +2,10 @@ import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '../api';
 import { useAgentsPageStore } from '../features/agents/useAgentsPageStore';
+import type { IntegrationDto } from '../features/integrations/integrationApiTypes';
+import type { KnowledgePage } from '../features/knowledge/types/knowledgeApiTypes';
+import type { PipelineDefinition } from '../features/pipelines/types/pipelineApiTypes';
+import type { TestCaseProject } from '../features/tms/types';
 
 export const usePrefetchPages = () => {
     const queryClient = useQueryClient();
@@ -18,19 +22,19 @@ export const usePrefetchPages = () => {
                 await Promise.allSettled([
                     queryClient.prefetchQuery({
                         queryKey: ['testCaseProjects'],
-                        queryFn: async () => (await api.get('/tms/projects')).data,
+                        queryFn: async () => (await api.get<TestCaseProject[]>('/tms/projects')).data,
                     }),
                     queryClient.prefetchQuery({
                         queryKey: ['integrations'],
-                        queryFn: async () => (await api.get('/integrations-config')).data,
+                        queryFn: async () => (await api.get<IntegrationDto[]>('/integrations-config')).data,
                     }),
                     queryClient.prefetchQuery({
                         queryKey: ['pipelines'],
-                        queryFn: async () => (await api.get('/pipelines')).data,
+                        queryFn: async () => (await api.get<PipelineDefinition[]>('/pipelines')).data,
                     }),
                     queryClient.prefetchQuery({
                         queryKey: ['knowledgePages'],
-                        queryFn: async () => (await api.get('/knowledge-base')).data,
+                        queryFn: async () => (await api.get<KnowledgePage[]>('/knowledge-base')).data,
                     }),
                     fetchAgents(),
                     fetchCategories(),

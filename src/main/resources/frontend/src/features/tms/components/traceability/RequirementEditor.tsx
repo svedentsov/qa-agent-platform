@@ -127,7 +127,7 @@ export const RequirementEditor: React.FC<RequirementEditorProps> = ({
       onRequirementCreated();
       onClose();
     } catch (error) {
-      console.error('Failed to save requirement:', error);
+      console.error('Не удалось сохранить требование:', error);
       setErrors({ submit: isEditMode ? 'Не удалось обновить требование. Попробуйте ещё раз.' : 'Не удалось создать требование. Попробуйте ещё раз.' });
     } finally {
       setCreating(false);
@@ -225,7 +225,7 @@ export const RequirementEditor: React.FC<RequirementEditorProps> = ({
             </div>
           </div>
 
-          {/* Error message */}
+          {/* Сообщение об ошибке */}
           {errors.submit && (
             <div className={styles.submitError}>{errors.submit}</div>
           )}

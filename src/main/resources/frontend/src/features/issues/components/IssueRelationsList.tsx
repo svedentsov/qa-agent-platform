@@ -3,6 +3,7 @@ import { AlertCircle, Link2, Plus, Trash2, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { createIssueLink, deleteIssueLink, getIssueById, getIssueLinks, searchIssues } from '../api/issuesApi';
 import { IssueLinkDto, IssueResponse } from '../types';
+import { issueErrorMessage } from '../issueErrorMessage';
 import styles from './IssueRelationsList.module.css';
 
 interface IssueRelationsListProps {
@@ -46,9 +47,9 @@ export const IssueRelationsList: React.FC<IssueRelationsListProps> = ({ issueId 
         try {
             const data = await getIssueLinks(issueId);
             setRelations(data);
-        } catch (err: any) {
+        } catch (err) {
             setRelations([]);
-            setError(err.message || 'Не удалось загрузить связи');
+            setError(issueErrorMessage(err, 'Не удалось загрузить связи'));
         } finally {
             setIsLoading(false);
         }
@@ -168,8 +169,8 @@ export const IssueRelationsList: React.FC<IssueRelationsListProps> = ({ issueId 
             resetAddForm();
             setError(null);
             toast.success('Связь добавлена');
-        } catch (err: any) {
-            toast.error(err.message || 'Не удалось добавить связь');
+        } catch (err) {
+            toast.error(issueErrorMessage(err, 'Не удалось добавить связь'));
         }
     };
 
@@ -178,8 +179,8 @@ export const IssueRelationsList: React.FC<IssueRelationsListProps> = ({ issueId 
             await deleteIssueLink(issueId, relationId);
             setRelations(prev => prev.filter(relation => relation.id !== relationId));
             toast.success('Связь удалена');
-        } catch (err: any) {
-            toast.error(err.message || 'Не удалось удалить связь');
+        } catch (err) {
+            toast.error(issueErrorMessage(err, 'Не удалось удалить связь'));
         }
     };
 

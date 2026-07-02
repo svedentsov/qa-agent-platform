@@ -86,7 +86,7 @@ export const DuplicateScanPanel: React.FC<DuplicateScanPanelProps> = ({
 
       setTimeout(() => {
         setStage(ScanStage.ANALYZING_PAIRS);
-        setMessage('Анализ пар с помощью AI...');
+        setMessage('Анализ пар с помощью ИИ...');
       }, 2000);
 
       const result = await scanForDuplicates({
@@ -227,7 +227,7 @@ export const DuplicateScanPanel: React.FC<DuplicateScanPanelProps> = ({
                   checked={includeActions}
                   onChange={e => setIncludeActions(e.target.checked)}
                 />
-                <span>Включить рекомендации по действиям (AI)</span>
+                <span>Включить рекомендации по действиям (ИИ)</span>
               </label>
             </div>
 

@@ -107,7 +107,7 @@ public class PipelineRegistryService {
                 .map(QaAgent::getDescription)
                 .orElse("Пайплайн: " + pipeline.getName());
 
-        return new PipelineDefinition(pipeline.getName(), description, stages);
+        return new PipelineDefinition(pipeline.getName(), description, stages, pipeline.requiresApproval());
     }
 
     /**
@@ -116,8 +116,13 @@ public class PipelineRegistryService {
     public record PipelineDefinition(
             String name,
             String description,
-            List<PipelineStage> stages
+            List<PipelineStage> stages,
+            boolean requiresApproval
     ) {
+
+        public PipelineDefinition(String name, String description, List<PipelineStage> stages) {
+            this(name, description, stages, false);
+        }
     }
 
     /**

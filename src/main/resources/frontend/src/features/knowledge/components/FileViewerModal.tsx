@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Modal } from '../../../components/Modal';
 import { CodeBlock } from '../../chat/components/CodeBlock';
 import { api } from '../../../api';
-import { FileDto } from '../../../types';
+import type { FileDto } from '../types/fileApiTypes';
 import styles from './FileUploadProgress.module.css';
 
 interface FileViewerModalProps {

@@ -105,6 +105,6 @@ public class ScenarioLibrarySnapshotService {
                 .fetch()
                 .rowsUpdated()
                 .map(Long::intValue)
-                .doOnError(error -> log.warn("Failed to refresh Scenario Library daily snapshots: {}", error.getMessage()));
+                .doOnError(error -> log.warn("Не удалось обновить дневные снимки библиотеки сценариев: {}", error.getMessage()));
     }
 }

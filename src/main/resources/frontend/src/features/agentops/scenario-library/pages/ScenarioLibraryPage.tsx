@@ -1416,7 +1416,7 @@ const DetailPanel = ({
             <section className={styles.analyticsBand}>
               <MetricBox label="Нестабильных сценариев" value={String(detail.analytics.flakyScenarioCount)} />
               <MetricBox label="Рекомендовано добавить" value={String(detail.analytics.recommendedScenarioCount)} />
-              <MetricBox label="Baseline" value={detail.analytics.baselineOutdated ? 'Устарел' : 'Актуален'} />
+              <MetricBox label="Эталон" value={detail.analytics.baselineOutdated ? 'Устарел' : 'Актуален'} />
               <MetricBox label="Данные" value={detail.analytics.stale ? 'Устарели' : 'Свежие'} />
               <div className={styles.proposalBox}>
                 <GitCompare size={16} />
@@ -1497,7 +1497,7 @@ const GovernanceSignalPanel = ({ detail }: { detail: PackageDetailDto }) => {
     },
     {
       code: 'baseline',
-      label: 'Baseline',
+      label: 'Эталон',
       value: detail.analytics.baselineOutdated ? 'Устарел' : detail.baseline.configured ? 'Актуален' : 'Не задан',
       tone: detail.analytics.baselineOutdated || !detail.baseline.configured ? 'warning' : 'success',
       hint: 'Показывает, можно ли корректно сравнивать новые прогоны с эталоном',
@@ -1505,7 +1505,7 @@ const GovernanceSignalPanel = ({ detail }: { detail: PackageDetailDto }) => {
     {
       code: 'flaky',
       label: 'Нестабильность',
-      value: detail.analytics.flakyScenarioCount > 0 ? `${detail.analytics.flakyScenarioCount} flaky` : 'Не выявлена',
+      value: detail.analytics.flakyScenarioCount > 0 ? `${detail.analytics.flakyScenarioCount} нестабильных` : 'Не выявлена',
       tone: detail.analytics.flakyScenarioCount > 0 ? 'warning' : 'success',
       hint: 'Считает сценарии с частичными падениями за последние 30 дней',
     },

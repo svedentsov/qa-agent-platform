@@ -18,7 +18,6 @@ export const IntegrationConfigForm: FC<IntegrationConfigFormProps> = ({ fields }
     return (
         <div className={styles.formContainer}>
             {fields.map((field) => (
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
                 <React.Fragment key={getFieldKey(field)}>
                 <SettingRow
                     label={field.label}
@@ -28,8 +27,7 @@ export const IntegrationConfigForm: FC<IntegrationConfigFormProps> = ({ fields }
                     <BufferedInput
                         type={field.type || 'text'}
                         placeholder={field.placeholder}
-                        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                        value={settings[getFieldKey(field) as any] || ''}
+                        value={settings[getFieldKey(field)] || ''}
                         onCommit={(val) => updateSetting(getFieldKey(field), val)}
                     />
                 </SettingRow>

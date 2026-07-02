@@ -54,7 +54,7 @@ public class SignalCoverageMatrixService {
     );
 
     private static final List<CategorySpec> CATEGORIES = List.of(
-            new CategorySpec("llm_telemetry", "LLM-телеметрия", "Телеметрия промптов, ответов и использования модели.", new BigDecimal("95"),
+            new CategorySpec("llm_telemetry", "Телеметрия языковой модели", "Телеметрия промптов, ответов и использования модели.", new BigDecimal("95"),
                     List.of("prompt_tokens", "completion_tokens", "total_tokens", "input_tokens", "output_tokens", "prompt_log_count", "prompt_response_pair_count")),
             new CategorySpec("tool_calls", "Вызовы инструментов", "Сигналы вызовов инструментов, ошибок, таймаутов и повторов.", new BigDecimal("95"),
                     List.of("tool_call_count", "tool_calls_count", "tool_error_count", "timeout_count", "retry_count")),
@@ -62,7 +62,7 @@ public class SignalCoverageMatrixService {
                     List.of("scenario_pass_flag", "assertion_fail_count", "cicd_total_tests", "cicd_passed_tests", "cicd_failed_tests", "cicd_success_flag")),
             new CategorySpec("traceability_links", "Связи трассируемости", "Связи с требованиями и доказательствами для трассируемости запуска.", new BigDecimal("90"),
                     List.of("requirement_link_count", "expected_link_count", "evidence_link_count")),
-            new CategorySpec("retrieval_logs", "Логи поиска", "Сигналы качества retrieval и трассировки обоснования ответа.", new BigDecimal("85"),
+            new CategorySpec("retrieval_logs", "Логи поиска", "Сигналы качества поиска и трассировки обоснования ответа.", new BigDecimal("85"),
                     List.of("retrieval_precision_at_5", "retrieval_precision", "retrieval_precision_at_k")),
             new CategorySpec("reviewer_input", "Ввод ревьюера", "Сигналы вердикта, комментария и оценки от человека.", new BigDecimal("80"),
                     List.of("reviewer_decision", "reviewer_comment", "reviewer_score", "reviewer_id", "reviewed_at")),

@@ -24,7 +24,7 @@ public class BaselineRegressionSkill extends AbstractAiAgentTestingSkill {
 
     @Override
     public String getDescription() {
-        return "Compares current run metrics with active baseline expectations.";
+        return "Сравнивает метрики текущего запуска с активными базовыми ожиданиями.";
     }
 
     @Override
@@ -55,7 +55,7 @@ public class BaselineRegressionSkill extends AbstractAiAgentTestingSkill {
                     getName(),
                     score,
                     getSignals(),
-                    context.baseline().isEmpty() ? "No active baseline attached; regression score is provisional." : "Baseline comparison completed.",
+                    context.baseline().isEmpty() ? "Активный базовый уровень не привязан; регрессионная оценка предварительная." : "Сравнение с базовым уровнем завершено.",
                     Map.of("latencyScore", latencyScore, "tokenScore", tokenScore, "qualityScore", qualityScore)
             ));
         } catch (Exception error) {

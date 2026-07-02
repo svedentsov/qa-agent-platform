@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Play, Loader2, FileText, File, Settings, Link } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { UnifiedItem } from '../types';
+import { getUnifiedFileProjectId, UnifiedItem } from '../types';
 import { TestCaseProject, TestCaseTypeType } from '../../tms/types';
 import * as testCaseApi from '../../tms/api/testCaseApi';
 import { generateTestsFromFile, api } from '../../../api';
@@ -63,7 +63,7 @@ export const GenerateTestsModal: React.FC<GenerateTestsModalProps> = ({
         setSelectedProjectId(activeProjects[0].id);
       }
     } catch (error) {
-      console.error('Failed to load projects:', error);
+      console.error('Не удалось загрузить проекты:', error);
       toast.error('Не удалось загрузить список проектов');
     } finally {
       setIsLoading(false);
@@ -115,8 +115,8 @@ export const GenerateTestsModal: React.FC<GenerateTestsModalProps> = ({
             
             toast.success(`Страница "${item.title}" импортирована и запущена генерация`);
           } catch (error) {
-            console.error(`Failed to process page ${item.title}:`, error);
-            toast.error(`Ошибка обработки страницы "${item.title}": ${error instanceof Error ? error.message : 'Unknown error'}`);
+            console.error(`Не удалось обработать страницу ${item.title}:`, error);
+            toast.error(`Ошибка обработки страницы "${item.title}": ${error instanceof Error ? error.message : 'Неизвестная ошибка'}`);
           }
         }
       }
@@ -126,8 +126,7 @@ export const GenerateTestsModal: React.FC<GenerateTestsModalProps> = ({
         for (const item of fileItems) {
           try {
             if (linkFilesToProject) {
-              const file = item.originalItem as any;
-              const currentProjectId = file?.projectId;
+              const currentProjectId = getUnifiedFileProjectId(item);
               
               if (currentProjectId !== selectedProjectId) {
                 await api.linkFileToProject(item.id, selectedProjectId);
@@ -148,8 +147,8 @@ export const GenerateTestsModal: React.FC<GenerateTestsModalProps> = ({
               `(+: ${result.positiveCount}, -: ${result.negativeCount}, ~: ${result.boundaryCount})`
             );
           } catch (error) {
-            console.error(`Failed to generate tests from file ${item.title}:`, error);
-            toast.error(`Ошибка генерации тестов из файла "${item.title}": ${error instanceof Error ? error.message : 'Unknown error'}`);
+            console.error(`Не удалось сгенерировать тесты из файла ${item.title}:`, error);
+            toast.error(`Ошибка генерации тестов из файла "${item.title}": ${error instanceof Error ? error.message : 'Неизвестная ошибка'}`);
           }
         }
       }
@@ -160,8 +159,8 @@ export const GenerateTestsModal: React.FC<GenerateTestsModalProps> = ({
         navigate(`/tms/projects/${selectedProjectId}`);
       }
     } catch (error) {
-      console.error('Failed to process items:', error);
-      toast.error('Ошибка: ' + (error instanceof Error ? error.message : 'Unknown error'));
+      console.error('Не удалось обработать элементы:', error);
+      toast.error('Ошибка: ' + (error instanceof Error ? error.message : 'Неизвестная ошибка'));
     } finally {
       setIsSubmitting(false);
     }

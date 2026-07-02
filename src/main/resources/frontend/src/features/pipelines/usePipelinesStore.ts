@@ -1,5 +1,7 @@
 import { create } from 'zustand';
-import { PipelineDefinition, AgentResult } from '../../types';
+import type { AgentRuntimeJsonObject } from '../../types';
+import type { AgentResult } from '../agents/types';
+import type { PipelineDefinition } from './types/pipelineApiTypes';
 import { api } from '../../api';
 
 type PipelineStatus = 'ALL' | 'COMPLETED' | 'FAILED' | 'RUNNING' | 'PENDING';
@@ -22,7 +24,7 @@ interface PipelinesState {
     openDetailPanel: (pipeline: PipelineDefinition | null) => void;
     setSearchTerm: (term: string) => void;
     setStatusFilter: (status: PipelineStatus) => void;
-    runPipeline: (name: string, args: Record<string, any>) => Promise<void>;
+    runPipeline: (name: string, args: AgentRuntimeJsonObject) => Promise<void>;
     reset: () => void;
 }
 
@@ -53,7 +55,7 @@ export const usePipelinesStore = create<PipelinesState>((set, get) => ({
             const response = await api.get<string[][]>(`/pipelines/${name}/structure`);
             set({ pipelineStructure: response.data });
         } catch (error) {
-            console.error('Failed to fetch pipeline structure:', error);
+            console.error('Не удалось загрузить структуру пайплайна:', error);
         }
     },
 
@@ -72,7 +74,7 @@ export const usePipelinesStore = create<PipelinesState>((set, get) => ({
 
     setStatusFilter: (status) => set({ statusFilter: status }),
 
-    runPipeline: async (name: string, args: Record<string, any>) => {
+    runPipeline: async (name: string, args: AgentRuntimeJsonObject) => {
         set({ isRunning: true, runResult: null, error: null });
         try {
             const result = await api.runPipeline(name, args);

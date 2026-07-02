@@ -15,7 +15,7 @@ const BASE_URL = '/tms/test-cases/duplicates';
  * Запустить сканирование на дубликаты
  */
 export const scanForDuplicates = async (request: DuplicateScanRequest): Promise<DuplicateScanResult> => {
-  const response = await api.post(`${BASE_URL}/scan`, {
+  const response = await api.post<DuplicateScanResult>(`${BASE_URL}/scan`, {
     testCaseIds: request.testCaseIds,
     projectId: request.projectId,
     similarityThreshold: request.similarityThreshold ?? 0.7,
@@ -46,7 +46,7 @@ export const createScanStream = (request: DuplicateScanRequest): EventSource => 
  * Применить действие к паре дубликатов
  */
 export const applyDuplicateAction = async (request: ApplyActionRequest): Promise<ActionResult> => {
-  const response = await api.post(`${BASE_URL}/apply-action`, {
+  const response = await api.post<ActionResult>(`${BASE_URL}/apply-action`, {
     sessionId: request.sessionId,
     primaryTestCaseId: request.primaryTestCaseId,
     duplicateTestCaseId: request.duplicateTestCaseId,
@@ -60,7 +60,7 @@ export const applyDuplicateAction = async (request: ApplyActionRequest): Promise
  * Получить историю сканирований проекта
  */
 export const getScanHistory = async (projectId: string): Promise<ScanSession[]> => {
-  const response = await api.get(`${BASE_URL}/history/${projectId}`);
+  const response = await api.get<ScanSession[]>(`${BASE_URL}/history/${projectId}`);
   return response.data;
 };
 
@@ -68,7 +68,7 @@ export const getScanHistory = async (projectId: string): Promise<ScanSession[]> 
  * Получить результаты сессии сканирования
  */
 export const getScanSession = async (sessionId: string): Promise<ScanSession> => {
-  const response = await api.get(`${BASE_URL}/session/${sessionId}`);
+  const response = await api.get<ScanSession>(`${BASE_URL}/session/${sessionId}`);
   return response.data;
 };
 
@@ -76,7 +76,7 @@ export const getScanSession = async (sessionId: string): Promise<ScanSession> =>
  * Получить статистику по проекту
  */
 export const getProjectStatistics = async (projectId: string): Promise<SessionStatistics> => {
-  const response = await api.get(`${BASE_URL}/statistics/${projectId}`);
+  const response = await api.get<SessionStatistics>(`${BASE_URL}/statistics/${projectId}`);
   return response.data;
 };
 
@@ -127,12 +127,12 @@ export class DuplicateScanStream {
     })
     .then(response => {
       if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
+        throw new Error(`Ошибка HTTP: статус ${response.status}`);
       }
       
       const reader = response.body?.getReader();
       if (!reader) {
-        throw new Error('No response body');
+        throw new Error('Тело ответа отсутствует');
       }
 
       const decoder = new TextDecoder();
@@ -159,7 +159,7 @@ export class DuplicateScanStream {
                 this.onProgress(event);
               }
             } catch (e) {
-              console.warn('Failed to parse SSE event:', data, e);
+              console.warn('Не удалось разобрать событие потока:', data, e);
             }
           }
         }

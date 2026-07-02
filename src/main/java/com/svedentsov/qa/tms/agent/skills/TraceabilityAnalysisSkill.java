@@ -250,7 +250,7 @@ public class TraceabilityAnalysisSkill implements AgentSkill<TraceabilityAnalysi
                         }
                         return Mono.just(linkInfo);
                     } catch (Exception e) {
-                        log.warn("Failed to process link data: {}", e.getMessage());
+                        log.warn("Не удалось обработать данные связи: {}", e.getMessage());
                         return Mono.empty();
                     }
                 })

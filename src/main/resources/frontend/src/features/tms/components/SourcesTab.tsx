@@ -9,6 +9,7 @@ import * as traceabilityApi from '../api/traceabilityApi';
 import { TraceabilityLinkDto, LinkConfidenceResult, evaluateLinkConfidence } from '../api/traceabilityApi';
 import { api as fileApi } from '../../../api';
 import { useRouter } from '../../../hooks/useRouter';
+import { FileDto } from '../../../types';
 import { SourceTypeType, GenerateDraftRequest, TestCase } from '../types';
 import { useTestCasesStore } from '../useTestCasesStore';
 import { GenerationSettingsModal, GenerationSettings } from './GenerationSettingsModal';
@@ -50,7 +51,7 @@ export const SourcesTab: React.FC<SourcesTabProps> = ({ projectId, onAttachSourc
   });
 
   // Fetch project files
-  const { data: projectFiles = [], isLoading: isLoadingFiles } = useQuery({
+  const { data: projectFiles = [], isLoading: isLoadingFiles } = useQuery<FileDto[]>({
     queryKey: ['projectFiles', projectId],
     queryFn: async () => {
       return fileApi.getFilesByProject(projectId);
@@ -304,7 +305,7 @@ export const SourcesTab: React.FC<SourcesTabProps> = ({ projectId, onAttachSourc
   }, [sources]);
 
   const sortedFiles = React.useMemo(() => {
-    return [...projectFiles].sort((a: any, b: any) => {
+    return [...projectFiles].sort((a, b) => {
       const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
       const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
       return timeB - timeA;
@@ -516,7 +517,7 @@ export const SourcesTab: React.FC<SourcesTabProps> = ({ projectId, onAttachSourc
             );
           })}
 
-          {sortedFiles.map((file: any) => (
+          {sortedFiles.map((file) => (
             <div key={`file-${file.id}`} className={styles.card}>
               <div className={styles.cardMain}>
                 <div className={styles.cardIcon}>
@@ -524,7 +525,7 @@ export const SourcesTab: React.FC<SourcesTabProps> = ({ projectId, onAttachSourc
                 </div>
                 <div className={styles.cardContent}>
                   <div className={styles.cardTitle}>
-                    {file.fileName || file.title || 'Без названия'}
+                    {file.fileName || 'Без названия'}
                   </div>
                   <div className={styles.cardMeta}>
                     <span className={`${styles.badge} ${styles.badgeNeutral}`}>Файл</span>
@@ -542,7 +543,7 @@ export const SourcesTab: React.FC<SourcesTabProps> = ({ projectId, onAttachSourc
               <div className={styles.actions}>
                 <button
                   className={`${styles.actionBtn} ${styles.actionBtnDanger}`}
-                  onClick={() => handleUnlinkFile(file.id, file.fileName || file.title || 'Без названия')}
+                  onClick={() => handleUnlinkFile(file.id, file.fileName || 'Без названия')}
                   disabled={unlinkFileMutation.isPending}
                   title="Отвязать от проекта"
                 >

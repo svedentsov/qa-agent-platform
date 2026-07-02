@@ -15,6 +15,34 @@ describe('вызовы API управления доменами AgentOps', () =
     vi.clearAllMocks();
   });
 
+  it('getDomainProfilesWorkspace очищает query-параметры доменного workspace', async () => {
+    vi.mocked(api.get).mockResolvedValue({
+      data: {
+        domains: [],
+        profiles: [],
+        environments: [],
+        matrix: { groups: [], totals: {}, conflicts: [] },
+        inspector: { supportedAgentTypes: [], conflicts: [], environmentOverrides: [], auditHighlights: [] },
+        preview: {},
+      },
+    });
+
+    await agentOpsGovernanceApi.getDomainProfilesWorkspace({
+      projectId: 'project-1',
+      domainCode: ' Support ',
+      profileId: '',
+      environment: ' stage ',
+    });
+
+    expect(api.get).toHaveBeenCalledWith('/agentops/domain-profiles/workspace', {
+      params: {
+        projectId: 'project-1',
+        domainCode: 'support',
+        environment: 'stage',
+      },
+    });
+  });
+
   it('getDomainManagementMatrix передает очищенные query-параметры без export/import', async () => {
     vi.mocked(api.get).mockResolvedValue({
       data: {
@@ -184,6 +212,63 @@ describe('вызовы API управления доменами AgentOps', () =
       verdictPassThreshold: 95,
       verdictWarnThreshold: 85,
       verdictFailThreshold: 70,
+      updatedBy: 'qa-owner',
+    });
+  });
+
+  it('обновляет домен, group rules и profile workspace endpoints без смены контрактов', async () => {
+    vi.mocked(api.put).mockResolvedValue({ data: { domains: [], metricGroups: [], environments: [], summary: {} } });
+    vi.mocked(api.post).mockResolvedValue({ data: { domains: [], profiles: [], environments: [], matrix: {}, inspector: {}, preview: {} } });
+
+    await agentOpsGovernanceApi.updateDomainManagementDomain(' Support ', {
+      code: ' Support ',
+      parentCode: ' Root ',
+      name: 'Поддержка',
+      updatedBy: ' qa-owner ',
+    });
+    await agentOpsGovernanceApi.updateDomainManagementGroupRules('profile-1', {
+      groupRules: [],
+      updatedBy: ' qa-owner ',
+    });
+    await agentOpsGovernanceApi.createDomainProfile({
+      domainCode: ' Support ',
+      name: 'Профиль поддержки',
+      createdBy: ' qa-owner ',
+    });
+    await agentOpsGovernanceApi.updateDomainProfileAgentTypes('model-1', {
+      agentTypes: ['Support Copilot'],
+      updatedBy: ' qa-owner ',
+    });
+    await agentOpsGovernanceApi.upsertDomainProfileEnvironmentOverride('version-1', {
+      ruleId: 'rule-1',
+      ruleKind: 'metric',
+      environment: 'stage',
+      updatedBy: ' qa-owner ',
+    });
+
+    expect(api.put).toHaveBeenNthCalledWith(1, '/agentops/domain-management/domains/support', {
+      code: 'support',
+      parentCode: 'root',
+      name: 'Поддержка',
+      updatedBy: 'qa-owner',
+    });
+    expect(api.put).toHaveBeenNthCalledWith(2, '/agentops/domain-management/profiles/profile-1/groups', {
+      groupRules: [],
+      updatedBy: 'qa-owner',
+    });
+    expect(api.post).toHaveBeenCalledWith('/agentops/domain-profiles', {
+      domainCode: 'support',
+      name: 'Профиль поддержки',
+      createdBy: 'qa-owner',
+    });
+    expect(api.put).toHaveBeenNthCalledWith(3, '/agentops/domain-profiles/model-1/agent-types', {
+      agentTypes: ['Support Copilot'],
+      updatedBy: 'qa-owner',
+    });
+    expect(api.put).toHaveBeenNthCalledWith(4, '/agentops/domain-profiles/versions/version-1/environment-overrides', {
+      ruleId: 'rule-1',
+      ruleKind: 'metric',
+      environment: 'stage',
       updatedBy: 'qa-owner',
     });
   });

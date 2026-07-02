@@ -4,55 +4,61 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
-@Schema(description = "Skill content attached to a custom agent invocation.")
+@Schema(description = "Содержимое навыка, прикрепленное к вызову пользовательского агента.")
 public record SkillInvocationDto(
-        @Schema(description = "Frontend/local skill id")
+        @Schema(description = "Локальный идентификатор навыка на клиенте")
         @Size(max = 120)
         String id,
 
-        @Schema(description = "Skill display name")
+        @Schema(description = "Отображаемое имя навыка")
         @Size(max = 160)
         String name,
 
-        @Schema(description = "Short description of when to use the skill")
+        @Schema(description = "Краткое описание, когда использовать навык")
         @Size(max = 500)
         String description,
 
-        @Schema(description = "SKILL.md markdown content")
+        @Schema(description = "Содержимое файла SKILL.md в формате Markdown")
         @Size(max = 50_000)
         String skillMd,
 
-        @Schema(description = "Original import URL, when the skill was imported")
+        @Schema(description = "Исходный адрес импорта, если навык был импортирован")
         @Size(max = 2_000)
         String sourceUrl,
 
-        @Schema(description = "Local version number or label")
+        @Schema(description = "Локальный номер версии или метка")
         @Size(max = 80)
         String version,
 
-        @Schema(description = "Persisted skill version id, when resolved by backend")
+        @Schema(description = "Сохраненный идентификатор версии навыка, если он определен сервером")
         @Size(max = 120)
         String versionId,
 
-        @Schema(description = "SHA-256 hash of the resolved SKILL.md")
+        @Schema(description = "SHA-256-хэш определенного SKILL.md")
         @Size(max = 128)
         String contentHash,
 
-        @Schema(description = "Backend validation status")
+        @Schema(description = "Статус валидации бэкендом")
         @Size(max = 20)
         String validationStatus,
 
-        @Schema(description = "Skill source type")
+        @Schema(description = "Тип источника навыка")
         @Size(max = 20)
         String sourceType,
 
-        @Schema(description = "Text supporting files available to the agent")
+        @Schema(description = "Текстовые вспомогательные файлы, доступные агенту")
         @Valid
         @Size(max = 100)
         List<SkillInvocationFileDto> files
 ) {
+    public SkillInvocationDto {
+        files = immutableList(files);
+    }
+
     public SkillInvocationDto(
             String id,
             String name,
@@ -66,5 +72,9 @@ public record SkillInvocationDto(
 
     public List<SkillInvocationFileDto> filesOrEmpty() {
         return files == null ? List.of() : files;
+    }
+
+    private static <T> List<T> immutableList(List<T> values) {
+        return values == null ? null : Collections.unmodifiableList(new ArrayList<>(values));
     }
 }

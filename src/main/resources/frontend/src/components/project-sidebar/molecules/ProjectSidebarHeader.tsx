@@ -23,9 +23,9 @@ export const ProjectSidebarHeader: FC<ProjectSidebarHeaderProps> = ({
   layout = 'stacked',
   searchValue,
   onSearchChange,
-  searchPlaceholder = 'Search...',
-  searchAriaLabel = 'Search',
-  createActionLabel = 'Create',
+  searchPlaceholder = 'Поиск...',
+  searchAriaLabel = 'Поиск',
+  createActionLabel = 'Создать',
   isCreating = false,
   onCreate,
 }) => {

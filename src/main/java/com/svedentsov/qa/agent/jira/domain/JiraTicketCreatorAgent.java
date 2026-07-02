@@ -1,8 +1,6 @@
 package com.svedentsov.qa.agent.jira.domain;
 
 import com.svedentsov.qa.agent.*;
-import com.svedentsov.qa.agent.jira.tool.JiraApiClient;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
@@ -12,10 +10,7 @@ import java.util.Map;
 @Slf4j
 @Component
 @AgentMetadata(level = AgentLevel.L2, category = AgentCategory.INTEGRATIONS, tags = {"jira", "ticket", "issue-tracking", "task-management"})
-@RequiredArgsConstructor
 public class JiraTicketCreatorAgent implements ToolAgent {
-
-    private final JiraApiClient jiraApiClient;
 
     @Override
     public String getName() {
@@ -35,19 +30,15 @@ public class JiraTicketCreatorAgent implements ToolAgent {
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
         String title = (String) context.payload().get("title");
-        String description = (String) context.payload().get("description");
         log.info("Запрос на создание тикета в Jira: {}", title);
 
-        return Mono.fromCallable(() -> {
-            String mockIssueKey = "PROJ-" + (new java.util.Random().nextInt(900) + 100);
-            String summary = "Тикет '" + title + "' успешно создан с ключом " + mockIssueKey;
-            log.info(summary);
-            return new AgentResult(
-                    getName(),
-                    AgentResult.Status.SUCCESS,
-                    summary,
-                    Map.of("issueKey", mockIssueKey)
-            );
-        });
+        String message = "Создание Jira-задач не подключено: отсутствует реализация createIssue в JiraApiClient.";
+        log.warn("{} Заголовок: {}", message, title);
+        return Mono.just(new AgentResult(
+                getName(),
+                AgentResult.Status.FAILURE,
+                message,
+                Map.of("error", message, "title", title)
+        ));
     }
 }

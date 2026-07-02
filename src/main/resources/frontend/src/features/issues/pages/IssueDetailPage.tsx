@@ -68,7 +68,7 @@ export const IssueDetailPage: React.FC = () => {
             .catch(error => {
                 if (!cancelled) {
                     setCurrentIssue(null);
-                    setLoadError(error instanceof Error ? error.message : 'Failed to load issue');
+                    setLoadError(error instanceof Error ? error.message : 'Не удалось загрузить задачу');
                 }
             })
             .finally(() => {

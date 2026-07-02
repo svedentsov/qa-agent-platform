@@ -52,13 +52,13 @@ public class FastRagEligibilityPolicy {
 
     private static final List<String> FACT_INTENTS = List.of(
             "what", "which", "who", "where", "when", "how many", "how much",
-            "sla", "owner", "token", "code", "limit", "rate", "window", "policy", "flag",
+            "sla", "owner", "token", "code", "limit", "rate", "window", "policy", "flag", "fact", "facts",
             "какой", "какая", "какое",
             "сколько", "кто", "где",
             "код", "токен", "лимит",
             "владел", "ответств",
             "окно", "срок", "хран", "канал",
-            "поддерж", "политик"
+            "поддерж", "политик", "факт"
     );
     private static final List<String> INDEXED_FACT_INTENTS = List.of(
             "sla", "owner", "token", "code", "limit", "rate", "window", "policy", "flag",
@@ -69,8 +69,13 @@ public class FastRagEligibilityPolicy {
     );
     private static final List<String> SOURCE_LOOKUP_INTENTS = List.of(
             "which page", "which pages", "what page", "what pages", "where", "source", "sources", "page", "pages",
+            "what file", "which file", "what document", "which document", "what is in file", "what is in document",
+            "file content", "document content", "show file", "show document", "read file", "read document",
             "на какой страниц", "на каких страниц",
             "каких страниц", "какой страниц",
+            "какой файл", "каком файле", "какой документ", "каком документ",
+            "что в файле", "что в документ", "покажи файл", "покажи документ",
+            "прочитай файл", "прочитай документ", "выведи файл", "выведи документ",
             "где", "страниц", "источник", "встреч", "содерж"
     );
 
@@ -254,7 +259,8 @@ public class FastRagEligibilityPolicy {
         if (!enabled || request == null || request.query() == null || request.query().isBlank()) {
             return Decision.rejected(route, Reason.REJECTED_DISABLED_OR_EMPTY);
         }
-        if (request.modelName() != null && !request.modelName().isBlank()) {
+        if (request.modelName() != null && !request.modelName().isBlank()
+                && !allowsModelOverrideForDeterministicLookup(request)) {
             return Decision.rejected(route, Reason.REJECTED_MODEL_OVERRIDE);
         }
         if (request.query().length() > maxQueryLength) {
@@ -264,6 +270,14 @@ public class FastRagEligibilityPolicy {
             return Decision.rejected(route, Reason.REJECTED_TOP_K_TOO_HIGH);
         }
         return null;
+    }
+
+    private boolean allowsModelOverrideForDeterministicLookup(RagQueryRequest request) {
+        if (request == null || request.query() == null) {
+            return false;
+        }
+        String lower = request.query().toLowerCase(Locale.ROOT);
+        return isExactIdentifierSourceLookup(request.query(), lower);
     }
 
     private Reason indexedEligibilityReason(String query, String lower) {

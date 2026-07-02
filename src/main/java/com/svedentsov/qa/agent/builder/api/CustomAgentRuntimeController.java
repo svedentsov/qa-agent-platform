@@ -16,7 +16,7 @@ import reactor.core.publisher.Mono;
 @RestController
 @RequestMapping("/api/v1/custom-agents")
 @RequiredArgsConstructor
-@Tag(name = "Custom Agent Runtime", description = "Runtime для пользовательских агентов из конструктора")
+@Tag(name = "Среда выполнения пользовательского агента", description = "Среда выполнения для пользовательских агентов из конструктора")
 public class CustomAgentRuntimeController {
 
     private final CustomAgentRuntimeService runtimeService;

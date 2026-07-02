@@ -10,22 +10,24 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-@Schema(description = "Универсальный DTO для запросов к AI-оркестратору")
+@Schema(description = "Универсальный объект передачи данных для запросов к ИИ-оркестратору")
 @ValidRequestPayload
 public record UniversalRequest(
         @Schema(description = "Основной запрос или инструкция от пользователя")
         @Size(max = 4096)
         String query,
 
-        @Schema(description = "Опциональный ID сессии")
+        @Schema(description = "Опциональный идентификатор сессии")
         UUID sessionId,
 
-        @Schema(description = "Опциональный ID родительского сообщения")
+        @Schema(description = "Опциональный идентификатор родительского сообщения")
         UUID parentMessageId,
 
         @Schema(description = "Опциональный дополнительный контекст")
@@ -35,36 +37,44 @@ public record UniversalRequest(
         @Valid
         List<MessageDto> history,
 
-        @Schema(description = "Опциональные параметры для RAG-поиска")
+        @Schema(description = "Опциональные параметры для поиска по базе знаний")
         @Valid
         RagOptions ragOptions,
 
-        @Schema(description = "Опциональный источник OpenAPI спецификации")
+        @Schema(description = "Опциональный источник спецификации интерфейса")
         @Valid
         OpenApiSourceRequest openApiSource,
 
-        @Schema(description = "Опциональный список ID файлов")
+        @Schema(description = "Опциональный список идентификаторов файлов")
         List<UUID> fileIds,
 
-        @Schema(description = "Опциональный список ID страниц базы знаний")
+        @Schema(description = "Опциональный список идентификаторов страниц базы знаний")
         List<UUID> knowledgePageIds,
 
-        @Schema(description = "Prompts applied to the user chat message")
+        @Schema(description = "Промпты, примененные к пользовательскому сообщению чата")
         @Valid
         List<PromptUsageDto> promptUsages,
 
-        @Schema(description = "Agents explicitly selected in the chat input")
+        @Schema(description = "Агенты, явно выбранные в поле ввода чата")
         @Valid
         @Size(max = 5)
         List<AgentInvocationDto> agentMentions,
 
-        @Schema(description = "Опциональное имя LLM-модели для выполнения запроса")
+        @Schema(description = "Опциональное имя языковой модели для выполнения запроса")
         @Size(max = 128)
         String modelName,
 
-        @Schema(description = "Режим обработки сообщения. CHAT - обычный чат, AGENT - агентский workflow")
+        @Schema(description = "Режим обработки сообщения: обычный чат или агентский рабочий процесс")
         InteractionMode mode
 ) {
+
+    public UniversalRequest {
+        history = immutableList(history);
+        fileIds = immutableList(fileIds);
+        knowledgePageIds = immutableList(knowledgePageIds);
+        promptUsages = immutableList(promptUsages);
+        agentMentions = immutableList(agentMentions);
+    }
 
     public AgentContext toAgentContext() {
         Map<String, Object> payload = new HashMap<>();
@@ -83,7 +93,7 @@ public record UniversalRequest(
         return new AgentContext(payload);
     }
 
-    @Schema(description = "Параметры для RAG-поиска")
+    @Schema(description = "Параметры для поиска по базе знаний")
     public record RagOptions(
             @Min(value = 1) @Max(value = 10) Integer topK,
             @DecimalMin("0.1") @DecimalMax("1.0") Double similarityThreshold
@@ -102,5 +112,9 @@ public record UniversalRequest(
 
     public CodeGenerationRequest toCodeGenerationRequest() {
         return new CodeGenerationRequest(this.query, this.context != null ? this.context : "");
+    }
+
+    private static <T> List<T> immutableList(List<T> values) {
+        return values == null ? null : Collections.unmodifiableList(new ArrayList<>(values));
     }
 }

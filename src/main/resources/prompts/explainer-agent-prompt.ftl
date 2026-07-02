@@ -24,9 +24,9 @@
 --- ДАННЫЕ ДЛЯ АНАЛИЗА ---
 
 **ВОПРОС ПОЛЬЗОВАТЕЛЯ:**
-"${userQuestion}"
+"${question}"
 
 **ТЕХНИЧЕСКИЙ КОНТЕКСТ (JSON):**
 ```json
-${technicalContextJson}
+${contextJson}
 ```

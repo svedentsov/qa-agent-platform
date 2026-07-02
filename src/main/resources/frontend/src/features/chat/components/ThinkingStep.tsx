@@ -9,8 +9,14 @@ interface ThinkingStepProps {
 
 export const ThinkingStep: FC<ThinkingStepProps> = ({ step }) => {
     const isCompleted = step.status === 'COMPLETED';
+    const statusLabel = isCompleted ? 'завершено' : 'выполняется';
     return (
-        <div className={`${styles.step} ${isCompleted ? styles.completed : ''}`}>
+        <div
+            className={`${styles.step} ${isCompleted ? styles.completed : ''}`}
+            data-status={step.status}
+            role="status"
+            aria-label={`${step.name}: ${statusLabel}`}
+        >
             <div className={styles.stepIcon}>
                 {isCompleted ? <CheckCircle size={16} /> : <div className={styles.stepSpinner} />}
             </div>

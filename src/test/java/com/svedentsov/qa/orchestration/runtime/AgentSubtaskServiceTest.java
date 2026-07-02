@@ -1,0 +1,886 @@
+package com.svedentsov.qa.orchestration.runtime;
+
+import com.svedentsov.qa.agent.AgentContext;
+import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.orchestration.dto.InteractionMode;
+import com.svedentsov.qa.orchestration.dto.UniversalRequest;
+import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalog;
+import com.svedentsov.qa.orchestration.runtime.trajectory.AgentRuntimeTrajectoryService;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.ObjectProvider;
+import reactor.core.publisher.Mono;
+import reactor.test.StepVerifier;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+class AgentSubtaskServiceTest {
+
+    @Test
+    void rejectsDelegationWhenChildRuntimeIsUnavailable() {
+        AgentOrchestratorService orchestratorService = mock(AgentOrchestratorService.class);
+        AgentSubtaskService service = new AgentSubtaskService(orchestratorService, (AgentRuntimeTrajectoryService) null);
+        UUID parentExecutionId = UUID.randomUUID();
+        UUID sessionId = UUID.randomUUID();
+        AgentRuntimeDecision decision = AgentRuntimeDecision.delegateTask(
+                "root-cause-analyzer",
+                Map.of("subtask", "Find likely cause", "inputRefs", List.of("logs")),
+                "needs specialist"
+        );
+        AgentRuntimeState state = new AgentRuntimeState(
+                request(sessionId),
+                new AgentContext(UUID.randomUUID(), "trace-1", Map.of(
+                        AgentTurnContextBuilder.CAPABILITY_PROFILE_KEY, "AGENT",
+                        "authorizedReadScopes", List.of("project:read"),
+                        "query", "Parent query"
+                )),
+                new AgentCapabilityCatalog(0, CapabilityProfile.AGENT, Instant.now(), List.of(), List.of()),
+                List.of(),
+                0
+        );
+
+        StepVerifier.create(service.delegate(decision, state, parentExecutionId))
+                .assertNext(observation -> {
+                    assertThat(observation.capabilityName()).isEqualTo("DELEGATE_TASK");
+                    assertThat(observation.status()).isEqualTo(AgentRuntimeObservation.Status.FAILURE);
+                    assertThat(observation.summary()).contains("Дочерняя среда выполнения агентского режима недоступна");
+                    assertThat(observation.details())
+                            .containsEntry("target", "root-cause-analyzer")
+                            .containsEntry("parentExecutionId", parentExecutionId.toString())
+                            .containsEntry("childRuntimeUnavailable", true)
+                            .containsEntry("legacyChildFallbackRemoved", true)
+                            .containsKey("childExecutionId");
+                })
+                .verifyComplete();
+
+        verifyNoInteractions(orchestratorService);
+    }
+
+    @Test
+    void delegatesThroughChildRuntimeWhenRuntimeServiceIsAvailable() {
+        AgentOrchestratorService orchestratorService = mock(AgentOrchestratorService.class);
+        AgentRuntimeTrajectoryService trajectoryService = mock(AgentRuntimeTrajectoryService.class);
+        AgentRuntimeService runtimeService = mock(AgentRuntimeService.class);
+        @SuppressWarnings("unchecked")
+        ObjectProvider<AgentRuntimeService> runtimeServiceProvider = mock(ObjectProvider.class);
+        AgentSubtaskService service = new AgentSubtaskService(orchestratorService, runtimeServiceProvider, trajectoryService);
+        UUID parentExecutionId = UUID.randomUUID();
+        UUID sessionId = UUID.randomUUID();
+        String delegatedSubtask = "use delegate task target root-cause-analyzer background child result reentry async delegation for Find likely cause via subagent";
+        AgentRuntimeDecision decision = AgentRuntimeDecision.delegateTask(
+                "root-cause-analyzer",
+                Map.of("subtask", delegatedSubtask, "inputRefs", List.of("logs")),
+                "needs specialist"
+        );
+        AgentRuntimeState state = new AgentRuntimeState(
+                request(sessionId),
+                new AgentContext(UUID.randomUUID(), "trace-1", Map.of(
+                        AgentTurnContextBuilder.CAPABILITY_PROFILE_KEY, "AGENT",
+                        "authorizedReadScopes", List.of("project:read")
+                )),
+                new AgentCapabilityCatalog(0, CapabilityProfile.AGENT, Instant.now(), List.of(), List.of()),
+                List.of(),
+                0
+        );
+        when(runtimeServiceProvider.getIfAvailable()).thenReturn(runtimeService);
+        when(runtimeService.run(any(), any(), any()))
+                .thenReturn(Mono.just(new AgentRuntimeResult(
+                        "Child final answer",
+                        false,
+                        List.of(new AgentRuntimeObservation(
+                                "root-cause-analyzer",
+                                AgentRuntimeObservation.Status.SUCCESS,
+                                "Likely cause found",
+                                Map.of()
+                        )),
+                        List.of(Map.of("event", "agent_runtime_final_answer"))
+                )));
+        when(trajectoryService.recordTurnBestEffort(any(), any(), any(), any(), any(), any(), any(), anyList()))
+                .thenReturn(Mono.empty());
+
+        StepVerifier.create(service.delegate(decision, state, parentExecutionId))
+                .assertNext(observation -> {
+                    assertThat(observation.capabilityName()).isEqualTo("subagent:root-cause-analyzer");
+                    assertThat(observation.status()).isEqualTo(AgentRuntimeObservation.Status.SUCCESS);
+                    assertThat(observation.summary()).isEqualTo("Child final answer");
+                    assertThat(observation.details()).containsEntry("childRuntime", true);
+                    assertThat(observation.details()).containsEntry("fallback", false);
+                    assertThat(observation.details()).containsEntry("traceEventCount", 1);
+                    assertThat(observation.details())
+                            .containsEntry("hasVerifiableHandle", true)
+                            .containsEntry("childResultSelfReportOnly", false);
+                    assertThat(observation.details().get("verifiableHandleKeys").toString())
+                            .contains("childExecutionId", "trajectoryExecutionId");
+                })
+                .verifyComplete();
+
+        ArgumentCaptor<com.svedentsov.qa.orchestration.dto.UniversalRequest> requestCaptor =
+                ArgumentCaptor.forClass(com.svedentsov.qa.orchestration.dto.UniversalRequest.class);
+        ArgumentCaptor<AgentContext> contextCaptor = ArgumentCaptor.forClass(AgentContext.class);
+        verify(runtimeService).run(requestCaptor.capture(), contextCaptor.capture(), any());
+        assertThat(requestCaptor.getValue().mode()).isEqualTo(InteractionMode.AGENT);
+        assertThat(requestCaptor.getValue().query())
+                .contains("root-cause-analyzer")
+                .contains("Find likely cause")
+                .doesNotContain("Delegated subtask")
+                .doesNotContain("delegate task")
+                .doesNotContain("subagent")
+                .doesNotContain("target root-cause-analyzer")
+                .doesNotContain("background child")
+                .doesNotContain("result reentry")
+                .doesNotContain("async delegation");
+        assertThat(requestCaptor.getValue().agentMentions()).singleElement()
+                .satisfies(mention -> {
+                    assertThat(mention.id()).isEqualTo("root-cause-analyzer");
+                    assertThat(mention.name()).isEqualTo("root-cause-analyzer");
+                });
+        assertThat(contextCaptor.getValue().payload())
+                .containsEntry(AgentSubtaskService.DELEGATED_RUNTIME_KEY, true)
+                .containsEntry(AgentSubtaskService.DELEGATION_DEPTH_KEY, 1)
+                .containsEntry(AgentSubtaskService.MAX_DELEGATION_DEPTH_KEY, 1)
+                .containsEntry("subtask", delegatedSubtask)
+                .doesNotContainKey("query");
+        verify(orchestratorService, never()).invokeSingle(any(), any());
+    }
+
+    @Test
+    void rejectsDelegationWithoutTargetWithTypedDetails() {
+        AgentOrchestratorService orchestratorService = mock(AgentOrchestratorService.class);
+        AgentRuntimeService runtimeService = mock(AgentRuntimeService.class);
+        @SuppressWarnings("unchecked")
+        ObjectProvider<AgentRuntimeService> runtimeServiceProvider = mock(ObjectProvider.class);
+        AgentSubtaskService service = new AgentSubtaskService(orchestratorService, runtimeServiceProvider, null);
+        AgentRuntimeState state = new AgentRuntimeState(
+                request(UUID.randomUUID()),
+                new AgentContext(UUID.randomUUID(), "trace-missing-target", Map.of()),
+                new AgentCapabilityCatalog(0, CapabilityProfile.AGENT, Instant.now(), List.of(), List.of()),
+                List.of(),
+                0
+        );
+
+        StepVerifier.create(service.delegate(AgentRuntimeDecision.delegateTask("", Map.of(), "missing target"), state, UUID.randomUUID()))
+                .assertNext(observation -> {
+                    assertThat(observation.capabilityName()).isEqualTo("DELEGATE_TASK");
+                    assertThat(observation.status()).isEqualTo(AgentRuntimeObservation.Status.FAILURE);
+                    assertThat(observation.details())
+                            .containsEntry("decisionType", "DELEGATE_TASK")
+                            .doesNotContainKey("target");
+                })
+                .verifyComplete();
+
+        verifyNoInteractions(runtimeServiceProvider, runtimeService, orchestratorService);
+    }
+
+    @Test
+    void returnsTypedFailureWhenChildRuntimeFails() {
+        AgentOrchestratorService orchestratorService = mock(AgentOrchestratorService.class);
+        AgentRuntimeService runtimeService = mock(AgentRuntimeService.class);
+        @SuppressWarnings("unchecked")
+        ObjectProvider<AgentRuntimeService> runtimeServiceProvider = mock(ObjectProvider.class);
+        AgentSubtaskService service = new AgentSubtaskService(orchestratorService, runtimeServiceProvider, null);
+        UUID parentExecutionId = UUID.randomUUID();
+        AgentRuntimeDecision decision = AgentRuntimeDecision.delegateTask(
+                "root-cause-analyzer",
+                Map.of("subtask", "Find likely cause"),
+                "runtime error"
+        );
+        AgentRuntimeState state = new AgentRuntimeState(
+                request(UUID.randomUUID()),
+                new AgentContext(UUID.randomUUID(), "trace-runtime-error", Map.of(
+                        AgentTurnContextBuilder.CAPABILITY_PROFILE_KEY, "AGENT"
+                )),
+                new AgentCapabilityCatalog(0, CapabilityProfile.AGENT, Instant.now(), List.of(), List.of()),
+                List.of(),
+                0
+        );
+        when(runtimeServiceProvider.getIfAvailable()).thenReturn(runtimeService);
+        when(runtimeService.run(any(), any(), any()))
+                .thenReturn(Mono.error(new IllegalStateException("child boom")));
+
+        StepVerifier.create(service.delegate(decision, state, parentExecutionId))
+                .assertNext(observation -> {
+                    assertThat(observation.capabilityName()).isEqualTo("subagent:root-cause-analyzer");
+                    assertThat(observation.status()).isEqualTo(AgentRuntimeObservation.Status.FAILURE);
+                    assertThat(observation.summary()).contains("child boom");
+                    assertThat(observation.details())
+                            .containsEntry("target", "root-cause-analyzer")
+                            .containsEntry("parentExecutionId", parentExecutionId.toString())
+                            .containsEntry("errorType", "IllegalStateException")
+                            .containsKey("childExecutionId");
+                })
+                .verifyComplete();
+
+        verify(orchestratorService, never()).invokeSingle(any(), any());
+    }
+
+    @Test
+    void propagatesApprovedDelegationToChildRuntimeContext() {
+        AgentOrchestratorService orchestratorService = mock(AgentOrchestratorService.class);
+        AgentRuntimeService runtimeService = mock(AgentRuntimeService.class);
+        @SuppressWarnings("unchecked")
+        ObjectProvider<AgentRuntimeService> runtimeServiceProvider = mock(ObjectProvider.class);
+        AgentSubtaskService service = new AgentSubtaskService(orchestratorService, runtimeServiceProvider, null);
+        UUID parentExecutionId = UUID.randomUUID();
+        AgentRuntimeDecision decision = AgentRuntimeDecision.delegateTask(
+                "data-subset-masker",
+                Map.of("subtask", "Mask a safe local sample"),
+                "approved delegated side effect"
+        );
+        AgentRuntimeState state = new AgentRuntimeState(
+                request(UUID.randomUUID()),
+                new AgentContext(UUID.randomUUID(), "trace-approval", Map.of(
+                        AgentTurnContextBuilder.CAPABILITY_PROFILE_KEY, "AGENT"
+                )),
+                new AgentCapabilityCatalog(0, CapabilityProfile.AGENT, Instant.now(), List.of(), List.of()),
+                List.of(),
+                0
+        );
+        when(runtimeServiceProvider.getIfAvailable()).thenReturn(runtimeService);
+        when(runtimeService.run(any(), any(), any()))
+                .thenReturn(Mono.just(new AgentRuntimeResult(
+                        "Masking finished",
+                        false,
+                        List.of(new AgentRuntimeObservation(
+                                "data-subset-masker",
+                                AgentRuntimeObservation.Status.SUCCESS,
+                                "Masking finished",
+                                Map.of()
+                        )),
+                        List.of(Map.of("event", "agent_runtime_final_answer"))
+                )));
+
+        StepVerifier.create(service.delegate(decision, state, parentExecutionId, true, "approval-123"))
+                .assertNext(observation -> assertThat(observation.status()).isEqualTo(AgentRuntimeObservation.Status.SUCCESS))
+                .verifyComplete();
+
+        ArgumentCaptor<AgentContext> contextCaptor = ArgumentCaptor.forClass(AgentContext.class);
+        verify(runtimeService).run(any(), contextCaptor.capture(), any());
+        assertThat(contextCaptor.getValue().payload())
+                .containsEntry(AgentSubtaskService.DELEGATED_APPROVAL_SATISFIED_KEY, true)
+                .containsEntry(AgentSubtaskService.DELEGATED_APPROVAL_TARGET_KEY, "data-subset-masker")
+                .containsEntry(AgentSubtaskService.DELEGATED_APPROVAL_ID_KEY, "approval-123");
+    }
+
+    @Test
+    void delegatesBackgroundChildAndPublishesLateReentry() {
+        AgentOrchestratorService orchestratorService = mock(AgentOrchestratorService.class);
+        AgentRuntimeService runtimeService = mock(AgentRuntimeService.class);
+        AgentRuntimeTrajectoryService trajectoryService = mock(AgentRuntimeTrajectoryService.class);
+        AgentBackgroundChildResultReentryService reentryService = mock(AgentBackgroundChildResultReentryService.class);
+        AgentAsyncDelegationRegistry asyncDelegationRegistry = new AgentAsyncDelegationRegistry();
+        @SuppressWarnings("unchecked")
+        ObjectProvider<AgentRuntimeService> runtimeServiceProvider = mock(ObjectProvider.class);
+        AgentSubtaskService service = new AgentSubtaskService(
+                orchestratorService,
+                runtimeServiceProvider,
+                trajectoryService,
+                reentryService,
+                asyncDelegationRegistry
+        );
+        UUID parentExecutionId = UUID.randomUUID();
+        AgentRuntimeDecision decision = AgentRuntimeDecision.delegateTask(
+                "read-only-checklist",
+                Map.of("subtask", "Run background checklist", "background", true),
+                "late result"
+        );
+        UUID requestSessionId = UUID.randomUUID();
+        AgentRuntimeState state = new AgentRuntimeState(
+                request(requestSessionId),
+                new AgentContext(null, null, Map.of(
+                        AgentTurnContextBuilder.CAPABILITY_PROFILE_KEY, "AGENT"
+                )),
+                new AgentCapabilityCatalog(0, CapabilityProfile.AGENT, Instant.now(), List.of(), List.of()),
+                List.of(),
+                0
+        );
+        when(runtimeServiceProvider.getIfAvailable()).thenReturn(runtimeService);
+        when(runtimeService.run(any(), any(), any()))
+                .thenReturn(Mono.just(new AgentRuntimeResult(
+                        "Late checklist finished",
+                        false,
+                        List.of(new AgentRuntimeObservation(
+                                "read-only-checklist",
+                                AgentRuntimeObservation.Status.SUCCESS,
+                                "Late checklist finished",
+                                Map.of()
+                        )),
+                        List.of(Map.of("event", "agent_runtime_final_answer"))
+                )));
+        when(trajectoryService.recordTurnBestEffort(any(), any(), any(), any(), any(), any(), any(), anyList()))
+                .thenReturn(Mono.empty());
+        when(reentryService.publish(any(), any(), any(), any(), any(), any(), any()))
+                .thenReturn(Mono.empty());
+
+        final String[] asyncDelegationHandleId = new String[1];
+        StepVerifier.create(service.delegateInBackground(decision, state, parentExecutionId, false, null))
+                .assertNext(observation -> {
+                    assertThat(observation.capabilityName()).isEqualTo("DELEGATE_TASK");
+                    assertThat(observation.status()).isEqualTo(AgentRuntimeObservation.Status.SUCCESS);
+                    assertThat(observation.summary()).contains("Фоновая дочерняя задача запущена");
+                    assertThat(observation.summary())
+                            .contains("Дескриптор:")
+                            .contains("Статус: выполняется")
+                            .contains("Результат будет добавлен в этот чат");
+                    assertThat(observation.messageContent())
+                            .contains("Дескриптор:")
+                            .contains("Статус: выполняется");
+                    assertThat(observation.details())
+                            .containsEntry("background", true)
+                            .containsEntry("reentryExpected", true)
+                            .containsEntry("target", "read-only-checklist")
+                            .containsEntry("asyncDelegationStatus", AgentAsyncDelegationRegistry.Status.RUNNING.name())
+                            .containsEntry("capacityDecision", "ACCEPTED")
+                            .containsEntry("notificationPolicy", "append_late_result_to_parent_chat");
+                    asyncDelegationHandleId[0] = observation.details().get("asyncDelegationHandleId").toString();
+                })
+                .verifyComplete();
+
+        verify(runtimeService, timeout(1000)).run(any(), any(), any());
+        verify(reentryService, timeout(1000)).publish(
+                eq(decision),
+                eq(state),
+                eq(parentExecutionId),
+                any(UUID.class),
+                eq(UUID.fromString(asyncDelegationHandleId[0])),
+                eq("read-only-checklist"),
+                any(AgentRuntimeObservation.class)
+        );
+        AgentAsyncDelegationRegistry.Entry completedEntry = awaitAsyncDelegationStatus(
+                asyncDelegationRegistry,
+                UUID.fromString(asyncDelegationHandleId[0]),
+                AgentAsyncDelegationRegistry.Status.SUCCEEDED
+        );
+        assertThat(completedEntry).isNotNull();
+        assertThat(completedEntry.status()).isEqualTo(AgentAsyncDelegationRegistry.Status.SUCCEEDED);
+        assertThat(completedEntry.childExecutionId()).isNotNull();
+        assertThat(completedEntry.metadata())
+                .containsEntry("notificationPolicy", "append_late_result_to_parent_chat")
+                .containsEntry("sessionId", requestSessionId.toString());
+        verify(orchestratorService, never()).invokeSingle(any(), any());
+    }
+
+    @Test
+    void cancelsBackgroundChildBeforeDelayedRuntimeStarts() {
+        AgentOrchestratorService orchestratorService = mock(AgentOrchestratorService.class);
+        AgentRuntimeService runtimeService = mock(AgentRuntimeService.class);
+        AgentRuntimeTrajectoryService trajectoryService = mock(AgentRuntimeTrajectoryService.class);
+        AgentBackgroundChildResultReentryService reentryService = mock(AgentBackgroundChildResultReentryService.class);
+        AgentAsyncDelegationRegistry asyncDelegationRegistry = new AgentAsyncDelegationRegistry();
+        @SuppressWarnings("unchecked")
+        ObjectProvider<AgentRuntimeService> runtimeServiceProvider = mock(ObjectProvider.class);
+        AgentSubtaskService service = new AgentSubtaskService(
+                orchestratorService,
+                runtimeServiceProvider,
+                trajectoryService,
+                reentryService,
+                asyncDelegationRegistry
+        );
+        UUID parentExecutionId = UUID.randomUUID();
+        AgentRuntimeDecision decision = AgentRuntimeDecision.delegateTask(
+                "read-only-checklist",
+                Map.of(
+                        "subtask", "Run cancellable background checklist",
+                        "background", true,
+                        "runtimeHoldMs", 5_000
+                ),
+                "late result"
+        );
+        AgentRuntimeState state = new AgentRuntimeState(
+                request(UUID.randomUUID()),
+                new AgentContext(UUID.randomUUID(), null, Map.of(
+                        AgentTurnContextBuilder.CAPABILITY_PROFILE_KEY, "AGENT"
+                )),
+                new AgentCapabilityCatalog(0, CapabilityProfile.AGENT, Instant.now(), List.of(), List.of()),
+                List.of(),
+                0
+        );
+        when(runtimeServiceProvider.getIfAvailable()).thenReturn(runtimeService);
+        when(runtimeService.run(any(), any(), any()))
+                .thenReturn(Mono.just(new AgentRuntimeResult(
+                        "Late checklist finished",
+                        false,
+                        List.of(new AgentRuntimeObservation(
+                                "read-only-checklist",
+                                AgentRuntimeObservation.Status.SUCCESS,
+                                "Late checklist finished",
+                                Map.of()
+                        )),
+                        List.of(Map.of("event", "agent_runtime_final_answer"))
+                )));
+
+        final String[] asyncDelegationHandleId = new String[1];
+        StepVerifier.create(service.delegateInBackground(decision, state, parentExecutionId, false, null))
+                .assertNext(observation -> {
+                    assertThat(observation.status()).isEqualTo(AgentRuntimeObservation.Status.SUCCESS);
+                    assertThat(observation.summary()).contains("Фоновая дочерняя задача запущена");
+                    assertThat(observation.details())
+                            .containsEntry("background", true)
+                            .containsEntry("asyncDelegationStatus", AgentAsyncDelegationRegistry.Status.RUNNING.name())
+                            .containsEntry("capacityDecision", "ACCEPTED");
+                    asyncDelegationHandleId[0] = observation.details().get("asyncDelegationHandleId").toString();
+                })
+                .verifyComplete();
+
+        UUID handleId = UUID.fromString(asyncDelegationHandleId[0]);
+        asyncDelegationRegistry.cancel(handleId, "Фоновый дочерний запуск отменен через UI доски задач.");
+        AgentAsyncDelegationRegistry.Entry cancelledEntry = awaitAsyncDelegationStatus(
+                asyncDelegationRegistry,
+                handleId,
+                AgentAsyncDelegationRegistry.Status.CANCELLED
+        );
+        assertThat(cancelledEntry).isNotNull();
+        assertThat(cancelledEntry.failureReason()).isEqualTo("Фоновый дочерний запуск отменен через UI доски задач.");
+
+        LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(300));
+        verify(runtimeService, never()).run(any(), any(), any());
+        verify(trajectoryService, never()).recordTurnBestEffort(any(), any(), any(), any(), any(), any(), any(), anyList());
+        verify(reentryService, never()).publish(any(), any(), any(), any(), any(), any(), any());
+        verify(orchestratorService, never()).invokeSingle(any(), any());
+    }
+
+    @Test
+    void rejectsBackgroundDelegationWhenAsyncRegistryCapacityIsExhausted() {
+        AgentOrchestratorService orchestratorService = mock(AgentOrchestratorService.class);
+        AgentRuntimeService runtimeService = mock(AgentRuntimeService.class);
+        AgentBackgroundChildResultReentryService reentryService = mock(AgentBackgroundChildResultReentryService.class);
+        AgentAsyncDelegationRegistry asyncDelegationRegistry = new AgentAsyncDelegationRegistry(0);
+        @SuppressWarnings("unchecked")
+        ObjectProvider<AgentRuntimeService> runtimeServiceProvider = mock(ObjectProvider.class);
+        AgentSubtaskService service = new AgentSubtaskService(
+                orchestratorService,
+                runtimeServiceProvider,
+                null,
+                reentryService,
+                asyncDelegationRegistry
+        );
+        UUID parentExecutionId = UUID.randomUUID();
+        AgentRuntimeDecision decision = AgentRuntimeDecision.delegateTask(
+                "read-only-checklist",
+                Map.of("subtask", "Run background checklist", "background", true),
+                "late result"
+        );
+        AgentRuntimeState state = new AgentRuntimeState(
+                request(UUID.randomUUID()),
+                new AgentContext(UUID.randomUUID(), null, Map.of(
+                        AgentTurnContextBuilder.CAPABILITY_PROFILE_KEY, "AGENT"
+                )),
+                new AgentCapabilityCatalog(0, CapabilityProfile.AGENT, Instant.now(), List.of(), List.of()),
+                List.of(),
+                0
+        );
+        when(runtimeServiceProvider.getIfAvailable()).thenReturn(runtimeService);
+
+        StepVerifier.create(service.delegateInBackground(decision, state, parentExecutionId, false, null))
+                .assertNext(observation -> {
+                    assertThat(observation.capabilityName()).isEqualTo("DELEGATE_TASK");
+                    assertThat(observation.status()).isEqualTo(AgentRuntimeObservation.Status.FAILURE);
+                    assertThat(observation.details())
+                            .containsEntry("background", true)
+                            .containsEntry("capacityDecision", "REJECTED")
+                            .containsEntry("asyncDelegationStatus", AgentAsyncDelegationRegistry.Status.REJECTED.name())
+                            .containsEntry("rejectionReason", "BACKGROUND_CAPACITY_EXCEEDED");
+                    assertThat(observation.details()).containsKey("asyncDelegationHandleId");
+                })
+                .verifyComplete();
+
+        verify(runtimeService, never()).run(any(), any(), any());
+        verify(reentryService, never()).publish(any(), any(), any(), any(), any(), any(), any());
+        verify(orchestratorService, never()).invokeSingle(any(), any());
+        assertThat(asyncDelegationRegistry.listByParent(parentExecutionId))
+                .singleElement()
+                .satisfies(entry -> assertThat(entry.status()).isEqualTo(AgentAsyncDelegationRegistry.Status.REJECTED));
+    }
+
+    @Test
+    void rejectsBackgroundDelegationAtMaxDepthBeforeRegistryAndRuntimeCall() {
+        AgentOrchestratorService orchestratorService = mock(AgentOrchestratorService.class);
+        AgentRuntimeService runtimeService = mock(AgentRuntimeService.class);
+        AgentBackgroundChildResultReentryService reentryService = mock(AgentBackgroundChildResultReentryService.class);
+        AgentAsyncDelegationRegistry asyncDelegationRegistry = new AgentAsyncDelegationRegistry();
+        @SuppressWarnings("unchecked")
+        ObjectProvider<AgentRuntimeService> runtimeServiceProvider = mock(ObjectProvider.class);
+        AgentSubtaskService service = new AgentSubtaskService(
+                orchestratorService,
+                runtimeServiceProvider,
+                null,
+                reentryService,
+                asyncDelegationRegistry
+        );
+        UUID parentExecutionId = UUID.randomUUID();
+        AgentRuntimeDecision decision = AgentRuntimeDecision.delegateTask(
+                "read-only-checklist",
+                Map.of("subtask", "Nested background checklist", "background", true),
+                "nested background"
+        );
+        AgentRuntimeState state = new AgentRuntimeState(
+                request(UUID.randomUUID()),
+                new AgentContext(UUID.randomUUID(), "trace-background-depth", Map.of(
+                        AgentTurnContextBuilder.CAPABILITY_PROFILE_KEY, "AGENT",
+                        AgentSubtaskService.DELEGATION_DEPTH_KEY, 1
+                )),
+                new AgentCapabilityCatalog(0, CapabilityProfile.AGENT, Instant.now(), List.of(), List.of()),
+                List.of(),
+                0
+        );
+
+        StepVerifier.create(service.delegateInBackground(decision, state, parentExecutionId, false, null))
+                .assertNext(observation -> {
+                    assertThat(observation.capabilityName()).isEqualTo("DELEGATE_TASK");
+                    assertThat(observation.status()).isEqualTo(AgentRuntimeObservation.Status.FAILURE);
+                    assertThat(observation.summary()).contains("лимит глубины");
+                    assertThat(observation.details())
+                            .containsEntry("target", "read-only-checklist")
+                            .containsEntry("parentExecutionId", parentExecutionId.toString())
+                            .containsEntry("delegationDepth", 1)
+                            .containsEntry("maxDelegationDepth", 1);
+                })
+                .verifyComplete();
+
+        assertThat(asyncDelegationRegistry.listByParent(parentExecutionId)).isEmpty();
+        verifyNoInteractions(runtimeServiceProvider, runtimeService, reentryService, orchestratorService);
+    }
+
+    @Test
+    void rejectsLeafChildDelegationByPolicyBeforeRuntimeCall() {
+        AgentOrchestratorService orchestratorService = mock(AgentOrchestratorService.class);
+        AgentRuntimeService runtimeService = mock(AgentRuntimeService.class);
+        @SuppressWarnings("unchecked")
+        ObjectProvider<AgentRuntimeService> runtimeServiceProvider = mock(ObjectProvider.class);
+        AgentSubtaskService service = new AgentSubtaskService(orchestratorService, runtimeServiceProvider, null);
+        UUID parentExecutionId = UUID.randomUUID();
+        AgentRuntimeDecision decision = AgentRuntimeDecision.delegateTask(
+                "root-cause-analyzer",
+                Map.of("subtask", "Try nested delegation"),
+                "leaf should not delegate"
+        );
+        AgentRuntimeState state = new AgentRuntimeState(
+                request(UUID.randomUUID()),
+                new AgentContext(UUID.randomUUID(), "trace-leaf", Map.of(
+                        AgentDelegationPolicy.ROLE_KEY, AgentDelegationPolicy.ROLE_LEAF
+                )),
+                new AgentCapabilityCatalog(0, CapabilityProfile.AGENT, Instant.now(), List.of(), List.of()),
+                List.of(),
+                0
+        );
+
+        StepVerifier.create(service.delegate(decision, state, parentExecutionId))
+                .assertNext(observation -> {
+                    assertThat(observation.capabilityName()).isEqualTo("DELEGATE_TASK");
+                    assertThat(observation.status()).isEqualTo(AgentRuntimeObservation.Status.FAILURE);
+                    assertThat(observation.details())
+                            .containsEntry("delegationPolicyBlocked", true)
+                            .containsEntry("currentRole", AgentDelegationPolicy.ROLE_LEAF)
+                            .containsEntry("target", "root-cause-analyzer")
+                            .containsEntry("rawPromptIncluded", false);
+                })
+                .verifyComplete();
+
+        verify(runtimeService, never()).run(any(), any(), any());
+        verify(orchestratorService, never()).invokeSingle(any(), any());
+    }
+
+    @Test
+    void rejectsParallelDelegationAtMaxDepthBeforeChildRuntimeCalls() {
+        AgentOrchestratorService orchestratorService = mock(AgentOrchestratorService.class);
+        AgentRuntimeService runtimeService = mock(AgentRuntimeService.class);
+        AgentRuntimeTrajectoryService trajectoryService = mock(AgentRuntimeTrajectoryService.class);
+        @SuppressWarnings("unchecked")
+        ObjectProvider<AgentRuntimeService> runtimeServiceProvider = mock(ObjectProvider.class);
+        AgentSubtaskService service = new AgentSubtaskService(orchestratorService, runtimeServiceProvider, trajectoryService);
+        UUID parentExecutionId = UUID.randomUUID();
+        AgentRuntimeDecision decision = AgentRuntimeDecision.delegateTask(
+                "read-only-checklist",
+                Map.of(
+                        "parallel", true,
+                        "targets", List.of("read-only-checklist", "read-only-checklist"),
+                        "subtasks", List.of("Nested first checklist", "Nested second checklist")
+                ),
+                "nested parallel"
+        );
+        AgentRuntimeState state = new AgentRuntimeState(
+                request(UUID.randomUUID()),
+                new AgentContext(UUID.randomUUID(), "trace-parallel-depth", Map.of(
+                        AgentTurnContextBuilder.CAPABILITY_PROFILE_KEY, "AGENT",
+                        AgentSubtaskService.DELEGATION_DEPTH_KEY, 1
+                )),
+                new AgentCapabilityCatalog(0, CapabilityProfile.AGENT, Instant.now(), List.of(), List.of()),
+                List.of(),
+                0
+        );
+
+        StepVerifier.create(service.delegateParallel(decision, state, parentExecutionId, false, null))
+                .assertNext(observation -> {
+                    assertThat(observation.capabilityName()).isEqualTo("DELEGATE_TASK");
+                    assertThat(observation.status()).isEqualTo(AgentRuntimeObservation.Status.FAILURE);
+                    assertThat(observation.summary()).contains("лимит глубины");
+                    assertThat(observation.details())
+                            .containsEntry("parallel", true)
+                            .containsEntry("parentExecutionId", parentExecutionId.toString())
+                            .containsEntry("delegationDepth", 1)
+                            .containsEntry("maxDelegationDepth", 1);
+                    assertThat(observation.details().get("targets"))
+                            .isEqualTo(List.of("read-only-checklist", "read-only-checklist"));
+                })
+                .verifyComplete();
+
+        verifyNoInteractions(runtimeServiceProvider, runtimeService, trajectoryService, orchestratorService);
+    }
+
+    @Test
+    void delegatesParallelChildrenAndAggregatesObservations() {
+        AgentOrchestratorService orchestratorService = mock(AgentOrchestratorService.class);
+        AgentRuntimeService runtimeService = mock(AgentRuntimeService.class);
+        AgentRuntimeTrajectoryService trajectoryService = mock(AgentRuntimeTrajectoryService.class);
+        @SuppressWarnings("unchecked")
+        ObjectProvider<AgentRuntimeService> runtimeServiceProvider = mock(ObjectProvider.class);
+        AgentSubtaskService service = new AgentSubtaskService(orchestratorService, runtimeServiceProvider, trajectoryService);
+        UUID parentExecutionId = UUID.randomUUID();
+        UUID sessionId = UUID.randomUUID();
+        AgentRuntimeDecision decision = AgentRuntimeDecision.delegateTask(
+                "read-only-checklist",
+                Map.of(
+                        "parallel", true,
+                        "targets", List.of("read-only-checklist", "read-only-checklist"),
+                        "subtasks", List.of("First checklist", "Second checklist")
+                ),
+                "parallel read-only fanout"
+        );
+        AgentRuntimeState state = new AgentRuntimeState(
+                request(sessionId),
+                new AgentContext(UUID.randomUUID(), "trace-parallel", Map.of(
+                        AgentTurnContextBuilder.CAPABILITY_PROFILE_KEY, "AGENT"
+                )),
+                new AgentCapabilityCatalog(0, CapabilityProfile.AGENT, Instant.now(), List.of(), List.of()),
+                List.of(),
+                0
+        );
+        when(runtimeServiceProvider.getIfAvailable()).thenReturn(runtimeService);
+        when(runtimeService.run(any(), any(), any())).thenAnswer(invocation -> {
+            AgentContext context = invocation.getArgument(1);
+            String subtask = context.payload().get("subtask").toString();
+            return Mono.just(new AgentRuntimeResult(
+                    subtask + " finished",
+                    false,
+                    List.of(new AgentRuntimeObservation(
+                            "read-only-checklist",
+                            AgentRuntimeObservation.Status.SUCCESS,
+                            subtask + " finished",
+                            Map.of()
+                    )),
+                    List.of(Map.of("event", "agent_runtime_final_answer"))
+            ));
+        });
+        when(trajectoryService.recordTurnBestEffort(any(), any(), any(), any(), any(), any(), any(), anyList()))
+                .thenReturn(Mono.empty());
+
+        StepVerifier.create(service.delegateParallel(decision, state, parentExecutionId, false, null))
+                .assertNext(observation -> {
+                    assertThat(observation.capabilityName()).isEqualTo("DELEGATE_TASK");
+                    assertThat(observation.status()).isEqualTo(AgentRuntimeObservation.Status.SUCCESS);
+                    assertThat(observation.summary())
+                            .contains("Результаты параллельно делегированных подагентов:")
+                            .contains("First checklist finished")
+                            .contains("Second checklist finished");
+                    assertThat(observation.details())
+                            .containsEntry("parallel", true)
+                            .containsEntry("targetCount", 2)
+                            .containsEntry("successCount", 2L)
+                            .containsEntry("failureCount", 0L);
+                    assertThat((List<?>) observation.details().get("childResults"))
+                            .hasSize(2)
+                            .allSatisfy(result -> {
+                                assertThat(result).isInstanceOf(Map.class);
+                                Map<?, ?> map = (Map<?, ?>) result;
+                                assertThat(map.get("hasVerifiableHandle")).isEqualTo(true);
+                                assertThat(map.get("verifiableHandleKeys").toString())
+                                        .contains("childExecutionId", "trajectoryExecutionId");
+                            });
+                })
+                .verifyComplete();
+
+        ArgumentCaptor<AgentContext> contextCaptor = ArgumentCaptor.forClass(AgentContext.class);
+        verify(runtimeService, org.mockito.Mockito.times(2)).run(any(), contextCaptor.capture(), any());
+        assertThat(contextCaptor.getAllValues())
+                .extracting(context -> context.payload().get("subtask"))
+                .containsExactlyInAnyOrder("First checklist", "Second checklist");
+        verify(trajectoryService, org.mockito.Mockito.times(2))
+                .recordTurnBestEffort(eq(sessionId), isNull(), any(), any(), eq(InteractionMode.AGENT), any(), any(), anyList());
+        verify(orchestratorService, never()).invokeSingle(any(), any());
+    }
+
+    @Test
+    void delegatesParallelChildrenWithSanitizedParentControlText() {
+        AgentOrchestratorService orchestratorService = mock(AgentOrchestratorService.class);
+        AgentRuntimeService runtimeService = mock(AgentRuntimeService.class);
+        AgentRuntimeTrajectoryService trajectoryService = mock(AgentRuntimeTrajectoryService.class);
+        @SuppressWarnings("unchecked")
+        ObjectProvider<AgentRuntimeService> runtimeServiceProvider = mock(ObjectProvider.class);
+        AgentSubtaskService service = new AgentSubtaskService(orchestratorService, runtimeServiceProvider, trajectoryService);
+        UUID parentExecutionId = UUID.randomUUID();
+        UUID sessionId = UUID.randomUUID();
+        String rawParentCommand = "use parallel delegation targets: read-only-checklist, read-only-checklist; compare child results for COMPLEX_E2E_PARALLEL_FIX.";
+        AgentRuntimeDecision decision = AgentRuntimeDecision.delegateTask(
+                "read-only-checklist",
+                Map.of(
+                        "parallel", true,
+                        "targets", List.of("read-only-checklist", "read-only-checklist"),
+                        "subtask", rawParentCommand
+                ),
+                "parallel read-only fanout"
+        );
+        AgentRuntimeState state = new AgentRuntimeState(
+                request(sessionId),
+                new AgentContext(UUID.randomUUID(), "trace-parallel-sanitize", Map.of(
+                        AgentTurnContextBuilder.CAPABILITY_PROFILE_KEY, "AGENT"
+                )),
+                new AgentCapabilityCatalog(0, CapabilityProfile.AGENT, Instant.now(), List.of(), List.of()),
+                List.of(),
+                0
+        );
+        when(runtimeServiceProvider.getIfAvailable()).thenReturn(runtimeService);
+        when(runtimeService.run(any(), any(), any())).thenAnswer(invocation -> {
+            AgentContext context = invocation.getArgument(1);
+            String subtask = context.payload().get("subtask").toString();
+            return Mono.just(new AgentRuntimeResult(
+                    subtask + " finished",
+                    false,
+                    List.of(new AgentRuntimeObservation(
+                            "read-only-checklist",
+                            AgentRuntimeObservation.Status.SUCCESS,
+                            subtask + " finished",
+                            Map.of()
+                    )),
+                    List.of(Map.of("event", "agent_runtime_final_answer"))
+            ));
+        });
+        when(trajectoryService.recordTurnBestEffort(any(), any(), any(), any(), any(), any(), any(), anyList()))
+                .thenReturn(Mono.empty());
+
+        StepVerifier.create(service.delegateParallel(decision, state, parentExecutionId, false, null))
+                .assertNext(observation -> {
+                    assertThat(observation.status()).isEqualTo(AgentRuntimeObservation.Status.SUCCESS);
+                    assertThat(observation.summary())
+                            .contains("compare child results for COMPLEX_E2E_PARALLEL_FIX")
+                            .doesNotContain("use parallel delegation targets");
+                })
+                .verifyComplete();
+
+        ArgumentCaptor<UniversalRequest> requestCaptor = ArgumentCaptor.forClass(UniversalRequest.class);
+        ArgumentCaptor<AgentContext> contextCaptor = ArgumentCaptor.forClass(AgentContext.class);
+        verify(runtimeService, times(2)).run(requestCaptor.capture(), contextCaptor.capture(), any());
+        assertThat(contextCaptor.getAllValues())
+                .allSatisfy(context -> {
+                    assertThat(context.payload().get("subtask").toString())
+                            .contains("compare child results for COMPLEX_E2E_PARALLEL_FIX")
+                            .doesNotContain("use parallel delegation")
+                            .doesNotContain("targets:")
+                            .doesNotContain("read-only-checklist, read-only-checklist");
+                    assertThat(context.payload())
+                            .containsKey("question")
+                            .containsKey("context")
+                            .doesNotContainKeys("userQuestion", "technicalContext");
+                    assertThat(context.payload().get("question").toString())
+                            .contains("compare child results for COMPLEX_E2E_PARALLEL_FIX");
+                    Map<?, ?> requestContext = (Map<?, ?>) context.payload().get("context");
+                    assertThat(requestContext.get("route")).isEqualTo("agent-runtime-delegated-subtask");
+                    assertThat(requestContext.get("target")).isEqualTo("read-only-checklist");
+                });
+        assertThat(requestCaptor.getAllValues())
+                .allSatisfy(request -> assertThat(request.query())
+                        .contains("compare child results for COMPLEX_E2E_PARALLEL_FIX")
+                        .doesNotContain("use parallel delegation")
+                        .doesNotContain("targets:"));
+        verify(orchestratorService, never()).invokeSingle(any(), any());
+    }
+
+    @Test
+    void rejectsNestedDelegationAtMaxDepth() {
+        AgentOrchestratorService orchestratorService = mock(AgentOrchestratorService.class);
+        AgentRuntimeService runtimeService = mock(AgentRuntimeService.class);
+        @SuppressWarnings("unchecked")
+        ObjectProvider<AgentRuntimeService> runtimeServiceProvider = mock(ObjectProvider.class);
+        AgentSubtaskService service = new AgentSubtaskService(orchestratorService, runtimeServiceProvider, null);
+        AgentRuntimeDecision decision = AgentRuntimeDecision.delegateTask(
+                "root-cause-analyzer",
+                Map.of("subtask", "Nested task"),
+                "nested"
+        );
+        AgentRuntimeState state = new AgentRuntimeState(
+                request(UUID.randomUUID()),
+                new AgentContext(UUID.randomUUID(), "trace-1", Map.of(
+                        AgentSubtaskService.DELEGATED_RUNTIME_KEY, true,
+                        AgentSubtaskService.DELEGATION_DEPTH_KEY, 1
+                )),
+                new AgentCapabilityCatalog(0, CapabilityProfile.AGENT, Instant.now(), List.of(), List.of()),
+                List.of(),
+                0
+        );
+
+        StepVerifier.create(service.delegate(decision, state, UUID.randomUUID()))
+                .assertNext(observation -> {
+                    assertThat(observation.capabilityName()).isEqualTo("DELEGATE_TASK");
+                    assertThat(observation.status()).isEqualTo(AgentRuntimeObservation.Status.FAILURE);
+                    assertThat(observation.summary()).contains("лимит глубины");
+                    assertThat(observation.details())
+                            .containsEntry("target", "root-cause-analyzer")
+                            .containsEntry("delegationDepth", 1)
+                            .containsEntry("maxDelegationDepth", 1);
+                })
+                .verifyComplete();
+
+        verifyNoInteractions(runtimeServiceProvider, runtimeService, orchestratorService);
+    }
+
+    private AgentAsyncDelegationRegistry.Entry awaitAsyncDelegationStatus(
+            AgentAsyncDelegationRegistry registry,
+            UUID handleId,
+            AgentAsyncDelegationRegistry.Status expectedStatus
+    ) {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+        AgentAsyncDelegationRegistry.Entry latest = null;
+        while (System.nanoTime() < deadline) {
+            latest = registry.find(handleId).orElse(null);
+            if (latest != null && latest.status() == expectedStatus) {
+                return latest;
+            }
+            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(10));
+        }
+        return registry.find(handleId).orElse(latest);
+    }
+
+    private UniversalRequest request(UUID sessionId) {
+        return new UniversalRequest(
+                "Parent query",
+                sessionId,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                InteractionMode.AGENT
+        );
+    }
+}

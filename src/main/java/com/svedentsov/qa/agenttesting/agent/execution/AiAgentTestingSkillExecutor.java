@@ -41,15 +41,15 @@ public class AiAgentTestingSkillExecutor {
 
     public Mono<AiAgentTestingSkillResult> execute(AiAgentTestingContext context, String skillName) {
         if (skillName == null || skillName.isBlank()) {
-            log.warn("Attempted to execute AI Agent Testing skill with blank name");
-            return Mono.just(AiAgentTestingSkillResult.failure("unnamed", "Skill name is required"));
+            log.warn("Попытка выполнить навык тестирования ИИ-агентов с пустым именем");
+            return Mono.just(AiAgentTestingSkillResult.failure("unnamed", "Требуется имя навыка"));
         }
 
         return skillRegistry.find(skillName)
                 .map(skill -> execute(context, skill))
                 .orElseGet(() -> {
-                    log.warn("AI Agent Testing skill '{}' not found", skillName);
-                    return Mono.just(AiAgentTestingSkillResult.failure(skillName, "Skill not found"));
+                    log.warn("Навык тестирования ИИ-агентов '{}' не найден", skillName);
+                    return Mono.just(AiAgentTestingSkillResult.failure(skillName, "Навык не найден"));
                 });
     }
 
@@ -62,11 +62,11 @@ public class AiAgentTestingSkillExecutor {
         if (names.isEmpty()) {
             return Mono.just(List.of(AiAgentTestingSkillResult.failure(
                     "sequential-execution",
-                    "No executable skills found for sequential execution"
+                    "Не найдены исполняемые навыки для последовательного выполнения"
             )));
         }
 
-        log.info("AI Agent Testing sequential strategy executing {} skills", names.size());
+        log.info("Последовательная стратегия тестирования ИИ-агентов выполняет навыков: {}", names.size());
         return executeSequential(context, names, failFast, 0, new ArrayList<>());
     }
 
@@ -78,12 +78,12 @@ public class AiAgentTestingSkillExecutor {
         if (names.isEmpty()) {
             return Mono.just(List.of(AiAgentTestingSkillResult.failure(
                     "parallel-execution",
-                    "No executable skills found for parallel execution"
+                    "Не найдены исполняемые навыки для параллельного выполнения"
             )));
         }
 
         int maxParallel = Math.max(1, Math.min(executionProperties.maxParallelSkillsOrDefault(), names.size()));
-        log.info("AI Agent Testing parallel strategy executing {} skills with concurrency {}", names.size(), maxParallel);
+        log.info("Параллельная стратегия тестирования ИИ-агентов выполняет навыков: {}, параллелизм: {}", names.size(), maxParallel);
         return Flux.fromIterable(names)
                 .flatMap(name -> execute(context, name), maxParallel)
                 .collectList();
@@ -132,13 +132,13 @@ public class AiAgentTestingSkillExecutor {
                     return executeSequential(enriched, names, failFast, index + 1, resultList);
                 })
                 .onErrorResume(error -> {
-                    log.error("AI Agent Testing sequential execution failed for skill '{}': {}",
+                    log.error("Последовательное выполнение тестирования AI-агентов завершилось ошибкой для навыка '{}': {}",
                             name,
                             error.getMessage(),
                             error
                     );
                     List<AiAgentTestingSkillResult> errorResult = new ArrayList<>(alreadyExecuted);
-                    errorResult.add(AiAgentTestingSkillResult.failure(name, "Sequential execution failed: " + error.getMessage()));
+                    errorResult.add(AiAgentTestingSkillResult.failure(name, "Последовательное выполнение завершилось ошибкой: " + error.getMessage()));
                     return Mono.just(errorResult);
                 });
     }
@@ -206,14 +206,14 @@ public class AiAgentTestingSkillExecutor {
 
         Set<String> missingTools = skillRegistry.missingTools(skill.getName());
         if (!missingTools.isEmpty()) {
-            log.warn("Cannot execute skill '{}': missing tools {}", skill.getName(), missingTools);
+            log.warn("Невозможно выполнить навык '{}': отсутствуют инструменты {}", skill.getName(), missingTools);
             return Mono.just(AiAgentTestingSkillResult.failure(
                     skill.getName(),
-                    "Missing tools: " + missingTools
+                    "Отсутствуют инструменты: " + missingTools
             ));
         }
 
-        log.info("AI Agent Testing starting skill '{}' execution at {}", skill.getName(), OffsetDateTime.now().truncatedTo(ChronoUnit.SECONDS));
+        log.info("Тестирование AI-агентов начинает выполнение навыка '{}' в {}", skill.getName(), OffsetDateTime.now().truncatedTo(ChronoUnit.SECONDS));
 
         Mono<AiAgentTestingSkillResult> result = skill.execute(context, skillRegistry.toolsFor(skill.getName()));
 
@@ -221,10 +221,10 @@ public class AiAgentTestingSkillExecutor {
         result = applyRetries(skill.getName(), result);
 
         return result.onErrorResume(error -> {
-            log.error("AI Agent Testing skill '{}' execution failed", skill.getName(), error);
+            log.error("Выполнение навыка тестирования AI-агентов '{}' завершилось ошибкой", skill.getName(), error);
             return Mono.just(AiAgentTestingSkillResult.failure(
                     skill.getName(),
-                    "Execution failed: " + error.getMessage()
+                    "Выполнение завершилось ошибкой: " + error.getMessage()
             ));
         });
     }
@@ -237,7 +237,7 @@ public class AiAgentTestingSkillExecutor {
             return result;
         }
         return result.timeout(executionProperties.skillTimeout())
-                .doOnError(error -> log.warn("AI Agent Testing skill '{}' timed out after {}", skillName, executionProperties.skillTimeout()));
+                .doOnError(error -> log.warn("Истекло время выполнения навыка тестирования AI-агентов '{}' после {}", skillName, executionProperties.skillTimeout()));
     }
 
     private Mono<AiAgentTestingSkillResult> applyRetries(String skillName, Mono<AiAgentTestingSkillResult> result) {

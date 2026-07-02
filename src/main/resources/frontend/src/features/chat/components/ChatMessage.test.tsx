@@ -1,10 +1,32 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Message } from '../../../types';
 import { useChatPreferencesStore } from '../../../state/useChatPreferencesStore';
 import { useStreamingStore } from '../../../state/streamingStore';
 import { ChatMessage } from './ChatMessage';
+
+const apiMocks = vi.hoisted(() => ({
+    getAgentRuntimeApproval: vi.fn(),
+    approveAgentRuntimeApproval: vi.fn(),
+    rejectAgentRuntimeApproval: vi.fn(),
+    getAgentRuntimeUpdateProposal: vi.fn(),
+    approveAgentRuntimeUpdateProposal: vi.fn(),
+    rejectAgentRuntimeUpdateProposal: vi.fn(),
+    resumeAgentRuntimeCheckpoint: vi.fn(),
+}));
+
+vi.mock('../../../api', () => ({
+    api: {
+        getAgentRuntimeApproval: apiMocks.getAgentRuntimeApproval,
+        approveAgentRuntimeApproval: apiMocks.approveAgentRuntimeApproval,
+        rejectAgentRuntimeApproval: apiMocks.rejectAgentRuntimeApproval,
+        getAgentRuntimeUpdateProposal: apiMocks.getAgentRuntimeUpdateProposal,
+        approveAgentRuntimeUpdateProposal: apiMocks.approveAgentRuntimeUpdateProposal,
+        rejectAgentRuntimeUpdateProposal: apiMocks.rejectAgentRuntimeUpdateProposal,
+        resumeAgentRuntimeCheckpoint: apiMocks.resumeAgentRuntimeCheckpoint,
+    },
+}));
 
 const navigate = vi.fn();
 
@@ -42,7 +64,36 @@ const actions = {
     onSendFeedback: vi.fn(),
 };
 
+const expandAgentProcess = () => {
+    fireEvent.click(screen.getByText('Процесс выполнения агентского сценария'));
+};
+
 describe('ChatMessage', () => {
+    beforeEach(() => {
+        apiMocks.getAgentRuntimeApproval.mockResolvedValue({
+            id: 'approval-123',
+            actionToApprove: 'CALL_AGENT curation-action',
+            status: 'PENDING',
+        });
+        apiMocks.getAgentRuntimeUpdateProposal.mockResolvedValue({
+            id: 'proposal-123',
+            proposalType: 'SKILL_UPDATE',
+            status: 'PENDING',
+            targetRef: 'skill:api-e2e',
+            summary: 'Добавить чек-лист повторных попыток',
+            payloadRedacted: true,
+            detailsRedacted: true,
+        });
+        apiMocks.resumeAgentRuntimeCheckpoint.mockResolvedValue({
+            taskId: 'task-checkpoint-1',
+            sessionId: 'session-1',
+            status: 'RESUMED',
+            answer: 'E2E040_RECOVERABLE_RESUMED_FROM_CHECKPOINT',
+            marker: 'E2E040_RECOVERABLE',
+            resumed: true,
+        });
+    });
+
     afterEach(() => {
         cleanup();
         useChatPreferencesStore.setState({
@@ -115,6 +166,52 @@ describe('ChatMessage', () => {
         expect(screen.queryByText('**Partial** streamed answer')).toBeNull();
         expect(screen.getByText('Partial').tagName).toBe('STRONG');
         expect(screen.getByText('streamed answer')).toBeTruthy();
+    });
+
+    it('renders live source citations from active stream state', () => {
+        const queryClient = new QueryClient();
+        const assistantMessage: Message = {
+            id: 'assistant-live-sources',
+            type: 'assistant',
+            text: '',
+            createdAt: '2026-04-25T10:00:01.000Z',
+            isStreaming: true,
+        };
+
+        act(() => {
+            useStreamingStore.getState().startStream(assistantMessage.id, 'session-1');
+            useStreamingStore.getState().updateStreamState(assistantMessage.id, {
+                statusText: null,
+                text: 'Answer is still streaming',
+                sources: [
+                    {
+                        sourceName: 'source_text_1.txt',
+                        textSnippet: 'Live source snippet',
+                        chunkId: 'source-text-1:c0',
+                        similarityScore: 0.91,
+                        metadata: {},
+                    },
+                ],
+            });
+        });
+
+        render(
+            <QueryClientProvider client={queryClient}>
+                <ChatMessage
+                    sessionId="session-1"
+                    message={assistantMessage}
+                    isLastInTurn={true}
+                    isEditing={false}
+                    highlightTerm=""
+                    actions={actions}
+                    isFeedbackSending={false}
+                />
+            </QueryClientProvider>
+        );
+
+        expect(screen.getByText('Answer is still streaming')).toBeTruthy();
+        expect(screen.getByText('source_text_1.txt')).toBeTruthy();
+        expect(screen.getByText('Live source snippet')).toBeTruthy();
     });
 
     it('hides generation metrics when chat preference is disabled', () => {
@@ -210,22 +307,665 @@ describe('ChatMessage', () => {
             </QueryClientProvider>
         );
 
-        expect(screen.getByText('Агентская трассировка')).toBeTruthy();
-        expect(screen.getByText('Завершено')).toBeTruthy();
-        expect(screen.getByText('1 шагов')).toBeTruthy();
+        expect(screen.queryByText('Агентская трассировка')).toBeNull();
         expect(screen.getByText('Источники:')).toBeTruthy();
         expect(screen.getByText('Checkout KB')).toBeTruthy();
         expect(screen.getByText('Use retry coverage for temporary PSP failures.')).toBeTruthy();
         expect(screen.getByText('Процесс выполнения агентского сценария')).toBeTruthy();
-        expect(screen.getByText('SSE события')).toBeTruthy();
+        expect(screen.queryByText('События потока')).toBeNull();
+
+        expandAgentProcess();
+
+        expect(screen.queryByText('Ход выполнения')).toBeNull();
+        expect(screen.queryByText('События потока')).toBeNull();
         expect(screen.getByText('Сценарий завершен')).toBeTruthy();
-        expect(screen.getByText('Выполнено агентами')).toBeTruthy();
-
-        fireEvent.click(screen.getByText('Агентская трассировка'));
-
-        expect(screen.getAllByText('План').length).toBeGreaterThan(0);
+        expect(screen.queryByText('Выполнено агентами')).toBeNull();
+        expect(screen.queryByText('План')).toBeNull();
+        expect(screen.queryByText('событие')).toBeNull();
+        expect(screen.queryByText('план')).toBeNull();
+        expect(screen.queryByText('агент')).toBeNull();
         expect(screen.getAllByText('test-case-generator').length).toBeGreaterThan(0);
-        expect(screen.getByText('Шаги')).toBeTruthy();
         expect(screen.getAllByText('Generated regression checklist').length).toBeGreaterThan(0);
+    });
+
+    it('renders model-native runtime trace events with readable labels', () => {
+        const queryClient = new QueryClient();
+        const assistantMessage: Message = {
+            id: 'assistant-runtime-trace',
+            type: 'assistant',
+            text: 'Агентский режим завершил задачу.',
+            createdAt: '2026-04-25T10:00:04.000Z',
+            interactionMode: 'AGENT',
+            workflowTrace: [
+                {
+                    event: 'agent_runtime_started',
+                    message: 'Цикл агентского режима запущен.',
+                    details: { visibleCapabilities: 5, deferrableCapabilities: 8 },
+                },
+                {
+                    event: 'agent_runtime_decision',
+                    message: 'Выбрана возможность CAPABILITY_SEARCH.',
+                    details: { type: 'CAPABILITY_SEARCH', argumentKeys: ['query'] },
+                },
+                {
+                    event: 'agent_runtime_observation',
+                    message: 'Поиск возможностей вернул совпадения.',
+                    details: {
+                        capabilityName: 'CAPABILITY_SEARCH',
+                        status: 'SUCCESS',
+                        artifactBacked: true,
+                        artifactId: 'artifact-1',
+                        artifactPreview: 'фрагмент результата без хвоста',
+                        artifactPreviewTruncated: true,
+                        artifactPreviewRedacted: true,
+                        artifactRawContentInTrace: false,
+                        aggregateOutputBudgetApplied: true,
+                        aggregateOutputCharsBefore: 11200,
+                        aggregateOutputCharsAfter: 12400,
+                        aggregateOutputBudgetChars: 12000,
+                        hasVerifiableHandle: true,
+                        verifiableHandleKeys: ['childExecutionId', 'trajectoryExecutionId'],
+                        childResults: [
+                            {
+                                target: 'read-only-checklist',
+                                childExecutionId: 'child-traj-1',
+                                trajectoryExecutionId: 'child-traj-1',
+                                hasVerifiableHandle: true,
+                            },
+                        ],
+                        scopeDenied: true,
+                        workerOnly: true,
+                        hiddenFromNormalChat: true,
+                        requiredCapabilityProfile: 'TASK_WORKER',
+                    },
+                },
+                {
+                    event: 'agent_runtime_final_answer',
+                    message: 'Агентский режим сформировал итоговый ответ.',
+                    details: { answerLength: 27 },
+                },
+            ],
+        };
+
+        render(
+            <QueryClientProvider client={queryClient}>
+                <ChatMessage
+                    sessionId="session-1"
+                    message={assistantMessage}
+                    isLastInTurn={true}
+                    isEditing={false}
+                    highlightTerm=""
+                    actions={actions}
+                    isFeedbackSending={false}
+                />
+            </QueryClientProvider>
+        );
+
+        expandAgentProcess();
+
+        expect(screen.getByText('Агентский режим запущен')).toBeTruthy();
+        expect(screen.getByText('Решение агентского режима')).toBeTruthy();
+        expect(screen.getByText('Наблюдение агентского режима')).toBeTruthy();
+        expect(screen.getByText('Итоговый ответ агентского режима')).toBeTruthy();
+        expect(screen.getByText('Артефакт')).toBeTruthy();
+        expect(screen.getByText('artifact-1')).toBeTruthy();
+        expect(screen.getByText('Предпросмотр артефакта')).toBeTruthy();
+        expect(screen.getByText('фрагмент результата без хвоста')).toBeTruthy();
+        expect(screen.getByText('Предпросмотр')).toBeTruthy();
+        expect(screen.getByText('усечен')).toBeTruthy();
+        expect(screen.getByText('Бюджет вывода')).toBeTruthy();
+        expect(screen.getByText('Проверяемые ручки')).toBeTruthy();
+        expect(screen.getByText('Траектория дочернего запуска 1')).toBeTruthy();
+        const childTrajectoryLink = screen.getByRole('link', { name: 'child-traj-1' });
+        expect(childTrajectoryLink.getAttribute('href')).toBe('/ai-agent-testing/trajectories?sessionId=session-1&executionId=child-traj-1&limit=50');
+        expect(screen.getByText('Только для исполнителя')).toBeTruthy();
+        expect(screen.getByText('Отказ по области доступа')).toBeTruthy();
+        expect(screen.getByText('Сырой контент')).toBeTruthy();
+        expect(screen.getByText('скрыт')).toBeTruthy();
+        expect(screen.getByText('TASK_WORKER')).toBeTruthy();
+        expect(screen.queryByText('agent_runtime_started')).toBeNull();
+    });
+
+    it('renders background delegation acknowledgement details in Russian', () => {
+        const queryClient = new QueryClient();
+        const assistantMessage: Message = {
+            id: 'assistant-background-delegation',
+            type: 'assistant',
+            text: 'Фоновая дочерняя задача запущена. Дескриптор: handle-123. Статус: выполняется.',
+            createdAt: '2026-04-25T10:00:05.000Z',
+            interactionMode: 'AGENT',
+            workflowTrace: [
+                {
+                    event: 'agent_runtime_observation',
+                    message: 'Агентский режим получил наблюдение.',
+                    details: {
+                        capabilityName: 'DELEGATE_TASK',
+                        status: 'SUCCESS',
+                        details: {
+                            asyncDelegationHandleId: 'handle-123',
+                            asyncDelegationStatus: 'RUNNING',
+                            capacityDecision: 'ACCEPTED',
+                            background: true,
+                            reentryExpected: true,
+                        },
+                    },
+                },
+            ],
+        };
+
+        render(
+            <QueryClientProvider client={queryClient}>
+                <ChatMessage
+                    sessionId="session-1"
+                    message={assistantMessage}
+                    isLastInTurn={true}
+                    isEditing={false}
+                    highlightTerm=""
+                    actions={actions}
+                    isFeedbackSending={false}
+                />
+            </QueryClientProvider>
+        );
+
+        expandAgentProcess();
+
+        expect(screen.getByText('Дескриптор фоновой задачи')).toBeTruthy();
+        expect(screen.getByText('handle-123')).toBeTruthy();
+        expect(screen.getByText('Ёмкость')).toBeTruthy();
+        expect(screen.getByText('Принято')).toBeTruthy();
+        expect(screen.getByText('Фоновая задача')).toBeTruthy();
+        expect(screen.getByText('Выполняется')).toBeTruthy();
+        expect(screen.queryByText('RUNNING')).toBeNull();
+        expect(screen.queryByText('ACCEPTED')).toBeNull();
+    });
+
+    it('renders approval-required runtime trace as a visible card', () => {
+        const queryClient = new QueryClient();
+        const assistantMessage: Message = {
+            id: 'assistant-runtime-approval',
+            type: 'assistant',
+            text: 'Требуется подтверждение перед выполнением curation-action.',
+            createdAt: '2026-04-25T10:00:05.000Z',
+            interactionMode: 'AGENT',
+            workflowTrace: [
+                {
+                    event: 'approval_required',
+                    message: 'Агентский режим ожидает подтверждения перед выполнением действия с побочным эффектом.',
+                    details: {
+                        capabilityName: 'curation-action',
+                        status: 'PENDING_APPROVAL',
+                        details: {
+                            approvalRequired: true,
+                            approvalId: 'approval-123',
+                            target: 'curation-action',
+                            approvalScope: 'workspace',
+                            requestedActionId: 'action-123',
+                            sourceSurface: 'chat',
+                            diffPreview: {
+                                available: true,
+                                length: 42,
+                                preview: 'обновить правило курирования',
+                                rawPayloadIncluded: false,
+                            },
+                            sensitivePathDecision: {
+                                decision: 'allowed-reference-only',
+                            },
+                            sideEffectCheckpointPersisted: true,
+                            sideEffectCheckpointId: 'checkpoint-approval-123',
+                            sideEffectCheckpointPayloadRedacted: true,
+                            sideEffectCheckpoint: {
+                                checkpointId: 'checkpoint-approval-123',
+                                persistedBeforeMutation: true,
+                                payloadRedacted: true,
+                                storage: 'pending_approvals.context',
+                            },
+                            approvalRawPayloadIncluded: false,
+                        },
+                    },
+                },
+            ],
+        };
+
+        render(
+            <QueryClientProvider client={queryClient}>
+                <ChatMessage
+                    sessionId="session-1"
+                    message={assistantMessage}
+                    isLastInTurn={true}
+                    isEditing={false}
+                    highlightTerm=""
+                    actions={actions}
+                    isFeedbackSending={false}
+                />
+            </QueryClientProvider>
+        );
+
+        expandAgentProcess();
+
+        expect(screen.getByRole('status', { name: 'Требуется подтверждение' })).toBeTruthy();
+        expect(screen.getAllByText('Требуется подтверждение').length).toBeGreaterThan(0);
+        expect(screen.getByText('curation-action - approval-123')).toBeTruthy();
+        expect(screen.getAllByText('Область подтверждения').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('workspace').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('Источник действия').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('chat').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('Предпросмотр изменения').length).toBeGreaterThan(0);
+        expect(screen.getByText('обновить правило курирования')).toBeTruthy();
+        expect(screen.getAllByText('Чувствительный путь').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('allowed-reference-only').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('Контроль побочного эффекта').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('сохранен до мутации').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('ID контрольной точки').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('checkpoint-approval-123').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('Нагрузка контрольной точки').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('Сырая нагрузка').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('скрыта').length).toBeGreaterThan(0);
+    });
+
+    it('refreshes persisted runtime approval status from the API', async () => {
+        const queryClient = new QueryClient();
+        apiMocks.getAgentRuntimeApproval.mockResolvedValueOnce({
+            id: 'approval-123',
+            actionToApprove: 'CALL_AGENT curation-action',
+            status: 'REJECTED',
+        });
+        const assistantMessage: Message = {
+            id: 'assistant-runtime-approval-refresh',
+            type: 'assistant',
+            text: 'Требуется подтверждение перед выполнением curation-action.',
+            createdAt: '2026-04-25T10:00:05.500Z',
+            interactionMode: 'AGENT',
+            workflowTrace: [
+                {
+                    event: 'approval_required',
+                    message: 'Агентский режим ожидает подтверждения перед выполнением действия с побочным эффектом.',
+                    details: {
+                        status: 'PENDING_APPROVAL',
+                        details: {
+                            approvalRequired: true,
+                            approvalPersisted: true,
+                            approvalStatus: 'PENDING',
+                            approvalId: 'approval-123',
+                            target: 'curation-action',
+                        },
+                    },
+                },
+            ],
+        };
+
+        render(
+            <QueryClientProvider client={queryClient}>
+                <ChatMessage
+                    sessionId="session-1"
+                    message={assistantMessage}
+                    isLastInTurn={true}
+                    isEditing={false}
+                    highlightTerm=""
+                    actions={actions}
+                    isFeedbackSending={false}
+                />
+            </QueryClientProvider>
+        );
+
+        expandAgentProcess();
+
+        expect(await screen.findByText('Отклонено')).toBeTruthy();
+        expect(screen.getByText('Подтверждение отклонено')).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'Отклонить curation-action' })).toBeNull();
+    });
+
+    it('renders expired runtime approval without decision buttons after status refresh', async () => {
+        const queryClient = new QueryClient();
+        apiMocks.getAgentRuntimeApproval.mockResolvedValueOnce({
+            id: 'approval-123',
+            actionToApprove: 'CALL_AGENT curation-action',
+            status: 'EXPIRED',
+        });
+        const assistantMessage: Message = {
+            id: 'assistant-runtime-approval-expired',
+            type: 'assistant',
+            text: 'Требуется подтверждение перед выполнением curation-action.',
+            createdAt: '2026-04-25T10:00:05.700Z',
+            interactionMode: 'AGENT',
+            workflowTrace: [
+                {
+                    event: 'approval_required',
+                    message: 'Агентский режим ожидает подтверждения перед выполнением действия с побочным эффектом.',
+                    details: {
+                        status: 'PENDING_APPROVAL',
+                        details: {
+                            approvalRequired: true,
+                            approvalPersisted: true,
+                            approvalStatus: 'PENDING',
+                            approvalId: 'approval-123',
+                            target: 'curation-action',
+                        },
+                    },
+                },
+            ],
+        };
+
+        render(
+            <QueryClientProvider client={queryClient}>
+                <ChatMessage
+                    sessionId="session-1"
+                    message={assistantMessage}
+                    isLastInTurn={true}
+                    isEditing={false}
+                    highlightTerm=""
+                    actions={actions}
+                    isFeedbackSending={false}
+                />
+            </QueryClientProvider>
+        );
+
+        expandAgentProcess();
+
+        expect(await screen.findByText('Просрочено')).toBeTruthy();
+        expect(screen.getByText('Подтверждение просрочено')).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'Подтвердить curation-action' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Отклонить curation-action' })).toBeNull();
+    });
+
+    it('approves a persisted runtime approval from the trace card', async () => {
+        const queryClient = new QueryClient();
+        apiMocks.approveAgentRuntimeApproval.mockResolvedValue({
+            id: 'approval-123',
+            actionToApprove: 'CALL_AGENT curation-action',
+            status: 'APPROVED',
+            execution: {
+                capabilityName: 'curation-action',
+                status: 'SUCCESS',
+                summary: 'Подтвержденное действие выполнено.',
+                details: { approvalSatisfied: true },
+            },
+        });
+        const assistantMessage: Message = {
+            id: 'assistant-runtime-approval-action',
+            type: 'assistant',
+            text: 'Требуется подтверждение перед выполнением curation-action.',
+            createdAt: '2026-04-25T10:00:06.000Z',
+            interactionMode: 'AGENT',
+            workflowTrace: [
+                {
+                    event: 'approval_required',
+                    message: 'Агентский режим ожидает подтверждения перед выполнением действия с побочным эффектом.',
+                    details: {
+                        status: 'PENDING_APPROVAL',
+                        details: {
+                            approvalRequired: true,
+                            approvalPersisted: true,
+                            approvalStatus: 'PENDING',
+                            approvalId: 'approval-123',
+                            target: 'curation-action',
+                        },
+                    },
+                },
+            ],
+        };
+
+        render(
+            <QueryClientProvider client={queryClient}>
+                <ChatMessage
+                    sessionId="session-1"
+                    message={assistantMessage}
+                    isLastInTurn={true}
+                    isEditing={false}
+                    highlightTerm=""
+                    actions={actions}
+                    isFeedbackSending={false}
+                />
+            </QueryClientProvider>
+        );
+
+        expandAgentProcess();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Подтвердить curation-action' }));
+
+        expect(apiMocks.approveAgentRuntimeApproval).toHaveBeenCalledWith('approval-123', {
+            comment: 'Подтверждено из карточки подтверждения в чате.',
+        });
+        expect(await screen.findByText('Подтверждено')).toBeTruthy();
+        expect(screen.getByText('Подтверждение выполнено')).toBeTruthy();
+        expect(screen.getByText('Подтвержденное действие выполнено.')).toBeTruthy();
+    });
+
+    it('keeps a persisted runtime approval pending when approval is denied', async () => {
+        const queryClient = new QueryClient();
+        apiMocks.approveAgentRuntimeApproval.mockRejectedValueOnce(
+            new Error('Подтверждение требует согласующего approver-e2e035.')
+        );
+        const assistantMessage: Message = {
+            id: 'assistant-runtime-approval-denied',
+            type: 'assistant',
+            text: 'Требуется подтверждение перед выполнением knowledge-ci-cd-pipeline.',
+            createdAt: '2026-04-25T10:00:06.500Z',
+            interactionMode: 'AGENT',
+            workflowTrace: [
+                {
+                    event: 'approval_required',
+                    message: 'Агентский режим ожидает подтверждения перед выполнением действия с побочным эффектом.',
+                    details: {
+                        status: 'PENDING_APPROVAL',
+                        details: {
+                            approvalRequired: true,
+                            approvalPersisted: true,
+                            approvalStatus: 'PENDING',
+                            approvalId: 'approval-123',
+                            target: 'knowledge-ci-cd-pipeline',
+                        },
+                    },
+                },
+            ],
+        };
+
+        render(
+            <QueryClientProvider client={queryClient}>
+                <ChatMessage
+                    sessionId="session-1"
+                    message={assistantMessage}
+                    isLastInTurn={true}
+                    isEditing={false}
+                    highlightTerm=""
+                    actions={actions}
+                    isFeedbackSending={false}
+                />
+            </QueryClientProvider>
+        );
+
+        expandAgentProcess();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Подтвердить knowledge-ci-cd-pipeline' }));
+
+        expect((await screen.findByRole('alert')).textContent).toContain('Подтверждение требует согласующего approver-e2e035.');
+        expect(screen.getByText('Ожидает')).toBeTruthy();
+        expect(screen.getAllByText('Требуется подтверждение').length).toBeGreaterThan(0);
+        expect(screen.queryByText('APPROVED')).toBeNull();
+        expect(screen.queryByRole('status', { name: 'Результат подтвержденного выполнения' })).toBeNull();
+    });
+
+    it('rejects a persisted runtime approval from the trace card', async () => {
+        const queryClient = new QueryClient();
+        apiMocks.rejectAgentRuntimeApproval.mockResolvedValue({
+            id: 'approval-456',
+            actionToApprove: 'CALL_PIPELINE knowledge-ci-cd-pipeline',
+            status: 'REJECTED',
+            rejectionReason: 'Отклонено из карточки подтверждения в чате.',
+        });
+        const assistantMessage: Message = {
+            id: 'assistant-runtime-approval-reject',
+            type: 'assistant',
+            text: 'Требуется подтверждение перед выполнением knowledge-ci-cd-pipeline.',
+            createdAt: '2026-04-25T10:00:07.000Z',
+            interactionMode: 'AGENT',
+            workflowTrace: [
+                {
+                    event: 'approval_required',
+                    message: 'Агентский режим ожидает подтверждения перед выполнением действия с побочным эффектом.',
+                    details: {
+                        status: 'PENDING_APPROVAL',
+                        details: {
+                            approvalRequired: true,
+                            approvalPersisted: true,
+                            approvalStatus: 'PENDING',
+                            approvalId: 'approval-456',
+                            target: 'knowledge-ci-cd-pipeline',
+                        },
+                    },
+                },
+            ],
+        };
+
+        render(
+            <QueryClientProvider client={queryClient}>
+                <ChatMessage
+                    sessionId="session-1"
+                    message={assistantMessage}
+                    isLastInTurn={true}
+                    isEditing={false}
+                    highlightTerm=""
+                    actions={actions}
+                    isFeedbackSending={false}
+                />
+            </QueryClientProvider>
+        );
+
+        expandAgentProcess();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Отклонить knowledge-ci-cd-pipeline' }));
+
+        expect(apiMocks.rejectAgentRuntimeApproval).toHaveBeenCalledWith('approval-456', {
+            rejectionReason: 'Отклонено из карточки подтверждения в чате.',
+        });
+        expect(await screen.findByText('Отклонено')).toBeTruthy();
+        expect(screen.getByText('Подтверждение отклонено')).toBeTruthy();
+    });
+
+    it('renders and approves a runtime update proposal from the trace card', async () => {
+        const queryClient = new QueryClient();
+        apiMocks.approveAgentRuntimeUpdateProposal.mockResolvedValue({
+            id: 'proposal-123',
+            proposalType: 'SKILL_UPDATE',
+            status: 'APPROVED',
+            targetRef: 'skill:api-e2e',
+            summary: 'Добавить чек-лист повторных попыток',
+            decidedBy: 'agent-runtime-user',
+            payloadRedacted: true,
+            detailsRedacted: true,
+        });
+        const assistantMessage: Message = {
+            id: 'assistant-runtime-proposal',
+            type: 'assistant',
+            text: 'Предложение по обновлению среды выполнения создано и ожидает проверки.',
+            createdAt: '2026-04-25T10:00:08.000Z',
+            interactionMode: 'AGENT',
+            workflowTrace: [
+                {
+                    event: 'agent_runtime_observation',
+                    message: 'Агентский режим получил наблюдение.',
+                    details: {
+                        capabilityName: 'SKILL_UPDATE_PROPOSE',
+                        status: 'SUCCESS',
+                        summary: 'Предложение по обновлению среды выполнения создано и ожидает проверки.',
+                        details: {
+                            proposalId: 'proposal-123',
+                            proposalType: 'SKILL_UPDATE',
+                            status: 'PENDING',
+                            targetRef: 'skill:api-e2e',
+                            payloadRedacted: true,
+                            detailsRedacted: true,
+                        },
+                    },
+                },
+            ],
+        };
+
+        render(
+            <QueryClientProvider client={queryClient}>
+                <ChatMessage
+                    sessionId="session-1"
+                    message={assistantMessage}
+                    isLastInTurn={true}
+                    isEditing={false}
+                    highlightTerm=""
+                    actions={actions}
+                    isFeedbackSending={false}
+                />
+            </QueryClientProvider>
+        );
+
+        expandAgentProcess();
+
+        expect(screen.getByRole('status', { name: 'Предложение по обновлению среды выполнения' })).toBeTruthy();
+        expect(await screen.findByText('Добавить чек-лист повторных попыток')).toBeTruthy();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Подтвердить предложение по обновлению skill:api-e2e' }));
+
+        expect(apiMocks.approveAgentRuntimeUpdateProposal).toHaveBeenCalledWith('proposal-123', {
+            comment: 'Подтверждено из карточки предложения в чате.',
+        });
+        expect(await screen.findByText('Подтверждено')).toBeTruthy();
+        expect(screen.getByText('Предложение по обновлению подтверждено')).toBeTruthy();
+    });
+
+    it('renders and resumes a recoverable runtime checkpoint from the trace card', async () => {
+        const queryClient = new QueryClient();
+        const assistantMessage: Message = {
+            id: 'assistant-runtime-checkpoint',
+            taskId: 'task-checkpoint-1',
+            type: 'assistant',
+            text: 'Восстанавливаемый сбой агентского режима после контрольной точки. Используйте возобновление, чтобы продолжить с сохраненной точки.',
+            createdAt: '2026-04-25T10:00:09.000Z',
+            interactionMode: 'AGENT',
+            workflowTrace: [
+                {
+                    event: 'runtime_recoverable_checkpoint',
+                    message: 'Агентский режим сохранил восстанавливаемую контрольную точку перед ошибкой.',
+                    details: {
+                        taskId: 'task-checkpoint-1',
+                        sessionId: 'session-1',
+                        checkpointId: 'checkpoint:task-checkpoint-1',
+                        recoverable: true,
+                        marker: 'E2E040_RECOVERABLE',
+                        resumeAnswer: 'E2E040_RECOVERABLE_RESUMED_FROM_CHECKPOINT',
+                        payloadRedacted: true,
+                    },
+                },
+                {
+                    event: 'workflow_failed',
+                    message: 'Восстанавливаемый сбой агентского режима после контрольной точки.',
+                    details: {
+                        recoverable: true,
+                    },
+                },
+            ],
+        };
+
+        render(
+            <QueryClientProvider client={queryClient}>
+                <ChatMessage
+                    sessionId="session-1"
+                    message={assistantMessage}
+                    isLastInTurn={true}
+                    isEditing={false}
+                    highlightTerm=""
+                    actions={actions}
+                    isFeedbackSending={false}
+                />
+            </QueryClientProvider>
+        );
+
+        expandAgentProcess();
+
+        expect(screen.getByRole('status', { name: 'Восстанавливаемая контрольная точка агентского режима' })).toBeTruthy();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Возобновить контрольную точку агентского режима E2E040_RECOVERABLE' }));
+
+        expect(apiMocks.resumeAgentRuntimeCheckpoint).toHaveBeenCalledWith('task-checkpoint-1', {
+            comment: 'Возобновлено из карточки контрольной точки в чате.',
+        });
+        expect(await screen.findByText('Возобновлено')).toBeTruthy();
+        expect(screen.getByText('Контрольная точка агентского режима возобновлена')).toBeTruthy();
+        expect(screen.getByText('E2E040_RECOVERABLE_RESUMED_FROM_CHECKPOINT')).toBeTruthy();
     });
 });

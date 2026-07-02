@@ -1,3 +1,87 @@
+import type { AgentRuntimeJsonObject } from '../chat/types/agentRuntimeTypes';
+
+export type AgentLevel = 'L2' | 'L3' | 'L4' | 'L5' | 'L6';
+
+export type AgentCategory =
+  | 'SECURITY'
+  | 'TESTING'
+  | 'CODE_GENERATION'
+  | 'ANALYTICS'
+  | 'ARCHITECTURE'
+  | 'COMPLIANCE'
+  | 'DATA'
+  | 'KNOWLEDGE'
+  | 'PERFORMANCE'
+  | 'UX_UI'
+  | 'INFRASTRUCTURE'
+  | 'INTEGRATIONS'
+  | 'INCIDENT_RESPONSE'
+  | 'STRATEGY'
+  | 'EXECUTIVE'
+  | 'XAI';
+
+export interface CategoryInfo {
+  name: AgentCategory;
+  displayName: string;
+  description: string;
+  color: string;
+  icon: string;
+  agentCount: number;
+}
+
+export interface AgentStats {
+  totalAgents: number;
+  byCategory: Record<AgentCategory, number>;
+  byLevel: Record<string, number>;
+  requiresApprovalCount: number;
+}
+
+export interface AgentDefinition {
+  name: string;
+  description: string;
+  implementationClass: string;
+  level: AgentLevel;
+  category?: AgentCategory;
+  tags?: string[];
+  promptTemplateName?: string;
+  requiresApproval?: boolean;
+  lastRunAt?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface AgentResult {
+  agentName: string;
+  status: 'SUCCESS' | 'FAILURE';
+  summary: string;
+  details: AgentRuntimeJsonObject;
+}
+
+export interface AgentExecutionHistoryDto {
+  id: string;
+  agentName: string;
+  pipelineName: string | null;
+  executionId: string | null;
+  status: 'RUNNING' | 'SUCCESS' | 'FAILURE';
+  inputPayload: AgentRuntimeJsonObject;
+  outputResult: AgentRuntimeJsonObject;
+  summary: string | null;
+  errorMessage: string | null;
+  durationMs: number | null;
+  startedAt: string;
+  completedAt: string | null;
+  createdAt: string;
+}
+
+export interface AgentExecutionStats {
+  agentName: string;
+  totalRuns: number;
+  successCount: number;
+  failureCount: number;
+  successRate: number;
+  averageDurationMs: number;
+}
+
 // Types for Agent Monitoring
 
 export type ExecutionStatus = 
@@ -191,4 +275,13 @@ export interface AlertListResponse {
   activeCount: number;
   criticalCount: number;
   warningCount: number;
+}
+
+export interface AlertStatsResponse {
+  total: number;
+  active: number;
+  acknowledged: number;
+  resolved: number;
+  critical: number;
+  warning: number;
 }

@@ -32,7 +32,7 @@ export const CollaborationDashboard: React.FC<CollaborationDashboardProps> = ({ 
       const data = await agentCollaborationApi.getCollaborationDashboard(projectId);
       setDashboard(data as CollaborationDashboardType);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load dashboard');
+      setError(err instanceof Error ? err.message : 'Не удалось загрузить дашборд');
     } finally {
       setLoading(false);
     }
@@ -158,7 +158,7 @@ const DelegationsPanel: React.FC<{ projectId: string }> = ({ projectId }) => {
       const data = await agentCollaborationApi.getDelegations({});
       setDelegations(data);
     } catch (err) {
-      console.error('Failed to load delegations:', err);
+      console.error('Не удалось загрузить делегирования:', err);
     } finally {
       setLoading(false);
     }
@@ -169,7 +169,7 @@ const DelegationsPanel: React.FC<{ projectId: string }> = ({ projectId }) => {
       await agentCollaborationApi.acceptDelegation(id);
       loadDelegations();
     } catch (err) {
-      console.error('Failed to accept delegation:', err);
+      console.error('Не удалось принять делегирование:', err);
     }
   };
 
@@ -180,7 +180,7 @@ const DelegationsPanel: React.FC<{ projectId: string }> = ({ projectId }) => {
         await agentCollaborationApi.rejectDelegation(id, reason);
         loadDelegations();
       } catch (err) {
-        console.error('Failed to reject delegation:', err);
+        console.error('Не удалось отклонить делегирование:', err);
       }
     }
   };
@@ -241,7 +241,7 @@ const ApprovalsPanel: React.FC<{ projectId: string }> = ({ projectId }) => {
       const data = await agentCollaborationApi.getApprovalWorkflows({ projectId });
       setWorkflows(data);
     } catch (err) {
-      console.error('Failed to load workflows:', err);
+      console.error('Не удалось загрузить рабочие процессы:', err);
     } finally {
       setLoading(false);
     }
@@ -253,7 +253,7 @@ const ApprovalsPanel: React.FC<{ projectId: string }> = ({ projectId }) => {
       await agentCollaborationApi.approveWorkflow(id, notes || undefined);
       loadWorkflows();
     } catch (err) {
-      console.error('Failed to approve workflow:', err);
+      console.error('Не удалось согласовать рабочий процесс:', err);
     }
   };
 
@@ -264,7 +264,7 @@ const ApprovalsPanel: React.FC<{ projectId: string }> = ({ projectId }) => {
         await agentCollaborationApi.rejectWorkflow(id, reason);
         loadWorkflows();
       } catch (err) {
-        console.error('Failed to reject workflow:', err);
+        console.error('Не удалось отклонить рабочий процесс:', err);
       }
     }
   };
@@ -327,7 +327,7 @@ const TimelinePanel: React.FC<{ projectId: string }> = ({ projectId }) => {
       const data = await agentCollaborationApi.getProjectTimeline(projectId);
       setEvents(data);
     } catch (err) {
-      console.error('Failed to load timeline:', err);
+      console.error('Не удалось загрузить ленту событий:', err);
     } finally {
       setLoading(false);
     }

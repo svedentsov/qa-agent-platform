@@ -62,7 +62,7 @@ interface AIAgentsPanelProps {
 const AGENT_CONFIGS: AgentConfig[] = [
   {
     id: 'test-coverage-analyzer',
-    name: 'Coverage Analyzer',
+    name: 'Анализатор покрытия',
     description: 'Анализирует покрытие тестами и выявляет пробелы',
     icon: <FiTarget />,
     level: 'L3',
@@ -76,7 +76,7 @@ const AGENT_CONFIGS: AgentConfig[] = [
   },
   {
     id: 'test-case-generator',
-    name: 'Test Case Generator',
+    name: 'Генератор тест-кейсов',
     description: 'Генерирует тест-кейсы из текстового описания требований',
     icon: <FiFileText />,
     level: 'L3',
@@ -102,7 +102,7 @@ const AGENT_CONFIGS: AgentConfig[] = [
   },
   {
     id: 'test-designer',
-    name: 'Test Designer',
+    name: 'Проектировщик тестов',
     description: 'Проектирует позитивные happy path тесты',
     icon: <FiZap />,
     level: 'L3',
@@ -117,7 +117,7 @@ const AGENT_CONFIGS: AgentConfig[] = [
   },
   {
     id: 'test-debt-analyzer',
-    name: 'Debt Analyzer',
+    name: 'Анализатор тестового долга',
     description: 'Анализирует тестовый технический долг',
     icon: <FiClock />,
     level: 'L3',
@@ -145,7 +145,7 @@ const AGENT_CONFIGS: AgentConfig[] = [
   // ==================== Traceability Agents ====================
   {
     id: 'requirement-extractor',
-    name: 'Requirement Extractor',
+    name: 'Извлекатель требований',
     description: 'Извлекает требования из текста документа или спецификации',
     icon: <FiFileText />,
     level: 'L3',
@@ -159,7 +159,7 @@ const AGENT_CONFIGS: AgentConfig[] = [
   },
   {
     id: 'requirement-matcher',
-    name: 'Requirement Matcher',
+    name: 'Сопоставитель требований',
     description: 'Сопоставляет требования с существующими тест-кейсами',
     icon: <FiGitBranch />,
     level: 'L3',
@@ -174,7 +174,7 @@ const AGENT_CONFIGS: AgentConfig[] = [
   },
   {
     id: 'coverage-analyzer',
-    name: 'Coverage Analyzer',
+    name: 'Анализатор покрытия',
     description: 'Анализирует покрытие требований тестами',
     icon: <FiTarget />,
     level: 'L3',
@@ -187,7 +187,7 @@ const AGENT_CONFIGS: AgentConfig[] = [
   },
   {
     id: 'traceability-agent',
-    name: 'Traceability Agent',
+    name: 'Агент трассировки',
     description: 'Полный анализ трассировки: извлечение требований и сопоставление с тестами',
     icon: <FiLayers />,
     level: 'L4',
@@ -363,7 +363,7 @@ const AIAgentsPanel: React.FC<AIAgentsPanelProps> = ({
               ...e, 
               status: 'error', 
               progress: 100,
-              error: error instanceof Error ? error.message : 'Unknown error',
+              error: error instanceof Error ? error.message : 'Неизвестная ошибка',
               completedAt: new Date().toISOString()
             }
           : e

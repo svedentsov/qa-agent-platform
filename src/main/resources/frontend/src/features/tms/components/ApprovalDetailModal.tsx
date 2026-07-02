@@ -52,7 +52,7 @@ export const ApprovalDetailModal: React.FC<ApprovalDetailModalProps> = ({
       case 'GENERATION':
         return 'Генерация тест-кейса';
       case 'REVIEW':
-        return 'AI-ревью';
+        return 'ИИ-ревью';
       case 'EDIT':
         return 'Редактирование';
       case 'DETAILING':

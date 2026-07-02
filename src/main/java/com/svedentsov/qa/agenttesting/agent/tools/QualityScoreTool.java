@@ -19,7 +19,7 @@ public class QualityScoreTool implements AiAgentTestingTool<Collection<Double>, 
 
     @Override
     public String getDescription() {
-        return "Aggregates normalized quality signals into a composite score.";
+        return "Агрегирует нормализованные сигналы качества в составную оценку.";
     }
 
     @Override

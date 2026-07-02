@@ -8,7 +8,8 @@ import {
   MergeConflict,
   MergeSourceStatistics,
   SourceTestCaseInfo,
-  SourceStepDto
+  SourceStepDto,
+  ApprovedMergePreview
 } from '../api/mergeApi';
 import { MergeProgressIndicator, MergeStageType } from './MergeProgressIndicator';
 import { StepCard } from '../../../components/shared/molecules';
@@ -23,6 +24,35 @@ interface Props {
 }
 
 type Step = MergedStep;
+type ApprovedMergeType = NonNullable<ApprovedMergePreview['type']>;
+type ApprovedMergePriority = NonNullable<ApprovedMergePreview['priority']>;
+
+function mergeErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof Error && error.message) {
+    return error.message;
+  }
+  if (typeof error === 'object' && error !== null && 'message' in error) {
+    const message = (error as { message?: unknown }).message;
+    if (typeof message === 'string' && message) {
+      return message;
+    }
+  }
+  return fallback;
+}
+
+function asApprovedMergeType(value: string | undefined): ApprovedMergeType | undefined {
+  if (value === 'POSITIVE' || value === 'NEGATIVE' || value === 'EDGE_CASE') {
+    return value;
+  }
+  return undefined;
+}
+
+function asApprovedMergePriority(value: string | undefined): ApprovedMergePriority | undefined {
+  if (value === 'CRITICAL' || value === 'HIGH' || value === 'MEDIUM' || value === 'LOW') {
+    return value;
+  }
+  return undefined;
+}
 
 export const MergePreviewModal: React.FC<Props> = ({
   testCaseIds,
@@ -92,32 +122,22 @@ export const MergePreviewModal: React.FC<Props> = ({
 
       if (result.success) {
         setPreview(result);
-        
-        // Логируем сырой ответ от API
-        console.log('Merge API response:', {
-          proposedTitle: result.proposedTitle,
-          proposedDescription: result.proposedDescription?.substring(0, 100),
-          mergedSteps: result.mergedSteps?.length,
-          mergedPreconditions: result.mergedPreconditions?.substring(0, 100),
-          mergedExpectedResult: result.mergedExpectedResult?.substring(0, 100),
-          sourceStatistics: result.sourceStatistics
-        });
-        
-        // Fallback: если LLM не вернул данные, используем данные из исходных тест-кейсов
+
+        // Резервный вариант: если языковая модель не вернула данные, используем данные из исходных тест-кейсов
         const sourceTestCases = result.sourceStatistics?.testCases || [];
         
         // Для заголовка: если пустой, берём первый исходный
         const title = result.proposedTitle || 
           (sourceTestCases.length > 0 ? sourceTestCases[0].title : 'Объединённый тест-кейс');
         
-        // Для описания: объединяем описания исходных ТК, если LLM не вернул
+        // Для описания: объединяем описания исходных ТК, если языковая модель не вернула
         const description = result.proposedDescription || 
           sourceTestCases
             .map(tc => tc.description)
             .filter(Boolean)
             .join('\n\n');
         
-        // Для шагов: если LLM не вернул, берём все шаги из исходных ТК
+        // Для шагов: если языковая модель не вернула данные, берем все шаги из исходных ТК
         // Преобразуем SourceStepDto в MergedStep формат
         const steps = (result.mergedSteps && result.mergedSteps.length > 0) 
           ? result.mergedSteps 
@@ -133,29 +153,20 @@ export const MergePreviewModal: React.FC<Props> = ({
               }))
             );
         
-        // Для предусловий: объединяем, если LLM не вернул
+        // Для предусловий: объединяем, если языковая модель не вернула данные
         const preconditions = result.mergedPreconditions || 
           sourceTestCases
             .map(tc => tc.preconditions)
             .filter(Boolean)
             .join('\n\n');
         
-        // Для ожидаемого результата: объединяем, если LLM не вернул
+        // Для ожидаемого результата: объединяем, если языковая модель не вернула данные
         const expectedResult = result.mergedExpectedResult || 
           sourceTestCases
             .map(tc => tc.expectedResult)
             .filter(Boolean)
             .join('\n\n');
-        
-        console.log('Setting state:', {
-          title,
-          description: description?.substring(0, 100),
-          stepsCount: steps?.length,
-          steps: steps,
-          preconditions: preconditions?.substring(0, 100),
-          expectedResult: expectedResult?.substring(0, 100)
-        });
-        
+
         setEditedTitle(title);
         setEditedDescription(description);
         setEditedSteps(steps);
@@ -164,9 +175,9 @@ export const MergePreviewModal: React.FC<Props> = ({
       } else {
         setError(result.error || 'Ошибка при анализе тест-кейсов');
       }
-    } catch (e: any) {
+    } catch (error) {
       clearInterval(progressInterval);
-      setError(e.message || 'Ошибка при загрузке предпросмотра');
+      setError(mergeErrorMessage(error, 'Ошибка при загрузке предпросмотра'));
     } finally {
       setLoading(false);
       onLoadingStateChange?.(false);
@@ -220,8 +231,8 @@ export const MergePreviewModal: React.FC<Props> = ({
           steps: editedSteps,
           preconditions: editedPreconditions,
           expectedResult: editedExpectedResult,
-          type: preview.proposedType as any,
-          priority: preview.proposedPriority as any
+          type: asApprovedMergeType(preview.proposedType),
+          priority: asApprovedMergePriority(preview.proposedPriority)
         }
       });
 
@@ -231,8 +242,8 @@ export const MergePreviewModal: React.FC<Props> = ({
       } else {
         setError(result.error || 'Ошибка при объединении');
       }
-    } catch (e: any) {
-      setError(e.message || 'Ошибка при выполнении объединения');
+    } catch (error) {
+      setError(mergeErrorMessage(error, 'Ошибка при выполнении объединения'));
     } finally {
       setExecuting(false);
     }

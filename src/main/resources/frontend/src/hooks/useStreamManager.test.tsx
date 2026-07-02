@@ -10,10 +10,14 @@ import { useStreamManager } from './useStreamManager';
 
 const mocks = vi.hoisted(() => ({
   streamChatResponse: vi.fn(),
+  sendAgentRuntimeControlCommand: vi.fn(),
   toastError: vi.fn(),
 }));
 
 vi.mock('../api', () => ({
+  api: {
+    sendAgentRuntimeControlCommand: mocks.sendAgentRuntimeControlCommand,
+  },
   streamChatResponse: mocks.streamChatResponse,
 }));
 
@@ -39,6 +43,13 @@ describe('useStreamManager', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.clearAllMocks();
+    mocks.sendAgentRuntimeControlCommand.mockResolvedValue({
+      type: 'INTERRUPT',
+      accepted: true,
+      status: 'CANCELLED',
+      message: 'ok',
+      handledAt: '2026-06-27T00:00:00.000Z',
+    });
     useStreamingStore.setState({
       activeStreams: new Map(),
       abortControllers: new Map(),
@@ -137,6 +148,425 @@ describe('useStreamManager', () => {
     expect(invalidateSpy).not.toHaveBeenCalled();
   });
 
+  it('sends an agent runtime interrupt command when stopping a stream with a task id', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: {
+          retry: false,
+        },
+      },
+    });
+    const assistantMessage: Message = {
+      id: 'assistant-control',
+      type: 'assistant',
+      text: '',
+      createdAt: '2026-06-22T10:00:00.000Z',
+      isStreaming: true,
+    };
+
+    queryClient.setQueryData<Message[]>(['messages', 'session-1'], [assistantMessage]);
+    mocks.streamChatResponse.mockImplementation(async function* (
+      _query: string,
+      _sessionId: string,
+      signal: AbortSignal,
+    ) {
+      yield { type: 'task_started', taskId: 'task-control-1' };
+      await new Promise((_resolve, reject) => {
+        if (signal.aborted) {
+          reject(createAbortError());
+          return;
+        }
+        signal.addEventListener('abort', () => reject(createAbortError()), { once: true });
+      });
+    });
+
+    const { result } = renderHook(() => useStreamManager(), {
+      wrapper: createWrapper(queryClient),
+    });
+
+    let streamPromise!: Promise<void>;
+    act(() => {
+      streamPromise = result.current.startStream(
+        'session-1',
+        'question',
+        'assistant-control',
+        [],
+      );
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    act(() => {
+      result.current.stopStream('assistant-control');
+    });
+
+    await act(async () => {
+      await streamPromise;
+    });
+
+    expect(mocks.sendAgentRuntimeControlCommand).toHaveBeenCalledWith({
+      type: 'INTERRUPT',
+      taskId: 'task-control-1',
+      sessionId: 'session-1',
+      message: 'Пользователь остановил генерацию из чата.',
+      requestedAt: expect.any(String),
+    });
+  });
+
+  it('waits for the runtime interrupt command before aborting the stream', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: {
+          retry: false,
+        },
+      },
+    });
+    const assistantMessage: Message = {
+      id: 'assistant-control-order',
+      type: 'assistant',
+      text: '',
+      createdAt: '2026-06-22T10:00:00.000Z',
+      isStreaming: true,
+    };
+    let abortSeen = false;
+    let resolveControl!: () => void;
+
+    queryClient.setQueryData<Message[]>(['messages', 'session-1'], [assistantMessage]);
+    mocks.sendAgentRuntimeControlCommand.mockImplementationOnce(() => new Promise((resolve) => {
+      resolveControl = () => resolve({
+        type: 'INTERRUPT',
+        accepted: true,
+        status: 'CANCELLED',
+        message: 'Запрошено прерывание выполнения агентского режима.',
+        handledAt: '2026-06-27T00:00:00.000Z',
+      });
+    }));
+    mocks.streamChatResponse.mockImplementation(async function* (
+      _query: string,
+      _sessionId: string,
+      signal: AbortSignal,
+    ) {
+      yield { type: 'task_started', taskId: 'task-control-order-1' };
+      await new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => {
+          abortSeen = true;
+          reject(createAbortError());
+        }, { once: true });
+      });
+    });
+
+    const { result } = renderHook(() => useStreamManager(), {
+      wrapper: createWrapper(queryClient),
+    });
+
+    let streamPromise!: Promise<void>;
+    act(() => {
+      streamPromise = result.current.startStream(
+        'session-1',
+        'question',
+        'assistant-control-order',
+        [],
+      );
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    act(() => {
+      result.current.stopStream('assistant-control-order');
+    });
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(mocks.sendAgentRuntimeControlCommand).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'INTERRUPT',
+      taskId: 'task-control-order-1',
+      sessionId: 'session-1',
+    }));
+    expect(abortSeen).toBe(false);
+
+    await act(async () => {
+      resolveControl();
+      await Promise.resolve();
+    });
+    await act(async () => {
+      await streamPromise;
+    });
+
+    expect(abortSeen).toBe(true);
+    expect(useStreamingStore.getState().activeStreams.has('assistant-control-order')).toBe(false);
+  });
+
+  it('requests backend runtime status and updates the active stream status text', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: {
+          retry: false,
+        },
+      },
+    });
+    mocks.sendAgentRuntimeControlCommand.mockResolvedValueOnce({
+      type: 'STATUS',
+      taskId: 'task-status-1',
+      sessionId: 'session-1',
+      accepted: true,
+      status: 'RUNNING',
+      message: 'Статус агентского режима: выполняется.',
+      handledAt: '2026-06-27T00:00:00.000Z',
+    });
+    useStreamingStore.setState({
+      activeStreams: new Map([
+        ['assistant-status', {
+          taskId: 'task-status-1',
+          sessionId: 'session-1',
+          statusText: null,
+          thinkingSteps: [],
+          startTime: Date.now(),
+          text: '',
+          workflowTrace: [],
+        }],
+      ]),
+      abortControllers: new Map(),
+    });
+
+    const { result } = renderHook(() => useStreamManager(), {
+      wrapper: createWrapper(queryClient),
+    });
+
+    await act(async () => {
+      await result.current.requestStreamStatus('assistant-status');
+    });
+
+    expect(mocks.sendAgentRuntimeControlCommand).toHaveBeenCalledWith({
+      type: 'STATUS',
+      taskId: 'task-status-1',
+      sessionId: 'session-1',
+      message: 'Пользователь запросил статус агентского режима из чата.',
+      requestedAt: expect.any(String),
+    });
+    const streamState = useStreamingStore.getState().activeStreams.get('assistant-status');
+    expect(streamState?.statusText).toBe('Статус агентского режима: выполняется.');
+    expect(streamState?.thinkingSteps).toContainEqual({
+      name: 'Статус агентского режима: выполняется.',
+      status: 'COMPLETED',
+    });
+  });
+
+  it('sends runtime steering and updates the active stream status text', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: {
+          retry: false,
+        },
+      },
+    });
+    mocks.sendAgentRuntimeControlCommand.mockResolvedValueOnce({
+      type: 'STEER',
+      accepted: true,
+      status: 'STEERED',
+      message: 'Инструкция принята и поставлена в очередь активного агентского режима.',
+      handledAt: '2026-06-27T00:00:00.000Z',
+    });
+    useStreamingStore.setState({
+      activeStreams: new Map([
+        ['assistant-steer', {
+          taskId: 'task-steer-1',
+          sessionId: 'session-1',
+          statusText: null,
+          thinkingSteps: [],
+          startTime: Date.now(),
+          text: '',
+          workflowTrace: [],
+        }],
+      ]),
+      abortControllers: new Map(),
+    });
+
+    const { result } = renderHook(() => useStreamManager(), {
+      wrapper: createWrapper(queryClient),
+    });
+
+    let accepted = false;
+    await act(async () => {
+      accepted = await result.current.requestStreamSteer('assistant-steer', 'prefer the short plan');
+    });
+
+    expect(accepted).toBe(true);
+    expect(mocks.sendAgentRuntimeControlCommand).toHaveBeenCalledWith({
+      type: 'STEER',
+      taskId: 'task-steer-1',
+      sessionId: 'session-1',
+      message: 'prefer the short plan',
+      requestedAt: expect.any(String),
+    });
+    const streamState = useStreamingStore.getState().activeStreams.get('assistant-steer');
+    expect(streamState?.statusText).toBe('Инструкция принята и поставлена в очередь активного агентского режима.');
+    expect(streamState?.thinkingSteps).toContainEqual({
+      name: 'Инструкция принята и поставлена в очередь активного агентского режима.',
+      status: 'COMPLETED',
+    });
+  });
+
+  it('sends runtime resume controls and updates the active stream status text', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: {
+          retry: false,
+        },
+      },
+    });
+    mocks.sendAgentRuntimeControlCommand.mockResolvedValueOnce({
+      type: 'RESUME',
+      accepted: true,
+      status: 'RESUMED',
+      message: 'Запрошено возобновление выполнения агентского режима.',
+      handledAt: '2026-06-27T00:00:00.000Z',
+    });
+    useStreamingStore.setState({
+      activeStreams: new Map([
+        ['assistant-resume', {
+          taskId: 'task-resume-1',
+          sessionId: 'session-1',
+          statusText: null,
+          thinkingSteps: [],
+          startTime: Date.now(),
+          text: '',
+          workflowTrace: [],
+        }],
+      ]),
+      abortControllers: new Map(),
+    });
+
+    const { result } = renderHook(() => useStreamManager(), {
+      wrapper: createWrapper(queryClient),
+    });
+
+    let accepted = false;
+    await act(async () => {
+      accepted = await result.current.requestStreamControl('assistant-resume', 'RESUME');
+    });
+
+    expect(accepted).toBe(true);
+    expect(mocks.sendAgentRuntimeControlCommand).toHaveBeenCalledWith({
+      type: 'RESUME',
+      taskId: 'task-resume-1',
+      sessionId: 'session-1',
+      message: 'Пользователь запросил возобновление агентского режима из чата.',
+      requestedAt: expect.any(String),
+    });
+    const streamState = useStreamingStore.getState().activeStreams.get('assistant-resume');
+    expect(streamState?.statusText).toBe('Запрошено возобновление выполнения агентского режима.');
+    expect(streamState?.thinkingSteps).toContainEqual({
+      name: 'Запрошено возобновление выполнения агентского режима.',
+      status: 'COMPLETED',
+    });
+  });
+
+  it('sends runtime cancel controls through the backend control endpoint', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: {
+          retry: false,
+        },
+      },
+    });
+    mocks.sendAgentRuntimeControlCommand.mockResolvedValueOnce({
+      type: 'CANCEL',
+      accepted: true,
+      status: 'CANCELLED',
+      message: 'Запрошена отмена выполнения агентского режима.',
+      handledAt: '2026-06-27T00:00:00.000Z',
+    });
+    useStreamingStore.setState({
+      activeStreams: new Map([
+        ['assistant-cancel', {
+          taskId: 'task-cancel-1',
+          sessionId: 'session-1',
+          statusText: null,
+          thinkingSteps: [],
+          startTime: Date.now(),
+          text: '',
+          workflowTrace: [],
+        }],
+      ]),
+      abortControllers: new Map(),
+    });
+
+    const { result } = renderHook(() => useStreamManager(), {
+      wrapper: createWrapper(queryClient),
+    });
+
+    let accepted = false;
+    await act(async () => {
+      accepted = await result.current.requestStreamControl('assistant-cancel', 'CANCEL');
+    });
+
+    expect(accepted).toBe(true);
+    expect(mocks.sendAgentRuntimeControlCommand).toHaveBeenCalledWith({
+      type: 'CANCEL',
+      taskId: 'task-cancel-1',
+      sessionId: 'session-1',
+      message: 'Пользователь отменил выполнение агентского режима из чата.',
+      requestedAt: expect.any(String),
+    });
+    const streamState = useStreamingStore.getState().activeStreams.get('assistant-cancel');
+    expect(streamState?.statusText).toBe('Запрошена отмена выполнения агентского режима.');
+    expect(streamState?.thinkingSteps).toContainEqual({
+      name: 'Запрошена отмена выполнения агентского режима.',
+      status: 'COMPLETED',
+    });
+  });
+
+  it('does not append a runtime control success step when backend rejects the command', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: {
+          retry: false,
+        },
+      },
+    });
+    mocks.sendAgentRuntimeControlCommand.mockResolvedValueOnce({
+      type: 'REJECT',
+      accepted: false,
+      status: 'COMPLETED',
+      message: 'Команда отклонения проигнорирована: задача уже завершена.',
+      handledAt: '2026-06-27T00:00:00.000Z',
+    });
+    useStreamingStore.setState({
+      activeStreams: new Map([
+        ['assistant-completed', {
+          taskId: 'task-completed-1',
+          sessionId: 'session-1',
+          statusText: null,
+          thinkingSteps: [],
+          startTime: Date.now(),
+          text: '',
+          workflowTrace: [],
+        }],
+      ]),
+      abortControllers: new Map(),
+    });
+
+    const { result } = renderHook(() => useStreamManager(), {
+      wrapper: createWrapper(queryClient),
+    });
+
+    let accepted = true;
+    await act(async () => {
+      accepted = await result.current.requestStreamControl('assistant-completed', 'REJECT');
+    });
+
+    expect(accepted).toBe(false);
+    expect(mocks.toastError).toHaveBeenCalledWith('Команда отклонения проигнорирована: задача уже завершена.');
+    const streamState = useStreamingStore.getState().activeStreams.get('assistant-completed');
+    expect(streamState?.statusText).toBeNull();
+    expect(streamState?.thinkingSteps).toEqual([]);
+  });
+
   it('stores workflow trace events without appending them to message text', async () => {
     const queryClient = new QueryClient({
       defaultOptions: {
@@ -200,6 +630,77 @@ describe('useStreamManager', () => {
           },
         ],
       });
+  });
+
+  it('keeps streamed sources in active stream state before finalization', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: {
+          retry: false,
+        },
+      },
+    });
+    const assistantMessage: Message = {
+      id: 'assistant-live-sources',
+      type: 'assistant',
+      text: '',
+      createdAt: '2026-06-22T10:00:00.000Z',
+      isStreaming: true,
+    };
+    const source = {
+      sourceName: 'source_text_1.txt',
+      textSnippet: 'Live source snippet',
+      chunkId: 'source-text-1:c0',
+      similarityScore: 0.91,
+      metadata: {},
+    };
+
+    queryClient.setQueryData<Message[]>(['messages', 'session-1'], [assistantMessage]);
+    mocks.streamChatResponse.mockImplementation(async function* (
+      _query: string,
+      _sessionId: string,
+      signal: AbortSignal,
+    ) {
+      yield { type: 'sources', sources: [source], finalPrompt: 'prompt with live source' };
+      await new Promise((_resolve, reject) => {
+        if (signal.aborted) {
+          reject(createAbortError());
+          return;
+        }
+        signal.addEventListener('abort', () => reject(createAbortError()), { once: true });
+      });
+    });
+
+    const { result } = renderHook(() => useStreamManager(), {
+      wrapper: createWrapper(queryClient),
+    });
+
+    let streamPromise!: Promise<void>;
+    act(() => {
+      streamPromise = result.current.startStream(
+        'session-1',
+        'question',
+        'assistant-live-sources',
+        [],
+      );
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(useStreamingStore.getState().activeStreams.get('assistant-live-sources')?.sources)
+      .toEqual([source]);
+    expect(useStreamingStore.getState().activeStreams.get('assistant-live-sources')?.finalPrompt)
+      .toBe('prompt with live source');
+
+    act(() => {
+      result.current.stopStream('assistant-live-sources');
+    });
+
+    await act(async () => {
+      await streamPromise;
+    });
   });
 
   it('persists status updates as completed process steps', async () => {
@@ -441,7 +942,7 @@ describe('useStreamManager', () => {
         text: 'fast path answer',
         interactionMode: 'AGENT',
         thinkingProcess: [
-          { name: 'SSE-поток агентского режима открыт', status: 'COMPLETED' },
+          { name: 'Поток событий агентского режима открыт', status: 'COMPLETED' },
         ],
       });
   });
@@ -581,7 +1082,7 @@ describe('useStreamManager', () => {
     expect(message?.workflowTrace).toBeUndefined();
   });
 
-  it('keeps workflow cancellation trace for agent mode abort before any content arrives', async () => {
+  it('keeps runtime interruption trace for agent mode abort before any content arrives', async () => {
     const queryClient = new QueryClient({
       defaultOptions: {
         queries: {
@@ -648,9 +1149,11 @@ describe('useStreamManager', () => {
         interactionMode: 'AGENT',
         workflowTrace: [
           {
-            event: 'workflow_cancelled',
+            event: 'runtime.interrupted',
             details: {
               status: 'CANCELLED',
+              controlCommand: 'INTERRUPT',
+              source: 'chat_ui',
             },
           },
         ],

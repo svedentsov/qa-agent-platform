@@ -59,7 +59,7 @@ export interface UpdateResultRequest {
  * Создать тестовый прогон
  */
 export const createRun = async (request: CreateRunRequest): Promise<TestRun> => {
-  const response = await api.post(BASE_URL, request);
+  const response = await api.post<TestRun>(BASE_URL, request);
   return response.data;
 };
 
@@ -67,7 +67,7 @@ export const createRun = async (request: CreateRunRequest): Promise<TestRun> => 
  * Получить тестовый прогон по ID
  */
 export const getRun = async (id: string): Promise<TestRun> => {
-  const response = await api.get(`${BASE_URL}/${id}`);
+  const response = await api.get<TestRun>(`${BASE_URL}/${id}`);
   return response.data;
 };
 
@@ -75,7 +75,7 @@ export const getRun = async (id: string): Promise<TestRun> => {
  * Получить все прогоны проекта
  */
 export const getRunsByProject = async (projectId: string): Promise<TestRun[]> => {
-  const response = await api.get(`${BASE_URL}/project/${projectId}`);
+  const response = await api.get<TestRun[]>(`${BASE_URL}/project/${projectId}`);
   return response.data;
 };
 
@@ -83,7 +83,7 @@ export const getRunsByProject = async (projectId: string): Promise<TestRun[]> =>
  * Получить активные прогоны проекта
  */
 export const getActiveRuns = async (projectId: string): Promise<TestRun[]> => {
-  const response = await api.get(`${BASE_URL}/project/${projectId}/active`);
+  const response = await api.get<TestRun[]>(`${BASE_URL}/project/${projectId}/active`);
   return response.data;
 };
 
@@ -91,7 +91,7 @@ export const getActiveRuns = async (projectId: string): Promise<TestRun[]> => {
  * Получить прогоны по набору
  */
 export const getRunsBySuite = async (suiteId: string): Promise<TestRun[]> => {
-  const response = await api.get(`${BASE_URL}/suite/${suiteId}`);
+  const response = await api.get<TestRun[]>(`${BASE_URL}/suite/${suiteId}`);
   return response.data;
 };
 
@@ -99,7 +99,7 @@ export const getRunsBySuite = async (suiteId: string): Promise<TestRun[]> => {
  * Обновить тестовый прогон
  */
 export const updateRun = async (id: string, request: UpdateRunRequest): Promise<TestRun> => {
-  const response = await api.put(`${BASE_URL}/${id}`, request);
+  const response = await api.put<TestRun>(`${BASE_URL}/${id}`, request);
   return response.data;
 };
 
@@ -107,14 +107,14 @@ export const updateRun = async (id: string, request: UpdateRunRequest): Promise<
  * Удалить тестовый прогон
  */
 export const deleteRun = async (id: string): Promise<void> => {
-  await api.delete(`${BASE_URL}/${id}`);
+  await api.delete<void>(`${BASE_URL}/${id}`);
 };
 
 /**
  * Клонировать тестовый прогон
  */
 export const cloneRun = async (id: string, newName: string): Promise<TestRun> => {
-  const response = await api.post(`${BASE_URL}/${id}/clone`, { newName });
+  const response = await api.post<TestRun>(`${BASE_URL}/${id}/clone`, { newName });
   return response.data;
 };
 
@@ -124,7 +124,7 @@ export const cloneRun = async (id: string, newName: string): Promise<TestRun> =>
  * Запустить тестовый прогон
  */
 export const startRun = async (id: string): Promise<TestRun> => {
-  const response = await api.post(`${BASE_URL}/${id}/start`);
+  const response = await api.post<TestRun>(`${BASE_URL}/${id}/start`);
   return response.data;
 };
 
@@ -132,7 +132,7 @@ export const startRun = async (id: string): Promise<TestRun> => {
  * Завершить тестовый прогон
  */
 export const completeRun = async (id: string, notes?: string): Promise<TestRun> => {
-  const response = await api.post(`${BASE_URL}/${id}/complete`, { notes });
+  const response = await api.post<TestRun>(`${BASE_URL}/${id}/complete`, { notes });
   return response.data;
 };
 
@@ -140,7 +140,7 @@ export const completeRun = async (id: string, notes?: string): Promise<TestRun> 
  * Отменить тестовый прогон
  */
 export const cancelRun = async (id: string): Promise<TestRun> => {
-  const response = await api.post(`${BASE_URL}/${id}/cancel`);
+  const response = await api.post<TestRun>(`${BASE_URL}/${id}/cancel`);
   return response.data;
 };
 
@@ -150,7 +150,7 @@ export const cancelRun = async (id: string): Promise<TestRun> => {
  * Получить результаты прогона
  */
 export const getRunResults = async (runId: string): Promise<TestRunResult[]> => {
-  const response = await api.get(`${BASE_URL}/${runId}/results`);
+  const response = await api.get<TestRunResult[]>(`${BASE_URL}/${runId}/results`);
   return response.data;
 };
 
@@ -158,7 +158,7 @@ export const getRunResults = async (runId: string): Promise<TestRunResult[]> => 
  * Получить результат по ID
  */
 export const getResult = async (resultId: string): Promise<TestRunResult> => {
-  const response = await api.get(`${BASE_URL}/results/${resultId}`);
+  const response = await api.get<TestRunResult>(`${BASE_URL}/results/${resultId}`);
   return response.data;
 };
 
@@ -166,7 +166,7 @@ export const getResult = async (resultId: string): Promise<TestRunResult> => {
  * Обновить результат выполнения
  */
 export const updateResult = async (resultId: string, request: UpdateResultRequest): Promise<TestRunResult> => {
-  const response = await api.put(`${BASE_URL}/results/${resultId}`, request);
+  const response = await api.put<TestRunResult>(`${BASE_URL}/results/${resultId}`, request);
   return response.data;
 };
 
@@ -178,7 +178,7 @@ export const executeTest = async (
   testCaseId: string,
   request: ExecuteTestRequest
 ): Promise<TestRunResult> => {
-  const response = await api.post(
+  const response = await api.post<TestRunResult>(
     `${BASE_URL}/${runId}/test-cases/${testCaseId}/execute`,
     request
   );
@@ -197,7 +197,7 @@ export const getNextNotExecuted = async (runId: string): Promise<TestRunResult |
  * Получить выполненные результаты
  */
 export const getExecutedResults = async (runId: string): Promise<TestRunResult[]> => {
-  const response = await api.get(`${BASE_URL}/${runId}/executed`);
+  const response = await api.get<TestRunResult[]>(`${BASE_URL}/${runId}/executed`);
   return response.data;
 };
 
@@ -207,7 +207,7 @@ export const getExecutedResults = async (runId: string): Promise<TestRunResult[]
  * Получить статистику прогона
  */
 export const getRunStatistics = async (runId: string): Promise<RunStatistics> => {
-  const response = await api.get(`${BASE_URL}/${runId}/statistics`);
+  const response = await api.get<RunStatistics>(`${BASE_URL}/${runId}/statistics`);
   return response.data;
 };
 
@@ -215,6 +215,6 @@ export const getRunStatistics = async (runId: string): Promise<RunStatistics> =>
  * Получить средний pass rate проекта
  */
 export const getAveragePassRate = async (projectId: string): Promise<number> => {
-  const response = await api.get(`${BASE_URL}/project/${projectId}/pass-rate`);
+  const response = await api.get<number>(`${BASE_URL}/project/${projectId}/pass-rate`);
   return response.data;
 };

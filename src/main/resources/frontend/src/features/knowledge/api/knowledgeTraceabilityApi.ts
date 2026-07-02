@@ -94,7 +94,7 @@ export const getTestCaseCount = async (
  * Удалить связь
  */
 export const deleteRelation = async (relationId: string): Promise<void> => {
-  await api.delete(`/knowledge/traceability/relations/${relationId}`);
+  await api.delete<void>(`/knowledge/traceability/relations/${relationId}`);
 };
 
 /**
@@ -109,7 +109,7 @@ export const deleteRelationBetween = async (
     testCaseId,
   });
   
-  await api.delete(`/knowledge/traceability/relations?${params}`);
+  await api.delete<void>(`/knowledge/traceability/relations?${params}`);
 };
 
 /**
@@ -234,37 +234,4 @@ export const autoLinkAllUncoveredPages = async (
   }
   const response = await api.post<number>(`/knowledge/traceability/auto-link/all?${params}`);
   return response.data;
-};
-
-// === Legacy support - for backward compatibility ===
-export const getIncomingLinks = async (
-  entityType: string,
-  entityId: string
-): Promise<KnowledgeTestRelation[]> => {
-  if (entityType === 'KNOWLEDGE_PAGE') {
-    return getRelationsForKnowledgePage(entityId);
-  }
-  return [];
-};
-
-export const countLinks = async (
-  entityType: string,
-  entityId: string
-): Promise<number> => {
-  if (entityType === 'KNOWLEDGE_PAGE') {
-    return getTestCaseCount(entityId);
-  }
-  return 0;
-};
-
-export type LinkType = 'covers' | 'validates' | 'references' | 'depends_on';
-
-export const getLinkTypeLabel = (type: string): string => {
-  const labels: Record<string, string> = {
-    'covers': 'Покрывает',
-    'validates': 'Валидирует',
-    'references': 'Ссылается',
-    'depends_on': 'Зависит от'
-  };
-  return labels[type] || type;
 };

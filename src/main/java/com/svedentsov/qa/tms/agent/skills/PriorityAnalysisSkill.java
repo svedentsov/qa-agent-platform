@@ -52,7 +52,7 @@ public class PriorityAnalysisSkill implements AgentSkill<PriorityAnalysisSkill.C
     public Mono<AgentSkillResult> execute(Context context, Map<String, AgentTool<?, ?>> tools) {
         Set<String> missing = getMissingTools(tools);
         if (!missing.isEmpty()) {
-            return Mono.just(AgentSkillResult.failure(NAME, "Missing required tools: " + missing));
+            return Mono.just(AgentSkillResult.failure(NAME, "Отсутствуют необходимые инструменты: " + missing));
         }
 
         TestCaseLoaderTool loaderTool = (TestCaseLoaderTool) tools.get(TestCaseLoaderTool.NAME);

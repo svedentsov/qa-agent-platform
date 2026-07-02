@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Pattern;
 
 import java.util.Map;
 
-@Schema(description = "DTO для запроса на запуск 'Policy & Safety Governor'")
+@Schema(description = "DTO для запроса на запуск губернатора политик и безопасности")
 public record PolicyGuardianRequest(
         @Schema(description = "Исходная Git-ссылка", requiredMode = Schema.RequiredMode.REQUIRED, example = "main")
         @NotBlank @Pattern(regexp = "^[\\w\\-./]+$")
@@ -25,7 +25,7 @@ public record PolicyGuardianRequest(
         @NotBlank
         String privacyPolicy,
 
-        @Schema(description = "Политика лицензирования Open-Source", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Schema(description = "Политика лицензирования ПО с открытым исходным кодом", requiredMode = Schema.RequiredMode.REQUIRED)
         @NotBlank
         String licensePolicy
 ) {

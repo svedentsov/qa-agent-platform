@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import { api } from '@/api';
 import { SettingRow } from '../composites/SettingRow';
 import { Trash2, Database, RotateCcw, Loader2 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 
 const ActionButton = ({ 
     icon: Icon, 
@@ -12,7 +13,7 @@ const ActionButton = ({
     isLoading, 
     variant = 'default' 
 }: { 
-    icon: any, label: string, onClick: () => void, isLoading: boolean, variant?: 'default' | 'destructive' 
+    icon: LucideIcon, label: string, onClick: () => void, isLoading: boolean, variant?: 'default' | 'destructive'
 }) => {
     const baseStyle = {
         display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.5rem 1rem',

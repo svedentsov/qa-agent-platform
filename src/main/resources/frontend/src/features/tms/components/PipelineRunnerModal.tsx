@@ -2,9 +2,7 @@ import React, { useState } from 'react';
 import {
   PipelineExecution,
   PipelineGenerationRequest,
-  EnhancedPipelineRequest,
-  PipelineEventType,
-  PipelineExecutionEvent
+  EnhancedPipelineRequest
 } from '../types';
 import {
   runGenerationPipeline,
@@ -45,17 +43,14 @@ export const PipelineRunnerModal: React.FC<PipelineRunnerModalProps> = ({
   const [isStarting, setIsStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Подписываемся на SSE события
+  // Подписываемся на события потока
   const { events, isConnected, clearEvents } = usePipelineEvents({
     executionId: execution?.id,
-    onCompleted: (event) => {
+    onCompleted: () => {
       onPipelineComplete?.(execution!);
     },
     onFailed: (event) => {
-      setError(event.data?.errorMessage as string || 'Pipeline failed');
-    },
-    onWaitingApproval: (event) => {
-      console.log('Pipeline waiting for approval:', event);
+      setError(event.data?.errorMessage as string || 'Пайплайн завершился с ошибкой');
     }
   });
 
@@ -93,7 +88,7 @@ export const PipelineRunnerModal: React.FC<PipelineRunnerModalProps> = ({
 
       setExecution(result);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to start pipeline');
+      setError(e instanceof Error ? e.message : 'Не удалось запустить пайплайн');
     } finally {
       setIsStarting(false);
     }
@@ -106,13 +101,13 @@ export const PipelineRunnerModal: React.FC<PipelineRunnerModalProps> = ({
       await cancelPipelineExecution(execution.id);
       setExecution(prev => prev ? { ...prev, status: 'CANCELLED' } : null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to cancel pipeline');
+      setError(e instanceof Error ? e.message : 'Не удалось отменить пайплайн');
     }
   };
 
   const handleClose = () => {
     if (execution?.status === 'RUNNING') {
-      if (!confirm('Pipeline is still running. Are you sure you want to close?')) {
+      if (!confirm('Пайплайн еще выполняется. Закрыть окно?')) {
         return;
       }
     }
@@ -148,7 +143,7 @@ export const PipelineRunnerModal: React.FC<PipelineRunnerModalProps> = ({
                     checked={pipelineType === 'enhanced'}
                     onChange={() => setPipelineType('enhanced')}
                   />
-                  <span>Расширенный (с AI-ревью)</span>
+                  <span>Расширенный (с ИИ-ревью)</span>
                 </label>
                 <label className={styles.radioLabel}>
                   <input
@@ -177,7 +172,7 @@ export const PipelineRunnerModal: React.FC<PipelineRunnerModalProps> = ({
                         includeReview: e.target.checked
                       }))}
                     />
-                    <span>AI-ревью сгенерированных тест-кейсов</span>
+                    <span>ИИ-ревью сгенерированных тест-кейсов</span>
                   </label>
                   <label className={styles.checkboxLabel}>
                     <input

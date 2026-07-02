@@ -26,21 +26,21 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/agentops/metric-library")
 @RequiredArgsConstructor
-@Tag(name = "AgentOps Metric Library", description = "Reusable AgentOps evaluation templates")
+@Tag(name = "Библиотека метрик AgentOps", description = "Переиспользуемые шаблоны оценки AgentOps")
 public class MetricLibraryController {
 
     private final MetricLibraryService metricLibraryService;
     private final AgentOpsPermissionService permissionService;
 
     @GetMapping("/templates")
-    @Operation(summary = "Get active metric library templates")
+    @Operation(summary = "Получить активные шаблоны библиотеки метрик")
     public Flux<MetricLibraryTemplateResponse> getTemplates() {
         return permissionService.require("AGENTOPS_VIEW")
                 .thenMany(metricLibraryService.getTemplates());
     }
 
     @GetMapping("/templates/{templateId}")
-    @Operation(summary = "Get metric library template details")
+    @Operation(summary = "Получить детали шаблона библиотеки метрик")
     public Mono<ResponseEntity<MetricLibraryTemplateResponse>> getTemplate(@PathVariable UUID templateId) {
         return permissionService.require("AGENTOPS_VIEW")
                 .then(metricLibraryService.getTemplate(templateId))
@@ -49,7 +49,7 @@ public class MetricLibraryController {
     }
 
     @PostMapping("/templates/{templateId}/apply")
-    @Operation(summary = "Apply a metric library template to a project")
+    @Operation(summary = "Применить шаблон библиотеки метрик к проекту")
     public Mono<ResponseEntity<EvaluationModelSummaryResponse>> applyTemplate(
             @PathVariable UUID templateId,
             @RequestBody MetricTemplateApplyRequest request
@@ -61,7 +61,7 @@ public class MetricLibraryController {
     }
 
     @PostMapping("/templates/{templateId}/clone")
-    @Operation(summary = "Clone a metric library template")
+    @Operation(summary = "Скопировать шаблон библиотеки метрик")
     public Mono<ResponseEntity<MetricLibraryTemplateResponse>> cloneTemplate(
             @PathVariable UUID templateId,
             @RequestBody MetricTemplateCloneRequest request
@@ -73,7 +73,7 @@ public class MetricLibraryController {
     }
 
     @GetMapping("/templates/compare")
-    @Operation(summary = "Compare two metric library templates")
+    @Operation(summary = "Сравнить два шаблона библиотеки метрик")
     public Mono<ResponseEntity<MetricLibraryTemplateComparisonResponse>> compareTemplates(
             @RequestParam UUID leftTemplateId,
             @RequestParam UUID rightTemplateId

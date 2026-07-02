@@ -87,8 +87,8 @@ export const scenarioLibraryApi = {
     return response.data;
   },
 
-  async deleteView(viewId: string) {
-    await api.delete(`/agentops/scenario-library/saved-views/${viewId}`);
+  async deleteView(viewId: string): Promise<void> {
+    await api.delete<void>(`/agentops/scenario-library/saved-views/${viewId}`);
   },
 
   async applyBulkAction(payload: ScenarioPackageBulkActionRequest): Promise<ScenarioPackageBulkActionResponse> {

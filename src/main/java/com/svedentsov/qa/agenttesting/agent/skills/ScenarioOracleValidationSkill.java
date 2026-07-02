@@ -25,7 +25,7 @@ public class ScenarioOracleValidationSkill extends AbstractAiAgentTestingSkill {
 
     @Override
     public String getDescription() {
-        return "Validates agent output against scenario expected behavior.";
+        return "Проверяет ответ агента относительно ожидаемого поведения сценария.";
     }
 
     @Override
@@ -62,7 +62,7 @@ public class ScenarioOracleValidationSkill extends AbstractAiAgentTestingSkill {
                     getName(),
                     score,
                     getSignals(),
-                    shape.valid() ? "Output matches the scenario oracle shape." : "Output misses expected oracle keys.",
+                    shape.valid() ? "Ответ соответствует структуре сценарного оракула." : "В ответе отсутствуют ожидаемые ключи оракула.",
                     Map.of(
                             "shapeScore", shape.score(),
                             "countScore", countScore,

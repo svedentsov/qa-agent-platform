@@ -1,5 +1,6 @@
 package com.svedentsov.qa.skills.application;
 
+import com.svedentsov.qa.orchestration.runtime.AgentSafePathValidator;
 import com.svedentsov.qa.skills.api.dto.SkillDtos.SkillFileRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -26,26 +27,27 @@ public class SkillValidationService {
 
     private static final Pattern FRONT_MATTER = Pattern.compile("\\A---\\R(?<body>.*?)\\R---", Pattern.DOTALL);
     private static final Pattern FRONT_MATTER_VALUE = Pattern.compile("(?im)^%s\\s*:\\s*(.+)$");
+    private final AgentSafePathValidator safePathValidator = new AgentSafePathValidator();
 
     public SkillValidation validateSkillMd(String skillMd) {
         List<String> warnings = new ArrayList<>();
         String content = safe(skillMd);
         if (content.isBlank()) {
-            return new SkillValidation("invalid", List.of("SKILL.md is required."));
+            return new SkillValidation("invalid", List.of("Файл SKILL.md обязателен."));
         }
         if (content.getBytes(StandardCharsets.UTF_8).length > MAX_SKILL_MD_BYTES) {
-            return new SkillValidation("invalid", List.of("SKILL.md exceeds 1 MB."));
+            return new SkillValidation("invalid", List.of("Файл SKILL.md превышает 1 МБ."));
         }
         String lowered = content.toLowerCase(Locale.ROOT);
         if (lowered.contains("<script") || lowered.contains("javascript:")) {
-            return new SkillValidation("invalid", List.of("SKILL.md contains unsafe HTML or script references."));
+            return new SkillValidation("invalid", List.of("Файл SKILL.md содержит небезопасный HTML или ссылки на скрипты."));
         }
         if (frontMatterValue(content, "description").isBlank()
                 && !Pattern.compile("(?im)^#{1,3}\\s+when\\s+to\\s+use\\b").matcher(content).find()) {
-            warnings.add("Add description or a When To Use section so agents know when to apply this skill.");
+            warnings.add("Добавьте описание или раздел с условиями применения, чтобы агенты понимали, когда использовать этот навык.");
         }
         if (content.length() > 50_000) {
-            warnings.add("SKILL.md is large and may be truncated in prompts.");
+            warnings.add("Файл SKILL.md большой и может быть усечен в промптах.");
         }
         return warnings.isEmpty()
                 ? new SkillValidation("valid", List.of())
@@ -93,7 +95,7 @@ public class SkillValidationService {
             return;
         }
         if (files.size() > MAX_FILES) {
-            throw badRequest("Too many supporting files. Maximum is " + MAX_FILES + ".");
+            throw badRequest("Слишком много вспомогательных файлов. Максимум: " + MAX_FILES + ".");
         }
         long totalBytes = 0;
         for (SkillFileRequest file : files) {
@@ -104,32 +106,29 @@ public class SkillValidationService {
             String content = safe(file.contentText());
             int size = content.getBytes(StandardCharsets.UTF_8).length;
             if (size > MAX_FILE_BYTES) {
-                throw badRequest("Supporting file '%s' exceeds 1 MB.".formatted(file.path()));
+                throw badRequest("Вспомогательный файл '%s' превышает 1 МБ.".formatted(file.path()));
             }
             totalBytes += size;
             if (totalBytes > MAX_BUNDLE_BYTES) {
-                throw badRequest("Skill bundle exceeds 5 MB.");
+                throw badRequest("Пакет навыка превышает 5 МБ.");
             }
             if (Boolean.TRUE.equals(file.executable())) {
-                throw badRequest("Executable supporting files are not allowed in MVP.");
+                throw badRequest("Исполняемые вспомогательные файлы недопустимы в MVP.");
             }
         }
     }
 
     public String validatePath(String path) {
-        String normalized = safe(path).replace('\\', '/');
-        if (normalized.isBlank()) {
-            throw badRequest("Supporting file path is required.");
+        String normalized = safe(path);
+        if (normalized.contains("\\")) {
+            throw badRequest("Небезопасный путь вспомогательного файла: " + path);
         }
-        if (normalized.startsWith("/") || normalized.startsWith("~") || normalized.matches("^[A-Za-z]:.*")) {
-            throw badRequest("Supporting file path must be relative: " + path);
+        AgentSafePathValidator.SafePathDecision decision =
+                safePathValidator.normalizeArchiveMember(normalized, "supportingFilePath");
+        if (!decision.accepted()) {
+            throw badRequest("Небезопасный путь вспомогательного файла: " + path);
         }
-        for (String segment : normalized.split("/")) {
-            if (segment.isBlank() || ".".equals(segment) || "..".equals(segment)) {
-                throw badRequest("Unsafe supporting file path: " + path);
-            }
-        }
-        return normalized;
+        return decision.normalized();
     }
 
     public String sha256(String content) {
@@ -137,7 +136,7 @@ public class SkillValidationService {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             return HexFormat.of().formatHex(digest.digest(safe(content).getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 is not available", e);
+            throw new IllegalStateException("SHA-256 недоступен", e);
         }
     }
 

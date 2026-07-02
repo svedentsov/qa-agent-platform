@@ -34,11 +34,15 @@ public class ToolRegistryService {
                 .filter(ToolAgent.class::isInstance);
     }
 
-    public String getToolDescriptionsAsJson() {
-        List<Map<String, Object>> toolDescriptions = agentRegistryService.getDefinitionMap().values().stream()
+    public List<Map<String, Object>> getToolDescriptors() {
+        return agentRegistryService.getDefinitionMap().values().stream()
                 .filter(def -> TOOL_LEVELS.contains(def.level()))
                 .map(this::plannerDescriptor)
                 .collect(Collectors.toList());
+    }
+
+    public String getToolDescriptionsAsJson() {
+        List<Map<String, Object>> toolDescriptions = getToolDescriptors();
         try {
             return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(toolDescriptions);
         } catch (JsonProcessingException e) {

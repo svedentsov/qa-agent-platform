@@ -225,8 +225,16 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
     const errors = preview?.errors ?? [];
     const isValid = preview?.valid === true;
 
-    const handleSubmit = async (e: React.FormEvent) => {
+    const submitModeFromEvent = (event: React.FormEvent<HTMLFormElement>) => {
+        const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLElement | null;
+        const value = submitter?.getAttribute('data-submit-mode');
+        return value === 'saveAndRun' ? 'saveAndRun' : 'save';
+    };
+
+    const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
+        const requestedSubmitMode = submitModeFromEvent(e);
+        setSubmitMode(requestedSubmitMode);
         setIsSubmitting(true);
 
         try {
@@ -238,13 +246,13 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
             }
 
             const createdJob = await api.createJob(request);
-            if (submitMode === 'saveAndRun') {
+            if (requestedSubmitMode === 'saveAndRun') {
                 await api.executeJob(createdJob.id);
             }
             await queryClient.invalidateQueries({ queryKey: ['scheduleJobs'] });
             await queryClient.invalidateQueries({ queryKey: ['scheduleStats'] });
             await queryClient.invalidateQueries({ queryKey: ['scheduleMappings'] });
-            toast.success(submitMode === 'saveAndRun' ? 'Задача создана и запущена' : 'Задача создана');
+            toast.success(requestedSubmitMode === 'saveAndRun' ? 'Задача создана и запущена' : 'Задача создана');
             onSuccess();
             onClose();
         } catch (error: unknown) {
@@ -338,6 +346,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                 variant="primary"
                 type="submit"
                 form="create-job-form"
+                data-submit-mode="save"
                 onClick={() => setSubmitMode('save')}
                 disabled={isSubmitting || isPreviewLoading || !isValid}
             >
@@ -347,6 +356,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                 variant="primary"
                 type="submit"
                 form="create-job-form"
+                data-submit-mode="saveAndRun"
                 onClick={() => setSubmitMode('saveAndRun')}
                 disabled={isSubmitting || isPreviewLoading || !isValid}
             >

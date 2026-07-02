@@ -18,9 +18,9 @@ public final class QuickEditDto {
      * Запрос на быстрое редактирование поля.
      */
     public record QuickEditRequest(
-            @NotNull(message = "testCaseId is required")
+            @NotNull(message = "ID тест-кейса обязателен")
             UUID testCaseId,
-            @NotBlank(message = "field is required")
+            @NotBlank(message = "Поле обязательно")
             String field,
             Object newValue
     ) {

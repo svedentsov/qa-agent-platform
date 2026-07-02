@@ -19,14 +19,14 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/agentops/raw-signals")
 @RequiredArgsConstructor
-@Tag(name = "AgentOps Raw Signal Registry", description = "Raw signals used by AgentOps metrics")
+@Tag(name = "Реестр сырых сигналов AgentOps", description = "Сырые сигналы, используемые метриками AgentOps")
 public class RawSignalRegistryController {
 
     private final RawSignalRegistryService rawSignalRegistryService;
     private final AgentOpsPermissionService permissionService;
 
     @GetMapping
-    @Operation(summary = "Search raw signals")
+    @Operation(summary = "Найти сырые сигналы")
     public Mono<RawSignalRegistryResponse> searchSignals(
             @RequestParam(required = false) String query,
             @RequestParam(required = false) UUID sourceId,
@@ -55,16 +55,16 @@ public class RawSignalRegistryController {
     }
 
     @GetMapping("/filters")
-    @Operation(summary = "Get raw signal registry filters")
+    @Operation(summary = "Получить фильтры реестра сырых сигналов")
     public Mono<RawSignalRegistryResponse.RawSignalFiltersResponse> getFilters() {
         return permissionService.require("AGENTOPS_VIEW")
                 .then(rawSignalRegistryService.getFilters());
     }
 
     @GetMapping("/{signalId}")
-    @Operation(summary = "Get raw signal details")
+    @Operation(summary = "Получить детали сырого сигнала")
     public Mono<RawSignalRegistryResponse.RawSignalDetailResponse> getSignalDetail(
-            @Parameter(description = "Raw signal id")
+            @Parameter(description = "Идентификатор сырого сигнала")
             @PathVariable UUID signalId
     ) {
         return permissionService.require("AGENTOPS_VIEW")

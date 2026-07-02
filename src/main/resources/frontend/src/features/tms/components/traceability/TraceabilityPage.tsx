@@ -234,7 +234,7 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
     try {
       sessionStorage.setItem(taskStorageKey, JSON.stringify({ taskId, requirementIds }));
     } catch (e) {
-      console.error('Failed to save task to sessionStorage:', e);
+      console.error('Не удалось сохранить задачу в sessionStorage:', e);
     }
   }, [taskStorageKey]);
 
@@ -246,7 +246,7 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
         return JSON.parse(stored);
       }
     } catch (e) {
-      console.error('Failed to load task from sessionStorage:', e);
+      console.error('Не удалось загрузить задачу из sessionStorage:', e);
     }
     return null;
   }, [taskStorageKey]);
@@ -256,7 +256,7 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
     try {
       sessionStorage.removeItem(taskStorageKey);
     } catch (e) {
-      console.error('Failed to clear task from sessionStorage:', e);
+      console.error('Не удалось очистить задачу из sessionStorage:', e);
     }
   }, [taskStorageKey]);
 
@@ -278,7 +278,7 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
           }
         } catch (error) {
           // Если не удалось получить статус, очищаем хранилище
-          console.error('Failed to check task status:', error);
+          console.error('Не удалось проверить статус задачи:', error);
           clearTaskFromStorage();
         }
       }
@@ -376,7 +376,7 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
       await approveRequirement(id);
       refreshData();
     } catch (error) {
-      console.error('Failed to approve:', error);
+      console.error('Не удалось согласовать требование:', error);
     }
   };
 
@@ -385,7 +385,7 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
       await rejectRequirement(id);
       refreshData();
     } catch (error) {
-      console.error('Failed to reject:', error);
+      console.error('Не удалось отклонить требование:', error);
     }
   };
 
@@ -398,7 +398,7 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
       await updateRequirement(requirementId, { [field]: value });
       refreshData();
     } catch (error) {
-      console.error('Failed to update requirement field:', error);
+      console.error('Не удалось обновить поле требования:', error);
       throw error;
     }
   }, [refreshData]);
@@ -521,7 +521,7 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
     return ids;
   }, [selectedRequirement]);
 
-  // ID требований в процессе AI-поиска (для пульсации)
+  // ID требований в процессе ИИ-поиска (для пульсации)
   const processingIds = useMemo(() => {
     return new Set(aiMatchingIds);
   }, [aiMatchingIds]);
@@ -618,7 +618,7 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
       setDeletingRequirement(null);
       refreshData();
     } catch (error) {
-      console.error('Failed to delete requirement:', error);
+      console.error('Не удалось удалить требование:', error);
     } finally {
       setIsProcessing(false);
     }
@@ -641,7 +641,7 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
       
       refreshData();
     } catch (error) {
-      console.error('Failed to clone requirement:', error);
+      console.error('Не удалось клонировать требование:', error);
     } finally {
       setIsProcessing(false);
     }
@@ -671,7 +671,7 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
       clearSelection();
       refreshData();
     } catch (error) {
-      console.error('Failed to clone requirements:', error);
+      console.error('Не удалось клонировать требования:', error);
     } finally {
       setIsProcessing(false);
     }
@@ -691,7 +691,7 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
       setShowBulkDeleteConfirm(false);
       refreshData();
     } catch (error) {
-      console.error('Failed to delete requirements:', error);
+      console.error('Не удалось удалить требования:', error);
     } finally {
       setIsProcessing(false);
     }
@@ -722,14 +722,14 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
       queryClient.invalidateQueries({ queryKey: ['testCases', projectId] });
       queryClient.invalidateQueries({ queryKey: ['testCaseProjects'] });
     } catch (error) {
-      console.error('Failed to generate drafts from requirements:', error);
+      console.error('Не удалось сгенерировать черновики из требований:', error);
     } finally {
       setIsGeneratingDrafts(false);
       setShowGenerationSettingsModal(false);
     }
   }, [selectedIds, isGeneratingDrafts, projectId, clearSelection, refreshData, queryClient]);
 
-  // AI поиск тестов для выбранных требований
+  // ИИ-поиск тестов для выбранных требований
   const handleAiFindTests = useCallback(async () => {
     // Если уже выполняется - отменяем
     if (isAiMatching) {
@@ -737,9 +737,8 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
       if (currentTaskId) {
         try {
           await cancelMatchTask(currentTaskId);
-          console.log('Task cancelled:', currentTaskId);
         } catch (error) {
-          console.error('Failed to cancel task:', error);
+          console.error('Не удалось отменить задачу:', error);
         }
       }
       // Затем прерываем HTTP-соединение
@@ -787,7 +786,7 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
       if (error instanceof Error && error.name === 'AbortError') {
         return;
       }
-      console.error('Failed to find tests:', error);
+      console.error('Не удалось найти тесты:', error);
     } finally {
       setIsAiMatching(false);
       setAiMatchingIds(new Set());
@@ -960,7 +959,7 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
                   borderRadius: '4px',
                   color: link.linkedBy === 'AI' ? '#7c3aed' : '#2563eb'
                 }}>
-                  {link.linkedBy === 'AI' ? 'AI' : 'Ручная'}
+                  {link.linkedBy === 'AI' ? 'ИИ' : 'Ручная'}
                 </span>
                 <button
                   className={`${styles.button} ${styles.buttonDanger} ${styles.buttonIcon}`}
@@ -971,7 +970,7 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
                       await deleteLink(link.id);
                       refreshData();
                     } catch (error) {
-                      console.error('Failed to delete link:', error);
+                      console.error('Не удалось удалить связь:', error);
                     }
                   }}
                 >
@@ -1214,7 +1213,7 @@ export const TraceabilityPage: React.FC<TraceabilityPageProps> = ({
         requirement={editingRequirement}
       />
 
-      {/* AI Link Suggestions Modal */}
+      {/* Модальное окно ИИ-подбора связей */}
       {selectedRequirement && (
         <AiLinkSuggestionsModal
           isOpen={showAiLinkModal}

@@ -326,7 +326,7 @@ function qualityStatusLabel(value?: string | null) {
     review: 'Нужно ревью',
     blocked: 'Есть блокеры',
     disabled: 'Отключен',
-    legacy: 'Без проверки',
+    not_reviewed: 'Без проверки',
   };
-  return labels[value ?? ''] ?? 'Нет данных';
+  return labels[value ?? 'not_reviewed'] ?? 'Нет данных';
 }

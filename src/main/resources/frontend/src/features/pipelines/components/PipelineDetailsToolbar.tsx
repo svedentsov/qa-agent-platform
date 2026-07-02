@@ -1,6 +1,6 @@
 import React, { FC } from 'react';
 import { ArrowLeft, GitBranch, Play, Hammer } from 'lucide-react';
-import { PipelineDefinition } from '../../../types';
+import type { PipelineDefinition } from '../types/pipelineApiTypes';
 import styles from './PipelineDetailsToolbar.module.css';
 
 interface PipelineDetailsToolbarProps {

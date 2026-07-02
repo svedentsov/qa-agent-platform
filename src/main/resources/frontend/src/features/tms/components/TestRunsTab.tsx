@@ -10,6 +10,9 @@ import {
   RunStatusColors,
   ResultStatusLabels,
   ResultStatusColors,
+  ResultStatusType,
+  RunStatistics,
+  TestRunResult,
 } from '../types';
 import { Heading } from '../../../components/elements';
 import { TestRunsTable } from './TestRunsTable';
@@ -767,8 +770,8 @@ const RunDetailsModal: React.FC<RunDetailsModalProps> = ({ run, onClose, onUpdat
   });
 
   const executeMutation = useMutation({
-    mutationFn: ({ testCaseId, status, actualResult }: { testCaseId: string; status: string; actualResult?: string }) =>
-      api.executeTest(run.id, testCaseId, { status: status as any, actualResult }),
+    mutationFn: ({ testCaseId, status, actualResult }: { testCaseId: string; status: ResultStatusType; actualResult?: string }) =>
+      api.executeTest(run.id, testCaseId, { status, actualResult }),
     onSuccess: onUpdate,
   });
 
@@ -881,7 +884,7 @@ const RunDetailsModal: React.FC<RunDetailsModalProps> = ({ run, onClose, onUpdat
 };
 
 // Export report function
-const exportReport = (run: TestRun, results: any[], statistics: any) => {
+const exportReport = (run: TestRun, results: TestRunResult[], statistics: RunStatistics | undefined) => {
   const report = {
     title: `Отчёт о тестовом прогоне: ${run.name}`,
     date: new Date().toISOString(),

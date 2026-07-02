@@ -33,7 +33,7 @@ export const AgentNotificationsPanel: React.FC<AgentNotificationsPanelProps> = (
       const data = await agentCollaborationApi.getAgentNotifications(agentName, status);
       setNotifications(data.slice(0, maxItems));
     } catch (err) {
-      console.error('Failed to load notifications:', err);
+      console.error('Не удалось загрузить уведомления:', err);
     } finally {
       setLoading(false);
     }
@@ -44,7 +44,7 @@ export const AgentNotificationsPanel: React.FC<AgentNotificationsPanelProps> = (
       await agentCollaborationApi.markNotificationAsRead(id);
       loadNotifications();
     } catch (err) {
-      console.error('Failed to mark as read:', err);
+      console.error('Не удалось отметить уведомление прочитанным:', err);
     }
   };
 
@@ -53,7 +53,7 @@ export const AgentNotificationsPanel: React.FC<AgentNotificationsPanelProps> = (
       await agentCollaborationApi.acknowledgeNotification(id);
       loadNotifications();
     } catch (err) {
-      console.error('Failed to acknowledge:', err);
+      console.error('Не удалось подтвердить уведомление:', err);
     }
   };
 

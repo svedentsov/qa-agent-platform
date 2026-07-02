@@ -18,6 +18,8 @@ import java.util.Objects;
 @RequiredArgsConstructor
 public class AgentOpsScenarioGeneratorMapper {
 
+    private static final String QUALITY_STATUS_NOT_REVIEWED = "not_reviewed";
+
     private static final TypeReference<List<Map<String, Object>>> LIST_OF_MAPS = new TypeReference<>() {
     };
     private static final TypeReference<List<String>> LIST_OF_STRINGS = new TypeReference<>() {
@@ -136,7 +138,7 @@ public class AgentOpsScenarioGeneratorMapper {
                 : scenario.getDuplicateCount() <= 0 && !scenario.isRequiresHumanApproval();
         return GeneratedScenarioCardResponse.ReviewDto.builder()
                 .qualityScore(qualityScore == null ? scenario.getConfidenceScore() : qualityScore)
-                .qualityStatus(qualityStatus == null ? "legacy" : qualityStatus)
+                .qualityStatus(qualityStatus == null ? QUALITY_STATUS_NOT_REVIEWED : qualityStatus)
                 .warnings(warnings)
                 .blockingIssues(blockingIssues)
                 .recommendations(recommendations)

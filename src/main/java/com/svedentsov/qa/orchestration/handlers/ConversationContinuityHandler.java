@@ -51,7 +51,7 @@ public class ConversationContinuityHandler implements IntentHandler {
                 .map(tuple -> "true".equalsIgnoreCase(tuple.getT1().trim()))
                 .doOnSuccess(isConv -> {
                     if (isConv) {
-                        log.info("ConversationContinuityHandler: AI-классификатор перехватил запрос '{}' как продолжение диалога.", request.query());
+                        log.info("Обработчик непрерывности диалога: ИИ-классификатор перехватил запрос '{}' как продолжение диалога.", request.query());
                     }
                 })
                 .onErrorReturn(false);

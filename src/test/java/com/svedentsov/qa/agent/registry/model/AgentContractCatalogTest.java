@@ -36,4 +36,22 @@ class AgentContractCatalogTest {
 
         assertThat(AgentContractCatalog.enrich("unknown-agent", fallback)).isSameAs(fallback);
     }
+
+    @Test
+    void readOnlyChecklistUsesTypedQuestionContextContract() {
+        AgentContract contract = AgentContractCatalog.enrich(
+                "read-only-checklist",
+                AgentContract.defaultFor("read-only-checklist")
+        );
+
+        @SuppressWarnings("unchecked")
+        List<String> required = (List<String>) contract.inputSchema().get("required");
+        assertThat(required).containsExactly("question", "context");
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> properties = (Map<String, Object>) contract.inputSchema().get("properties");
+        assertThat(properties).containsKeys("question", "context");
+        assertThat(((Map<?, ?>) properties.get("question")).get("description").toString())
+                .contains("Входное поле workflow", "read-only-checklist");
+    }
 }

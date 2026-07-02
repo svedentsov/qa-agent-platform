@@ -59,7 +59,7 @@ public class SkillExecutor {
         if (skill == null) {
             log.error("Skill не найден в реестре: {}", skillName);
             return Mono.just(AgentResult.failure(agent.getAgentName(),
-                    "Skill not found: " + skillName));
+                    "Навык не найден: " + skillName));
         }
 
         log.info("Skill найден: {}, описание: {}", skillName, skill.getDescription());

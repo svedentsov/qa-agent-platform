@@ -91,7 +91,7 @@ const editorConfig = {
   namespace: 'KnowledgeEditor',
   theme,
   onError: (error: Error) => {
-    console.error('Lexical error:', error);
+    console.error('Ошибка Lexical:', error);
   },
   nodes: [
     HeadingNode,

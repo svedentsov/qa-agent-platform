@@ -114,7 +114,7 @@ export const ToggleGroup: FC<ToggleGroupProps> = ({
                 onChange(savedOption);
             }
         } catch (error) {
-            console.warn('Failed to restore ToggleGroup state:', error);
+            console.warn('Не удалось восстановить состояние ToggleGroup:', error);
         }
     }, [persistState, storageKey, options, activeOption, onChange]);
 
@@ -126,7 +126,7 @@ export const ToggleGroup: FC<ToggleGroupProps> = ({
         try {
             window.localStorage.setItem(storageKey, activeOption);
         } catch (error) {
-            console.warn('Failed to persist ToggleGroup state:', error);
+            console.warn('Не удалось сохранить состояние ToggleGroup:', error);
         }
     }, [persistState, storageKey, activeOption]);
 

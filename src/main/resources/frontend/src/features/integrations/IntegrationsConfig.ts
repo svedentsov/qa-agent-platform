@@ -28,13 +28,13 @@ export const INTEGRATIONS_CONFIG: IntegrationDef[] = [
     {
         id: 'CONFLUENCE',
         name: 'Confluence',
-        category: 'Knowledge Base',
+        category: 'База знаний',
         description: 'Индексация документации для базы знаний.',
         icon: MessageSquare,
         fields: [
             { id: 'url', label: 'URL базового сервиса', type: 'url', placeholder: 'https://your-domain.atlassian.net', dtoKey: 'baseUrl' },
-            { id: 'user', label: 'Имя пользователя (Email)', type: 'text', placeholder: 'name@company.com', dtoKey: 'username' },
-            { id: 'token', label: 'API Token', type: 'password', dtoKey: 'token' },
+            { id: 'user', label: 'Имя пользователя (email)', type: 'text', placeholder: 'name@company.com', dtoKey: 'username' },
+            { id: 'token', label: 'API-токен', type: 'password', dtoKey: 'token' },
             {
                 id: 'spaceKey',
                 label: 'Выбор пространств (Spaces)',
@@ -64,35 +64,35 @@ export const INTEGRATIONS_CONFIG: IntegrationDef[] = [
     {
         id: 'JIRA',
         name: 'Jira Software',
-        category: 'Project Management',
+        category: 'Управление проектами',
         description: 'Синхронизация задач и баг-репортов.',
         icon: Trello,
         fields: [
-            { id: 'url', label: 'Base URL', type: 'url', placeholder: 'https://company.atlassian.net', dtoKey: 'baseUrl' },
+            { id: 'url', label: 'Базовый URL', type: 'url', placeholder: 'https://company.atlassian.net', dtoKey: 'baseUrl' },
             { id: 'user', label: 'Email', type: 'text', placeholder: 'user@example.com', dtoKey: 'username' },
-            { id: 'token', label: 'API Token', type: 'password', dtoKey: 'token' }
+            { id: 'token', label: 'API-токен', type: 'password', dtoKey: 'token' }
         ]
     },
     {
         id: 'GITHUB',
         name: 'GitHub',
-        category: 'Developer Tools',
+        category: 'Инструменты разработки',
         description: 'Анализ кода и вебхуки.',
         icon: Github,
         fields: [
-            { id: 'url', label: 'Repository URL', type: 'url', dtoKey: 'baseUrl' },
-            { id: 'token', label: 'Personal Access Token', type: 'password', dtoKey: 'token' }
+            { id: 'url', label: 'URL репозитория', type: 'url', dtoKey: 'baseUrl' },
+            { id: 'token', label: 'Персональный токен доступа', type: 'password', dtoKey: 'token' }
         ]
     },
     {
         id: 'CUSTOM',
-        name: 'Custom Webhook',
-        category: 'Developer Tools',
+        name: 'Пользовательский вебхук',
+        category: 'Инструменты разработки',
         description: 'Универсальная интеграция.',
         icon: Box,
         fields: [
-            { id: 'url', label: 'Target URL', type: 'url', dtoKey: 'baseUrl' },
-            { id: 'token', label: 'Auth Token', type: 'password', dtoKey: 'token' }
+            { id: 'url', label: 'Целевой URL', type: 'url', dtoKey: 'baseUrl' },
+            { id: 'token', label: 'Токен авторизации', type: 'password', dtoKey: 'token' }
         ]
     },
     {
@@ -103,43 +103,43 @@ export const INTEGRATIONS_CONFIG: IntegrationDef[] = [
         icon: Server,
         fields: [
             { id: 'url', label: 'Jenkins URL', type: 'url', dtoKey: 'baseUrl' },
-            { id: 'user', label: 'Username', type: 'text', dtoKey: 'username' },
-            { id: 'token', label: 'API Token', type: 'password', dtoKey: 'token' }
+            { id: 'user', label: 'Имя пользователя', type: 'text', dtoKey: 'username' },
+            { id: 'token', label: 'API-токен', type: 'password', dtoKey: 'token' }
         ]
     },
     {
         id: 'SONARQUBE',
         name: 'SonarQube',
-        category: 'Developer Tools',
+        category: 'Инструменты разработки',
         description: 'Метрики качества кода.',
         icon: Code2,
         fields: [
             { id: 'url', label: 'SonarQube URL', type: 'url', dtoKey: 'baseUrl' },
-            { id: 'token', label: 'Auth Token', type: 'password', dtoKey: 'token' }
+            { id: 'token', label: 'Токен авторизации', type: 'password', dtoKey: 'token' }
         ]
     },
     {
         id: 'NEO4J',
         name: 'Neo4j',
-        category: 'Database',
+        category: 'База данных',
         description: 'Графовая база знаний.',
         icon: Share2,
         fields: [
             { id: 'url', label: 'Bolt URI', type: 'url', dtoKey: 'baseUrl' },
-            { id: 'user', label: 'Username', type: 'text', dtoKey: 'username' },
-            { id: 'pass', label: 'Password', type: 'password', dtoKey: 'token' }
+            { id: 'user', label: 'Имя пользователя', type: 'text', dtoKey: 'username' },
+            { id: 'pass', label: 'Пароль', type: 'password', dtoKey: 'token' }
         ]
     },
     {
         id: 'ACCESSIBILITY',
-        name: 'Accessibility Scanner',
-        category: 'Developer Tools',
+        name: 'Сканер доступности',
+        category: 'Инструменты разработки',
         description: 'Инструмент аудита доступности.',
         icon: Plug,
         fields: [
-            { id: 'url', label: 'Scanner URL', type: 'url', dtoKey: 'baseUrl' }
+            { id: 'url', label: 'URL сканера', type: 'url', dtoKey: 'baseUrl' }
         ]
     }
 ];
 
-export const CATEGORIES = ['All', 'Project Management', 'Developer Tools', 'Knowledge Base', 'CI/CD', 'Database'];
+export const CATEGORIES = ['Все', 'Управление проектами', 'Инструменты разработки', 'База знаний', 'CI/CD', 'База данных'];

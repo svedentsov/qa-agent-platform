@@ -51,19 +51,19 @@ public class RagIntentHandler implements IntentHandler {
             return Flux.empty();
         }
         if (cause instanceof CallNotPermittedException) {
-            log.error("CircuitBreaker открыт. Запрос отклонен.", cause);
-            return Flux.just(new UniversalResponse.Error("Сервис AI временно недоступен (High Load/Failure). Пожалуйста, повторите попытку позже."));
+            log.error("Предохранитель запросов открыт. Запрос отклонен.", cause);
+            return Flux.just(new UniversalResponse.Error("Сервис ИИ временно недоступен из-за высокой нагрузки или сбоя. Пожалуйста, повторите попытку позже."));
         }
         if (cause instanceof TimeoutException) {
-            log.error("Таймаут запроса к AI.", cause);
-            return Flux.just(new UniversalResponse.Error("Время ожидания ответа от AI истекло."));
+            log.error("Таймаут запроса к ИИ.", cause);
+            return Flux.just(new UniversalResponse.Error("Время ожидания ответа от ИИ истекло."));
         }
         log.error("Ошибка в потоке RAG: {}", e.getMessage(), e);
         return Flux.just(new UniversalResponse.Error("Ошибка при обработке RAG-запроса: " + e.getMessage()));
     }
 
     private void logRequestDetails(UniversalRequest request, UUID taskId) {
-        log.info("RagIntentHandler: Обработка задачи {}. Файлы: {}, Страницы знаний: {}",
+        log.info("Обработчик RAG: обработка задачи {}. Файлы: {}, страницы знаний: {}",
                 taskId,
                 request.fileIds() != null ? request.fileIds().size() : 0,
                 request.knowledgePageIds() != null ? request.knowledgePageIds() : "[]");

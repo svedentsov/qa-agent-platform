@@ -1,6 +1,7 @@
 package com.svedentsov.qa.rag.retrieval.search;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.r2dbc.postgresql.codec.Json;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.vectorstore.filter.Filter;
 
@@ -48,5 +49,12 @@ class DefaultVectorSearchServiceTest {
 
         assertThat(sql).isEqualTo("metadata ->> 'is_public' = :p0");
         assertThat(params).containsEntry("p0", "true");
+    }
+
+    @Test
+    void readsR2dbcJsonMetadataAsString() {
+        String metadata = service.metadataJson(Json.of("{\"doc_type\":\"agent_session_memory\"}"));
+
+        assertThat(metadata).isEqualTo("{\"doc_type\":\"agent_session_memory\"}");
     }
 }

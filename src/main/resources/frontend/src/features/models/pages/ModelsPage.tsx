@@ -16,6 +16,7 @@ import { ModelWithRoles, PullProgress } from '../types';
 import * as modelsApi from '../api/modelsApi';
 import { ModelsPageToolbar } from '../components/ModelsPageToolbar';
 import { useModelsStore } from '../useModelsStore';
+import type { SystemSettingsMap } from '../../settings/settingsApiTypes';
 import styles from './ModelsPage.module.css';
 import sharedStyles from '../../knowledge/styles/shared.module.css';
 import tableStyles from '../../../components/table/styles/Table.module.css';
@@ -32,7 +33,7 @@ const COLUMNS: ColumnDef<ModelWithRoles>[] = [
     { key: 'actions', label: '', width: '60px', sortable: false, visible: true, order: 8 }
 ];
 
-const getModelRoles = (modelName: string, settings: Record<string, any> | undefined): string[] => {
+const getModelRoles = (modelName: string, settings: SystemSettingsMap | undefined): string[] => {
     if (!settings) {
         return [];
     }
@@ -262,7 +263,7 @@ export const ModelsPage: FC = () => {
                 return {
                     ...col,
                     render: (model) => {
-                        const displayName = model.name || 'Unknown';
+                        const displayName = model.name || 'Неизвестно';
                         switch (col.key) {
                             case 'name':
                                 return (

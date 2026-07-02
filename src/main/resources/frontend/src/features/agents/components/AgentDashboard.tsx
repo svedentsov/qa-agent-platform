@@ -1,4 +1,4 @@
-// Agent Dashboard Component
+// Компонент панели мониторинга агентов
 import React, { useState, useEffect } from 'react';
 import { 
   Card, 
@@ -28,11 +28,33 @@ import {
 } from '@ant-design/icons';
 import { useAgentMetrics } from '../hooks/useAgentMetrics';
 import { useAgentEvents } from '../hooks/useAgentEvents';
-import { AgentExecutionEvent, ExecutionStatus, Severity } from '../types';
+import { AgentExecutionEvent, AlertStatus, ExecutionStatus, Severity } from '../types';
 
 const { Title, Text } = Typography;
 
-// Status color mapping
+const statusLabels: Record<ExecutionStatus, string> = {
+  COMPLETED: 'Завершено',
+  FAILED: 'Ошибка',
+  RUNNING: 'Выполняется',
+  STARTED: 'Запущено',
+  QUEUED: 'В очереди',
+  TIMEOUT: 'Тайм-аут',
+  CANCELLED: 'Отменено',
+};
+
+const severityLabels: Record<Severity, string> = {
+  CRITICAL: 'Критический',
+  WARNING: 'Предупреждение',
+  INFO: 'Информация',
+};
+
+const alertStatusLabels: Record<AlertStatus, string> = {
+  ACTIVE: 'Активно',
+  ACKNOWLEDGED: 'Подтверждено',
+  RESOLVED: 'Закрыто',
+};
+
+// Цвета статусов
 const getStatusColor = (status: ExecutionStatus): string => {
   switch (status) {
     case 'COMPLETED': return 'success';
@@ -46,7 +68,7 @@ const getStatusColor = (status: ExecutionStatus): string => {
   }
 };
 
-// Severity color mapping
+// Цвета уровней важности
 const getSeverityColor = (severity: Severity): string => {
   switch (severity) {
     case 'CRITICAL': return 'red';
@@ -80,12 +102,12 @@ export const AgentDashboard: React.FC<AgentDashboardProps> = ({
   if (error) {
     return (
       <Alert
-        message="Error Loading Dashboard"
+        message="Ошибка загрузки панели"
         description={error.message}
         type="error"
         showIcon
         action={
-          <Button size="small" onClick={refetch}>Retry</Button>
+          <Button size="small" onClick={refetch}>Повторить</Button>
         }
       />
     );
@@ -95,43 +117,43 @@ export const AgentDashboard: React.FC<AgentDashboardProps> = ({
     return (
       <div style={{ textAlign: 'center', padding: '50px' }}>
         <Spin size="large" />
-        <div style={{ marginTop: 16 }}>Loading agent metrics...</div>
+        <div style={{ marginTop: 16 }}>Загрузка метрик агентов...</div>
       </div>
     );
   }
 
-  // Combine active executions with real-time events
+  // Объединяем активные выполнения с событиями реального времени.
   const runningEvents = events.filter(e => e.status === 'RUNNING' || e.status === 'STARTED');
 
   return (
     <div className="agent-dashboard">
-      {/* Header */}
+      {/* Заголовок */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
         <div>
           <Title level={3} style={{ margin: 0 }}>
-            <ApiOutlined /> Agent Monitoring
+            <ApiOutlined /> Мониторинг агентов
           </Title>
           <Text type="secondary">
-            Real-time agent execution dashboard
+            Панель выполнения агентов в реальном времени
           </Text>
         </div>
         <Space>
           <Badge 
             status={isConnected ? 'success' : 'error'} 
-            text={isConnected ? 'Live' : 'Disconnected'} 
+            text={isConnected ? 'Онлайн' : 'Отключено'}
           />
           <Button icon={<ReloadOutlined />} onClick={refetch}>
-            Refresh
+            Обновить
           </Button>
         </Space>
       </div>
 
-      {/* Stats Cards */}
+      {/* Карточки статистики */}
       <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
         <Col xs={24} sm={12} md={6}>
           <Card>
             <Statistic
-              title="Total Agents"
+              title="Всего агентов"
               value={summary?.totalAgents || 0}
               prefix={<ApiOutlined />}
             />
@@ -140,7 +162,7 @@ export const AgentDashboard: React.FC<AgentDashboardProps> = ({
         <Col xs={24} sm={12} md={6}>
           <Card>
             <Statistic
-              title="Running Now"
+              title="Выполняются сейчас"
               value={summary?.runningAgents || 0}
               prefix={<RocketOutlined />}
               valueStyle={{ color: '#1890ff' }}
@@ -150,7 +172,7 @@ export const AgentDashboard: React.FC<AgentDashboardProps> = ({
         <Col xs={24} sm={12} md={6}>
           <Card>
             <Statistic
-              title="Success Rate"
+              title="Доля успеха"
               value={summary?.successRate || 0}
               precision={1}
               suffix="%"
@@ -162,7 +184,7 @@ export const AgentDashboard: React.FC<AgentDashboardProps> = ({
         <Col xs={24} sm={12} md={6}>
           <Card>
             <Statistic
-              title="Total Cost"
+              title="Общая стоимость"
               value={costMetrics?.totalCostUsd || 0}
               precision={4}
               prefix={<DollarOutlined />}
@@ -172,31 +194,31 @@ export const AgentDashboard: React.FC<AgentDashboardProps> = ({
         </Col>
       </Row>
 
-      {/* Active Alerts Warning */}
+      {/* Предупреждение об активных оповещениях */}
       {alerts && alerts.activeCount > 0 && (
         <Alert
-          message={`${alerts.activeCount} Active Alert${alerts.activeCount > 1 ? 's' : ''}`}
-          description={`${alerts.criticalCount} critical, ${alerts.warningCount} warnings`}
+          message={`Активных оповещений: ${alerts.activeCount}`}
+          description={`Критических: ${alerts.criticalCount}, предупреждений: ${alerts.warningCount}`}
           type={alerts.criticalCount > 0 ? 'error' : 'warning'}
           showIcon
           icon={<AlertOutlined />}
           style={{ marginBottom: 24 }}
           action={
             <Button size="small" onClick={() => setActiveTab('alerts')}>
-              View
+              Посмотреть
             </Button>
           }
         />
       )}
 
-      {/* Tabs */}
+      {/* Вкладки */}
       <Card>
-        {/* Overview Tab */}
+        {/* Вкладка обзора */}
         {activeTab === 'overview' && (
           <Row gutter={[16, 16]}>
-            {/* Agent Performance Table */}
+            {/* Таблица производительности агентов */}
             <Col xs={24} lg={16}>
-              <Title level={5}>Agent Performance</Title>
+              <Title level={5}>Производительность агентов</Title>
               <Table
                 dataSource={summary?.agentMetrics || []}
                 rowKey="agentId"
@@ -204,23 +226,23 @@ export const AgentDashboard: React.FC<AgentDashboardProps> = ({
                 pagination={false}
                 columns={[
                   {
-                    title: 'Agent',
+                    title: 'Агент',
                     dataIndex: 'agentName',
                     key: 'agentName',
                   },
                   {
-                    title: 'Level',
+                    title: 'Уровень',
                     dataIndex: 'agentLevel',
                     key: 'agentLevel',
                     render: (level: string) => <Tag>{level}</Tag>,
                   },
                   {
-                    title: 'Executions',
+                    title: 'Выполнения',
                     dataIndex: 'executionCount',
                     key: 'executionCount',
                   },
                   {
-                    title: 'Success Rate',
+                    title: 'Доля успеха',
                     dataIndex: 'successRate',
                     key: 'successRate',
                     render: (rate: number) => (
@@ -232,13 +254,13 @@ export const AgentDashboard: React.FC<AgentDashboardProps> = ({
                     ),
                   },
                   {
-                    title: 'Avg Duration',
+                    title: 'Средняя длительность',
                     dataIndex: 'avgDurationMs',
                     key: 'avgDurationMs',
-                    render: (ms: number) => `${(ms / 1000).toFixed(1)}s`,
+                    render: (ms: number) => `${(ms / 1000).toFixed(1)} с`,
                   },
                   {
-                    title: 'Cost',
+                    title: 'Стоимость',
                     dataIndex: 'totalCostUsd',
                     key: 'totalCostUsd',
                     render: (cost: number) => `$${cost.toFixed(4)}`,
@@ -247,9 +269,9 @@ export const AgentDashboard: React.FC<AgentDashboardProps> = ({
               />
             </Col>
 
-            {/* Cost Breakdown */}
+            {/* Разбивка стоимости */}
             <Col xs={24} lg={8}>
-              <Title level={5}>Cost by Agent</Title>
+              <Title level={5}>Стоимость по агентам</Title>
               {costMetrics?.costByAgent?.slice(0, 5).map((item, idx) => (
                 <div key={idx} style={{ marginBottom: 12 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -265,13 +287,13 @@ export const AgentDashboard: React.FC<AgentDashboardProps> = ({
               ))}
             </Col>
 
-            {/* Running Agents Timeline */}
+            {/* Таймлайн выполняющихся агентов */}
             <Col xs={24}>
               <Title level={5}>
-                <ClockCircleOutlined /> Currently Running
+                <ClockCircleOutlined /> Сейчас выполняются
               </Title>
               {runningEvents.length === 0 ? (
-                <Text type="secondary">No agents currently running</Text>
+                <Text type="secondary">Сейчас нет выполняющихся агентов</Text>
               ) : (
                 <Timeline
                   items={runningEvents.slice(0, 5).map(event => ({
@@ -281,7 +303,7 @@ export const AgentDashboard: React.FC<AgentDashboardProps> = ({
                         <Text strong>{event.agentName}</Text>
                         <br />
                         <Text type="secondary">
-                          {event.currentStep || 'Processing...'} 
+                          {event.currentStep || 'Обработка...'}
                           {event.progressPercent !== undefined && ` - ${event.progressPercent}%`}
                         </Text>
                         {event.progressPercent !== undefined && (
@@ -300,27 +322,27 @@ export const AgentDashboard: React.FC<AgentDashboardProps> = ({
           </Row>
         )}
 
-        {/* Active Tab */}
+        {/* Вкладка активных выполнений */}
         {activeTab === 'active' && (
           <Table
             dataSource={activeExecutions}
             rowKey="eventId"
             columns={[
               {
-                title: 'Agent',
+                title: 'Агент',
                 dataIndex: 'agentName',
                 key: 'agentName',
               },
               {
-                title: 'Status',
+                title: 'Статус',
                 dataIndex: 'status',
                 key: 'status',
                 render: (status: ExecutionStatus) => (
-                  <Tag color={getStatusColor(status)}>{status}</Tag>
+                  <Tag color={getStatusColor(status)}>{statusLabels[status] ?? status}</Tag>
                 ),
               },
               {
-                title: 'Progress',
+                title: 'Прогресс',
                 dataIndex: 'progressPercent',
                 key: 'progressPercent',
                 render: (progress: number) => (
@@ -328,12 +350,12 @@ export const AgentDashboard: React.FC<AgentDashboardProps> = ({
                 ),
               },
               {
-                title: 'Current Step',
+                title: 'Текущий шаг',
                 dataIndex: 'currentStep',
                 key: 'currentStep',
               },
               {
-                title: 'Started',
+                title: 'Начато',
                 dataIndex: 'startedAt',
                 key: 'startedAt',
                 render: (time: string) => new Date(time).toLocaleTimeString(),
@@ -342,42 +364,42 @@ export const AgentDashboard: React.FC<AgentDashboardProps> = ({
           />
         )}
 
-        {/* Alerts Tab */}
+        {/* Вкладка оповещений */}
         {activeTab === 'alerts' && (
           <Table
             dataSource={alerts?.alerts || []}
             rowKey="id"
             columns={[
               {
-                title: 'Severity',
+                title: 'Важность',
                 dataIndex: 'severity',
                 key: 'severity',
                 render: (severity: Severity) => (
-                  <Tag color={getSeverityColor(severity)}>{severity}</Tag>
+                  <Tag color={getSeverityColor(severity)}>{severityLabels[severity] ?? severity}</Tag>
                 ),
               },
               {
-                title: 'Title',
+                title: 'Заголовок',
                 dataIndex: 'title',
                 key: 'title',
               },
               {
-                title: 'Agent',
+                title: 'Агент',
                 dataIndex: 'agentName',
                 key: 'agentName',
               },
               {
-                title: 'Triggered',
+                title: 'Сработало',
                 dataIndex: 'triggeredAt',
                 key: 'triggeredAt',
                 render: (time: string) => new Date(time).toLocaleString(),
               },
               {
-                title: 'Status',
+                title: 'Статус',
                 dataIndex: 'status',
                 key: 'status',
                 render: (status: string) => (
-                  <Tag>{status}</Tag>
+                  <Tag>{alertStatusLabels[status as AlertStatus] ?? status}</Tag>
                 ),
               },
             ]}

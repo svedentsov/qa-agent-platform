@@ -61,7 +61,7 @@ export const InlineEditableRequirementField: React.FC<InlineEditableRequirementF
     try {
       await onUpdate(requirementId, field, option.value);
     } catch (error) {
-      console.error('Failed to update requirement field:', error);
+      console.error('Не удалось обновить поле требования:', error);
       throw error;
     }
   }, [field, onUpdate, requirementId]);

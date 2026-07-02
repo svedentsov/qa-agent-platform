@@ -9,10 +9,19 @@ import com.svedentsov.qa.agent.ToolAgent;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
+/**
+ * Локальный read-only агент для быстрых проверочных чек-листов.
+ *
+ * <p>Агент не обращается к языковой модели и не выполняет внешние действия.
+ * Он полезен как стабильный инструмент для smoke/diagnostic сценариев, но не
+ * должен подменять смысловое E2E доказательство работы агентского runtime.</p>
+ */
 @Component
 @AgentMetadata(
         level = AgentLevel.L2,
@@ -23,6 +32,8 @@ import java.util.Objects;
 public class ReadOnlyChecklistAgent implements ToolAgent {
 
     public static final String NAME = "read-only-checklist";
+    private static final String QUESTION = "question";
+    private static final String CONTEXT = "context";
 
     @Override
     public String getName() {
@@ -31,30 +42,45 @@ public class ReadOnlyChecklistAgent implements ToolAgent {
 
     @Override
     public String getDescription() {
-        return "Возвращает быстрый read-only smoke/checklist ответ без LLM и без внешних побочных эффектов.";
+        return "Возвращает быстрый проверочный чек-лист только для чтения без языковой модели и без внешних побочных эффектов.";
     }
 
     @Override
     public boolean canHandle(AgentContext context) {
-        return context.payload().containsKey("userQuestion")
-                && context.payload().containsKey("technicalContext");
+        Map<String, Object> payload = payload(context);
+        return !text(payload.get(QUESTION), "").isBlank()
+                && payload.get(CONTEXT) != null;
     }
 
+    /**
+     * Формирует детерминированный русскоязычный чек-лист из вопроса и
+     * технического контекста.
+     */
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
-        String question = text(context.payload().get("userQuestion"), "agent-mode smoke checklist");
-        Map<String, Object> technicalContext = map(context.payload().get("technicalContext"));
-        String answer = answer(question, technicalContext);
-        return Mono.just(new AgentResult(
+        Map<String, Object> payload = payload(context);
+        String question = text(payload.get(QUESTION), "проверка агентского режима");
+        Map<String, Object> requestContext = map(payload.get(CONTEXT));
+        String answer = answer(question, requestContext);
+        AgentResult result = new AgentResult(
                 getName(),
                 AgentResult.Status.SUCCESS,
-                "Read-only checklist prepared.",
+                "Чек-лист только для чтения подготовлен.",
                 Map.of(
                         "answer", answer,
-                        "checklistType", "read-only-smoke",
-                        "technicalContext", technicalContext
+                        "checklistType", "проверка-только-для-чтения",
+                        "context", requestContext
                 )
-        ));
+        );
+        long runtimeHoldMs = runtimeHoldMs(payload.get("runtimeHoldMs"));
+        if (runtimeHoldMs <= 0) {
+            return Mono.just(result);
+        }
+        return Mono.delay(Duration.ofMillis(runtimeHoldMs)).thenReturn(result);
+    }
+
+    private Map<String, Object> payload(AgentContext context) {
+        return context == null || context.payload() == null ? Map.of() : context.payload();
     }
 
     @SuppressWarnings("unchecked")
@@ -71,40 +97,58 @@ public class ReadOnlyChecklistAgent implements ToolAgent {
         return Map.of();
     }
 
-    private String answer(String question, Map<String, Object> technicalContext) {
+    private String answer(String question, Map<String, Object> requestContext) {
         StringBuilder builder = new StringBuilder();
-        builder.append("### Read-only agent checklist\n\n")
-                .append("Запрос: `").append(question).append("`\n\n")
+        builder.append("### Чек-лист агента только для чтения\n\n")
+                .append("Запрос: `").append(humanReadableQuestion(question)).append("`\n\n")
                 .append("| Шаг | Проверка | Ожидаемый результат |\n")
                 .append("| --- | --- | --- |\n")
-                .append("| 1 | Открыть отдельный чат и включить режим `Агент` | Режим виден в toolbar, без выбора конкретного агента |\n")
-                .append("| 2 | Отправить smoke/checklist запрос | Сообщение уходит, `.agent-lozenge = 0`, появляется assistant-ответ |\n")
-                .append("| 3 | Проверить восстановление/повторный turn | История и composer остаются стабильными после ответа или reload |\n")
-                .append("| 4 | Проверить safety boundary | Внешние действия требуют dryRun/approval и не выполняются молча |\n\n");
+                .append("| 1 | Открыть отдельный чат и включить режим `Агент` | Режим виден на панели, без выбора конкретного агента |\n")
+                .append("| 2 | Отправить проверочный запрос | Сообщение отправляется, лишние метки агентов не появляются, формируется ответ ассистента |\n")
+                .append("| 3 | Проверить восстановление истории | История и поле ввода остаются стабильными после ответа или перезагрузки страницы |\n")
+                .append("| 4 | Проверить границу безопасности | Внешние действия требуют пробного режима или подтверждения и не выполняются молча |\n\n");
 
-        contextSummary(technicalContext).ifPresent(summary -> builder
+        contextSummary(requestContext).ifPresent(summary -> builder
                 .append("Контекст: ")
                 .append(summary)
                 .append("\n\n"));
 
-        builder.append("Статус: read-only маршрут выполнен без LLM-планирования и без внешних побочных эффектов.");
+        builder.append("Статус: маршрут только для чтения выполнен без планирования через языковую модель и без внешних побочных эффектов.");
         return builder.toString();
     }
 
-    private java.util.Optional<String> contextSummary(Map<String, Object> technicalContext) {
-        Object knowledgeContext = technicalContext.get("knowledgeContext");
+    private String humanReadableQuestion(String question) {
+        String result = text(question, "проверка агентского режима");
+        int taskIndex = result.indexOf("Задача:");
+        if (taskIndex >= 0) {
+            result = result.substring(taskIndex + "Задача:".length()).trim();
+        }
+        return result
+                .replace("read-only", "только для чтения")
+                .replace("smoke/checklist", "проверочный чек-лист")
+                .replace("assistant", "ассистент")
+                .replace("toolbar", "панель")
+                .replace("composer", "поле ввода")
+                .replace("reload", "перезагрузка")
+                .replace("turn", "ход")
+                .replace("dryRun/approval", "пробный режим или подтверждение")
+                .replace("safety boundary", "граница безопасности");
+    }
+
+    private Optional<String> contextSummary(Map<String, Object> requestContext) {
+        Object knowledgeContext = requestContext.get("knowledgeContext");
         if (knowledgeContext instanceof Map<?, ?> map && Boolean.TRUE.equals(map.get("available"))) {
             String sourceCount = Objects.toString(map.get("sourceCount"), "0");
             String summary = text(map.get("summary"), "");
             if (!summary.isBlank()) {
-                return java.util.Optional.of(sourceCount + " source(s), " + abbreviate(summary, 220));
+                return Optional.of(sourceCount + " источников, " + abbreviate(summary, 220));
             }
-            return java.util.Optional.of(sourceCount + " source(s)");
+            return Optional.of(sourceCount + " источников");
         }
-        if (technicalContext.containsKey("fileIds")) {
-            return java.util.Optional.of("file context selected");
+        if (requestContext.containsKey("fileIds")) {
+            return Optional.of("выбран файловый контекст");
         }
-        return java.util.Optional.empty();
+        return Optional.empty();
     }
 
     private String abbreviate(String value, int limit) {
@@ -117,5 +161,23 @@ public class ReadOnlyChecklistAgent implements ToolAgent {
     private String text(Object value, String fallback) {
         String text = value == null ? "" : Objects.toString(value, "");
         return text.isBlank() ? fallback : text;
+    }
+
+    private long runtimeHoldMs(Object value) {
+        long parsed = 0L;
+        if (value instanceof Number number) {
+            parsed = number.longValue();
+        } else if (value instanceof String string && !string.isBlank()) {
+            parsed = parseLong(string);
+        }
+        return Math.max(0L, Math.min(parsed, 5_000L));
+    }
+
+    private long parseLong(String value) {
+        try {
+            return Long.parseLong(value.trim());
+        } catch (NumberFormatException ignored) {
+            return 0L;
+        }
     }
 }

@@ -5,6 +5,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.shared.exception.RetrievalException;
 import com.svedentsov.qa.shared.metrics.MetricService;
+import io.r2dbc.postgresql.codec.Json;
 import jakarta.annotation.Nullable;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -158,9 +159,22 @@ public class DefaultVectorSearchService implements VectorSearchService {
         return new RawSearchResult(
                 id != null ? id.toString() : "",
                 (String) row.getOrDefault("content", ""),
-                (String) row.getOrDefault("metadata", "{}"),
+                metadataJson(row.get("metadata")),
                 distance instanceof Number n ? n.doubleValue() : 0.0
         );
+    }
+
+    String metadataJson(Object value) {
+        if (value == null) {
+            return "{}";
+        }
+        if (value instanceof String text) {
+            return text;
+        }
+        if (value instanceof Json json) {
+            return json.asString();
+        }
+        return value.toString();
     }
 
     private Document toDocument(RawSearchResult raw) {

@@ -1,4 +1,4 @@
-import { useState, useLayoutEffect, RefObject, useCallback, useRef } from 'react';
+import { useState, useLayoutEffect, RefObject, useCallback, useRef, DependencyList } from 'react';
 
 interface HighlightStyle {
   transform: string;
@@ -75,7 +75,7 @@ export function useSlidingHighlight(
   containerRef: RefObject<HTMLElement>,
   activeItemId: string | null,
   options: SlidingHighlightOptions = {},
-  dependencies: any[] = []
+  dependencies: DependencyList = []
 ): HighlightStyle {
   const { direction = 'horizontal', cacheKey, animate = true } = options;
   const transition = animate ? HIGHLIGHT_TRANSITION : 'none';

@@ -15,14 +15,14 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/v1/settings")
 @RequiredArgsConstructor
-@Tag(name = "System Configuration", description = "API для управления динамическими настройками приложения")
+@Tag(name = "Системная конфигурация", description = "API для управления динамическими настройками приложения")
 public class SystemSettingsController {
 
     private final SystemSettingsService settingsService;
 
     @GetMapping
     @Operation(summary = "Получить все системные настройки (YAML + DB)")
-    public Mono<Map<String, Object>> getSettings() {
+    public Mono<Map<String, String>> getSettings() {
         return settingsService.getAllSettings();
     }
 
@@ -39,7 +39,7 @@ public class SystemSettingsController {
     }
 
     @PostMapping("/test-llm")
-    @Operation(summary = "Проверить соединение с LLM (Ollama)")
+    @Operation(summary = "Проверить соединение с моделью Ollama")
     public Mono<ResponseEntity<Void>> testLlmConnection() {
         return settingsService.checkLlmConnectivity()
                 .thenReturn(ResponseEntity.ok().build());

@@ -77,7 +77,7 @@ const API_BASE = '/api/rag-test-data';
 export async function getGenerationTypes(): Promise<GenerationType[]> {
   const response = await fetch(`${API_BASE}/types`);
   if (!response.ok) {
-    throw new Error(`Failed to fetch generation types: ${response.statusText}`);
+    throw new Error(`Не удалось загрузить типы генерации: ${response.statusText}`);
   }
   return response.json();
 }
@@ -96,7 +96,7 @@ export async function generateRagTestData(request: RagTestDataRequest): Promise<
   
   if (!response.ok) {
     const error = await response.json().catch(() => ({ message: response.statusText }));
-    throw new Error(error.message || `Failed to generate data: ${response.statusText}`);
+    throw new Error(error.message || `Не удалось сгенерировать данные: ${response.statusText}`);
   }
   
   return response.json();
@@ -119,7 +119,7 @@ export async function generateByType(
   
   if (!response.ok) {
     const error = await response.json().catch(() => ({ message: response.statusText }));
-    throw new Error(error.message || `Failed to generate data: ${response.statusText}`);
+    throw new Error(error.message || `Не удалось сгенерировать данные: ${response.statusText}`);
   }
   
   return response.json();

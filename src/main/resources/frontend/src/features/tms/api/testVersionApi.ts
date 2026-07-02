@@ -11,7 +11,7 @@ const BASE_URL = '/tms/test-cases';
  * Получить историю версий тест-кейса
  */
 export const getVersionHistory = async (testCaseId: string): Promise<TestCaseVersion[]> => {
-  const response = await api.get(`${BASE_URL}/${testCaseId}/versions`);
+  const response = await api.get<TestCaseVersion[]>(`${BASE_URL}/${testCaseId}/versions`);
   return response.data;
 };
 
@@ -19,7 +19,7 @@ export const getVersionHistory = async (testCaseId: string): Promise<TestCaseVer
  * Получить конкретную версию тест-кейса
  */
 export const getVersion = async (testCaseId: string, versionNumber: number): Promise<TestCaseVersion> => {
-  const response = await api.get(`${BASE_URL}/${testCaseId}/versions/${versionNumber}`);
+  const response = await api.get<TestCaseVersion>(`${BASE_URL}/${testCaseId}/versions/${versionNumber}`);
   return response.data;
 };
 
@@ -43,7 +43,7 @@ export const getFirstVersion = async (testCaseId: string): Promise<TestCaseVersi
  * Получить количество версий тест-кейса
  */
 export const getVersionCount = async (testCaseId: string): Promise<number> => {
-  const response = await api.get(`${BASE_URL}/${testCaseId}/versions/count`);
+  const response = await api.get<number>(`${BASE_URL}/${testCaseId}/versions/count`);
   return response.data;
 };
 
@@ -57,7 +57,7 @@ export const compareVersions = async (
   version1: number,
   version2: number
 ): Promise<VersionDiff> => {
-  const response = await api.get(`${BASE_URL}/${testCaseId}/versions/compare`, {
+  const response = await api.get<VersionDiff>(`${BASE_URL}/${testCaseId}/versions/compare`, {
     params: { version1, version2 }
   });
   return response.data;
@@ -69,7 +69,7 @@ export const compareVersions = async (
  * Восстановить версию тест-кейса
  */
 export const restoreVersion = async (testCaseId: string, versionNumber: number): Promise<TestCase> => {
-  const response = await api.post(`${BASE_URL}/${testCaseId}/versions/${versionNumber}/restore`);
+  const response = await api.post<TestCase>(`${BASE_URL}/${testCaseId}/versions/${versionNumber}/restore`);
   return response.data;
 };
 

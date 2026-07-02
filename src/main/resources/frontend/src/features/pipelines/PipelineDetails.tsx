@@ -2,10 +2,12 @@ import React, { FC, useState, useEffect, useRef, useCallback } from 'react';
 import { GitBranch, BarChart3, History, Loader2, Play, AlertCircle, CheckCircle, XCircle, Clock } from 'lucide-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { api } from '../../api';
-import { PipelineDefinition, PipelineStats, PipelineExecution, AgentResult } from '../../types';
+import type { AgentResult } from '../agents/types';
+import type { PipelineDefinition, PipelineExecution, PipelineStats } from './types/pipelineApiTypes';
 import toast from 'react-hot-toast';
 import { usePageTitleStore } from '../../state/usePageTitleStore';
 import { usePipelinesStore } from './usePipelinesStore';
+import { parsePipelineRunArguments, pipelineRunArgumentsErrorMessage } from './pipelineRunArguments';
 import { PipelineGraph } from './components/PipelineGraph';
 import { PipelineStatsChart } from './components/PipelineStatsChart';
 import { PipelineDetailsToolbar } from './components/PipelineDetailsToolbar';
@@ -158,10 +160,10 @@ const RunView: FC<{ pipeline: PipelineDefinition }> = ({ pipeline }) => {
 
     const handleRun = () => {
         try {
-            const args = JSON.parse(input);
+            const args = parsePipelineRunArguments(input);
             runPipeline(pipeline.name, args);
-        } catch (e) {
-            toast.error('Некорректный JSON');
+        } catch (error) {
+            toast.error(pipelineRunArgumentsErrorMessage(error));
         }
     };
 

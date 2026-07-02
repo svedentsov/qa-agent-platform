@@ -18,14 +18,14 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/v1/sdlc")
 @RequiredArgsConstructor
-@Tag(name = "SDLC Orchestrator", description = "Единый языковой интерфейс для управления QA-процессами")
+@Tag(name = "SDLC-оркестратор", description = "Единый языковой интерфейс для управления QA-процессами")
 public class SdlcController {
 
     private final AgentOrchestratorService orchestratorService;
 
     @PostMapping("/execute")
     @Operation(summary = "Выполнить высокоуровневую SDLC-задачу",
-            description = "Принимает задачу на естественном языке (например, 'провести полный аудит безопасности'). AI-планировщик сам выберет и запустит необходимые инструменты или конвейеры.")
+            description = "Принимает задачу на естественном языке (например, 'провести полный аудит безопасности'). ИИ-планировщик сам выберет и запустит необходимые инструменты или конвейеры.")
     public Mono<List<AgentResult>> executeSdlcGoal(@Valid @RequestBody SdlcRequest request) {
         return orchestratorService.invokeWorkflow(request.goal(), request.toAgentContext());
     }

@@ -11,6 +11,7 @@ import com.svedentsov.qa.orchestration.dto.UniversalRequest;
 import com.svedentsov.qa.orchestration.dto.UniversalResponse;
 import com.svedentsov.qa.orchestration.dto.UniversalSyncResponse;
 import com.svedentsov.qa.orchestration.handlers.IntentHandler;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeContextKeys;
 import com.svedentsov.qa.tms.agent.skills.AgentSkillResult;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -121,7 +122,7 @@ public class DirectInvocationHandler implements IntentHandler {
 
     private AgentContext buildDirectContext(UniversalRequest request, String fullQuery, String agentName, String userGoal) {
         Map<String, Object> payload = new HashMap<>(request.toAgentContext().payload());
-        payload.put("query", fullQuery);
+        payload.put(AgentRuntimeContextKeys.QUERY, fullQuery);
         payload.put("directAgentName", agentName);
         payload.put("userGoal", userGoal);
         payload.put("message", userGoal);
@@ -129,8 +130,8 @@ public class DirectInvocationHandler implements IntentHandler {
         payload.putIfAbsent("input", userGoal);
         payload.putIfAbsent("text", userGoal);
         payload.putIfAbsent("content", userGoal);
-        payload.putIfAbsent("userQuestion", userGoal);
-        payload.putIfAbsent("technicalContext", directTechnicalContext(request, fullQuery, agentName, userGoal));
+        payload.putIfAbsent(AgentRuntimeContextKeys.QUESTION, userGoal);
+        payload.putIfAbsent(AgentRuntimeContextKeys.CONTEXT, directRequestContext(request, fullQuery, agentName, userGoal));
         if ("accessibility-auditor".equals(agentName)) {
             payload.putIfAbsent("htmlContent", extractHtmlContent(userGoal));
         }
@@ -141,14 +142,14 @@ public class DirectInvocationHandler implements IntentHandler {
                 .build();
     }
 
-    private Map<String, Object> directTechnicalContext(
+    private Map<String, Object> directRequestContext(
             UniversalRequest request,
             String fullQuery,
             String agentName,
             String userGoal
     ) {
         Map<String, Object> context = new LinkedHashMap<>();
-        context.put("query", fullQuery);
+        context.put(AgentRuntimeContextKeys.QUERY, fullQuery);
         context.put("directAgentName", agentName);
         context.put("userGoal", userGoal);
         context.put("mode", request.mode() == null ? null : request.mode().name());
@@ -189,7 +190,7 @@ public class DirectInvocationHandler implements IntentHandler {
                 payload.putAll(parsed);
             }
         } catch (Exception e) {
-            log.debug("Текст прямого вызова не является JSON payload: {}", e.getMessage());
+            log.debug("Текст прямого вызова не является полезной нагрузкой JSON: {}", e.getMessage());
         }
     }
 
@@ -238,10 +239,7 @@ public class DirectInvocationHandler implements IntentHandler {
     }
 
     private String summaryOrStatus(AgentResult result) {
-        if (result.summary() != null && !result.summary().isBlank()) {
-            return result.summary();
-        }
-        return "Статус: " + result.status();
+        return AgentResultText.summaryOrStatus(result);
     }
 
     private String primaryText(AgentResult result) {

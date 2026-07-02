@@ -64,14 +64,14 @@ class AiAgentTestingStructureServiceTest {
     void returnsDiagnosticsWithRegisteredAndMissingDependencies() {
         AiAgentTestingSkill executableSkill = new TestSkill(
                 "policy-compliance",
-                "Policy constraints validation",
+                "Проверка ограничений политики",
                 AgentTestingDomain.QUALITY_GATE,
                 Set.of(QualitySignal.POLICY_COMPLIANCE),
                 Set.of("policy-constraint")
         );
         AiAgentTestingSkill nonExecutableSkill = new TestSkill(
                 "risk-signal-synthesis",
-                "Risk signal synthesis",
+                "Сведение сигналов риска",
                 AgentTestingDomain.RISK_ANALYTICS,
                 Set.of(QualitySignal.TRACEABILITY, QualitySignal.COST),
                 Set.of("scenario-history", "policy-constraint")
@@ -79,12 +79,12 @@ class AiAgentTestingStructureServiceTest {
 
         AiAgentTestingTool<Void, String> policyTool = new TestTool(
                 "policy-constraint",
-                "Policy tool",
+                "Инструмент политик",
                 Set.of(QualitySignal.POLICY_COMPLIANCE)
         );
         AiAgentTestingTool<Void, String> schemaTool = new TestTool(
                 "scenario-history",
-                "History analyzer",
+                "Анализатор истории",
                 Set.of(QualitySignal.TRACEABILITY)
         );
 

@@ -24,7 +24,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/agentops/runs")
 @RequiredArgsConstructor
-@Tag(name = "AgentOps Failure Diagnostics", description = "Failure diagnostics workspace for AgentOps runs")
+@Tag(name = "Диагностика ошибок AgentOps", description = "Рабочая область диагностики ошибок запусков AgentOps")
 public class FailureDiagnosticsController {
 
     private final FailureDiagnosticsService diagnosticsService;
@@ -32,7 +32,7 @@ public class FailureDiagnosticsController {
     private final AgentOpsPermissionService permissionService;
 
     @GetMapping("/{runId}/failure-diagnostics")
-    @Operation(summary = "Get failure diagnostics for an AgentOps run")
+    @Operation(summary = "Получить диагностику ошибки запуска AgentOps")
     public Mono<FailureDiagnosticsResponse> getFailureDiagnostics(
             @PathVariable UUID runId,
             @RequestParam(required = false) UUID modelVersionId,
@@ -51,7 +51,7 @@ public class FailureDiagnosticsController {
     }
 
     @PostMapping("/{runId}/retry")
-    @Operation(summary = "Retry a failed AgentOps run")
+    @Operation(summary = "Повторить неуспешный запуск AgentOps")
     public Mono<ResponseEntity<FailureDiagnosticsRetryResponse>> retry(
             @PathVariable UUID runId,
             @RequestBody(required = false) FailureDiagnosticsRetryRequest request

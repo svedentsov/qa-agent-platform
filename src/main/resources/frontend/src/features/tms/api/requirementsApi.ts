@@ -44,11 +44,9 @@ export type SourceType =
   | 'MANUAL';
 
 export type LinkType = 
-  | 'VALIDATES' 
-  | 'COVERS' 
-  | 'REFERENCES' 
-  | 'IMPLEMENTS' 
-  | 'RELATED_TO';
+  | 'COVERS'
+  | 'PARTIALLY_COVERS'
+  | 'RELATED';
 
 export interface RequirementDto {
   id: string;
@@ -132,7 +130,7 @@ export interface TestCaseColumn {
 export interface MatrixCell {
   requirementId: string;
   testCaseId: string;
-  linkType: string;
+  linkType: LinkType;
   confidence: number;
   linkedBy: string;
 }
@@ -206,7 +204,7 @@ export interface ChecklistDraftResponse {
 export interface CreateLinkRequest {
   requirementId: string;
   testCaseId: string;
-  linkType: string;
+  linkType: LinkType;
   reason?: string;
   confidence?: number;
 }
@@ -223,7 +221,7 @@ const BASE_URL = '/tms/requirements';
  * Получить все требования проекта
  */
 export async function getProjectRequirements(projectId: string): Promise<RequirementDto[]> {
-  const response = await api.get(`${BASE_URL}/project/${projectId}`);
+  const response = await api.get<RequirementDto[]>(`${BASE_URL}/project/${projectId}`);
   return response.data;
 }
 
@@ -231,7 +229,7 @@ export async function getProjectRequirements(projectId: string): Promise<Require
  * Получить требование по ID
  */
 export async function getRequirement(id: string): Promise<RequirementDto> {
-  const response = await api.get(`${BASE_URL}/${id}`);
+  const response = await api.get<RequirementDto>(`${BASE_URL}/${id}`);
   return response.data;
 }
 
@@ -241,7 +239,7 @@ export async function getRequirement(id: string): Promise<RequirementDto> {
 export async function createRequirement(
   dto: CreateRequirementRequest
 ): Promise<RequirementDto> {
-  const response = await api.post(`${BASE_URL}`, dto);
+  const response = await api.post<RequirementDto>(`${BASE_URL}`, dto);
   return response.data;
 }
 
@@ -249,7 +247,7 @@ export async function createRequirement(
  * Утвердить требование
  */
 export async function approveRequirement(id: string): Promise<RequirementDto> {
-  const response = await api.put(`${BASE_URL}/${id}/approve`);
+  const response = await api.put<RequirementDto>(`${BASE_URL}/${id}/approve`);
   return response.data;
 }
 
@@ -257,7 +255,7 @@ export async function approveRequirement(id: string): Promise<RequirementDto> {
  * Отклонить требование
  */
 export async function rejectRequirement(id: string): Promise<RequirementDto> {
-  const response = await api.put(`${BASE_URL}/${id}/reject`);
+  const response = await api.put<RequirementDto>(`${BASE_URL}/${id}/reject`);
   return response.data;
 }
 
@@ -268,7 +266,7 @@ export async function updateRequirement(
   id: string,
   dto: Partial<Omit<RequirementDto, 'id' | 'createdAt' | 'createdBy' | 'updatedAt' | 'updatedBy'>>
 ): Promise<RequirementDto> {
-  const response = await api.put(`${BASE_URL}/${id}`, dto);
+  const response = await api.put<RequirementDto>(`${BASE_URL}/${id}`, dto);
   return response.data;
 }
 
@@ -276,21 +274,21 @@ export async function updateRequirement(
  * Удалить требование
  */
 export async function deleteRequirement(id: string): Promise<void> {
-  await api.delete(`${BASE_URL}/${id}`);
+  await api.delete<void>(`${BASE_URL}/${id}`);
 }
 
-// ==================== AI Extraction ====================
+// ==================== Извлечение через ИИ ====================
 
 /**
- * Извлечь требования из текста документа с помощью AI
+ * Извлечь требования из текста документа с помощью ИИ
  */
 export async function extractRequirements(request: ExtractRequest): Promise<AgentResult> {
-  const response = await api.post(`${BASE_URL}/extract`, request);
+  const response = await api.post<AgentResult>(`${BASE_URL}/extract`, request);
   return response.data;
 }
 
 /**
- * Извлечь требования из файла с помощью AI
+ * Извлечь требования из файла с помощью ИИ
  */
 export async function extractRequirementsFromFile(
   file: File,
@@ -304,17 +302,17 @@ export async function extractRequirementsFromFile(
     formData.append('sourceId', sourceId);
   }
 
-  const response = await api.post(`${BASE_URL}/extract/file`, formData, {
+  const response = await api.post<AgentResult>(`${BASE_URL}/extract/file`, formData, {
     headers: { 'Content-Type': 'multipart/form-data' }
   });
   return response.data;
 }
 
 /**
- * Сопоставить требования с тест-кейсами с помощью AI
+ * Сопоставить требования с тест-кейсами с помощью ИИ
  */
 export async function matchRequirements(request: MatchRequest, signal?: AbortSignal): Promise<AgentResult> {
-  const response = await api.post(`${BASE_URL}/match`, request, { signal });
+  const response = await api.post<AgentResult>(`${BASE_URL}/match`, request, { signal });
   return response.data;
 }
 
@@ -322,7 +320,7 @@ export async function matchRequirements(request: MatchRequest, signal?: AbortSig
  * Отменить задачу сопоставления требований
  */
 export async function cancelMatchTask(taskId: string): Promise<{ cancelled: boolean; message: string }> {
-  const response = await api.delete(`${BASE_URL}/match/${taskId}`);
+  const response = await api.delete<{ cancelled: boolean; message: string }>(`${BASE_URL}/match/${taskId}`);
   return response.data;
 }
 
@@ -330,7 +328,7 @@ export async function cancelMatchTask(taskId: string): Promise<{ cancelled: bool
  * Проверить статус задачи сопоставления требований
  */
 export async function getMatchTaskStatus(taskId: string): Promise<{ taskId: string; status: 'RUNNING' | 'COMPLETED' | 'CANCELLED' }> {
-  const response = await api.get(`${BASE_URL}/match/${taskId}/status`);
+  const response = await api.get<{ taskId: string; status: 'RUNNING' | 'COMPLETED' | 'CANCELLED' }>(`${BASE_URL}/match/${taskId}/status`);
   return response.data;
 }
 
@@ -338,7 +336,7 @@ export async function getMatchTaskStatus(taskId: string): Promise<{ taskId: stri
  * Сопоставить одно требование с тест-кейсами
  */
 export async function matchSingleRequirement(requirementId: string): Promise<AgentResult> {
-  const response = await api.post(`${BASE_URL}/${requirementId}/match-tests`);
+  const response = await api.post<AgentResult>(`${BASE_URL}/${requirementId}/match-tests`);
   return response.data;
 }
 
@@ -346,7 +344,7 @@ export async function matchSingleRequirement(requirementId: string): Promise<Age
  * Полный цикл: извлечь требования и сопоставить с тест-кейсами
  */
 export async function extractAndMatch(request: ExtractRequest): Promise<AgentResult> {
-  const response = await api.post(`${BASE_URL}/extract-and-match`, request);
+  const response = await api.post<AgentResult>(`${BASE_URL}/extract-and-match`, request);
   return response.data;
 }
 
@@ -356,7 +354,7 @@ export async function extractAndMatch(request: ExtractRequest): Promise<AgentRes
 export async function generateDraftsFromRequirements(
   request: GenerateDraftsFromRequirementsRequest
 ): Promise<ChecklistDraftResponse> {
-  const response = await api.post(`${BASE_URL}/generate-drafts`, request);
+  const response = await api.post<ChecklistDraftResponse>(`${BASE_URL}/generate-drafts`, request);
   return response.data;
 }
 
@@ -366,7 +364,7 @@ export async function generateDraftsFromRequirements(
  * Получить связи требования с тест-кейсами
  */
 export async function getRequirementLinks(requirementId: string): Promise<RequirementLinkDto[]> {
-  const response = await api.get(`${BASE_URL}/${requirementId}/links`);
+  const response = await api.get<RequirementLinkDto[]>(`${BASE_URL}/${requirementId}/links`);
   return response.data;
 }
 
@@ -374,7 +372,7 @@ export async function getRequirementLinks(requirementId: string): Promise<Requir
  * Получить связи тест-кейса с требованиями
  */
 export async function getTestCaseRequirementLinks(testCaseId: string): Promise<RequirementLinkDto[]> {
-  const response = await api.get(`${BASE_URL}/test-case/${testCaseId}/links`);
+  const response = await api.get<RequirementLinkDto[]>(`${BASE_URL}/test-case/${testCaseId}/links`);
   return response.data;
 }
 
@@ -382,18 +380,18 @@ export async function getTestCaseRequirementLinks(testCaseId: string): Promise<R
  * Создать связь вручную
  */
 export async function createLink(request: CreateLinkRequest): Promise<RequirementLinkDto> {
-  const response = await api.post(`${BASE_URL}/links`, request);
+  const response = await api.post<RequirementLinkDto>(`${BASE_URL}/links`, request);
   return response.data;
 }
 
 /**
- * Оценить уверенность связи с помощью AI
+ * Оценить уверенность связи с помощью ИИ
  */
 export async function evaluateLink(
   requirementId: string,
   testCaseId: string
 ): Promise<{ confidence: number; reason: string; evidence: string[] }> {
-  const response = await api.post(`${BASE_URL}/links/evaluate`, {
+  const response = await api.post<{ confidence: number; reason: string; evidence: string[] }>(`${BASE_URL}/links/evaluate`, {
     requirementId,
     testCaseId
   });
@@ -404,7 +402,7 @@ export async function evaluateLink(
  * Удалить связь
  */
 export async function deleteLink(linkId: string): Promise<void> {
-  await api.delete(`${BASE_URL}/links/${linkId}`);
+  await api.delete<void>(`${BASE_URL}/links/${linkId}`);
 }
 
 // ==================== Matrix & Stats ====================
@@ -413,7 +411,7 @@ export async function deleteLink(linkId: string): Promise<void> {
  * Получить матрицу трассировки проекта
  */
 export async function getTraceabilityMatrix(projectId: string): Promise<TraceabilityMatrixDto> {
-  const response = await api.get(`${BASE_URL}/project/${projectId}/matrix`);
+  const response = await api.get<TraceabilityMatrixDto>(`${BASE_URL}/project/${projectId}/matrix`);
   return response.data;
 }
 
@@ -421,7 +419,7 @@ export async function getTraceabilityMatrix(projectId: string): Promise<Traceabi
  * Получить непокрытые требования проекта
  */
 export async function getUncoveredRequirements(projectId: string): Promise<RequirementDto[]> {
-  const response = await api.get(`${BASE_URL}/project/${projectId}/uncovered`);
+  const response = await api.get<RequirementDto[]>(`${BASE_URL}/project/${projectId}/uncovered`);
   return response.data;
 }
 
@@ -429,7 +427,7 @@ export async function getUncoveredRequirements(projectId: string): Promise<Requi
  * Получить статистику покрытия требований
  */
 export async function getCoverageStats(projectId: string): Promise<CoverageStats> {
-  const response = await api.get(`${BASE_URL}/project/${projectId}/stats`);
+  const response = await api.get<CoverageStats>(`${BASE_URL}/project/${projectId}/stats`);
   return response.data;
 }
 
@@ -476,11 +474,9 @@ export function getRequirementStatusLabel(status: RequirementStatus): string {
 
 export function getLinkTypeLabel(linkType: LinkType): string {
   const labels: Record<LinkType, string> = {
-    VALIDATES: 'Проверяет',
     COVERS: 'Покрывает',
-    REFERENCES: 'Ссылается',
-    IMPLEMENTS: 'Реализует',
-    RELATED_TO: 'Связано'
+    PARTIALLY_COVERS: 'Частично покрывает',
+    RELATED: 'Связано'
   };
   return labels[linkType] || linkType;
 }

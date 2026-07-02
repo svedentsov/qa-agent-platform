@@ -27,5 +27,5 @@ export { TestingPageSkeleton } from './TestingPageSkeleton';
 export { InfoCard } from './InfoCard';
 export { InfoRow } from './InfoRow';
 
-// AI компоненты
+// ИИ-компоненты
 export { AIReviewPanel } from '../AIReviewPanel';

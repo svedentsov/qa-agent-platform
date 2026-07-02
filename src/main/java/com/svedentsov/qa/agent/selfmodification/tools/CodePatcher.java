@@ -1,6 +1,7 @@
 package com.svedentsov.qa.agent.selfmodification.tools;
 
 import com.svedentsov.qa.agent.selfmodification.model.ModificationResult;
+import com.svedentsov.qa.orchestration.runtime.AgentSafePathValidator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -23,6 +24,8 @@ import java.time.Instant;
 @Component
 @RequiredArgsConstructor
 public class CodePatcher {
+
+    private final AgentSafePathValidator safePathValidator;
 
     @Value("${app.project.base-path:./}")
     private String projectBasePath;
@@ -240,11 +243,13 @@ public class CodePatcher {
     }
 
     private Path resolvePath(String filePath) {
-        Path path = Paths.get(filePath);
-        if (path.isAbsolute()) {
-            return path;
-        }
-        return Paths.get(projectBasePath).resolve(filePath);
+        AgentSafePathValidator.SafePathDecision decision = safePathValidator.resolveUnderRoot(
+                Paths.get(projectBasePath),
+                filePath,
+                "patchFilePath"
+        );
+        decision.requireAccepted();
+        return Path.of(decision.normalized());
     }
 
     private String createBackup(Path filePath) {

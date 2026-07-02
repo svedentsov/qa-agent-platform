@@ -195,6 +195,7 @@ public class LlmClient {
     private OllamaChatOptions buildOptions(String modelName, boolean isJson) {
         OllamaChatOptions options = new OllamaChatOptions();
         options.setModel(modelName);
+        options.setInternalToolExecutionEnabled(false);
         if (isJson) {
             options.setFormat("json");
         }

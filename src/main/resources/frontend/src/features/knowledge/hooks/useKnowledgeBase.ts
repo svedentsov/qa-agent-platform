@@ -1,9 +1,11 @@
-import { useState, useMemo, useCallback, useRef } from 'react';
+import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import * as knowledgeApi from '../api/knowledgeApi';
 import * as spaceApi from '../api/spaceApi';
-import { KnowledgePage, FileDto, Page } from '../../../types';
+import type { Page } from '../../../types';
+import type { FileDto } from '../types/fileApiTypes';
+import type { KnowledgePage } from '../types/knowledgeApiTypes';
 import { UnifiedItem, TypeFilter, DateFilter, SortBy, SortDirection, KnowledgeStats, PaginationState } from '../types';
 import { naturalCompare } from '../utils';
 
@@ -41,15 +43,29 @@ export function useKnowledgeBase(
         refetchInterval: (query) => query.state.data?.some(p => p.status === 'INDEXING') ? 3000 : false
     });
 
-    const { data: filesPage, isLoading: isLoadingFiles } = useQuery<Page<FileDto>>({
-        queryKey: ['files', filePagination.page, filePagination.size, searchTerm],
+    const { data: filesSummaryPage, isLoading: isLoadingFilesSummary } = useQuery<Page<FileDto>>({
+        queryKey: ['files', 'summary', searchTerm],
         queryFn: () => knowledgeApi.getFiles({
-            page: filePagination.page,
-            size: filePagination.size,
+            page: 0,
+            size: 1,
             sort: 'createdAt',
             direction: 'DESC',
             query: searchTerm
         })
+    });
+
+    const allFilesFetchSize = Math.max(filesSummaryPage?.totalElements ?? 1, 1);
+
+    const { data: filesPage, isLoading: isLoadingFiles } = useQuery<Page<FileDto>>({
+        queryKey: ['files', 'all', searchTerm, allFilesFetchSize],
+        queryFn: () => knowledgeApi.getFiles({
+            page: 0,
+            size: allFilesFetchSize,
+            sort: 'createdAt',
+            direction: 'DESC',
+            query: searchTerm
+        }),
+        enabled: !!filesSummaryPage
     });
 
     const spaceItemIds = useMemo(() => {
@@ -176,6 +192,21 @@ export function useKnowledgeBase(
         };
     }, [filteredAndSortedItems]);
 
+    const totalItems = filteredAndSortedItems.length;
+    const totalPaginationPages = totalItems > 0 ? Math.ceil(totalItems / filePagination.size) : 0;
+    const currentPage = Math.min(filePagination.page, Math.max(totalPaginationPages - 1, 0));
+
+    const paginatedItems = useMemo(() => {
+        const startIndex = currentPage * filePagination.size;
+        return filteredAndSortedItems.slice(startIndex, startIndex + filePagination.size);
+    }, [currentPage, filePagination.size, filteredAndSortedItems]);
+
+    useEffect(() => {
+        if (filePagination.page !== currentPage) {
+            setFilePagination(prev => ({ ...prev, page: currentPage }));
+        }
+    }, [currentPage, filePagination.page]);
+
     const handleSort = useCallback((column: SortBy) => {
         if (sortBy === column) {
             setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc');
@@ -268,7 +299,7 @@ export function useKnowledgeBase(
                     await new Promise(r => setTimeout(r, 200));
                 }
             } catch (e) {
-                console.error(`Failed to download ${item.title}`, e);
+                console.error(`Не удалось скачать ${item.title}`, e);
             }
         }
 
@@ -362,12 +393,21 @@ export function useKnowledgeBase(
     );
 
     const handleSelectAll = useCallback(() => {
-        if (selectedIds.size === filteredAndSortedItems.length) {
-            setSelectedIds(new Set());
-        } else {
-            setSelectedIds(new Set(filteredAndSortedItems.map(i => i.id)));
-        }
-    }, [selectedIds.size, filteredAndSortedItems]);
+        const visibleIds = paginatedItems.map(i => i.id);
+        const allVisibleSelected = visibleIds.length > 0 && visibleIds.every(id => selectedIds.has(id));
+
+        setSelectedIds(prev => {
+            const next = new Set(prev);
+
+            if (allVisibleSelected) {
+                visibleIds.forEach(id => next.delete(id));
+            } else {
+                visibleIds.forEach(id => next.add(id));
+            }
+
+            return next;
+        });
+    }, [paginatedItems, selectedIds]);
 
     const handleSelectRow = useCallback((id: string) => {
         const newSelected = new Set(selectedIds);
@@ -396,7 +436,7 @@ export function useKnowledgeBase(
         }
     }, [deletePageMutation, deleteFileMutation]);
 
-    const isLoading = isLoadingPages || isLoadingFiles;
+    const isLoading = isLoadingPages || isLoadingFilesSummary || isLoadingFiles;
 
     return {
         // State
@@ -408,11 +448,14 @@ export function useKnowledgeBase(
         sortDirection,
         filePagination,
         filteredAndSortedItems,
+        paginatedItems,
         stats,
         hasSelectedFailed,
         isLoading,
         fileInputRef,
-        totalPages: filesPage?.totalPages || 0,
+        currentPage,
+        totalPages: totalPaginationPages,
+        totalItems,
 
         // Setters
         setTypeFilter,

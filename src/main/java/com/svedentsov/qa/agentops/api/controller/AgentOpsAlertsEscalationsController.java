@@ -103,7 +103,7 @@ public class AgentOpsAlertsEscalationsController {
     }
 
     @PostMapping("/rules/dry-run")
-    @Operation(summary = "Проверить правила алертов на сохраненной scorecard без создания алертов")
+    @Operation(summary = "Проверить правила алертов на сохраненной оценочной карте без создания алертов")
     public Mono<AgentOpsAlertDryRunResponse> dryRunRules(
             @RequestBody AgentOpsAlertDryRunRequest request
     ) {

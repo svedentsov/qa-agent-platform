@@ -5,6 +5,7 @@ import lombok.*;
 import com.svedentsov.qa.orchestration.dto.InteractionMode;
 import com.svedentsov.qa.orchestration.dto.PromptUsageDto;
 import com.svedentsov.qa.rag.domain.model.SourceCitation;
+import io.r2dbc.postgresql.codec.Json;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Version;
@@ -65,7 +66,7 @@ public class ChatMessage {
     private List<PromptUsageDto> promptUsages;
 
     @Column("workflow_trace")
-    private List<Map<String, Object>> workflowTrace;
+    private Json workflowTrace;
 
     @Column("source_citations")
     private List<SourceCitation> sourceCitations;

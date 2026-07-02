@@ -12,6 +12,7 @@ import com.svedentsov.qa.agent.dashboard.model.AlertDto.AlertRuleDto;
 import com.svedentsov.qa.agent.dashboard.model.AlertDto.AlertRuleRequest;
 import com.svedentsov.qa.agent.dashboard.model.AlertDto.AlertStatus;
 import com.svedentsov.qa.agent.dashboard.model.AlertDto.Severity;
+import com.svedentsov.qa.agent.dashboard.model.AlertStatsResponse;
 import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -33,7 +34,6 @@ import reactor.core.publisher.Mono;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/agents")
@@ -111,7 +111,7 @@ public class AgentMetricsController {
 
     @GetMapping("/alerts/stats")
     @Operation(summary = "Get alert stats")
-    public Mono<Map<String, Object>> getAlertStats() {
+    public Mono<AlertStatsResponse> getAlertStats() {
         return alertService.getAlertStats();
     }
 

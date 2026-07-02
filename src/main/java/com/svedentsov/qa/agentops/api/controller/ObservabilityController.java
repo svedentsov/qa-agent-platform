@@ -25,30 +25,30 @@ import java.util.UUID;
 @RequestMapping("/api/v1/agentops/observability")
 @RequiredArgsConstructor
 @Slf4j
-@Tag(name = "AgentOps Observability", description = "API for cost and performance observability dashboards")
+@Tag(name = "Наблюдаемость AgentOps", description = "API для панелей наблюдаемости стоимости и производительности")
 public class ObservabilityController {
 
     private final ObservabilityDashboardService dashboardService;
     private final MetricService metricService;
 
     @GetMapping("/cost-performance")
-    @Operation(summary = "Get aggregated observability dashboard for cost and performance")
+    @Operation(summary = "Получить агрегированную панель наблюдаемости стоимости и производительности")
     public Mono<ResponseEntity<CostPerformanceDashboardResponse>> getCostPerformance(
-            @Parameter(description = "Period start")
+            @Parameter(description = "Начало периода")
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant start,
-            @Parameter(description = "Period end")
+            @Parameter(description = "Конец периода")
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant end,
-            @Parameter(description = "Compare period start")
+            @Parameter(description = "Начало периода сравнения")
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant compareStart,
-            @Parameter(description = "Compare period end")
+            @Parameter(description = "Конец периода сравнения")
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant compareEnd,
-            @Parameter(description = "Granularity: hour|day|week")
+            @Parameter(description = "Детализация: час|день|неделя")
             @RequestParam(defaultValue = "day") String granularity,
-            @Parameter(description = "Project id")
+            @Parameter(description = "Идентификатор проекта")
             @RequestParam(required = false) UUID projectId,
-            @Parameter(description = "Agent group filter")
+            @Parameter(description = "Фильтр группы агентов")
             @RequestParam(required = false) String agentGroup,
-            @Parameter(description = "Model filter")
+            @Parameter(description = "Фильтр модели")
             @RequestParam(required = false) String model,
             ServerWebExchange exchange
     ) {
@@ -65,14 +65,14 @@ public class ObservabilityController {
                 .model(model)
                 .build();
 
-        log.info("AgentOps cost-performance request: requestId={}, start={}, end={}, projectId={}, granularity={}",
+        log.info("Запрос стоимости и производительности AgentOps: requestId={}, start={}, end={}, projectId={}, granularity={}",
                 requestId, start, end, projectId, granularity);
 
         return dashboardService.getCostPerformanceDashboard(query)
                 .map(ResponseEntity::ok)
                 .doOnError(IllegalArgumentException.class, e ->
                 {
-                    log.warn("AgentOps cost-performance bad request: requestId={}, reason={}", requestId, e.getMessage());
+                    log.warn("Некорректный запрос стоимости и производительности AgentOps: requestId={}, причина={}", requestId, e.getMessage());
                     metricService.incrementAgentOpsError("/cost-performance", 400);
                 })
                 .onErrorResume(IllegalArgumentException.class, e -> Mono.just(ResponseEntity.badRequest().build()));

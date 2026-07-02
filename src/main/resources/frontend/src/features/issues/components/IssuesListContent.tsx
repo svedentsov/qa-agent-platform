@@ -54,7 +54,7 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
 
   const viewModeOptions = useMemo<ToggleOption[]>(() => ([
     { id: 'table', label: 'Таблица', icon: <Table size={16} />, iconOnly: true },
-    { id: 'kanban', label: 'Kanban', icon: <LayoutGrid size={16} />, iconOnly: true }
+    { id: 'kanban', label: 'Канбан', icon: <LayoutGrid size={16} />, iconOnly: true }
   ]), []);
 
   const handleViewModeChange = useCallback((mode: string) => {
@@ -110,7 +110,7 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
       await bulkCloneIssues(Array.from(selectedIds));
       clearSelection();
     } catch (err) {
-      console.error('Error cloning selected issues:', err);
+      console.error('Не удалось клонировать выбранные задачи:', err);
     }
   }, [selectedCount, selectedIds, bulkCloneIssues, clearSelection]);
 
@@ -121,7 +121,7 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
       await bulkDeleteIssues(Array.from(selectedIds));
       clearSelection();
     } catch (err) {
-      console.error('Error deleting selected issues:', err);
+      console.error('Не удалось удалить выбранные задачи:', err);
     }
   }, [selectedCount, selectedIds, bulkDeleteIssues, clearSelection]);
 
@@ -136,7 +136,7 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
       await bulkUpdateStatus(Array.from(selectedIds), newStatus as IssueStatus);
       clearSelection();
     } catch (err) {
-      console.error('Error updating status:', err);
+      console.error('Не удалось обновить статус:', err);
     }
   }, [selectedCount, selectedIds, bulkUpdateStatus, clearSelection]);
 
@@ -148,7 +148,7 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
       await bulkUpdateAssignee(Array.from(selectedIds), assigneeId || null);
       clearSelection();
     } catch (err) {
-      console.error('Error updating assignee:', err);
+      console.error('Не удалось обновить исполнителя:', err);
     }
   }, [selectedCount, selectedIds, bulkUpdateAssignee, clearSelection]);
 
@@ -160,7 +160,7 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
     try {
       await cloneIssue(issue.id);
     } catch (err) {
-      console.error('Error cloning issue:', err);
+      console.error('Не удалось клонировать задачу:', err);
     }
   }, [cloneIssue]);
 
@@ -169,7 +169,7 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
     try {
       await deleteIssue(issue.id);
     } catch (err) {
-      console.error('Error deleting issue:', err);
+      console.error('Не удалось удалить задачу:', err);
     }
   }, [deleteIssue]);
 
@@ -183,7 +183,7 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
     try {
       await bulkDeleteIssues(bulkIssues.map(i => i.id));
     } catch (err) {
-      console.error('Error bulk deleting issues:', err);
+      console.error('Не удалось массово удалить задачи:', err);
     }
   }, [bulkDeleteIssues]);
 
@@ -203,7 +203,7 @@ export const IssuesListContent: React.FC<IssuesListContentProps> = ({
         await searchIssues(searchRequest);
         hasLoadedOnceRef.current = true;
       } catch (err) {
-        console.error('Error loading issues:', err);
+        console.error('Не удалось загрузить задачи:', err);
       }
     };
 

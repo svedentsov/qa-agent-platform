@@ -2,18 +2,20 @@
  * API слой для работы с базой знаний
  */
 import { api as coreApi } from '../../../api';
-import {
+import type {
     CreatePageTreeNodeRequest,
-    FileDto,
     KnowledgePage,
     KnowledgePageTreeNode,
     MovePageTreeNodeRequest,
-    Page,
-    UpdateFileMimeTypeRequest,
-    UpdateFileSpaceRequest,
     UpdateKnowledgePageTitleRequest,
     UpdateKnowledgePageSpaceRequest,
-} from '../../../types';
+} from '../types/knowledgeApiTypes';
+import type {
+    FileDto,
+    UpdateFileMimeTypeRequest,
+    UpdateFileSpaceRequest,
+} from '../types/fileApiTypes';
+import type { Page } from '../../../types';
 
 /**
  * Получить список страниц базы знаний

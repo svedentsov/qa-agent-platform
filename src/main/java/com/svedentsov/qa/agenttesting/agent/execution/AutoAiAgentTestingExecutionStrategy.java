@@ -44,7 +44,7 @@ public class AutoAiAgentTestingExecutionStrategy extends AbstractAiAgentTestingE
         if (selected.isEmpty()) {
             AiAgentTestingSkillResult failed = AiAgentTestingSkillResult.failure(
                     "auto-execution",
-                    "No executable skills available."
+                    "Нет доступных исполняемых навыков."
             );
             return Mono.just(report(getMode(), List.of(failed)));
         }

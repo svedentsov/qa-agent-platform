@@ -1,4 +1,4 @@
-// Alerts Management Page
+// Страница управления оповещениями
 import React, { useState } from 'react';
 import { 
   Card, 
@@ -37,7 +37,7 @@ import { agentMetricsApi, AlertRuleRequest } from '../api/agentMetricsApi';
 const { Title, Text } = Typography;
 const { Search } = Input;
 
-// Severity color mapping
+// Цвета уровней важности
 const getSeverityColor = (severity: Severity): string => {
   switch (severity) {
     case 'CRITICAL': return 'red';
@@ -47,7 +47,19 @@ const getSeverityColor = (severity: Severity): string => {
   }
 };
 
-// Status color mapping
+const severityLabels: Record<Severity, string> = {
+  CRITICAL: 'Критический',
+  WARNING: 'Предупреждение',
+  INFO: 'Информация',
+};
+
+const statusLabels: Record<AlertStatus, string> = {
+  ACTIVE: 'Активно',
+  ACKNOWLEDGED: 'Подтверждено',
+  RESOLVED: 'Закрыто',
+};
+
+// Цвета статусов
 const getStatusColor = (status: AlertStatus): string => {
   switch (status) {
     case 'ACTIVE': return 'error';
@@ -80,7 +92,7 @@ export const AlertsPage: React.FC = () => {
   const [rules, setRules] = useState<AlertRuleDto[]>([]);
   const [rulesLoading, setRulesLoading] = useState(false);
 
-  // Load rules on mount
+  // Загружаем правила при открытии страницы.
   React.useEffect(() => {
     loadRules();
   }, []);
@@ -91,7 +103,7 @@ export const AlertsPage: React.FC = () => {
       const data = await agentMetricsApi.getAlertRules();
       setRules(data);
     } catch (error) {
-      console.error('Failed to load rules:', error);
+      console.error('Не удалось загрузить правила:', error);
     } finally {
       setRulesLoading(false);
     }
@@ -100,61 +112,61 @@ export const AlertsPage: React.FC = () => {
   const handleAcknowledge = async (alertId: string) => {
     try {
       await acknowledgeAlert(alertId);
-      message.success('Alert acknowledged');
+      message.success('Оповещение подтверждено');
     } catch (error) {
-      message.error('Failed to acknowledge alert');
+      message.error('Не удалось подтвердить оповещение');
     }
   };
 
   const handleResolve = async (alertId: string) => {
     try {
       await resolveAlert(alertId);
-      message.success('Alert resolved');
+      message.success('Оповещение закрыто');
     } catch (error) {
-      message.error('Failed to resolve alert');
+      message.error('Не удалось закрыть оповещение');
     }
   };
 
   const handleCreateRule = async (values: AlertRuleRequest) => {
     try {
       await agentMetricsApi.createAlertRule(values);
-      message.success('Rule created successfully');
+      message.success('Правило успешно создано');
       setIsRuleModalOpen(false);
       form.resetFields();
       loadRules();
     } catch (error) {
-      message.error('Failed to create rule');
+      message.error('Не удалось создать правило');
     }
   };
 
   const handleDeleteRule = async (ruleId: string) => {
     try {
       await agentMetricsApi.deleteAlertRule(ruleId);
-      message.success('Rule deleted');
+      message.success('Правило удалено');
       loadRules();
     } catch (error) {
-      message.error('Failed to delete rule');
+      message.error('Не удалось удалить правило');
     }
   };
 
   const alertColumns = [
     {
-      title: 'Severity',
+      title: 'Важность',
       dataIndex: 'severity',
       key: 'severity',
       width: 100,
       render: (severity: Severity) => (
-        <Tag color={getSeverityColor(severity)}>{severity}</Tag>
+        <Tag color={getSeverityColor(severity)}>{severityLabels[severity] ?? severity}</Tag>
       ),
       filters: [
-        { text: 'Critical', value: 'CRITICAL' },
-        { text: 'Warning', value: 'WARNING' },
-        { text: 'Info', value: 'INFO' },
+        { text: 'Критический', value: 'CRITICAL' },
+        { text: 'Предупреждение', value: 'WARNING' },
+        { text: 'Информация', value: 'INFO' },
       ],
       onFilter: (value: string, record: AlertDto) => record.severity === value,
     },
     {
-      title: 'Title',
+      title: 'Заголовок',
       dataIndex: 'title',
       key: 'title',
       render: (title: string, record: AlertDto) => (
@@ -163,7 +175,7 @@ export const AlertsPage: React.FC = () => {
           {record.metricName && (
             <div>
               <Text type="secondary" style={{ fontSize: 12 }}>
-                {record.metricName}: {record.metricValue} (threshold: {record.thresholdValue})
+                {record.metricName}: {record.metricValue} (порог: {record.thresholdValue})
               </Text>
             </div>
           )}
@@ -171,30 +183,30 @@ export const AlertsPage: React.FC = () => {
       ),
     },
     {
-      title: 'Agent',
+      title: 'Агент',
       dataIndex: 'agentName',
       key: 'agentName',
       width: 150,
-      render: (name: string) => name || 'All Agents',
+      render: (name: string) => name || 'Все агенты',
     },
     {
-      title: 'Status',
+      title: 'Статус',
       dataIndex: 'status',
       key: 'status',
       width: 120,
       render: (status: AlertStatus) => (
-        <Tag color={getStatusColor(status)}>{status}</Tag>
+        <Tag color={getStatusColor(status)}>{statusLabels[status] ?? status}</Tag>
       ),
     },
     {
-      title: 'Triggered',
+      title: 'Сработало',
       dataIndex: 'triggeredAt',
       key: 'triggeredAt',
       width: 180,
       render: (time: string) => new Date(time).toLocaleString('ru-RU'),
     },
     {
-      title: 'Actions',
+      title: 'Действия',
       key: 'actions',
       width: 180,
       render: (_: unknown, record: AlertDto) => (
@@ -205,14 +217,14 @@ export const AlertsPage: React.FC = () => {
                 size="small" 
                 onClick={() => handleAcknowledge(record.id)}
               >
-                Acknowledge
+                Подтвердить
               </Button>
               <Button 
                 size="small" 
                 type="primary"
                 onClick={() => handleResolve(record.id)}
               >
-                Resolve
+                Закрыть
               </Button>
             </>
           )}
@@ -222,7 +234,7 @@ export const AlertsPage: React.FC = () => {
               type="primary"
               onClick={() => handleResolve(record.id)}
             >
-              Resolve
+              Закрыть
             </Button>
           )}
         </Space>
@@ -232,7 +244,7 @@ export const AlertsPage: React.FC = () => {
 
   const ruleColumns = [
     {
-      title: 'Name',
+      title: 'Название',
       dataIndex: 'name',
       key: 'name',
       render: (name: string, record: AlertRuleDto) => (
@@ -247,7 +259,7 @@ export const AlertsPage: React.FC = () => {
       ),
     },
     {
-      title: 'Condition',
+      title: 'Условие',
       key: 'condition',
       render: (_: unknown, record: AlertRuleDto) => (
         <Text>
@@ -256,30 +268,30 @@ export const AlertsPage: React.FC = () => {
       ),
     },
     {
-      title: 'Severity',
+      title: 'Важность',
       dataIndex: 'severity',
       key: 'severity',
       render: (severity: Severity) => (
-        <Tag color={getSeverityColor(severity)}>{severity}</Tag>
+        <Tag color={getSeverityColor(severity)}>{severityLabels[severity] ?? severity}</Tag>
       ),
     },
     {
-      title: 'Enabled',
+      title: 'Включено',
       dataIndex: 'isEnabled',
       key: 'isEnabled',
       render: (enabled: boolean) => (
-        <Badge status={enabled ? 'success' : 'default'} text={enabled ? 'Active' : 'Disabled'} />
+        <Badge status={enabled ? 'success' : 'default'} text={enabled ? 'Активно' : 'Выключено'} />
       ),
     },
     {
-      title: 'Actions',
+      title: 'Действия',
       key: 'actions',
       render: (_: unknown, record: AlertRuleDto) => (
         <Popconfirm
-          title="Delete this rule?"
+          title="Удалить это правило?"
           onConfirm={() => handleDeleteRule(record.id)}
-          okText="Yes"
-          cancelText="No"
+          okText="Да"
+          cancelText="Нет"
         >
           <Button size="small" danger icon={<DeleteOutlined />} />
         </Popconfirm>
@@ -289,12 +301,12 @@ export const AlertsPage: React.FC = () => {
 
   return (
     <div className="alerts-page">
-      {/* Stats Row */}
+      {/* Строка статистики */}
       <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
         <Col xs={24} sm={8}>
           <Card>
             <Statistic
-              title="Active Alerts"
+              title="Активные оповещения"
               value={stats?.active || 0}
               prefix={<AlertOutlined />}
               valueStyle={{ color: '#ff4d4f' }}
@@ -304,7 +316,7 @@ export const AlertsPage: React.FC = () => {
         <Col xs={24} sm={8}>
           <Card>
             <Statistic
-              title="Critical"
+              title="Критические"
               value={stats?.critical || 0}
               prefix={<WarningOutlined />}
               valueStyle={{ color: '#ff4d4f' }}
@@ -314,7 +326,7 @@ export const AlertsPage: React.FC = () => {
         <Col xs={24} sm={8}>
           <Card>
             <Statistic
-              title="Warnings"
+              title="Предупреждения"
               value={stats?.warning || 0}
               prefix={<WarningOutlined />}
               valueStyle={{ color: '#faad14' }}
@@ -323,36 +335,36 @@ export const AlertsPage: React.FC = () => {
         </Col>
       </Row>
 
-      {/* Active Alerts */}
+      {/* Активные оповещения */}
       <Card 
-        title="Active Alerts"
+        title="Активные оповещения"
         extra={
           <Space>
             <Select
-              placeholder="Filter by status"
+              placeholder="Фильтр по статусу"
               allowClear
               style={{ width: 150 }}
               value={statusFilter}
               onChange={setStatusFilter}
               options={[
-                { label: 'Active', value: 'ACTIVE' },
-                { label: 'Acknowledged', value: 'ACKNOWLEDGED' },
-                { label: 'Resolved', value: 'RESOLVED' },
+                { label: 'Активно', value: 'ACTIVE' },
+                { label: 'Подтверждено', value: 'ACKNOWLEDGED' },
+                { label: 'Закрыто', value: 'RESOLVED' },
               ]}
             />
             <Select
-              placeholder="Filter by severity"
+              placeholder="Фильтр по важности"
               allowClear
               style={{ width: 150 }}
               value={severityFilter}
               onChange={setSeverityFilter}
               options={[
-                { label: 'Critical', value: 'CRITICAL' },
-                { label: 'Warning', value: 'WARNING' },
-                { label: 'Info', value: 'INFO' },
+                { label: 'Критический', value: 'CRITICAL' },
+                { label: 'Предупреждение', value: 'WARNING' },
+                { label: 'Информация', value: 'INFO' },
               ]}
             />
-            <Button icon={<FilterOutlined />}>More Filters</Button>
+            <Button icon={<FilterOutlined />}>Еще фильтры</Button>
           </Space>
         }
       >
@@ -365,9 +377,9 @@ export const AlertsPage: React.FC = () => {
         />
       </Card>
 
-      {/* Alert Rules */}
+      {/* Правила оповещений */}
       <Card 
-        title="Alert Rules"
+        title="Правила оповещений"
         style={{ marginTop: 24 }}
         extra={
           <Button 
@@ -375,7 +387,7 @@ export const AlertsPage: React.FC = () => {
             icon={<PlusOutlined />}
             onClick={() => setIsRuleModalOpen(true)}
           >
-            Create Rule
+            Создать правило
           </Button>
         }
       >
@@ -388,9 +400,9 @@ export const AlertsPage: React.FC = () => {
         />
       </Card>
 
-      {/* Create Rule Modal */}
+      {/* Модальное окно создания правила */}
       <Modal
-        title="Create Alert Rule"
+        title="Создать правило оповещения"
         open={isRuleModalOpen}
         onCancel={() => {
           setIsRuleModalOpen(false);
@@ -406,30 +418,30 @@ export const AlertsPage: React.FC = () => {
         >
           <Form.Item
             name="name"
-            label="Rule Name"
-            rules={[{ required: true, message: 'Please enter rule name' }]}
+            label="Название правила"
+            rules={[{ required: true, message: 'Введите название правила' }]}
           >
-            <Input placeholder="e.g., High Latency Alert" />
+            <Input placeholder="Например: высокая задержка" />
           </Form.Item>
 
-          <Form.Item name="description" label="Description">
-            <Input.TextArea rows={2} placeholder="Optional description" />
+          <Form.Item name="description" label="Описание">
+            <Input.TextArea rows={2} placeholder="Необязательное описание" />
           </Form.Item>
 
           <Row gutter={16}>
             <Col span={12}>
               <Form.Item
                 name="metricName"
-                label="Metric"
-                rules={[{ required: true, message: 'Select metric' }]}
+                label="Метрика"
+                rules={[{ required: true, message: 'Выберите метрику' }]}
               >
                 <Select
-                  placeholder="Select metric"
+                  placeholder="Выберите метрику"
                   options={[
-                    { label: 'Latency (ms)', value: 'latency' },
-                    { label: 'Error Rate (%)', value: 'error_rate' },
-                    { label: 'Token Usage', value: 'token_usage' },
-                    { label: 'Cost ($)', value: 'cost' },
+                    { label: 'Задержка (мс)', value: 'latency' },
+                    { label: 'Доля ошибок (%)', value: 'error_rate' },
+                    { label: 'Использование токенов', value: 'token_usage' },
+                    { label: 'Стоимость ($)', value: 'cost' },
                   ]}
                 />
               </Form.Item>
@@ -437,11 +449,11 @@ export const AlertsPage: React.FC = () => {
             <Col span={12}>
               <Form.Item
                 name="operator"
-                label="Operator"
-                rules={[{ required: true, message: 'Select operator' }]}
+                label="Оператор"
+                rules={[{ required: true, message: 'Выберите оператор' }]}
               >
                 <Select
-                  placeholder="Select operator"
+                  placeholder="Выберите оператор"
                   options={[
                     { label: '>', value: 'GT' },
                     { label: '>=', value: 'GTE' },
@@ -459,24 +471,24 @@ export const AlertsPage: React.FC = () => {
             <Col span={12}>
               <Form.Item
                 name="thresholdValue"
-                label="Threshold"
-                rules={[{ required: true, message: 'Enter threshold' }]}
+                label="Порог"
+                rules={[{ required: true, message: 'Введите порог' }]}
               >
-                <InputNumber style={{ width: '100%' }} placeholder="e.g., 5000" />
+                <InputNumber style={{ width: '100%' }} placeholder="Например: 5000" />
               </Form.Item>
             </Col>
             <Col span={12}>
               <Form.Item
                 name="severity"
-                label="Severity"
-                rules={[{ required: true, message: 'Select severity' }]}
+                label="Важность"
+                rules={[{ required: true, message: 'Выберите важность' }]}
               >
                 <Select
-                  placeholder="Select severity"
+                  placeholder="Выберите важность"
                   options={[
-                    { label: 'Critical', value: 'CRITICAL' },
-                    { label: 'Warning', value: 'WARNING' },
-                    { label: 'Info', value: 'INFO' },
+                    { label: 'Критический', value: 'CRITICAL' },
+                    { label: 'Предупреждение', value: 'WARNING' },
+                    { label: 'Информация', value: 'INFO' },
                   ]}
                 />
               </Form.Item>
@@ -484,16 +496,16 @@ export const AlertsPage: React.FC = () => {
           </Row>
 
           <Form.Item name="notifyWebsocket" valuePropName="checked">
-            <Switch /> <span style={{ marginLeft: 8 }}>Send WebSocket notifications</span>
+            <Switch /> <span style={{ marginLeft: 8 }}>Отправлять WebSocket-уведомления</span>
           </Form.Item>
 
           <Form.Item>
             <Space>
               <Button type="primary" htmlType="submit">
-                Create Rule
+                Создать правило
               </Button>
               <Button onClick={() => setIsRuleModalOpen(false)}>
-                Cancel
+                Отмена
               </Button>
             </Space>
           </Form.Item>

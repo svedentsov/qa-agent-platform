@@ -149,7 +149,7 @@ export const KnowledgeTraceabilityPanel: React.FC<KnowledgeTraceabilityPanelProp
             className={styles.actionBtn}
             onClick={() => autoLinkMutation.mutate()}
             disabled={autoLinkMutation.isPending}
-            title="AI-связывание"
+            title="ИИ-связывание"
           >
             <Sparkles size={14} />
             {autoLinkMutation.isPending && <Loader2 className="animate-spin" size={12} />}
@@ -168,7 +168,7 @@ export const KnowledgeTraceabilityPanel: React.FC<KnowledgeTraceabilityPanelProp
             disabled={autoLinkMutation.isPending}
           >
             <Sparkles size={14} />
-            AI-связывание
+            ИИ-связывание
           </button>
         </div>
       ) : (
@@ -212,7 +212,7 @@ export const KnowledgeTraceabilityPanel: React.FC<KnowledgeTraceabilityPanelProp
                               {formatDate(relation.createdAt)}
                             </span>
                             {relation.createdByAi && (
-                              <span className={styles.aiBadge}>AI</span>
+                              <span className={styles.aiBadge}>ИИ</span>
                             )}
                             {relation.confidenceScore !== undefined && (
                               <span className={styles.confidence}>

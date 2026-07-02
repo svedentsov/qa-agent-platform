@@ -53,6 +53,20 @@ type LatestRun = MetricRiskDashboardResponse['latestRuns'][number];
 type SourceSignal = MetricRiskDashboardResponse['sourceSignals'][number];
 type AnalysisEntity = NonNullable<MetricRiskDashboardResponse['analysisPanel']>['affectedAgents'][number];
 type RecommendedAction = MetricRiskDashboardResponse['recommendedActions'][number];
+type TrendChartPoint = {
+  label: string;
+  value: number | null;
+  movingAverage: number | null;
+  formattedValue?: string | null;
+  formattedMovingAverageValue?: string | null;
+  status?: string | null;
+  sampleCount?: number | null;
+  timestamp?: string | null;
+  drillDownParams?: Record<string, string> | null;
+};
+type RechartsActiveClickState<TPayload> = {
+  activePayload?: Array<{ payload?: TPayload }>;
+} | null | undefined;
 
 const metricCodeFromPath = (pathname: string): string | undefined => {
   const match = pathname.match(/\/agentops\/metrics\/([^/]+)\/risk-dashboard/);
@@ -453,7 +467,7 @@ export const MetricRiskDashboardPage: React.FC = () => {
     ? styles.metricRiskValueWarning
     : styles.metricRiskValueDefault;
 
-  const trendData = useMemo(
+  const trendData = useMemo<TrendChartPoint[]>(
     () => (data?.trend ?? []).map((point) => ({
       label: formatTrendLabel(point.timestamp, data?.headerMeta?.granularity ?? granularity),
       value: toChartValue(point.value, data?.thresholds?.unit),
@@ -467,6 +481,12 @@ export const MetricRiskDashboardPage: React.FC = () => {
     })),
     [data?.headerMeta?.granularity, data?.thresholds?.unit, data?.trend, granularity]
   );
+
+  const handleTrendChartClick = (state: unknown) => {
+    const chartState = state as RechartsActiveClickState<TrendChartPoint>;
+    const payload = chartState?.activePayload?.[0]?.payload;
+    applyDrillDownParams(payload?.drillDownParams ?? null);
+  };
 
   const maxBucketCount = Math.max(1, ...(data?.distribution?.buckets ?? []).map((bucket) => bucket.count));
   const tokenCorrelationPoints = useMemo(
@@ -755,10 +775,7 @@ export const MetricRiskDashboardPage: React.FC = () => {
                         <LineChart
                         data={trendData}
                         margin={{ top: 12, right: 16, bottom: 0, left: 8 }}
-                        onClick={(state: any) => {
-                          const payload = state?.activePayload?.[0]?.payload as typeof trendData[number] | undefined;
-                          applyDrillDownParams(payload?.drillDownParams ?? null);
-                        }}
+                        onClick={handleTrendChartClick}
                       >
                         <CartesianGrid strokeDasharray="3 3" vertical={false} />
                         <XAxis dataKey="label" tickLine={false} axisLine={false} />

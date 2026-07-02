@@ -118,7 +118,7 @@ public class DraftGenerationRunController {
                         .build());
 
         return Flux.concat(Flux.just(connected), events.mergeWith(heartbeat))
-                .doOnCancel(() -> log.debug("SSE-подписка на генерацию черновиков закрыта: runId={}", runId))
-                .doOnError(error -> log.error("Ошибка SSE-потока генерации черновиков для {}: {}", runId, error.getMessage()));
+                .doOnCancel(() -> log.debug("Подписка на поток событий генерации черновиков закрыта: runId={}", runId))
+                .doOnError(error -> log.error("Ошибка потока событий генерации черновиков для {}: {}", runId, error.getMessage()));
     }
 }

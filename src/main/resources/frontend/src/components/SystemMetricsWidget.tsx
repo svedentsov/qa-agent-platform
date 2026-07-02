@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { MoreVertical } from 'lucide-react';
 import { api } from '../api';
-import { SystemMetricsResponse } from '../types';
+import type { SystemMetricsResponse } from '../features/settings/settingsApiTypes';
 import styles from './SystemMetricsWidget.module.css';
 
 const REFRESH_INTERVAL_MS = 1000;

@@ -37,11 +37,15 @@ public class AgentOrchestratorService {
     private final WorkflowGraphScheduler graphScheduler;
 
     public Mono<List<AgentResult>> invoke(String pipelineName, AgentContext initialContext) {
+        return invoke(pipelineName, initialContext, null);
+    }
+
+    public Mono<List<AgentResult>> invoke(String pipelineName, AgentContext initialContext, UUID executionId) {
         Map<String, Object> plannerPayload = new HashMap<>(initialContext.payload());
         plannerPayload.put("pipelineName", pipelineName);
 
         return staticPipelinePlanner.plan(new AgentContext(plannerPayload))
-                .flatMap(graph -> startExecution(graph, initialContext, null));
+                .flatMap(graph -> startExecution(graph, initialContext, executionId));
     }
 
     public Mono<AgentResult> invokeAndGetFinalResult(String pipelineName, AgentContext context) {

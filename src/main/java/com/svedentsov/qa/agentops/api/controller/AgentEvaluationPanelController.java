@@ -20,14 +20,14 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/agentops/runs")
 @RequiredArgsConstructor
-@Tag(name = "AgentOps Evaluation Panel", description = "Aggregated agent evaluation workspace")
+@Tag(name = "Панель оценки AgentOps", description = "Агрегированная рабочая область оценки агента")
 public class AgentEvaluationPanelController {
 
     private final AgentEvaluationPanelService panelService;
     private final AgentOpsPermissionService permissionService;
 
     @GetMapping("/{runId}/evaluation-panel")
-    @Operation(summary = "Get the aggregated agent evaluation panel for a run")
+    @Operation(summary = "Получить агрегированную панель оценки агента для запуска")
     public Mono<AgentEvaluationPanelResponse> getPanel(
             @PathVariable UUID runId,
             @RequestParam(required = false) UUID modelVersionId,

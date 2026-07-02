@@ -14,6 +14,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.ai.document.Document;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
@@ -23,6 +24,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -147,11 +149,82 @@ class AgentWorkflowContextEnricherTest {
 
         when(ftsRepository.findIndexedByExplicitSources(List.of(pageId), null, 6))
                 .thenReturn(Mono.just(List.of()));
+        when(knowledgeBaseService.getDocuments(List.of(pageId))).thenReturn(Flux.empty());
 
         StepVerifier.create(enricher.enrich(request))
                 .assertNext(context -> assertThat(context.payload())
                         .doesNotContainKey(AgentWorkflowContextEnricher.KNOWLEDGE_CONTEXT_KEY))
                 .verifyComplete();
+    }
+
+    @Test
+    void fallsBackToFileContentWhenExplicitFileIsNotIndexedYet() {
+        UUID fileId = UUID.randomUUID();
+        UniversalRequest request = request(List.of(fileId), null);
+        Document fileDocument = new Document(
+                "Live file marker: LIVE_E2E003_FILE_CONTEXT_FALLBACK.",
+                Map.of(
+                        "source", "live-file.md",
+                        "doc_type", "user_file",
+                        "file_id", fileId.toString(),
+                        "source_file_id", fileId.toString(),
+                        "chunkId", "file-" + fileId
+                )
+        );
+
+        when(ftsRepository.findIndexedByExplicitSources(null, List.of(fileId), 6))
+                .thenReturn(Mono.just(List.of()));
+        when(fileContentService.getDocuments(List.of(fileId))).thenReturn(Flux.just(fileDocument));
+
+        StepVerifier.create(enricher.enrich(request))
+                .assertNext(context -> {
+                    Map<?, ?> knowledgeContext = (Map<?, ?>) context.payload()
+                            .get(AgentWorkflowContextEnricher.KNOWLEDGE_CONTEXT_KEY);
+                    assertThat(knowledgeContext.get("available")).isEqualTo(true);
+                    assertThat(knowledgeContext.get("sourceCount")).isEqualTo(1);
+                    assertThat((String) knowledgeContext.get("summary"))
+                            .contains("live-file.md")
+                            .contains("LIVE_E2E003_FILE_CONTEXT_FALLBACK");
+                    assertThat((List<?>) knowledgeContext.get("sources"))
+                            .singleElement()
+                            .satisfies(source -> {
+                                Map<?, ?> sourceMap = (Map<?, ?>) source;
+                                assertThat(sourceMap.get("fileId")).isEqualTo(fileId.toString());
+                                assertThat(sourceMap.get("docType")).isEqualTo("user_file");
+                            });
+                })
+                .verifyComplete();
+
+        verify(fileContentService).getDocuments(List.of(fileId));
+    }
+
+    @Test
+    void doesNotDuplicateExplicitFileWhenIndexedDocumentAlreadyMatchesIt() {
+        UUID fileId = UUID.randomUUID();
+        UniversalRequest request = request(List.of(fileId), null);
+        Document indexedFileDocument = new Document(
+                "Indexed file marker.",
+                Map.of(
+                        "source", "indexed-file.md",
+                        "doc_type", "user_file",
+                        "source_file_id", fileId.toString(),
+                        "chunkId", "kb-file-" + fileId
+                )
+        );
+
+        when(ftsRepository.findIndexedByExplicitSources(null, List.of(fileId), 6))
+                .thenReturn(Mono.just(List.of(indexedFileDocument)));
+
+        StepVerifier.create(enricher.enrich(request))
+                .assertNext(context -> {
+                    Map<?, ?> knowledgeContext = (Map<?, ?>) context.payload()
+                            .get(AgentWorkflowContextEnricher.KNOWLEDGE_CONTEXT_KEY);
+                    assertThat(knowledgeContext.get("sourceCount")).isEqualTo(1);
+                    assertThat((String) knowledgeContext.get("summary")).contains("Indexed file marker");
+                })
+                .verifyComplete();
+
+        verifyNoInteractions(fileContentService);
     }
 
     @Test

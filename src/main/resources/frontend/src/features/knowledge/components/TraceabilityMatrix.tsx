@@ -219,7 +219,7 @@ export const TraceabilityMatrix: React.FC<TraceabilityMatrixProps> = ({
           <Brain size={20} className={styles.aiIcon} />
           <div className={styles.statContent}>
             <span className={styles.statValue}>{matrix.statistics.aiGeneratedLinks}</span>
-            <span className={styles.statLabel}>AI-связей</span>
+            <span className={styles.statLabel}>ИИ-связей</span>
           </div>
         </div>
       </div>
@@ -301,7 +301,7 @@ export const TraceabilityMatrix: React.FC<TraceabilityMatrixProps> = ({
                           <div className={styles.cellWithLink}>
                             {renderRelationType(link.relationType)}
                             {link.createdByAi && (
-                              <Brain size={12} className={styles.aiBadge} aria-label="Создано AI" />
+                              <Brain size={12} className={styles.aiBadge} aria-label="Создано ИИ" />
                             )}
                             {isExpanded && (
                               <div className={styles.linkDetails}>
@@ -332,7 +332,7 @@ export const TraceabilityMatrix: React.FC<TraceabilityMatrixProps> = ({
         {renderRelationType('DEPENDS_ON')}
         <span className={styles.legendDivider}>|</span>
         <Brain size={14} />
-        <span>— Создано AI</span>
+        <span>- Создано ИИ</span>
       </div>
     </div>
   );

@@ -74,7 +74,7 @@ export async function anonymizeText(
   
   if (!response.ok) {
     const error = await response.json().catch(() => ({ message: response.statusText }));
-    throw new Error(error.message || `Failed to anonymize text: ${response.statusText}`);
+    throw new Error(error.message || `Не удалось анонимизировать текст: ${response.statusText}`);
   }
   
   return response.json();
@@ -104,7 +104,7 @@ export async function anonymizeRecords(
   
   if (!response.ok) {
     const error = await response.json().catch(() => ({ message: response.statusText }));
-    throw new Error(error.message || `Failed to anonymize records: ${response.statusText}`);
+    throw new Error(error.message || `Не удалось анонимизировать записи: ${response.statusText}`);
   }
   
   return response.json();

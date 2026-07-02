@@ -9,6 +9,7 @@ import { Button } from '../../../components/elements';
 import { UserPrompt } from '../types';
 import { usePromptStore } from '../store/usePromptStore';
 import { useRouter } from '../../../hooks/useRouter';
+import { useChatSessions } from '../../../hooks/useChatSessions';
 import styles from './PromptDetailPanel.module.css';
 
 interface PromptDetailPanelProps {
@@ -17,6 +18,7 @@ interface PromptDetailPanelProps {
 
 export const PromptDetailPanel: React.FC<PromptDetailPanelProps> = ({ prompt }) => {
     const { navigate } = useRouter();
+    const { createChat } = useChatSessions('');
     const isSystemTemplate = Boolean(prompt.isSystemTemplate);
     const { 
         openModal, 
@@ -43,8 +45,13 @@ export const PromptDetailPanel: React.FC<PromptDetailPanelProps> = ({ prompt }) 
         setDetailedPrompt(null);
     };
 
-    const handleUseInChat = () => {
-        navigate(`/chat?promptId=${prompt.id}`);
+    const handleUseInChat = async () => {
+        try {
+            const newChat = await createChat();
+            navigate(`/chat?sessionId=${newChat.sessionId}&promptId=${prompt.id}`);
+        } catch {
+            // useChatSessions already reports the create error to the user.
+        }
     };
     
     // Навигация

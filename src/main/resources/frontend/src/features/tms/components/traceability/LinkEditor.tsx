@@ -1,25 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { Search, Link2, Trash2, Plus, Loader2 } from 'lucide-react';
 import * as requirementsApi from '../../api/requirementsApi';
+import { LinkType, RequirementLinkDto } from '../../api/requirementsApi';
 import { getTestCasesByProject } from '../../api/testCaseApi';
+import { TestCase } from '../../types';
 import styles from './styles/Traceability.module.css';
-
-interface TestCase {
-    id: string;
-    title: string;
-    status: string;
-    type: string;
-}
-
-interface RequirementLink {
-    id: string;
-    requirementId: string;
-    testCaseId: string;
-    testCaseTitle: string;
-    linkType: 'VALIDATES' | 'COVERS' | 'TESTS' | 'VERIFIES';
-    confidence: number;
-    source: 'MANUAL' | 'AI_SUGGESTED';
-}
 
 interface LinkEditorProps {
     isOpen: boolean;
@@ -31,12 +16,15 @@ interface LinkEditorProps {
     onLinkDeleted?: () => void;
 }
 
-const LINK_TYPES = [
-    { value: 'VALIDATES', label: 'Валидирует', description: 'Тест проверяет корректность требования' },
-    { value: 'COVERS', label: 'Покрывает', description: 'Тест покрывает функциональность требования' },
-    { value: 'TESTS', label: 'Тестирует', description: 'Тест проверяет работу требования' },
-    { value: 'VERIFIES', label: 'Проверяет', description: 'Тест верифицирует реализацию требования' },
+const LINK_TYPES: { value: LinkType; label: string; description: string }[] = [
+    { value: 'COVERS', label: 'Покрывает', description: 'Тест-кейс полностью покрывает требование' },
+    { value: 'PARTIALLY_COVERS', label: 'Частично покрывает', description: 'Тест-кейс покрывает часть требования' },
+    { value: 'RELATED', label: 'Связано', description: 'Тест-кейс связан с требованием' },
 ];
+
+const isLinkType = (value: string): value is LinkType => {
+    return LINK_TYPES.some((type) => type.value === value);
+};
 
 export const LinkEditor: React.FC<LinkEditorProps> = ({
     isOpen,
@@ -47,11 +35,11 @@ export const LinkEditor: React.FC<LinkEditorProps> = ({
     onLinkCreated,
     onLinkDeleted,
 }) => {
-    const [existingLinks, setExistingLinks] = useState<RequirementLink[]>([]);
+    const [existingLinks, setExistingLinks] = useState<RequirementLinkDto[]>([]);
     const [availableTestCases, setAvailableTestCases] = useState<TestCase[]>([]);
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedTestCase, setSelectedTestCase] = useState<string>('');
-    const [selectedLinkType, setSelectedLinkType] = useState<string>('COVERS');
+    const [selectedLinkType, setSelectedLinkType] = useState<LinkType>('COVERS');
     const [loading, setLoading] = useState(false);
     const [creating, setCreating] = useState(false);
     const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -69,10 +57,10 @@ export const LinkEditor: React.FC<LinkEditorProps> = ({
                 requirementsApi.getRequirementLinks(requirementId),
                 getTestCasesByProject(projectId),
             ]);
-            setExistingLinks(linksData as unknown as RequirementLink[]);
-            setAvailableTestCases(testCasesData as unknown as TestCase[]);
+            setExistingLinks(linksData);
+            setAvailableTestCases(testCasesData);
         } catch (error) {
-            console.error('Failed to load link editor data:', error);
+            console.error('Не удалось загрузить данные редактора связей:', error);
         } finally {
             setLoading(false);
         }
@@ -86,16 +74,22 @@ export const LinkEditor: React.FC<LinkEditorProps> = ({
             await requirementsApi.createLink({
                 requirementId,
                 testCaseId: selectedTestCase,
-                linkType: selectedLinkType as any,
+                linkType: selectedLinkType,
             });
             await loadData();
             setSelectedTestCase('');
             setSelectedLinkType('COVERS');
             onLinkCreated?.();
         } catch (error) {
-            console.error('Failed to create link:', error);
+            console.error('Не удалось создать связь:', error);
         } finally {
             setCreating(false);
+        }
+    };
+
+    const handleLinkTypeChange = (value: string) => {
+        if (isLinkType(value)) {
+            setSelectedLinkType(value);
         }
     };
 
@@ -108,7 +102,7 @@ export const LinkEditor: React.FC<LinkEditorProps> = ({
             setExistingLinks(prev => prev.filter(l => l.id !== linkId));
             onLinkDeleted?.();
         } catch (error) {
-            console.error('Failed to delete link:', error);
+            console.error('Не удалось удалить связь:', error);
         } finally {
             setDeletingId(null);
         }
@@ -160,18 +154,18 @@ export const LinkEditor: React.FC<LinkEditorProps> = ({
                                             <Link2 size={16} className={styles.linkIcon} />
                                             <div className={styles.linkDetails}>
                                                 <span className={styles.testCaseTitle}>
-                                                    {link.testCaseTitle}
+                                                    {link.testCaseTitle || link.testCase?.title || `TC-${link.testCaseId.slice(0, 8)}`}
                                                 </span>
                                                 <div className={styles.linkMeta}>
                                                     <span className={styles.linkType}>
-                                                        {LINK_TYPES.find(t => t.value === link.linkType)?.label}
+                                                        {requirementsApi.getLinkTypeLabel(link.linkType)}
                                                     </span>
                                                     <span className={styles.confidence} style={{ fontSize: 0 }}>
                                                         <span style={{ fontSize: '12px' }}>{formatConfidence(link.confidence)} уверенности</span>
                                                         {link.confidence}% уверенности
                                                     </span>
-                                                    {link.source === 'AI_SUGGESTED' && (
-                                                        <span className={styles.aiBadge}>AI</span>
+                                                    {link.linkedBy === 'AI' && (
+                                                        <span className={styles.aiBadge}>ИИ</span>
                                                     )}
                                                 </div>
                                             </div>
@@ -227,7 +221,7 @@ export const LinkEditor: React.FC<LinkEditorProps> = ({
                                 <label>Тип связи</label>
                                 <select
                                     value={selectedLinkType}
-                                    onChange={e => setSelectedLinkType(e.target.value)}
+                                    onChange={e => handleLinkTypeChange(e.target.value)}
                                 >
                                     {LINK_TYPES.map(type => (
                                         <option key={type.value} value={type.value}>

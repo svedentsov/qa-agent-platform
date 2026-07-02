@@ -1,6 +1,6 @@
 import React, { FC } from 'react';
 import { ArrowLeft, Bot, Play, Hammer, Save, RotateCcw, Loader2 } from 'lucide-react';
-import { AgentDefinition } from '../../../types';
+import type { AgentDefinition } from '../types';
 import styles from './AgentDetailsToolbar.module.css';
 
 interface AgentDetailsToolbarProps {

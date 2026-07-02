@@ -234,7 +234,7 @@ describe('ProfileComparisonPage', () => {
 
     expect(screen.getByRole('heading', { name: 'Сравнение профилей оценивания' })).toBeTruthy();
     expect(screen.getByText(/Последнее обновление:/)).toBeTruthy();
-    expect(screen.getByText('Команда AI-управления')).toBeTruthy();
+    expect(screen.getByText('Команда ИИ-управления')).toBeTruthy();
     expect(screen.getAllByText('Агент безопасности').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Соблюдение политик').length).toBeGreaterThan(0);
     expect(screen.getByText('45%')).toBeTruthy();

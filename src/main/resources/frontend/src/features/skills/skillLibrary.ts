@@ -1,6 +1,7 @@
-import { api, type CreateSkillRequest, type CreateSkillVersionRequest } from '../../api';
+import { api } from '../../api';
 import type {
-  ChatSkillMention,
+  CreateSkillRequest,
+  CreateSkillVersionRequest,
   SkillDetail,
   SkillFile,
   SkillImportPreview,
@@ -8,6 +9,9 @@ import type {
   SkillStatus,
   SkillSummary,
   SkillValidationStatus,
+} from './skillApiTypes';
+import type {
+  ChatSkillMention,
 } from '../../types';
 
 export type { SkillImportPreview };

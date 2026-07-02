@@ -9,7 +9,7 @@ import org.hibernate.validator.constraints.Length;
 
 import java.util.Map;
 
-@Schema(description = "DTO для запроса к Canary Decision Orchestrator")
+@Schema(description = "DTO для запроса к оркестратору канареечных решений")
 public record CanaryDecisionRequest(
         @Schema(description = "Данные метрик для сравнения")
         @NotEmpty

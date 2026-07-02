@@ -1,6 +1,7 @@
 package com.svedentsov.qa.chat.domain;
 
 import com.svedentsov.qa.chat.domain.model.ChatMessage;
+import com.svedentsov.qa.chat.domain.model.MessageRole;
 import com.svedentsov.qa.shared.aop.ResilientDatabaseOperation;
 import org.springframework.data.r2dbc.repository.Query;
 import org.springframework.data.repository.reactive.ReactiveCrudRepository;
@@ -28,7 +29,31 @@ public interface ChatMessageRepository extends ReactiveCrudRepository<ChatMessag
     Flux<ChatMessage> findLatestBySessionId(UUID sessionId, int limit);
 
     @ResilientDatabaseOperation
+    @Query("""
+            SELECT *
+            FROM chat_messages
+            WHERE session_id = :sessionId
+              AND content_tsv @@ websearch_to_tsquery('public.russian_nostop', :query)
+            ORDER BY ts_rank_cd(content_tsv, websearch_to_tsquery('public.russian_nostop', :query)) DESC,
+                     created_at DESC
+            LIMIT :limit
+            """)
+    Flux<ChatMessage> searchBySessionId(UUID sessionId, String query, int limit);
+
+    @ResilientDatabaseOperation
     Mono<ChatMessage> findTopBySessionIdOrderByCreatedAtDesc(UUID sessionId);
+
+    @ResilientDatabaseOperation
+    Mono<ChatMessage> findTopByTaskIdAndRoleOrderByCreatedAtDesc(UUID taskId, MessageRole role);
+
+    @ResilientDatabaseOperation
+    Mono<ChatMessage> findTopBySessionIdAndTaskIdAndRoleOrderByCreatedAtDesc(UUID sessionId, UUID taskId, MessageRole role);
+
+    @ResilientDatabaseOperation
+    Mono<ChatMessage> findTopBySessionIdAndTaskIdAndRoleAndContentOrderByCreatedAtDesc(UUID sessionId, UUID taskId, MessageRole role, String content);
+
+    @ResilientDatabaseOperation
+    Mono<ChatMessage> findTopBySessionIdAndRoleAndContentOrderByCreatedAtDesc(UUID sessionId, MessageRole role, String content);
 
     @ResilientDatabaseOperation
     Flux<ChatMessage> findByParentId(UUID parentId);

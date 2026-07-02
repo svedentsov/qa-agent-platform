@@ -26,7 +26,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/agentops/evaluation-profile-editor")
 @RequiredArgsConstructor
-@Tag(name = "AgentOps Evaluation Profile Editor", description = "Aggregated profile editor workspace without file export/import")
+@Tag(name = "Редактор профиля оценки AgentOps", description = "Агрегированная рабочая область редактора профилей без экспорта и импорта файлов")
 public class EvaluationProfileEditorController {
 
     private final EvaluationProfilePresetService presetService;
@@ -34,20 +34,20 @@ public class EvaluationProfileEditorController {
     private final AgentOpsPermissionService permissionService;
 
     @GetMapping("/presets")
-    @Operation(summary = "Get evaluation profile presets")
+    @Operation(summary = "Получить пресеты профилей оценки")
     public Flux<EvaluationProfileEditorWorkspaceResponse.ProfilePresetDto> getPresets() {
         return permissionService.require("AGENTOPS_VIEW")
                 .thenMany(presetService.getPresets());
     }
 
     @GetMapping("/workspace")
-    @Operation(summary = "Get aggregated evaluation profile editor workspace")
+    @Operation(summary = "Получить агрегированную рабочую область редактора профиля оценки")
     public Mono<ResponseEntity<EvaluationProfileEditorWorkspaceResponse>> getWorkspace(
-            @Parameter(description = "Optional project id for a new profile")
+            @Parameter(description = "Необязательный идентификатор проекта для нового профиля")
             @RequestParam(required = false) UUID projectId,
-            @Parameter(description = "Optional draft or published model version id")
+            @Parameter(description = "Необязательный идентификатор черновой или опубликованной версии модели")
             @RequestParam(required = false) UUID modelVersionId,
-            @Parameter(description = "Optional preset code for a new profile workspace")
+            @Parameter(description = "Необязательный код пресета для рабочей области нового профиля")
             @RequestParam(required = false) String presetCode
     ) {
         return permissionService.require("AGENTOPS_VIEW")
@@ -57,7 +57,7 @@ public class EvaluationProfileEditorController {
     }
 
     @PostMapping("/drafts")
-    @Operation(summary = "Create profile draft from editor payload")
+    @Operation(summary = "Создать черновик профиля из данных редактора")
     public Mono<ResponseEntity<EvaluationProfileEditorWorkspaceResponse>> createDraft(
             @RequestBody(required = false) EvaluationProfileDraftSaveRequest request
     ) {
@@ -68,7 +68,7 @@ public class EvaluationProfileEditorController {
     }
 
     @PutMapping("/drafts/{modelVersionId}")
-    @Operation(summary = "Save profile draft editor payload")
+    @Operation(summary = "Сохранить данные редактора черновика профиля")
     public Mono<ResponseEntity<EvaluationProfileEditorWorkspaceResponse>> saveDraft(
             @PathVariable UUID modelVersionId,
             @RequestBody(required = false) EvaluationProfileDraftSaveRequest request
@@ -80,7 +80,7 @@ public class EvaluationProfileEditorController {
     }
 
     @PostMapping("/drafts/{modelVersionId}/apply-preset")
-    @Operation(summary = "Apply a profile preset to a draft")
+    @Operation(summary = "Применить пресет профиля к черновику")
     public Mono<ResponseEntity<EvaluationProfileEditorWorkspaceResponse>> applyPreset(
             @PathVariable UUID modelVersionId,
             @RequestParam String presetCode,
@@ -93,7 +93,7 @@ public class EvaluationProfileEditorController {
     }
 
     @PostMapping("/drafts/{modelVersionId}/publish")
-    @Operation(summary = "Publish a valid profile draft")
+    @Operation(summary = "Опубликовать корректный черновик профиля")
     public Mono<ResponseEntity<EvaluationProfileEditorWorkspaceResponse>> publish(
             @PathVariable UUID modelVersionId,
             @RequestParam(required = false) String requestedBy

@@ -1,5 +1,7 @@
 package com.svedentsov.qa.orchestration;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.chat.domain.ChatHistoryService;
 import com.svedentsov.qa.chat.domain.ChatMessageRepository;
 import com.svedentsov.qa.chat.domain.ChatSessionService;
@@ -12,13 +14,18 @@ import com.svedentsov.qa.orchestration.dto.InteractionMode;
 import com.svedentsov.qa.orchestration.dto.MessageDto;
 import com.svedentsov.qa.orchestration.dto.PromptUsageDto;
 import com.svedentsov.qa.orchestration.dto.UniversalRequest;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeRedactor;
+import com.svedentsov.qa.orchestration.runtime.AgentSessionMemoryVectorService;
+import com.svedentsov.qa.orchestration.runtime.trajectory.AgentRuntimeTrajectoryService;
 import com.svedentsov.qa.prompt.application.service.PromptUserResolver;
 import com.svedentsov.qa.prompt.application.service.UserPromptService;
 import com.svedentsov.qa.rag.domain.model.SourceCitation;
 import com.svedentsov.qa.shared.config.properties.AppProperties;
 import com.svedentsov.qa.web.domain.repository.FileMetadataRepository;
+import io.r2dbc.postgresql.codec.Json;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Flux;
@@ -29,6 +36,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 @Service
@@ -45,6 +53,9 @@ public class DialogManager {
     private final KnowledgePageRepository knowledgePageRepository;
     private final UserPromptService userPromptService;
     private final PromptUserResolver promptUserResolver;
+    private final ObjectMapper objectMapper;
+    private final ObjectProvider<AgentSessionMemoryVectorService> sessionMemoryVectorServiceProvider;
+    private final ObjectProvider<AgentRuntimeTrajectoryService> runtimeTrajectoryServiceProvider;
 
     @Transactional
     public Mono<ChatSession> findOrCreateSession(UUID sessionId) {
@@ -108,12 +119,21 @@ public class DialogManager {
 
                     return chatSessionService.findAndVerifyOwnership(session.getSessionId())
                             .flatMap(managedSession -> {
-                                Mono<UUID> userMessageIdMono = (parentMessageId != null) ? Mono.just(parentMessageId) :
-                                        chatMessageRepository.save(createMessage(managedSession.getSessionId(), MessageRole.USER, userContent, null, null, null, attachments, promptUsages, interactionMode))
-                                                .flatMap(saved -> incrementPromptUsage(promptUsages).thenReturn(saved.getId()));
+                                AtomicReference<ChatMessage> savedUserMessage = new AtomicReference<>();
+                                Mono<UUID> userMessageIdMono = resolveTurnUserMessageId(
+                                        managedSession,
+                                        userContent,
+                                        parentMessageId,
+                                        attachments,
+                                        promptUsages,
+                                        interactionMode,
+                                        savedUserMessage
+                                );
 
                                 return userMessageIdMono.flatMap(userId -> {
-                                    if (assistantContent == null || assistantContent.isBlank()) return Mono.empty();
+                                    if (assistantContent == null || assistantContent.isBlank()) {
+                                        return Mono.fromRunnable(() -> indexSavedMessages(savedUserMessage.get())).then();
+                                    }
                                     return chatMessageRepository.save(createMessage(
                                                     managedSession.getSessionId(),
                                                     MessageRole.ASSISTANT,
@@ -127,7 +147,18 @@ public class DialogManager {
                                                     workflowTrace,
                                                     sourceCitations
                                             ))
-                                            .flatMap(saved -> chatSessionService.setActiveBranch(session.getSessionId(), userId, saved.getId()));
+                                            .flatMap(saved -> chatSessionService.setActiveBranch(session.getSessionId(), userId, saved.getId())
+                                                    .then(recordRuntimeTrajectory(
+                                                            managedSession.getSessionId(),
+                                                            userId,
+                                                            saved.getId(),
+                                                            taskId,
+                                                            interactionMode,
+                                                            userContent,
+                                                            assistantContent,
+                                                            workflowTrace
+                                                    ))
+                                                    .doOnSuccess(ignored -> indexSavedMessages(savedUserMessage.get(), saved)));
                                 });
                             });
                 }).then();
@@ -158,19 +189,29 @@ public class DialogManager {
 
                     return chatSessionService.findAndVerifyOwnership(session.getSessionId())
                             .flatMap(managedSession -> {
-                                Mono<UUID> userMsgId = (parentMessageId != null) ? Mono.just(parentMessageId) :
-                                        chatMessageRepository.save(createMessage(managedSession.getSessionId(), MessageRole.USER, userContent, null, null, null, attachments, promptUsages, interactionMode))
-                                                .flatMap(saved -> incrementPromptUsage(promptUsages).thenReturn(saved.getId()));
+                                AtomicReference<ChatMessage> savedUserMessage = new AtomicReference<>();
+                                Mono<UUID> userMsgId = resolveTurnUserMessageId(
+                                        managedSession,
+                                        userContent,
+                                        parentMessageId,
+                                        attachments,
+                                        promptUsages,
+                                        interactionMode,
+                                        savedUserMessage
+                                );
 
                                 return userMsgId.flatMap(userId -> {
-                                    if (assistantContent == null || assistantContent.isBlank()) return Mono.empty();
+                                    if (assistantContent == null || assistantContent.isBlank()) {
+                                        return Mono.fromRunnable(() -> indexSavedMessages(savedUserMessage.get())).then();
+                                    }
                                     ChatMessage assistant = createMessage(managedSession.getSessionId(), MessageRole.ASSISTANT, assistantContent, userId, taskId, finalPrompt, null, null, null);
                                     assistant.setModelName(modelName);
                                     assistant.setTotalTokens(tokens);
                                     assistant.setDurationMs(duration);
                                     assistant.setSourceCitations(sourceCitations);
                                     return chatMessageRepository.save(assistant)
-                                            .flatMap(saved -> chatSessionService.setActiveBranch(session.getSessionId(), userId, saved.getId()));
+                                            .flatMap(saved -> chatSessionService.setActiveBranch(session.getSessionId(), userId, saved.getId())
+                                                    .doOnSuccess(ignored -> indexSavedMessages(savedUserMessage.get(), saved)));
                                 });
                             });
                 }).then();
@@ -193,9 +234,134 @@ public class DialogManager {
         msg.setAttachments(att);
         msg.setPromptUsages(promptUsages);
         msg.setInteractionMode(interactionMode);
-        msg.setWorkflowTrace(workflowTrace);
+        msg.setWorkflowTrace(toJson(workflowTrace));
         msg.setSourceCitations(sourceCitations);
         return msg;
+    }
+
+    private Mono<UUID> resolveTurnUserMessageId(
+            ChatSession managedSession,
+            String userContent,
+            UUID parentMessageId,
+            List<Map<String, String>> attachments,
+            List<PromptUsageDto> promptUsages,
+            InteractionMode interactionMode,
+            AtomicReference<ChatMessage> savedUserMessage
+    ) {
+        Mono<UUID> createUserMessage = Mono.defer(() -> saveNewUserMessage(
+                managedSession,
+                userContent,
+                attachments,
+                promptUsages,
+                interactionMode,
+                savedUserMessage
+        ));
+        if (parentMessageId == null) {
+            return createUserMessage;
+        }
+        return chatMessageRepository.findById(parentMessageId)
+                .filter(parent -> managedSession.getSessionId().equals(parent.getSessionId()))
+                .map(ChatMessage::getId)
+                .switchIfEmpty(Mono.defer(() -> {
+                    log.warn(
+                            "Родительское сообщение {} не найдено в сессии {}; сохраняю новое пользовательское сообщение для этого хода.",
+                            parentMessageId,
+                            managedSession.getSessionId()
+                    );
+                    return resolveReplacementUserMessageId(managedSession, userContent, createUserMessage);
+                }));
+    }
+
+    private Mono<UUID> resolveReplacementUserMessageId(
+            ChatSession managedSession,
+            String userContent,
+            Mono<UUID> createUserMessage
+    ) {
+        return chatMessageRepository.findTopBySessionIdAndRoleAndContentOrderByCreatedAtDesc(
+                        managedSession.getSessionId(),
+                        MessageRole.USER,
+                        userContent
+                )
+                .map(ChatMessage::getId)
+                .switchIfEmpty(createUserMessage);
+    }
+
+    private Mono<UUID> saveNewUserMessage(
+            ChatSession managedSession,
+            String userContent,
+            List<Map<String, String>> attachments,
+            List<PromptUsageDto> promptUsages,
+            InteractionMode interactionMode,
+            AtomicReference<ChatMessage> savedUserMessage
+    ) {
+        return chatMessageRepository.save(createMessage(
+                        managedSession.getSessionId(),
+                        MessageRole.USER,
+                        userContent,
+                        null,
+                        null,
+                        null,
+                        attachments,
+                        promptUsages,
+                        interactionMode
+                ))
+                .flatMap(saved -> {
+                    savedUserMessage.set(saved);
+                    return incrementPromptUsage(promptUsages).thenReturn(saved.getId());
+                });
+    }
+
+    private Json toJson(List<Map<String, Object>> value) {
+        if (value == null || value.isEmpty()) {
+            return null;
+        }
+        try {
+            List<Map<String, Object>> redacted = value.stream()
+                    .map(AgentRuntimeRedactor::redactMap)
+                    .toList();
+            return Json.of(objectMapper.writeValueAsString(redacted));
+        } catch (JsonProcessingException e) {
+            throw new IllegalArgumentException("Не удалось сериализовать трассу сценария", e);
+        }
+    }
+
+    private void indexSavedMessages(ChatMessage... messages) {
+        AgentSessionMemoryVectorService service = sessionMemoryVectorServiceProvider.getIfAvailable();
+        if (service == null || messages == null || messages.length == 0) {
+            return;
+        }
+        List<ChatMessage> indexable = java.util.Arrays.stream(messages)
+                .filter(Objects::nonNull)
+                .toList();
+        if (!indexable.isEmpty()) {
+            service.indexMessagesAsync(indexable);
+        }
+    }
+
+    private Mono<Void> recordRuntimeTrajectory(
+            UUID sessionId,
+            UUID userMessageId,
+            UUID assistantMessageId,
+            UUID taskId,
+            InteractionMode interactionMode,
+            String userContent,
+            String assistantContent,
+            List<Map<String, Object>> workflowTrace
+    ) {
+        AgentRuntimeTrajectoryService service = runtimeTrajectoryServiceProvider.getIfAvailable();
+        if (service == null || workflowTrace == null || workflowTrace.isEmpty()) {
+            return Mono.empty();
+        }
+        return service.recordTurnBestEffort(
+                sessionId,
+                userMessageId,
+                assistantMessageId,
+                taskId,
+                interactionMode,
+                userContent,
+                assistantContent,
+                workflowTrace
+        );
     }
 
     private Mono<Void> incrementPromptUsage(List<PromptUsageDto> promptUsages) {

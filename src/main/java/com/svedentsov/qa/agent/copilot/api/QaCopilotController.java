@@ -16,13 +16,13 @@ import reactor.core.publisher.Mono;
 @RestController
 @RequestMapping("/api/v1/copilot")
 @RequiredArgsConstructor
-@Tag(name = "QA Copilot", description = "Чат-интерфейс для взаимодействия с AI-агентами")
+@Tag(name = "QA-копайлот", description = "Чат-интерфейс для взаимодействия с ИИ-агентами")
 public class QaCopilotController {
 
     private final QaCopilotService qaCopilotService;
 
     @PostMapping("/chat")
-    @Operation(summary = "Отправить сообщение в чат с QA Copilot",
+    @Operation(summary = "Отправить сообщение в чат с QA-копайлотом",
             description = "Продолжает существующий диалог или начинает новый. Копайлот сохраняет контекст между сообщениями.")
     public Mono<CopilotResponse> chatWithCopilot(@Valid @RequestBody CopilotRequest request) {
         return qaCopilotService.processUserMessage(request);

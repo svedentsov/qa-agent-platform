@@ -96,7 +96,7 @@ export const usePromptStore = create<PromptState>((set, get) => ({
             const categories = await promptApi.getAllCategories();
             set({ categories, error: null });
         } catch (error) {
-            console.error('Failed to fetch categories:', error);
+            console.error('Не удалось загрузить категории:', error);
             set({ error: (error as Error).message });
         }
     },

@@ -6,6 +6,7 @@ import * as testCaseApi from '../api/testCaseApi';
 import * as runApi from '../api/testRunApi';
 import {
   TestPlan,
+  TestCase,
   PlanTypeLabels,
   PlanStatusLabels,
   PlanType,
@@ -714,7 +715,7 @@ const PlanDetailsModal: React.FC<PlanDetailsModalProps> = ({ plan, onClose, onUp
             <p style={{ color: 'hsl(var(--muted-foreground))', fontSize: '0.875rem' }}>Нет тест-кейсов в плане</p>
           ) : (
             <div className={styles.resultsTable}>
-              {planTestCases.map((tc: any) => (
+              {planTestCases.map((tc: TestCase) => (
                 <div key={tc.id} className={styles.resultRow}>
                   <span className={styles.resultTitle}>{tc.title}</span>
                   <span className={styles.resultStatus}>{tc.status}</span>

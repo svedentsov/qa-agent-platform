@@ -100,7 +100,7 @@ class AgentModeGoldenPlannerSuiteTest {
                   {"name":"bug-report-enhancer","contract":{"requiredFields":["bugReportSummary","isDuplicate"]},"policy":{"riskLevel":"LOW","requiresApproval":false}},
                   {"name":"data-summarizer","contract":{"requiredFields":["data","instruction"]},"policy":{"riskLevel":"LOW","requiresApproval":false}},
                   {"name":"mermaid-diagram-generator","contract":{"requiredFields":["data"]},"policy":{"riskLevel":"LOW","requiresApproval":false}},
-                  {"name":"explainer","contract":{"requiredFields":["userQuestion","technicalContext"]},"policy":{"riskLevel":"LOW","requiresApproval":false}}
+                  {"name":"explainer","contract":{"requiredFields":["question","context"]},"policy":{"riskLevel":"LOW","requiresApproval":false}}
                 ]
                 """;
     }
@@ -163,7 +163,7 @@ class AgentModeGoldenPlannerSuiteTest {
                 new GoldenScenario(
                         "Explain report",
                         "Объясни технический отчет простым языком",
-                        Map.of("mode", "AGENT", "userQuestion", "Что означает риск?", "technicalContext", Map.of("risk", "HIGH")),
+                        Map.of("mode", "AGENT", "question", "Что означает риск?", "context", Map.of("risk", "HIGH")),
                         """
                                 {"plan":[
                                   {"id":"explain","agentName":"explainer","arguments":{},"dependencies":[]}

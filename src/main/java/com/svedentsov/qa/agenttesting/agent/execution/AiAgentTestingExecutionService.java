@@ -38,14 +38,14 @@ public class AiAgentTestingExecutionService {
                 : plan;
 
         log.info(
-                "AI Agent Testing execution started for agent={} mode={} skills={}",
+                "Выполнение тестирования AI-агента начато: агент={} режим={} навыки={}",
                 safeContext.agentName(),
                 safePlan.mode(),
                 safePlan.skillNames()
         );
 
         AiAgentTestingExecutionStrategy strategy = strategyResolver.resolve(resolvedMode);
-        log.debug("AI Agent Testing strategy selected: {}", strategy.getClass().getSimpleName());
+        log.debug("Выбрана стратегия тестирования AI-агента: {}", strategy.getClass().getSimpleName());
 
         Map<String, Object> metadata = Map.of(
                 "executionId", executionId,
@@ -58,20 +58,20 @@ public class AiAgentTestingExecutionService {
         return strategy.execute(safeContext, safePlan)
                 .map(report -> report.withMetadata(metadata))
                 .doOnNext(report -> log.info(
-                        "AI Agent Testing execution completed for agent={} mode={} success={} fail={}",
+                        "Выполнение тестирования AI-агента завершено: агент={} режим={} успешно={} ошибок={}",
                         safeContext.agentName(),
                         report.mode(),
                         report.successCount(),
                         report.failureCount()
                 ))
                 .onErrorResume(error -> {
-                    log.error("AI Agent Testing execution failed for agent={} mode={}: {}",
+                    log.error("Выполнение тестирования AI-агента завершилось ошибкой: агент={} режим={}: {}",
                             safeContext.agentName(),
                             safePlan.mode(),
                             error.getMessage(),
                             error
                     );
-                    return Mono.error(new IllegalStateException("AI Agent Testing execution failed: " + error.getMessage(), error));
+                    return Mono.error(new IllegalStateException("Выполнение тестирования AI-агента завершилось ошибкой: " + error.getMessage(), error));
                 });
     }
 

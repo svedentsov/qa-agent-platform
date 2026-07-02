@@ -62,7 +62,7 @@ public class RagApplicationService {
                                                     request.parentMessageId(), request.fileIds(), request.knowledgePageIds(), request.promptUsages(),
                                                     fastAnswer.sourceCitations())
                                             .then(cacheResponse(request, fastAnswer)),
-                                    "save fast RAG turn"
+                                    "сохранить быстрый RAG-ответ"
                             );
                         })
                         .switchIfEmpty(Mono.defer(() -> {
@@ -79,7 +79,7 @@ public class RagApplicationService {
                                                                 EXACT_CACHE_MODEL_NAME, null, durationMs,
                                                                 request.parentMessageId(), request.fileIds(), request.knowledgePageIds(), request.promptUsages(),
                                                                 cached.sourceCitations()),
-                                                "save exact-cache RAG turn"
+                                                "сохранить RAG-ответ из точного кеша"
                                         );
                                     });
                         }))
@@ -97,7 +97,7 @@ public class RagApplicationService {
                                                         SEMANTIC_CACHE_MODEL_NAME, null, durationMs,
                                                         request.parentMessageId(), request.fileIds(), request.knowledgePageIds(), request.promptUsages(),
                                                         cached.sourceCitations()),
-                                                "save semantic-cache RAG turn"
+                                                "сохранить RAG-ответ из семантического кеша"
                                         );
                                     });
                         }))
@@ -269,7 +269,7 @@ public class RagApplicationService {
                                 request.promptUsages(),
                                 cached.sourceCitations()
                         )
-                        .thenReturn(new StreamingResponsePart.Done("Cache RAG answer")))
+                        .thenReturn(new StreamingResponsePart.Done("RAG-ответ из кеша сохранен.")))
         );
     }
 
@@ -304,7 +304,7 @@ public class RagApplicationService {
                                 answer.sourceCitations()
                         )
                         .then(cacheResponse(request, answer))
-                        .thenReturn(new StreamingResponsePart.Done("Fast RAG answer")))
+                        .thenReturn(new StreamingResponsePart.Done("Быстрый RAG-ответ сохранен.")))
         );
     }
 
@@ -399,7 +399,7 @@ public class RagApplicationService {
                 .contextWrite(context -> context.putAll(contextView))
                 .subscribe(
                         null,
-                        error -> log.warn("Failed to {} asynchronously: {}", action, error.getMessage(), error)
+                        error -> log.warn("Не удалось асинхронно выполнить действие '{}': {}", action, error.getMessage(), error)
                 );
     }
 }

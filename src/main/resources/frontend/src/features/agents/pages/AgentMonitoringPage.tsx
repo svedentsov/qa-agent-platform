@@ -1,4 +1,4 @@
-// Agent Monitoring Page - Main entry point
+// Основная страница мониторинга агентов
 import React, { useState } from 'react';
 import { Layout, Menu, Badge, Typography } from 'antd';
 import { 
@@ -20,7 +20,7 @@ const { Text } = Typography;
 
 type TabKey = 'dashboard' | 'metrics' | 'costs' | 'alerts' | 'settings';
 
-// Default time range: last 24 hours
+// Диапазон по умолчанию: последние 24 часа.
 const getDefaultTimeRange = () => {
   const end = new Date();
   const start = new Date(end.getTime() - 24 * 60 * 60 * 1000);
@@ -33,7 +33,7 @@ const getDefaultTimeRange = () => {
 export const AgentMonitoringPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
   
-  // Get alert count for badge
+  // Получаем количество оповещений для бейджа.
   const { alerts } = useAgentMetrics({ pollInterval: 30000 });
   const alertCount = alerts?.activeCount || 0;
 
@@ -41,29 +41,29 @@ export const AgentMonitoringPage: React.FC = () => {
     {
       key: 'dashboard',
       icon: <DashboardOutlined />,
-      label: 'Dashboard',
+      label: 'Панель',
     },
     {
       key: 'metrics',
       icon: <BarChartOutlined />,
-      label: 'Metrics',
+      label: 'Метрики',
     },
     {
       key: 'costs',
       icon: <DollarOutlined />,
-      label: 'Costs',
+      label: 'Стоимость',
     },
     {
       key: 'alerts',
       icon: <Badge count={alertCount} size="small" offset={[10, 0]}>
         <AlertOutlined />
       </Badge>,
-      label: 'Alerts',
+      label: 'Оповещения',
     },
     {
       key: 'settings',
       icon: <SettingOutlined />,
-      label: 'Settings',
+      label: 'Настройки',
     },
   ];
 
@@ -106,7 +106,7 @@ export const AgentMonitoringPage: React.FC = () => {
           gap: 8
         }}>
           <RobotOutlined />
-          <span>Agent Monitor</span>
+          <span>Мониторинг агентов</span>
         </div>
         <Menu
           theme="dark"
@@ -126,11 +126,11 @@ export const AgentMonitoringPage: React.FC = () => {
           justifyContent: 'space-between'
         }}>
           <Text strong style={{ fontSize: 18 }}>
-            {activeTab === 'dashboard' && 'Agent Dashboard'}
-            {activeTab === 'metrics' && 'Performance Metrics'}
-            {activeTab === 'costs' && 'Cost Analytics'}
-            {activeTab === 'alerts' && 'Alert Management'}
-            {activeTab === 'settings' && 'Monitoring Settings'}
+            {activeTab === 'dashboard' && 'Панель агентов'}
+            {activeTab === 'metrics' && 'Метрики производительности'}
+            {activeTab === 'costs' && 'Аналитика стоимости'}
+            {activeTab === 'alerts' && 'Управление оповещениями'}
+            {activeTab === 'settings' && 'Настройки мониторинга'}
           </Text>
         </Header>
         <Content style={{ margin: '16px' }}>
@@ -141,7 +141,7 @@ export const AgentMonitoringPage: React.FC = () => {
   );
 };
 
-// Wrapper for Cost page to get data
+// Обертка страницы стоимости для загрузки данных.
 const CostPageWrapper: React.FC = () => {
   const { start, end } = getDefaultTimeRange();
   const { costMetrics, isLoading } = useAgentMetrics({ 
@@ -153,17 +153,17 @@ const CostPageWrapper: React.FC = () => {
   return <CostCharts costMetrics={costMetrics} isLoading={isLoading} />;
 };
 
-// Settings placeholder
+// Заглушка настроек.
 const SettingsPage: React.FC = () => {
   return (
     <div style={{ padding: 24 }}>
-      <h2>Monitoring Settings</h2>
-      <p>Configuration options:</p>
+      <h2>Настройки мониторинга</h2>
+      <p>Параметры конфигурации:</p>
       <ul>
-        <li>Data retention period</li>
-        <li>Refresh interval</li>
-        <li>Notification preferences</li>
-        <li>Cost thresholds</li>
+        <li>Период хранения данных</li>
+        <li>Интервал обновления</li>
+        <li>Предпочтения уведомлений</li>
+        <li>Пороги стоимости</li>
       </ul>
     </div>
   );

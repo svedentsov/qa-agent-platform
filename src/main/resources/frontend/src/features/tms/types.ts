@@ -745,13 +745,15 @@ export interface TestCaseVersion {
 }
 
 export interface VersionDiff {
-  version1: TestCaseVersion;
-  version2: TestCaseVersion;
-  changes: Array<{
-    field: string;
-    oldValue: unknown;
-    newValue: unknown;
-  }>;
+  version1: number;
+  version2: number;
+  diff: VersionFieldChange[];
+}
+
+export interface VersionFieldChange {
+  field: string;
+  oldValue: unknown;
+  newValue: unknown;
 }
 
 // ==================== Analytics Types ====================

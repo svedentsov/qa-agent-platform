@@ -27,7 +27,7 @@ const getLinkTop = (nav: HTMLElement, link: HTMLElement): number => (
 export const TableOfContents: FC<TableOfContentsProps> = ({
   items,
   activeItemId,
-  ariaLabel = 'Table of contents',
+  ariaLabel = 'Оглавление',
   className = '',
   activeScrollMargin = DEFAULT_ACTIVE_SCROLL_MARGIN,
   onItemSelect,

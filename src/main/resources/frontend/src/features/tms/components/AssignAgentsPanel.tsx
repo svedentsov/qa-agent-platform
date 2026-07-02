@@ -43,7 +43,7 @@ export const AssignAgentsPanel: React.FC<AssignAgentsPanelProps> = ({
       setMappings(mappingsData);
       setAvailableAgents(agentsData);
     } catch (err) {
-      console.error('Failed to load data:', err);
+      console.error('Не удалось загрузить данные:', err);
     } finally {
       setLoading(false);
     }
@@ -68,7 +68,7 @@ export const AssignAgentsPanel: React.FC<AssignAgentsPanelProps> = ({
       setSelectedRole('CONTRIBUTOR');
       loadData();
     } catch (err) {
-      console.error('Failed to assign agent:', err);
+      console.error('Не удалось назначить агента:', err);
     }
   };
 
@@ -79,7 +79,7 @@ export const AssignAgentsPanel: React.FC<AssignAgentsPanelProps> = ({
       await agentCollaborationApi.deleteAgentMapping(id);
       loadData();
     } catch (err) {
-      console.error('Failed to remove agent:', err);
+      console.error('Не удалось снять назначение агента:', err);
     }
   };
 

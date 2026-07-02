@@ -41,7 +41,7 @@ export async function findSimilarTestCases(
     options: SimilarityRequest
 ): Promise<SimilarityAnalysisResponse> {
     // Используем duplicate scan для одного тест-кейса
-    const response = await api.post(`${BASE_URL}/duplicates/scan`, {
+    const response = await api.post<DuplicateScanResult>(`${BASE_URL}/duplicates/scan`, {
         testCaseIds: [testCaseId],
         projectId: options.projectId,
         similarityThreshold: options.threshold ?? 0.7,
@@ -82,7 +82,7 @@ export async function findSimilarTestCasesBatch(
     testCaseIds: string[],
     options: SimilarityRequest
 ): Promise<SimilarityAnalysisResponse> {
-    const response = await api.post(`${BASE_URL}/duplicates/scan`, {
+    const response = await api.post<DuplicateScanResult>(`${BASE_URL}/duplicates/scan`, {
         testCaseIds,
         projectId: options.projectId,
         similarityThreshold: options.threshold ?? 0.7,

@@ -164,8 +164,8 @@ export const ModelsPageToolbar: FC = () => {
                     return;
                 }
             }
-        } catch (e: any) {
-            console.error('SSE Stream connection lost:', e);
+        } catch (error) {
+            console.error('Поток событий потерял соединение:', error);
         }
     }, [finishPull, pullProgress, setPullState]);
 

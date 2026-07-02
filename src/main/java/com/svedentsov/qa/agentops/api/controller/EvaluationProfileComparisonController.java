@@ -20,28 +20,28 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/agentops/evaluation-profiles")
 @RequiredArgsConstructor
-@Tag(name = "AgentOps Evaluation Profiles", description = "Profile comparison for AgentOps evaluation policies")
+@Tag(name = "Профили оценки AgentOps", description = "Сравнение профилей политик оценки AgentOps")
 public class EvaluationProfileComparisonController {
 
     private final EvaluationProfileComparisonService comparisonService;
     private final AgentOpsPermissionService permissionService;
 
     @GetMapping("/compare")
-    @Operation(summary = "Compare 2-3 evaluation profiles and optionally recalculate one run")
+    @Operation(summary = "Сравнить 2-3 профиля оценки и при необходимости пересчитать один запуск")
     public Mono<ResponseEntity<EvaluationProfileComparisonResponse>> compareProfiles(
-            @Parameter(description = "Optional project id for run lookup and project-specific models.")
+            @Parameter(description = "Необязательный идентификатор проекта для поиска запусков и проектных моделей.")
             @RequestParam(required = false) UUID projectId,
-            @Parameter(description = "Selected evaluation model version ids. Pass the parameter 2-3 times.")
+            @Parameter(description = "Идентификаторы выбранных версий модели оценки. Передайте параметр 2-3 раза.")
             @RequestParam List<UUID> modelVersionIds,
-            @Parameter(description = "Baseline version id. Defaults to the first selected version.")
+            @Parameter(description = "Идентификатор эталонной версии. По умолчанию используется первая выбранная версия.")
             @RequestParam(required = false) UUID baselineModelVersionId,
-            @Parameter(description = "Optional run id for profile score recalculation.")
+            @Parameter(description = "Необязательный идентификатор запуска для пересчета оценки профиля.")
             @RequestParam(required = false) UUID runId,
-            @Parameter(description = "Optional environment override code.")
+            @Parameter(description = "Необязательный код переопределения окружения.")
             @RequestParam(required = false) String environment,
-            @Parameter(description = "Show only rows whose values differ.")
+            @Parameter(description = "Показывать только строки с отличающимися значениями.")
             @RequestParam(defaultValue = "false") boolean differencesOnly,
-            @Parameter(description = "Allow archived profiles in comparison.")
+            @Parameter(description = "Разрешить архивные профили в сравнении.")
             @RequestParam(defaultValue = "false") boolean includeInactive
     ) {
         return permissionService.require("AGENTOPS_VIEW")

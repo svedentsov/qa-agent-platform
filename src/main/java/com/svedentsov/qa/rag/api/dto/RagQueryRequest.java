@@ -6,6 +6,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
@@ -34,7 +36,7 @@ public record RagQueryRequest(
         @Schema(description = "Опциональный список ID страниц базы знаний для контекста")
         List<UUID> knowledgePageIds,
 
-        @Schema(description = "Prompts applied to the user message")
+        @Schema(description = "Промпты, примененные к сообщению пользователя")
         List<PromptUsageDto> promptUsages,
 
         @Schema(description = "Опциональное имя LLM-модели для выполнения запроса")
@@ -42,6 +44,9 @@ public record RagQueryRequest(
         String modelName
 ) {
     public RagQueryRequest {
+        fileIds = immutableList(fileIds);
+        knowledgePageIds = immutableList(knowledgePageIds);
+        promptUsages = immutableList(promptUsages);
         if (topK == null) topK = 4;
         if (similarityThreshold == null) similarityThreshold = 0.7;
     }
@@ -49,5 +54,9 @@ public record RagQueryRequest(
     public UniversalRequest toUniversalRequest() {
         UniversalRequest.RagOptions ragOptions = new UniversalRequest.RagOptions(this.topK, this.similarityThreshold);
         return new UniversalRequest(this.query, this.sessionId, this.parentMessageId, null, null, ragOptions, null, this.fileIds, this.knowledgePageIds, this.promptUsages, null, this.modelName, null);
+    }
+
+    private static <T> List<T> immutableList(List<T> values) {
+        return values == null ? null : Collections.unmodifiableList(new ArrayList<>(values));
     }
 }

@@ -69,7 +69,7 @@ public class GlobalExceptionHandler implements ErrorWebExceptionHandler {
                         return exchange.getResponse().bufferFactory().wrap(body);
                     } catch (JsonProcessingException e) {
                         log.error("Критическая ошибка: не удалось сериализовать ProblemDetail в JSON", e);
-                        return exchange.getResponse().bufferFactory().wrap("Internal Server Error".getBytes(StandardCharsets.UTF_8));
+                        return exchange.getResponse().bufferFactory().wrap("Внутренняя ошибка сервера".getBytes(StandardCharsets.UTF_8));
                     }
                 })
         );
@@ -80,58 +80,59 @@ public class GlobalExceptionHandler implements ErrorWebExceptionHandler {
             String errors = e.getBindingResult().getFieldErrors().stream()
                     .map(error -> String.format("'%s': %s", error.getField(), error.getDefaultMessage()))
                     .collect(Collectors.joining(", "));
-            return createProblemDetail(HttpStatus.BAD_REQUEST, "Invalid Request Payload", "Ошибка валидации: " + errors);
+            return createProblemDetail(HttpStatus.BAD_REQUEST, "Некорректное тело запроса", "Ошибка валидации: " + errors);
         }
         if (ex instanceof ResponseStatusException e) {
-            return createProblemDetail(e.getStatusCode(), e.getReason(), e.getMessage());
+            String reason = firstNonBlank(e.getReason(), "Ошибка запроса.");
+            return createProblemDetail(e.getStatusCode(), reason, reason);
         }
         if (ex instanceof AccessDeniedException e) {
-            return createProblemDetail(HttpStatus.FORBIDDEN, "Access Denied", e.getMessage());
+            return createProblemDetail(HttpStatus.FORBIDDEN, "Доступ запрещен", e.getMessage());
         }
         if (ex instanceof PromptInjectionException e) {
-            return createProblemDetail(HttpStatus.UNPROCESSABLE_ENTITY, "Prompt Injection Detected", e.getMessage());
+            return createProblemDetail(HttpStatus.UNPROCESSABLE_ENTITY, "Обнаружена инъекция промпта", e.getMessage());
         }
         if (ex instanceof QuotaExceededException e) {
-            return createProblemDetail(HttpStatus.TOO_MANY_REQUESTS, "Quota Exceeded", e.getMessage());
+            return createProblemDetail(HttpStatus.TOO_MANY_REQUESTS, "Квота исчерпана", e.getMessage());
         }
         if (ex instanceof RetrievalException e) {
-            return createProblemDetail(HttpStatus.SERVICE_UNAVAILABLE, "Retrieval Service Error", "Сервис извлечения документов временно недоступен.");
+            return createProblemDetail(HttpStatus.SERVICE_UNAVAILABLE, "Ошибка сервиса извлечения", "Сервис извлечения документов временно недоступен.");
         }
         if (ex instanceof GenerationException e) {
-            return createProblemDetail(HttpStatus.SERVICE_UNAVAILABLE, "Generation Service Error", "Сервис генерации ответов временно недоступен.");
+            return createProblemDetail(HttpStatus.SERVICE_UNAVAILABLE, "Ошибка сервиса генерации", "Сервис генерации ответов временно недоступен.");
         }
         if (ex instanceof ProcessingException e) {
-            return createProblemDetail(HttpStatus.BAD_GATEWAY, "AI Service Response Error", "Ошибка при обработке ответа от нижестоящего AI-сервиса.");
+            return createProblemDetail(HttpStatus.BAD_GATEWAY, "Ошибка ответа ИИ-сервиса", "Ошибка при обработке ответа от нижестоящего ИИ-сервиса.");
         }
         if (ex instanceof ResourceNotFoundException e) {
-            return createProblemDetail(HttpStatus.NOT_FOUND, "Resource Not Found", e.getMessage());
+            return createProblemDetail(HttpStatus.NOT_FOUND, "Ресурс не найден", e.getMessage());
         }
         if (ex instanceof NotFoundException e) {
-            return createProblemDetail(HttpStatus.NOT_FOUND, "Not Found", e.getMessage());
+            return createProblemDetail(HttpStatus.NOT_FOUND, "Не найдено", e.getMessage());
         }
         if (ex instanceof TaskNotFoundException e) {
-            return createProblemDetail(HttpStatus.NOT_FOUND, "Task Not Found", e.getMessage());
+            return createProblemDetail(HttpStatus.NOT_FOUND, "Задача не найдена", e.getMessage());
         }
         if (ex instanceof IllegalArgumentException e) {
             String message = e.getMessage();
             if (message != null && message.toLowerCase().contains("не найден")) {
-                return createProblemDetail(HttpStatus.NOT_FOUND, "Resource Not Found", message);
+                return createProblemDetail(HttpStatus.NOT_FOUND, "Ресурс не найден", message);
             }
-            return createProblemDetail(HttpStatus.BAD_REQUEST, "Invalid Request", message != null ? message : "Некорректный запрос.");
+            return createProblemDetail(HttpStatus.BAD_REQUEST, "Некорректный запрос", message != null ? message : "Некорректный запрос.");
         }
         if (ex instanceof OptimisticLockingFailureException e) {
-            return createProblemDetail(HttpStatus.CONFLICT, "Concurrent Modification", "Не удалось выполнить операцию из-за одновременного изменения данных. Пожалуйста, повторите попытку.");
+            return createProblemDetail(HttpStatus.CONFLICT, "Одновременное изменение", "Не удалось выполнить операцию из-за одновременного изменения данных. Пожалуйста, повторите попытку.");
         }
         if (ex instanceof IllegalStateException e) {
-            return createProblemDetail(HttpStatus.BAD_REQUEST, "Invalid State Transition", e.getMessage());
+            return createProblemDetail(HttpStatus.BAD_REQUEST, "Недопустимый переход состояния", e.getMessage());
         }
         if (ex instanceof GitOperationException e) {
-            return createProblemDetail(HttpStatus.SERVICE_UNAVAILABLE, "Git Repository Unreachable", "Не удалось выполнить операцию с Git-репозиторием. Проверьте URL и учетные данные.");
+            return createProblemDetail(HttpStatus.SERVICE_UNAVAILABLE, "Git-репозиторий недоступен", "Не удалось выполнить операцию с Git-репозиторием. Проверьте URL и учетные данные.");
         }
         if (ex instanceof OllamaUnavailableException e) {
-            return createProblemDetail(HttpStatus.SERVICE_UNAVAILABLE, "Ollama Service Unavailable", "Ollama сервис недоступен. Убедитесь, что Ollama запущен и доступен по адресу localhost:11434.");
+            return createProblemDetail(HttpStatus.SERVICE_UNAVAILABLE, "Сервис Ollama недоступен", "Сервис Ollama недоступен. Убедитесь, что Ollama запущен и доступен по адресу localhost:11434.");
         }
-        return createProblemDetail(HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error", "Произошла внутренняя ошибка сервера.");
+        return createProblemDetail(HttpStatus.INTERNAL_SERVER_ERROR, "Внутренняя ошибка сервера", "Произошла внутренняя ошибка сервера.");
     }
 
     private ProblemDetail createProblemDetail(HttpStatusCode status, String title, String detail) {
@@ -146,5 +147,9 @@ public class GlobalExceptionHandler implements ErrorWebExceptionHandler {
             return true;
         }
         return ex.getCause() != null && (ex.getCause() instanceof CancellationException || ex.getCause() instanceof IOException);
+    }
+
+    private String firstNonBlank(String value, String fallback) {
+        return value == null || value.isBlank() ? fallback : value;
     }
 }

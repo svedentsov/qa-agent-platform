@@ -21,14 +21,14 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/agentops")
 @RequiredArgsConstructor
-@Tag(name = "AgentOps RAG Evaluation", description = "RAG agent evaluation dashboard")
+@Tag(name = "Оценка RAG AgentOps", description = "Панель оценки RAG-агента")
 public class RagEvaluationDashboardController {
 
     private final RagEvaluationDashboardService service;
     private final AgentOpsPermissionService permissionService;
 
     @GetMapping("/rag-evaluation")
-    @Operation(summary = "Get RAG evaluation dashboard data")
+    @Operation(summary = "Получить данные панели оценки RAG")
     public Mono<ResponseEntity<RagEvaluationDashboardResponse>> getDashboard(
             @RequestParam(required = false) UUID projectId,
             @RequestParam(required = false) String agentName,

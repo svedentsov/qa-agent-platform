@@ -128,7 +128,7 @@ export const DataToolsPage: React.FC = () => {
     addHistoryItem({
       kind: 'RAG',
       title: 'Сгенерированы RAG-сценарии',
-      details: `${scenarios.length} сценариев, типы: ${Array.from(new Set(scenarios.map(item => item.type))).join(', ') || 'mixed'}`,
+      details: `${scenarios.length} сценариев, типы: ${Array.from(new Set(scenarios.map(item => item.type))).join(', ') || 'смешанные'}`,
     });
   }, [addHistoryItem]);
 
@@ -152,7 +152,7 @@ export const DataToolsPage: React.FC = () => {
   const summaryText = useMemo(() => {
     const lastRun = history[0];
     return [
-      `Data Tools: ${activeTool.title}`,
+      `Инструменты данных: ${activeTool.title}`,
       activeTool.description,
       `Форматы: ${activeTool.formats.join(', ')}`,
       lastRun ? `Последний результат: ${lastRun.title} (${lastRun.details})` : 'Последний результат: пока нет запусков',
@@ -209,7 +209,7 @@ export const DataToolsPage: React.FC = () => {
         <div className={styles.titleBlock}>
           <div className={styles.eyebrow}>
             <Database size={16} />
-            Data Tools Hub
+            Центр инструментов данных
           </div>
           <h1 className={styles.pageTitle}>Инструменты работы с данными</h1>
           <p className={styles.pageSubtitle}>

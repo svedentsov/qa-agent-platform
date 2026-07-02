@@ -18,22 +18,22 @@ public class AiAgentTestingModuleConfig {
 
     @EventListener(ApplicationReadyEvent.class)
     public void logRegistryState() {
-        log.info("AI Agent Testing module ready. Tools: {}, Skills: {}", toolRegistry.all().size(), skillRegistry.all().size());
+        log.info("Модуль тестирования AI-агентов готов. Инструментов: {}, навыков: {}", toolRegistry.all().size(), skillRegistry.all().size());
         long readySkills = skillRegistry.getSkillInfoList().stream().filter(AiAgentTestingSkillRegistry.SkillInfo::isReady).count();
         long totalSkills = skillRegistry.getSkillInfoList().size();
         long invalidSkills = totalSkills - readySkills;
 
         if (invalidSkills > 0) {
-            log.warn("AI Agent Testing detected {} skills with missing tool dependencies", invalidSkills);
+            log.warn("Тестирование AI-агентов обнаружило навыки с отсутствующими зависимостями инструментов: {}", invalidSkills);
             skillRegistry.getSkillInfoList().stream()
                     .filter(info -> !info.isReady())
                     .forEach(info -> log.warn(
-                            "Skill '{}' missing tools: {} (required: {})",
+                            "У навыка '{}' отсутствуют инструменты: {} (обязательные: {})",
                             info.name(),
                             info.missingTools(),
                             info.requiredTools()
                     ));
         }
-        log.info("AI Agent Testing skills ready: {} / {}", readySkills, totalSkills);
+        log.info("Готовые навыки тестирования AI-агентов: {} / {}", readySkills, totalSkills);
     }
 }

@@ -35,7 +35,7 @@ export function useTableSettings<T>(
         setSettings({ columns: mergedColumns });
       }
     } catch (e) {
-      console.error('Failed to load table settings:', e);
+      console.error('Не удалось загрузить настройки таблицы:', e);
     }
     setIsLoaded(true);
   }, [defaultColumns, storageKey]);
@@ -45,7 +45,7 @@ export function useTableSettings<T>(
       try {
         localStorage.setItem(storageKey, JSON.stringify(settings));
       } catch (e) {
-        console.error('Failed to save table settings:', e);
+        console.error('Не удалось сохранить настройки таблицы:', e);
       }
     }
   }, [settings, storageKey, isLoaded]);

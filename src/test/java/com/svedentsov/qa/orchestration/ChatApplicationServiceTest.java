@@ -374,7 +374,9 @@ class ChatApplicationServiceTest {
                     String finalPrompt = prompt.getContents();
 
                     assertTrue(finalPrompt.contains("### 1. SkillfulAgent"));
-                    assertTrue(finalPrompt.contains("Attached skills:"));
+                    assertTrue(finalPrompt.contains("Ты выполняешь пользовательских AI-агентов"));
+                    assertFalse(finalPrompt.contains("You are executing user-created AI agents"));
+                    assertTrue(finalPrompt.contains("Прикрепленные навыки:"));
                     assertTrue(finalPrompt.contains("#### Review Skill"));
                     assertTrue(finalPrompt.contains("Use when reviewing generated test cases."));
                     assertTrue(finalPrompt.contains("Always mention the acceptance-risk matrix."));

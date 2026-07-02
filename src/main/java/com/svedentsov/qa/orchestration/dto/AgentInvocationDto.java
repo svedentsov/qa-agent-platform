@@ -4,42 +4,49 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
-@Schema(description = "Agent selected in chat input. Custom agents carry their runtime prompt from the builder.")
+@Schema(description = "Агент, выбранный в поле ввода чата. Пользовательские агенты передают инструкции времени выполнения из конструктора.")
 public record AgentInvocationDto(
-        @Schema(description = "Frontend/local custom agent id")
+        @Schema(description = "Локальный идентификатор пользовательского агента на клиенте")
         @Size(max = 120)
         String id,
 
-        @Schema(description = "Agent display name")
+        @Schema(description = "Отображаемое имя агента")
         @Size(max = 120)
         String name,
 
-        @Schema(description = "Agent description")
+        @Schema(description = "Описание агента")
         @Size(max = 500)
         String description,
 
-        @Schema(description = "Custom agent prompt/instructions")
+        @Schema(description = "Промпт или инструкции пользовательского агента")
         @Size(max = 20_000)
         String prompt,
 
-        @Schema(description = "Preferred model for this agent")
+        @Schema(description = "Предпочитаемая модель для этого агента")
         @Size(max = 120)
         String modelName,
 
-        @Schema(description = "Skills attached to this custom agent")
+        @Schema(description = "Навыки, прикрепленные к этому пользовательскому агенту")
         @Valid
         @Size(max = 20)
         List<SkillInvocationDto> skills,
 
-        @Schema(description = "Persisted skill ids selected for this agent")
+        @Schema(description = "Сохраненные идентификаторы навыков, выбранные для этого агента")
         @Size(max = 20)
         List<@Size(max = 120) String> skillIds,
 
-        @Schema(description = "True when this mention came from the builder/local custom agent catalog")
+        @Schema(description = "Признак того, что упоминание пришло из конструктора или локального каталога пользовательских агентов")
         Boolean custom
 ) {
+    public AgentInvocationDto {
+        skills = immutableList(skills);
+        skillIds = immutableList(skillIds);
+    }
+
     public AgentInvocationDto(
             String id,
             String name,
@@ -58,5 +65,9 @@ public record AgentInvocationDto(
 
     public boolean isCustomAgent() {
         return Boolean.TRUE.equals(custom) || (prompt != null && !prompt.isBlank());
+    }
+
+    private static <T> List<T> immutableList(List<T> values) {
+        return values == null ? null : Collections.unmodifiableList(new ArrayList<>(values));
     }
 }

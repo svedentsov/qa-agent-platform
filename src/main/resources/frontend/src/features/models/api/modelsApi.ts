@@ -2,8 +2,9 @@
  * API слой для работы с моделями
  */
 import { api as coreApi } from '../../../api';
-import { OllamaModel } from '../../../types';
-import { UniversalStreamResponse } from '../../../types';
+import type { UniversalStreamResponse } from '../../../types';
+import type { SystemSettingsMap } from '../../settings/settingsApiTypes';
+import type { OllamaModel } from '../types';
 
 /**
  * Получить список моделей
@@ -15,7 +16,7 @@ export const getModels = (): Promise<OllamaModel[]> => {
 /**
  * Получить системные настройки
  */
-export const getSystemSettings = (): Promise<Record<string, any>> => {
+export const getSystemSettings = (): Promise<SystemSettingsMap> => {
     return coreApi.getSystemSettings();
 };
 

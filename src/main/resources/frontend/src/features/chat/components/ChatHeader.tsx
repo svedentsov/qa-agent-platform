@@ -1,0 +1,281 @@
+import { FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Eye,
+  EyeOff,
+  GitCompareArrows,
+  LayoutTemplate,
+  Monitor,
+  MoreVertical,
+  PanelLeft,
+  Plus,
+} from 'lucide-react';
+import { NavigationItemRenameForm } from '../../../components/navigation-list';
+import { Tooltip } from '../../../components/Tooltip';
+import type { Message } from '../../../types';
+import {
+  formatGenerationDuration,
+  formatTokenSpeed,
+  formatTokenTotal,
+  summarizeMessageGenerationStats,
+} from '../utils/generationStats';
+import styles from '../App.module.css';
+
+interface ChatHeaderProps {
+  headerTitle: string;
+  messages: Message[];
+  contentLayout: 'centered' | 'full';
+  showGenerationMetrics: boolean;
+  isChatSidebarOpen: boolean;
+  onToggleChatSidebar?: () => void;
+  onCreateChat?: () => void;
+  onRenameChat?: (newName: string) => void;
+  onToggleContentLayout: () => void;
+  onToggleGenerationMetrics: () => void;
+}
+
+export const ChatHeader: FC<ChatHeaderProps> = ({
+  headerTitle,
+  messages,
+  contentLayout,
+  showGenerationMetrics,
+  isChatSidebarOpen,
+  onToggleChatSidebar,
+  onCreateChat,
+  onRenameChat,
+  onToggleContentLayout,
+  onToggleGenerationMetrics,
+}) => {
+  const [isRenamingTitle, setIsRenamingTitle] = useState(false);
+  const [draftChatName, setDraftChatName] = useState(headerTitle);
+  const [isTokenDetailsOpen, setIsTokenDetailsOpen] = useState(false);
+  const tokenDetailsRef = useRef<HTMLDivElement>(null);
+  const tokenSummary = useMemo(() => summarizeMessageGenerationStats(messages), [messages]);
+  const formattedTokenCount = formatTokenTotal(tokenSummary.totalTokens) ?? 'нет данных';
+  const formattedTokenSpeed = formatTokenSpeed(tokenSummary.tokensPerSecond) ?? 'нет данных';
+  const formattedDuration = formatGenerationDuration(tokenSummary.totalDurationMs) ?? 'нет данных';
+  const tokenChipLabel = formatTokenTotal(tokenSummary.totalTokens)
+    ?? formatGenerationDuration(tokenSummary.totalDurationMs)
+    ?? 'нет метрик';
+  const layoutButtonTitle = contentLayout === 'centered' ? 'Макет: по центру' : 'Макет: на всю ширину';
+  const metricsButtonTitle = showGenerationMetrics ? 'Метрики генерации: показывать' : 'Метрики генерации: скрывать';
+  const messageCountLabel = `${messages.length.toLocaleString('ru-RU')} сообщений`;
+  const trimmedDraftChatName = draftChatName.trim();
+
+  useEffect(() => {
+    if (!isRenamingTitle) {
+      setDraftChatName(headerTitle);
+    }
+  }, [headerTitle, isRenamingTitle]);
+
+  useEffect(() => {
+    if (!isTokenDetailsOpen) {
+      return undefined;
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsTokenDetailsOpen(false);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isTokenDetailsOpen]);
+
+  useEffect(() => {
+    if (!isTokenDetailsOpen) {
+      return undefined;
+    }
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (tokenDetailsRef.current && !tokenDetailsRef.current.contains(event.target as Node)) {
+        setIsTokenDetailsOpen(false);
+      }
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
+  }, [isTokenDetailsOpen]);
+
+  const startInlineRename = useCallback(() => {
+    setDraftChatName(headerTitle);
+    setIsRenamingTitle(true);
+  }, [headerTitle]);
+
+  const cancelInlineRename = useCallback(() => {
+    setIsRenamingTitle(false);
+    setDraftChatName(headerTitle);
+  }, [headerTitle]);
+
+  const submitInlineRename = useCallback(() => {
+    if (!trimmedDraftChatName) {
+      setDraftChatName(headerTitle);
+      setIsRenamingTitle(false);
+      return;
+    }
+
+    if (trimmedDraftChatName !== headerTitle) {
+      onRenameChat?.(trimmedDraftChatName);
+    } else {
+      setDraftChatName(headerTitle);
+    }
+
+    setIsRenamingTitle(false);
+  }, [headerTitle, onRenameChat, trimmedDraftChatName]);
+
+  return (
+    <header className={styles.chatHeader}>
+      <div className={styles.headerTitleCluster}>
+        <div className={styles.headerTitleWrap}>
+          <div className={styles.headerTitleLine}>
+            {isRenamingTitle && onRenameChat ? (
+              <NavigationItemRenameForm
+                value={draftChatName}
+                onChange={setDraftChatName}
+                onSubmit={submitInlineRename}
+                onCancel={cancelInlineRename}
+                className={styles.headerRenameForm}
+              />
+            ) : (
+              onRenameChat ? (
+                <div className={styles.headerTitleTooltip}>
+                  <Tooltip content={headerTitle} position="bottom">
+                    <h1 className={styles.headerTitle}>
+                      <button
+                        type="button"
+                        data-button-height="auto"
+                        data-button-width="auto"
+                        className={styles.headerTitleButton}
+                        onClick={startInlineRename}
+                        aria-label="Переименовать чат"
+                      >
+                        {headerTitle}
+                      </button>
+                    </h1>
+                  </Tooltip>
+                </div>
+              ) : (
+                <div className={styles.headerTitleTooltip}>
+                  <Tooltip content={headerTitle} position="bottom">
+                    <h1 className={styles.headerTitle}>{headerTitle}</h1>
+                  </Tooltip>
+                </div>
+              )
+            )}
+          </div>
+          <div className={styles.tokenContainer} ref={tokenDetailsRef}>
+            <Tooltip content="Детали метрик" position="bottom">
+              <button
+                type="button"
+                data-button-height="auto"
+                data-button-width="auto"
+                className={styles.tokenChip}
+                onClick={() => setIsTokenDetailsOpen(isOpen => !isOpen)}
+                aria-expanded={isTokenDetailsOpen}
+                aria-label="Показать детали метрик"
+              >
+                {tokenChipLabel}
+              </button>
+            </Tooltip>
+            {isTokenDetailsOpen && (
+              <div className={styles.tokenDetailsPopover} role="dialog" aria-label="Детали метрик">
+                <div className={styles.tokenDetailsRow}>
+                  <span>Всего токенов</span>
+                  <strong>{formattedTokenCount}</strong>
+                </div>
+                <div className={styles.tokenDetailsRow}>
+                  <span>Ответов</span>
+                  <strong>{tokenSummary.responseCount.toLocaleString('ru-RU')}</strong>
+                </div>
+                <div className={styles.tokenDetailsRow}>
+                  <span>Модель</span>
+                  <strong>{tokenSummary.latestModel || 'нет данных'}</strong>
+                </div>
+                <div className={styles.tokenDetailsRow}>
+                  <span>Длительность</span>
+                  <strong>{formattedDuration}</strong>
+                </div>
+                <div className={styles.tokenDetailsRow}>
+                  <span>Скорость</span>
+                  <strong>{formattedTokenSpeed}</strong>
+                </div>
+              </div>
+            )}
+          </div>
+          <span className={styles.headerMeta}>{messageCountLabel}</span>
+        </div>
+      </div>
+      <div className={styles.chatHeaderActions}>
+        {onToggleChatSidebar && (
+          <Tooltip content={isChatSidebarOpen ? 'Скрыть историю чатов' : 'Показать историю чатов'} position="bottom">
+            <button
+              type="button"
+              data-button-height="auto"
+              data-button-width="auto"
+              className={styles.headerIconButton}
+              onClick={onToggleChatSidebar}
+              aria-label={isChatSidebarOpen ? 'Скрыть историю чатов' : 'Показать историю чатов'}
+              aria-expanded={isChatSidebarOpen}
+            >
+              <PanelLeft size={18} strokeWidth={2} />
+            </button>
+          </Tooltip>
+        )}
+        <Tooltip content={layoutButtonTitle} position="bottom">
+          <button
+            type="button"
+            data-button-height="auto"
+            data-button-width="auto"
+            className={`${styles.headerIconButton} ${contentLayout === 'centered' ? styles.headerIconButtonActive : ''}`}
+            onClick={onToggleContentLayout}
+            aria-label={contentLayout === 'centered' ? 'Переключить чат на всю ширину' : 'Переключить чат по центру'}
+            aria-pressed={contentLayout === 'centered'}
+          >
+            {contentLayout === 'centered'
+              ? <LayoutTemplate size={18} strokeWidth={2} />
+              : <Monitor size={18} strokeWidth={2} />}
+          </button>
+        </Tooltip>
+        <Tooltip content={metricsButtonTitle} position="bottom">
+          <button
+            type="button"
+            data-button-height="auto"
+            data-button-width="auto"
+            className={`${styles.headerIconButton} ${showGenerationMetrics ? styles.headerIconButtonActive : ''}`}
+            onClick={onToggleGenerationMetrics}
+            aria-label={showGenerationMetrics ? 'Скрыть метрики генерации' : 'Показать метрики генерации'}
+            aria-pressed={showGenerationMetrics}
+          >
+            {showGenerationMetrics
+              ? <Eye size={18} strokeWidth={2} />
+              : <EyeOff size={18} strokeWidth={2} />}
+          </button>
+        </Tooltip>
+        <Tooltip content="Сравнить" position="bottom">
+          <span className={`${styles.headerIconButton} ${styles.headerDecorativeIcon} ${styles.wideHeaderAction}`} aria-hidden="true">
+            <GitCompareArrows size={18} strokeWidth={2} />
+          </span>
+        </Tooltip>
+        {onCreateChat && (
+          <Tooltip content="Новый чат" position="bottom">
+            <button
+              type="button"
+              data-button-height="auto"
+              data-button-width="auto"
+              className={`${styles.headerIconButton} ${styles.newChatButton}`}
+              onClick={onCreateChat}
+              aria-label="Создать новый чат"
+            >
+              <Plus size={19} strokeWidth={2.25} />
+            </button>
+          </Tooltip>
+        )}
+        <Tooltip content="Еще" position="bottom">
+          <span className={`${styles.headerIconButton} ${styles.headerDecorativeIcon}`} aria-hidden="true">
+            <MoreVertical size={19} strokeWidth={2.1} />
+          </span>
+        </Tooltip>
+      </div>
+    </header>
+  );
+};

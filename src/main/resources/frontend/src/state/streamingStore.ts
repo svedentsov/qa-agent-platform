@@ -1,5 +1,13 @@
 import { create } from 'zustand';
-import { GenerationStats, ThinkingStep, WorkflowTraceEvent } from '../types';
+import {
+  GenerationStats,
+  QueryFormationStep,
+  SourceCitation,
+  ThinkingStep,
+  TrustScoreReport,
+  ValidationReport,
+  WorkflowTraceEvent
+} from '../types';
 
 export interface TaskState {
   taskId: string | null;
@@ -8,6 +16,11 @@ export interface TaskState {
   thinkingSteps: ThinkingStep[];
   startTime: number | null;
   text: string;
+  sources?: SourceCitation[];
+  queryFormationHistory?: QueryFormationStep[];
+  finalPrompt?: string;
+  trustScoreReport?: TrustScoreReport;
+  validationReport?: ValidationReport;
   generationStats?: GenerationStats;
   workflowTrace: WorkflowTraceEvent[];
 }

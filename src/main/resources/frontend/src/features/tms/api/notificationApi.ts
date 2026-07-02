@@ -18,7 +18,7 @@ export const getNotifications = async (params?: {
   if (params?.offset) query.set('offset', String(params.offset));
   
   const response = await fetch(`${API_BASE}/notifications?${query.toString()}`);
-  if (!response.ok) throw new Error('Failed to get notifications');
+  if (!response.ok) throw new Error('Не удалось загрузить уведомления');
   return response.json();
 };
 
@@ -27,7 +27,7 @@ export const getNotifications = async (params?: {
  */
 export const getUnreadCount = async (): Promise<{ count: number }> => {
   const response = await fetch(`${API_BASE}/notifications/unread`);
-  if (!response.ok) throw new Error('Failed to get unread count');
+  if (!response.ok) throw new Error('Не удалось загрузить количество непрочитанных уведомлений');
   return response.json();
 };
 
@@ -38,7 +38,7 @@ export const markAsRead = async (notificationId: string): Promise<void> => {
   const response = await fetch(`${API_BASE}/notifications/${notificationId}/read`, {
     method: 'PUT',
   });
-  if (!response.ok) throw new Error('Failed to mark notification as read');
+  if (!response.ok) throw new Error('Не удалось отметить уведомление прочитанным');
 };
 
 /**
@@ -48,7 +48,7 @@ export const markAllAsRead = async (): Promise<void> => {
   const response = await fetch(`${API_BASE}/notifications/read-all`, {
     method: 'PUT',
   });
-  if (!response.ok) throw new Error('Failed to mark all notifications as read');
+  if (!response.ok) throw new Error('Не удалось отметить все уведомления прочитанными');
 };
 
 /**
@@ -58,7 +58,7 @@ export const deleteNotification = async (notificationId: string): Promise<void> 
   const response = await fetch(`${API_BASE}/notifications/${notificationId}`, {
     method: 'DELETE',
   });
-  if (!response.ok) throw new Error('Failed to delete notification');
+  if (!response.ok) throw new Error('Не удалось удалить уведомление');
 };
 
 /**

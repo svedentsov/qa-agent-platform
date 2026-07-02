@@ -17,14 +17,14 @@ public record CanaryAnalysisRequest(
         @NotEmpty
         Map<String, @Valid MetricData> metricsData
 ) {
-    @Schema(description = "Данные одной метрики для baseline и canary")
+    @Schema(description = "Данные одной метрики для базового уровня и канареечного варианта")
     public record MetricData(
             @ArraySchema(schema = @Schema(type = "number"), minItems = 5, uniqueItems = false)
-            @NotNull @Size(min = 5, message = "Требуется минимум 5 точек данных для baseline")
+            @NotNull @Size(min = 5, message = "Требуется минимум 5 точек данных для базового уровня")
             List<Double> baselineValues,
 
             @ArraySchema(schema = @Schema(type = "number"), minItems = 5, uniqueItems = false)
-            @NotNull @Size(min = 5, message = "Требуется минимум 5 точек данных для canary")
+            @NotNull @Size(min = 5, message = "Требуется минимум 5 точек данных для канареечного варианта")
             List<Double> canaryValues
     ) {
     }

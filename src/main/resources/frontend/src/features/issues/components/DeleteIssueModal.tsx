@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, AlertTriangle, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { issueErrorMessage } from '../issueErrorMessage';
 import styles from './DeleteIssueModal.module.css';
 
 interface DeleteIssueModalProps {
@@ -37,8 +38,8 @@ export const DeleteIssueModal: React.FC<DeleteIssueModalProps> = ({
             toast.success(`Задача ${issueKey} успешно удалена`);
             onDeleted();
             onClose();
-        } catch (err: any) {
-            toast.error(err.message || 'Ошибка при удалении задачи');
+        } catch (err) {
+            toast.error(issueErrorMessage(err, 'Ошибка при удалении задачи'));
         } finally {
             setIsSubmitting(false);
             setConfirmText('');

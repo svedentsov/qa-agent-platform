@@ -1,17 +1,25 @@
 import React, { useState, useEffect } from 'react';
 import { Sparkles, X, Check, AlertCircle, Loader2, Trash2 } from 'lucide-react';
-import { matchSingleRequirement, createLink, deleteLink, getRequirementLinks, RequirementLinkDto } from '../../api/requirementsApi';
+import { matchSingleRequirement, createLink, deleteLink, getRequirementLinks, LinkType, RequirementLinkDto } from '../../api/requirementsApi';
 import styles from './styles/Traceability.module.css';
 
 interface LinkSuggestion {
   testCaseId: string;
   testCaseTitle: string;
-  linkType: string;
+  linkType: LinkType;
   confidence: number;
   reason?: string;
   evidence?: string;
   status: 'suggested' | 'created' | 'existing';
 }
+
+const REQUIREMENT_LINK_TYPES = ['COVERS', 'PARTIALLY_COVERS', 'RELATED'] as const satisfies readonly LinkType[];
+
+const isRequirementLinkType = (value: string | undefined): value is LinkType =>
+  REQUIREMENT_LINK_TYPES.some((linkType) => linkType === value);
+
+const toRequirementLinkType = (value: string | undefined): LinkType =>
+  isRequirementLinkType(value) ? value : 'RELATED';
 
 interface AiLinkSuggestionsModalProps {
   isOpen: boolean;
@@ -71,7 +79,7 @@ export const AiLinkSuggestionsModal: React.FC<AiLinkSuggestionsModalProps> = ({
           return {
             testCaseId: link.testCaseId,
             testCaseTitle: link.testCaseTitle || `TC-${link.testCaseId.slice(0, 8)}`,
-            linkType: link.linkType,
+            linkType: toRequirementLinkType(link.linkType),
             confidence: link.confidence,
             reason: link.reason,
             evidence: link.evidence,
@@ -99,7 +107,7 @@ export const AiLinkSuggestionsModal: React.FC<AiLinkSuggestionsModalProps> = ({
         setError(result.summary || 'Не удалось найти связи');
       }
     } catch (err) {
-      console.error('AI matching error:', err);
+      console.error('Ошибка ИИ-подбора связей:', err);
       setError('Ошибка при поиске связей');
     } finally {
       setLoading(false);
@@ -125,7 +133,7 @@ export const AiLinkSuggestionsModal: React.FC<AiLinkSuggestionsModalProps> = ({
         onLinksUpdated();
       }
     } catch (err) {
-      console.error('Failed to remove link:', err);
+      console.error('Не удалось удалить связь:', err);
     } finally {
       setProcessingId(null);
     }
@@ -151,7 +159,7 @@ export const AiLinkSuggestionsModal: React.FC<AiLinkSuggestionsModalProps> = ({
       );
       onLinksUpdated();
     } catch (err) {
-      console.error('Failed to add link:', err);
+      console.error('Не удалось добавить связь:', err);
     } finally {
       setProcessingId(null);
     }
@@ -178,7 +186,7 @@ export const AiLinkSuggestionsModal: React.FC<AiLinkSuggestionsModalProps> = ({
         <div className={styles.modalHeader}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Sparkles size={20} style={{ color: '#8b5cf6' }} />
-            <h3 style={{ margin: 0 }}>AI: Найти связанные тесты</h3>
+            <h3 style={{ margin: 0 }}>ИИ: найти связанные тесты</h3>
           </div>
           <button 
             className={styles.closeButton}

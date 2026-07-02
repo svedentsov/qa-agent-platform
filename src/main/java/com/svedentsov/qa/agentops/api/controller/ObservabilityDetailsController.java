@@ -26,14 +26,14 @@ import java.util.UUID;
 @RequestMapping("/api/v1/agentops/observability")
 @RequiredArgsConstructor
 @Slf4j
-@Tag(name = "AgentOps Observability Details", description = "API for detailed observability widgets")
+@Tag(name = "Детали наблюдаемости AgentOps", description = "API для детальных виджетов наблюдаемости")
 public class ObservabilityDetailsController {
 
     private final ObservabilityDashboardService dashboardService;
     private final MetricService metricService;
 
     @GetMapping("/anomalies")
-    @Operation(summary = "Get cost anomalies")
+    @Operation(summary = "Получить аномалии стоимости")
     public Mono<ResponseEntity<List<CostPerformanceDashboardResponse.CostAnomalyDto>>> getAnomalies(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant start,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant end,
@@ -46,14 +46,14 @@ public class ObservabilityDetailsController {
             ServerWebExchange exchange
     ) {
         String requestId = exchange.getRequest().getId();
-        log.info("AgentOps anomalies request: requestId={}, start={}, end={}, projectId={}",
+        log.info("Запрос аномалий AgentOps: requestId={}, start={}, end={}, projectId={}",
                 requestId, start, end, projectId);
         return dashboardService.getCostPerformanceDashboard(buildQuery(
                         start, end, compareStart, compareEnd, granularity, projectId, agentGroup, model))
                 .map(response -> ResponseEntity.ok(response.costAnomalies()))
                 .doOnError(IllegalArgumentException.class, e ->
                 {
-                    log.warn("AgentOps anomalies bad request: requestId={}, reason={}", requestId, e.getMessage());
+                    log.warn("Некорректный запрос аномалий AgentOps: requestId={}, причина={}", requestId, e.getMessage());
                     metricService.incrementAgentOpsError("/anomalies", 400);
                 })
                 .onErrorResume(IllegalArgumentException.class, e ->
@@ -61,7 +61,7 @@ public class ObservabilityDetailsController {
     }
 
     @GetMapping("/recommendations")
-    @Operation(summary = "Get efficiency recommendations")
+    @Operation(summary = "Получить рекомендации по эффективности")
     public Mono<ResponseEntity<List<CostPerformanceDashboardResponse.EfficiencyRecommendationDto>>> getRecommendations(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant start,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant end,
@@ -74,14 +74,14 @@ public class ObservabilityDetailsController {
             ServerWebExchange exchange
     ) {
         String requestId = exchange.getRequest().getId();
-        log.info("AgentOps recommendations request: requestId={}, start={}, end={}, projectId={}",
+        log.info("Запрос рекомендаций AgentOps: requestId={}, start={}, end={}, projectId={}",
                 requestId, start, end, projectId);
         return dashboardService.getCostPerformanceDashboard(buildQuery(
                         start, end, compareStart, compareEnd, granularity, projectId, agentGroup, model))
                 .map(response -> ResponseEntity.ok(response.efficiencyRecommendations()))
                 .doOnError(IllegalArgumentException.class, e ->
                 {
-                    log.warn("AgentOps recommendations bad request: requestId={}, reason={}", requestId, e.getMessage());
+                    log.warn("Некорректный запрос рекомендаций AgentOps: requestId={}, причина={}", requestId, e.getMessage());
                     metricService.incrementAgentOpsError("/recommendations", 400);
                 })
                 .onErrorResume(IllegalArgumentException.class, e -> Mono.just(
@@ -89,7 +89,7 @@ public class ObservabilityDetailsController {
     }
 
     @GetMapping("/runs")
-    @Operation(summary = "Get agent runs for observability table")
+    @Operation(summary = "Получить запуски агентов для таблицы наблюдаемости")
     public Mono<ResponseEntity<List<CostPerformanceDashboardResponse.AgentRunRowDto>>> getRuns(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant start,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant end,
@@ -99,12 +99,12 @@ public class ObservabilityDetailsController {
             @RequestParam(required = false) UUID projectId,
             @RequestParam(required = false) String agentGroup,
             @RequestParam(required = false) String model,
-            @Parameter(description = "Maximum rows to return")
+            @Parameter(description = "Максимальное количество строк в ответе")
             @RequestParam(defaultValue = "20") int limit,
             ServerWebExchange exchange
     ) {
         String requestId = exchange.getRequest().getId();
-        log.info("AgentOps runs request: requestId={}, start={}, end={}, projectId={}, limit={}",
+        log.info("Запрос запусков AgentOps: requestId={}, start={}, end={}, projectId={}, limit={}",
                 requestId, start, end, projectId, limit);
         return dashboardService.getCostPerformanceDashboard(buildQuery(
                         start, end, compareStart, compareEnd, granularity, projectId, agentGroup, model))
@@ -118,7 +118,7 @@ public class ObservabilityDetailsController {
                 })
                 .doOnError(IllegalArgumentException.class, e ->
                 {
-                    log.warn("AgentOps runs bad request: requestId={}, reason={}", requestId, e.getMessage());
+                    log.warn("Некорректный запрос запусков AgentOps: requestId={}, причина={}", requestId, e.getMessage());
                     metricService.incrementAgentOpsError("/runs", 400);
                 })
                 .onErrorResume(IllegalArgumentException.class, e ->
@@ -126,7 +126,7 @@ public class ObservabilityDetailsController {
     }
 
     @GetMapping("/efficiency-index")
-    @Operation(summary = "Get aggregated efficiency index")
+    @Operation(summary = "Получить агрегированный индекс эффективности")
     public Mono<ResponseEntity<CostPerformanceDashboardResponse.EfficiencyIndexDto>> getEfficiencyIndex(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant start,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant end,
@@ -139,14 +139,14 @@ public class ObservabilityDetailsController {
             ServerWebExchange exchange
     ) {
         String requestId = exchange.getRequest().getId();
-        log.info("AgentOps efficiency-index request: requestId={}, start={}, end={}, projectId={}",
+        log.info("Запрос индекса эффективности AgentOps: requestId={}, start={}, end={}, projectId={}",
                 requestId, start, end, projectId);
         return dashboardService.getCostPerformanceDashboard(buildQuery(
                         start, end, compareStart, compareEnd, granularity, projectId, agentGroup, model))
                 .map(response -> ResponseEntity.ok(response.efficiencyIndex()))
                 .doOnError(IllegalArgumentException.class, e ->
                 {
-                    log.warn("AgentOps efficiency-index bad request: requestId={}, reason={}", requestId, e.getMessage());
+                    log.warn("Некорректный запрос индекса эффективности AgentOps: requestId={}, причина={}", requestId, e.getMessage());
                     metricService.incrementAgentOpsError("/efficiency-index", 400);
                 })
                 .onErrorResume(IllegalArgumentException.class, e ->

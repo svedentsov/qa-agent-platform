@@ -23,7 +23,7 @@ const BASE_URL = '/api/v1/tms/collaboration';
 
 export const getActiveAgents = async (): Promise<string[]> => {
   const response = await fetch(`${BASE_URL}/agents`);
-  if (!response.ok) throw new Error('Failed to fetch active agents');
+  if (!response.ok) throw new Error('Не удалось загрузить активных агентов');
   return response.json();
 };
 
@@ -42,7 +42,7 @@ export const getAgentMappings = async (params?: {
   const response = await fetch(
     `${BASE_URL}/mappings${queryParams.toString() ? '?' + queryParams.toString() : ''}`
   );
-  if (!response.ok) throw new Error('Failed to fetch agent mappings');
+  if (!response.ok) throw new Error('Не удалось загрузить привязки агентов');
   return response.json();
 };
 
@@ -54,7 +54,7 @@ export const createAgentMapping = async (
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(request),
   });
-  if (!response.ok) throw new Error('Failed to create agent mapping');
+  if (!response.ok) throw new Error('Не удалось создать привязку агента');
   return response.json();
 };
 
@@ -62,7 +62,7 @@ export const deleteAgentMapping = async (id: string): Promise<void> => {
   const response = await fetch(`${BASE_URL}/mappings/${id}`, {
     method: 'DELETE',
   });
-  if (!response.ok) throw new Error('Failed to delete agent mapping');
+  if (!response.ok) throw new Error('Не удалось удалить привязку агента');
 };
 
 // ==================== Delegations ====================
@@ -78,7 +78,7 @@ export const getDelegations = async (params?: {
   const response = await fetch(
     `${BASE_URL}/delegations${queryParams.toString() ? '?' + queryParams.toString() : ''}`
   );
-  if (!response.ok) throw new Error('Failed to fetch delegations');
+  if (!response.ok) throw new Error('Не удалось загрузить делегирования');
   return response.json();
 };
 
@@ -90,7 +90,7 @@ export const createDelegation = async (
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(request),
   });
-  if (!response.ok) throw new Error('Failed to create delegation');
+  if (!response.ok) throw new Error('Не удалось создать делегирование');
   return response.json();
 };
 
@@ -98,7 +98,7 @@ export const acceptDelegation = async (id: string): Promise<AgentDelegation> => 
   const response = await fetch(`${BASE_URL}/delegations/${id}/accept`, {
     method: 'PUT',
   });
-  if (!response.ok) throw new Error('Failed to accept delegation');
+  if (!response.ok) throw new Error('Не удалось принять делегирование');
   return response.json();
 };
 
@@ -112,7 +112,7 @@ export const rejectDelegation = async (
       method: 'PUT',
     }
   );
-  if (!response.ok) throw new Error('Failed to reject delegation');
+  if (!response.ok) throw new Error('Не удалось отклонить делегирование');
   return response.json();
 };
 
@@ -122,7 +122,7 @@ export const getTestCaseTimeline = async (
   testCaseId: string
 ): Promise<CollaborationTimelineEvent[]> => {
   const response = await fetch(`${BASE_URL}/timeline/testcase/${testCaseId}`);
-  if (!response.ok) throw new Error('Failed to fetch timeline');
+  if (!response.ok) throw new Error('Не удалось загрузить ленту событий');
   return response.json();
 };
 
@@ -130,7 +130,7 @@ export const getProjectTimeline = async (
   projectId: string
 ): Promise<CollaborationTimelineEvent[]> => {
   const response = await fetch(`${BASE_URL}/timeline/project/${projectId}`);
-  if (!response.ok) throw new Error('Failed to fetch project timeline');
+  if (!response.ok) throw new Error('Не удалось загрузить ленту событий проекта');
   return response.json();
 };
 
@@ -147,7 +147,7 @@ export const getApprovalWorkflows = async (params?: {
   const response = await fetch(
     `${BASE_URL}/workflows${queryParams.toString() ? '?' + queryParams.toString() : ''}`
   );
-  if (!response.ok) throw new Error('Failed to fetch workflows');
+  if (!response.ok) throw new Error('Не удалось загрузить рабочие процессы');
   return response.json();
 };
 
@@ -159,7 +159,7 @@ export const createApprovalWorkflow = async (
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(request),
   });
-  if (!response.ok) throw new Error('Failed to create workflow');
+  if (!response.ok) throw new Error('Не удалось создать рабочий процесс');
   return response.json();
 };
 
@@ -173,7 +173,7 @@ export const approveWorkflow = async (
   const response = await fetch(url, {
     method: 'PUT',
   });
-  if (!response.ok) throw new Error('Failed to approve workflow');
+  if (!response.ok) throw new Error('Не удалось согласовать рабочий процесс');
   return response.json();
 };
 
@@ -187,7 +187,7 @@ export const rejectWorkflow = async (
       method: 'PUT',
     }
   );
-  if (!response.ok) throw new Error('Failed to reject workflow');
+  if (!response.ok) throw new Error('Не удалось отклонить рабочий процесс');
   return response.json();
 };
 
@@ -204,7 +204,7 @@ export const getTestCasePairs = async (params?: {
   const response = await fetch(
     `${BASE_URL}/pairs${queryParams.toString() ? '?' + queryParams.toString() : ''}`
   );
-  if (!response.ok) throw new Error('Failed to fetch test case pairs');
+  if (!response.ok) throw new Error('Не удалось загрузить пары тест-кейсов');
   return response.json();
 };
 
@@ -216,7 +216,7 @@ export const createTestCasePair = async (
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(pair),
   });
-  if (!response.ok) throw new Error('Failed to create test case pair');
+  if (!response.ok) throw new Error('Не удалось создать пару тест-кейсов');
   return response.json();
 };
 
@@ -229,7 +229,7 @@ export const getRecommendations = async (
     ? `${BASE_URL}/recommendations?testCaseId=${testCaseId}`
     : `${BASE_URL}/recommendations`;
   const response = await fetch(url);
-  if (!response.ok) throw new Error('Failed to fetch recommendations');
+  if (!response.ok) throw new Error('Не удалось загрузить рекомендации');
   return response.json();
 };
 
@@ -243,7 +243,7 @@ export const updateRecommendationFeedback = async (
       method: 'PUT',
     }
   );
-  if (!response.ok) throw new Error('Failed to update recommendation feedback');
+  if (!response.ok) throw new Error('Не удалось обновить отзыв по рекомендации');
   return response.json();
 };
 
@@ -253,7 +253,7 @@ export const getTestCaseObservers = async (
   testCaseId: string
 ): Promise<TestCaseObserver[]> => {
   const response = await fetch(`${BASE_URL}/observers/testcase/${testCaseId}`);
-  if (!response.ok) throw new Error('Failed to fetch observers');
+  if (!response.ok) throw new Error('Не удалось загрузить наблюдателей');
   return response.json();
 };
 
@@ -265,7 +265,7 @@ export const createObserver = async (
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(request),
   });
-  if (!response.ok) throw new Error('Failed to create observer');
+  if (!response.ok) throw new Error('Не удалось создать наблюдателя');
   return response.json();
 };
 
@@ -273,7 +273,7 @@ export const deleteObserver = async (id: string): Promise<void> => {
   const response = await fetch(`${BASE_URL}/observers/${id}`, {
     method: 'DELETE',
   });
-  if (!response.ok) throw new Error('Failed to delete observer');
+  if (!response.ok) throw new Error('Не удалось удалить наблюдателя');
 };
 
 // ==================== Notifications ====================
@@ -286,7 +286,7 @@ export const getAgentNotifications = async (
     ? `${BASE_URL}/notifications?agentName=${agentName}&status=${status}`
     : `${BASE_URL}/notifications?agentName=${agentName}`;
   const response = await fetch(url);
-  if (!response.ok) throw new Error('Failed to fetch notifications');
+  if (!response.ok) throw new Error('Не удалось загрузить уведомления');
   return response.json();
 };
 
@@ -296,7 +296,7 @@ export const markNotificationAsRead = async (
   const response = await fetch(`${BASE_URL}/notifications/${id}/read`, {
     method: 'PUT',
   });
-  if (!response.ok) throw new Error('Failed to mark notification as read');
+  if (!response.ok) throw new Error('Не удалось отметить уведомление прочитанным');
   return response.json();
 };
 
@@ -306,7 +306,7 @@ export const acknowledgeNotification = async (
   const response = await fetch(`${BASE_URL}/notifications/${id}/acknowledge`, {
     method: 'PUT',
   });
-  if (!response.ok) throw new Error('Failed to acknowledge notification');
+  if (!response.ok) throw new Error('Не удалось подтвердить уведомление');
   return response.json();
 };
 
@@ -316,7 +316,7 @@ export const getCollaborationDashboard = async (
   projectId: string
 ): Promise<CollaborationDashboard> => {
   const response = await fetch(`${BASE_URL}/dashboard/${projectId}`);
-  if (!response.ok) throw new Error('Failed to fetch dashboard');
+  if (!response.ok) throw new Error('Не удалось загрузить дашборд');
   return response.json();
 };
 

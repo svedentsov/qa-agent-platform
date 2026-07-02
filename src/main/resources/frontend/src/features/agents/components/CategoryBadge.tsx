@@ -1,5 +1,5 @@
 import React, { FC } from 'react';
-import { AgentCategory, CategoryInfo } from '../../../types';
+import type { AgentCategory, CategoryInfo } from '../types';
 import * as LucideIcons from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import styles from './CategoryBadge.module.css';

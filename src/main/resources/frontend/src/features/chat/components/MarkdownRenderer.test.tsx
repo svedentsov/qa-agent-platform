@@ -70,7 +70,7 @@ describe('MarkdownRenderer', () => {
 
     expect(screen.getByText('Open').tagName).toBe('SUMMARY');
     expect(screen.getByText('Hidden')).toBeTruthy();
-    expect(screen.getByText('Warning')).toBeTruthy();
+    expect(screen.getByText('Предупреждение')).toBeTruthy();
     expect(screen.getByText('Check this')).toBeTruthy();
     expect(screen.getByText('up').closest('sup')).toBeTruthy();
     expect(screen.getByText('down').closest('sub')).toBeTruthy();

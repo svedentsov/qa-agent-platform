@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
 import { useIssuesStore } from '../store/useIssuesStore';
-import { CreateIssueRequest, IssueType, IssuePriority, IssueSeverity, IssueStatus, AssigneeType } from '../types';
+import { CreateIssueRequest, IssueType, IssuePriority, IssueSeverity, IssueStatus, AssigneeType, UpdateIssueRequest } from '../types';
+import { issueErrorMessage } from '../issueErrorMessage';
 import toast from 'react-hot-toast';
 import styles from './IssueFormModal.module.css';
 
@@ -13,6 +14,10 @@ interface IssueFormModalProps {
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const isCreateIssueRequest = (payload: UpdateIssueRequest): payload is CreateIssueRequest => {
+    return Boolean(payload.projectId && payload.title);
+};
 
 const ISSUE_TYPE_LABELS: Record<IssueType, string> = {
     [IssueType.BUG]: 'Ошибка',
@@ -104,7 +109,7 @@ export const IssueFormModal: React.FC<IssueFormModalProps> = ({ isOpen, onClose,
         setFormData(prev => ({ ...prev, [field]: value }));
     };
 
-    const buildPayload = (): Partial<CreateIssueRequest> | null => {
+    const buildPayload = (): UpdateIssueRequest | null => {
         const effectiveProjectId = editIssueId ? formData.projectId : (projectId || formData.projectId);
 
         if (!editIssueId && (!effectiveProjectId || !UUID_RE.test(effectiveProjectId))) {
@@ -147,15 +152,19 @@ export const IssueFormModal: React.FC<IssueFormModalProps> = ({ isOpen, onClose,
             }
 
             if (editIssueId) {
-                await updateIssue(editIssueId, payload as any);
+                await updateIssue(editIssueId, payload);
                 toast.success('Задача обновлена');
             } else {
-                await createIssue(payload as CreateIssueRequest);
+                if (!isCreateIssueRequest(payload)) {
+                    toast.error('Требуется валидный проект и название задачи');
+                    return;
+                }
+                await createIssue(payload);
                 toast.success('Задача создана');
             }
             onClose();
-        } catch (err: any) {
-            toast.error(err.message || 'Ошибка при сохранении задачи');
+        } catch (err) {
+            toast.error(issueErrorMessage(err, 'Ошибка при сохранении задачи'));
         } finally {
             setIsSubmitting(false);
         }

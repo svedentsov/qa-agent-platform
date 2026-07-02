@@ -21,14 +21,14 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/agentops/agents")
 @RequiredArgsConstructor
-@Tag(name = "AgentOps Trends Drift", description = "Agent trends and drift dashboard")
+@Tag(name = "Тренды и дрифт AgentOps", description = "Панель трендов и дрифта агентов")
 public class TrendsDriftDashboardController {
 
     private final TrendsDriftDashboardService dashboardService;
     private final AgentOpsPermissionService permissionService;
 
     @GetMapping("/trends-drift-dashboard")
-    @Operation(summary = "Get agent trends and drift dashboard")
+    @Operation(summary = "Получить панель трендов и дрифта агента")
     public Mono<TrendsDriftDashboardResponse> getDashboard(
             @RequestParam(required = false) UUID projectId,
             @RequestParam(required = false) UUID modelVersionId,

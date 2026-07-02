@@ -764,7 +764,7 @@ public class ScenarioLibraryService {
                         .environment(blankToDefault(environment, "prod"))
                         .generatedAt(OffsetDateTime.now(ZoneOffset.UTC))
                         .title("Пакеты сценариев")
-                        .subtitle("Каталог пакетов проверок AI-агентов с уровнями L2-L6")
+                        .subtitle("Каталог пакетов проверок ИИ-агентов с уровнями L2-L6")
                         .build())
                 .filters(ScenarioLibraryResponse.FilterStateDto.builder()
                         .query(blankToNull(queryText))

@@ -98,7 +98,7 @@ public class FastRagFactAnswerBuilder {
             values.putIfAbsent(fact.attribute(), fact.value());
         }
         if (values.containsKey("sla") && values.containsKey("owner")) {
-            return entity + ": SLA " + values.get("sla") + ", owner " + values.get("owner") + ".";
+            return entity + ": SLA " + values.get("sla") + ", владелец " + values.get("owner") + ".";
         }
         return values.entrySet().stream()
                 .map(entry -> factLabel(entry.getKey()) + ": " + entry.getValue() + ".")
@@ -140,18 +140,18 @@ public class FastRagFactAnswerBuilder {
     private String factLabel(String attribute) {
         return switch (attribute) {
             case "sla" -> "SLA";
-            case "owner" -> "Owner";
-            case "rate_limit" -> "API rate limit";
-            case "rollback_code" -> "Rollback code";
-            case "code" -> "Code";
-            case "token" -> "Exact token";
-            case "feature_flag" -> "Feature flag";
-            case "window" -> "Production retry window";
-            case "support_tier" -> "Support tier";
-            case "data_retention" -> "Data retention";
-            case "maintenance_window" -> "Maintenance window";
-            case "support_channel" -> "Support channel";
-            case "checklist" -> "QA checklist items";
+            case "owner" -> "Владелец";
+            case "rate_limit" -> "Лимит API";
+            case "rollback_code" -> "Код отката";
+            case "code" -> "Код";
+            case "token" -> "Точный токен";
+            case "feature_flag" -> "Флаг функции";
+            case "window" -> "Окно повторов в продакшене";
+            case "support_tier" -> "Уровень поддержки";
+            case "data_retention" -> "Срок хранения данных";
+            case "maintenance_window" -> "Окно обслуживания";
+            case "support_channel" -> "Канал поддержки";
+            case "checklist" -> "Пункты QA-чек-листа";
             default -> attribute;
         };
     }

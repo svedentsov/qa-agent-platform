@@ -85,7 +85,7 @@ const BASE_URL = '/tms/traceability';
  * Создать новую связь
  */
 export async function createLink(request: CreateTraceabilityLinkRequest): Promise<TraceabilityLinkDto> {
-  const response = await api.post(`${BASE_URL}/links`, request);
+  const response = await api.post<TraceabilityLinkDto>(`${BASE_URL}/links`, request);
   return response.data;
 }
 
@@ -102,7 +102,7 @@ export async function linkTestCaseToDocument(
   if (createdBy?.trim()) {
     params.set('createdBy', createdBy.trim());
   }
-  const response = await api.post(
+  const response = await api.post<TraceabilityLinkDto>(
     `${BASE_URL}/links/test-case/${testCaseId}/document/${documentId}?${params.toString()}`
   );
   return response.data;
@@ -121,7 +121,7 @@ export async function linkTestCaseToKnowledgePage(
   if (createdBy?.trim()) {
     params.set('createdBy', createdBy.trim());
   }
-  const response = await api.post(
+  const response = await api.post<TraceabilityLinkDto>(
     `${BASE_URL}/links/test-case/${testCaseId}/knowledge-page/${knowledgePageId}?${params.toString()}`
   );
   return response.data;
@@ -140,7 +140,7 @@ export async function linkTestCaseToFile(
   if (createdBy?.trim()) {
     params.set('createdBy', createdBy.trim());
   }
-  const response = await api.post(
+  const response = await api.post<TraceabilityLinkDto>(
     `${BASE_URL}/links/test-case/${testCaseId}/file/${fileId}?${params.toString()}`
   );
   return response.data;
@@ -153,7 +153,7 @@ export async function getOutgoingLinks(
   entityType: EntityType,
   entityId: string
 ): Promise<TraceabilityLinkDto[]> {
-  const response = await api.get(
+  const response = await api.get<TraceabilityLinkDto[]>(
     `${BASE_URL}/links/outgoing/${entityType}/${entityId}`
   );
   return response.data;
@@ -166,7 +166,7 @@ export async function getIncomingLinks(
   entityType: EntityType,
   entityId: string
 ): Promise<TraceabilityLinkDto[]> {
-  const response = await api.get(
+  const response = await api.get<TraceabilityLinkDto[]>(
     `${BASE_URL}/links/incoming/${entityType}/${entityId}`
   );
   return response.data;
@@ -179,7 +179,7 @@ export async function getAllLinks(
   entityType: EntityType,
   entityId: string
 ): Promise<TraceabilityLinkDto[]> {
-  const response = await api.get(
+  const response = await api.get<TraceabilityLinkDto[]>(
     `${BASE_URL}/links/all/${entityType}/${entityId}`
   );
   return response.data;
@@ -189,7 +189,7 @@ export async function getAllLinks(
  * Получить связи для тест-кейса с информацией о документах
  */
 export async function getTestCaseLinks(testCaseId: string): Promise<TraceabilityLinkDto[]> {
-  const response = await api.get(`${BASE_URL}/links/test-case/${testCaseId}`);
+  const response = await api.get<TraceabilityLinkDto[]>(`${BASE_URL}/links/test-case/${testCaseId}`);
   return response.data;
 }
 
@@ -197,7 +197,7 @@ export async function getTestCaseLinks(testCaseId: string): Promise<Traceability
  * Получить document-связи для требования
  */
 export async function getRequirementLinks(requirementId: string): Promise<TraceabilityLinkDto[]> {
-  const response = await api.get(`${BASE_URL}/links/requirement/${requirementId}`);
+  const response = await api.get<TraceabilityLinkDto[]>(`${BASE_URL}/links/requirement/${requirementId}`);
   return response.data;
 }
 
@@ -205,7 +205,7 @@ export async function getRequirementLinks(requirementId: string): Promise<Tracea
  * Получить входящие связи для документа
  */
 export async function getDocumentIncomingLinks(documentId: string): Promise<TraceabilityLinkDto[]> {
-  const response = await api.get(`${BASE_URL}/links/document/${documentId}/incoming`);
+  const response = await api.get<TraceabilityLinkDto[]>(`${BASE_URL}/links/document/${documentId}/incoming`);
   return response.data;
 }
 
@@ -213,7 +213,7 @@ export async function getDocumentIncomingLinks(documentId: string): Promise<Trac
  * Получить связи для проекта
  */
 export async function getProjectLinks(projectId: string): Promise<TraceabilityLinkDto[]> {
-  const response = await api.get(`${BASE_URL}/links/project/${projectId}`);
+  const response = await api.get<TraceabilityLinkDto[]>(`${BASE_URL}/links/project/${projectId}`);
   return response.data;
 }
 
@@ -224,7 +224,7 @@ export async function deactivateLink(linkId: string, reason?: string): Promise<v
   const url = reason 
     ? `${BASE_URL}/links/${linkId}?reason=${encodeURIComponent(reason)}`
     : `${BASE_URL}/links/${linkId}`;
-  await api.delete(url);
+  await api.delete<void>(url);
 }
 
 /**
@@ -234,7 +234,7 @@ export async function countLinks(
   entityType: EntityType,
   entityId: string
 ): Promise<LinkCount> {
-  const response = await api.get(
+  const response = await api.get<LinkCount>(
     `${BASE_URL}/links/count/${entityType}/${entityId}`
   );
   return response.data;
@@ -301,10 +301,10 @@ export interface LinkConfidenceResult {
 }
 
 /**
- * Оценить уверенность связи с помощью AI
+ * Оценить уверенность связи с помощью ИИ
  */
 export async function evaluateLinkConfidence(linkId: string): Promise<LinkConfidenceResult> {
-  const response = await api.post(`${BASE_URL}/links/${linkId}/evaluate`);
+  const response = await api.post<LinkConfidenceResult>(`${BASE_URL}/links/${linkId}/evaluate`);
   return response.data;
 }
 
@@ -319,6 +319,6 @@ export async function updateLinkConfidence(
   const url = reason 
     ? `${BASE_URL}/links/${linkId}/confidence?confidence=${confidence}&reason=${encodeURIComponent(reason)}`
     : `${BASE_URL}/links/${linkId}/confidence?confidence=${confidence}`;
-  const response = await api.patch(url);
+  const response = await api.patch<TraceabilityLinkDto>(url);
   return response.data;
 }

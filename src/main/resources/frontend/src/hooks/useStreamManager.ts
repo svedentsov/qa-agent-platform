@@ -1,8 +1,8 @@
 import { useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { Message, ThinkingStep, ChatSession, PromptUsage, ChatAgentMention, ChatInteractionMode, WorkflowTraceEvent } from '../types';
-import { streamChatResponse } from '../api';
+import { Message, ThinkingStep, ChatSession, PromptUsage, ChatAgentMention, ChatInteractionMode, WorkflowTraceEvent, AgentRuntimeControlCommandType } from '../types';
+import { api, streamChatResponse } from '../api';
 import { useNotificationStore } from '../state/notificationStore';
 import { useSessionStore } from '../state/sessionStore';
 import { useStreamingStore } from '../state/streamingStore';
@@ -11,7 +11,72 @@ import { normalizeGenerationStats } from '../features/chat/utils/generationStats
 
 const STREAM_TEXT_FLUSH_INTERVAL_MS = 33;
 const CANCELLED_GENERATION_TEXT = 'Генерация остановлена пользователем.';
-const AGENT_STREAM_STARTED_STEP = 'SSE-поток агентского режима открыт';
+const AGENT_STREAM_STARTED_STEP = 'Поток событий агентского режима открыт';
+const RUNTIME_INTERRUPTED_EVENT = 'runtime.interrupted';
+const RUNTIME_STATUS_EVENT = 'runtime.status';
+
+const runtimeStatusLabel = (status: string | null | undefined): string => {
+  switch ((status || '').toUpperCase()) {
+    case 'ACCEPTED':
+      return 'принято';
+    case 'RUNNING':
+      return 'выполняется';
+    case 'COMPLETED':
+    case 'SUCCEEDED':
+    case 'SUCCESS':
+      return 'завершено успешно';
+    case 'FAILED':
+    case 'FAILURE':
+      return 'ошибка';
+    case 'CANCELLED':
+      return 'отменено';
+    case 'REJECTED':
+      return 'отклонено';
+    case 'PENDING':
+    case 'PENDING_APPROVAL':
+      return 'ожидает подтверждения';
+    default:
+      return 'неизвестен';
+  }
+};
+
+const runtimeStatusText = (status: string | null | undefined): string => {
+  return `Статус агентского режима: ${runtimeStatusLabel(status)}.`;
+};
+
+const runtimeControlTypeLabel = (type: string): string => {
+  switch (type) {
+    case 'APPROVE':
+      return 'подтверждение';
+    case 'REJECT':
+      return 'отклонение';
+    case 'CANCEL':
+      return 'отмена';
+    case 'RESUME':
+      return 'возобновление';
+    default:
+      return 'управление';
+  }
+};
+
+const runtimeControlText = (type: string, status: string | null | undefined): string => {
+  return `Команда агентского режима «${runtimeControlTypeLabel(type)}» принята. Статус: ${runtimeStatusLabel(status)}.`;
+};
+
+const runtimeControlRequestMessage = (type: AgentRuntimeControlCommandType): string => {
+  switch (type) {
+    case 'APPROVE':
+      return 'Пользователь подтвердил ожидающее действие агентского режима из чата.';
+    case 'REJECT':
+      return 'Пользователь отклонил ожидающее действие агентского режима из чата.';
+    case 'CANCEL':
+      return 'Пользователь отменил выполнение агентского режима из чата.';
+    case 'RESUME':
+      return 'Пользователь запросил возобновление агентского режима из чата.';
+    default:
+      return 'Пользователь отправил управляющую команду агентского режима из чата.';
+  }
+};
 
 const appendProcessStep = (
   steps: ThinkingStep[],
@@ -50,7 +115,10 @@ const workflowTraceStatusText = (traceEvent: WorkflowTraceEvent): string | null 
     case 'workflow_failed':
       return 'Агентский сценарий завершился ошибкой';
     case 'workflow_cancelled':
+    case RUNTIME_INTERRUPTED_EVENT:
       return CANCELLED_GENERATION_TEXT;
+    case RUNTIME_STATUS_EVENT:
+      return traceEvent.message?.trim() || null;
     default:
       return null;
   }
@@ -167,6 +235,13 @@ export function useStreamManager() {
                 finalMessage.finalPrompt = event.finalPrompt;
                 finalMessage.trustScoreReport = event.trustScoreReport;
                 finalMessage.validationReport = event.validationReport;
+                updateStreamState(assistantMessageId, {
+                    sources: event.sources,
+                    queryFormationHistory: event.queryFormationHistory,
+                    finalPrompt: event.finalPrompt,
+                    trustScoreReport: event.trustScoreReport,
+                    validationReport: event.validationReport,
+                });
                 break;
             case 'workflow_trace':
                 flushPendingContent();
@@ -224,16 +299,22 @@ export function useStreamManager() {
         if (!wasAborted) {
             toast.error(err.message || 'Произошла ошибка в потоке.');
             finalMessage.error = err.message;
-        } else if (!finalMessage.text.trim()) {
-            finalMessage.text = CANCELLED_GENERATION_TEXT;
+        } else {
+            if (!finalMessage.text.trim()) {
+                finalMessage.text = CANCELLED_GENERATION_TEXT;
+            }
             collectedThinkingSteps = appendProcessStep(collectedThinkingSteps, CANCELLED_GENERATION_TEXT, 'COMPLETED');
             if (interactionMode === 'AGENT') {
                 finalMessage.workflowTrace = [
                   ...(finalMessage.workflowTrace || []),
                   {
-                    event: 'workflow_cancelled',
+                    event: RUNTIME_INTERRUPTED_EVENT,
                     message: CANCELLED_GENERATION_TEXT,
-                    details: { status: 'CANCELLED' },
+                    details: {
+                      status: 'CANCELLED',
+                      controlCommand: 'INTERRUPT',
+                      source: 'chat_ui',
+                    },
                   },
                 ];
             }
@@ -288,12 +369,126 @@ export function useStreamManager() {
 
   const stopStream = useCallback((assistantMessageId: string) => {
     const controller = getAbortController(assistantMessageId);
-    if (controller) {
-      controller.abort();
-      stopStreamInStore(assistantMessageId);
-      removeAbortController(assistantMessageId);
+    const streamState = useStreamingStore.getState().activeStreams.get(assistantMessageId);
+    const abortStream = () => {
+      if (controller) {
+        controller.abort();
+        stopStreamInStore(assistantMessageId);
+        removeAbortController(assistantMessageId);
+      }
+    };
+
+    if (streamState?.taskId) {
+      void api.sendAgentRuntimeControlCommand({
+        type: 'INTERRUPT',
+        taskId: streamState.taskId,
+        sessionId: streamState.sessionId,
+        message: 'Пользователь остановил генерацию из чата.',
+        requestedAt: new Date().toISOString(),
+      })
+        .catch(error => {
+          console.warn('Не удалось отправить команду остановки агентского режима:', error);
+        })
+        .finally(abortStream);
+      return;
     }
+    abortStream();
   }, [getAbortController, stopStreamInStore, removeAbortController]);
 
-  return { startStream, stopStream };
+  const requestStreamStatus = useCallback(async (assistantMessageId: string) => {
+    const streamState = useStreamingStore.getState().activeStreams.get(assistantMessageId);
+    if (!streamState?.taskId) {
+      toast.error('Статус агентского режима недоступен до регистрации задачи.');
+      return;
+    }
+
+    try {
+      const response = await api.sendAgentRuntimeControlCommand({
+        type: 'STATUS',
+        taskId: streamState.taskId,
+        sessionId: streamState.sessionId,
+        message: 'Пользователь запросил статус агентского режима из чата.',
+        requestedAt: new Date().toISOString(),
+      });
+      const statusText = response.message || runtimeStatusText(response.status);
+      updateStreamState(assistantMessageId, (prevState) => ({
+        ...prevState,
+        statusText,
+        thinkingSteps: appendProcessStep(prevState.thinkingSteps, statusText, 'COMPLETED'),
+      }));
+    } catch (error) {
+      toast.error((error as Error).message || 'Не удалось запросить статус агентского режима.');
+    }
+  }, [updateStreamState]);
+
+  const requestStreamSteer = useCallback(async (assistantMessageId: string, message: string): Promise<boolean> => {
+    const steerMessage = message.trim();
+    if (!steerMessage) {
+      toast.error('Введите уточняющую инструкцию перед отправкой.');
+      return false;
+    }
+
+    const streamState = useStreamingStore.getState().activeStreams.get(assistantMessageId);
+    if (!streamState?.taskId) {
+      toast.error('Уточнение инструкции недоступно до регистрации задачи.');
+      return false;
+    }
+
+    try {
+      const response = await api.sendAgentRuntimeControlCommand({
+        type: 'STEER',
+        taskId: streamState.taskId,
+        sessionId: streamState.sessionId,
+        message: steerMessage,
+        requestedAt: new Date().toISOString(),
+      });
+      const statusText = response.message || 'Инструкция принята и поставлена в очередь активного агентского режима.';
+      updateStreamState(assistantMessageId, (prevState) => ({
+        ...prevState,
+        statusText,
+        thinkingSteps: appendProcessStep(prevState.thinkingSteps, statusText, 'COMPLETED'),
+      }));
+      return true;
+    } catch (error) {
+      toast.error((error as Error).message || 'Не удалось отправить уточняющую инструкцию.');
+      return false;
+    }
+  }, [updateStreamState]);
+
+  const requestStreamControl = useCallback(async (
+    assistantMessageId: string,
+    type: Extract<AgentRuntimeControlCommandType, 'APPROVE' | 'REJECT' | 'CANCEL' | 'RESUME'>,
+  ): Promise<boolean> => {
+    const streamState = useStreamingStore.getState().activeStreams.get(assistantMessageId);
+    if (!streamState?.taskId) {
+      toast.error('Управление агентским режимом недоступно до регистрации задачи.');
+      return false;
+    }
+
+    try {
+      const response = await api.sendAgentRuntimeControlCommand({
+        type,
+        taskId: streamState.taskId,
+        sessionId: streamState.sessionId,
+        message: runtimeControlRequestMessage(type),
+        requestedAt: new Date().toISOString(),
+      });
+      const statusText = response.message || runtimeControlText(type, response.status);
+      if (!response.accepted) {
+        toast.error(statusText);
+        return false;
+      }
+      updateStreamState(assistantMessageId, (prevState) => ({
+        ...prevState,
+        statusText,
+        thinkingSteps: appendProcessStep(prevState.thinkingSteps, statusText, 'COMPLETED'),
+      }));
+      return response.accepted;
+    } catch (error) {
+      toast.error((error as Error).message || 'Не удалось отправить управляющую команду агентского режима.');
+      return false;
+    }
+  }, [updateStreamState]);
+
+  return { startStream, stopStream, requestStreamStatus, requestStreamSteer, requestStreamControl };
 }

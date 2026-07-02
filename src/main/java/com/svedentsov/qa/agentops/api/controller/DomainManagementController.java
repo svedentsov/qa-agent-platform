@@ -30,7 +30,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/agentops/domain-management")
 @RequiredArgsConstructor
-@Tag(name = "AgentOps Domain Management", description = "Domain by metric group management matrix")
+@Tag(name = "Управление доменами AgentOps", description = "Матрица управления доменами по группам метрик")
 public class DomainManagementController {
 
     private final DomainManagementMatrixService matrixService;
@@ -38,7 +38,7 @@ public class DomainManagementController {
     private final AgentOpsPermissionService permissionService;
 
     @GetMapping("/matrix")
-    @Operation(summary = "Get domain by metric group management matrix")
+    @Operation(summary = "Получить матрицу управления доменами по группам метрик")
     public Mono<ResponseEntity<DomainManagementMatrixResponse>> getMatrix(
             @RequestParam(required = false) UUID projectId,
             @RequestParam(required = false) String domainCode,
@@ -54,7 +54,7 @@ public class DomainManagementController {
     }
 
     @PostMapping("/domains")
-    @Operation(summary = "Create an evaluation domain")
+    @Operation(summary = "Создать домен оценки")
     public Mono<ResponseEntity<DomainManagementMatrixResponse>> createDomain(
             @RequestBody DomainManagementDomainRequest request
     ) {
@@ -65,7 +65,7 @@ public class DomainManagementController {
     }
 
     @PutMapping("/domains/{domainCode}")
-    @Operation(summary = "Update an evaluation domain")
+    @Operation(summary = "Обновить домен оценки")
     public Mono<ResponseEntity<DomainManagementMatrixResponse>> updateDomain(
             @PathVariable String domainCode,
             @RequestBody DomainManagementDomainRequest request
@@ -77,7 +77,7 @@ public class DomainManagementController {
     }
 
     @PutMapping("/profiles/{profileId}/groups")
-    @Operation(summary = "Replace metric group rules for a domain profile")
+    @Operation(summary = "Заменить правила групп метрик для доменного профиля")
     public Mono<ResponseEntity<DomainManagementMatrixResponse>> updateProfileGroupRules(
             @PathVariable UUID profileId,
             @RequestBody DomainManagementGroupRulesUpdateRequest request
@@ -89,7 +89,7 @@ public class DomainManagementController {
     }
 
     @PutMapping("/profiles/{profileId}/metrics")
-    @Operation(summary = "Replace metric rules for a domain profile")
+    @Operation(summary = "Заменить правила метрик для доменного профиля")
     public Mono<ResponseEntity<DomainManagementMatrixResponse>> updateProfileMetricRules(
             @PathVariable UUID profileId,
             @RequestBody DomainManagementMetricRulesUpdateRequest request
@@ -101,7 +101,7 @@ public class DomainManagementController {
     }
 
     @PutMapping("/profiles/{profileId}/agent-types")
-    @Operation(summary = "Replace supported agent types for a domain profile")
+    @Operation(summary = "Заменить поддерживаемые типы агентов для доменного профиля")
     public Mono<ResponseEntity<DomainManagementMatrixResponse>> updateProfileAgentTypes(
             @PathVariable UUID profileId,
             @RequestBody DomainProfileAgentTypesUpdateRequest request
@@ -113,7 +113,7 @@ public class DomainManagementController {
     }
 
     @PutMapping("/versions/{modelVersionId}/environment-overrides")
-    @Operation(summary = "Upsert an environment override for a domain profile rule")
+    @Operation(summary = "Создать или обновить переопределение окружения для правила доменного профиля")
     public Mono<ResponseEntity<DomainManagementMatrixResponse>> upsertEnvironmentOverride(
             @PathVariable UUID modelVersionId,
             @RequestBody DomainProfileEnvironmentOverrideRequest request
@@ -125,7 +125,7 @@ public class DomainManagementController {
     }
 
     @PutMapping("/versions/{modelVersionId}/formula-settings")
-    @Operation(summary = "Update formula and verdict thresholds for a draft model version")
+    @Operation(summary = "Обновить формулу и пороги вердикта для черновой версии модели")
     public Mono<ResponseEntity<EvaluationModelVersionResponse>> updateFormulaSettings(
             @PathVariable UUID modelVersionId,
             @RequestBody DomainManagementFormulaSettingsRequest request

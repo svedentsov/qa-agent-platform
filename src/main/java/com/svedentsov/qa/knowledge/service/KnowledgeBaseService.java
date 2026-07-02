@@ -50,17 +50,29 @@ public class KnowledgeBaseService {
         }
 
         return repository.findAllById(pageIds)
-                .map(page -> {
-                    Map<String, Object> metadata = new HashMap<>();
-                    metadata.put("source", page.getTitle());
-                    metadata.put("page_id", page.getId().toString());
-                    metadata.put("chunkId", "kb-" + page.getId());
-                    metadata.put("doc_type", "knowledge_page");
-                    if (page.getArtifactPayloadJson() != null) {
-                        metadata.put("artifact_payload_json", page.getArtifactPayloadJson().asString());
-                    }
-                    return new Document(page.getContent(), metadata);
-                });
+                .map(this::toDocument);
+    }
+
+    public Flux<Document> searchDocumentsByTitle(String titlePattern, int limit) {
+        if (titlePattern == null || titlePattern.isBlank() || limit <= 0) {
+            return Flux.empty();
+        }
+        return repository.searchByTitle(titlePattern)
+                .take(limit)
+                .map(this::toDocument);
+    }
+
+    private Document toDocument(KnowledgePage page) {
+        Map<String, Object> metadata = new HashMap<>();
+        metadata.put("source", page.getTitle());
+        metadata.put("page_id", page.getId().toString());
+        metadata.put("chunkId", "kb-" + page.getId());
+        metadata.put("doc_type", "knowledge_page");
+        metadata.put("index_status", page.getStatus());
+        if (page.getArtifactPayloadJson() != null) {
+            metadata.put("artifact_payload_json", page.getArtifactPayloadJson().asString());
+        }
+        return new Document(page.getContent(), metadata);
     }
 
     @Transactional

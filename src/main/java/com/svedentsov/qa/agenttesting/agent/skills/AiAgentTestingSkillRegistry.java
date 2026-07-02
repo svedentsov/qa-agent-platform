@@ -27,18 +27,18 @@ public class AiAgentTestingSkillRegistry {
         if (discoveredSkills != null) {
             discoveredSkills.forEach(this::register);
         }
-        log.info("AI Agent Testing skill registry initialized with {} skills", skills.size());
+        log.info("Реестр навыков тестирования AI-агентов инициализирован: {} навыков", skills.size());
     }
 
     public AiAgentTestingSkillRegistry register(AiAgentTestingSkill skill) {
         if (skill == null || skill.getName() == null || skill.getName().isBlank()) {
-            log.warn("Attempted to register AI Agent Testing skill with null/blank name");
+            log.warn("Попытка зарегистрировать навык тестирования AI-агентов с пустым именем");
             return this;
         }
 
         String name = skill.getName();
         if (skills.containsKey(name)) {
-            log.warn("Skill '{}' already registered in AI Agent Testing registry, replacing", name);
+            log.warn("Навык '{}' уже зарегистрирован в реестре тестирования AI-агентов, заменяем", name);
         }
         skills.put(name, skill);
         return this;

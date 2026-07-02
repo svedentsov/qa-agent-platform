@@ -135,15 +135,21 @@ class RagFastPathPostgresBenchmarkTest {
         when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), anyString()))
                 .thenAnswer(invocation -> invocation.getArgument(0));
         FastRagFactAnswerBuilder factAnswerBuilder = new FastRagFactAnswerBuilder(responseProcessor);
+        FastRagNoAnswerPolicy noAnswerPolicy = new FastRagNoAnswerPolicy(responseProcessor);
+        FastRagCitationSelector citationSelector = new FastRagCitationSelector();
+        FastRagConfidenceGate confidenceGate = new FastRagConfidenceGate(factAnswerBuilder);
         return new FastRagAnswerService(
                 eligibilityPolicy,
                 documentProvider,
                 factIndexService,
                 factAnswerBuilder,
-                new FastRagNoAnswerPolicy(responseProcessor),
-                new FastRagCitationSelector(),
-                new FastRagConfidenceGate(factAnswerBuilder),
-                responseProcessor
+                noAnswerPolicy,
+                new FastRagDocumentAnswerSynthesizer(
+                        noAnswerPolicy,
+                        citationSelector,
+                        confidenceGate,
+                        responseProcessor
+                )
         );
     }
 

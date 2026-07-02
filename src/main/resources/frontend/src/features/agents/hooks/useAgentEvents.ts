@@ -1,4 +1,4 @@
-// React hook for real-time agent events (WebSocket/SSE)
+// React hook для событий агентов в реальном времени (WebSocket/SSE)
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { AgentExecutionEvent } from '../types';
 import { agentMetricsApi } from '../api/agentMetricsApi';
@@ -38,7 +38,7 @@ export const useAgentEvents = (
   const connect = useCallback(() => {
     if (!enabled) return;
 
-    // Close existing connection
+    // Закрываем существующее подключение.
     if (eventSourceRef.current) {
       eventSourceRef.current.close();
     }
@@ -56,13 +56,13 @@ export const useAgentEvents = (
         try {
           const data = JSON.parse(event.data) as AgentExecutionEvent;
           setEvents((prev) => {
-            // Keep last 100 events
+            // Храним последние 100 событий.
             const updated = [data, ...prev].slice(0, 100);
             return updated;
           });
           onEvent?.(data);
         } catch (e) {
-          console.error('Failed to parse event data:', e);
+          console.error('Не удалось разобрать данные события:', e);
         }
       };
 
@@ -72,7 +72,7 @@ export const useAgentEvents = (
         onError?.(e);
         eventSource.close();
         
-        // Schedule reconnection
+        // Планируем переподключение.
         reconnectTimeoutRef.current = setTimeout(() => {
           connect();
         }, reconnectInterval);

@@ -25,13 +25,30 @@ public class WebhookSecurityService {
         if (!StringUtils.hasText(signature) || !signature.startsWith("sha256=")) {
             return false;
         }
-        String expectedSignature = "sha256=" + calculateHmac(payload);
+        String webhookSecret = gitHubProperties.webhookSecret();
+        if (!StringUtils.hasText(webhookSecret)) {
+            return false;
+        }
+        String expectedSignature = "sha256=" + calculateHmac(payload, webhookSecret);
         return signature.equals(expectedSignature);
     }
 
-    private String calculateHmac(@NotNull String data) {
+    public boolean usesDefaultWebhookSecret() {
+        String secret = gitHubProperties.webhookSecret();
+        if (!StringUtils.hasText(secret)) {
+            return true;
+        }
+        String normalized = secret.trim().toLowerCase();
+        return normalized.startsWith("your_")
+                || normalized.contains("super_secret")
+                || normalized.contains("secret_token")
+                || normalized.contains("secret-token")
+                || "changeme".equals(normalized);
+    }
+
+    private String calculateHmac(@NotNull String data, String webhookSecret) {
         try {
-            SecretKeySpec secretKeySpec = new SecretKeySpec(gitHubProperties.webhookSecret().getBytes(StandardCharsets.UTF_8), HMAC_SHA256);
+            SecretKeySpec secretKeySpec = new SecretKeySpec(webhookSecret.getBytes(StandardCharsets.UTF_8), HMAC_SHA256);
             Mac mac = Mac.getInstance(HMAC_SHA256);
             mac.init(secretKeySpec);
             byte[] hmac = mac.doFinal(data.getBytes(StandardCharsets.UTF_8));

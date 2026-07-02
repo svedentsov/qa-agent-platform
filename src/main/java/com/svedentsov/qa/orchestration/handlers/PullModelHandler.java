@@ -52,7 +52,7 @@ public class PullModelHandler implements IntentHandler {
     @Override
     public Mono<UniversalSyncResponse> handleSync(UniversalRequest request, UUID taskId) {
         String modelName = request.query();
-        log.info("Запуск задачи скачивания модели: {} (Task ID: {})", modelName, taskId);
+        log.info("Запуск задачи скачивания модели: {} (ID задачи: {})", modelName, taskId);
         taskLifecycleService.emitEvent(taskId, new UniversalResponse.StatusUpdate("Подготовка: " + modelName));
         return ollamaService.pullModel(modelName)
                 .doOnNext(jsonChunk -> processProgressChunk(jsonChunk, taskId, modelName))
@@ -68,10 +68,10 @@ public class PullModelHandler implements IntentHandler {
                 .onErrorResume(OllamaUnavailableException.class, e -> {
                     log.error("Ollama недоступен при скачивании модели {}: {}", modelName, e.getMessage());
                     taskLifecycleService.emitEvent(taskId, new UniversalResponse.Error(
-                            "Ollama сервис недоступен. Убедитесь, что Ollama запущен на localhost:11434"));
+                            "Сервис Ollama недоступен. Убедитесь, что Ollama запущен на localhost:11434"));
                     return Mono.just(new UniversalSyncResponse(
                             null, null, null, null, null, null, null, null, null,
-                            null, null, "Ollama сервис недоступен"
+                            null, null, "Сервис Ollama недоступен"
                     ));
                 })
                 .onErrorResume(Exception.class, e -> {
@@ -90,7 +90,7 @@ public class PullModelHandler implements IntentHandler {
         try {
             OllamaProgressResponse progress = objectMapper.readValue(jsonChunk, OllamaProgressResponse.class);
             if (progress.error() != null && !progress.error().isBlank()) {
-                throw new IllegalStateException("Ollama pull failed for " + modelName + ": " + progress.error());
+                throw new IllegalStateException("Скачивание модели Ollama завершилось ошибкой для " + modelName + ": " + progress.error());
             }
             if (progress.total() != null && progress.completed() != null && progress.total() > 0) {
                 long bytesPerSecond = calculateDownloadSpeed(taskId, progress);

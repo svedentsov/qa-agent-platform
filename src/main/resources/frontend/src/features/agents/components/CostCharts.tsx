@@ -154,7 +154,7 @@ export const CostCharts: React.FC<CostChartsProps> = ({ costMetrics, isLoading }
 
         {/* Cost by Agent Pie Chart */}
         <Col xs={24} lg={8}>
-          <Card title="Cost by Agent">
+          <Card title="Стоимость по агентам">
             <ResponsiveContainer width="100%" height={300}>
               <PieChart>
                 <Pie
@@ -165,7 +165,7 @@ export const CostCharts: React.FC<CostChartsProps> = ({ costMetrics, isLoading }
                   outerRadius={100}
                   paddingAngle={2}
                   dataKey="value"
-                  label={({ name, percent }: { name?: string; percent?: number }) => `${name ?? 'Unknown'} ${((percent ?? 0) * 100).toFixed(0)}%`}
+                  label={({ name, percent }: { name?: string; percent?: number }) => `${name ?? 'Неизвестно'} ${((percent ?? 0) * 100).toFixed(0)}%`}
                 >
                   {pieData.map((entry, index) => (
                     <Cell key={`cell-${index}`} fill={entry.color} />
@@ -179,14 +179,14 @@ export const CostCharts: React.FC<CostChartsProps> = ({ costMetrics, isLoading }
 
         {/* Cost by Model Bar Chart */}
         <Col xs={24}>
-          <Card title="Cost by Model">
+          <Card title="Стоимость по моделям">
             <ResponsiveContainer width="100%" height={250}>
               <BarChart data={modelData} layout="vertical">
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis type="number" tickFormatter={(v) => `$${v.toFixed(2)}`} />
                 <YAxis dataKey="model" type="category" width={150} />
                 <Tooltip formatter={(value: number) => `$${value.toFixed(4)}`} />
-                <Bar dataKey="cost" fill="#82ca9d" name="Cost ($)" />
+                <Bar dataKey="cost" fill="#82ca9d" name="Стоимость ($)" />
               </BarChart>
             </ResponsiveContainer>
           </Card>
@@ -194,7 +194,7 @@ export const CostCharts: React.FC<CostChartsProps> = ({ costMetrics, isLoading }
 
         {/* Detailed Cost Table */}
         <Col xs={24}>
-          <Card title="Detailed Cost Breakdown">
+          <Card title="Детальная разбивка стоимости">
             <Table
               dataSource={costMetrics.costByAgent || []}
               rowKey="agentId"
@@ -202,7 +202,7 @@ export const CostCharts: React.FC<CostChartsProps> = ({ costMetrics, isLoading }
               size="small"
               columns={[
                 {
-                  title: 'Agent',
+                  title: 'Агент',
                   dataIndex: 'agentName',
                   key: 'agentName',
                   render: (name: string, record: AgentCostBreakdown) => (
@@ -213,27 +213,27 @@ export const CostCharts: React.FC<CostChartsProps> = ({ costMetrics, isLoading }
                   ),
                 },
                 {
-                  title: 'Executions',
+                  title: 'Запуски',
                   dataIndex: 'executionCount',
                   key: 'executionCount',
                   align: 'right',
                 },
                 {
-                  title: 'Tokens',
+                  title: 'Токены',
                   dataIndex: 'tokens',
                   key: 'tokens',
                   align: 'right',
                   render: (tokens: number) => tokens.toLocaleString(),
                 },
                 {
-                  title: 'Cost',
+                  title: 'Стоимость',
                   dataIndex: 'costUsd',
                   key: 'costUsd',
                   align: 'right',
                   render: (cost: number) => `$${cost.toFixed(4)}`,
                 },
                 {
-                  title: '% of Total',
+                  title: '% от общего',
                   dataIndex: 'percentage',
                   key: 'percentage',
                   render: (percent: number) => (

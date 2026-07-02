@@ -1,6 +1,6 @@
 import React, { FC } from 'react';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from 'recharts';
-import { PipelineStats } from '../../../types';
+import type { PipelineStats } from '../types/pipelineApiTypes';
 import styles from './PipelineStatsChart.module.css';
 
 interface PipelineStatsChartProps {

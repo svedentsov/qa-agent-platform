@@ -26,7 +26,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/agentops/domain-profiles")
 @RequiredArgsConstructor
-@Tag(name = "AgentOps Domain Profiles", description = "Domain and profile workspace for AgentOps evaluation models")
+@Tag(name = "Доменные профили AgentOps", description = "Рабочая область доменов и профилей для моделей оценки AgentOps")
 public class DomainProfileController {
 
     private final DomainProfileQueryService queryService;
@@ -34,7 +34,7 @@ public class DomainProfileController {
     private final AgentOpsPermissionService permissionService;
 
     @GetMapping("/workspace")
-    @Operation(summary = "Get the domain profile workspace")
+    @Operation(summary = "Получить рабочую область доменных профилей")
     public Mono<ResponseEntity<DomainProfilesWorkspaceResponse>> getWorkspace(
             @RequestParam(required = false) UUID projectId,
             @RequestParam(required = false) String domainCode,
@@ -47,7 +47,7 @@ public class DomainProfileController {
     }
 
     @PostMapping
-    @Operation(summary = "Create an evaluation domain profile")
+    @Operation(summary = "Создать доменный профиль оценки")
     public Mono<ResponseEntity<DomainProfilesWorkspaceResponse>> createProfile(@RequestBody DomainProfileCreateRequest request) {
         return permissionService.require("AGENTOPS_MODEL_EDIT")
                 .then(commandService.createProfile(request))
@@ -56,7 +56,7 @@ public class DomainProfileController {
     }
 
     @PutMapping("/{modelId}/agent-types")
-    @Operation(summary = "Replace supported agent types for a profile")
+    @Operation(summary = "Заменить поддерживаемые типы агентов для профиля")
     public Mono<ResponseEntity<DomainProfilesWorkspaceResponse>> updateAgentTypes(
             @PathVariable UUID modelId,
             @RequestBody DomainProfileAgentTypesUpdateRequest request
@@ -68,7 +68,7 @@ public class DomainProfileController {
     }
 
     @PutMapping("/versions/{modelVersionId}/environment-overrides")
-    @Operation(summary = "Create or update an environment-specific rule override")
+    @Operation(summary = "Создать или обновить переопределение правила для окружения")
     public Mono<ResponseEntity<DomainProfilesWorkspaceResponse>> upsertEnvironmentOverride(
             @PathVariable UUID modelVersionId,
             @RequestBody DomainProfileEnvironmentOverrideRequest request

@@ -578,7 +578,7 @@ public class ScenarioPackageReleaseReadinessService {
         return levels.stream()
                 .filter(Objects::nonNull)
                 .map(level -> AffectedAgentDto.builder()
-                        .name(detail.agentType() == null ? "AI-агент" : detail.agentType())
+                        .name(detail.agentType() == null ? "ИИ-агент" : detail.agentType())
                         .level(level)
                         .type(detail.checkType())
                         .build())

@@ -47,13 +47,13 @@ public class SingleExecutionStrategy extends AbstractExecutionStrategy {
         if (!skillExecutor.hasSkill(skillName)) {
             log.error("Skill не найден: {}", skillName);
             return Mono.just(errorResult(config.agentName(),
-                    "Skill not found: " + skillName));
+                    "Навык не найден: " + skillName));
         }
 
         // Проверяем возможность выполнения
         if (!skillExecutor.canExecute(skillName)) {
             log.error("Отсутствуют необходимые инструменты для skill: {}", skillName);
-            return Mono.just(errorResult(config.agentName(), "Missing required tools for skill: " + skillName));
+            return Mono.just(errorResult(config.agentName(), "Отсутствуют необходимые инструменты для навыка: " + skillName));
         }
 
         log.info("Skill '{}' найден и готов к выполнению", skillName);

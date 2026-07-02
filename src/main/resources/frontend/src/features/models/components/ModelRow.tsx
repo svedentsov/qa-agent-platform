@@ -11,7 +11,7 @@ interface ModelRowProps {
 }
 
 export const ModelRow: FC<ModelRowProps> = ({ model, onDelete }) => {
-    const name = model.name || 'Unknown';
+    const name = model.name || 'Неизвестно';
 
     const quantization = model.details?.quantization_level || '-';
     const paramSize = model.details?.parameter_size || '-';
@@ -32,7 +32,7 @@ export const ModelRow: FC<ModelRowProps> = ({ model, onDelete }) => {
     const handleDeleteClick = (e: React.MouseEvent) => {
         e.stopPropagation();
         if (hasActiveRoles) {
-            alert(`Невозможно удалить модель "${model.name}", так как она используется в настройках для ролей: ${model.activeRoles?.join(', ')}. \n\nПожалуйста, измените настройки в разделе "Система & AI" -> "Подключение к LLM" перед удалением.`);
+            alert(`Невозможно удалить модель "${model.name}", так как она используется в настройках для ролей: ${model.activeRoles?.join(', ')}. \n\nПожалуйста, измените настройки в разделе "Система и ИИ" -> "Подключение к языковой модели" перед удалением.`);
             return;
         }
         onDelete();
@@ -64,7 +64,7 @@ export const ModelRow: FC<ModelRowProps> = ({ model, onDelete }) => {
             </div>
 
             <div role="gridcell" className={styles.cellInfo}>
-                <span className={styles.paramSize} title="Parameter Count">
+                <span className={styles.paramSize} title="Количество параметров">
                     {paramSize}
                 </span>
             </div>

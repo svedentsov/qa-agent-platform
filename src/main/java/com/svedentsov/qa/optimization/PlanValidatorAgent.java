@@ -90,14 +90,9 @@ public class PlanValidatorAgent implements ToolAgent {
         }
     }
 
-    @SuppressWarnings("unchecked")
     private Map<String, Object> workflowPayload(AgentContext context) {
         Object rawWorkflowContext = context.payload().get(WORKFLOW_CONTEXT_KEY);
         if (rawWorkflowContext instanceof Map<?, ?> rawMap) {
-            return toStringObjectMap(rawMap);
-        }
-        Object legacyContext = context.payload().get("context");
-        if (legacyContext instanceof Map<?, ?> rawMap) {
             return toStringObjectMap(rawMap);
         }
         return Map.of();

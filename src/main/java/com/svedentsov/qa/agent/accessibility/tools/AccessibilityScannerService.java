@@ -20,7 +20,7 @@ public class AccessibilityScannerService {
     private static final Pattern INPUT_TAG = Pattern.compile("<input\\b[^>]*>", Pattern.CASE_INSENSITIVE);
 
     public List<AccessibilityViolation> scan(String htmlContent) {
-        log.info("Запуск mock-сканера доступности...");
+        log.info("Запуск локального сканера доступности...");
         if (htmlContent == null || htmlContent.isBlank()) {
             return List.of();
         }

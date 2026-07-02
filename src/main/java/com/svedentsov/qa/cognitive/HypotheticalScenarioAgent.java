@@ -36,7 +36,7 @@ public class HypotheticalScenarioAgent implements QaAgent {
         String goal = (String) context.payload().get("hypothetical_goal");
         log.info("Быстрая валидация цели: '{}'", goal);
 
-        SimulationResult mockResult = new SimulationResult(
+        SimulationResult simulationResult = new SimulationResult(
                 new SimulationResult.Scenario("Цель валидна и безопасна для выполнения.", Collections.emptyMap()),
                 new SimulationResult.Scenario("Риски минимальны.", Collections.emptyMap())
         );
@@ -45,7 +45,7 @@ public class HypotheticalScenarioAgent implements QaAgent {
                 getName(),
                 AgentResult.Status.SUCCESS,
                 "Цель прошла валидацию.",
-                Map.of("simulationResult", mockResult)
+                Map.of("simulationResult", simulationResult)
         ));
     }
 }

@@ -43,7 +43,7 @@ class SkillValidationServiceTest {
         SkillValidationService.SkillValidation validation = service.validateSkillMd("# Review\n\nDo things.");
 
         assertEquals("warning", validation.status());
-        assertTrue(validation.messages().getFirst().contains("When To Use"));
+        assertTrue(validation.messages().getFirst().contains("условиями применения"));
     }
 
     @Test
@@ -51,8 +51,14 @@ class SkillValidationServiceTest {
         SkillValidationService.SkillValidation validation = service.validateSkillMd("# Bad\n\n<script>alert(1)</script>");
 
         assertEquals("invalid", validation.status());
-        assertThrows(ResponseStatusException.class, () -> service.validateFiles(List.of(
+        assertTrue(validation.messages().getFirst().contains("небезопасный HTML"));
+        ResponseStatusException traversal = assertThrows(ResponseStatusException.class, () -> service.validateFiles(List.of(
                 new SkillFileRequest("../secret.txt", "text/plain", "secret", false)
         )));
+        assertTrue(traversal.getReason().contains("Небезопасный путь вспомогательного файла"));
+        ResponseStatusException backslash = assertThrows(ResponseStatusException.class, () -> service.validateFiles(List.of(
+                new SkillFileRequest("nested\\secret.txt", "text/plain", "secret", false)
+        )));
+        assertTrue(backslash.getReason().contains("Небезопасный путь вспомогательного файла"));
     }
 }

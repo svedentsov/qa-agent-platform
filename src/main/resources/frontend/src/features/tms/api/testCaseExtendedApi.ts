@@ -23,7 +23,7 @@ const BASE_URL = '/tms';
  * Добавить тест-кейс в избранное
  */
 export const addToFavorites = async (testCaseId: string): Promise<TestCaseFavorite> => {
-  const response = await api.post(`${BASE_URL}/test-cases/${testCaseId}/favorites`);
+  const response = await api.post<TestCaseFavorite>(`${BASE_URL}/test-cases/${testCaseId}/favorites`);
   return response.data;
 };
 
@@ -31,14 +31,14 @@ export const addToFavorites = async (testCaseId: string): Promise<TestCaseFavori
  * Удалить тест-кейс из избранного
  */
 export const removeFromFavorites = async (testCaseId: string): Promise<void> => {
-  await api.delete(`${BASE_URL}/test-cases/${testCaseId}/favorites`);
+  await api.delete<void>(`${BASE_URL}/test-cases/${testCaseId}/favorites`);
 };
 
 /**
  * Получить избранные тест-кейсы пользователя
  */
 export const getUserFavorites = async (): Promise<TestCaseFavorite[]> => {
-  const response = await api.get(`${BASE_URL}/favorites`);
+  const response = await api.get<TestCaseFavorite[]>(`${BASE_URL}/favorites`);
   return response.data;
 };
 
@@ -46,7 +46,7 @@ export const getUserFavorites = async (): Promise<TestCaseFavorite[]> => {
  * Получить избранные тест-кейсы пользователя в проекте
  */
 export const getUserFavoritesInProject = async (projectId: string): Promise<TestCaseFavorite[]> => {
-  const response = await api.get(`${BASE_URL}/projects/${projectId}/favorites`);
+  const response = await api.get<TestCaseFavorite[]>(`${BASE_URL}/projects/${projectId}/favorites`);
   return response.data;
 };
 
@@ -54,7 +54,7 @@ export const getUserFavoritesInProject = async (projectId: string): Promise<Test
  * Проверить, добавлен ли тест-кейс в избранное
  */
 export const checkIsFavorite = async (testCaseId: string): Promise<boolean> => {
-  const response = await api.get(`${BASE_URL}/test-cases/${testCaseId}/favorites/check`);
+  const response = await api.get<boolean>(`${BASE_URL}/test-cases/${testCaseId}/favorites/check`);
   return response.data;
 };
 
@@ -64,7 +64,7 @@ export const checkIsFavorite = async (testCaseId: string): Promise<boolean> => {
  * Сохранить фильтр
  */
 export const saveFilter = async (request: CreateSavedFilterRequest): Promise<SavedFilter> => {
-  const response = await api.post(`${BASE_URL}/filters`, request);
+  const response = await api.post<SavedFilter>(`${BASE_URL}/filters`, request);
   return response.data;
 };
 
@@ -72,7 +72,7 @@ export const saveFilter = async (request: CreateSavedFilterRequest): Promise<Sav
  * Получить сохранённые фильтры пользователя
  */
 export const getUserFilters = async (): Promise<SavedFilter[]> => {
-  const response = await api.get(`${BASE_URL}/filters`);
+  const response = await api.get<SavedFilter[]>(`${BASE_URL}/filters`);
   return response.data;
 };
 
@@ -80,7 +80,7 @@ export const getUserFilters = async (): Promise<SavedFilter[]> => {
  * Получить фильтры проекта
  */
 export const getProjectFilters = async (projectId: string): Promise<SavedFilter[]> => {
-  const response = await api.get(`${BASE_URL}/projects/${projectId}/filters`);
+  const response = await api.get<SavedFilter[]>(`${BASE_URL}/projects/${projectId}/filters`);
   return response.data;
 };
 
@@ -88,7 +88,7 @@ export const getProjectFilters = async (projectId: string): Promise<SavedFilter[
  * Удалить фильтр
  */
 export const deleteFilter = async (filterId: string): Promise<void> => {
-  await api.delete(`${BASE_URL}/filters/${filterId}`);
+  await api.delete<void>(`${BASE_URL}/filters/${filterId}`);
 };
 
 // ==================== Labels API ====================
@@ -97,7 +97,7 @@ export const deleteFilter = async (filterId: string): Promise<void> => {
  * Создать лейбл
  */
 export const createLabel = async (projectId: string, request: CreateLabelRequest): Promise<TestCaseLabel> => {
-  const response = await api.post(`${BASE_URL}/projects/${projectId}/labels`, request);
+  const response = await api.post<TestCaseLabel>(`${BASE_URL}/projects/${projectId}/labels`, request);
   return response.data;
 };
 
@@ -105,7 +105,7 @@ export const createLabel = async (projectId: string, request: CreateLabelRequest
  * Получить лейблы проекта
  */
 export const getProjectLabels = async (projectId: string): Promise<TestCaseLabel[]> => {
-  const response = await api.get(`${BASE_URL}/projects/${projectId}/labels`);
+  const response = await api.get<TestCaseLabel[]>(`${BASE_URL}/projects/${projectId}/labels`);
   return response.data;
 };
 
@@ -113,7 +113,7 @@ export const getProjectLabels = async (projectId: string): Promise<TestCaseLabel
  * Обновить лейбл
  */
 export const updateLabel = async (labelId: string, request: CreateLabelRequest): Promise<TestCaseLabel> => {
-  const response = await api.put(`${BASE_URL}/labels/${labelId}`, request);
+  const response = await api.put<TestCaseLabel>(`${BASE_URL}/labels/${labelId}`, request);
   return response.data;
 };
 
@@ -121,7 +121,7 @@ export const updateLabel = async (labelId: string, request: CreateLabelRequest):
  * Удалить лейбл
  */
 export const deleteLabel = async (projectId: string, labelId: string): Promise<void> => {
-  await api.delete(`${BASE_URL}/projects/${projectId}/labels/${labelId}`);
+  await api.delete<void>(`${BASE_URL}/projects/${projectId}/labels/${labelId}`);
 };
 
 // ==================== Bulk Operations API ====================
@@ -133,7 +133,7 @@ export const executeBulkOperation = async (
   projectId: string,
   request: BulkOperationRequest
 ): Promise<BulkOperation> => {
-  const response = await api.post(`${BASE_URL}/projects/${projectId}/bulk`, request);
+  const response = await api.post<BulkOperation>(`${BASE_URL}/projects/${projectId}/bulk`, request);
   return response.data;
 };
 
@@ -141,7 +141,7 @@ export const executeBulkOperation = async (
  * Получить статус операции
  */
 export const getOperationStatus = async (operationId: string): Promise<BulkOperation> => {
-  const response = await api.get(`${BASE_URL}/bulk/${operationId}`);
+  const response = await api.get<BulkOperation>(`${BASE_URL}/bulk/${operationId}`);
   return response.data;
 };
 
@@ -149,7 +149,7 @@ export const getOperationStatus = async (operationId: string): Promise<BulkOpera
  * Получить историю массовых операций
  */
 export const getOperationHistory = async (projectId: string): Promise<BulkOperation[]> => {
-  const response = await api.get(`${BASE_URL}/projects/${projectId}/bulk/history`);
+  const response = await api.get<BulkOperation[]>(`${BASE_URL}/projects/${projectId}/bulk/history`);
   return response.data;
 };
 
@@ -159,7 +159,7 @@ export const getOperationHistory = async (projectId: string): Promise<BulkOperat
  * Получить аналитику проекта
  */
 export const getProjectAnalytics = async (projectId: string): Promise<ProjectAnalytics> => {
-  const response = await api.get(`${BASE_URL}/projects/${projectId}/analytics`);
+  const response = await api.get<ProjectAnalytics>(`${BASE_URL}/projects/${projectId}/analytics`);
   return response.data;
 };
 
@@ -167,7 +167,7 @@ export const getProjectAnalytics = async (projectId: string): Promise<ProjectAna
  * Получить дашборд проекта
  */
 export const getProjectDashboard = async (projectId: string): Promise<DashboardData> => {
-  const response = await api.get(`${BASE_URL}/projects/${projectId}/dashboard`);
+  const response = await api.get<DashboardData>(`${BASE_URL}/projects/${projectId}/dashboard`);
   return response.data;
 };
 
@@ -177,7 +177,7 @@ export const getProjectDashboard = async (projectId: string): Promise<DashboardD
  * Клонировать тест-кейс
  */
 export const cloneTestCase = async (request: CloneRequest): Promise<CloneResponse> => {
-  const response = await api.post(`${BASE_URL}/clone`, request);
+  const response = await api.post<CloneResponse>(`${BASE_URL}/clone`, request);
   return response.data;
 };
 
@@ -187,6 +187,6 @@ export const cloneTestCase = async (request: CloneRequest): Promise<CloneRespons
  * Быстрое редактирование поля
  */
 export const quickEdit = async (request: QuickEditRequest): Promise<QuickEditResponse> => {
-  const response = await api.patch(`${BASE_URL}/quick-edit`, request);
+  const response = await api.patch<QuickEditResponse>(`${BASE_URL}/quick-edit`, request);
   return response.data;
 };

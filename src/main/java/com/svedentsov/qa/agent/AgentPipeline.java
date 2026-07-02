@@ -6,4 +6,8 @@ public interface AgentPipeline {
     String getName();
 
     List<List<QaAgent>> getStages();
+
+    default boolean requiresApproval() {
+        return false;
+    }
 }

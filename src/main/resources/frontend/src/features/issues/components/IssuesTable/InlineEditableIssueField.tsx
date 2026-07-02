@@ -73,7 +73,7 @@ export const InlineEditableIssueField: React.FC<InlineEditableIssueFieldProps> =
     try {
       await onUpdate(issueId, field, option.value);
     } catch (error) {
-      console.error('Failed to update issue field:', error);
+      console.error('Не удалось обновить поле задачи:', error);
       throw error;
     }
   }, [field, issueId, onUpdate]);

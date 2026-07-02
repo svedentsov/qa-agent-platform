@@ -1,6 +1,6 @@
 import React, { FC, memo, KeyboardEvent } from 'react';
 import { Cpu } from 'lucide-react';
-import { AgentDefinition } from '../../../types';
+import type { AgentDefinition } from '../types';
 import { AgentLevelIndicator } from './AgentLevelIndicator';
 import { CategoryBadge } from './CategoryBadge';
 import { useAgentsPageStore } from '../useAgentsPageStore';

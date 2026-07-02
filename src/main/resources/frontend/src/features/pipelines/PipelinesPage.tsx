@@ -1,7 +1,7 @@
 import React, { FC, useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, CheckCircle, Clock, GitBranch, Loader2, Play, X } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { PipelineDefinition, PipelineExecution, PipelineStats } from '../../types';
+import type { PipelineDefinition, PipelineExecution, PipelineStats } from './types/pipelineApiTypes';
 import { api } from '../../api';
 import { usePageTitleStore } from '../../state/usePageTitleStore';
 import { useFilteredPipelines, usePipelinesStore } from './usePipelinesStore';
@@ -22,12 +22,29 @@ import tableStyles from '../../components/table/styles/Table.module.css';
 
 const COLUMNS: ColumnDef<PipelineDefinition>[] = [
   { key: 'checkbox', label: '', width: CHECKBOX_COLUMN_WIDTH, sortable: false, visible: true, order: 0 },
-  { key: 'name', label: 'Name', width: 'minmax(220px, 280px)', sortable: true, visible: true, order: 1 },
-  { key: 'description', label: 'Description', width: 'minmax(300px, 2fr)', sortable: true, visible: true, order: 2 },
-  { key: 'stagesCount', label: 'Stages', width: '100px', sortable: true, visible: true, order: 3, align: 'center' },
-  { key: 'lastRun', label: 'Last run', width: '140px', sortable: true, visible: false, order: 4 },
+  { key: 'name', label: 'Название', width: 'minmax(220px, 280px)', sortable: true, visible: true, order: 1 },
+  { key: 'description', label: 'Описание', width: 'minmax(300px, 2fr)', sortable: true, visible: true, order: 2 },
+  { key: 'stagesCount', label: 'Этапы', width: '100px', sortable: true, visible: true, order: 3, align: 'center' },
+  { key: 'lastRun', label: 'Последний запуск', width: '140px', sortable: true, visible: false, order: 4 },
   { key: 'actions', label: '', width: '50px', sortable: false, visible: true, order: 5 },
 ];
+
+const formatPipelineStatus = (status: string): string => {
+  switch (status) {
+    case 'COMPLETED':
+      return 'Завершен';
+    case 'FAILED':
+      return 'Ошибка';
+    case 'RUNNING':
+      return 'Выполняется';
+    case 'PENDING':
+      return 'Ожидает';
+    case 'CANCELLED':
+      return 'Отменен';
+    default:
+      return status;
+  }
+};
 
 const StatusBadge: FC<{ status: string }> = ({ status }) => {
   const getStatusStyle = () => {
@@ -58,7 +75,7 @@ const StatusBadge: FC<{ status: string }> = ({ status }) => {
       }}
     >
       <Icon size={10} className={status === 'RUNNING' ? styles.spinning : ''} />
-      {status}
+      {formatPipelineStatus(status)}
     </span>
   );
 };
@@ -72,14 +89,14 @@ const PipelineRunPanel: FC<{ pipeline: PipelineDefinition; onClose: () => void }
       const args = JSON.parse(inputJson);
       runPipeline(pipeline.name, args);
     } catch {
-      toast.error('Invalid JSON');
+      toast.error('Некорректный JSON');
     }
   };
 
   return (
     <div className={styles.runPanelContainer}>
       <div className={styles.runPanelHeader}>
-        <h3 className={styles.runPanelTitle}>Run pipeline</h3>
+        <h3 className={styles.runPanelTitle}>Запуск пайплайна</h3>
         <button className={styles.closeButton} onClick={onClose}>
           <X size={20} />
         </button>
@@ -88,7 +105,7 @@ const PipelineRunPanel: FC<{ pipeline: PipelineDefinition; onClose: () => void }
         <div className={styles.runSection}>
           <div className={styles.sectionTitle}>
             <Play size={14} style={{ marginRight: '0.5rem' }} />
-            Input data
+            Входные данные
           </div>
           <textarea
             className={styles.runInput}
@@ -100,12 +117,12 @@ const PipelineRunPanel: FC<{ pipeline: PipelineDefinition; onClose: () => void }
             {isRunning ? (
               <>
                 <Loader2 size={16} className={styles.spinning} style={{ marginRight: '0.5rem' }} />
-                Running...
+                Выполнение...
               </>
             ) : (
               <>
                 <Play size={16} style={{ marginRight: '0.5rem' }} />
-                Run
+                Запустить
               </>
             )}
           </button>
@@ -113,7 +130,7 @@ const PipelineRunPanel: FC<{ pipeline: PipelineDefinition; onClose: () => void }
 
         {runResult && (
           <div className={styles.resultBlock}>
-            <div className={styles.resultTitle}>Result</div>
+            <div className={styles.resultTitle}>Результат</div>
             <pre className={styles.resultJson}>{JSON.stringify(runResult, null, 2)}</pre>
           </div>
         )}
@@ -154,7 +171,7 @@ const PipelineStatsPanel: FC<{ pipeline: PipelineDefinition; onClose: () => void
   return (
     <div className={styles.statsPanelContainer}>
       <div className={styles.statsPanelHeader}>
-        <h3 className={styles.statsPanelTitle}>Stats and history</h3>
+        <h3 className={styles.statsPanelTitle}>Статистика и история</h3>
         <button className={styles.closeButton} onClick={onClose}>
           <X size={20} />
         </button>
@@ -168,9 +185,9 @@ const PipelineStatsPanel: FC<{ pipeline: PipelineDefinition; onClose: () => void
           <>
             {stats && <PipelineStatsChart stats={stats} pipelineName={pipeline.name} />}
             <div className={styles.historySection}>
-              <div className={styles.sectionTitle}>Recent runs</div>
+              <div className={styles.sectionTitle}>Последние запуски</div>
               {executions.length === 0 ? (
-                <p className={styles.noData}>No runs found</p>
+                <p className={styles.noData}>Запуски не найдены</p>
               ) : (
                 <div className={styles.historyList}>
                   {executions.map((exec) => (
@@ -180,8 +197,8 @@ const PipelineStatsPanel: FC<{ pipeline: PipelineDefinition; onClose: () => void
                         <span className={styles.historyDate}>{formatDate(exec.startedAt)}</span>
                       </div>
                       <div className={styles.historyMeta}>
-                        <span>Duration: {formatDuration(exec.durationMs)}</span>
-                        {exec.triggeredBy && <span>Triggered by: {exec.triggeredBy}</span>}
+                        <span>Длительность: {formatDuration(exec.durationMs)}</span>
+                        {exec.triggeredBy && <span>Запустил: {exec.triggeredBy}</span>}
                       </div>
                       {exec.errorMessage && <div className={styles.historyError}>{exec.errorMessage}</div>}
                     </div>
@@ -253,7 +270,7 @@ export const PipelinesPage: FC = () => {
             case 'description':
               return (
                 <div className={styles.descriptionCell}>
-                  <span className={tableStyles.tableTextMuted}>{pipeline.description || 'No description'}</span>
+                  <span className={tableStyles.tableTextMuted}>{pipeline.description || 'Нет описания'}</span>
                 </div>
               );
             case 'stagesCount':
@@ -329,14 +346,14 @@ export const PipelinesPage: FC = () => {
           <SectionHeader
             isPageHeader
             title={<Heading level={2}>Каталог пайплайнов</Heading>}
-            actions={<SearchInput value={searchTerm} onChange={setSearchTerm} placeholder="Find pipeline..." />}
+            actions={<SearchInput value={searchTerm} onChange={setSearchTerm} placeholder="Найти пайплайн..." />}
           />
 
           <div className={styles.contentBody}>
             <div className={styles.tableContainer}>
               {error ? (
                 <div className={styles.centered}>
-                  <div className={styles.errorAlert}>Failed to load pipelines: {error.message}</div>
+                  <div className={styles.errorAlert}>Не удалось загрузить пайплайны: {error.message}</div>
                 </div>
               ) : (
                 <DataTable<PipelineDefinition>
@@ -356,7 +373,7 @@ export const PipelinesPage: FC = () => {
                   onSort={handleSort}
                   renderActions={() => null}
                   columnSettings={columnSettings}
-                  emptyMessage={isAnyFilterActive ? 'Pipelines not found by active filters.' : 'No pipelines found.'}
+                  emptyMessage={isAnyFilterActive ? 'По активным фильтрам пайплайны не найдены.' : 'Пайплайны не найдены.'}
                 />
               )}
             </div>

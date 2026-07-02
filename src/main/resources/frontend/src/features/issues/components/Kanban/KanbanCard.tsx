@@ -1,8 +1,8 @@
 import React from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { ContextMenu } from '../../../../components/table';
-import type { ContextMenuItem } from '../../../../components/table';
+import { ContextMenu } from '../../../../components/menu';
+import type { ContextMenuItem } from '../../../../components/menu';
 import { IssueResponse, IssuePriority, IssueType } from '../../types';
 import { Flag, MessageSquare, Clock, Pencil, Copy, Trash2 } from 'lucide-react';
 import styles from './KanbanCard.module.css';

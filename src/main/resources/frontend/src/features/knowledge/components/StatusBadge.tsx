@@ -12,7 +12,7 @@ export const StatusBadge: FC<StatusBadgeProps> = ({ status, error }) => {
     switch (status) {
         case 'SUCCESS':
             return (
-                <Tooltip content="Проиндексировано и доступно AI">
+                <Tooltip content="Проиндексировано и доступно ИИ">
                     <div className={`${styles.statusBadge} ${styles.statusSuccess}`}>
                         <CheckCircle2 size={18} />
                     </div>

@@ -2,6 +2,8 @@ import { FC, KeyboardEvent, MouseEvent, useEffect, useRef, useState } from 'reac
 import { Input } from '../../../components/elements';
 import { SelectionPopover, selectionPopoverStyles } from '@/components/shared/molecules';
 import { UserPrompt } from '../../prompts/types';
+import styles from './ChatInput.module.css';
+import { PromptInsertMode, PromptQuickFilter } from '../hooks/chatInputTypes';
 
 interface PromptPickerMenuProps {
     isOpen: boolean;
@@ -10,8 +12,25 @@ interface PromptPickerMenuProps {
     onClose: () => void;
     onSearchTermChange: (value: string) => void;
     onSelectPrompt: (prompt: UserPrompt) => void;
+    insertMode: PromptInsertMode;
+    onInsertModeChange: (mode: PromptInsertMode) => void;
+    quickFilter: PromptQuickFilter;
+    onQuickFilterChange: (filter: PromptQuickFilter) => void;
     autoFocusSearch?: boolean;
 }
+
+const INSERT_MODE_OPTIONS: Array<{ value: PromptInsertMode; label: string }> = [
+    { value: 'insert', label: 'Вставить' },
+    { value: 'replace', label: 'Заменить' },
+    { value: 'send', label: 'Отправить' },
+];
+
+const QUICK_FILTER_OPTIONS: Array<{ value: PromptQuickFilter; label: string }> = [
+    { value: 'all', label: 'Все' },
+    { value: 'popular', label: 'Популярные' },
+    { value: 'recent', label: 'Недавние' },
+    { value: 'withoutVariables', label: 'Без переменных' },
+];
 
 const formatPromptMeta = (prompt: UserPrompt) => {
     const variablesCount = prompt.variables?.length ?? 0;
@@ -30,6 +49,10 @@ export const PromptPickerMenu: FC<PromptPickerMenuProps> = ({
     onClose,
     onSearchTermChange,
     onSelectPrompt,
+    insertMode,
+    onInsertModeChange,
+    quickFilter,
+    onQuickFilterChange,
     autoFocusSearch = true,
 }) => {
     const popoverRef = useRef<HTMLDivElement>(null);
@@ -40,6 +63,14 @@ export const PromptPickerMenu: FC<PromptPickerMenuProps> = ({
 
         const handlePointerDown = (event: globalThis.PointerEvent) => {
             const target = event.target;
+            const targetElement = target instanceof Element
+                ? target
+                : target instanceof Node
+                    ? target.parentElement
+                    : null;
+            if (targetElement?.closest('[data-prompt-picker-root="true"]')) {
+                return;
+            }
             if (target instanceof Node && popoverRef.current?.contains(target)) {
                 return;
             }
@@ -97,6 +128,7 @@ export const PromptPickerMenu: FC<PromptPickerMenuProps> = ({
             size="sm"
             role="dialog"
             aria-label="Выбрать промпт"
+            data-prompt-picker-root="true"
             onKeyDown={handleListKeyDown}
         >
             <div className={selectionPopoverStyles.header}>
@@ -123,6 +155,38 @@ export const PromptPickerMenu: FC<PromptPickerMenuProps> = ({
                         </button>
                     )}
                 </label>
+            </div>
+            <div
+                className={styles.promptMenuControls}
+                onPointerDown={event => event.stopPropagation()}
+                onMouseDown={event => event.stopPropagation()}
+            >
+                    <div className={styles.promptControlGroup} role="group" aria-label="Режим применения промпта">
+                        {INSERT_MODE_OPTIONS.map(option => (
+                            <button
+                                key={option.value}
+                                type="button"
+                                className={`${styles.promptControlButton} ${insertMode === option.value ? styles.activePromptControl : ''}`}
+                                aria-pressed={insertMode === option.value}
+                                onClick={() => onInsertModeChange(option.value)}
+                            >
+                                {option.label}
+                            </button>
+                        ))}
+                    </div>
+                    <div className={styles.promptControlGroup} role="group" aria-label="Фильтр промптов">
+                        {QUICK_FILTER_OPTIONS.map(option => (
+                            <button
+                                key={option.value}
+                                type="button"
+                                className={`${styles.promptControlButton} ${quickFilter === option.value ? styles.activePromptControl : ''}`}
+                                aria-pressed={quickFilter === option.value}
+                                onClick={() => onQuickFilterChange(option.value)}
+                            >
+                                {option.label}
+                            </button>
+                        ))}
+                    </div>
             </div>
 
             <div className={selectionPopoverStyles.list} role="listbox" aria-label="Промпты" tabIndex={0}>

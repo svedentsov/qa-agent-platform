@@ -18,14 +18,14 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/v1/agents")
 @RequiredArgsConstructor
-@Tag(name = "Dynamic Agent Orchestrator", description = "API для выполнения сложных задач с помощью динамических конвейеров")
+@Tag(name = "Динамический оркестратор агентов", description = "API для выполнения сложных задач с помощью динамических конвейеров")
 public class UniversalAgentController {
 
     private final AgentOrchestratorService orchestratorService;
 
     @PostMapping("/execute-task")
-    @Operation(summary = "Выполнить сложную задачу с помощью AI-планировщика",
-            description = "Принимает задачу на естественном языке. LLM-планировщик создает план из доступных " +
+    @Operation(summary = "Выполнить сложную задачу с помощью ИИ-планировщика",
+            description = "Принимает задачу на естественном языке. Планировщик языковой модели создает план из доступных " +
                     "агентов-инструментов, который затем выполняется.")
     public Mono<List<AgentResult>> executeDynamicTask(@Valid @RequestBody DynamicTaskRequest request) {
         return orchestratorService.invokeWorkflow(request.taskDescription(), request.toAgentContext());

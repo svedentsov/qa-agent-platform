@@ -6,7 +6,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.ai.chat.messages.MessageType;
 
-@Schema(description = "DTO для одного сообщения в истории чата")
+@Schema(description = "Объект передачи данных для одного сообщения в истории чата")
 public record MessageDto(
         @Schema(description = "Тип сообщения", requiredMode = Schema.RequiredMode.REQUIRED, example = "USER")
         @NotBlank

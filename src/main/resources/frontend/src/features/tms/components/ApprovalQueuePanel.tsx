@@ -37,7 +37,7 @@ export const ApprovalQueuePanel: React.FC<ApprovalQueuePanelProps> = ({
         : await getPendingApprovals();
       setApprovals(data);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to fetch approvals');
+      setError(e instanceof Error ? e.message : 'Не удалось загрузить согласования');
     } finally {
       setIsLoading(false);
     }
@@ -59,7 +59,7 @@ export const ApprovalQueuePanel: React.FC<ApprovalQueuePanelProps> = ({
       });
       onApprovalHandled?.(approvalId, true);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to approve');
+      setError(e instanceof Error ? e.message : 'Не удалось согласовать');
     } finally {
       setProcessingId(null);
     }
@@ -79,7 +79,7 @@ export const ApprovalQueuePanel: React.FC<ApprovalQueuePanelProps> = ({
       });
       onApprovalHandled?.(rejectingApproval.id, false);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to reject');
+      setError(e instanceof Error ? e.message : 'Не удалось отклонить');
     } finally {
       setProcessingId(null);
       setRejectModalOpen(false);
@@ -97,7 +97,7 @@ export const ApprovalQueuePanel: React.FC<ApprovalQueuePanelProps> = ({
       setApprovals(prev => prev.filter(a => !selectedIds.has(a.id)));
       setSelectedIds(new Set());
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to bulk approve');
+      setError(e instanceof Error ? e.message : 'Не удалось выполнить массовое согласование');
     } finally {
       setProcessingId(null);
     }

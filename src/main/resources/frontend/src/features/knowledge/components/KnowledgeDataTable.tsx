@@ -497,8 +497,9 @@ export const KnowledgeDataTable: React.FC<KnowledgeDataTableProps> = ({
   }, [onDelete, handleDownload, onEdit, onMoveToSpace, onGenerateTests, onLinkToProject, downloadingIds]);
 
   // Selection handlers
-  const isAllSelected = items.length > 0 && selectedIds.size === items.length;
-  const isIndeterminate = selectedIds.size > 0 && selectedIds.size < items.length;
+  const visibleSelectedCount = items.filter(item => selectedIds.has(item.id)).length;
+  const isAllSelected = items.length > 0 && visibleSelectedCount === items.length;
+  const isIndeterminate = visibleSelectedCount > 0 && visibleSelectedCount < items.length;
 
   // Column settings for DataTable
   const columnSettings = {

@@ -38,7 +38,7 @@ public class MetricsFetcherAgent implements ToolAgent {
     public Mono<AgentResult> execute(AgentContext context) {
         return Mono.fromCallable(() -> {
                     String serviceName = (String) context.payload().get("serviceName");
-                    log.info("Сбор mock-метрик для сервиса '{}' за последние 7 дней...", serviceName);
+                    log.info("Генерация симулированных метрик для сервиса '{}' за последние 7 дней...", serviceName);
 
                     Random rand = new Random();
                     List<Map<String, Double>> metrics = new ArrayList<>();

@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Size;
 import java.util.Map;
 import java.util.Optional;
 
-@Schema(description = "DTO для запроса на выполнение сложного рабочего процесса (workflow)")
+@Schema(description = "DTO для запроса на выполнение сложного рабочего процесса")
 public record WorkflowRequest(
         @Schema(description = "Высокоуровневая цель на естественном языке", requiredMode = Schema.RequiredMode.REQUIRED, example = "Проведи полный аудит безопасности и покрытия тестами для изменений между main и feature/auth, а затем создай отчет.")
         @NotBlank @Size(max = 2048)

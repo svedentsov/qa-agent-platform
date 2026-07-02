@@ -74,7 +74,7 @@ export const InlineEditableField: React.FC<InlineEditableFieldProps> = ({
       await onUpdate(testCaseId, field, option.value);
       onSuccess?.();
     } catch (error) {
-      console.error('Failed to update field:', error);
+      console.error('Не удалось обновить поле:', error);
       throw error;
     }
   }, [field, onSuccess, onUpdate, testCaseId]);

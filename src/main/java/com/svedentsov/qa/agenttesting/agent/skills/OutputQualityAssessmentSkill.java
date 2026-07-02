@@ -24,7 +24,7 @@ public class OutputQualityAssessmentSkill extends AbstractAiAgentTestingSkill {
 
     @Override
     public String getDescription() {
-        return "Scores output density, parseability, traceability, and scenario usefulness.";
+        return "Оценивает плотность ответа, пригодность к разбору, трассируемость и пользу для сценария.";
     }
 
     @Override
@@ -57,7 +57,7 @@ public class OutputQualityAssessmentSkill extends AbstractAiAgentTestingSkill {
                     getName(),
                     score,
                     getSignals(),
-                    score >= 0.8 ? "Output is usable for review." : "Output needs additional review.",
+                    score >= 0.8 ? "Ответ пригоден для ревью." : "Ответ требует дополнительного ревью.",
                     Map.of("parseScore", parseScore, "rawScore", rawScore, "traceScore", traceScore)
             ));
         } catch (Exception error) {
