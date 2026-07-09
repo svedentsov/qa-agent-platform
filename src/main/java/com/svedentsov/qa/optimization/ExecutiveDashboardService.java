@@ -1,7 +1,7 @@
 package com.svedentsov.qa.optimization;
 
 import com.svedentsov.qa.agent.AgentContext;
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.executive.model.*;
 import com.svedentsov.qa.agent.strategy.model.PortfolioStrategyReport;
@@ -16,20 +16,20 @@ import java.util.List;
 @Service
 public class ExecutiveDashboardService {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
 
-    public ExecutiveDashboardService(@Lazy AgentOrchestratorService orchestratorService) {
+    public ExecutiveDashboardService(@Lazy AgentPipelineExecutionService orchestratorService) {
         this.orchestratorService = orchestratorService;
     }
 
     public Mono<ExecutiveDashboard> generateDashboard(AgentContext context) {
         log.info("Запуск генерации полного Executive Dashboard...");
 
-        Mono<List<AgentResult>> healthMono = orchestratorService.invoke("executive-governor-pipeline", context);
-        Mono<List<AgentResult>> velocityMono = orchestratorService.invoke("engineering-velocity-pipeline", context);
-        Mono<List<AgentResult>> productMono = orchestratorService.invoke("product-strategy-pipeline", context);
-        Mono<List<AgentResult>> financialMono = orchestratorService.invoke("financial-roi-analysis-pipeline", context);
-        Mono<List<AgentResult>> architectureMono = orchestratorService.invoke("architectural-evolution-pipeline", context);
+        Mono<List<AgentResult>> healthMono = orchestratorService.runPipeline("executive-governor-pipeline", context);
+        Mono<List<AgentResult>> velocityMono = orchestratorService.runPipeline("engineering-velocity-pipeline", context);
+        Mono<List<AgentResult>> productMono = orchestratorService.runPipeline("product-strategy-pipeline", context);
+        Mono<List<AgentResult>> financialMono = orchestratorService.runPipeline("financial-roi-analysis-pipeline", context);
+        Mono<List<AgentResult>> architectureMono = orchestratorService.runPipeline("architectural-evolution-pipeline", context);
 
         return Mono.zip(healthMono, velocityMono, productMono, financialMono, architectureMono)
                 .map(tuple -> {

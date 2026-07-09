@@ -13,12 +13,13 @@ public class OpenApiConfig {
     public OpenAPI customOpenAPI() {
         return new OpenAPI()
                 .info(new Info()
-                        .title("RAG Ollama Service API")
+                        .title("API платформы QA-агентов")
                         .version("1.0.0")
                         .description("""
-                                Микросервис, демонстрирующий интеграцию Spring AI с локальной LLM (Ollama)
-                                и реализацию архитектуры Retrieval-Augmented Generation (RAG)
-                                с использованием векторной базы данных PgVector.
+                                Документация HTTP API платформы QA-агентов: RAG, TMS, AgentOps,
+                                оркестрация ИИ-агентов, интеграции, аналитика и эксплуатационные панели.
+                                Описания операций, запросов, ответов и схем предназначены для русскоязычных
+                                пользователей и разработчиков.
                                 """)
                         .license(new License().name("Apache 2.0").url("http://springdoc.org")));
     }

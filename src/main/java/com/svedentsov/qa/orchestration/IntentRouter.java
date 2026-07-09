@@ -8,6 +8,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
+/**
+ * Описывает вложенный компонент Intent Router, используемый в контуре универсального агентского workflow.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor

@@ -108,6 +108,7 @@ export const RowActionsMenu: React.FC<RowActionsMenuProps> = ({
         items={menuItems}
         triggerIcon={<MoreVertical size={14} />}
         minWidth={160}
+        triggerAriaLabel="Действия"
       />
     </div>
   );

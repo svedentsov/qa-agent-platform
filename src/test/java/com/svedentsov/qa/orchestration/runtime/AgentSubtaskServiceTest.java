@@ -1,7 +1,9 @@
 package com.svedentsov.qa.orchestration.runtime;
 
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
+
 import com.svedentsov.qa.agent.AgentContext;
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.orchestration.dto.InteractionMode;
 import com.svedentsov.qa.orchestration.dto.UniversalRequest;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalog;
@@ -36,7 +38,7 @@ class AgentSubtaskServiceTest {
 
     @Test
     void rejectsDelegationWhenChildRuntimeIsUnavailable() {
-        AgentOrchestratorService orchestratorService = mock(AgentOrchestratorService.class);
+        AgentPipelineExecutionService orchestratorService = mock(AgentPipelineExecutionService.class);
         AgentSubtaskService service = new AgentSubtaskService(orchestratorService, (AgentRuntimeTrajectoryService) null);
         UUID parentExecutionId = UUID.randomUUID();
         UUID sessionId = UUID.randomUUID();
@@ -76,7 +78,7 @@ class AgentSubtaskServiceTest {
 
     @Test
     void delegatesThroughChildRuntimeWhenRuntimeServiceIsAvailable() {
-        AgentOrchestratorService orchestratorService = mock(AgentOrchestratorService.class);
+        AgentPipelineExecutionService orchestratorService = mock(AgentPipelineExecutionService.class);
         AgentRuntimeTrajectoryService trajectoryService = mock(AgentRuntimeTrajectoryService.class);
         AgentRuntimeService runtimeService = mock(AgentRuntimeService.class);
         @SuppressWarnings("unchecked")
@@ -122,7 +124,7 @@ class AgentSubtaskServiceTest {
                     assertThat(observation.status()).isEqualTo(AgentRuntimeObservation.Status.SUCCESS);
                     assertThat(observation.summary()).isEqualTo("Child final answer");
                     assertThat(observation.details()).containsEntry("childRuntime", true);
-                    assertThat(observation.details()).containsEntry("fallback", false);
+                    assertThat(observation.details()).containsEntry("completed", true);
                     assertThat(observation.details()).containsEntry("traceEventCount", 1);
                     assertThat(observation.details())
                             .containsEntry("hasVerifiableHandle", true)
@@ -158,12 +160,12 @@ class AgentSubtaskServiceTest {
                 .containsEntry(AgentSubtaskService.MAX_DELEGATION_DEPTH_KEY, 1)
                 .containsEntry("subtask", delegatedSubtask)
                 .doesNotContainKey("query");
-        verify(orchestratorService, never()).invokeSingle(any(), any());
+        verify(orchestratorService, never()).runSingleAgent(any(), any());
     }
 
     @Test
     void rejectsDelegationWithoutTargetWithTypedDetails() {
-        AgentOrchestratorService orchestratorService = mock(AgentOrchestratorService.class);
+        AgentPipelineExecutionService orchestratorService = mock(AgentPipelineExecutionService.class);
         AgentRuntimeService runtimeService = mock(AgentRuntimeService.class);
         @SuppressWarnings("unchecked")
         ObjectProvider<AgentRuntimeService> runtimeServiceProvider = mock(ObjectProvider.class);
@@ -191,7 +193,7 @@ class AgentSubtaskServiceTest {
 
     @Test
     void returnsTypedFailureWhenChildRuntimeFails() {
-        AgentOrchestratorService orchestratorService = mock(AgentOrchestratorService.class);
+        AgentPipelineExecutionService orchestratorService = mock(AgentPipelineExecutionService.class);
         AgentRuntimeService runtimeService = mock(AgentRuntimeService.class);
         @SuppressWarnings("unchecked")
         ObjectProvider<AgentRuntimeService> runtimeServiceProvider = mock(ObjectProvider.class);
@@ -228,12 +230,12 @@ class AgentSubtaskServiceTest {
                 })
                 .verifyComplete();
 
-        verify(orchestratorService, never()).invokeSingle(any(), any());
+        verify(orchestratorService, never()).runSingleAgent(any(), any());
     }
 
     @Test
     void propagatesApprovedDelegationToChildRuntimeContext() {
-        AgentOrchestratorService orchestratorService = mock(AgentOrchestratorService.class);
+        AgentPipelineExecutionService orchestratorService = mock(AgentPipelineExecutionService.class);
         AgentRuntimeService runtimeService = mock(AgentRuntimeService.class);
         @SuppressWarnings("unchecked")
         ObjectProvider<AgentRuntimeService> runtimeServiceProvider = mock(ObjectProvider.class);
@@ -281,7 +283,7 @@ class AgentSubtaskServiceTest {
 
     @Test
     void delegatesBackgroundChildAndPublishesLateReentry() {
-        AgentOrchestratorService orchestratorService = mock(AgentOrchestratorService.class);
+        AgentPipelineExecutionService orchestratorService = mock(AgentPipelineExecutionService.class);
         AgentRuntimeService runtimeService = mock(AgentRuntimeService.class);
         AgentRuntimeTrajectoryService trajectoryService = mock(AgentRuntimeTrajectoryService.class);
         AgentBackgroundChildResultReentryService reentryService = mock(AgentBackgroundChildResultReentryService.class);
@@ -374,12 +376,12 @@ class AgentSubtaskServiceTest {
         assertThat(completedEntry.metadata())
                 .containsEntry("notificationPolicy", "append_late_result_to_parent_chat")
                 .containsEntry("sessionId", requestSessionId.toString());
-        verify(orchestratorService, never()).invokeSingle(any(), any());
+        verify(orchestratorService, never()).runSingleAgent(any(), any());
     }
 
     @Test
     void cancelsBackgroundChildBeforeDelayedRuntimeStarts() {
-        AgentOrchestratorService orchestratorService = mock(AgentOrchestratorService.class);
+        AgentPipelineExecutionService orchestratorService = mock(AgentPipelineExecutionService.class);
         AgentRuntimeService runtimeService = mock(AgentRuntimeService.class);
         AgentRuntimeTrajectoryService trajectoryService = mock(AgentRuntimeTrajectoryService.class);
         AgentBackgroundChildResultReentryService reentryService = mock(AgentBackgroundChildResultReentryService.class);
@@ -453,12 +455,12 @@ class AgentSubtaskServiceTest {
         verify(runtimeService, never()).run(any(), any(), any());
         verify(trajectoryService, never()).recordTurnBestEffort(any(), any(), any(), any(), any(), any(), any(), anyList());
         verify(reentryService, never()).publish(any(), any(), any(), any(), any(), any(), any());
-        verify(orchestratorService, never()).invokeSingle(any(), any());
+        verify(orchestratorService, never()).runSingleAgent(any(), any());
     }
 
     @Test
     void rejectsBackgroundDelegationWhenAsyncRegistryCapacityIsExhausted() {
-        AgentOrchestratorService orchestratorService = mock(AgentOrchestratorService.class);
+        AgentPipelineExecutionService orchestratorService = mock(AgentPipelineExecutionService.class);
         AgentRuntimeService runtimeService = mock(AgentRuntimeService.class);
         AgentBackgroundChildResultReentryService reentryService = mock(AgentBackgroundChildResultReentryService.class);
         AgentAsyncDelegationRegistry asyncDelegationRegistry = new AgentAsyncDelegationRegistry(0);
@@ -503,7 +505,7 @@ class AgentSubtaskServiceTest {
 
         verify(runtimeService, never()).run(any(), any(), any());
         verify(reentryService, never()).publish(any(), any(), any(), any(), any(), any(), any());
-        verify(orchestratorService, never()).invokeSingle(any(), any());
+        verify(orchestratorService, never()).runSingleAgent(any(), any());
         assertThat(asyncDelegationRegistry.listByParent(parentExecutionId))
                 .singleElement()
                 .satisfies(entry -> assertThat(entry.status()).isEqualTo(AgentAsyncDelegationRegistry.Status.REJECTED));
@@ -511,7 +513,7 @@ class AgentSubtaskServiceTest {
 
     @Test
     void rejectsBackgroundDelegationAtMaxDepthBeforeRegistryAndRuntimeCall() {
-        AgentOrchestratorService orchestratorService = mock(AgentOrchestratorService.class);
+        AgentPipelineExecutionService orchestratorService = mock(AgentPipelineExecutionService.class);
         AgentRuntimeService runtimeService = mock(AgentRuntimeService.class);
         AgentBackgroundChildResultReentryService reentryService = mock(AgentBackgroundChildResultReentryService.class);
         AgentAsyncDelegationRegistry asyncDelegationRegistry = new AgentAsyncDelegationRegistry();
@@ -560,7 +562,7 @@ class AgentSubtaskServiceTest {
 
     @Test
     void rejectsLeafChildDelegationByPolicyBeforeRuntimeCall() {
-        AgentOrchestratorService orchestratorService = mock(AgentOrchestratorService.class);
+        AgentPipelineExecutionService orchestratorService = mock(AgentPipelineExecutionService.class);
         AgentRuntimeService runtimeService = mock(AgentRuntimeService.class);
         @SuppressWarnings("unchecked")
         ObjectProvider<AgentRuntimeService> runtimeServiceProvider = mock(ObjectProvider.class);
@@ -594,12 +596,12 @@ class AgentSubtaskServiceTest {
                 .verifyComplete();
 
         verify(runtimeService, never()).run(any(), any(), any());
-        verify(orchestratorService, never()).invokeSingle(any(), any());
+        verify(orchestratorService, never()).runSingleAgent(any(), any());
     }
 
     @Test
     void rejectsParallelDelegationAtMaxDepthBeforeChildRuntimeCalls() {
-        AgentOrchestratorService orchestratorService = mock(AgentOrchestratorService.class);
+        AgentPipelineExecutionService orchestratorService = mock(AgentPipelineExecutionService.class);
         AgentRuntimeService runtimeService = mock(AgentRuntimeService.class);
         AgentRuntimeTrajectoryService trajectoryService = mock(AgentRuntimeTrajectoryService.class);
         @SuppressWarnings("unchecked")
@@ -646,7 +648,7 @@ class AgentSubtaskServiceTest {
 
     @Test
     void delegatesParallelChildrenAndAggregatesObservations() {
-        AgentOrchestratorService orchestratorService = mock(AgentOrchestratorService.class);
+        AgentPipelineExecutionService orchestratorService = mock(AgentPipelineExecutionService.class);
         AgentRuntimeService runtimeService = mock(AgentRuntimeService.class);
         AgentRuntimeTrajectoryService trajectoryService = mock(AgentRuntimeTrajectoryService.class);
         @SuppressWarnings("unchecked")
@@ -723,12 +725,12 @@ class AgentSubtaskServiceTest {
                 .containsExactlyInAnyOrder("First checklist", "Second checklist");
         verify(trajectoryService, org.mockito.Mockito.times(2))
                 .recordTurnBestEffort(eq(sessionId), isNull(), any(), any(), eq(InteractionMode.AGENT), any(), any(), anyList());
-        verify(orchestratorService, never()).invokeSingle(any(), any());
+        verify(orchestratorService, never()).runSingleAgent(any(), any());
     }
 
     @Test
     void delegatesParallelChildrenWithSanitizedParentControlText() {
-        AgentOrchestratorService orchestratorService = mock(AgentOrchestratorService.class);
+        AgentPipelineExecutionService orchestratorService = mock(AgentPipelineExecutionService.class);
         AgentRuntimeService runtimeService = mock(AgentRuntimeService.class);
         AgentRuntimeTrajectoryService trajectoryService = mock(AgentRuntimeTrajectoryService.class);
         @SuppressWarnings("unchecked")
@@ -808,12 +810,12 @@ class AgentSubtaskServiceTest {
                         .contains("compare child results for COMPLEX_E2E_PARALLEL_FIX")
                         .doesNotContain("use parallel delegation")
                         .doesNotContain("targets:"));
-        verify(orchestratorService, never()).invokeSingle(any(), any());
+        verify(orchestratorService, never()).runSingleAgent(any(), any());
     }
 
     @Test
     void rejectsNestedDelegationAtMaxDepth() {
-        AgentOrchestratorService orchestratorService = mock(AgentOrchestratorService.class);
+        AgentPipelineExecutionService orchestratorService = mock(AgentPipelineExecutionService.class);
         AgentRuntimeService runtimeService = mock(AgentRuntimeService.class);
         @SuppressWarnings("unchecked")
         ObjectProvider<AgentRuntimeService> runtimeServiceProvider = mock(ObjectProvider.class);

@@ -182,25 +182,6 @@ export type MatchRequirementsRequest = MatchRequest;
 
 export type CreateRequirementRequest = Omit<RequirementDto, 'id' | 'createdAt' | 'createdBy'>;
 
-export interface GenerateDraftsFromRequirementsRequest {
-  projectId: string;
-  requirementIds: string[];
-  assignedTo?: string;
-  testTypes?: string[];
-  count?: number;
-  priority?: 'AUTO' | 'HIGH' | 'MEDIUM' | 'LOW';
-  additionalContext?: string;
-}
-
-export interface ChecklistDraftResponse {
-  id?: string;
-  sourceId?: string;
-  projectId?: string;
-  status?: string;
-  generatedByAgent?: string;
-  testCaseIds?: string[];
-}
-
 export interface CreateLinkRequest {
   requirementId: string;
   testCaseId: string;
@@ -345,16 +326,6 @@ export async function matchSingleRequirement(requirementId: string): Promise<Age
  */
 export async function extractAndMatch(request: ExtractRequest): Promise<AgentResult> {
   const response = await api.post<AgentResult>(`${BASE_URL}/extract-and-match`, request);
-  return response.data;
-}
-
-/**
- * Сгенерировать черновики тест-кейсов из выбранных требований
- */
-export async function generateDraftsFromRequirements(
-  request: GenerateDraftsFromRequirementsRequest
-): Promise<ChecklistDraftResponse> {
-  const response = await api.post<ChecklistDraftResponse>(`${BASE_URL}/generate-drafts`, request);
   return response.data;
 }
 

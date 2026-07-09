@@ -1,0 +1,1 @@
+export { AgentDoctorHealthPage } from './AgentDoctorHealthPage';

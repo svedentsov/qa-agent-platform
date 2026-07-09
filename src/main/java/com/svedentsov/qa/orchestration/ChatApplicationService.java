@@ -34,6 +34,9 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
+/**
+ * Описывает вложенный компонент Chat Application Service, используемый в контуре универсального агентского workflow.
+ */
 @Service
 @Slf4j
 @RequiredArgsConstructor
@@ -442,7 +445,7 @@ public class ChatApplicationService {
     }
 
     private String normalizeSpaces(String value) {
-        return value.replace('\u00A0', ' ');
+        return value.replace(' ', ' ');
     }
 
     private String trimLeadingSpaces(String value) {
@@ -479,6 +482,9 @@ public class ChatApplicationService {
         return fullHistory;
     }
 
+    /**
+     * Перечисляет допустимые значения Stream Text Mode для контура универсального агентского workflow.
+     */
     private enum StreamTextMode {
         UNKNOWN,
         DELTA,

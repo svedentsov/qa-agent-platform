@@ -8,6 +8,7 @@ import { useStreamingStore } from '../state/streamingStore';
 import { useFileSelectionStore } from '../state/useFileSelectionStore';
 import { useFileUpload } from '../features/knowledge/hooks/useFileUpload';
 import { cleanLlmResponse } from '../utils/formatters';
+import { sortChatSessionsByActivity } from '../features/chat/utils/chatSessionSorting';
 
 const hasIds = (ids?: string[]) => Array.isArray(ids) && ids.length > 0;
 const SOURCE_NAME_PATTERN = /[\p{L}\p{N}._-]+\.(?:txt|md|pdf|csv|json|docx?|xlsx?|ya?ml)/giu;
@@ -156,11 +157,7 @@ const useMessageSender = (sessionId: string) => {
                 return session;
             });
 
-            return updatedSessions.sort((a, b) => {
-                const timeA = new Date(a.lastMessageTimestamp || 0).getTime();
-                const timeB = new Date(b.lastMessageTimestamp || 0).getTime();
-                return timeB - timeA;
-            });
+            return sortChatSessionsByActivity(updatedSessions);
         });
 
         startStream(sessionId, inputText, assistantMessage.id, [...historyBeforeSend, userMessage], resolvedFileIds, resolvedKnowledgePageIds, undefined, promptUsages, modelName, interactionMode, agentMentions);

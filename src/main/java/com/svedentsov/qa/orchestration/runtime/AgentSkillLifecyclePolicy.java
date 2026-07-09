@@ -1,5 +1,7 @@
 package com.svedentsov.qa.orchestration.runtime;
 
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
+
 import org.springframework.stereotype.Component;
 
 import java.util.List;

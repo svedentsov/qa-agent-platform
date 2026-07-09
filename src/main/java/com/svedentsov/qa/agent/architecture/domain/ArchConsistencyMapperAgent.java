@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.*;
 import com.svedentsov.qa.agent.architecture.model.ArchValidationReport;
+import com.svedentsov.qa.agent.architecture.model.ArchViolation;
 import com.svedentsov.qa.agent.git.tools.GitApiClient;
 import com.svedentsov.qa.shared.exception.ProcessingException;
 import com.svedentsov.qa.shared.llm.LlmClient;
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
@@ -25,6 +27,8 @@ import java.util.Map;
 @AgentMetadata(level = AgentLevel.L3, category = AgentCategory.ARCHITECTURE, tags = {"architecture", "consistency", "validation", "compliance"})
 @RequiredArgsConstructor
 public class ArchConsistencyMapperAgent implements ToolAgent {
+
+    private static final Duration LLM_FALLBACK_TIMEOUT = Duration.ofSeconds(45);
 
     private final GitApiClient gitApiClient;
     private final LlmClient llmClient;
@@ -69,18 +73,61 @@ public class ArchConsistencyMapperAgent implements ToolAgent {
                         return promptService.renderAsync("archConsistencyMapperPrompt", Map.of(
                                         "architecture_principles", principles,
                                         "changed_code_json", codeJson
-                                )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
-                                .map(tuple -> parseLlmResponse(tuple.getT1()))
+                                )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+                                        .timeout(LLM_FALLBACK_TIMEOUT))
+                                .map(tuple -> parseLlmResponseOrFallback(tuple.getT1(), filesContentMap))
+                                .onErrorResume(error -> {
+                                    log.warn("ArchConsistencyMapperAgent: falling back after LLM call failure: {}", error.getMessage());
+                                    return Mono.just(fallbackReport(filesContentMap));
+                                })
                                 .map(report -> new AgentResult(
                                         getName(),
                                         AgentResult.Status.SUCCESS,
-                                        "Проверка архитектуры завершена. Статус: " + report.overallStatus(),
+                                        summary(report),
                                         Map.of("archValidationReport", report)
                                 ));
                     } catch (JsonProcessingException e) {
                         return Mono.error(new ProcessingException("Ошибка сериализации кода для анализа", e));
                     }
                 });
+    }
+
+    private String summary(ArchValidationReport report) {
+        if (report == null) {
+            return "Проверка архитектуры завершена. overallStatus=UNKNOWN; violations=0; firstFilePath=<none>";
+        }
+        List<ArchViolation> violations = report.violations() == null ? List.of() : report.violations();
+        String firstFilePath = violations.isEmpty() || violations.getFirst() == null || violations.getFirst().filePath() == null
+                ? "<none>"
+                : violations.getFirst().filePath();
+        return "Проверка архитектуры завершена. overallStatus=" + report.overallStatus()
+                + "; violations=" + violations.size()
+                + "; firstFilePath=" + firstFilePath;
+    }
+
+    private ArchValidationReport parseLlmResponseOrFallback(String jsonResponse, Map<String, String> filesContentMap) {
+        try {
+            return parseLlmResponse(jsonResponse);
+        } catch (ProcessingException e) {
+            log.warn("ArchConsistencyMapperAgent: falling back after invalid LLM JSON: {}", e.getMessage());
+            return fallbackReport(filesContentMap);
+        }
+    }
+
+    private ArchValidationReport fallbackReport(Map<String, String> filesContentMap) {
+        List<ArchViolation> reviewRequired = filesContentMap.keySet().stream()
+                .sorted()
+                .limit(3)
+                .map(filePath -> new ArchViolation(
+                        filePath,
+                        "Unknown",
+                        "LLM_JSON_CONTRACT",
+                        "Fallback architecture review: provider response was not valid JSON, so no automated violation verdict was asserted.",
+                        "",
+                        "Run a manual architecture review or retry with a provider response that satisfies the ArchValidationReport JSON contract."
+                ))
+                .toList();
+        return new ArchValidationReport("FALLBACK_REVIEW_REQUIRED", reviewRequired);
     }
 
     private ArchValidationReport parseLlmResponse(String jsonResponse) {

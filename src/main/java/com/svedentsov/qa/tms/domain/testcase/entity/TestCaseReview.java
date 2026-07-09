@@ -26,9 +26,6 @@ public class TestCaseReview {
     @Column("test_case_id")
     private UUID testCaseId;
 
-    @Column("draft_id")
-    private UUID draftId;
-
     @Column("reviewer")
     private String reviewer;
 

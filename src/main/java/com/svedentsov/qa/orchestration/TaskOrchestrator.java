@@ -19,6 +19,9 @@ import java.util.Map;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+/**
+ * Описывает вложенный компонент Task Orchestrator, используемый в контуре универсального агентского workflow.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor

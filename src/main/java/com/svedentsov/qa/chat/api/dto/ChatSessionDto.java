@@ -24,6 +24,8 @@ public record ChatSessionDto(
         @JsonFormat(shape = JsonFormat.Shape.STRING)
         OffsetDateTime lastMessageTimestamp,
 
+        boolean pinned,
+
         Map<String, String> activeBranches
 ) {
     public static ChatSessionDto fromEntity(ChatSession entity) {
@@ -32,7 +34,7 @@ public record ChatSessionDto(
         OffsetDateTime timestamp = entity.getCreatedAt();
         if (entity.getLastMessage() != null) {
             timestamp = entity.getLastMessage().getCreatedAt();
-        } else if (entity.getUpdatedAt() != null) {
+        } else if (timestamp == null) {
             timestamp = entity.getUpdatedAt();
         }
 
@@ -47,6 +49,7 @@ public record ChatSessionDto(
                 entity.getChatName(),
                 content,
                 timestamp,
+                Boolean.TRUE.equals(entity.getPinned()),
                 branches
         );
     }
@@ -62,6 +65,12 @@ public record ChatSessionDto(
     public record UpdateActiveBranchRequest(
             @NotNull UUID parentMessageId,
             @NotNull UUID activeChildId
+    ) {
+    }
+
+    @Schema(description = "DTO для закрепления чата")
+    public record PinRequest(
+            @NotNull Boolean pinned
     ) {
     }
 }

@@ -1,5 +1,7 @@
 package com.svedentsov.qa.orchestration.runtime;
 
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
+
 /**
  * Формирует безопасные для логов описания ошибок агентской среды без сырого пользовательского ввода.
  */

@@ -32,6 +32,9 @@ export const DEFAULT_USER_PROFILE: UserProfile = {
 
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
 
+export const userAuditActor = (profile?: UserProfile | null): string =>
+  text(profile?.email) || text(profile?.id) || text(profile?.name) || 'ui-reviewer';
+
 const stringList = (value: unknown): string[] | undefined => {
   if (Array.isArray(value)) {
     const values = value.map(text).filter(Boolean);

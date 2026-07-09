@@ -29,6 +29,15 @@ describe('SystemMetricsWidget', () => {
         expect(collapseButton.getAttribute('data-button-height')).toBe('auto');
     });
 
+    it('starts collapsed when no saved preference exists', () => {
+        window.localStorage.removeItem('systemMetricsWidget_collapsed');
+
+        render(<SystemMetricsWidget />);
+
+        expect(screen.getByRole('button').getAttribute('aria-expanded')).toBe('false');
+        expect(api.getSystemMetrics).not.toHaveBeenCalled();
+    });
+
     it('shows CPU usage without processor temperature', async () => {
         window.localStorage.setItem('systemMetricsWidget_collapsed', 'false');
         vi.mocked(api.getSystemMetrics).mockResolvedValue({

@@ -23,7 +23,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class KnowledgeIntegrationAgent implements ToolAgent {
 
-    private final ObjectProvider<AgentOrchestratorService> orchestratorProvider;
+    private final ObjectProvider<AgentPipelineExecutionService> orchestratorProvider;
     private final IndexingPipelineService indexingPipelineService;
     private final GraphStorageService graphStorageService;
     private final KnowledgeGapRepository knowledgeGapRepository;
@@ -70,12 +70,12 @@ public class KnowledgeIntegrationAgent implements ToolAgent {
             ));
         }
 
-        AgentOrchestratorService orchestrator = orchestratorProvider.getObject();
+        AgentPipelineExecutionService orchestrator = orchestratorProvider.getObject();
 
-        return orchestrator.invokeSingle("summarizer-agent", new AgentContext(Map.of("textToSummarize", rawText)))
+        return orchestrator.runSingleAgent("summarizer-agent", new AgentContext(Map.of("textToSummarize", rawText)))
                 .flatMap(summaryResult -> {
                     String summary = (String) summaryResult.details().get("summary");
-                    return orchestrator.invokeSingle("concept-extractor-agent",
+                    return orchestrator.runSingleAgent("concept-extractor-agent",
                                     new AgentContext(Map.of("text_content", summary, "entity_id", documentId, "entity_type", "ExternalResearch")))
                             .map(conceptResult -> Map.entry(summary, extractConcepts(conceptResult)));
                 })

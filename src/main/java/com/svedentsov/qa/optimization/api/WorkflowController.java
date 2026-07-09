@@ -1,8 +1,8 @@
 package com.svedentsov.qa.optimization.api;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.optimization.api.dto.WorkflowRequest;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeWorkflowInvoker;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -21,11 +21,11 @@ import java.util.List;
 @Tag(name = "Workflow Orchestrator", description = "API для выполнения сложных, нелинейных рабочих процессов (DAGs)")
 public class WorkflowController {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentRuntimeWorkflowInvoker runtimeWorkflowInvoker;
 
     @PostMapping("/execute")
     @Operation(summary = "Выполнить сложный рабочий процесс (workflow) по его описанию")
     public Mono<List<AgentResult>> executeWorkflow(@Valid @RequestBody WorkflowRequest request) {
-        return orchestratorService.invokeWorkflow(request.goal(), request.toAgentContext());
+        return runtimeWorkflowInvoker.invoke(request.goal(), request.toAgentContext());
     }
 }

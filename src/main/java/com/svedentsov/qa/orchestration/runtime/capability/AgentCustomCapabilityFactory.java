@@ -2,7 +2,7 @@ package com.svedentsov.qa.orchestration.runtime.capability;
 
 import com.svedentsov.qa.orchestration.dto.AgentInvocationDto;
 import com.svedentsov.qa.orchestration.dto.SkillInvocationDto;
-import com.svedentsov.qa.orchestration.runtime.AgentRuntimeDecisionArgumentsSnapshot;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
 import com.svedentsov.qa.orchestration.runtime.CapabilityProfile;
 
 import java.util.ArrayList;

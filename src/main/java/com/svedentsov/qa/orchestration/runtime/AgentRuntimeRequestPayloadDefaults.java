@@ -1,5 +1,11 @@
 package com.svedentsov.qa.orchestration.runtime;
 
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
+
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionType;
+
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
+
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -10,12 +16,12 @@ import java.util.Map;
  * возвращается JSON-подобная {@code Map}, потому что {@code AgentContext} и аргументы возможностей остаются
  * основанными на {@code Map} границами сериализации.</p>
  */
-final class AgentRuntimeRequestPayloadDefaults {
+public final class AgentRuntimeRequestPayloadDefaults {
 
     private AgentRuntimeRequestPayloadDefaults() {
     }
 
-    static void applyTypedRequestDefaults(Map<String, Object> payload, AgentRuntimeDecision decision) {
+    public static void applyTypedRequestDefaults(Map<String, Object> payload, AgentRuntimeDecision decision) {
         if (payload == null || decision == null || !supportsToolRequestPayload(decision)) {
             return;
         }
@@ -39,7 +45,7 @@ final class AgentRuntimeRequestPayloadDefaults {
         }
     }
 
-    static Map<String, Object> contextPayload(
+    public static Map<String, Object> contextPayload(
             Map<String, Object> payload,
             AgentRuntimeDecision decision,
             Map<String, Object> extraMetadata

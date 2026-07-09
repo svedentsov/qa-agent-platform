@@ -92,7 +92,7 @@ class AgentChildRuntimeResultMapperTest {
                 .containsEntry("childExecutionId", childExecutionId.toString())
                 .containsEntry("trajectoryExecutionId", childExecutionId.toString())
                 .containsEntry("childRuntime", true)
-                .containsEntry("fallback", false)
+                .containsEntry("completed", true)
                 .containsEntry("finalAnswerLength", "Итог дочернего runtime".length())
                 .containsEntry("observationCount", 1)
                 .containsEntry("traceEventCount", 1)

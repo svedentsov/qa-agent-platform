@@ -557,6 +557,21 @@
     text-transform: uppercase;
 }
 
+.modeBadge {
+    width: fit-content;
+    max-width: 100%;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: hsl(var(--primary) / 0.1);
+    color: hsl(var(--primary));
+    font-size: 0.66rem;
+    font-weight: 700;
+    line-height: 1.2;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .cardTime {
     color: hsl(var(--muted-foreground));
     font-weight: 600;

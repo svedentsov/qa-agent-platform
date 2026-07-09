@@ -43,6 +43,7 @@ export interface DropdownMenuProps {
   onClose?: () => void;
   /** Дополнительный className для контейнера */
   className?: string;
+  triggerAriaLabel?: string;
 }
 
 /**
@@ -59,6 +60,7 @@ export const DropdownMenu: React.FC<DropdownMenuProps> = ({
   onOpen,
   onClose,
   className,
+  triggerAriaLabel,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [position, setPosition] = useState({ top: 0, left: 0 });
@@ -160,6 +162,7 @@ export const DropdownMenu: React.FC<DropdownMenuProps> = ({
         onClick={handleToggle}
         disabled={disabled}
         size={triggerSize}
+        ariaLabel={triggerAriaLabel}
       />
       <Menu
         isOpen={isOpen}

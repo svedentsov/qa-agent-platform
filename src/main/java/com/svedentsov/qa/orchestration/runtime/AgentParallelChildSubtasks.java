@@ -1,5 +1,9 @@
 package com.svedentsov.qa.orchestration.runtime;
 
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
+
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
+
 import java.util.List;
 import java.util.Map;
 

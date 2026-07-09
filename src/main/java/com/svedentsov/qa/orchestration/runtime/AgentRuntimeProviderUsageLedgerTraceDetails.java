@@ -111,6 +111,9 @@ record AgentRuntimeProviderUsageLedgerTraceDetails(
         return Math.round(value * 1_000_000.0) / 1_000_000.0;
     }
 
+    /**
+     * Описывает вложенный компонент Source Usage Trace Details, используемый в контуре agent runtime.
+     */
     private static final class SourceUsageTraceDetails {
 
         private final String source;

@@ -11,42 +11,28 @@ import com.svedentsov.qa.tms.agent.core.TmsAgentConfiguration;
 import com.svedentsov.qa.tms.agent.execution.StrategyResolver;
 import com.svedentsov.qa.tms.agent.service.AgentCollaborationEventService;
 import com.svedentsov.qa.tms.agent.skills.AgentSkillRegistry;
-import com.svedentsov.qa.tms.agent.skills.TestCaseDetailSkill;
-import com.svedentsov.qa.tms.agent.skills.TestCaseDetailSkill.DraftItem;
 import com.svedentsov.qa.tms.agent.skills.TestCaseEnrichmentSkill;
 import com.svedentsov.qa.tms.agent.tools.AgentToolRegistry;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 /**
- * L3 Универсальный агент для детализации тест-кейсов.
- * <p>
- * Поддерживает два режима работы:
- * 1. DRAFT_ITEMS - детализация черновика чек-листа в тест-кейсы (TestCaseDetailSkill)
- * 2. TEST_CASE_IDS - обогащение существующих тест-кейсов (TestCaseEnrichmentSkill)
- * <p>
- * Особенности:
- * - Использует Skill с FTL-шаблонами
- * - Сохранение вынесено в TestCasePersistenceService
- * - Упрощённая конфигурация через AgentConfiguration
+ * TMS agent for enriching existing test-cases.
+ *
+ * The old checklist-draft detail mode was removed with the standalone Drafts UI.
+ * Draft test-cases are now regular test_cases rows with status DRAFT and are
+ * created from the test-case list or by agents.
  */
 @Slf4j
 @Component
 public class TmsDetailAgent extends UnifiedTmsAgent {
 
-    // Режим работы: детализация черновика
-    public static final String DRAFT_ITEMS_KEY = "draftItems";
-    public static final String SOURCE_CONTENT_KEY = "sourceContent";
     public static final String PROJECT_ID_KEY = "projectId";
-    public static final String SOURCE_ID_KEY = "sourceId";
-    public static final String DRAFT_ID_KEY = "draftId";
-
-    // Режим работы: обогащение тест-кейсов
     public static final String TEST_CASE_IDS_KEY = "testCaseIds";
+    private static final String TEST_CASE_ID_KEY = "testCaseId";
 
     public TmsDetailAgent(
             AgentCollaborationEventService eventService,
@@ -60,11 +46,11 @@ public class TmsDetailAgent extends UnifiedTmsAgent {
                 TmsAgentConfiguration.builder()
                         .domain(AgentDomain.GENERATION)
                         .name("test-detail")
-                        .promptTemplateName("test-case-detail")
-                        .description("Превращает черновик чек-листа в детальные тест-кейсы или обогащает существующие тест-кейсы.")
+                        .promptTemplateName("test-case-enrichment")
+                        .description("Enriches existing test-cases with detailed steps and expected results.")
                         .level(AgentLevel.L3)
                         .categories(List.of("TESTING", "GENERATION"))
-                        .skills(List.of(TestCaseDetailSkill.NAME, TestCaseEnrichmentSkill.NAME))
+                        .skills(List.of(TestCaseEnrichmentSkill.NAME))
                         .defaultMode(AgentMode.SINGLE)
                         .enrichmentConfig(TmsAgentConfiguration.EnrichmentConfig.builder()
                                 .adaptiveEnabled(true)
@@ -79,9 +65,11 @@ public class TmsDetailAgent extends UnifiedTmsAgent {
 
     @Override
     public boolean canHandle(AgentContext context) {
-        // Поддерживаем оба режима
-        return context.payload().containsKey(DRAFT_ITEMS_KEY)
-                || context.payload().containsKey(TEST_CASE_IDS_KEY);
+        if (super.canHandle(context)) {
+            return true;
+        }
+        return context.payload().containsKey(TEST_CASE_IDS_KEY)
+                || context.payload().containsKey(TEST_CASE_ID_KEY);
     }
 
     @Override
@@ -91,110 +79,49 @@ public class TmsDetailAgent extends UnifiedTmsAgent {
             UUID testCaseId,
             UUID projectId) {
 
-        // Определяем режим работы по наличию ключей
-        if (context.payload().containsKey(TEST_CASE_IDS_KEY)) {
-            // Режим обогащения существующих тест-кейсов
-            return createTestCaseEnrichmentContext(context);
-        } else if (context.payload().containsKey(DRAFT_ITEMS_KEY)) {
-            // Режим детализации черновика
-            return createDraftDetailContext(context);
-        }
-
-        throw new IllegalArgumentException("Unknown mode: neither testCaseIds nor draftItems provided");
+        return createTestCaseEnrichmentContext(context, testCaseId, projectId);
     }
 
-    /**
-     * Создаёт контекст для обогащения существующих тест-кейсов.
-     */
-    private Object createTestCaseEnrichmentContext(AgentContext context) {
-        @SuppressWarnings("unchecked")
-        List<String> testCaseIdsStr = (List<String>) context.payload().get(TEST_CASE_IDS_KEY);
-        String projectIdStr = (String) context.payload().get(PROJECT_ID_KEY);
+    private Object createTestCaseEnrichmentContext(AgentContext context, UUID testCaseId, UUID projectId) {
+        List<UUID> testCaseIds = resolveTestCaseIds(context, testCaseId);
+        UUID resolvedProjectId = resolveProjectId(context, projectId);
 
-        if (testCaseIdsStr == null || testCaseIdsStr.isEmpty()) {
-            throw new IllegalArgumentException("testCaseIds is required and cannot be empty");
-        }
+        log.info("TmsDetailAgent: enrichment mode for {} test-cases (projectId={})",
+                testCaseIds.size(), resolvedProjectId);
 
-        List<UUID> testCaseIds = testCaseIdsStr.stream()
-                .map(UUID::fromString)
-                .toList();
-
-        UUID projectId = projectIdStr != null ? UUID.fromString(projectIdStr) : null;
-
-        log.info("TmsDetailAgent: режим ENRICHMENT для {} тест-кейсов (projectId={})", testCaseIds.size(), projectId);
-
-        return TestCaseEnrichmentSkill.Context.fromIdsWithProject(testCaseIds, projectId);
+        return TestCaseEnrichmentSkill.Context.fromIdsWithProject(testCaseIds, resolvedProjectId);
     }
 
-    /**
-     * Создаёт контекст для детализации черновика.
-     */
-    private Object createDraftDetailContext(AgentContext context) {
-        log.info("CreateDraftDetailContext: context.payload() keys: {}", context.payload().keySet());
-
-        @SuppressWarnings("unchecked")
-        List<Map<String, Object>> draftItemsData = (List<Map<String, Object>>) context.payload().get(DRAFT_ITEMS_KEY);
-        String sourceContent = (String) context.payload().get(SOURCE_CONTENT_KEY);
-        String projectIdStr = (String) context.payload().get(PROJECT_ID_KEY);
-        String sourceId = (String) context.payload().get(SOURCE_ID_KEY);
-        String draftId = (String) context.payload().get(DRAFT_ID_KEY);
-
-        log.info("draftItemsData size: {}", draftItemsData != null ? draftItemsData.size() : "null");
-        log.info("sourceContent length: {}", sourceContent != null ? sourceContent.length() : "null");
-        log.debug("sourceContent preview: {}", sourceContent != null && sourceContent.length() > 200 ? sourceContent.substring(0, 200) + "..." : sourceContent);
-        log.info("projectId={}, sourceId={}, draftId={}", projectIdStr, sourceId, draftId);
-
-        // Валидация обязательных параметров
-        if (draftItemsData == null || draftItemsData.isEmpty()) {
-            log.error("draftItems is null or empty!");
-            throw new IllegalArgumentException("draftItems is required and cannot be empty");
-        }
-        if (sourceContent == null || sourceContent.isBlank()) {
-            log.error("sourceContent is null or blank!");
-            throw new IllegalArgumentException("sourceContent is required");
-        }
-        if (projectIdStr == null) {
-            log.error("projectId is null!");
-            throw new IllegalArgumentException("projectId is required");
-        }
-        if (sourceId == null) {
-            log.error("sourceId is null!");
-            throw new IllegalArgumentException("sourceId is required");
-        }
-        if (draftId == null) {
-            log.error("draftId is null!");
-            throw new IllegalArgumentException("draftId is required");
+    @SuppressWarnings("unchecked")
+    private List<UUID> resolveTestCaseIds(AgentContext context, UUID extractedTestCaseId) {
+        Object rawIds = context.payload().get(TEST_CASE_IDS_KEY);
+        if (rawIds instanceof List<?> values && !values.isEmpty()) {
+            return values.stream()
+                    .map(String::valueOf)
+                    .map(UUID::fromString)
+                    .toList();
         }
 
-        // Конвертируем Map в DraftItem объекты
-        List<DraftItem> draftItems = draftItemsData.stream()
-                .map(m -> {
-                    String id = (String) m.getOrDefault("id", UUID.randomUUID().toString());
-                    String title = (String) m.get("title");
-                    String description = (String) m.get("description");
-                    String priority = (String) m.getOrDefault("priority", "MEDIUM");
-                    String type = (String) m.getOrDefault("type", "POSITIVE");
+        if (extractedTestCaseId != null) {
+            return List.of(extractedTestCaseId);
+        }
 
-                    log.debug("DraftItem: id={}, title='{}', type={}, priority={}", id, title, type, priority);
+        Object rawId = context.payload().get(TEST_CASE_ID_KEY);
+        if (rawId != null && !String.valueOf(rawId).isBlank()) {
+            return List.of(UUID.fromString(String.valueOf(rawId)));
+        }
 
-                    return new DraftItem(id, title, description, priority, type);
-                })
-                .toList();
+        throw new IllegalArgumentException("testCaseIds or testCaseId is required for test-case-detail-generator");
+    }
 
-        log.info("TmsDetailAgent: режим DRAFT_DETAIL для {} пунктов черновика {}", draftItems.size(), draftId);
-
-        TestCaseDetailSkill.Context skillContext = new TestCaseDetailSkill.Context(
-                draftItems,
-                sourceContent,
-                UUID.fromString(projectIdStr),
-                UUID.fromString(sourceId),
-                UUID.fromString(draftId)
-        );
-
-        log.info("Создан Context для TestCaseDetailSkill: draftItems={}, sourceContent length={}",
-                skillContext.draftItems().size(),
-                skillContext.sourceContent() != null ? skillContext.sourceContent().length() : "null");
-
-        return skillContext;
+    private UUID resolveProjectId(AgentContext context, UUID extractedProjectId) {
+        if (extractedProjectId != null) {
+            return extractedProjectId;
+        }
+        Object rawProjectId = context.payload().get(PROJECT_ID_KEY);
+        if (rawProjectId == null || String.valueOf(rawProjectId).isBlank()) {
+            return null;
+        }
+        return UUID.fromString(String.valueOf(rawProjectId));
     }
 }

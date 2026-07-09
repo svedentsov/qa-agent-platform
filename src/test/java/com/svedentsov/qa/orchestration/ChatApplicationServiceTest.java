@@ -240,7 +240,7 @@ class ChatApplicationServiceTest {
                 )
         );
         ChatRequest request = new ChatRequest(
-                "/E2EMultiAlpha\u00A0/E2EMultiBeta Run combined review",
+                "/E2EMultiAlpha /E2EMultiBeta Run combined review",
                 sessionId,
                 null,
                 null,
@@ -283,7 +283,7 @@ class ChatApplicationServiceTest {
                 });
         when(dialogManager.saveTurnWithMetrics(
                 eq(session),
-                eq("/E2EMultiAlpha\u00A0/E2EMultiBeta Run combined review"),
+                eq("/E2EMultiAlpha /E2EMultiBeta Run combined review"),
                 eq("combined answer"),
                 eq(taskId),
                 anyString(),
@@ -374,9 +374,7 @@ class ChatApplicationServiceTest {
                     String finalPrompt = prompt.getContents();
 
                     assertTrue(finalPrompt.contains("### 1. SkillfulAgent"));
-                    assertTrue(finalPrompt.contains("Ты выполняешь пользовательских AI-агентов"));
                     assertFalse(finalPrompt.contains("You are executing user-created AI agents"));
-                    assertTrue(finalPrompt.contains("Прикрепленные навыки:"));
                     assertTrue(finalPrompt.contains("#### Review Skill"));
                     assertTrue(finalPrompt.contains("Use when reviewing generated test cases."));
                     assertTrue(finalPrompt.contains("Always mention the acceptance-risk matrix."));

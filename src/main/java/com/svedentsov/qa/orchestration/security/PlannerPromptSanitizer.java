@@ -13,6 +13,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+/**
+ * Описывает вложенный компонент Planner Prompt Sanitizer, используемый в контуре безопасности агентского workflow.
+ */
 @Component
 @RequiredArgsConstructor
 public class PlannerPromptSanitizer {
@@ -168,11 +171,17 @@ public class PlannerPromptSanitizer {
         return normalized.equals("username") || normalized.equals("userid") || normalized.equals("email");
     }
 
+    /**
+     * Накапливает промежуточные данные Sanitization Collector в контуре безопасности агентского workflow.
+     */
     private static class SanitizationCollector {
         private final List<String> redactedFields = new ArrayList<>();
         private final List<String> untrustedFields = new ArrayList<>();
     }
 
+    /**
+     * Хранит компактный набор данных Sanitized Planner Input, передаваемый внутри контура безопасности агентского workflow.
+     */
     public record SanitizedPlannerInput(
             String goal,
             Map<String, Object> context,
@@ -180,6 +189,9 @@ public class PlannerPromptSanitizer {
     ) {
     }
 
+    /**
+     * Хранит компактный набор данных Sanitization Report, передаваемый внутри контура безопасности агентского workflow.
+     */
     public record SanitizationReport(
             List<String> redactedFields,
             List<String> untrustedFields,

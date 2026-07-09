@@ -25,12 +25,18 @@ public class FastRagAnswerService {
     public static final String FAST_LEVEL_INDEXED = "L3_L4_FAST_INDEXED_EXTRACTIVE";
     public static final String FAST_LEVEL_FACT_INDEX = "L2_FAST_FACT_INDEX";
     private static final Pattern UI_QUERY_START_PATTERN = Pattern.compile(
-            "(?iu)\\b(what|which|who|where|when|how|compare|summarize|analyze|ignore|create|generate|use|"
-                    + "что|какой|какая|какое|"
-                    + "кто|где|когда|сколько)\\b");
-    private static final Pattern LEADING_UI_MENTION_PATTERN = Pattern.compile("(?u)^\\s*(?:@[^\\s\\u00A0]+[\\s\\u00A0]+)+");
-    private static final Pattern IDENTIFIER_TOKEN_PATTERN =
-            Pattern.compile("\\b[A-Za-z][A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)+(?:\\.[A-Za-z0-9]+)?\\b");
+        "(?iu)\\b(what|which|who|where|when|how|compare|summarize|analyze|ignore|create|generate|use|"
+            + "что|какой|какая|какое|"
+            + "кто|где|когда|сколько)\\b");
+    private static final Pattern LEADING_UI_MENTION_PATTERN = Pattern.compile("(?u)^\\s*(?:@[^\\s ]+[\\s ]+)+");
+    private static final Pattern LEADING_KNOWLEDGE_LOOKUP_DIRECTIVE_PATTERN = Pattern.compile(
+        "(?iu)^\\s*(?:(?:find|search|lookup|check|confirm)\\s+(?:information|info|facts?|data)?\\s*"
+            + "(?:in|from|through|using)\\s+(?:the\\s+)?(?:knowledge\\s+base|indexed\\s+file|index|database|db)"
+            + "|(?:найди|найти|поищи|ищи|проверь|подтверди)\\s+(?:информаци[юяи]|сведения|данные|факты)?\\s*"
+            + "(?:в|из|по|через)\\s+(?:баз[еуы](?:\\s+знаний)?|проиндексированн(?:ом|ой)\\s+файл[еа]?|индекс[еа]?))"
+            + "\\s*[,;:\\-]*\\s*"
+    );
+    private static final Pattern IDENTIFIER_TOKEN_PATTERN = Pattern.compile("\\b[A-Za-z][A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)+(?:\\.[A-Za-z0-9]+)?\\b");
     private final FastRagEligibilityPolicy eligibilityPolicy;
     private final FastRagDocumentProvider documentProvider;
     private final FastRagFactIndexService factIndexService;
@@ -52,8 +58,8 @@ public class FastRagAnswerService {
             return Mono.empty();
         }
         return factIndexAnswer(sanitizedRequest, startedNanos)
-                .switchIfEmpty(Mono.defer(() -> documentProvider.resolve(sanitizedRequest)
-                        .flatMap(documentSet -> answerSynthesizer.toAnswer(sanitizedRequest.query(), documentSet, elapsedMs(startedNanos)))));
+            .switchIfEmpty(Mono.defer(() -> documentProvider.resolve(sanitizedRequest)
+                .flatMap(documentSet -> answerSynthesizer.toAnswer(sanitizedRequest.query(), documentSet, elapsedMs(startedNanos)))));
     }
 
     private RagQueryRequest sanitizeRequestQuery(RagQueryRequest request) {
@@ -65,28 +71,32 @@ public class FastRagAnswerService {
             return request;
         }
         return new RagQueryRequest(
-                query,
-                request.sessionId(),
-                request.parentMessageId(),
-                request.topK(),
-                request.similarityThreshold(),
-                request.fileIds(),
-                request.knowledgePageIds(),
-                request.promptUsages(),
-                request.modelName()
+            query,
+            request.sessionId(),
+            request.parentMessageId(),
+            request.topK(),
+            request.similarityThreshold(),
+            request.fileIds(),
+            request.knowledgePageIds(),
+            request.promptUsages(),
+            request.modelName()
         );
     }
 
     private String sanitizeUiMentionPrefix(String query, boolean hasExplicitSource) {
         if (!hasExplicitSource || query == null || query.isBlank() || !query.trim().startsWith("@")) {
-            return sanitizeExactContentLookupQuery(query);
+            return sanitizeLookupQuery(query);
         }
         Matcher start = UI_QUERY_START_PATTERN.matcher(query);
         if (start.find() && start.start() > 0) {
-            return sanitizeExactContentLookupQuery(query.substring(start.start()).trim());
+            return sanitizeLookupQuery(query.substring(start.start()).trim());
         }
         String stripped = LEADING_UI_MENTION_PATTERN.matcher(query).replaceFirst("").trim();
-        return sanitizeExactContentLookupQuery(stripped.isBlank() ? query : stripped);
+        return sanitizeLookupQuery(stripped.isBlank() ? query : stripped);
+    }
+
+    private String sanitizeLookupQuery(String query) {
+        return sanitizeKnowledgeLookupDirectiveQuery(sanitizeExactContentLookupQuery(query));
     }
 
     private String sanitizeExactContentLookupQuery(String query) {
@@ -104,17 +114,25 @@ public class FastRagAnswerService {
         return "что содержит файл " + identifiers.getFirst() + "?";
     }
 
+    private String sanitizeKnowledgeLookupDirectiveQuery(String query) {
+        if (query == null || query.isBlank()) {
+            return query;
+        }
+        String stripped = LEADING_KNOWLEDGE_LOOKUP_DIRECTIVE_PATTERN.matcher(query).replaceFirst("").trim();
+        return stripped.isBlank() ? query : stripped;
+    }
+
     private boolean isSourceContentLookup(String lowerQuery) {
         return lowerQuery.contains("что содержит")
-                || lowerQuery.contains("содержимое")
-                || lowerQuery.contains("что внутри")
-                || lowerQuery.contains("покажи содержимое")
-                || lowerQuery.contains("что в файле")
-                || lowerQuery.contains("что в документ")
-                || lowerQuery.contains("what is in")
-                || lowerQuery.contains("content of")
-                || lowerQuery.contains("file content")
-                || lowerQuery.contains("document content");
+            || lowerQuery.contains("содержимое")
+            || lowerQuery.contains("что внутри")
+            || lowerQuery.contains("покажи содержимое")
+            || lowerQuery.contains("что в файле")
+            || lowerQuery.contains("что в документ")
+            || lowerQuery.contains("what is in")
+            || lowerQuery.contains("content of")
+            || lowerQuery.contains("file content")
+            || lowerQuery.contains("document content");
     }
 
     private List<String> identifierTokens(String query) {
@@ -143,10 +161,10 @@ public class FastRagAnswerService {
         int limit = Math.max(1, Math.min(request.topK(), documentProvider.maxIndexedDocuments()));
         List<String> sourceNames = FastRagSourceScopeExtractor.sourceNames(request.query());
         Mono<List<FastRagFact>> factLookup = sourceNames.isEmpty()
-                ? factIndexService.lookup(request.query(), limit * 3, documentProvider.indexedDocTypes())
-                : factIndexService.lookup(request.query(), limit * 3, documentProvider.indexedDocTypes(), sourceNames);
+            ? factIndexService.lookup(request.query(), limit * 3, documentProvider.indexedDocTypes())
+            : factIndexService.lookup(request.query(), limit * 3, documentProvider.indexedDocTypes(), sourceNames);
         return factLookup
-                .flatMap(facts -> factAnswerBuilder.toAnswer(request.query(), facts, elapsedMs(startedNanos)));
+            .flatMap(facts -> factAnswerBuilder.toAnswer(request.query(), facts, elapsedMs(startedNanos)));
     }
 
     private long elapsedMs(long startedNanos) {

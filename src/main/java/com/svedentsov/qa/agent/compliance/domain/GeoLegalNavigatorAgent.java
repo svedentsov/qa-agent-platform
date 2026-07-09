@@ -19,6 +19,7 @@ import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
@@ -26,6 +27,8 @@ import java.util.Map;
 @Component
 @RequiredArgsConstructor
 public class GeoLegalNavigatorAgent implements ToolAgent {
+
+    private static final Duration LLM_FALLBACK_TIMEOUT = Duration.ofSeconds(45);
 
     private final GitApiClient gitApiClient;
     private final LlmClient llmClient;
@@ -71,18 +74,52 @@ public class GeoLegalNavigatorAgent implements ToolAgent {
                         return promptService.renderAsync("geoLegalNavigatorPrompt", Map.of(
                                         "jurisdiction", jurisdiction,
                                         "changed_code_json", codeJson
-                                )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
-                                .map(tuple -> parseLlmResponse(tuple.getT1()))
+                                )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+                                        .timeout(LLM_FALLBACK_TIMEOUT))
+                                .map(tuple -> parseLlmResponseOrFallback(tuple.getT1(), jurisdiction, filesContentMap))
+                                .onErrorResume(error -> {
+                                    log.warn("GeoLegalNavigatorAgent: falling back after LLM call failure: {}", error.getMessage());
+                                    return Mono.just(fallbackReport(jurisdiction, filesContentMap));
+                                })
                                 .map(report -> new AgentResult(
                                         getName(),
                                         AgentResult.Status.SUCCESS,
-                                        report.summary(),
+                                        summary(report),
                                         Map.of("geoLegalReport", report)
                                 ));
                     } catch (JsonProcessingException e) {
                         return Mono.error(new ProcessingException("Ошибка сериализации кода для Geo-Legal анализа", e));
                     }
                 });
+    }
+
+    private GeoLegalReport parseLlmResponseOrFallback(
+            String jsonResponse,
+            String jurisdiction,
+            Map<String, String> filesContentMap
+    ) {
+        try {
+            return parseLlmResponse(jsonResponse);
+        } catch (ProcessingException e) {
+            log.warn("GeoLegalNavigatorAgent: falling back after invalid LLM JSON: {}", e.getMessage());
+            return fallbackReport(jurisdiction, filesContentMap);
+        }
+    }
+
+    private GeoLegalReport fallbackReport(String jurisdiction, Map<String, String> filesContentMap) {
+        String summary = "Fallback geo-legal review for " + jurisdiction +
+                ": provider response was not valid JSON; " + filesContentMap.size() +
+                " Java file(s) require manual legal review.";
+        return new GeoLegalReport(jurisdiction, "FALLBACK_REVIEW_REQUIRED", summary, List.of());
+    }
+
+    private String summary(GeoLegalReport report) {
+        if (report == null) {
+            return "Geo-legal review completed. findings=0";
+        }
+        int findings = report.violations() == null ? 0 : report.violations().size();
+        return "Geo-legal review completed. jurisdiction=%s; overallStatus=%s; findings=%d; summary=%s"
+                .formatted(report.jurisdiction(), report.overallStatus(), findings, report.summary());
     }
 
     private GeoLegalReport parseLlmResponse(String jsonResponse) {

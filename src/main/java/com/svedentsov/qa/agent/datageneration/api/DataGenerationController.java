@@ -1,6 +1,6 @@
 package com.svedentsov.qa.agent.datageneration.api;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.datageneration.api.dto.DataGenerationRequest;
 import com.svedentsov.qa.agent.datageneration.api.dto.DataSubsetRequest;
@@ -24,14 +24,14 @@ import java.util.List;
 @Tag(name = "Data Generation Agents", description = "API для генерации синтетических данных и моков")
 public class DataGenerationController {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
 
     @PostMapping("/generate-mock")
     @Operation(summary = "Сгенерировать моковые данные для Java-класса",
             description = "Принимает исходный код Java DTO или Entity и генерирует " +
                     "указанное количество JSON-объектов с реалистичными данными.")
     public Mono<List<AgentResult>> generateMockData(@Valid @RequestBody SyntheticDataRequest request) {
-        return orchestratorService.invoke(
+        return orchestratorService.runPipeline(
                 "synthetic-data-generation-pipeline", request.toAgentContext()
         );
     }
@@ -41,18 +41,18 @@ public class DataGenerationController {
             description = "Принимает DDL таблицы и цель на естественном языке. AI генерирует SQL, " +
                     "который выполняется после вашего одобрения, а результат маскируется.")
     public Mono<List<AgentResult>> createDataSubset(@Valid @RequestBody DataSubsetRequest request) {
-        return orchestratorService.invoke("data-subset-masking-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("data-subset-masking-pipeline", request.toAgentContext());
     }
 
     @PostMapping("/create-dp-subset")
     @Operation(summary = "Создать синтетические данные с дифференциальной приватностью (DP)")
     public Mono<List<AgentResult>> createDpDataSubset(@Valid @RequestBody SyntheticDataDpRequest request) {
-        return orchestratorService.invoke("dp-synthetic-data-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("dp-synthetic-data-pipeline", request.toAgentContext());
     }
 
     @PostMapping("/generate-statistical-data")
     @Operation(summary = "Сгенерировать статистически-релевантные данные")
     public Mono<List<AgentResult>> generateStatisticalData(@Valid @RequestBody DataGenerationRequest request) {
-        return orchestratorService.invoke("statistical-data-generation-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("statistical-data-generation-pipeline", request.toAgentContext());
     }
 }

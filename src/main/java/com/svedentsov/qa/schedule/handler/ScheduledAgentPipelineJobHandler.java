@@ -3,7 +3,7 @@ package com.svedentsov.qa.schedule.handler;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.AgentContext;
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.schedule.entity.ScheduledJob;
 import com.svedentsov.qa.schedule.model.JobExecutionResult;
@@ -25,10 +25,10 @@ public class ScheduledAgentPipelineJobHandler implements ResultProducingJobHandl
     private static final TypeReference<Map<String, Object>> MAP_TYPE = new TypeReference<>() {
     };
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
     private final ObjectMapper objectMapper;
 
-    public ScheduledAgentPipelineJobHandler(AgentOrchestratorService orchestratorService, ObjectMapper objectMapper) {
+    public ScheduledAgentPipelineJobHandler(AgentPipelineExecutionService orchestratorService, ObjectMapper objectMapper) {
         this.orchestratorService = orchestratorService;
         this.objectMapper = objectMapper;
     }
@@ -44,11 +44,11 @@ public class ScheduledAgentPipelineJobHandler implements ResultProducingJobHandl
 
         AgentContext context = new AgentContext(payload(job));
         if (targetType == ScheduleTargetType.AGENT) {
-            AgentResult result = orchestratorService.invokeSingle(targetName, context).block();
+            AgentResult result = orchestratorService.runSingleAgent(targetName, context).block();
             return fromAgentResult(startedAt, result);
         }
 
-        List<AgentResult> results = orchestratorService.invoke(targetName, context).block();
+        List<AgentResult> results = orchestratorService.runPipeline(targetName, context).block();
         return fromPipelineResults(startedAt, targetName, results == null ? List.of() : results);
     }
 

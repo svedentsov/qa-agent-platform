@@ -599,7 +599,7 @@ class UniversalFacadeInteractionModeTest {
                 taskOrchestrator,
                 List.of(handlers),
                 dialogManager,
-                new FastRagEligibilityPolicy(true, 240, 4),
+                new FastRagEligibilityPolicy(true, 240, 2048, 4),
                 properties,
                 null
         );
@@ -611,7 +611,7 @@ class UniversalFacadeInteractionModeTest {
                 taskOrchestrator,
                 List.of(handlers),
                 dialogManager,
-                new FastRagEligibilityPolicy(true, 240, 4),
+                new FastRagEligibilityPolicy(true, 240, 2048, 4),
                 new AgentWorkflowProperties(),
                 followUpContextResolver
         );

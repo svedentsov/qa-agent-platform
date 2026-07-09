@@ -208,7 +208,7 @@ public class ContentExtractionService {
         }
         Document document = Jsoup.parse(html);
         String markdown = renderChildren(document.body());
-        return markdown.replaceAll("[ \\t\\u00A0]+", " ")
+        return markdown.replaceAll("[ \\t ]+", " ")
                 .replaceAll(" *\\n *", "\n")
                 .replaceAll("(\\r?\\n){3,}", "\n\n")
                 .trim();
@@ -387,7 +387,7 @@ public class ContentExtractionService {
                 normalized.append(segments[i]);
             } else {
                 normalized.append(segments[i]
-                        .replaceAll("[ \\t\\u00A0]+", " ")
+                        .replaceAll("[ \\t ]+", " ")
                         .replaceAll("(\\r?\\n){3,}", "\n\n"));
             }
         }

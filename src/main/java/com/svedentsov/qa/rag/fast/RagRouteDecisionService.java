@@ -18,8 +18,8 @@ public class RagRouteDecisionService {
 
     public String cacheMissReason(RagQueryRequest request) {
         return hasModelOverride(request)
-                ? RagFastRouteMetrics.REASON_MODEL_OVERRIDE
-                : RagFastRouteMetrics.REASON_MISS;
+            ? RagFastRouteMetrics.REASON_MODEL_OVERRIDE
+            : RagFastRouteMetrics.REASON_MISS;
     }
 
     public String routeForFastAnswer(RagAnswer answer) {
@@ -35,10 +35,10 @@ public class RagRouteDecisionService {
 
     public String cacheNamespace(RagQueryRequest request) {
         return "rag-v2"
-                + "|topK=" + request.topK()
-                + "|threshold=" + request.similarityThreshold()
-                + "|files=" + sortedIds(request.fileIds())
-                + "|knowledge=" + sortedIds(request.knowledgePageIds());
+            + "|topK=" + request.topK()
+            + "|threshold=" + request.similarityThreshold()
+            + "|files=" + sortedIds(request.fileIds())
+            + "|knowledge=" + sortedIds(request.knowledgePageIds());
     }
 
     public boolean hasModelOverride(RagQueryRequest request) {
@@ -47,8 +47,8 @@ public class RagRouteDecisionService {
 
     private boolean hasExplicitSource(RagQueryRequest request) {
         return request != null
-                && ((request.fileIds() != null && !request.fileIds().isEmpty())
-                || (request.knowledgePageIds() != null && !request.knowledgePageIds().isEmpty()));
+            && ((request.fileIds() != null && !request.fileIds().isEmpty())
+            || (request.knowledgePageIds() != null && !request.knowledgePageIds().isEmpty()));
     }
 
     private String sortedIds(List<UUID> ids) {
@@ -56,8 +56,8 @@ public class RagRouteDecisionService {
             return "-";
         }
         return ids.stream()
-                .map(UUID::toString)
-                .sorted()
-                .collect(Collectors.joining(","));
+            .map(UUID::toString)
+            .sorted()
+            .collect(Collectors.joining(","));
     }
 }

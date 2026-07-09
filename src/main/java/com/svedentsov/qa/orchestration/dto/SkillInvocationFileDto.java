@@ -3,6 +3,9 @@ package com.svedentsov.qa.orchestration.dto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Хранит компактный набор данных Skill Invocation File DTO, передаваемый внутри контура DTO универсального orchestration API.
+ */
 @Schema(description = "Текстовый вспомогательный файл, прикрепленный к вызову навыка.")
 public record SkillInvocationFileDto(
         @Schema(description = "Относительный путь внутри пакета навыка")

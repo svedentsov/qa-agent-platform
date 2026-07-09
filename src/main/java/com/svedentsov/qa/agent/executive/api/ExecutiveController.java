@@ -1,6 +1,6 @@
 package com.svedentsov.qa.agent.executive.api;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.executive.api.dto.ExecutiveDashboardRequest;
 import com.svedentsov.qa.agent.executive.api.dto.PortfolioStrategyRequest;
@@ -21,14 +21,14 @@ import java.util.List;
 @Tag(name = "Executive Agents", description = "API для получения стратегических инсайтов по всему портфелю")
 public class ExecutiveController {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
     private final ExecutiveDashboardService dashboardService;
 
     @PostMapping("/portfolio-strategy")
     @Operation(summary = "Сформировать стратегический план по портфелю проектов (AI CTO)",
             description = "Запускает конвейер 'executive-governor-pipeline' для анализа технического здоровья и рисков всех проектов.")
     public Mono<List<AgentResult>> generatePortfolioStrategy(@Valid @RequestBody PortfolioStrategyRequest request) {
-        return orchestratorService.invoke("executive-governor-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("executive-governor-pipeline", request.toAgentContext());
     }
 
     @GetMapping("/dashboard")

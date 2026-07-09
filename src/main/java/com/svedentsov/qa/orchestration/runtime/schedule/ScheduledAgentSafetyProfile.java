@@ -175,6 +175,9 @@ public class ScheduledAgentSafetyProfile {
         return false;
     }
 
+    /**
+     * Хранит компактный набор данных Safety Decision, передаваемый внутри контура планировщика agent runtime.
+     */
     public record SafetyDecision(
             boolean allowed,
             String message,

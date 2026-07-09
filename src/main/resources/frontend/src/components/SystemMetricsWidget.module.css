@@ -7,10 +7,12 @@
 
 .inlineRoot {
     flex: 0 0 auto;
-    width: auto;
+    width: 100%;
     display: flex;
-    align-items: center;
+    flex-direction: column;
+    align-items: stretch;
     align-self: stretch;
+    gap: 0.25rem;
 }
 
 .widget {
@@ -54,10 +56,11 @@
 }
 
 .inlineRoot .collapseButtonContainer {
-    height: var(--button-height);
-    max-height: var(--button-height);
-    margin: 0 0.125rem 0 0;
-    padding: 0;
+    height: 20px;
+    max-height: 20px;
+    justify-content: flex-end;
+    margin: 0;
+    padding: 0 0.25rem;
 }
 
 .collapseButton {
@@ -86,18 +89,74 @@
 }
 
 .inlineRoot .widget {
+    position: static;
+    width: 100%;
+    max-width: 100%;
+    max-height: 160px;
+    box-sizing: border-box;
+    transform-origin: bottom center;
+}
+
+.inlineRoot .widgetHidden {
+    max-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    border-width: 0;
+}
+
+.footerActionRoot {
+    flex: 0 0 var(--sidebar-control-size, var(--button-height));
+    width: var(--sidebar-control-size, var(--button-height));
+    min-width: var(--sidebar-control-size, var(--button-height));
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.footerActionRoot .collapseButtonContainer {
+    width: 100%;
+    height: var(--sidebar-control-size, var(--button-height));
+    max-height: var(--sidebar-control-size, var(--button-height));
+    margin: 0;
+    padding: 0;
+    justify-content: center;
+}
+
+.footerActionRoot .collapseButton {
+    width: 32px;
+    height: 32px;
+}
+
+.footerActionRoot .widget {
+    position: absolute;
     left: auto;
     right: 0;
-    width: calc(var(--sidebar-width) - (var(--density-gap) * 2) - 1px);
-    max-width: calc(var(--sidebar-width) - (var(--density-gap) * 2) - 1px);
-    bottom: calc(100% + 0.5rem);
+    bottom: calc(100% + 0.25rem);
+    width: min(240px, calc(var(--sidebar-width) - (var(--density-gap) * 2)));
+    max-width: calc(var(--sidebar-width) - (var(--density-gap) * 2));
+    max-height: 160px;
+    padding: 0.75rem;
+    border-width: 1px;
     box-sizing: border-box;
-    transform-origin: bottom right;
+    z-index: 40;
+}
+
+.footerActionRoot .widgetHidden {
+    max-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    border-width: 0;
 }
 
 .collapseButton:hover {
     background-color: hsl(var(--muted));
     color: hsl(var(--foreground));
+}
+
+.footerActionRoot .collapseButton:active {
+    background-color: hsl(var(--accent));
+    color: hsl(var(--accent-foreground));
 }
 
 .collapseButton.connectionError {

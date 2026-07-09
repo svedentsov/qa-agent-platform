@@ -6,6 +6,7 @@ import com.svedentsov.qa.schedule.model.RetryStrategy;
 import com.svedentsov.qa.schedule.model.ScheduleMappingLevel;
 import com.svedentsov.qa.schedule.model.ScheduleTargetType;
 import com.svedentsov.qa.schedule.model.ScheduleValidationStatus;
+import com.svedentsov.qa.schedule.model.ScheduledExecutionMode;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.relational.core.mapping.Table;
 
@@ -27,6 +28,11 @@ public class ScheduledJob {
     private Instant nextExecutionAt;
     private String handlerClass;
     private String parameters;
+    private ScheduledExecutionMode executionMode;
+    private String deterministicHandlerClass;
+    private String deterministicParameters;
+    private String gateHandlerClass;
+    private String gateParameters;
     private JobStatus status;
     private Instant createdAt;
     private Instant updatedAt;
@@ -77,6 +83,16 @@ public class ScheduledJob {
     public void setHandlerClass(String handlerClass) { this.handlerClass = handlerClass; }
     public String getParameters() { return parameters; }
     public void setParameters(String parameters) { this.parameters = parameters; }
+    public ScheduledExecutionMode getExecutionMode() { return executionMode; }
+    public void setExecutionMode(ScheduledExecutionMode executionMode) { this.executionMode = executionMode; }
+    public String getDeterministicHandlerClass() { return deterministicHandlerClass; }
+    public void setDeterministicHandlerClass(String deterministicHandlerClass) { this.deterministicHandlerClass = deterministicHandlerClass; }
+    public String getDeterministicParameters() { return deterministicParameters; }
+    public void setDeterministicParameters(String deterministicParameters) { this.deterministicParameters = deterministicParameters; }
+    public String getGateHandlerClass() { return gateHandlerClass; }
+    public void setGateHandlerClass(String gateHandlerClass) { this.gateHandlerClass = gateHandlerClass; }
+    public String getGateParameters() { return gateParameters; }
+    public void setGateParameters(String gateParameters) { this.gateParameters = gateParameters; }
     public JobStatus getStatus() { return status; }
     public void setStatus(JobStatus status) { this.status = status; }
     public Instant getCreatedAt() { return createdAt; }

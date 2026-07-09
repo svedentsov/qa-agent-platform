@@ -369,4 +369,74 @@ describe('ScrollOverlay wheel routing', () => {
       expect(verticalOverlay?.className).toContain('overlayVisible');
     });
   });
+
+  it('hides the idle vertical overlay when the pointer leaves the document', async () => {
+    render(
+      <div data-testid="hover-parent">
+        <ScrollOverlay
+          data-testid="scroll-area"
+          hideHorizontalScrollbar
+          hideScrollbarsWhenIdle
+          scrollRight={false}
+          verticalOverlayScope="parent"
+        >
+          <div>Tall content</div>
+        </ScrollOverlay>
+      </div>
+    );
+
+    const hoverParent = screen.getByTestId('hover-parent') as HTMLDivElement;
+    const scrollArea = screen.getByTestId('scroll-area') as HTMLDivElement;
+    defineElementMetric(scrollArea, 'scrollWidth', 400);
+    defineElementMetric(scrollArea, 'clientWidth', 400);
+    defineElementMetric(scrollArea, 'scrollHeight', 1000);
+    defineElementMetric(scrollArea, 'clientHeight', 300);
+    defineElementRect(scrollArea, {
+      top: 0,
+      left: 0,
+      right: 400,
+      bottom: 300,
+      width: 400,
+      height: 300,
+    });
+    defineElementRect(hoverParent, {
+      top: 0,
+      left: 0,
+      right: 400,
+      bottom: 300,
+      width: 400,
+      height: 300,
+    });
+    Object.defineProperty(scrollArea, 'scrollTop', {
+      configurable: true,
+      value: 0,
+      writable: true,
+    });
+
+    const pointerMoveEvent = new Event('pointermove');
+    Object.defineProperties(pointerMoveEvent, {
+      clientX: { configurable: true, value: 24 },
+      clientY: { configurable: true, value: 24 },
+    });
+    window.dispatchEvent(pointerMoveEvent);
+    fireEvent.scroll(scrollArea);
+
+    const verticalOverlay = await waitFor(() => {
+      const overlay = document.querySelector('[class*="overlayVertical"]') as HTMLDivElement | null;
+      expect(overlay).not.toBeNull();
+      expect(overlay?.className).toContain('overlayVisible');
+      return overlay as HTMLDivElement;
+    });
+
+    const pointerOutEvent = new Event('pointerout');
+    Object.defineProperty(pointerOutEvent, 'relatedTarget', {
+      configurable: true,
+      value: null,
+    });
+    document.dispatchEvent(pointerOutEvent);
+
+    await waitFor(() => {
+      expect(verticalOverlay.className).toContain('overlayHiddenIdle');
+    });
+  });
 });

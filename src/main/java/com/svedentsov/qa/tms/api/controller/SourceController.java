@@ -3,7 +3,6 @@ package com.svedentsov.qa.tms.api.controller;
 import com.svedentsov.qa.tms.api.dto.*;
 import com.svedentsov.qa.tms.application.service.SourceService;
 import com.svedentsov.qa.tms.application.service.TestCaseCrudService;
-import com.svedentsov.qa.tms.application.service.TestCaseWorkflowService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -29,7 +28,6 @@ import java.util.UUID;
 public class SourceController {
 
     private final SourceService sourceService;
-    private final TestCaseWorkflowService workflowService;
     private final TestCaseCrudService crudService;
 
     @PostMapping("/import/knowledge")
@@ -57,16 +55,6 @@ public class SourceController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public Mono<Void> deleteSource(@PathVariable UUID id) {
         return sourceService.deleteSource(id);
-    }
-
-    @PostMapping("/sources/{id}/generate-draft")
-    @Operation(summary = "Запустить генерацию черновика чек-листа из источника")
-    public Mono<ResponseEntity<ChecklistDraftResponse>> generateDraftFromSource(
-            @PathVariable UUID id,
-            @Valid @RequestBody GenerateDraftRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
-        return workflowService.startDraftGeneration(id, request, userName)
-                .map(ResponseEntity::ok);
     }
 
     @GetMapping("/sources/{id}/test-cases")

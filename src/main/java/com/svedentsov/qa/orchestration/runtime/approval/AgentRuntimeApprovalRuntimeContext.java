@@ -8,6 +8,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Хранит компактный набор данных Agent Runtime Approval Runtime Context, передаваемый внутри контура утверждений agent runtime.
+ */
 final record AgentRuntimeApprovalRuntimeContext(Map<String, Object> values) {
 
     static final String REQUEST_SOURCE = "requestSource";

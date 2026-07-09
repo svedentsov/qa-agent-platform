@@ -28,27 +28,27 @@ public class ContextCompressionService {
 
     public Mono<List<Document>> compress(List<Document> documents, String query) {
         int totalTokens = documents.stream()
-                .mapToInt(doc -> tokenizationService.countTokens(doc.getText()))
-                .sum();
+            .mapToInt(doc -> tokenizationService.countTokens(doc.getText()))
+            .sum();
         if (totalTokens <= appProperties.context().maxTokens()) {
             return Mono.just(documents);
         }
         log.warn("Общий размер контекста ({}) превышает лимит ({}). Запуск сжатия...",
-                totalTokens, appProperties.context().maxTokens());
+            totalTokens, appProperties.context().maxTokens());
 
         return Flux.fromIterable(documents)
-                .flatMap(doc -> compressDocument(doc, query))
-                .collectList();
+            .flatMap(doc -> compressDocument(doc, query))
+            .collectList();
     }
 
     private Mono<Document> compressDocument(Document document, String query) {
         return promptService.renderAsync("contextCompressorPrompt", Map.of(
-                        "query", query,
-                        "document_text", document.getText()
-                )).flatMap(promptString -> {
-                    Prompt prompt = new Prompt(promptString);
-                    return llmClient.callChat(prompt, ModelCapability.FASTEST);
-                }).map(tuple -> new Document(tuple.getT1(), document.getMetadata()))
-                .doOnSuccess(doc -> log.trace("Документ {} успешно сжат.", doc.getId()));
+                "query", query,
+                "document_text", document.getText()
+            )).flatMap(promptString -> {
+                Prompt prompt = new Prompt(promptString);
+                return llmClient.callChat(prompt, ModelCapability.FASTEST);
+            }).map(tuple -> new Document(tuple.getT1(), document.getMetadata()))
+            .doOnSuccess(doc -> log.trace("Документ {} успешно сжат.", doc.getId()));
     }
 }

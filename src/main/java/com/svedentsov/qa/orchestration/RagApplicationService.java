@@ -30,6 +30,9 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
+/**
+ * Описывает вложенный компонент RAG Application Service, используемый в контуре универсального агентского workflow.
+ */
 @Service
 @Slf4j
 @RequiredArgsConstructor

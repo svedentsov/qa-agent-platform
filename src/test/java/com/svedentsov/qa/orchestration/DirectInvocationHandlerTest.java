@@ -2,7 +2,7 @@ package com.svedentsov.qa.orchestration;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.AgentContext;
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.orchestration.dto.InteractionMode;
 import com.svedentsov.qa.orchestration.dto.UniversalRequest;
@@ -27,7 +27,7 @@ import static org.mockito.Mockito.when;
 class DirectInvocationHandlerTest {
 
     @Mock
-    private AgentOrchestratorService orchestratorService;
+    private AgentPipelineExecutionService orchestratorService;
 
     @Mock
     private DialogManager dialogManager;
@@ -40,7 +40,7 @@ class DirectInvocationHandlerTest {
                 "/explainer Explain HTTP 500 for QA triage",
                 sessionId
         );
-        when(orchestratorService.invokeSingle(eq("explainer"), any(AgentContext.class)))
+        when(orchestratorService.runSingleAgent(eq("explainer"), any(AgentContext.class)))
                 .thenReturn(Mono.just(AgentResult.success("explainer", Map.of("explanation", "ok"))));
         when(dialogManager.findOrCreateSession(eq(sessionId))).thenReturn(Mono.error(new RuntimeException("skip save")));
 
@@ -49,7 +49,7 @@ class DirectInvocationHandlerTest {
                 .verifyComplete();
 
         ArgumentCaptor<AgentContext> captor = ArgumentCaptor.forClass(AgentContext.class);
-        verify(orchestratorService).invokeSingle(eq("explainer"), captor.capture());
+        verify(orchestratorService).runSingleAgent(eq("explainer"), captor.capture());
         Map<String, Object> payload = captor.getValue().payload();
         assertThat(payload)
                 .containsEntry("question", "Explain HTTP 500 for QA triage")
@@ -66,7 +66,7 @@ class DirectInvocationHandlerTest {
                 "/accessibility-auditor analyze html: <button></button><input id=\"email\">. Return issues.",
                 sessionId
         );
-        when(orchestratorService.invokeSingle(eq("accessibility-auditor"), any(AgentContext.class)))
+        when(orchestratorService.runSingleAgent(eq("accessibility-auditor"), any(AgentContext.class)))
                 .thenReturn(Mono.just(AgentResult.success("accessibility-auditor", Map.of("summary", "ok"))));
         when(dialogManager.findOrCreateSession(eq(sessionId))).thenReturn(Mono.error(new RuntimeException("skip save")));
 
@@ -75,7 +75,7 @@ class DirectInvocationHandlerTest {
                 .verifyComplete();
 
         ArgumentCaptor<AgentContext> captor = ArgumentCaptor.forClass(AgentContext.class);
-        verify(orchestratorService).invokeSingle(eq("accessibility-auditor"), captor.capture());
+        verify(orchestratorService).runSingleAgent(eq("accessibility-auditor"), captor.capture());
         assertThat(captor.getValue().payload().get("htmlContent"))
                 .isEqualTo("<button></button><input id=\"email\">");
     }

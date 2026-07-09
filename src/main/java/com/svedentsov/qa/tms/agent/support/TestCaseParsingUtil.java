@@ -24,7 +24,7 @@ import java.util.stream.Collectors;
  * - Упрощения тестирования
  * <p>
  * Используется:
- * - TestCaseDetailSkill
+ * - TestCaseEnrichmentSkill
  * - TestCaseEnrichmentSkill
  * - TestCaseDraftSkill
  */

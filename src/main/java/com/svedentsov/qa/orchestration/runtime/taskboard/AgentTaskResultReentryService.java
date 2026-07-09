@@ -55,7 +55,7 @@ public class AgentTaskResultReentryService {
             AgentTaskExecutionResultPayload resultPayload
     ) {
         UUID sessionId = explicitSessionId(task);
-        if (sessionId == null || task == null || result == null || result.fallbackToWorkflow() || !hasText(result.finalAnswer())) {
+        if (sessionId == null || task == null || result == null || !result.completed()) {
             return Mono.empty();
         }
         return chatSessionRepository.findById(sessionId)

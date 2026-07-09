@@ -19,6 +19,7 @@ import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
@@ -27,6 +28,8 @@ import java.util.Map;
 @AgentMetadata(level = AgentLevel.L3, category = AgentCategory.PERFORMANCE, tags = {"performance", "prediction", "latency", "forecasting"})
 @RequiredArgsConstructor
 public class PerformancePredictorAgent implements ToolAgent {
+
+    private static final Duration LLM_FALLBACK_TIMEOUT = Duration.ofSeconds(45);
 
     private final GitApiClient gitApiClient;
     private final StaticCodeAnalyzerService staticAnalyzer;
@@ -76,18 +79,78 @@ public class PerformancePredictorAgent implements ToolAgent {
                     try {
                         String profilesJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(profiles);
                         return promptService.renderAsync("performancePredictor", Map.of("dossier_json", profilesJson))
-                                .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
-                                .map(tuple -> parseLlmResponse(tuple.getT1()))
+                                .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true)
+                                        .timeout(LLM_FALLBACK_TIMEOUT))
+                                .map(tuple -> parseLlmResponseOrFallback(tuple.getT1(), profiles))
+                                .onErrorResume(error -> {
+                                    log.warn("PerformancePredictorAgent: falling back after LLM call failure: {}", error.getMessage());
+                                    return Mono.just(fallbackReport(profiles));
+                                })
                                 .map(report -> new AgentResult(
                                         getName(),
                                         AgentResult.Status.SUCCESS,
-                                        "Прогноз влияния на производительность завершен.",
+                                        summary(report),
                                         Map.of("performanceImpactReport", report)
                                 ));
                     } catch (JsonProcessingException e) {
                         return Mono.error(new ProcessingException("Ошибка сериализации профилей производительности", e));
                     }
                 });
+    }
+
+    private PerformanceImpactReport parseLlmResponseOrFallback(String jsonResponse, List<Map<String, Object>> profiles) {
+        try {
+            return parseLlmResponse(jsonResponse);
+        } catch (ProcessingException e) {
+            log.warn("PerformancePredictorAgent: falling back after invalid LLM JSON: {}", e.getMessage());
+            return fallbackReport(profiles);
+        }
+    }
+
+    private PerformanceImpactReport fallbackReport(List<Map<String, Object>> profiles) {
+        List<PerformanceImpactReport.FilePerformanceImpact> predictions = profiles.stream()
+                .map(profile -> {
+                    String filePath = String.valueOf(profile.getOrDefault("filePath", "unknown"));
+                    Object metricsValue = profile.get("codeMetrics");
+                    int lineCount = 0;
+                    int cyclomaticComplexity = 0;
+                    int nPathComplexity = 0;
+                    if (metricsValue instanceof com.svedentsov.qa.shared.model.codeanalysis.CodeMetrics metrics) {
+                        lineCount = metrics.lineCount();
+                        cyclomaticComplexity = metrics.cyclomaticComplexity();
+                        nPathComplexity = metrics.nPathComplexity();
+                    }
+                    int predictedLatencyIncrease = Math.min(250, Math.max(5,
+                            cyclomaticComplexity * 2 + nPathComplexity / 50 + lineCount / 200));
+                    String riskLevel = predictedLatencyIncrease >= 80 ? "HIGH" :
+                            predictedLatencyIncrease >= 25 ? "MEDIUM" : "LOW";
+                    String justification = "Fallback prediction based on static metrics because the LLM response was not valid JSON.";
+                    return new PerformanceImpactReport.FilePerformanceImpact(
+                            filePath,
+                            riskLevel,
+                            predictedLatencyIncrease,
+                            justification
+                    );
+                })
+                .toList();
+        return new PerformanceImpactReport(predictions);
+    }
+
+    private String summary(PerformanceImpactReport report) {
+        List<PerformanceImpactReport.FilePerformanceImpact> predictions =
+                report == null || report.predictions() == null ? List.of() : report.predictions();
+        if (predictions.isEmpty()) {
+            return "Прогноз влияния на производительность завершен. predictions=0";
+        }
+        PerformanceImpactReport.FilePerformanceImpact first = predictions.getFirst();
+        return "Прогноз влияния на производительность завершен. predictions=%d; firstFilePath=%s; firstRiskLevel=%s; firstPredictedLatencyIncrease=%d; firstJustification=%s"
+                .formatted(
+                        predictions.size(),
+                        first.filePath(),
+                        first.riskLevel(),
+                        first.predictedLatencyIncrease(),
+                        first.justification()
+                );
     }
 
     private PerformanceImpactReport parseLlmResponse(String jsonResponse) {

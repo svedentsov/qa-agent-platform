@@ -6,6 +6,8 @@ import com.svedentsov.qa.tms.agent.tools.AgentTool;
 import com.svedentsov.qa.tms.agent.tools.QualityMetricsTool;
 import com.svedentsov.qa.tms.domain.testcase.entity.TestCase;
 import com.svedentsov.qa.tms.domain.testcase.model.Priority;
+import com.svedentsov.qa.tms.domain.testcase.model.TestCaseStatus;
+import com.svedentsov.qa.tms.domain.testcase.repository.TestCaseRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
@@ -32,9 +34,13 @@ public class ProjectCoverageAnalysisSkill implements AgentSkill<ProjectCoverageA
     public static final String NAME = "project-coverage-analysis";
 
     private final AgentCoverageService coverageService;
+    private final TestCaseRepository testCaseRepository;
 
-    public ProjectCoverageAnalysisSkill(AgentCoverageService coverageService) {
+    public ProjectCoverageAnalysisSkill(
+            AgentCoverageService coverageService,
+            TestCaseRepository testCaseRepository) {
         this.coverageService = coverageService;
+        this.testCaseRepository = testCaseRepository;
     }
 
     @Override
@@ -59,13 +65,30 @@ public class ProjectCoverageAnalysisSkill implements AgentSkill<ProjectCoverageA
             return Mono.just(AgentSkillResult.failure(NAME, "Отсутствуют необходимые инструменты: " + missing));
         }
 
-        if (context.testCases() == null || context.testCases().isEmpty()) {
-            return Mono.just(AgentSkillResult.failure(NAME, "No test cases provided for coverage analysis"));
-        }
-
         QualityMetricsTool qualityTool = (QualityMetricsTool) tools.get(QualityMetricsTool.NAME);
 
-        return analyzeCoverage(context, qualityTool);
+        return loadTestCases(context)
+                .flatMap(testCases -> {
+                    if (testCases.isEmpty()) {
+                        return Mono.just(AgentSkillResult.failure(NAME, "No test cases provided for coverage analysis"));
+                    }
+                    return analyzeCoverage(context.withTestCases(testCases), qualityTool);
+                });
+    }
+
+    private Mono<List<TestCase>> loadTestCases(Context context) {
+        if (context.testCases() != null && !context.testCases().isEmpty()) {
+            return Mono.just(context.testCases());
+        }
+        if (context.testCaseIds() != null && !context.testCaseIds().isEmpty()) {
+            return testCaseRepository.findAllById(context.testCaseIds()).collectList();
+        }
+        if (context.projectId() != null) {
+            return testCaseRepository
+                    .findAllByProjectIdAndStatusNotOrderByCreatedAtDesc(context.projectId(), TestCaseStatus.ARCHIVED)
+                    .collectList();
+        }
+        return Mono.just(List.of());
     }
 
     private Mono<AgentSkillResult> analyzeCoverage(Context context, QualityMetricsTool qualityTool) {
@@ -97,6 +120,8 @@ public class ProjectCoverageAnalysisSkill implements AgentSkill<ProjectCoverageA
                     Map<String, Object> qualityMetrics = qualityOutput.toMap();
 
                     return AgentSkillResult.success(NAME, Map.of(
+                            "testCaseCount", testCases.size(),
+                            "analyzedFrom", analyzeSource(context),
                             "moduleCoverage", moduleCoverage,
                             "requirementCoverage", requirementCoverage,
                             "priorityCoverage", priorityCoverage,
@@ -109,6 +134,8 @@ public class ProjectCoverageAnalysisSkill implements AgentSkill<ProjectCoverageA
                     log.warn("Quality metrics calculation failed: {}", e.getMessage());
                     // Возвращаем результат без качественных метрик
                     return Mono.just(AgentSkillResult.success(NAME, Map.of(
+                            "testCaseCount", testCases.size(),
+                            "analyzedFrom", analyzeSource(context),
                             "moduleCoverage", moduleCoverage,
                             "requirementCoverage", requirementCoverage,
                             "priorityCoverage", priorityCoverage,
@@ -122,6 +149,19 @@ public class ProjectCoverageAnalysisSkill implements AgentSkill<ProjectCoverageA
     /**
      * Сохраняет результаты анализа покрытия в БД.
      */
+    private String analyzeSource(Context context) {
+        if (context.testCaseIds() != null && !context.testCaseIds().isEmpty()) {
+            return "test-case-ids";
+        }
+        if (context.projectId() != null) {
+            return "project";
+        }
+        if (context.testCases() != null && !context.testCases().isEmpty()) {
+            return "provided-test-cases";
+        }
+        return "empty";
+    }
+
     private Mono<Void> saveCoverageResults(
             Context context,
             Map<String, ModuleCoverage> moduleCoverage,
@@ -383,26 +423,39 @@ public class ProjectCoverageAnalysisSkill implements AgentSkill<ProjectCoverageA
             List<TestCase> testCases,
             Map<String, Integer> requirements,  // requirementId -> expectedTestCount
             UUID projectId,
-            String agentName
+            String agentName,
+            List<UUID> testCaseIds
     ) {
         public static Context of(List<TestCase> testCases) {
-            return new Context(testCases, null, null, null);
+            return new Context(testCases, null, null, null, null);
         }
 
         public static Context of(List<TestCase> testCases, Map<String, Integer> requirements) {
-            return new Context(testCases, requirements, null, null);
+            return new Context(testCases, requirements, null, null, null);
         }
 
         public static Context of(List<TestCase> testCases, UUID projectId) {
-            return new Context(testCases, null, projectId, null);
+            return new Context(testCases, null, projectId, null, null);
         }
 
         public static Context of(List<TestCase> testCases, UUID projectId, String agentName) {
-            return new Context(testCases, null, projectId, agentName);
+            return new Context(testCases, null, projectId, agentName, null);
         }
 
         public static Context of(List<TestCase> testCases, Map<String, Integer> requirements, UUID projectId, String agentName) {
-            return new Context(testCases, requirements, projectId, agentName);
+            return new Context(testCases, requirements, projectId, agentName, null);
+        }
+
+        public static Context forProject(UUID projectId, Map<String, Integer> requirements, String agentName) {
+            return new Context(null, requirements, projectId, agentName, null);
+        }
+
+        public static Context forTestCaseIds(List<UUID> testCaseIds, Map<String, Integer> requirements, UUID projectId, String agentName) {
+            return new Context(null, requirements, projectId, agentName, testCaseIds);
+        }
+
+        public Context withTestCases(List<TestCase> testCases) {
+            return new Context(testCases, requirements, projectId, agentName, testCaseIds);
         }
     }
 

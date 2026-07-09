@@ -1,6 +1,6 @@
 package com.svedentsov.qa.agent.executive.api;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.executive.api.dto.PolicyGuardianRequest;
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,11 +21,11 @@ import java.util.List;
 @Tag(name = "Governance Agents", description = "API для запуска комплексных проверок соответствия")
 public class PolicyGuardianController {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
 
     @PostMapping("/enforce-policies")
     @Operation(summary = "Проверить изменения на соответствие всем политикам (Quality Gate)")
     public Mono<List<AgentResult>> enforcePolicies(@Valid @RequestBody PolicyGuardianRequest request) {
-        return orchestratorService.invoke("policy-and-safety-governor-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("policy-and-safety-governor-pipeline", request.toAgentContext());
     }
 }

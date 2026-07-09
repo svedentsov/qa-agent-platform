@@ -1,7 +1,9 @@
 package com.svedentsov.qa.orchestration.runtime;
 
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
+
 import com.svedentsov.qa.agent.AgentContext;
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.orchestration.runtime.trajectory.AgentRuntimeTrajectoryService;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,7 +47,7 @@ public class AgentSubtaskService {
 
     @Autowired
     public AgentSubtaskService(
-            AgentOrchestratorService orchestratorService,
+            AgentPipelineExecutionService orchestratorService,
             ObjectProvider<AgentRuntimeService> runtimeServiceProvider,
             @Nullable AgentRuntimeTrajectoryService trajectoryService,
             @Nullable AgentBackgroundChildResultReentryService backgroundChildResultReentryService,
@@ -81,7 +83,7 @@ public class AgentSubtaskService {
     }
 
     public AgentSubtaskService(
-            AgentOrchestratorService orchestratorService,
+            AgentPipelineExecutionService orchestratorService,
             ObjectProvider<AgentRuntimeService> runtimeServiceProvider,
             @Nullable AgentRuntimeTrajectoryService trajectoryService,
             @Nullable AgentBackgroundChildResultReentryService backgroundChildResultReentryService,
@@ -91,7 +93,7 @@ public class AgentSubtaskService {
     }
 
     public AgentSubtaskService(
-            AgentOrchestratorService orchestratorService,
+            AgentPipelineExecutionService orchestratorService,
             ObjectProvider<AgentRuntimeService> runtimeServiceProvider,
             @Nullable AgentRuntimeTrajectoryService trajectoryService,
             @Nullable AgentBackgroundChildResultReentryService backgroundChildResultReentryService
@@ -100,14 +102,14 @@ public class AgentSubtaskService {
     }
 
     public AgentSubtaskService(
-            AgentOrchestratorService orchestratorService,
+            AgentPipelineExecutionService orchestratorService,
             @Nullable AgentRuntimeTrajectoryService trajectoryService
     ) {
         this(orchestratorService, null, trajectoryService, null, new AgentAsyncDelegationRegistry(), new AgentDelegationPolicy());
     }
 
     public AgentSubtaskService(
-            AgentOrchestratorService orchestratorService,
+            AgentPipelineExecutionService orchestratorService,
             ObjectProvider<AgentRuntimeService> runtimeServiceProvider,
             @Nullable AgentRuntimeTrajectoryService trajectoryService
     ) {

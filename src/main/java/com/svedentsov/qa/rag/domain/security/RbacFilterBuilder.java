@@ -21,54 +21,54 @@ public class RbacFilterBuilder {
 
     public Mono<Expression> buildSecureFilter(Expression businessFilter) {
         return Mono.zip(securityContext.getCurrentUsername(), securityContext.getCurrentRoles())
-                .map(tuple -> {
-                    String username = tuple.getT1();
-                    List<String> roles = tuple.getT2();
+            .map(tuple -> {
+                String username = tuple.getT1();
+                List<String> roles = tuple.getT2();
 
-                    Expression publicFilter = new Filter.Expression(
-                            Filter.ExpressionType.EQ,
-                            new Key("is_public"),
-                            new Value(true)
+                Expression publicFilter = new Filter.Expression(
+                    Filter.ExpressionType.EQ,
+                    new Key("is_public"),
+                    new Value(true)
+                );
+
+                Expression ownerFilter = new Filter.Expression(
+                    Filter.ExpressionType.EQ,
+                    new Key("owner"),
+                    new Value(username)
+                );
+
+                Expression roleFilter = null;
+                if (!roles.isEmpty()) {
+                    roleFilter = new Filter.Expression(
+                        Filter.ExpressionType.IN,
+                        new Key("allowed_roles"),
+                        new Value(roles)
                     );
+                }
 
-                    Expression ownerFilter = new Filter.Expression(
-                            Filter.ExpressionType.EQ,
-                            new Key("owner"),
-                            new Value(username)
+                Expression securityFilter = new Filter.Expression(
+                    Filter.ExpressionType.OR,
+                    publicFilter,
+                    ownerFilter
+                );
+
+                if (roleFilter != null) {
+                    securityFilter = new Filter.Expression(
+                        Filter.ExpressionType.OR,
+                        securityFilter,
+                        roleFilter
                     );
+                }
 
-                    Expression roleFilter = null;
-                    if (!roles.isEmpty()) {
-                        roleFilter = new Filter.Expression(
-                                Filter.ExpressionType.IN,
-                                new Key("allowed_roles"),
-                                new Value(roles)
-                        );
-                    }
-
-                    Expression securityFilter = new Filter.Expression(
-                            Filter.ExpressionType.OR,
-                            publicFilter,
-                            ownerFilter
+                if (businessFilter != null) {
+                    return new Filter.Expression(
+                        Filter.ExpressionType.AND,
+                        businessFilter,
+                        securityFilter
                     );
+                }
 
-                    if (roleFilter != null) {
-                        securityFilter = new Filter.Expression(
-                                Filter.ExpressionType.OR,
-                                securityFilter,
-                                roleFilter
-                        );
-                    }
-
-                    if (businessFilter != null) {
-                        return new Filter.Expression(
-                                Filter.ExpressionType.AND,
-                                businessFilter,
-                                securityFilter
-                        );
-                    }
-
-                    return securityFilter;
-                });
+                return securityFilter;
+            });
     }
 }

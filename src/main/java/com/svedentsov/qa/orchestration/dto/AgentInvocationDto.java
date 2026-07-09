@@ -8,6 +8,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+/**
+ * Хранит компактный набор данных Agent Invocation DTO, передаваемый внутри контура DTO универсального orchestration API.
+ */
 @Schema(description = "Агент, выбранный в поле ввода чата. Пользовательские агенты передают инструкции времени выполнения из конструктора.")
 public record AgentInvocationDto(
         @Schema(description = "Локальный идентификатор пользовательского агента на клиенте")

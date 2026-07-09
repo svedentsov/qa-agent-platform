@@ -1,10 +1,18 @@
 package com.svedentsov.qa.orchestration.runtime;
 
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionType;
+
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapability;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalog;
+import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalogRequest;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityType;
+import com.svedentsov.qa.orchestration.runtime.capability.AgentToolsetRuntimeSnapshot;
 import com.svedentsov.qa.orchestration.runtime.capability.CapabilityAvailability;
+import com.svedentsov.qa.orchestration.runtime.mode.AgentRuntimeModeRegistry;
+import com.svedentsov.qa.orchestration.runtime.mode.AgentRuntimeModeMetrics;
+import com.svedentsov.qa.orchestration.runtime.mode.AgentRuntimeModeSpec;
 import com.svedentsov.qa.orchestration.runtime.provider.AgentRuntimeProviderToolSchema;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -98,6 +106,55 @@ class AgentRuntimeProviderToolSchemaTest {
                 .isInstanceOf(UnsupportedOperationException.class);
     }
 
+    @Test
+    void filtersProviderToolDefinitionsByRuntimeModeDecisionPolicy() {
+        AgentRuntimeModeSpec architectMode = new AgentRuntimeModeRegistry()
+                .required(AgentRuntimeModeRegistry.ARCHITECT_PLAN);
+        AgentCapabilityCatalog catalog = catalogWithMode(
+                architectMode,
+                List.of(
+                        capability("architecture-review-synthesizer", AgentCapabilityType.SYSTEM_AGENT, true),
+                        capability("developer-pipeline", AgentCapabilityType.PIPELINE, true)
+                ),
+                List.of()
+        );
+
+        List<Map<String, Object>> definitions = AgentRuntimeProviderToolSchema.definitions(catalog);
+
+        assertThat(definitions).extracting(tool -> tool.get("name"))
+                .contains("FINAL_ANSWER", "CALL_AGENT", "DELEGATE_TASK", "CONTROLLED_STOP")
+                .doesNotContain("CALL_PIPELINE");
+        assertThat((String) toolByName(definitions, "CALL_AGENT").get("description"))
+                .contains("runtimeMode=" + AgentRuntimeModeRegistry.ARCHITECT_PLAN);
+    }
+
+    @Test
+    void recordsSchemaTargetMetricsForExposedAndHiddenModeDecisions() {
+        SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
+        AgentRuntimeModeSpec architectMode = new AgentRuntimeModeRegistry()
+                .required(AgentRuntimeModeRegistry.ARCHITECT_PLAN);
+        AgentCapabilityCatalog catalog = catalogWithMode(
+                architectMode,
+                List.of(capability("architecture-review-synthesizer", AgentCapabilityType.SYSTEM_AGENT, true)),
+                List.of()
+        );
+
+        AgentRuntimeProviderToolSchema.definitions(catalog, new AgentRuntimeModeMetrics(meterRegistry));
+
+        assertThat(meterRegistry.get("agent_runtime_mode_schema_targets")
+                .tag("mode", AgentRuntimeModeRegistry.ARCHITECT_PLAN)
+                .tag("decision", AgentRuntimeDecisionType.CALL_AGENT.name())
+                .tag("status", "exposed")
+                .counter()
+                .count()).isEqualTo(1.0);
+        assertThat(meterRegistry.get("agent_runtime_mode_schema_targets")
+                .tag("mode", AgentRuntimeModeRegistry.ARCHITECT_PLAN)
+                .tag("decision", AgentRuntimeDecisionType.CALL_PIPELINE.name())
+                .tag("status", "hidden")
+                .counter()
+                .count()).isEqualTo(1.0);
+    }
+
     @SuppressWarnings("unchecked")
     private Map<String, Object> targetSchema(Map<String, Object> tool) {
         Map<String, Object> parameters = (Map<String, Object>) tool.get("parameters");
@@ -130,6 +187,36 @@ class AgentRuntimeProviderToolSchemaTest {
                 available ? CapabilityAvailability.available() : CapabilityAvailability.unavailable("disabled"),
                 Map.of(),
                 List.of("test")
+        );
+    }
+
+    private AgentCapabilityCatalog catalogWithMode(
+            AgentRuntimeModeSpec mode,
+            List<AgentCapability> visible,
+            List<AgentCapability> deferrable
+    ) {
+        AgentCapabilityCatalogRequest request = new AgentCapabilityCatalogRequest(
+                mode.compatibilityProfile(),
+                null,
+                List.of(),
+                mode
+        );
+        AgentToolsetRuntimeSnapshot snapshot = AgentToolsetRuntimeSnapshot.from(
+                42,
+                mode.compatibilityProfile(),
+                request,
+                visible,
+                deferrable,
+                0
+        );
+        return new AgentCapabilityCatalog(
+                42,
+                mode.compatibilityProfile(),
+                Instant.now(),
+                visible,
+                deferrable,
+                snapshot,
+                mode
         );
     }
 }

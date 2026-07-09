@@ -7,6 +7,7 @@ import com.svedentsov.qa.orchestration.dto.UniversalRequest;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeResult;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeService;
 import com.svedentsov.qa.orchestration.runtime.AgentTurnContextBuilder;
+import com.svedentsov.qa.orchestration.runtime.trajectory.AgentRuntimeTrajectoryService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -96,7 +97,7 @@ class AgentTaskDispatcherTest {
                 .containsEntry("immutable", true)
                 .containsEntry("status", "SUCCEEDED")
                 .containsEntry("finalAnswer", "Checkout retries need extra coverage.")
-                .containsEntry("fallback", false);
+                .containsEntry("completed", true);
         ArgumentCaptor<AgentTaskExecutionResultPayload> reentryPayloadCaptor =
                 ArgumentCaptor.forClass(AgentTaskExecutionResultPayload.class);
         verify(resultReentryService).publish(eq(task), eq("worker-1"), eq(result), reentryPayloadCaptor.capture());
@@ -173,6 +174,59 @@ class AgentTaskDispatcherTest {
                 .containsEntry("errorType", AgentTaskRuntimeRequestValidationException.FAILURE_TYPE);
         assertThat(failureCaptor.getValue().get("error").toString())
                 .contains("fileIds");
+    }
+
+    @Test
+    void runClaimRecordsTrajectoryForBlockedTerminalFailure() {
+        ObjectMapper objectMapper = new ObjectMapper();
+        AgentRuntimeTrajectoryService trajectoryService = org.mockito.Mockito.mock(AgentRuntimeTrajectoryService.class);
+        AgentTaskDispatcher dispatcher = new AgentTaskDispatcher(
+                boardService,
+                runtimeService,
+                contextBuilder,
+                resultReentryService,
+                objectMapper,
+                trajectoryService
+        );
+        UUID sessionId = UUID.randomUUID();
+        AgentTask task = task(objectMapper, Map.of(
+                "query", "Run durable task",
+                "sessionId", sessionId.toString()
+        ));
+        AgentTaskLease lease = lease(task.getId(), "worker-4");
+        AgentTask blocked = cloneTask(task);
+        blocked.setStatus(AgentTaskStatus.BLOCKED);
+        blocked.setFailureCount(3);
+        blocked.setBlockedReason("RuntimeException: runtime exploded");
+
+        when(boardService.heartbeat(task.getId(), "worker-4", Duration.ofMinutes(1))).thenReturn(Mono.just(lease));
+        when(boardService.markRunning(task.getId(), "worker-4")).thenReturn(Mono.just(task));
+        when(contextBuilder.build(any(UniversalRequest.class))).thenReturn(Mono.just(new AgentContext(Map.of())));
+        when(runtimeService.run(any(UniversalRequest.class), any(AgentContext.class), eq(task.getId())))
+                .thenReturn(Mono.error(new RuntimeException("runtime exploded")));
+        when(boardService.fail(eq(task.getId()), eq("worker-4"), eq("RuntimeException: runtime exploded"), any()))
+                .thenReturn(Mono.just(blocked));
+        when(trajectoryService.recordTurnBestEffort(eq(sessionId), eq(null), any(), eq(task.getId()), eq(InteractionMode.AGENT), any(), any(), any()))
+                .thenReturn(Mono.empty());
+
+        StepVerifier.create(dispatcher.runClaim(new AgentTaskClaim(task, lease), Duration.ofMinutes(1)))
+                .expectNext(blocked)
+                .verifyComplete();
+
+        ArgumentCaptor<List<Map<String, Object>>> traceCaptor = ArgumentCaptor.forClass(List.class);
+        verify(trajectoryService).recordTurnBestEffort(
+                eq(sessionId),
+                eq(null),
+                any(),
+                eq(task.getId()),
+                eq(InteractionMode.AGENT),
+                eq("Run durable task"),
+                eq("RuntimeException: runtime exploded"),
+                traceCaptor.capture()
+        );
+        assertThat(traceCaptor.getValue()).hasSize(1);
+        assertThat(traceCaptor.getValue().getFirst())
+                .containsEntry("event", "agent_task_board_result_reentered");
     }
 
     private AgentTask task(ObjectMapper objectMapper, Map<String, Object> input) {

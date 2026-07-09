@@ -23,6 +23,10 @@ const getNavigationItem = (title: string) => {
   return item as HTMLElement;
 };
 
+const getNavigationTitles = () => (
+  screen.getAllByRole('button').map((item) => item.textContent ?? '')
+);
+
 const renderNavigationList = (props: Partial<NavigationListProps> = {}) => {
   const onNavigate = props.onNavigate ?? vi.fn();
   const onDelete = props.onDelete ?? vi.fn();
@@ -90,6 +94,36 @@ describe('NavigationList selection', () => {
 
     expect(onNavigate).toHaveBeenCalledWith('item-1');
     expect(firstItem.getAttribute('data-selected')).toBeNull();
+  });
+
+  it('follows incoming item order when manual reordering is disabled', () => {
+    const { rerender } = render(
+      <NavigationList
+        items={items}
+        isLoading={false}
+        activeItemId={null}
+        activeProgressIds={new Set()}
+        notificationIds={new Set()}
+        searchTerm=""
+        onNavigate={vi.fn()}
+      />
+    );
+
+    expect(getNavigationTitles()).toEqual(['Item 1One', 'Item 2Two', 'Item 3Three', 'Item 4Four']);
+
+    rerender(
+      <NavigationList
+        items={[items[2], items[0], items[3], items[1]]}
+        isLoading={false}
+        activeItemId={null}
+        activeProgressIds={new Set()}
+        notificationIds={new Set()}
+        searchTerm=""
+        onNavigate={vi.fn()}
+      />
+    );
+
+    expect(getNavigationTitles()).toEqual(['Item 3Three', 'Item 1One', 'Item 4Four', 'Item 2Two']);
   });
 
   it('deletes the selected group from a selected item delete menu', () => {

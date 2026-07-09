@@ -1,10 +1,11 @@
 package com.svedentsov.qa.orchestration.runtime.provider;
 
-import com.svedentsov.qa.orchestration.runtime.AgentRuntimeDecisionType;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionType;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeImmutableMaps;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapability;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalog;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityType;
+import com.svedentsov.qa.orchestration.runtime.mode.AgentRuntimeModeMetrics;
 
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -27,10 +28,31 @@ public final class AgentRuntimeProviderToolSchema {
     }
 
     public static List<Map<String, Object>> definitions(AgentCapabilityCatalog catalog) {
+        return definitions(catalog, AgentRuntimeModeMetrics.noop());
+    }
+
+    public static List<Map<String, Object>> definitions(
+            AgentCapabilityCatalog catalog,
+            AgentRuntimeModeMetrics runtimeModeMetrics
+    ) {
+        AgentRuntimeModeMetrics metrics = runtimeModeMetrics == null
+                ? AgentRuntimeModeMetrics.noop()
+                : runtimeModeMetrics;
         return Arrays.stream(AgentRuntimeDecisionType.values())
+                .filter(type -> modeAllowsDecision(catalog, metrics, type))
                 .map(type -> definition(type, catalog))
                 .map(AgentRuntimeImmutableMaps::copyNestedNullableValues)
                 .toList();
+    }
+
+    private static boolean modeAllowsDecision(
+            AgentCapabilityCatalog catalog,
+            AgentRuntimeModeMetrics runtimeModeMetrics,
+            AgentRuntimeDecisionType type
+    ) {
+        boolean allowed = catalog == null || catalog.runtimeMode() == null || catalog.runtimeMode().decisions().allows(type);
+        runtimeModeMetrics.recordSchemaTarget(catalog, type, allowed);
+        return allowed;
     }
 
     private static Map<String, Object> definition(AgentRuntimeDecisionType type, AgentCapabilityCatalog catalog) {
@@ -57,12 +79,23 @@ public final class AgentRuntimeProviderToolSchema {
         properties.put("limit", integerProperty(1));
         properties.put("approvalTtlSeconds", integerProperty(1));
         properties.put("approver", stringProperty());
+        if (type == AgentRuntimeDecisionType.DETERMINISTIC_COMMAND) {
+            properties.put("domain", stringProperty("Deterministic command domain, for example TMS or SETTINGS."));
+            properties.put("intent", stringProperty("Deterministic command intent, for example UPDATE_FIELD or DELETE."));
+            properties.put("targetType", stringProperty("Stable target type registered in the deterministic command catalog."));
+            properties.put("targetId", stringProperty("Stable target id when the operation addresses an existing object."));
+            properties.put("field", stringProperty("Canonical field name for UPDATE_FIELD commands."));
+            properties.put("value", stringProperty("New value for commands that set a value."));
+            properties.put("risk", stringProperty("Risk level: LOW, MEDIUM, HIGH, or DANGEROUS."));
+        }
 
         Map<String, Object> parameters = new LinkedHashMap<>();
         parameters.put("type", "object");
         parameters.put("properties", properties);
         if (type == AgentRuntimeDecisionType.FINAL_ANSWER) {
             parameters.put("required", List.of("answer"));
+        } else if (type == AgentRuntimeDecisionType.DETERMINISTIC_COMMAND) {
+            parameters.put("required", List.of("domain", "intent", "targetType"));
         } else if (requiresTarget(type) && properties.containsKey("target")) {
             parameters.put("required", List.of("target"));
         }
@@ -163,6 +196,7 @@ public final class AgentRuntimeProviderToolSchema {
         }
         return base + " Профиль каталога=" + catalog.profile().name()
                 + ", поколение=" + catalog.generation()
+                + runtimeModeDescription(catalog)
                 + ", отпечатокНабораИнструментов=" + catalog.toolsetFingerprint()
                 + ", toolsetFingerprint=" + catalog.toolsetFingerprint() + ".";
     }
@@ -179,15 +213,26 @@ public final class AgentRuntimeProviderToolSchema {
             case CALL_AGENT -> "Вызвать перечисленного исполняемого системного, инструментального или пользовательского агента.";
             case DELEGATE_TASK -> "Делегировать одну изолированную специализированную подзадачу только для чтения.";
             case CALL_PIPELINE -> "Вызвать перечисленный исполняемый конвейер.";
-            case CALL_RAG -> "Запросить дополнительные проектные, файловые или знаниевые доказательства.";
-            case FALLBACK_TO_WORKFLOW -> "Вернуться к прежнему рабочему процессу, когда цикл агентского режима не может безопасно продолжаться.";
+            case DETERMINISTIC_COMMAND -> "Execute a validated deterministic command DTO through the deterministic command router.";
+            case CALL_RAG -> "Запросить дополнительные проектные, файловые, TMS test-case или знаниевые доказательства.";
+            case CONTROLLED_STOP -> "Завершить runtime controlled final answer, когда запрос нельзя безопасно выполнить доступными возможностями.";
         };
         if (catalog == null) {
             return description;
         }
         return description + " Используй только замороженный набор инструментов хода: профиль=" + catalog.profile().name()
                 + ", поколение=" + catalog.generation()
+                + runtimeModeDescription(catalog)
                 + ", отпечаток=" + catalog.toolsetFingerprint()
                 + ", toolsetFingerprint=" + catalog.toolsetFingerprint() + ".";
+    }
+
+    private static String runtimeModeDescription(AgentCapabilityCatalog catalog) {
+        if (catalog == null || catalog.runtimeMode() == null) {
+            return "";
+        }
+        String fingerprint = catalog.toolsetSnapshot() == null ? "" : catalog.toolsetSnapshot().runtimeModeFingerprint();
+        return ", runtimeMode=" + catalog.runtimeMode().id()
+                + (fingerprint == null || fingerprint.isBlank() ? "" : ", modeFingerprint=" + fingerprint);
     }
 }

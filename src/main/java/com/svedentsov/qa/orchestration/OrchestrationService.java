@@ -9,6 +9,9 @@ import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+/**
+ * Описывает вложенный компонент Orchestration Service, используемый в контуре универсального агентского workflow.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor

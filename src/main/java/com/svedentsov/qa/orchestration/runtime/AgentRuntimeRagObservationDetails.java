@@ -1,5 +1,7 @@
 package com.svedentsov.qa.orchestration.runtime;
 
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
+
 import com.svedentsov.qa.rag.domain.model.RagAnswer;
 import com.svedentsov.qa.rag.domain.model.SourceCitation;
 
@@ -22,13 +24,19 @@ record AgentRuntimeRagObservationDetails(RagAnswer answer) {
     Map<String, Object> toMap() {
         List<SourceCitation> citations = answer == null ? null : answer.sourceCitations();
         Map<String, Object> details = new LinkedHashMap<>();
-        details.put("sourceCount", citations == null ? 0 : citations.size());
+        int sourceCount = citations == null ? 0 : citations.size();
+        details.put("sourceCount", sourceCount);
         details.put("sources", sourceDetails(citations));
         if (answer != null) {
             putText(details, "finalPrompt", answer.finalPrompt());
             putText(details, "modelName", answer.modelName());
             putIfPresent(details, "totalTokens", answer.totalTokens());
             putIfPresent(details, "durationMs", answer.durationMs());
+            if (sourceCount > 0 && answer.answer() != null && !answer.answer().isBlank()) {
+                details.put("terminalAnswer", true);
+                details.put("terminalAnswerReason", "CALL_RAG_SUCCESS_WITH_SOURCES");
+                details.put("evidenceType", "RAG_ANSWER");
+            }
         }
         return AgentRuntimeImmutableMaps.copyNestedNullableValues(details);
     }

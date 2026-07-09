@@ -1,6 +1,6 @@
 package com.svedentsov.qa.agent.executive.api;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.executive.api.dto.FinancialAnalysisRequest;
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,11 +21,11 @@ import java.util.List;
 @Tag(name = "Governance Agents")
 public class FinancialGovernorController {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
 
     @PostMapping("/analyze-roi")
     @Operation(summary = "Проанализировать затраты и ROI инженерных инициатив (AI CFO)")
     public Mono<List<AgentResult>> analyzeFinancials(@Valid @RequestBody FinancialAnalysisRequest request) {
-        return orchestratorService.invoke("financial-roi-analysis-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("financial-roi-analysis-pipeline", request.toAgentContext());
     }
 }

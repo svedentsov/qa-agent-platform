@@ -16,7 +16,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class ResearcherAgent implements ToolAgent {
 
-    private final ObjectProvider<AgentOrchestratorService> orchestratorProvider;
+    private final ObjectProvider<AgentPipelineExecutionService> orchestratorProvider;
 
     @Override
     public String getName() {
@@ -41,7 +41,7 @@ public class ResearcherAgent implements ToolAgent {
 
         AgentContext crawlerContext = new AgentContext(Map.of(WebCrawlerAgent.URL_KEY, url));
 
-        return orchestratorProvider.getObject().invokeSingle("web-crawler", crawlerContext)
+        return orchestratorProvider.getObject().runSingleAgent("web-crawler", crawlerContext)
                 .map(crawlerResult -> {
                     Map<String, Object> details = new java.util.HashMap<>(crawlerResult.details());
                     details.put("original_question", question);

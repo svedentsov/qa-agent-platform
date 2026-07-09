@@ -137,6 +137,8 @@ export const NormalizationWorkbenchPage: React.FC = () => {
     ));
     setIsDirty(false);
     setIsConfigDirty(false);
+    setSimulationError(null);
+    resetSimulation();
   };
 
   const recalculate = () => {

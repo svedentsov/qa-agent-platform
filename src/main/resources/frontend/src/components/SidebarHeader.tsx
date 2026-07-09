@@ -1,7 +1,7 @@
 import React, { FC, useEffect, useState } from 'react';
 import { Bot, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useRouter } from '../hooks/useRouter';
-import { useSidebarStore, syncSidebarClass } from '../state/useSidebarStore';
+import { syncSidebarClass, useSidebarStore } from '../state/useSidebarStore';
 import styles from './SidebarHeader.module.css';
 
 export const SidebarHeader: FC = () => {
@@ -9,35 +9,36 @@ export const SidebarHeader: FC = () => {
     const { isCollapsed, toggle } = useSidebarStore();
     const [isHovered, setIsHovered] = useState(false);
 
-    // Синхронизируем CSS-класс при изменении состояния и при загрузке
     useEffect(() => {
         syncSidebarClass(isCollapsed);
     }, [isCollapsed]);
 
-    const handleLogoClick = (e: React.MouseEvent) => {
-        e.preventDefault();
-        e.stopPropagation();
+    const handleLogoClick = (event: React.MouseEvent<HTMLButtonElement>) => {
+        event.preventDefault();
+        event.stopPropagation();
         toggle();
     };
 
-    const handleHeaderClick = (e: React.MouseEvent) => {
-        // Если клик был по logoBox, не навигируем
-        if ((e.target as HTMLElement).closest(`.${styles.logoBox}`)) {
+    const handleHeaderClick = (event: React.MouseEvent) => {
+        if ((event.target as HTMLElement).closest(`.${styles.logoBox}`)) {
             return;
         }
-        e.preventDefault();
+        event.preventDefault();
         navigate('/welcome');
     };
 
     return (
         <div className={styles.headerContainer}>
             <div className={styles.headerButton} onClick={handleHeaderClick} title="На главную">
-                <div 
+                <button
+                    type="button"
                     className={styles.logoBox}
                     onMouseEnter={() => setIsHovered(true)}
                     onMouseLeave={() => setIsHovered(false)}
                     onClick={handleLogoClick}
+                    aria-label={isCollapsed ? 'Развернуть панель' : 'Свернуть панель'}
                     title={isCollapsed ? 'Развернуть панель' : 'Свернуть панель'}
+                    data-button-height="auto"
                 >
                     {isHovered ? (
                         isCollapsed ? (
@@ -48,7 +49,7 @@ export const SidebarHeader: FC = () => {
                     ) : (
                         <Bot className={styles.logoIcon} />
                     )}
-                </div>
+                </button>
                 <div className={styles.infoBox}>
                     <span className={styles.projectName}>QA Agent Platform</span>
                     <span className={styles.projectPlan}>v1.1.2</span>

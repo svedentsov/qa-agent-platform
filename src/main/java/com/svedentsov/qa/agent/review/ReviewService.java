@@ -1,6 +1,6 @@
 package com.svedentsov.qa.agent.review;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.dynamic.ExecutionState;
 import com.svedentsov.qa.agent.dynamic.ExecutionStateRepository;
 import com.svedentsov.qa.shared.exception.ResourceNotFoundException;
@@ -18,7 +18,7 @@ import java.util.UUID;
 public class ReviewService {
 
     private final ExecutionStateRepository executionStateRepository;
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
 
     public Mono<Void> approve(UUID executionId) {
         log.info("Выполнение {} утверждено пользователем. Запуск возобновления...", executionId);

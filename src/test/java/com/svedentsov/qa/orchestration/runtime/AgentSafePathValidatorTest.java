@@ -28,12 +28,12 @@ class AgentSafePathValidatorTest {
         Path root = Path.of("build", "safe-root");
 
         AgentSafePathValidator.SafePathDecision accepted =
-                validator.resolveUnderRoot(root, "profiles/main.hermes.md", "profilePath");
+                validator.resolveUnderRoot(root, "profiles/main.agent.md", "profilePath");
         AgentSafePathValidator.SafePathDecision rejected =
-                validator.resolveUnderRoot(root, "../outside.hermes.md", "profilePath");
+                validator.resolveUnderRoot(root, "../outside.agent.md", "profilePath");
 
         assertThat(accepted.accepted()).isTrue();
-        assertThat(accepted.normalized()).endsWith(Path.of("build", "safe-root", "profiles", "main.hermes.md").toString());
+        assertThat(accepted.normalized()).endsWith(Path.of("build", "safe-root", "profiles", "main.agent.md").toString());
         assertThat(rejected.accepted()).isFalse();
         assertThat(rejected.reason()).isEqualTo("outside-root");
         assertThatThrownBy(rejected::requireAccepted)

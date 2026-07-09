@@ -9,6 +9,8 @@ import reactor.core.publisher.Mono;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -69,34 +71,41 @@ public class JiraMetricsFetcherAgent implements ToolAgent {
             ));
         }
 
+        String source = jiraMetricsClient.resolveMetricsSource(project);
         return jiraMetricsClient.fetchMetrics(project, startDate, endDate)
                 .map(metrics -> {
-                    String summary = String.format("Метрики Jira для проекта %s: %d задач, средний Cycle Time %.1f дня, " +
-                                    "средний Lead Time %.1f дня, throughput %d задач/неделю",
+                    String summary = String.format(Locale.ROOT, "Jira metrics fetched: source=%s, project=%s, totalIssues=%d, avgCycleTimeDays=%.1f, " +
+                                    "avgLeadTimeDays=%.1f, throughputPerWeek=%d, bugCount=%d",
+                            source,
                             project,
                             metrics.getTotalIssues(),
                             metrics.getAvgCycleTimeDays(),
                             metrics.getAvgLeadTimeDays(),
-                            metrics.getThroughputPerWeek());
+                            metrics.getThroughputPerWeek(),
+                            metrics.getBugCount());
 
                     log.info(summary);
+
+                    Map<String, Object> details = new LinkedHashMap<>();
+                    details.put("source", source);
+                    details.put("project", project);
+                    details.put("totalIssues", metrics.getTotalIssues());
+                    details.put("avgCycleTimeDays", metrics.getAvgCycleTimeDays());
+                    details.put("avgLeadTimeDays", metrics.getAvgLeadTimeDays());
+                    details.put("throughputPerWeek", metrics.getThroughputPerWeek());
+                    details.put("bugCount", metrics.getBugCount());
+                    details.put("avgTimeInStatus", metrics.getAvgTimeInStatus());
+                    details.put("issuesByType", metrics.getIssuesByType());
+                    details.put("issuesByPriority", metrics.getIssuesByPriority());
+                    details.put("issuesByStatus", metrics.getIssuesByStatus());
+                    details.put("periodStart", startDate.toString());
+                    details.put("periodEnd", endDate.toString());
 
                     return new AgentResult(
                             getName(),
                             AgentResult.Status.SUCCESS,
                             summary,
-                            Map.of(
-                                    "project", project,
-                                    "totalIssues", metrics.getTotalIssues(),
-                                    "avgCycleTimeDays", metrics.getAvgCycleTimeDays(),
-                                    "avgLeadTimeDays", metrics.getAvgLeadTimeDays(),
-                                    "throughputPerWeek", metrics.getThroughputPerWeek(),
-                                    "avgTimeInStatus", metrics.getAvgTimeInStatus(),
-                                    "issuesByType", metrics.getIssuesByType(),
-                                    "issuesByPriority", metrics.getIssuesByPriority(),
-                                    "periodStart", startDate.toString(),
-                                    "periodEnd", endDate.toString()
-                            )
+                            details
                     );
                 })
                 .onErrorResume(error -> {

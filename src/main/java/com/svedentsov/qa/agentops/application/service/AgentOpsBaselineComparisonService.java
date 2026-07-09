@@ -449,7 +449,7 @@ public class AgentOpsBaselineComparisonService {
 
     private List<BreadcrumbDto> breadcrumbs(ContextDto context) {
         return List.of(
-                new BreadcrumbDto("Тестирование ИИ-агентов", "/ai-agent-testing", false),
+                new BreadcrumbDto("Тестирование AI-агентов", "/ai-agent-testing", false),
                 new BreadcrumbDto("Сценарии", "/ai-agent-testing/scenarios", false),
                 new BreadcrumbDto(firstNonBlank(context.scenarioName(), "Сценарий"), null, false),
                 new BreadcrumbDto("Сравнение с эталоном", null, true)

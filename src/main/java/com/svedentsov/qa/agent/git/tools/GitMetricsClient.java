@@ -10,7 +10,14 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -26,6 +33,8 @@ import java.util.stream.Collectors;
 @Component
 @RequiredArgsConstructor
 public class GitMetricsClient {
+
+    private static final String GIT_LOG_FIELD_SEPARATOR = String.valueOf((char) 31);
 
     @Value("${git.provider:github}")
     private String provider;
@@ -53,6 +62,11 @@ public class GitMetricsClient {
      * Получает список Pull Requests.
      */
     public Flux<PullRequestMetrics> fetchPullRequests(String repository, Instant startDate, Instant endDate) {
+        Path localRepository = resolveLocalRepository(repository);
+        if (localRepository != null) {
+            return fetchLocalGitChanges(localRepository, startDate, endDate);
+        }
+
         switch (provider.toLowerCase()) {
             case "github":
                 return fetchGitHubPRs(repository, startDate, endDate);
@@ -63,6 +77,80 @@ public class GitMetricsClient {
             default:
                 return Flux.empty();
         }
+    }
+
+    private Path resolveLocalRepository(String repository) {
+        if (repository == null || repository.isBlank()) {
+            return null;
+        }
+        String candidate = repository.startsWith("local:")
+                ? repository.substring("local:".length())
+                : repository;
+        if ("local".equalsIgnoreCase(candidate)) {
+            candidate = ".";
+        }
+        try {
+            Path path = Path.of(candidate).toAbsolutePath().normalize();
+            if (Files.isDirectory(path) && isGitRepository(path)) {
+                return path;
+            }
+        } catch (Exception ignored) {
+            return null;
+        }
+        return null;
+    }
+
+    private boolean isGitRepository(Path path) {
+        try {
+            GitCommandResult result = runGit(path, "rev-parse", "--is-inside-work-tree");
+            return result.exitCode() == 0 && result.stdout().trim().equals("true");
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private Flux<PullRequestMetrics> fetchLocalGitChanges(Path repositoryPath, Instant startDate, Instant endDate) {
+        return Mono.fromCallable(() -> readLocalGitChanges(repositoryPath, startDate, endDate))
+                .subscribeOn(Schedulers.boundedElastic())
+                .flatMapMany(Flux::fromIterable);
+    }
+
+    private List<PullRequestMetrics> readLocalGitChanges(Path repositoryPath, Instant startDate, Instant endDate) throws IOException, InterruptedException {
+        GitCommandResult branchResult = runGit(repositoryPath, "rev-parse", "--abbrev-ref", "HEAD");
+        String targetBranch = branchResult.exitCode() == 0 && !branchResult.stdout().isBlank()
+                ? branchResult.stdout().trim()
+                : "HEAD";
+
+        GitCommandResult logResult = runGit(
+                repositoryPath,
+                "log",
+                "--since=" + startDate,
+                "--until=" + endDate,
+                "--date=iso-strict",
+                "--numstat",
+                "--pretty=format:--COMMIT--%x1f%H%x1f%an%x1f%aI%x1f%s"
+        );
+        if (logResult.exitCode() != 0) {
+            throw new IOException("git log failed: " + logResult.stderr());
+        }
+
+        List<PullRequestMetrics> changes = new ArrayList<>();
+        LocalGitChange current = null;
+        int index = 1;
+        for (String line : logResult.stdout().split("\\R")) {
+            if (line.startsWith("--COMMIT--")) {
+                if (current != null) {
+                    changes.add(current.toMetrics(index++, targetBranch));
+                }
+                current = LocalGitChange.fromCommitLine(line);
+            } else if (current != null && !line.isBlank()) {
+                current.addNumstat(line);
+            }
+        }
+        if (current != null) {
+            changes.add(current.toMetrics(index, targetBranch));
+        }
+        return changes;
     }
 
     /**
@@ -365,5 +453,98 @@ public class GitMetricsClient {
         }
 
         return prs;
+    }
+
+    private GitCommandResult runGit(Path repositoryPath, String... args) throws IOException, InterruptedException {
+        List<String> command = new ArrayList<>();
+        command.add("git");
+        command.add("-C");
+        command.add(repositoryPath.toString());
+        command.addAll(List.of(args));
+
+        Process process = new ProcessBuilder(command)
+                .redirectErrorStream(false)
+                .start();
+        String stdout;
+        String stderr;
+        try (BufferedReader out = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8));
+             BufferedReader err = new BufferedReader(new InputStreamReader(process.getErrorStream(), StandardCharsets.UTF_8))) {
+            stdout = out.lines().collect(Collectors.joining(System.lineSeparator()));
+            stderr = err.lines().collect(Collectors.joining(System.lineSeparator()));
+        }
+        int exitCode = process.waitFor();
+        return new GitCommandResult(exitCode, stdout, stderr);
+    }
+
+    private record GitCommandResult(int exitCode, String stdout, String stderr) {
+    }
+
+    private static class LocalGitChange {
+        private final String hash;
+        private final String author;
+        private final Instant committedAt;
+        private final String subject;
+        private int additions;
+        private int deletions;
+        private int changedFiles;
+
+        private LocalGitChange(String hash, String author, Instant committedAt, String subject) {
+            this.hash = hash;
+            this.author = author;
+            this.committedAt = committedAt;
+            this.subject = subject;
+        }
+
+        private static LocalGitChange fromCommitLine(String line) {
+            String[] parts = line.split(GIT_LOG_FIELD_SEPARATOR, 5);
+            String hash = parts.length > 1 ? parts[1] : "unknown";
+            String author = parts.length > 2 ? parts[2] : "unknown";
+            Instant committedAt = parts.length > 3 ? Instant.parse(parts[3]) : Instant.EPOCH;
+            String subject = parts.length > 4 ? parts[4] : "local git change";
+            return new LocalGitChange(hash, author, committedAt, subject);
+        }
+
+        private void addNumstat(String line) {
+            String[] parts = line.split("\\t");
+            if (parts.length < 3) {
+                return;
+            }
+            additions += parseNumstat(parts[0]);
+            deletions += parseNumstat(parts[1]);
+            changedFiles++;
+        }
+
+        private int parseNumstat(String value) {
+            if (value == null || value.equals("-")) {
+                return 0;
+            }
+            try {
+                return Integer.parseInt(value);
+            } catch (NumberFormatException ignored) {
+                return 0;
+            }
+        }
+
+        private PullRequestMetrics toMetrics(int index, String targetBranch) {
+            return PullRequestMetrics.builder()
+                    .prId(hash)
+                    .prNumber(index)
+                    .title(subject)
+                    .author(author)
+                    .status(PullRequestMetrics.PRStatus.MERGED)
+                    .createdAt(committedAt)
+                    .updatedAt(committedAt)
+                    .closedAt(committedAt)
+                    .timeToMergeMs(0L)
+                    .commentsCount(0)
+                    .reviewCommentsCount(0)
+                    .additions(additions)
+                    .deletions(deletions)
+                    .changedFiles(changedFiles)
+                    .sourceBranch(hash.length() > 12 ? hash.substring(0, 12) : hash)
+                    .targetBranch(targetBranch)
+                    .webUrl("")
+                    .build();
+        }
     }
 }

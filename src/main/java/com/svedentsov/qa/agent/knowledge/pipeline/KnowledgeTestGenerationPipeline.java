@@ -1,7 +1,7 @@
 package com.svedentsov.qa.agent.knowledge.pipeline;
 
 import com.svedentsov.qa.agent.AgentContext;
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.knowledge.domain.DocumentationAnalyzerAgent;
 import com.svedentsov.qa.agent.knowledge.domain.KnowledgeToTestAgent;
@@ -32,7 +32,7 @@ import java.util.concurrent.TimeoutException;
 @Slf4j
 public class KnowledgeTestGenerationPipeline {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
     private final KnowledgePageRepository knowledgePageRepository;
     private final KnowledgeTraceabilityService traceabilityService;
     private final TestCaseManagementService testCaseManagementService;
@@ -112,7 +112,7 @@ public class KnowledgeTestGenerationPipeline {
                 DocumentationAnalyzerAgent.ANALYSIS_TYPE_KEY, "FULL"
         ));
 
-        return orchestratorService.invokeSingle("documentation-analyzer-agent", context)
+        return orchestratorService.runSingleAgent("documentation-analyzer-agent", context)
                 .map(result -> {
                     if (result.status() == AgentResult.Status.FAILURE) {
                         throw new PipelineException("Анализ документации не удался: " + result.summary());
@@ -148,7 +148,7 @@ public class KnowledgeTestGenerationPipeline {
                 KnowledgeToTestAgent.KNOWLEDGE_PAGE_ID_KEY, request.knowledgePageId()
         ));
 
-        return orchestratorService.invokeSingle("knowledge-to-test-agent", context)
+        return orchestratorService.runSingleAgent("knowledge-to-test-agent", context)
                 .map(result -> {
                     if (result.status() == AgentResult.Status.FAILURE) {
                         throw new PipelineException("Генерация тестов не удалась: " + result.summary());

@@ -56,13 +56,6 @@ public class PromptService {
                     if (baseName.equals("test-case-generation")) {
                         defaultPromptContentCache.put("test-case-generator", content);
                     }
-                    if (baseName.equals("plan-correction")) {
-                        defaultPromptContentCache.put("planCorrectionPrompt", content);
-                    }
-                    if (baseName.equals("test-case-detail")) {
-                        defaultPromptContentCache.put("testCaseDetailPrompt", content);
-                        defaultPromptContentCache.put("test-detail", content);
-                    }
                     if (baseName.equals("test-case-draft")) {
                         defaultPromptContentCache.put("test-case-draft-generator", content);
                         defaultPromptContentCache.put("test-draft", content);

@@ -66,6 +66,9 @@ final class ScheduledAgentRuntimeLeaseRegistry {
         return Duration.ofMillis(timeoutMs);
     }
 
+    /**
+     * Хранит компактный набор данных Scheduled Run Lease, передаваемый внутри контура планировщика agent runtime.
+     */
     private record ScheduledRunLease(UUID runId, Instant claimedAt, Instant heartbeatAt, Instant expiresAt) {
     }
 }

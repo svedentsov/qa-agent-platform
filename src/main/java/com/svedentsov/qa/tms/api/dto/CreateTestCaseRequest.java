@@ -19,9 +19,6 @@ public record CreateTestCaseRequest(
         @JsonProperty("sourceId")
         UUID sourceId,  // опционально - может быть null при ручном создании
 
-        @JsonProperty("checklistDraftId")
-        UUID checklistDraftId,  // опционально - если создается из черновика
-
         @NotBlank(message = "Название тест-кейса обязательно")
         String title,
 

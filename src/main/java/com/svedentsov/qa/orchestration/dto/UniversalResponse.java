@@ -17,6 +17,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * Задает локальный контракт Universal Response для контура DTO универсального orchestration API.
+ */
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
 @JsonSubTypes({
         @JsonSubTypes.Type(value = UniversalResponse.TaskStarted.class, name = "task_started"),
@@ -33,20 +36,38 @@ import java.util.UUID;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public sealed interface UniversalResponse {
 
+    /**
+     * Хранит компактный набор данных Task Started, передаваемый внутри контура DTO универсального orchestration API.
+     */
     record TaskStarted(UUID taskId) implements UniversalResponse {
     }
 
+    /**
+     * Хранит компактный набор данных Status Update, передаваемый внутри контура DTO универсального orchestration API.
+     */
     record StatusUpdate(String text) implements UniversalResponse {
     }
 
+    /**
+     * Хранит компактный набор данных Thinking Thought, передаваемый внутри контура DTO универсального orchestration API.
+     */
     record ThinkingThought(String stepName, ThoughtStatus status) implements UniversalResponse {
     }
 
+    /**
+     * Перечисляет допустимые значения Thought Status для контура DTO универсального orchestration API.
+     */
     enum ThoughtStatus {RUNNING, COMPLETED}
 
+    /**
+     * Хранит компактный набор данных Content, передаваемый внутри контура DTO универсального orchestration API.
+     */
     record Content(String text) implements UniversalResponse {
     }
 
+    /**
+     * Хранит компактный набор данных Sources, передаваемый внутри контура DTO универсального orchestration API.
+     */
     record Sources(List<SourceCitation> sources, List<QueryFormationStep> queryFormationHistory,
                    String finalPrompt) implements UniversalResponse {
         public Sources {
@@ -55,24 +76,42 @@ public sealed interface UniversalResponse {
         }
     }
 
+    /**
+     * Хранит компактный набор данных Workflow Trace, передаваемый внутри контура DTO универсального orchestration API.
+     */
     record WorkflowTrace(String event, String message, Map<String, Object> details) implements UniversalResponse {
         public WorkflowTrace {
             details = immutableObjectMapOrNull(details);
         }
     }
 
+    /**
+     * Хранит компактный набор данных Code, передаваемый внутри контура DTO универсального orchestration API.
+     */
     record Code(String generatedCode, String language, String finalPrompt) implements UniversalResponse {
     }
 
+    /**
+     * Хранит компактный набор данных Bug Analysis, передаваемый внутри контура DTO универсального orchestration API.
+     */
     record BugAnalysis(BugAnalysisReport analysis) implements UniversalResponse {
     }
 
+    /**
+     * Хранит компактный набор данных Done, передаваемый внутри контура DTO универсального orchestration API.
+     */
     record Done(String message) implements UniversalResponse {
     }
 
+    /**
+     * Хранит компактный набор данных Error, передаваемый внутри контура DTO универсального orchestration API.
+     */
     record Error(String message) implements UniversalResponse {
     }
 
+    /**
+     * Хранит компактный набор данных Statistics, передаваемый внутри контура DTO универсального orchestration API.
+     */
     @Schema(description = "Метрики генерации (модель, скорость, токены)")
     record Statistics(
             String model,

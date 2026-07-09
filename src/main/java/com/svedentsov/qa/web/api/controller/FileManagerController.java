@@ -1,15 +1,11 @@
 package com.svedentsov.qa.web.api.controller;
 
-import com.svedentsov.qa.web.api.dto.GenerateTestsFromFileRequest;
-import com.svedentsov.qa.web.api.dto.GeneratedTestCaseResponse;
 import com.svedentsov.qa.web.api.dto.UpdateFileMimeTypeRequest;
 import com.svedentsov.qa.web.api.dto.UpdateFileSpaceRequest;
 import com.svedentsov.qa.web.application.service.FileManagerService;
-import com.svedentsov.qa.web.application.service.FileTestGenerationService;
 import com.svedentsov.qa.web.domain.model.FileMetadata;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -32,8 +28,6 @@ import java.util.UUID;
 public class FileManagerController {
 
     private final FileManagerService fileManagerService;
-    private final FileTestGenerationService fileTestGenerationService;
-
     @GetMapping
     @Operation(summary = "Получить список файлов с пагинацией, сортировкой и поиском")
     public Mono<Page<FileMetadata>> listFiles(
@@ -108,19 +102,6 @@ public class FileManagerController {
     public Mono<ResponseEntity<Void>> reindexFile(@PathVariable UUID fileId) {
         return fileManagerService.reindexFile(fileId)
                 .thenReturn(ResponseEntity.ok().build());
-    }
-
-    @PostMapping("/{fileId}/generate-tests")
-    @Operation(summary = "Сгенерировать тест-кейсы из файла")
-    public Mono<ResponseEntity<GeneratedTestCaseResponse>> generateTestsFromFile(
-            @PathVariable UUID fileId,
-            @Valid @RequestBody GenerateTestsFromFileRequest request) {
-        // Убеждаемся, что fileId в пути совпадает с fileId в теле запроса
-        if (!fileId.equals(request.fileId())) {
-            return Mono.just(ResponseEntity.badRequest().build());
-        }
-        return fileTestGenerationService.generateTestsFromFile(request)
-                .map(ResponseEntity::ok);
     }
 
     @PutMapping("/{fileId}/project")

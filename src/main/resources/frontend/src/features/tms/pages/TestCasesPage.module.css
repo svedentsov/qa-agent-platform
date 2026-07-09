@@ -117,3 +117,22 @@
 .primaryButton:hover {
     opacity: 0.9;
 }
+
+@media (max-width: 768px) {
+    .pageWrapper {
+        overflow: hidden;
+    }
+
+    .layout {
+        flex-direction: column;
+        overflow-x: hidden;
+        overflow-y: auto;
+    }
+
+    .content {
+        flex: 1 1 auto;
+        width: 100%;
+        min-height: 0;
+        overflow: hidden;
+    }
+}

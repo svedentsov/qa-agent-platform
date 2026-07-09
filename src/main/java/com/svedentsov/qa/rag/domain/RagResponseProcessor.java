@@ -70,8 +70,8 @@ public class RagResponseProcessor {
             return answer;
         }
         List<SourceText> sources = documents.stream()
-                .map(document -> new SourceText(document.getText(), sourceId(document.getMetadata())))
-                .toList();
+            .map(document -> new SourceText(document.getText(), sourceId(document.getMetadata())))
+            .toList();
         return stabilizeFinalAnswer(answer, sources, query);
     }
 
@@ -80,8 +80,8 @@ public class RagResponseProcessor {
             return answer;
         }
         List<SourceText> sources = citations.stream()
-                .map(citation -> new SourceText(citation.textSnippet(), citation.chunkId()))
-                .toList();
+            .map(citation -> new SourceText(citation.textSnippet(), citation.chunkId()))
+            .toList();
         return stabilizeFinalAnswer(answer, sources, query);
     }
 
@@ -144,9 +144,9 @@ public class RagResponseProcessor {
             String sourceValue = matcher.group().trim();
             String number = sourceValue.replaceAll("(?i)\\s*requests\\s+per\\s+minute", "");
             List<String> localizedVariants = List.of(
-                    number + " запросов в минуту",
-                    number + " запроса в минуту",
-                    number + " запрос в минуту"
+                number + " запросов в минуту",
+                number + " запроса в минуту",
+                number + " запрос в минуту"
             );
             for (String localizedVariant : localizedVariants) {
                 if (stabilized.contains(localizedVariant)) {
@@ -216,8 +216,8 @@ public class RagResponseProcessor {
                 String token = matcher.group(1);
                 if (!answer.contains(token) && missingTokenLines.stream().noneMatch(line -> line.contains(token))) {
                     String citation = source.citationId() == null || source.citationId().isBlank()
-                            ? ""
-                            : " [[" + source.citationId() + "]]";
+                        ? ""
+                        : " [[" + source.citationId() + "]]";
                     missingTokenLines.add("Exact token: " + token + citation + ".");
                 }
             }
@@ -241,8 +241,8 @@ public class RagResponseProcessor {
                 String owner = matcher.group(1).trim();
                 if (!answer.contains(owner) && missingOwnerLines.stream().noneMatch(line -> line.contains(owner))) {
                     String citation = source.citationId() == null || source.citationId().isBlank()
-                            ? ""
-                            : " [[" + source.citationId() + "]]";
+                        ? ""
+                        : " [[" + source.citationId() + "]]";
                     missingOwnerLines.add("Owner: " + owner + citation + ".");
                 }
             }
@@ -287,11 +287,11 @@ public class RagResponseProcessor {
     }
 
     private void appendMissingField(
-            String answer,
-            List<SourceText> sources,
-            Pattern fieldPattern,
-            String label,
-            List<String> missingLines
+        String answer,
+        List<SourceText> sources,
+        Pattern fieldPattern,
+        String label,
+        List<String> missingLines
     ) {
         for (SourceText source : sources) {
             String sourceText = source.text();
@@ -303,8 +303,8 @@ public class RagResponseProcessor {
                 String value = matcher.group(1).trim();
                 if (!answer.contains(value) && missingLines.stream().noneMatch(line -> line.contains(value))) {
                     String citation = source.citationId() == null || source.citationId().isBlank()
-                            ? ""
-                            : " [[" + source.citationId() + "]]";
+                        ? ""
+                        : " [[" + source.citationId() + "]]";
                     missingLines.add(label + ": " + value + citation + ".");
                 }
             }
@@ -326,8 +326,8 @@ public class RagResponseProcessor {
                     String value = "Plan " + plan + " SLA: " + sla + ", owner " + owner;
                     if (missingLines.stream().noneMatch(line -> line.contains(value))) {
                         String citation = source.citationId() == null || source.citationId().isBlank()
-                                ? ""
-                                : " [[" + source.citationId() + "]]";
+                            ? ""
+                            : " [[" + source.citationId() + "]]";
                         missingLines.add(value + citation + ".");
                     }
                 }
@@ -341,11 +341,11 @@ public class RagResponseProcessor {
         }
         String lower = query.toLowerCase();
         return lower.contains("token")
-                || lower.contains("exact")
-                || lower.contains("токен")
-                || lower.contains("точн")
-                || lower.contains("код")
-                || lower.contains("идентификатор");
+            || lower.contains("exact")
+            || lower.contains("токен")
+            || lower.contains("точн")
+            || lower.contains("код")
+            || lower.contains("идентификатор");
     }
 
     private boolean shouldSurfaceOwner(String query) {
@@ -358,10 +358,10 @@ public class RagResponseProcessor {
 
     private String unescapeJsonString(String value) {
         return value
-                .replace("\\n", "\n")
-                .replace("\\t", "\t")
-                .replace("\\\"", "\"")
-                .replace("\\\\", "\\");
+            .replace("\\n", "\n")
+            .replace("\\t", "\t")
+            .replace("\\\"", "\"")
+            .replace("\\\\", "\\");
     }
 
     private String withLocalizedDecimalSeparator(String value) {

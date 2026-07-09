@@ -76,7 +76,7 @@ class RagFastPathGoldenBenchmarkTest {
         documentsBySource = fixture.documents().stream()
                 .collect(Collectors.toMap(GoldenDocument::sourceName, document -> document, (a, b) -> a, LinkedHashMap::new));
 
-        FastRagEligibilityPolicy eligibilityPolicy = new FastRagEligibilityPolicy(true, 240, 4);
+        FastRagEligibilityPolicy eligibilityPolicy = new FastRagEligibilityPolicy(true, 240, 2048, 4);
         FastRagDocumentProvider documentProvider = new FastRagDocumentProvider(
                 eligibilityPolicy,
                 knowledgeBaseService,

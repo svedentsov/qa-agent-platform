@@ -18,7 +18,7 @@ export * as conversationalDataApi from './api/conversationalDataApi';
 export { useTestCasesStore } from './useTestCasesStore';
 
 // Hooks
-export { useProjectId, useDraftId, useTestCaseId } from './hooks/useTestCaseParams';
+export { useProjectId, useTestCaseId } from './hooks/useTestCaseParams';
 
 // Components
 export { StatusBadge } from './components/StatusBadge';
@@ -42,6 +42,4 @@ export { ConversationalDataModal } from './components/ConversationalDataModal';
 
 // Pages
 export { TestCasesPage } from './pages/TestCasesPage';
-export { DraftEditorPage } from './pages/DraftEditorPage';
-export { DraftDetailPage } from './pages/DraftDetailPage';
 export { TestCaseUnifiedPage } from './pages/TestCaseUnifiedPage';

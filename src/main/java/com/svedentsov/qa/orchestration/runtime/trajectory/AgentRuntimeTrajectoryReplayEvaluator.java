@@ -1,6 +1,6 @@
 package com.svedentsov.qa.orchestration.runtime.trajectory;
 
-import com.svedentsov.qa.orchestration.runtime.AgentRuntimeDecisionArgumentsSnapshot;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
 
 import java.time.Instant;
 import java.util.ArrayList;

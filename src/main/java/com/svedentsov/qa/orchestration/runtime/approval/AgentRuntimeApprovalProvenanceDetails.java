@@ -1,6 +1,6 @@
 package com.svedentsov.qa.orchestration.runtime.approval;
 
-import com.svedentsov.qa.orchestration.runtime.AgentRuntimeDecision;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeImmutableMaps;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeIsolationEnvelope;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeRedactor;

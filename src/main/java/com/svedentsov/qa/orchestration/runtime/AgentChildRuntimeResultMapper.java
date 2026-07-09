@@ -1,5 +1,7 @@
 package com.svedentsov.qa.orchestration.runtime;
 
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
+
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.orchestration.AgentResultText;
 
@@ -81,7 +83,7 @@ final class AgentChildRuntimeResultMapper {
         if (lastObservation != null && lastObservation.status() == AgentRuntimeObservation.Status.PENDING_APPROVAL) {
             return AgentRuntimeObservation.Status.PENDING_APPROVAL;
         }
-        if (result.fallbackToWorkflow() || !hasText(result.finalAnswer())) {
+        if (!result.completed()) {
             return AgentRuntimeObservation.Status.FAILURE;
         }
         if (lastObservation != null && lastObservation.status() == AgentRuntimeObservation.Status.FAILURE) {
@@ -97,8 +99,8 @@ final class AgentChildRuntimeResultMapper {
         if (lastObservation != null && hasText(lastObservation.summary())) {
             return lastObservation.summary();
         }
-        if (result.fallbackToWorkflow()) {
-            return "Дочерняя среда выполнения перешла в резервный сценарий до получения результата.";
+        if (result.incomplete()) {
+            return "Дочерняя среда выполнения завершилась без полного результата.";
         }
         return "Дочерняя среда выполнения завершилась без пользовательского результата.";
     }

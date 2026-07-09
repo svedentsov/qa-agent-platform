@@ -3,6 +3,7 @@ import { PipelineExecutionEvent, PipelineEventType } from '../types';
 
 interface UsePipelineEventsOptions {
   executionId?: string;
+  enabled?: boolean;
   onEvent?: (event: PipelineExecutionEvent) => void;
   onCompleted?: (event: PipelineExecutionEvent) => void;
   onFailed?: (event: PipelineExecutionEvent) => void;
@@ -30,6 +31,7 @@ const API_BASE_URL = import.meta.env.VITE_API_URL || '';
 export const usePipelineEvents = (options: UsePipelineEventsOptions = {}): UsePipelineEventsReturn => {
   const {
     executionId,
+    enabled = true,
     onEvent,
     onCompleted,
     onFailed,
@@ -144,14 +146,30 @@ export const usePipelineEvents = (options: UsePipelineEventsOptions = {}): UsePi
   }, []);
 
   const reconnect = useCallback(() => {
+    if (!enabled) {
+      return;
+    }
     disconnect();
     setReconnectAttempts(0);
     connect();
-  }, [disconnect, connect]);
+  }, [disconnect, connect, enabled]);
 
   const clearEvents = useCallback(() => setEvents([]), []);
 
   useEffect(() => {
+    if (!enabled) {
+      disconnect();
+      setError(null);
+    }
+  }, [enabled, disconnect]);
+
+  useEffect(() => {
+    if (!enabled) {
+      disconnect();
+      setError(null);
+      return;
+    }
+
     connect();
 
     return () => {

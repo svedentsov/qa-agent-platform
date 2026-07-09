@@ -1,6 +1,6 @@
 import React, { FC, useState, useEffect, useRef, useCallback } from 'react';
 import * as ReactDOM from 'react-dom';
-import { Trash2, MoreVertical, Download, Loader2, Book, FileText, Play, FolderPlus } from 'lucide-react';
+import { Trash2, MoreVertical, Download, Loader2, Book, FileText, FolderPlus } from 'lucide-react';
 import { UnifiedItem } from '../types';
 import { StatusBadge } from './StatusBadge';
 import { formatFileSize } from '../../../utils/formatters';
@@ -136,7 +136,7 @@ export const UnifiedRow: FC<UnifiedRowProps> = ({
         <div className={`${styles.actionMenuDropdown} action-menu-root`} style={{ top: menuPosition.top, left: menuPosition.left }}>
             {item.type === 'page' && onGenerateTests && (
                 <button className={`${styles.actionMenuItem} ${styles.actionMenuItemPrimary}`} onClick={(e) => { e.stopPropagation(); onGenerateTests(); setIsMenuOpen(false); }} type="button" data-button-height="auto">
-                    <Play size={14} /><span>Сгенерировать тесты</span>
+                    <FolderPlus size={14} /><span>Импортировать в проект</span>
                 </button>
             )}
             {item.type === 'file' && onLinkToProject && (
@@ -146,7 +146,7 @@ export const UnifiedRow: FC<UnifiedRowProps> = ({
             )}
             {item.type === 'file' && onGenerateTests && (
                 <button className={`${styles.actionMenuItem} ${styles.actionMenuItemPrimary}`} onClick={(e) => { e.stopPropagation(); onGenerateTests(); setIsMenuOpen(false); }} type="button" data-button-height="auto">
-                    <Play size={14} /><span>Сгенерировать тесты</span>
+                    <FolderPlus size={14} /><span>Импортировать в проект</span>
                 </button>
             )}
             <button className={styles.actionMenuItem} onClick={(e) => { handleDownload(e); setIsMenuOpen(false); }} disabled={isDownloading} type="button" data-button-height="auto">
@@ -163,7 +163,7 @@ export const UnifiedRow: FC<UnifiedRowProps> = ({
         <div className={`${styles.actionMenuDropdown} dropdown-menu-root`} style={{ top: dropdownPosition.top, left: dropdownPosition.left }}>
             {item.type === 'page' && onGenerateTests && (
                 <button className={`${styles.actionMenuItem} ${styles.actionMenuItemPrimary}`} onClick={(e) => { e.stopPropagation(); onGenerateTests(); setIsDropdownOpen(false); }} type="button" data-button-height="auto">
-                    <Play size={14} /><span>Сгенерировать тесты</span>
+                    <FolderPlus size={14} /><span>Импортировать в проект</span>
                 </button>
             )}
             {item.type === 'file' && onLinkToProject && (
@@ -173,7 +173,7 @@ export const UnifiedRow: FC<UnifiedRowProps> = ({
             )}
             {item.type === 'file' && onGenerateTests && (
                 <button className={`${styles.actionMenuItem} ${styles.actionMenuItemPrimary}`} onClick={(e) => { e.stopPropagation(); onGenerateTests(); setIsDropdownOpen(false); }} type="button" data-button-height="auto">
-                    <Play size={14} /><span>Сгенерировать тесты</span>
+                    <FolderPlus size={14} /><span>Импортировать в проект</span>
                 </button>
             )}
             <button className={styles.actionMenuItem} onClick={(e) => { handleDownload(e); setIsDropdownOpen(false); }} disabled={isDownloading} type="button" data-button-height="auto">

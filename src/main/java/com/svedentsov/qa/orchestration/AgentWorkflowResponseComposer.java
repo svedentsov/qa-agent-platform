@@ -1,6 +1,6 @@
 package com.svedentsov.qa.orchestration;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 
 import java.util.LinkedHashMap;
@@ -8,6 +8,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+/**
+ * Описывает вложенный компонент Agent Workflow Response Composer, используемый в контуре универсального агентского workflow.
+ */
 final class AgentWorkflowResponseComposer {
 
     String summarizeResults(List<AgentResult> results) {
@@ -46,7 +49,7 @@ final class AgentWorkflowResponseComposer {
             return List.of();
         }
         return results.stream()
-                .filter(result -> !AgentOrchestratorService.WORKFLOW_TRACE_AGENT.equals(result.agentName()))
+                .filter(result -> !AgentPipelineExecutionService.PIPELINE_TRACE_AGENT.equals(result.agentName()))
                 .toList();
     }
 

@@ -11,6 +11,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * Хранит компактный набор данных Prompt Usage DTO, передаваемый внутри контура DTO универсального orchestration API.
+ */
 @Schema(description = "Метаданные пользовательского промпта, примененного к сообщению чата")
 public record PromptUsageDto(
         @Schema(description = "Идентификатор пользовательского промпта")

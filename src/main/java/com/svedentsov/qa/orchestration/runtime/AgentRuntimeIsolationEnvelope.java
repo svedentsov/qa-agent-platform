@@ -2,6 +2,7 @@ package com.svedentsov.qa.orchestration.runtime;
 
 import com.svedentsov.qa.orchestration.dto.InteractionMode;
 import com.svedentsov.qa.orchestration.dto.UniversalRequest;
+import com.svedentsov.qa.orchestration.runtime.mode.AgentRuntimeModeResolution;
 import com.svedentsov.qa.shared.security.RequestIdentity;
 
 import java.util.List;
@@ -26,7 +27,10 @@ public record AgentRuntimeIsolationEnvelope(
         List<String> authorizedProjectIds,
         InteractionMode mode,
         CapabilityProfile capabilityProfile,
-        String requestSource
+        String requestSource,
+        String runtimeModeId,
+        String runtimeModeFingerprint,
+        String runtimeModeSelectedBy
 ) {
 
     public AgentRuntimeIsolationEnvelope {
@@ -36,6 +40,42 @@ public record AgentRuntimeIsolationEnvelope(
         authorizedProjectIds = List.copyOf(authorizedProjectIds == null ? List.of() : authorizedProjectIds);
         capabilityProfile = capabilityProfile == null ? CapabilityProfile.CHAT : capabilityProfile;
         requestSource = hasText(requestSource) ? requestSource.trim() : "universal";
+        runtimeModeId = hasText(runtimeModeId) ? runtimeModeId.trim() : "";
+        runtimeModeFingerprint = hasText(runtimeModeFingerprint) ? runtimeModeFingerprint.trim() : "";
+        runtimeModeSelectedBy = hasText(runtimeModeSelectedBy) ? runtimeModeSelectedBy.trim() : "";
+    }
+
+    public AgentRuntimeIsolationEnvelope(
+            UUID sessionId,
+            String username,
+            String userId,
+            List<String> roles,
+            List<String> permissions,
+            String tenantId,
+            String projectId,
+            List<String> authorizedTenantIds,
+            List<String> authorizedProjectIds,
+            InteractionMode mode,
+            CapabilityProfile capabilityProfile,
+            String requestSource
+    ) {
+        this(
+                sessionId,
+                username,
+                userId,
+                roles,
+                permissions,
+                tenantId,
+                projectId,
+                authorizedTenantIds,
+                authorizedProjectIds,
+                mode,
+                capabilityProfile,
+                requestSource,
+                "",
+                "",
+                ""
+        );
     }
 
     public static AgentRuntimeIsolationEnvelope from(UniversalRequest request, RequestIdentity identity) {
@@ -54,7 +94,33 @@ public record AgentRuntimeIsolationEnvelope(
                 projectIds,
                 request == null ? null : request.mode(),
                 profile,
-                "universal"
+                "universal",
+                "",
+                "",
+                ""
+        );
+    }
+
+    public AgentRuntimeIsolationEnvelope withRuntimeMode(AgentRuntimeModeResolution resolution) {
+        if (resolution == null) {
+            return this;
+        }
+        return new AgentRuntimeIsolationEnvelope(
+                sessionId,
+                username,
+                userId,
+                roles,
+                permissions,
+                tenantId,
+                projectId,
+                authorizedTenantIds,
+                authorizedProjectIds,
+                mode,
+                resolution.effectiveMode().compatibilityProfile(),
+                requestSource,
+                resolution.effectiveMode().id(),
+                resolution.fingerprint(),
+                resolution.selectedBy().name()
         );
     }
 

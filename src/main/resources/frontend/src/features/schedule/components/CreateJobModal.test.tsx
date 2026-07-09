@@ -100,4 +100,25 @@ describe('CreateJobModal', () => {
     await waitFor(() => expect(scheduleApi.createJob).toHaveBeenCalled());
     expect(scheduleApi.executeJob).toHaveBeenCalledWith(42);
   });
+
+  it('отправляет first-class поля режима NO_AGENT в preview payload', async () => {
+    vi.mocked(scheduleApi.previewJob).mockResolvedValue(preview);
+
+    renderModal();
+
+    await waitFor(() => expect(scheduleApi.previewJob).toHaveBeenCalled());
+
+    fireEvent.click(screen.getByRole('button', { name: 'NO_AGENT' }));
+    fireEvent.change(screen.getByPlaceholderText('com.example.DeterministicHandler'), {
+      target: { value: 'com.example.NoAgentHandler' },
+    });
+
+    await waitFor(() => {
+      const payload = vi.mocked(scheduleApi.previewJob).mock.calls.at(-1)?.[0];
+      expect(payload?.executionMode).toBe('NO_AGENT');
+      expect(payload?.deterministicHandlerClass).toBe('com.example.NoAgentHandler');
+      expect(payload?.deterministicParameters).toBe('{}');
+      expect(payload?.gateHandlerClass).toBeNull();
+    });
+  });
 });

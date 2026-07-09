@@ -9,6 +9,9 @@ import reactor.core.publisher.Mono;
 
 import java.util.UUID;
 
+/**
+ * Задает локальный контракт Intent Handler для контура маршрутизации намерений.
+ */
 public interface IntentHandler {
 
     QueryIntent canHandle();

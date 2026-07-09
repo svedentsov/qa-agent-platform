@@ -32,7 +32,6 @@ export const PipelineRunnerModal: React.FC<PipelineRunnerModalProps> = ({
 }) => {
   const [pipelineType, setPipelineType] = useState<PipelineType>('enhanced');
   const [options, setOptions] = useState({
-    generateDrafts: true,
     autoApprove: false,
     targetCount: 5,
     includeReview: true,
@@ -46,6 +45,7 @@ export const PipelineRunnerModal: React.FC<PipelineRunnerModalProps> = ({
   // Подписываемся на события потока
   const { events, isConnected, clearEvents } = usePipelineEvents({
     executionId: execution?.id,
+    enabled: Boolean(execution?.id),
     onCompleted: () => {
       onPipelineComplete?.(execution!);
     },
@@ -78,7 +78,6 @@ export const PipelineRunnerModal: React.FC<PipelineRunnerModalProps> = ({
         const request: PipelineGenerationRequest = {
           sourceId,
           options: {
-            generateDrafts: options.generateDrafts,
             autoApprove: options.autoApprove,
             targetCount: options.targetCount
           }
@@ -205,17 +204,6 @@ export const PipelineRunnerModal: React.FC<PipelineRunnerModalProps> = ({
               <div className={styles.section}>
                 <label className={styles.label}>Опции</label>
                 <div className={styles.checkboxGroup}>
-                  <label className={styles.checkboxLabel}>
-                    <input
-                      type="checkbox"
-                      checked={options.generateDrafts}
-                      onChange={(e) => setOptions(prev => ({
-                        ...prev,
-                        generateDrafts: e.target.checked
-                      }))}
-                    />
-                    <span>Генерировать черновики</span>
-                  </label>
                   <label className={styles.checkboxLabel}>
                     <input
                       type="checkbox"

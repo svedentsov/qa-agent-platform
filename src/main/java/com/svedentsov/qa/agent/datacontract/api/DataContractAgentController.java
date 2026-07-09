@@ -1,6 +1,6 @@
 package com.svedentsov.qa.agent.datacontract.api;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.datacontract.api.dto.DataContractRequest;
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,11 +21,11 @@ import java.util.List;
 @Tag(name = "Data Contract Agents", description = "API для проверки совместимости DTO")
 public class DataContractAgentController {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
 
     @PostMapping("/enforce")
     @Operation(summary = "Проверить DTO на наличие ломающих изменений")
     public Mono<List<AgentResult>> enforceDataContract(@Valid @RequestBody DataContractRequest request) {
-        return orchestratorService.invoke("data-contract-enforcement-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("data-contract-enforcement-pipeline", request.toAgentContext());
     }
 }

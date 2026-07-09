@@ -11,8 +11,6 @@ import java.util.UUID;
 public interface TestCaseReviewRepository extends R2dbcRepository<TestCaseReview, UUID> {
     Flux<TestCaseReview> findAllByTestCaseIdOrderByCreatedAtDesc(UUID testCaseId);
 
-    Flux<TestCaseReview> findAllByDraftIdOrderByCreatedAtDesc(UUID draftId);
-
     Flux<TestCaseReview> findAllByReviewerOrderByCreatedAtDesc(String reviewer);
 
     Flux<TestCaseReview> findAllByDecisionOrderByCreatedAtDesc(TestCaseReview.ReviewDecision decision);

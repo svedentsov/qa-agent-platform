@@ -12,6 +12,9 @@ import reactor.core.publisher.Mono;
 
 import java.util.UUID;
 
+/**
+ * Описывает вложенный компонент Chat Intent Handler, используемый в контуре универсального агентского workflow.
+ */
 @Service
 @RequiredArgsConstructor
 public class ChatIntentHandler implements IntentHandler {

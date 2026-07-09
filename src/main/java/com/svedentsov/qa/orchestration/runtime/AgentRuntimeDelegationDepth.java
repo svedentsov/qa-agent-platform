@@ -5,19 +5,19 @@ import java.util.Map;
 /**
  * Единая точка чтения глубины делегированной агентской среды из JSON-подобной полезной нагрузки контекста.
  */
-final class AgentRuntimeDelegationDepth {
+public final class AgentRuntimeDelegationDepth {
 
     private AgentRuntimeDelegationDepth() {
     }
 
-    static int from(AgentRuntimeState state) {
+    public static int from(AgentRuntimeState state) {
         if (state == null || state.context() == null) {
             return 0;
         }
         return fromPayload(state.context().payload());
     }
 
-    static int fromPayload(Map<String, Object> payload) {
+    public static int fromPayload(Map<String, Object> payload) {
         if (payload == null) {
             return 0;
         }
@@ -35,7 +35,7 @@ final class AgentRuntimeDelegationDepth {
         return 0;
     }
 
-    static boolean isDelegatedRuntime(AgentRuntimeState state) {
+    public static boolean isDelegatedRuntime(AgentRuntimeState state) {
         if (state == null || state.context() == null || state.context().payload() == null) {
             return false;
         }

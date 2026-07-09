@@ -1,6 +1,6 @@
 package com.svedentsov.qa.orchestration;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.orchestration.config.AgentWorkflowProperties;
 import com.svedentsov.qa.orchestration.dto.UniversalResponse;
@@ -26,7 +26,7 @@ import java.util.UUID;
  *
  * <p>Обработчик управляет потоковой выдачей и сохранением, а этот класс держит правила трассы маршрута,
  * трассы агентской среды, трассы отмены и преобразования {@code Map}-трассы в UI-события. Так одна схема
- * трассировки используется и в обычном сценарии, и в Hermes-like цикле агентской среды.</p>
+ * трассировки используется и в обычном сценарии, и в цикле агентской среды.</p>
  */
 final class AgentWorkflowTraceSupport {
 
@@ -187,7 +187,7 @@ final class AgentWorkflowTraceSupport {
         if (!workflowProperties.isEmitTrace()) {
             return null;
         }
-        Optional<AgentResult> traceResult = workflowTraceResult(results);
+        Optional<AgentResult> traceResult = pipelineTraceResult(results);
         if (traceResult.isEmpty()) {
             return null;
         }
@@ -198,12 +198,12 @@ final class AgentWorkflowTraceSupport {
         return List.of(traceEventSnapshot(event));
     }
 
-    private Optional<AgentResult> workflowTraceResult(List<AgentResult> results) {
+    private Optional<AgentResult> pipelineTraceResult(List<AgentResult> results) {
         if (results == null) {
             return Optional.empty();
         }
         return results.stream()
-                .filter(result -> AgentOrchestratorService.WORKFLOW_TRACE_AGENT.equals(result.agentName()))
+                .filter(result -> AgentPipelineExecutionService.PIPELINE_TRACE_AGENT.equals(result.agentName()))
                 .findFirst();
     }
 

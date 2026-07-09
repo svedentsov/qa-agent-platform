@@ -1,6 +1,6 @@
 package com.svedentsov.qa.agent.performance.api;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.performance.api.dto.PerformancePredictionRequest;
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,11 +21,11 @@ import java.util.List;
 @Tag(name = "Performance Agents", description = "API для анализа и прогнозирования производительности")
 public class PerformanceAgentController {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
 
     @PostMapping("/predict-impact")
     @Operation(summary = "Спрогнозировать влияние изменений на производительность")
     public Mono<List<AgentResult>> predictPerformanceImpact(@Valid @RequestBody PerformancePredictionRequest request) {
-        return orchestratorService.invoke("performance-prediction-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("performance-prediction-pipeline", request.toAgentContext());
     }
 }

@@ -1,6 +1,6 @@
 package com.svedentsov.qa.orchestration;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import org.junit.jupiter.api.Test;
 
@@ -16,7 +16,7 @@ class AgentWorkflowResponseComposerTest {
     @Test
     void summarizeResultsPrefersPrimaryDetailsAndSkipsWorkflowTraceAgent() {
         AgentResult traceResult = new AgentResult(
-                AgentOrchestratorService.WORKFLOW_TRACE_AGENT,
+                AgentPipelineExecutionService.PIPELINE_TRACE_AGENT,
                 AgentResult.Status.SUCCESS,
                 "trace",
                 Map.of("answer", "technical trace")
@@ -69,7 +69,7 @@ class AgentWorkflowResponseComposerTest {
     @Test
     void summarizeResultsReturnsNoResultWhenOnlyTraceOrEmptyInput() {
         AgentResult traceResult = new AgentResult(
-                AgentOrchestratorService.WORKFLOW_TRACE_AGENT,
+                AgentPipelineExecutionService.PIPELINE_TRACE_AGENT,
                 AgentResult.Status.SUCCESS,
                 "trace",
                 Map.of("answer", "technical trace")

@@ -1,5 +1,5 @@
 import React, { FC, useState, useCallback, useEffect } from 'react';
-import { UploadCloud, Download, RefreshCw, Trash, Play } from 'lucide-react';
+import { UploadCloud, Download, RefreshCw, Trash, FolderInput } from 'lucide-react';
 import { useFileManagerStore } from '../hooks/useFileManagerStore';
 import { useFileUpload } from '../hooks/useFileUpload';
 import { useKnowledgeBase } from '../hooks/useKnowledgeBase';
@@ -295,10 +295,10 @@ export const KnowledgeBasePage: FC = () => {
                                         onClick={onBulkDelete}
                                     />
                                     <BulkActionButton
-                                        icon={<Play size={18} />}
+                                        icon={<FolderInput size={18} />}
                                         selectedCount={selectedIds.size}
-                                        tooltipWithSelection="Сгенерировать тесты из {count} выбранных"
-                                        tooltipWithoutSelection="Выберите страницы для генерации тестов"
+                                        tooltipWithSelection="Импортировать {count} выбранных в проект"
+                                        tooltipWithoutSelection="Выберите элементы для импорта"
                                         onClick={handleBulkGenerateTests}
                                     />
                                 </>

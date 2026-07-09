@@ -1,5 +1,7 @@
 package com.svedentsov.qa.orchestration.runtime;
 
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionType;
+
 import com.svedentsov.qa.orchestration.dto.InteractionMode;
 import com.svedentsov.qa.orchestration.dto.UniversalRequest;
 import org.springframework.stereotype.Service;
@@ -26,7 +28,7 @@ public class AgentRuntimePromptBoundaryPolicyService {
         UUID sessionId = request == null ? null : request.sessionId();
         InteractionMode mode = request == null ? null : request.mode();
         CapabilityProfile profile = envelope == null ? CapabilityProfile.from(request) : envelope.capabilityProfile();
-        Map<String, Object> requestShape = requestShape(request, profile);
+        Map<String, Object> requestShape = requestShape(request, profile, envelope);
         return new AgentRuntimePromptBoundaryPolicy(
                 boundaryId(sessionId, mode, requestShape),
                 sessionId == null ? "stateless-turn" : "session-turn",
@@ -41,10 +43,16 @@ public class AgentRuntimePromptBoundaryPolicyService {
         );
     }
 
-    private Map<String, Object> requestShape(UniversalRequest request, CapabilityProfile profile) {
+    private Map<String, Object> requestShape(
+            UniversalRequest request,
+            CapabilityProfile profile,
+            AgentRuntimeIsolationEnvelope envelope
+    ) {
         Map<String, Object> shape = new LinkedHashMap<>();
         shape.put("mode", request == null || request.mode() == null ? null : request.mode().name());
         shape.put("capabilityProfile", profile == null ? CapabilityProfile.CHAT.name() : profile.name());
+        shape.put("runtimeMode", envelope == null || envelope.runtimeModeId().isBlank() ? null : envelope.runtimeModeId());
+        shape.put("runtimeModeFingerprint", envelope == null || envelope.runtimeModeFingerprint().isBlank() ? null : envelope.runtimeModeFingerprint());
         shape.put("historyMessageCount", request == null || request.history() == null ? 0 : request.history().size());
         shape.put("agentMentionCount", request == null || request.agentMentions() == null ? 0 : request.agentMentions().size());
         shape.put("promptUsageCount", request == null || request.promptUsages() == null ? 0 : request.promptUsages().size());
@@ -77,7 +85,12 @@ public class AgentRuntimePromptBoundaryPolicyService {
                 "modelName",
                 AgentTurnContextBuilder.ISOLATION_ENVELOPE_KEY,
                 AgentTurnContextBuilder.CAPABILITY_PROFILE_KEY,
+                AgentTurnContextBuilder.RUNTIME_MODE_RESOLUTION_KEY,
+                AgentTurnContextBuilder.RUNTIME_MODE_KEY,
+                AgentTurnContextBuilder.RUNTIME_MODE_ID_KEY,
+                AgentTurnContextBuilder.RUNTIME_MODE_FINGERPRINT_KEY,
                 AgentTurnContextBuilder.MEMORY_SNAPSHOT_KEY,
+                AgentTurnContextBuilder.EXPERIENCE_MEMORY_KEY,
                 AgentTurnContextBuilder.SKILL_INDEX_KEY
         );
     }
@@ -88,7 +101,9 @@ public class AgentRuntimePromptBoundaryPolicyService {
                 "systemPrompt",
                 "toolCatalog",
                 "capabilityProfile",
+                "runtimeMode",
                 "memorySnapshot",
+                "experienceMemory",
                 "skillIndex",
                 "selectedCustomAgents"
         );

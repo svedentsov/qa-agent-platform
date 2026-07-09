@@ -3,6 +3,10 @@ package com.svedentsov.qa.orchestration.runtime;
 import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.orchestration.context.AgentWorkflowContextEnricher;
 import com.svedentsov.qa.orchestration.dto.UniversalRequest;
+import com.svedentsov.qa.orchestration.memory.AgentExperienceRuntimeMemoryBlock;
+import com.svedentsov.qa.orchestration.memory.AgentExperienceRuntimeMemoryService;
+import com.svedentsov.qa.orchestration.runtime.mode.AgentRuntimeModeResolution;
+import com.svedentsov.qa.orchestration.runtime.mode.AgentRuntimeModeResolver;
 import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -24,7 +28,12 @@ public class AgentTurnContextBuilder {
 
     public static final String ISOLATION_ENVELOPE_KEY = "agentRuntimeIsolation";
     public static final String CAPABILITY_PROFILE_KEY = "capabilityProfile";
+    public static final String RUNTIME_MODE_RESOLUTION_KEY = "agentRuntimeModeResolution";
+    public static final String RUNTIME_MODE_KEY = "agentRuntimeMode";
+    public static final String RUNTIME_MODE_ID_KEY = "agentRuntimeModeId";
+    public static final String RUNTIME_MODE_FINGERPRINT_KEY = "agentRuntimeModeFingerprint";
     public static final String MEMORY_SNAPSHOT_KEY = "agentMemorySnapshot";
+    public static final String EXPERIENCE_MEMORY_KEY = "agentExperienceMemory";
     public static final String SKILL_INDEX_KEY = "agentSkillIndex";
     public static final String CONTEXT_COMPRESSION_KEY = "agentContextCompression";
     public static final String PROMPT_BOUNDARY_POLICY_KEY = "agentPromptBoundaryPolicy";
@@ -42,6 +51,8 @@ public class AgentTurnContextBuilder {
     private final AgentVerificationEvidenceFreshnessService evidenceFreshnessService;
     private final AgentProjectInstructionBoundaryService projectInstructionBoundaryService;
     private final AgentFollowUpContextResolver followUpContextResolver;
+    private final AgentRuntimeModeResolver runtimeModeResolver;
+    private AgentExperienceRuntimeMemoryService experienceMemoryService;
 
     @Autowired
     public AgentTurnContextBuilder(
@@ -53,7 +64,8 @@ public class AgentTurnContextBuilder {
             AgentContextReferenceResolver contextReferenceResolver,
             AgentVerificationEvidenceFreshnessService evidenceFreshnessService,
             AgentProjectInstructionBoundaryService projectInstructionBoundaryService,
-            AgentFollowUpContextResolver followUpContextResolver
+            AgentFollowUpContextResolver followUpContextResolver,
+            AgentRuntimeModeResolver runtimeModeResolver
     ) {
         this.contextEnricher = contextEnricher;
         this.memoryService = memoryService == null ? new AgentConversationMemoryService() : memoryService;
@@ -74,6 +86,34 @@ public class AgentTurnContextBuilder {
                 ? new AgentProjectInstructionBoundaryService()
                 : projectInstructionBoundaryService;
         this.followUpContextResolver = followUpContextResolver;
+        this.runtimeModeResolver = runtimeModeResolver == null
+                ? new AgentRuntimeModeResolver()
+                : runtimeModeResolver;
+    }
+
+    public AgentTurnContextBuilder(
+            AgentWorkflowContextEnricher contextEnricher,
+            AgentConversationMemoryService memoryService,
+            AgentRuntimeSkillIndexService skillIndexService,
+            AgentRuntimeContextCompressionService contextCompressionService,
+            AgentRuntimePromptBoundaryPolicyService promptBoundaryPolicyService,
+            AgentContextReferenceResolver contextReferenceResolver,
+            AgentVerificationEvidenceFreshnessService evidenceFreshnessService,
+            AgentProjectInstructionBoundaryService projectInstructionBoundaryService,
+            AgentFollowUpContextResolver followUpContextResolver
+    ) {
+        this(
+                contextEnricher,
+                memoryService,
+                skillIndexService,
+                contextCompressionService,
+                promptBoundaryPolicyService,
+                contextReferenceResolver,
+                evidenceFreshnessService,
+                projectInstructionBoundaryService,
+                followUpContextResolver,
+                new AgentRuntimeModeResolver()
+        );
     }
 
     public AgentTurnContextBuilder(
@@ -170,6 +210,11 @@ public class AgentTurnContextBuilder {
         this(contextEnricher, new AgentConversationMemoryService(), new AgentRuntimeSkillIndexService());
     }
 
+    @Autowired(required = false)
+    public void setExperienceMemoryService(AgentExperienceRuntimeMemoryService experienceMemoryService) {
+        this.experienceMemoryService = experienceMemoryService;
+    }
+
     public Mono<AgentContext> build(UniversalRequest request) {
         return Mono.deferContextual(contextView -> {
             RequestIdentity identity = contextView.hasKey(RequestIdentity.CONTEXT_KEY)
@@ -178,7 +223,7 @@ public class AgentTurnContextBuilder {
             AgentRuntimeIsolationEnvelope envelope = AgentRuntimeIsolationEnvelope.from(request, identity);
             return resolveFollowUpContext(request)
                     .flatMap(effectiveRequest -> contextEnricher.enrich(effectiveRequest)
-                            .map(context -> withRuntimeMetadata(context, envelope, effectiveRequest)));
+                            .flatMap(context -> withRuntimeMetadata(context, envelope, effectiveRequest)));
         });
     }
 
@@ -189,14 +234,20 @@ public class AgentTurnContextBuilder {
         return followUpContextResolver.resolve(request);
     }
 
-    private AgentContext withRuntimeMetadata(
+    private Mono<AgentContext> withRuntimeMetadata(
             AgentContext context,
             AgentRuntimeIsolationEnvelope envelope,
             UniversalRequest request
     ) {
         Map<String, Object> payload = new LinkedHashMap<>(context.payload());
+        AgentRuntimeModeResolution modeResolution = runtimeModeResolver.resolve(request, envelope, payload);
+        envelope = envelope.withRuntimeMode(modeResolution);
         payload.put(ISOLATION_ENVELOPE_KEY, envelope);
         payload.put(CAPABILITY_PROFILE_KEY, envelope.capabilityProfile().name());
+        payload.put(RUNTIME_MODE_RESOLUTION_KEY, modeResolution);
+        payload.put(RUNTIME_MODE_KEY, modeResolution.effectiveMode());
+        payload.put(RUNTIME_MODE_ID_KEY, modeResolution.effectiveMode().id());
+        payload.put(RUNTIME_MODE_FINGERPRINT_KEY, modeResolution.fingerprint());
         payload.put(MEMORY_SNAPSHOT_KEY, memoryService.snapshot(request));
         payload.put(SKILL_INDEX_KEY, skillIndexService.index(request));
         payload.put(CONTEXT_COMPRESSION_KEY, contextCompressionService.compress(request));
@@ -210,7 +261,24 @@ public class AgentTurnContextBuilder {
                 subjectId(context, request),
                 contextReferences
         ));
-        return new AgentContext(context.sessionId(), context.traceId(), payload);
+        return retrieveExperienceMemory(request, envelope, modeResolution)
+                .map(block -> {
+                    payload.put(EXPERIENCE_MEMORY_KEY, block);
+                    return new AgentContext(context.sessionId(), context.traceId(), payload);
+                });
+    }
+
+    private Mono<AgentExperienceRuntimeMemoryBlock> retrieveExperienceMemory(
+            UniversalRequest request,
+            AgentRuntimeIsolationEnvelope envelope,
+            AgentRuntimeModeResolution modeResolution
+    ) {
+        if (experienceMemoryService == null) {
+            return Mono.just(AgentExperienceRuntimeMemoryBlock.disabled("runtime_memory_service_unavailable"));
+        }
+        return experienceMemoryService.retrieveForRuntime(request, envelope, modeResolution)
+                .defaultIfEmpty(AgentExperienceRuntimeMemoryBlock.disabled("retrieval_empty"))
+                .onErrorReturn(AgentExperienceRuntimeMemoryBlock.disabled("retrieval_error"));
     }
 
     private String subjectId(AgentContext context, UniversalRequest request) {

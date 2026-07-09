@@ -1,6 +1,6 @@
 package com.svedentsov.qa.agent.testanalysis.api;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.testanalysis.api.dto.E2eFlowSynthesizerRequest;
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,11 +21,11 @@ import java.util.List;
 @Tag(name = "E2E Flow Synthesizer Agent", description = "API для синтеза сквозных тестов")
 public class E2eFlowSynthesizerController {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
 
     @PostMapping("/synthesize")
     @Operation(summary = "Синтезировать E2E-тест из описания пользовательского сценария")
     public Mono<List<AgentResult>> synthesizeE2eFlow(@Valid @RequestBody E2eFlowSynthesizerRequest request) {
-        return orchestratorService.invoke("e2e-flow-synthesis-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("e2e-flow-synthesis-pipeline", request.toAgentContext());
     }
 }

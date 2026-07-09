@@ -14,6 +14,9 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+/**
+ * Хранит компактный набор данных Universal Sync Response, передаваемый внутри контура DTO универсального orchestration API.
+ */
 @Schema(description = "Универсальный объект передачи данных для полного непотокового ответа")
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record UniversalSyncResponse(

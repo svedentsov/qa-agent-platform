@@ -6,6 +6,7 @@ import com.svedentsov.qa.schedule.model.RetryStrategy;
 import com.svedentsov.qa.schedule.model.ScheduleMappingLevel;
 import com.svedentsov.qa.schedule.model.ScheduleTargetType;
 import com.svedentsov.qa.schedule.model.ScheduleValidationStatus;
+import com.svedentsov.qa.schedule.model.ScheduledExecutionMode;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -22,6 +23,11 @@ public record ScheduledJobResponse(
         Instant nextExecutionAt,
         String handlerClass,
         String parameters,
+        ScheduledExecutionMode executionMode,
+        String deterministicHandlerClass,
+        String deterministicParameters,
+        String gateHandlerClass,
+        String gateParameters,
         JobStatus status,
         Instant createdAt,
         Instant updatedAt,
@@ -66,7 +72,7 @@ public record ScheduledJobResponse(
                                 Long timeoutMs,
                                 boolean enabled) {
         this(id, name, description, triggerType, cronExpression, intervalMs, executeAt, timeZone, nextExecutionAt,
-                handlerClass, parameters, status, createdAt, updatedAt, lastExecutionAt, retryCount, maxRetries,
+                handlerClass, parameters, null, null, null, null, null, status, createdAt, updatedAt, lastExecutionAt, retryCount, maxRetries,
                 timeoutMs, enabled, null, null, null, null, null, null, null, null, null, null, null, null, null,
                 null, null);
     }
@@ -93,7 +99,7 @@ public record ScheduledJobResponse(
                                 UUID projectId,
                                 String pipelineName) {
         this(id, name, description, triggerType, cronExpression, intervalMs, executeAt, timeZone, nextExecutionAt,
-                handlerClass, parameters, status, createdAt, updatedAt, lastExecutionAt, retryCount, maxRetries,
+                handlerClass, parameters, null, null, null, null, null, status, createdAt, updatedAt, lastExecutionAt, retryCount, maxRetries,
                 timeoutMs, enabled, projectId, pipelineName, null, null, null, null, null, null, null, null,
                 null, null, null, null, null);
     }

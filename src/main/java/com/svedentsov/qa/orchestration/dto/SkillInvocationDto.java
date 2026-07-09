@@ -8,6 +8,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+/**
+ * Хранит компактный набор данных Skill Invocation DTO, передаваемый внутри контура DTO универсального orchestration API.
+ */
 @Schema(description = "Содержимое навыка, прикрепленное к вызову пользовательского агента.")
 public record SkillInvocationDto(
         @Schema(description = "Локальный идентификатор навыка на клиенте")

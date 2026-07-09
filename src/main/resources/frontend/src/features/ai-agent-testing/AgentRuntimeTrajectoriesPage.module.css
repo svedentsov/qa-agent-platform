@@ -90,6 +90,10 @@
   font-size: 13px;
   font-weight: 740;
   letter-spacing: 0;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: center;
   transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
 }
 
@@ -97,7 +101,7 @@
 .secondaryButton {
   min-height: 34px;
   padding: 0 13px;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .primaryButton {
@@ -196,12 +200,11 @@
 .metric strong {
   display: block;
   margin-top: 7px;
-  overflow: hidden;
   color: #111827;
   font-size: 22px;
   line-height: 24px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .splitLayout {
@@ -221,7 +224,7 @@
 
 .panelHeader {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 10px;
@@ -303,6 +306,9 @@
   border-radius: 6px;
   font-size: 11px;
   font-weight: 780;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .statusSuccess {
@@ -353,11 +359,10 @@
 .detailGrid strong {
   display: block;
   margin-top: 6px;
-  overflow: hidden;
   color: #111827;
   font-size: 13px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .evidencePanel {
@@ -387,11 +392,10 @@
   display: inline-flex;
   max-width: 100%;
   margin-top: 6px;
-  overflow: hidden;
   color: #111827;
   font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .tabs {
@@ -572,9 +576,8 @@
 .relationItem strong,
 .relationItem small {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .relationItem strong {
@@ -608,6 +611,11 @@
 @media (max-width: 780px) {
   .header {
     grid-template-columns: 1fr;
+  }
+
+  .primaryButton,
+  .secondaryButton {
+    width: 100%;
   }
 
   .headerActions {

@@ -47,6 +47,10 @@ public class WorkflowAuthorizationService {
             return readScopeReason;
         }
 
+        if (isDryRun(context)) {
+            return Optional.empty();
+        }
+
         return missingScopes(
                 agentName,
                 policy.writeScopes(),
@@ -204,6 +208,11 @@ public class WorkflowAuthorizationService {
     private boolean isAgentMode(AgentContext context) {
         Object mode = context.payload().get("mode");
         return mode != null && AGENT_MODE.equalsIgnoreCase(String.valueOf(mode));
+    }
+
+    private boolean isDryRun(AgentContext context) {
+        Object dryRun = context.payload().get("dryRun");
+        return dryRun instanceof Boolean bool ? bool : dryRun != null && Boolean.parseBoolean(String.valueOf(dryRun));
     }
 
     private String stringValue(Object value) {

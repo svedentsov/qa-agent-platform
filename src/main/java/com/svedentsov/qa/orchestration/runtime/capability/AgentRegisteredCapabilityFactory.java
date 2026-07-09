@@ -65,6 +65,9 @@ final class AgentRegisteredCapabilityFactory {
         AgentCapabilityMetadataSupport.putIfPresent(metadata, "version", definition.version());
         AgentCapabilityMetadataSupport.putIfPresent(metadata, "owner", definition.owner());
         AgentCapabilityMetadataSupport.putIfPresent(metadata, "riskLevel", definition.policy() == null ? null : definition.policy().riskLevel());
+        metadata.put("writeScopeCount", definition.policy() == null ? 0 : size(definition.policy().writeScopes()));
+        metadata.put("externalIntegrationCount", definition.policy() == null ? 0 : size(definition.policy().externalIntegrations()));
+        metadata.put("permissionCount", definition.policy() == null ? size(definition.permissions()) : size(definition.policy().permissions()));
         if (toolAgent && toolDescriptor != null && !toolDescriptor.isEmpty()) {
             metadata.put("toolRegistrySource", true);
             AgentCapabilityMetadataSupport.putIfPresent(metadata, "contract", toolDescriptor.get("contract"));
@@ -83,5 +86,9 @@ final class AgentRegisteredCapabilityFactory {
                 metadata,
                 definition.tags()
         );
+    }
+
+    private int size(List<?> values) {
+        return values == null ? 0 : values.size();
     }
 }

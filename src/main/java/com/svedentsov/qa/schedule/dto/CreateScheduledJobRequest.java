@@ -4,6 +4,7 @@ import com.svedentsov.qa.schedule.model.JobTriggerType;
 import com.svedentsov.qa.schedule.model.RetryStrategy;
 import com.svedentsov.qa.schedule.model.ScheduleMappingLevel;
 import com.svedentsov.qa.schedule.model.ScheduleTargetType;
+import com.svedentsov.qa.schedule.model.ScheduledExecutionMode;
 
 public record CreateScheduledJobRequest(
         String name,
@@ -15,6 +16,11 @@ public record CreateScheduledJobRequest(
         String timeZone,
         String handlerClass,
         String parameters,
+        ScheduledExecutionMode executionMode,
+        String deterministicHandlerClass,
+        String deterministicParameters,
+        String gateHandlerClass,
+        String gateParameters,
         Long maxRetries,
         Long timeoutMs,
         boolean enabled,
@@ -44,7 +50,7 @@ public record CreateScheduledJobRequest(
                                      Long timeoutMs,
                                      boolean enabled) {
         this(name, description, triggerType, cronExpression, intervalMs, executeAt, timeZone, handlerClass,
-                parameters, maxRetries, timeoutMs, enabled, null, null, null, null, null, null, null,
+                parameters, null, null, null, null, null, maxRetries, timeoutMs, enabled, null, null, null, null, null, null, null,
                 null, null, null, null, null);
     }
 
@@ -63,7 +69,7 @@ public record CreateScheduledJobRequest(
                                      String projectId,
                                      String pipelineName) {
         this(name, description, triggerType, cronExpression, intervalMs, executeAt, timeZone, handlerClass,
-                parameters, maxRetries, timeoutMs, enabled, projectId, pipelineName, null, null, null, null, null,
+                parameters, null, null, null, null, null, maxRetries, timeoutMs, enabled, projectId, pipelineName, null, null, null, null, null,
                 null, null, null, null, null);
     }
 
@@ -87,7 +93,7 @@ public record CreateScheduledJobRequest(
                                      String owner,
                                      String parameterSchemaId) {
         this(name, description, triggerType, cronExpression, intervalMs, executeAt, timeZone, handlerClass,
-                parameters, maxRetries, timeoutMs, enabled, projectId, pipelineName, targetType, targetName,
+                parameters, null, null, null, null, null, maxRetries, timeoutMs, enabled, projectId, pipelineName, targetType, targetName,
                 mappingLevel, owner, parameterSchemaId, null, null, null, null, null);
     }
 
@@ -111,7 +117,7 @@ public record CreateScheduledJobRequest(
                                      Long retryMaxDelayMs,
                                      String retryDelaySequence) {
         this(name, description, triggerType, cronExpression, intervalMs, executeAt, timeZone, handlerClass,
-                parameters, maxRetries, timeoutMs, enabled, projectId, pipelineName, null, null, null, null, null,
+                parameters, null, null, null, null, null, maxRetries, timeoutMs, enabled, projectId, pipelineName, null, null, null, null, null,
                 retryStrategy, retryInitialDelayMs, retryMultiplier, retryMaxDelayMs, retryDelaySequence);
     }
 }

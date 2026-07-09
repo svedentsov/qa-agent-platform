@@ -41,7 +41,7 @@ class ScheduledAgentRuntimeResultDataTest {
         assertThat(data)
                 .containsEntry("scheduledJobId", 42L)
                 .containsEntry("runtimeRunId", runId.toString())
-                .containsEntry("fallback", false)
+                .containsEntry("completed", true)
                 .containsEntry("observationCount", 1)
                 .containsEntry("scheduledHeartbeatAt", null)
                 .containsEntry("scheduledCatchupPolicy", "skip_late_duplicate_tick")
@@ -69,7 +69,7 @@ class ScheduledAgentRuntimeResultDataTest {
         Map<String, Object> reliability = new LinkedHashMap<>();
         reliability.put("scheduledJobId", 999L);
         reliability.put("runtimeRunId", "wrong-run");
-        reliability.put("fallback", true);
+        reliability.put("completed", false);
         reliability.put("observationCount", 99);
         reliability.put("trace", List.of(Map.of("event", "wrong")));
         reliability.put("observations", List.of("wrong"));
@@ -80,7 +80,7 @@ class ScheduledAgentRuntimeResultDataTest {
         assertThat(data)
                 .containsEntry("scheduledJobId", 43L)
                 .containsEntry("runtimeRunId", runId.toString())
-                .containsEntry("fallback", false)
+                .containsEntry("completed", true)
                 .containsEntry("observationCount", 1)
                 .containsEntry("trace", runtimeTrace)
                 .containsEntry("observations", List.of(observation))
@@ -207,7 +207,7 @@ class ScheduledAgentRuntimeResultDataTest {
     }
 
     @Test
-    void nullRuntimeResultExportsStableFallbackShape() {
+    void nullRuntimeResultExportsStableIncompleteShape() {
         Map<String, Object> data = ScheduledAgentRuntimeResultData
                 .from(null, null, null, null)
                 .toMap();
@@ -215,7 +215,7 @@ class ScheduledAgentRuntimeResultDataTest {
         assertThat(data)
                 .containsEntry("scheduledJobId", null)
                 .containsEntry("runtimeRunId", null)
-                .containsEntry("fallback", false)
+                .containsEntry("completed", false)
                 .containsEntry("observationCount", 0)
                 .containsEntry("trace", List.of())
                 .doesNotContainKey("observations");

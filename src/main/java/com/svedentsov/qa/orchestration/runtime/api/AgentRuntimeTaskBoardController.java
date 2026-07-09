@@ -49,7 +49,7 @@ public class AgentRuntimeTaskBoardController {
         int effectiveLimit = Math.max(1, Math.min(limit, 200));
         return isolationEnvelope(sessionId)
                 .flatMapMany(isolation -> taskBoardService.listBoards(tenantId, projectId)
-                        .flatMap(board -> taskBoardService.requireBoardAccess(board.getId(), isolation)
+                        .concatMap(board -> taskBoardService.requireBoardAccess(board.getId(), isolation)
                                 .thenReturn(board)
                                 .onErrorResume(AccessDeniedException.class, ignored -> Mono.empty()))
                         .take(effectiveLimit)

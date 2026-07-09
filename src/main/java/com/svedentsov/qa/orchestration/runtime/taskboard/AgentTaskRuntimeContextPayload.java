@@ -13,11 +13,20 @@ record AgentTaskRuntimeContextPayload(
         AgentTaskRuntimeContextMetadata metadata
 ) {
 
-    static AgentTaskRuntimeContextPayload from(AgentContext baseContext, AgentTask task, String workerId) {
+    static AgentTaskRuntimeContextPayload from(
+            AgentContext baseContext,
+            AgentTask task,
+            String workerId,
+            AgentTaskInputPayload inputPayload
+    ) {
         return new AgentTaskRuntimeContextPayload(
                 baseContext,
-                AgentTaskRuntimeContextMetadata.from(task, workerId)
+                AgentTaskRuntimeContextMetadata.from(task, workerId, inputPayload)
         );
+    }
+
+    static AgentTaskRuntimeContextPayload from(AgentContext baseContext, AgentTask task, String workerId) {
+        return from(baseContext, task, workerId, AgentTaskInputPayload.fromApi(Map.of()));
     }
 
     AgentContext toAgentContext() {

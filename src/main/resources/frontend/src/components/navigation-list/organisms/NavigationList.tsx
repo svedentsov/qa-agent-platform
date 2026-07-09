@@ -8,6 +8,14 @@ import styles from './NavigationList.module.css';
 
 const EMPTY_ID_SET = new Set<string>();
 
+const haveSameItemReferencesInOrder = (
+  currentItems: NavigationListEntry[],
+  nextItems: NavigationListEntry[]
+) => (
+  currentItems.length === nextItems.length
+  && currentItems.every((item, index) => item === nextItems[index])
+);
+
 export interface NavigationListProps {
   items: NavigationListEntry[];
   isLoading: boolean;
@@ -115,6 +123,10 @@ export const NavigationList: React.FC<NavigationListProps> = memo(({
     }
 
     setOrderedItems((currentItems) => {
+      if (!onReorder) {
+        return haveSameItemReferencesInOrder(currentItems, items) ? currentItems : [...items];
+      }
+
       if (items.length === 0) {
         return currentItems.length === 0 ? currentItems : [];
       }
@@ -146,7 +158,7 @@ export const NavigationList: React.FC<NavigationListProps> = memo(({
 
       return hasUpdates ? mergedItems : currentItems;
     });
-  }, [isDragging, items]);
+  }, [isDragging, items, onReorder]);
 
   const displayItems = useMemo(() => {
     const source = orderedItems.length > 0 ? orderedItems : items;

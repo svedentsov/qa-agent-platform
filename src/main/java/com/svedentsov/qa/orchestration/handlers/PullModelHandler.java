@@ -21,6 +21,9 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
+/**
+ * Описывает вложенный компонент Pull Model Handler, используемый в контуре маршрутизации намерений.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -31,9 +34,15 @@ public class PullModelHandler implements IntentHandler {
     private final TaskLifecycleService taskLifecycleService;
     private final Map<UUID, DownloadSnapshot> downloadSnapshots = new ConcurrentHashMap<>();
 
+    /**
+     * Хранит компактный набор данных Download Snapshot, передаваемый внутри контура маршрутизации намерений.
+     */
     private record DownloadSnapshot(String digest, long completedBytes, long sampleNanos) {
     }
 
+    /**
+     * Хранит компактный набор данных Ollama Progress Response, передаваемый внутри контура маршрутизации намерений.
+     */
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record OllamaProgressResponse(
             String status,

@@ -32,11 +32,11 @@ public class HybridRetrievalStrategy {
     private final RbacFilterBuilder rbacFilterBuilder;
 
     public Mono<List<Document>> retrieve(
-            @Nullable ProcessedQueries processedQueries,
-            String originalQuery,
-            int topK,
-            double similarityThreshold,
-            @Nullable Filter.Expression businessFilter) {
+        @Nullable ProcessedQueries processedQueries,
+        String originalQuery,
+        int topK,
+        double similarityThreshold,
+        @Nullable Filter.Expression businessFilter) {
 
         if (processedQueries == null || processedQueries.primaryQuery().isBlank()) {
             knowledgeGapService.recordGap(originalQuery).subscribe();
@@ -44,7 +44,7 @@ public class HybridRetrievalStrategy {
         }
 
         return rbacFilterBuilder.buildSecureFilter(businessFilter)
-                .flatMap(secureFilter -> executeSources(originalQuery, processedQueries.expansionQueries(), topK, similarityThreshold, secureFilter));
+            .flatMap(secureFilter -> executeSources(originalQuery, processedQueries.expansionQueries(), topK, similarityThreshold, secureFilter));
     }
 
     private Mono<List<Document>> executeSources(String originalQuery, List<String> expansionQueries, int topK, double threshold, Filter.Expression filter) {
@@ -52,35 +52,35 @@ public class HybridRetrievalStrategy {
 
         // Используем Flux.merge для параллельного запуска всех источников
         return Flux.fromIterable(retrievalSources)
-                .filter(source -> source.shouldExecute(originalQuery))
-                .flatMap(source -> {
-                    // Для векторного поиска можно использовать расширенные запросы,
-                    // но здесь для унификации передаем основной запрос.
-                    // Если источник поддерживает expansionQueries, он может быть расширен.
-                    return source.retrieve(originalQuery, filter, topK, threshold)
-                            .subscribeOn(Schedulers.fromExecutor(applicationTaskExecutor))
-                            .onErrorResume(e -> {
-                                log.error("Источник '{}' вернул ошибку: {}", source.getName(), e.getMessage());
-                                return Mono.just(Collections.emptyList());
-                            });
-                })
-                .collectList()
-                .map(listOfLists -> {
-                    int totalRaw = listOfLists.stream().mapToInt(List::size).sum();
-                    metricService.recordRetrievedDocumentsCount(totalRaw);
+            .filter(source -> source.shouldExecute(originalQuery))
+            .flatMap(source -> {
+                // Для векторного поиска можно использовать расширенные запросы,
+                // но здесь для унификации передаем основной запрос.
+                // Если источник поддерживает expansionQueries, он может быть расширен.
+                return source.retrieve(originalQuery, filter, topK, threshold)
+                    .subscribeOn(Schedulers.fromExecutor(applicationTaskExecutor))
+                    .onErrorResume(e -> {
+                        log.error("Источник '{}' вернул ошибку: {}", source.getName(), e.getMessage());
+                        return Mono.just(Collections.emptyList());
+                    });
+            })
+            .collectList()
+            .map(listOfLists -> {
+                int totalRaw = listOfLists.stream().mapToInt(List::size).sum();
+                metricService.recordRetrievedDocumentsCount(totalRaw);
 
-                    if (totalRaw == 0) {
-                        log.warn("Гибридный поиск не вернул результатов ни из одного источника.");
-                        knowledgeGapService.recordGap(originalQuery).subscribe();
-                        return List.<Document>of();
-                    }
+                if (totalRaw == 0) {
+                    log.warn("Гибридный поиск не вернул результатов ни из одного источника.");
+                    knowledgeGapService.recordGap(originalQuery).subscribe();
+                    return List.<Document>of();
+                }
 
-                    List<Document> fusedDocs = fusionService.reciprocalRankFusion(listOfLists);
+                List<Document> fusedDocs = fusionService.reciprocalRankFusion(listOfLists);
 
-                    if (fusedDocs.isEmpty()) {
-                        knowledgeGapService.recordGap(originalQuery).subscribe();
-                    }
-                    return fusedDocs;
-                });
+                if (fusedDocs.isEmpty()) {
+                    knowledgeGapService.recordGap(originalQuery).subscribe();
+                }
+                return fusedDocs;
+            });
     }
 }

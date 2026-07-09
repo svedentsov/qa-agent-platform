@@ -1,7 +1,7 @@
 package com.svedentsov.qa.agent.buganalysis.api;
 
 import com.svedentsov.qa.agent.AgentContext;
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.buganalysis.api.dto.BugReportSummaryRequest;
 import io.swagger.v3.oas.annotations.Operation;
@@ -22,7 +22,7 @@ import java.util.List;
 @Tag(name = "Bug Analysis Agent", description = "API для анализа баг-репортов на дубликаты и улучшения качества")
 public class BugAnalysisController {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
 
     @PostMapping("/summarize-and-check")
     @Operation(summary = "Структурировать отчет и проверить на дубликаты",
@@ -30,7 +30,7 @@ public class BugAnalysisController {
                     "его структурирования, а затем по улучшенному тексту ищет дубликаты.")
     public Mono<List<AgentResult>> summarizeAndCheckBugReport(@Valid @RequestBody BugReportSummaryRequest request) {
         AgentContext context = request.toAgentContext();
-        return orchestratorService.invoke("bug-report-analysis-pipeline", context);
+        return orchestratorService.runPipeline("bug-report-analysis-pipeline", context);
     }
 
     @PostMapping("/generate-repro-script")
@@ -39,6 +39,6 @@ public class BugAnalysisController {
                     "и генерирует Java/RestAssured тест, который воспроизводит ошибку.")
     public Mono<List<AgentResult>> generateReproScript(@Valid @RequestBody BugReportSummaryRequest request) {
         AgentContext context = request.toAgentContext();
-        return orchestratorService.invoke("bug-reproduction-pipeline", context);
+        return orchestratorService.runPipeline("bug-reproduction-pipeline", context);
     }
 }

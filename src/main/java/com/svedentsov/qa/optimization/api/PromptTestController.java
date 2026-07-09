@@ -1,6 +1,6 @@
 package com.svedentsov.qa.optimization.api;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.optimization.api.dto.PromptTestRequest;
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,11 +21,11 @@ import java.util.List;
 @Tag(name = "Prompt Tester Agent", description = "API для проведения A/B-тестирования промптов")
 public class PromptTestController {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
 
     @PostMapping("/run")
     @Operation(summary = "Запустить A/B-тест для новой версии промпта")
     public Mono<List<AgentResult>> runPromptTest(@Valid @RequestBody PromptTestRequest request) {
-        return orchestratorService.invoke("prompt-testing-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("prompt-testing-pipeline", request.toAgentContext());
     }
 }

@@ -1,6 +1,6 @@
 package com.svedentsov.qa.agent.knowledgegaps.api;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.knowledgegaps.api.dto.KnowledgeGapAnalysisRequest;
 import io.swagger.v3.oas.annotations.Operation;
@@ -20,11 +20,11 @@ import java.util.List;
 @Tag(name = "Knowledge Gaps API", description = "API для анализа и приоритизации тем для новой документации")
 public class KnowledgeGapsController {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
 
     @GetMapping("/analyze")
     @Operation(summary = "Проанализировать и сгруппировать пробелы в базе знаний")
     public Mono<List<AgentResult>> analyzeKnowledgeGaps(@Valid KnowledgeGapAnalysisRequest request) {
-        return orchestratorService.invoke("knowledge-expansion-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("knowledge-expansion-pipeline", request.toAgentContext());
     }
 }

@@ -17,6 +17,9 @@ import java.util.UUID;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.TimeoutException;
 
+/**
+ * Описывает вложенный компонент RAG Intent Handler, используемый в контуре универсального агентского workflow.
+ */
 @Service
 @Slf4j
 @RequiredArgsConstructor

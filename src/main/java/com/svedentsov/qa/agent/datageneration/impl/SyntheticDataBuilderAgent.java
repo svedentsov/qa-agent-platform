@@ -16,8 +16,12 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
+import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 @Slf4j
@@ -48,8 +52,8 @@ public class SyntheticDataBuilderAgent implements ToolAgent {
 
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
-        String classDefinition = (String) context.payload().get("classDefinition");
-        Integer count = (Integer) context.payload().get("count");
+        String classDefinition = String.valueOf(context.payload().get("classDefinition"));
+        int count = requestedCount(context.payload().get("count"));
 
         log.info("SyntheticDataBuilderAgent: запуск генерации {} мок-объектов.", count);
 
@@ -58,7 +62,7 @@ public class SyntheticDataBuilderAgent implements ToolAgent {
                         "count", count
                 )).flatMap(promptString -> {
                     return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true);
-                }).map(tuple -> parseLlmResponse(tuple.getT1()))
+                }).map(tuple -> normalizeRecordCount(parseLlmResponse(tuple.getT1()), count))
                 .map(mockData -> new AgentResult(
                         getName(),
                         AgentResult.Status.SUCCESS,
@@ -96,5 +100,68 @@ public class SyntheticDataBuilderAgent implements ToolAgent {
             log.error("Не удалось распарсить JSON-ответ от LLM для SyntheticData: {}", jsonResponse, e);
             throw new ProcessingException("LLM вернула невалидный JSON для SyntheticData.", e);
         }
+    }
+
+    private int requestedCount(Object rawCount) {
+        if (rawCount instanceof Number number) {
+            return Math.max(0, number.intValue());
+        }
+        if (rawCount instanceof String text) {
+            try {
+                return Math.max(0, Integer.parseInt(text.trim()));
+            } catch (NumberFormatException e) {
+                throw new ProcessingException("count must be an integer.", e);
+            }
+        }
+        throw new ProcessingException("count must be an integer.");
+    }
+
+    private List<Map<String, Object>> normalizeRecordCount(List<Map<String, Object>> mockData, int requestedCount) {
+        if (requestedCount <= 0) {
+            return List.of();
+        }
+        if (mockData == null || mockData.isEmpty()) {
+            return List.of();
+        }
+        List<Map<String, Object>> normalized = new ArrayList<>(requestedCount);
+        int directCount = Math.min(mockData.size(), requestedCount);
+        for (int i = 0; i < directCount; i++) {
+            normalized.add(new LinkedHashMap<>(mockData.get(i)));
+        }
+        while (normalized.size() < requestedCount) {
+            Map<String, Object> variant = new LinkedHashMap<>(mockData.get(normalized.size() % mockData.size()));
+            mutateGeneratedVariant(variant, normalized.size() + 1);
+            normalized.add(variant);
+        }
+        return normalized;
+    }
+
+    private void mutateGeneratedVariant(Map<String, Object> record, int oneBasedIndex) {
+        record.replaceAll((key, value) -> variantValue(String.valueOf(key), value, oneBasedIndex));
+    }
+
+    private Object variantValue(String key, Object value, int oneBasedIndex) {
+        if (value instanceof String text) {
+            String normalizedKey = key.toLowerCase(Locale.ROOT);
+            if (normalizedKey.contains("id") || normalizedKey.contains("token") || normalizedKey.contains("email")) {
+                return text + "-v" + oneBasedIndex;
+            }
+        }
+        if (value instanceof BigDecimal decimal) {
+            return decimal.add(BigDecimal.valueOf(oneBasedIndex));
+        }
+        if (value instanceof Integer integer) {
+            return integer + oneBasedIndex;
+        }
+        if (value instanceof Long longValue) {
+            return longValue + oneBasedIndex;
+        }
+        if (value instanceof Double doubleValue) {
+            return doubleValue + oneBasedIndex;
+        }
+        if (value instanceof Float floatValue) {
+            return floatValue + oneBasedIndex;
+        }
+        return value;
     }
 }

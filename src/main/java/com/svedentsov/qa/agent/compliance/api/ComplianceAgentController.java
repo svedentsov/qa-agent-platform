@@ -1,6 +1,6 @@
 package com.svedentsov.qa.agent.compliance.api;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.compliance.api.dto.ComplianceEvidenceRequest;
 import com.svedentsov.qa.agent.compliance.api.dto.PrivacyCheckRequest;
@@ -22,17 +22,17 @@ import java.util.List;
 @Tag(name = "Compliance Agents", description = "API для автоматизации сбора доказательств и проверок")
 public class ComplianceAgentController {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
 
     @PostMapping("/check-privacy")
     @Operation(summary = "Проверить код на соответствие политикам конфиденциальности")
     public Mono<List<AgentResult>> checkPrivacyCompliance(@Valid @RequestBody PrivacyCheckRequest request) {
-        return orchestratorService.invoke("privacy-compliance-check-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("privacy-compliance-check-pipeline", request.toAgentContext());
     }
 
     @PostMapping("/gather-evidence")
     @Operation(summary = "Собрать доказательства для аудита соответствия")
     public Mono<List<AgentResult>> gatherComplianceEvidence(@Valid @RequestBody ComplianceEvidenceRequest request) {
-        return orchestratorService.invoke("compliance-evidence-gathering-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("compliance-evidence-gathering-pipeline", request.toAgentContext());
     }
 }

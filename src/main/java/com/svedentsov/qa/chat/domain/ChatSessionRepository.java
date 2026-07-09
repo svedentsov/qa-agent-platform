@@ -14,9 +14,25 @@ import java.util.UUID;
 public interface ChatSessionRepository extends ReactiveCrudRepository<ChatSession, UUID> {
 
     /**
-     * Получить все чаты пользователя, отсортированные по порядку (sortOrder), затем по дате обновления
+     * Получить все чаты пользователя по времени последнего сообщения или создания чата.
      */
-    Flux<ChatSession> findByUserNameOrderBySortOrderAscUpdatedAtDesc(String userName);
+    @Query("""
+                SELECT cs.*
+                FROM chat_sessions cs
+                LEFT JOIN LATERAL (
+                    SELECT cm.created_at AS last_message_created_at
+                    FROM chat_messages cm
+                    WHERE cm.session_id = cs.session_id
+                    ORDER BY cm.created_at DESC
+                    LIMIT 1
+                ) lm ON TRUE
+                WHERE cs.user_name = :userName
+                ORDER BY COALESCE(cs.pinned, FALSE) DESC,
+                         COALESCE(lm.last_message_created_at, cs.created_at, cs.updated_at) DESC,
+                         cs.created_at DESC,
+                         cs.session_id DESC
+            """)
+    Flux<ChatSession> findByUserNameOrderByActivityDesc(@Param("userName") String userName);
 
     /**
      * Получить максимальное значение sortOrder для пользователя
@@ -25,12 +41,24 @@ public interface ChatSessionRepository extends ReactiveCrudRepository<ChatSessio
     Mono<Integer> findMaxSortOrder(String userName);
 
     @Query("""
-                SELECT cs.* FROM chat_sessions cs WHERE cs.user_name = :userName AND cs.session_id IN (
+                SELECT cs.*
+                FROM chat_sessions cs
+                LEFT JOIN LATERAL (
+                    SELECT cm.created_at AS last_message_created_at
+                    FROM chat_messages cm
+                    WHERE cm.session_id = cs.session_id
+                    ORDER BY cm.created_at DESC
+                    LIMIT 1
+                ) lm ON TRUE
+                WHERE cs.user_name = :userName AND cs.session_id IN (
                     SELECT session_id FROM chat_sessions WHERE user_name = :userName AND name_tsv @@ to_tsquery('public.russian_nostop', :tsQuery)
                     UNION
                     SELECT session_id FROM chat_messages WHERE session_id IN (SELECT session_id FROM chat_sessions WHERE user_name = :userName) AND content_tsv @@ to_tsquery('public.russian_nostop', :tsQuery)
                 )
-                ORDER BY cs.sort_order ASC, cs.updated_at DESC
+                ORDER BY COALESCE(cs.pinned, FALSE) DESC,
+                         COALESCE(lm.last_message_created_at, cs.created_at, cs.updated_at) DESC,
+                         cs.created_at DESC,
+                         cs.session_id DESC
             """)
     Flux<ChatSession> searchSessions(@Param("userName") String userName, @Param("tsQuery") String tsQuery);
 

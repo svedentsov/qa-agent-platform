@@ -73,39 +73,6 @@ public class TestCaseApprovalService {
     }
 
     /**
-     * Создать запрос на утверждение для черновика.
-     *
-     * @param draftId      ID черновика
-     * @param projectId    ID проекта
-     * @param approvalType тип утверждения
-     * @param context      контекст
-     * @param requestedBy  кто запросил
-     * @return созданный запрос
-     */
-    public Mono<PendingApproval> createDraftApprovalRequest(
-            UUID draftId,
-            UUID projectId,
-            ApprovalType approvalType,
-            Map<String, Object> context,
-            String requestedBy) {
-
-        log.info("Creating approval request for draft {}, type: {}", draftId, approvalType);
-
-        PendingApproval approval = PendingApproval.builder()
-                .draftId(draftId)
-                .projectId(projectId)
-                .approvalType(approvalType)
-                .status(ApprovalStatus.PENDING)
-                .actionToApprove("Draft approval: " + approvalType)
-                .context(serializeContext(context))
-                .createdAt(Instant.now())
-                .build();
-
-        return approvalRepository.save(approval)
-                .doOnSuccess(a -> log.info("Created draft approval request: {}", a.getId()));
-    }
-
-    /**
      * Получить ожидающие утверждения для пользователя.
      *
      * @param userId ID пользователя

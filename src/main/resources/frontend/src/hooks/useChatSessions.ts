@@ -103,6 +103,27 @@ export function useChatSessions(searchTerm?: string) {
         },
     });
 
+    const setChatPinnedMutation = useMutation({
+        mutationFn: api.setChatPinned,
+        onMutate: async ({ sessionId, pinned }) => {
+            await queryClient.cancelQueries({ queryKey: CHAT_SESSIONS_QUERY_KEY });
+            queryClient.setQueriesData<ChatSession[]>({ queryKey: CHAT_SESSIONS_QUERY_KEY }, (oldData) =>
+                oldData?.map(session =>
+                    session.sessionId === sessionId ? { ...session, pinned } : session
+                ) ?? []
+            );
+        },
+        onSuccess: (_, variables) => {
+            toast.success(variables.pinned ? 'Чат закреплён' : 'Чат откреплён');
+        },
+        onError: (err: Error) => {
+            toast.error(`Не удалось обновить закрепление чата: ${err.message}`);
+        },
+        onSettled: () => {
+            queryClient.invalidateQueries({ queryKey: CHAT_SESSIONS_QUERY_KEY });
+        },
+    });
+
     // Запоминаем последний запрос сортировки, чтобы не отправлять дубли.
     const lastReorderRef = useRef<string>('');
 
@@ -143,6 +164,7 @@ export function useChatSessions(searchTerm?: string) {
         deleteChat: deleteChatMutation.mutate,
         renameChat: renameChatMutation.mutate,
         setActiveBranch: setActiveBranchMutation.mutate,
+        setChatPinned: setChatPinnedMutation.mutate,
         reorderChats: reorderChatsMutation.mutate,
     };
 }

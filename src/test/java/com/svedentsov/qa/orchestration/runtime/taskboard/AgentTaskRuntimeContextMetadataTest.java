@@ -95,4 +95,28 @@ class AgentTaskRuntimeContextMetadataTest {
                         "TOKEN_TASK_CONTEXT_WORKER"
                 );
     }
+
+    @Test
+    void addsTaskWorkspaceMetadataWhenPayloadContainsIsolatedWorkspace() {
+        AgentTask task = new AgentTask();
+        task.setId(UUID.randomUUID());
+        task.setBoardId(UUID.randomUUID());
+        task.setCapabilityProfile("AGENT");
+        AgentTaskInputPayload input = AgentTaskInputPayload.fromApi(Map.of(
+                "taskWorkspaceId", "workspace-1",
+                "taskWorkspacePath", "C:/repo/.agent-worktrees/workspace-1",
+                "taskWorkspaceRuntimeModeId", "ARCHITECT_PLAN",
+                "taskWorkspaceRuntimeModeFingerprint", "mode_123"
+        ));
+
+        Map<String, Object> metadata = AgentTaskRuntimeContextMetadata.from(task, "worker-1", input).toMap();
+
+        assertThat(metadata)
+                .containsEntry("taskWorkspaceId", "workspace-1")
+                .containsEntry("taskWorkspacePath", "C:/repo/.agent-worktrees/workspace-1")
+                .containsEntry("taskWorkspaceWorkingDirectory", "C:/repo/.agent-worktrees/workspace-1")
+                .containsEntry("taskWorkspaceRuntimeModeId", "ARCHITECT_PLAN")
+                .containsEntry("taskWorkspaceRuntimeModeFingerprint", "mode_123")
+                .containsEntry(AgentTurnContextBuilder.CAPABILITY_PROFILE_KEY, "TASK_WORKER");
+    }
 }

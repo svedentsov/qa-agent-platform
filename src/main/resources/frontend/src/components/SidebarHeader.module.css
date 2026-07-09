@@ -1,25 +1,33 @@
 .headerContainer {
+    --sidebar-header-size: 48px;
+    --sidebar-logo-frame-size: var(--sidebar-control-size, var(--button-height));
     padding: 0;
+    width: calc(100% + (var(--density-gap) * 2));
+    height: var(--sidebar-header-size);
+    flex-shrink: 0;
+    margin: calc(var(--density-gap) * -1) calc(var(--density-gap) * -1) calc(var(--density-gap) * -1) calc(var(--density-gap) * -1);
+    background-color: hsl(var(--background));
+    box-sizing: border-box;
 }
 
 .headerButton {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: calc(var(--density-gap) / 2);
     width: 100%;
     padding: 0;
     background-color: transparent;
     border: none;
-    border-radius: var(--radius);
+    border-radius: 0;
     color: hsl(var(--foreground));
     box-sizing: border-box;
-    height: var(--sidebar-control-size, var(--button-height));
-    min-height: var(--sidebar-control-size, var(--button-height));
+    height: var(--sidebar-header-size);
+    min-height: var(--sidebar-header-size);
     cursor: pointer;
     text-align: left;
     text-decoration: none;
     position: relative;
-    transition: background-color 0.2s ease-in-out;
+    transition: none;
 }
 
 .headerButton:focus-visible {
@@ -33,23 +41,54 @@
     justify-content: center;
     position: relative;
     z-index: 1;
-    width: var(--sidebar-control-size, var(--button-height));
-    min-width: var(--sidebar-control-size, var(--button-height));
-    height: var(--sidebar-control-size, var(--button-height));
-    border-radius: var(--radius);
-    background-color: hsl(var(--primary));
+    width: var(--sidebar-header-size);
+    min-width: var(--sidebar-header-size);
+    height: var(--sidebar-header-size);
+    min-height: var(--sidebar-header-size);
+    border-radius: 0;
+    background-color: transparent;
     color: hsl(var(--primary-foreground));
     flex-shrink: 0;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    box-shadow: none;
     margin: 0;
+    padding: 0;
+    border: none;
+    box-sizing: border-box;
+    font: inherit;
     cursor: pointer;
 }
 
+.logoBox::before {
+    content: "";
+    position: absolute;
+    width: var(--sidebar-logo-frame-size);
+    height: var(--sidebar-logo-frame-size);
+    border-radius: var(--radius);
+    background-color: hsl(var(--primary));
+    border: none;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    box-sizing: border-box;
+    inset: 50% auto auto 50%;
+    transform: translate(-50%, -50%);
+}
+
 .logoBox:hover {
-    opacity: 0.85;
+    color: hsl(var(--primary-foreground));
+    opacity: 1;
+}
+
+.logoBox:hover::before {
+    background-color: hsl(var(--primary) / 0.9);
+}
+
+.logoBox:active::before {
+    background-color: hsl(var(--primary) / 0.8);
+    box-shadow: none;
 }
 
 .logoIcon {
+    position: relative;
+    z-index: 1;
     width: 20px;
     height: 20px;
 }
@@ -76,7 +115,7 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    letter-spacing: -0.01em;
+    letter-spacing: 0;
 }
 
 .projectPlan {
@@ -119,8 +158,8 @@
 }
 
 :global(html.sidebar-collapsed) .logoBox {
-    width: var(--sidebar-control-size, var(--button-height));
-    height: var(--sidebar-control-size, var(--button-height));
+    width: var(--sidebar-header-size);
+    height: var(--sidebar-header-size);
     margin: 0;
 }
 

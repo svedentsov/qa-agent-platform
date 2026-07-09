@@ -1,6 +1,6 @@
 package com.svedentsov.qa.agent.mlops.api;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.mlops.api.dto.DriftDetectionRequest;
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,11 +21,11 @@ import java.util.List;
 @Tag(name = "MLOps Agents", description = "API для мониторинга ML-моделей")
 public class MLOpsAgentController {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
 
     @PostMapping("/detect-feature-drift")
     @Operation(summary = "Обнаружить дрейф признаков (Feature Drift) между двумя наборами данных")
     public Mono<List<AgentResult>> detectFeatureDrift(@Valid @RequestBody DriftDetectionRequest request) {
-        return orchestratorService.invoke("ml-feature-drift-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("ml-feature-drift-pipeline", request.toAgentContext());
     }
 }

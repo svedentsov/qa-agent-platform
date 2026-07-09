@@ -1,6 +1,9 @@
 import {
     AgentAsyncDelegationDecisionRequest,
     AgentAsyncDelegationEntry,
+    AgentPostRunDiagnosticsSnapshot,
+    AgentPostRunReview,
+    AgentPostRunReviewReplayRequest,
     AgentRuntimeApprovalDecisionRequest,
     AgentRuntimeApprovalResponse,
     AgentRuntimeCheckpointResumeRequest,
@@ -15,13 +18,26 @@ import {
     AgentRuntimeTaskClaim,
     AgentRuntimeTaskLease,
     AgentRuntimeTaskWorkerCommand,
+    AgentTaskWorkspace,
+    AgentTaskWorkspaceCheck,
+    AgentTaskWorkspaceCommand,
+    AgentTaskWorkspaceDefect,
+    AgentTaskWorkspaceDetail,
+    AgentTaskWorkspaceDiff,
+    AgentTaskWorkspaceEvent,
+    AgentTaskWorkspaceMergeGate,
     AgentRuntimeTrajectory,
     AgentRuntimeUpdateProposalDecisionRequest,
     AgentRuntimeUpdateProposalResponse,
     AgentTaskBoard,
     CapabilityProfile,
     CreateAgentRuntimeTaskRequest,
-    CreateAgentTaskBoardRequest
+    CreateAgentTaskBoardRequest,
+    CreateAgentTaskWorkspaceRequest,
+    RecordAgentTaskWorkspaceCheckRequest,
+    RecordAgentTaskWorkspaceDefectRequest,
+    RecordAgentTaskWorkspaceRouteArtifactRequest,
+    RetestAgentTaskWorkspaceDefectRequest
 } from '../types/agentRuntimeTypes';
 
 type ApiClient = <T>(endpoint: string, options?: RequestInit) => Promise<T>;
@@ -33,10 +49,11 @@ interface AgentRuntimeApiDependencies {
 }
 
 export const createAgentRuntimeApi = ({ apiClient, handleApi }: AgentRuntimeApiDependencies) => ({
-    getAgentRuntimeDiagnostics: (params?: { profile?: CapabilityProfile; sessionId?: string }) => {
+    getAgentRuntimeDiagnostics: (params?: { profile?: CapabilityProfile; sessionId?: string; runtimeModeId?: string }) => {
         const queryParams = new URLSearchParams();
         if (params?.profile) queryParams.append('profile', params.profile);
         if (params?.sessionId) queryParams.append('sessionId', params.sessionId);
+        if (params?.runtimeModeId) queryParams.append('runtimeModeId', params.runtimeModeId);
         const queryString = queryParams.toString();
         return handleApi(() => apiClient<AgentRuntimeDiagnosticsResponse>(
             `/orchestrator/agent-runtime/diagnostics${queryString ? `?${queryString}` : ''}`
@@ -190,6 +207,43 @@ export const createAgentRuntimeApi = ({ apiClient, handleApi }: AgentRuntimeApiD
             { method: 'POST' }
         )
     ),
+    listAgentPostRunReviews: (params?: { status?: string; outcome?: string; source?: string; runtimeModeId?: string; limit?: number }) => {
+        const queryParams = new URLSearchParams();
+        if (params?.status) queryParams.append('status', params.status);
+        if (params?.outcome) queryParams.append('outcome', params.outcome);
+        if (params?.source) queryParams.append('source', params.source);
+        if (params?.runtimeModeId) queryParams.append('runtimeModeId', params.runtimeModeId);
+        if (params?.limit) queryParams.append('limit', String(params.limit));
+        const queryString = queryParams.toString();
+        return handleApi(() => apiClient<AgentPostRunReview[]>(
+            `/orchestrator/agent-runtime/post-run-reviews${queryString ? `?${queryString}` : ''}`
+        ));
+    },
+    getAgentPostRunReview: (reviewId: string) => handleApi(() =>
+        apiClient<AgentPostRunReview>(
+            `/orchestrator/agent-runtime/post-run-reviews/${encodeURIComponent(reviewId)}`
+        )
+    ),
+    getAgentPostRunDiagnostics: () => handleApi(() =>
+        apiClient<AgentPostRunDiagnosticsSnapshot>(
+            '/orchestrator/agent-runtime/post-run-reviews/diagnostics'
+        )
+    ),
+    retryAgentPostRunReview: (reviewId: string) => handleApi(() =>
+        apiClient<AgentPostRunReview>(
+            `/orchestrator/agent-runtime/post-run-reviews/${encodeURIComponent(reviewId)}/retry`,
+            { method: 'POST' }
+        )
+    ),
+    replayAgentPostRunReview: (request: AgentPostRunReviewReplayRequest) => handleApi(() =>
+        apiClient<AgentPostRunReview>(
+            '/orchestrator/agent-runtime/post-run-reviews/replay',
+            {
+                method: 'POST',
+                body: JSON.stringify(request)
+            }
+        )
+    ),
     listAgentRuntimeTaskBoards: (params?: { tenantId?: string; projectId?: string; sessionId?: string; limit?: number }) => {
         const queryParams = new URLSearchParams();
         if (params?.tenantId) queryParams.append('tenantId', params.tenantId);
@@ -308,4 +362,116 @@ export const createAgentRuntimeApi = ({ apiClient, handleApi }: AgentRuntimeApiD
             }
         ));
     },
+    listAgentTaskWorkspaces: (params?: {
+        status?: string;
+        runtimeModeId?: string;
+        taskBoardId?: string;
+        taskId?: string;
+        hasOpenDefects?: boolean;
+        cleanupRequired?: boolean;
+        q?: string;
+        limit?: number;
+    }) => {
+        const queryParams = new URLSearchParams();
+        if (params?.status) queryParams.append('status', params.status);
+        if (params?.runtimeModeId) queryParams.append('runtimeModeId', params.runtimeModeId);
+        if (params?.taskBoardId) queryParams.append('taskBoardId', params.taskBoardId);
+        if (params?.taskId) queryParams.append('taskId', params.taskId);
+        if (typeof params?.hasOpenDefects === 'boolean') queryParams.append('hasOpenDefects', String(params.hasOpenDefects));
+        if (typeof params?.cleanupRequired === 'boolean') queryParams.append('cleanupRequired', String(params.cleanupRequired));
+        if (params?.q) queryParams.append('q', params.q);
+        if (params?.limit) queryParams.append('limit', String(params.limit));
+        const queryString = queryParams.toString();
+        return handleApi(() => apiClient<AgentTaskWorkspace[]>(
+            `/orchestrator/agent-runtime/task-workspaces${queryString ? `?${queryString}` : ''}`
+        ));
+    },
+    createAgentTaskWorkspace: (request: CreateAgentTaskWorkspaceRequest) => handleApi(() =>
+        apiClient<AgentTaskWorkspace>('/orchestrator/agent-runtime/task-workspaces', {
+            method: 'POST',
+            body: JSON.stringify(request)
+        })
+    ),
+    getAgentTaskWorkspaceDetail: (workspaceId: string) => handleApi(() =>
+        apiClient<AgentTaskWorkspaceDetail>(
+            `/orchestrator/agent-runtime/task-workspaces/${encodeURIComponent(workspaceId)}`
+        )
+    ),
+    getAgentTaskWorkspaceDiff: (workspaceId: string) => handleApi(() =>
+        apiClient<AgentTaskWorkspaceDiff>(
+            `/orchestrator/agent-runtime/task-workspaces/${encodeURIComponent(workspaceId)}/diff`
+        )
+    ),
+    startAgentTaskWorkspaceRun: (workspaceId: string, command?: AgentTaskWorkspaceCommand) => handleApi(() =>
+        apiClient<AgentTaskWorkspace>(
+            `/orchestrator/agent-runtime/task-workspaces/${encodeURIComponent(workspaceId)}/runs`,
+            {
+                method: 'POST',
+                body: JSON.stringify(command ?? {})
+            }
+        )
+    ),
+    recordAgentTaskWorkspaceCheck: (workspaceId: string, request: RecordAgentTaskWorkspaceCheckRequest) => handleApi(() =>
+        apiClient<AgentTaskWorkspaceCheck>(
+            `/orchestrator/agent-runtime/task-workspaces/${encodeURIComponent(workspaceId)}/checks`,
+            {
+                method: 'POST',
+                body: JSON.stringify(request)
+            }
+        )
+    ),
+    recordAgentTaskWorkspaceDefect: (workspaceId: string, request: RecordAgentTaskWorkspaceDefectRequest) => handleApi(() =>
+        apiClient<AgentTaskWorkspaceDefect>(
+            `/orchestrator/agent-runtime/task-workspaces/${encodeURIComponent(workspaceId)}/defects`,
+            {
+                method: 'POST',
+                body: JSON.stringify(request)
+            }
+        )
+    ),
+    recordAgentTaskWorkspaceRouteArtifact: (workspaceId: string, request: RecordAgentTaskWorkspaceRouteArtifactRequest) => handleApi(() =>
+        apiClient<AgentTaskWorkspaceEvent>(
+            `/orchestrator/agent-runtime/task-workspaces/${encodeURIComponent(workspaceId)}/route-artifacts`,
+            {
+                method: 'POST',
+                body: JSON.stringify(request)
+            }
+        )
+    ),
+    retestAgentTaskWorkspaceDefect: (workspaceId: string, defectId: string, request: RetestAgentTaskWorkspaceDefectRequest) => handleApi(() =>
+        apiClient<AgentTaskWorkspaceDefect>(
+            `/orchestrator/agent-runtime/task-workspaces/${encodeURIComponent(workspaceId)}/defects/${encodeURIComponent(defectId)}/retest`,
+            {
+                method: 'POST',
+                body: JSON.stringify(request)
+            }
+        )
+    ),
+    runAgentTaskWorkspaceMergeGate: (workspaceId: string, command?: AgentTaskWorkspaceCommand) => handleApi(() =>
+        apiClient<AgentTaskWorkspaceMergeGate>(
+            `/orchestrator/agent-runtime/task-workspaces/${encodeURIComponent(workspaceId)}/merge-gate`,
+            {
+                method: 'POST',
+                body: JSON.stringify(command ?? {})
+            }
+        )
+    ),
+    abandonAgentTaskWorkspace: (workspaceId: string, command?: AgentTaskWorkspaceCommand) => handleApi(() =>
+        apiClient<AgentTaskWorkspace>(
+            `/orchestrator/agent-runtime/task-workspaces/${encodeURIComponent(workspaceId)}/abandon`,
+            {
+                method: 'POST',
+                body: JSON.stringify(command ?? {})
+            }
+        )
+    ),
+    cleanupAgentTaskWorkspace: (workspaceId: string, command?: AgentTaskWorkspaceCommand) => handleApi(() =>
+        apiClient<AgentTaskWorkspace>(
+            `/orchestrator/agent-runtime/task-workspaces/${encodeURIComponent(workspaceId)}/cleanup`,
+            {
+                method: 'POST',
+                body: JSON.stringify(command ?? {})
+            }
+        )
+    ),
 });

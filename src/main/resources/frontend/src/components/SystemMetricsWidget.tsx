@@ -9,14 +9,15 @@ const STORAGE_KEY = 'systemMetricsWidget_collapsed';
 
 interface SystemMetricsWidgetProps {
     inline?: boolean;
+    footerAction?: boolean;
 }
 
-const SystemMetricsWidgetComponent: React.FC<SystemMetricsWidgetProps> = ({ inline = false }) => {
+const SystemMetricsWidgetComponent: React.FC<SystemMetricsWidgetProps> = ({ inline = false, footerAction = false }) => {
     const [metrics, setMetrics] = useState<SystemMetricsResponse | null>(null);
     const [error, setError] = useState<boolean>(false);
     const [isCollapsed, setIsCollapsed] = useState<boolean>(() => {
         const saved = localStorage.getItem(STORAGE_KEY);
-        return saved === 'true';
+        return saved === null ? true : saved === 'true';
     });
 
     const fetchMetrics = useCallback(async () => {
@@ -61,12 +62,25 @@ const SystemMetricsWidgetComponent: React.FC<SystemMetricsWidgetProps> = ({ inli
         });
     }, []);
 
+    const stopFooterClickPropagation = useCallback((event: React.MouseEvent<HTMLElement>) => {
+        event.stopPropagation();
+    }, []);
+
+    const handleCollapseButtonClick = useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
+        if (footerAction) {
+            event.stopPropagation();
+        }
+
+        toggleCollapse();
+    }, [footerAction, toggleCollapse]);
+
     const renderCollapseButton = (hasError: boolean = false) => (
         <div className={styles.collapseButtonContainer}>
             <button 
                 className={`${styles.collapseButton} ${hasError ? styles.connectionError : ''}`}
                 data-button-height="auto"
-                onClick={toggleCollapse}
+                data-sidebar-footer-action="metrics-toggle"
+                onClick={handleCollapseButtonClick}
                 title={hasError ? "Нет связи с сервером" : isCollapsed ? "Развернуть" : "Свернуть"}
                 aria-controls="system-metrics-panel"
                 aria-expanded={!isCollapsed}
@@ -76,12 +90,17 @@ const SystemMetricsWidgetComponent: React.FC<SystemMetricsWidgetProps> = ({ inli
         </div>
     );
 
-    const rootClassName = `${styles.metricsWidgetRoot} ${inline ? styles.inlineRoot : ''}`;
+    const rootClassName = `${styles.metricsWidgetRoot} ${inline ? styles.inlineRoot : ''} ${footerAction ? styles.footerActionRoot : ''}`;
 
     if (error && !metrics) {
         return (
             <div className={rootClassName}>
-                <div id="system-metrics-panel" className={`${styles.widget} ${isCollapsed ? styles.widgetHidden : ''}`} aria-hidden={isCollapsed}>
+                <div
+                    id="system-metrics-panel"
+                    className={`${styles.widget} ${isCollapsed ? styles.widgetHidden : ''}`}
+                    aria-hidden={isCollapsed}
+                    onClick={footerAction ? stopFooterClickPropagation : undefined}
+                >
                     <div className={styles.error}>Нет данных</div>
                 </div>
                 {renderCollapseButton(true)}
@@ -92,7 +111,12 @@ const SystemMetricsWidgetComponent: React.FC<SystemMetricsWidgetProps> = ({ inli
     if (!metrics) {
         return (
             <div className={rootClassName}>
-                <div id="system-metrics-panel" className={`${styles.widget} ${isCollapsed ? styles.widgetHidden : ''}`} aria-hidden={isCollapsed}>
+                <div
+                    id="system-metrics-panel"
+                    className={`${styles.widget} ${isCollapsed ? styles.widgetHidden : ''}`}
+                    aria-hidden={isCollapsed}
+                    onClick={footerAction ? stopFooterClickPropagation : undefined}
+                >
                     <div className={styles.loading}>Загрузка...</div>
                 </div>
                 {renderCollapseButton(false)}
@@ -102,7 +126,12 @@ const SystemMetricsWidgetComponent: React.FC<SystemMetricsWidgetProps> = ({ inli
 
     return (
         <div className={rootClassName}>
-            <div id="system-metrics-panel" className={`${styles.widget} ${isCollapsed ? styles.widgetHidden : ''}`} aria-hidden={isCollapsed}>
+            <div
+                id="system-metrics-panel"
+                className={`${styles.widget} ${isCollapsed ? styles.widgetHidden : ''}`}
+                aria-hidden={isCollapsed}
+                onClick={footerAction ? stopFooterClickPropagation : undefined}
+            >
                 <div className={styles.metricRow}>
                     <div className={styles.metricContent}>
                         <div className={styles.metricHeader}>

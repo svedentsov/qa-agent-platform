@@ -8,7 +8,7 @@ import com.svedentsov.qa.agent.orchestration.model.PendingApproval;
 import com.svedentsov.qa.agent.orchestration.repository.PendingApprovalRepository;
 import com.svedentsov.qa.orchestration.dto.InteractionMode;
 import com.svedentsov.qa.orchestration.dto.UniversalRequest;
-import com.svedentsov.qa.orchestration.runtime.AgentRuntimeDecision;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeIsolationEnvelope;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeState;
 import com.svedentsov.qa.orchestration.runtime.AgentTurnContextBuilder;

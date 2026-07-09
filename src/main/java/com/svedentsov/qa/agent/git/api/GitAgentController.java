@@ -1,7 +1,7 @@
 package com.svedentsov.qa.agent.git.api;
 
 import com.svedentsov.qa.agent.AgentContext;
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.git.api.dto.GitInspectRequest;
 import com.svedentsov.qa.agent.git.api.dto.ReleaseNotesRequest;
@@ -24,7 +24,7 @@ import java.util.Map;
 @Tag(name = "Git Agents", description = "API для запуска AI-агентов для анализа Git-репозиториев")
 public class GitAgentController {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
 
     @PostMapping("/inspect")
     @Operation(summary = "Проанализировать изменения между двумя Git-ссылками",
@@ -34,7 +34,7 @@ public class GitAgentController {
                 "oldRef", request.oldRef(),
                 "newRef", request.newRef()
         ));
-        return orchestratorService.invoke("git-inspector-pipeline", context);
+        return orchestratorService.runPipeline("git-inspector-pipeline", context);
     }
 
     @PostMapping("/analyze-test-gaps")
@@ -46,7 +46,7 @@ public class GitAgentController {
                 "oldRef", request.oldRef(),
                 "newRef", request.newRef()
         ));
-        return orchestratorService.invoke("test-coverage-pipeline", context);
+        return orchestratorService.runPipeline("test-coverage-pipeline", context);
     }
 
     @PostMapping("/deep-security-audit")
@@ -58,7 +58,7 @@ public class GitAgentController {
                 "oldRef", request.oldRef(),
                 "newRef", request.newRef()
         ));
-        return orchestratorService.invoke("deep-security-audit-pipeline", context);
+        return orchestratorService.runPipeline("deep-security-audit-pipeline", context);
     }
 
     @PostMapping("/analyze-impact")
@@ -70,7 +70,7 @@ public class GitAgentController {
                 "oldRef", request.oldRef(),
                 "newRef", request.newRef()
         ));
-        return orchestratorService.invoke("impact-analysis-pipeline", context);
+        return orchestratorService.runPipeline("impact-analysis-pipeline", context);
     }
 
     @PostMapping("/generate-auth-tests")
@@ -82,7 +82,7 @@ public class GitAgentController {
                 "oldRef", request.oldRef(),
                 "newRef", request.newRef()
         ));
-        return orchestratorService.invoke("auth-test-generation-pipeline", context);
+        return orchestratorService.runPipeline("auth-test-generation-pipeline", context);
     }
 
     @PostMapping("/generate-release-notes")
@@ -91,6 +91,6 @@ public class GitAgentController {
                     "коммиты между двумя Git-ссылками и генерирует из них человекочитаемый отчет.")
     public Mono<List<AgentResult>> generateReleaseNotes(@Valid @RequestBody ReleaseNotesRequest request) {
         AgentContext context = request.toAgentContext();
-        return orchestratorService.invoke("release-notes-generation-pipeline", context);
+        return orchestratorService.runPipeline("release-notes-generation-pipeline", context);
     }
 }

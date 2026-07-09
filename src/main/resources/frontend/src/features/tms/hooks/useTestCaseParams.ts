@@ -10,14 +10,9 @@ export const useProjectId = (): string | undefined => {
   return extractIdFromPath(pathname, /\/tms\/projects\/([^\/]+)/);
 };
 
-export const useDraftId = (): string | undefined => {
-  const { pathname } = useRouter();
-  return extractIdFromPath(pathname, /\/tms\/drafts\/([^\/]+)/);
-};
-
 export const useTestCaseId = (): string | undefined => {
   const { pathname } = useRouter();
-  if (pathname.includes('/projects/') || pathname.includes('/drafts/')) {
+  if (pathname.includes('/projects/')) {
     return undefined;
   }
   const match = pathname.match(/\/tms\/([^\/]+)/);

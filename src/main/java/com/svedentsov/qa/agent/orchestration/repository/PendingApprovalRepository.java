@@ -131,14 +131,6 @@ public interface PendingApprovalRepository extends R2dbcRepository<PendingApprov
     Flux<PendingApproval> findByTestCaseId(UUID testCaseId);
 
     /**
-     * Находит все запросы для конкретного черновика.
-     *
-     * @param draftId ID черновика
-     * @return поток запросов
-     */
-    Flux<PendingApproval> findByDraftId(UUID draftId);
-
-    /**
      * Находит все запросы для конкретного проекта.
      *
      * @param projectId ID проекта

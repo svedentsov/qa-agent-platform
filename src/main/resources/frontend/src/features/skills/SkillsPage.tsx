@@ -548,7 +548,7 @@ export const SkillsPage: React.FC = () => {
           />
         </div>
         <div className={styles.field}>
-          <label>Slug</label>
+          <label>Идентификатор</label>
           <input
             className={styles.input}
             value={manual.slug}
@@ -588,7 +588,7 @@ export const SkillsPage: React.FC = () => {
   const renderImport = () => (
     <div className={styles.form}>
       <div className={styles.field}>
-        <label>URL скила</label>
+        <label>Ссылка на скил</label>
         <input
           className={styles.input}
           value={importUrl}
@@ -612,7 +612,7 @@ export const SkillsPage: React.FC = () => {
         <div className={styles.previewBox}>
           <div className={styles.splitFields}>
             <div className={styles.field}>
-              <label>Slug</label>
+              <label>Идентификатор</label>
               <input
                 className={styles.input}
                 value={importOverrides.slug}
@@ -639,7 +639,7 @@ export const SkillsPage: React.FC = () => {
           <p className={styles.description}>
             {importPreview.blocked
               ? importPreview.errorMessage
-              : `${importPreview.sourceHost || 'URL'} · ${formatFileCount(importPreview.files.length)} · ${validationStatusLabel(importPreview.validationStatus)}`}
+              : `${importPreview.sourceHost || 'Ссылка'} · ${formatFileCount(importPreview.files.length)} · ${validationStatusLabel(importPreview.validationStatus)}`}
           </p>
           {importPreview.warnings?.length > 0 && <p className={styles.description}>{importPreview.warnings.join(' ')}</p>}
           <textarea className={styles.textareaSmall} value={importPreview.skillMd || ''} readOnly />
@@ -678,7 +678,7 @@ export const SkillsPage: React.FC = () => {
           Создать вручную
         </button>
         <button type="button" className={`${styles.modeTab} ${mode === 'url' ? styles.modeTabActive : ''}`} onClick={() => setMode('url')}>
-          Импорт из URL
+          Импорт по ссылке
         </button>
         <button type="button" className={styles.modeTab} disabled onClick={() => setMode('runtime')}>
           Копировать из рантайма

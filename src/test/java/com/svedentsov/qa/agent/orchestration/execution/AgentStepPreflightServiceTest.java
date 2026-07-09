@@ -228,11 +228,30 @@ class AgentStepPreflightServiceTest {
     }
 
     @Test
-    void rejectsAgentModeStepWhenRequiredWriteScopeIsMissing() {
+    void allowsDryRunWhenRequiredWriteScopeIsMissing() {
         ComputableGraph.Node node = node("writer", Map.of("change", "create issue"));
         ExecutionState state = state(Map.of(
                 "mode", "AGENT",
                 "dryRun", true,
+                WorkflowSecurityContextKeys.REQUEST_IDENTITY, identity(List.of(), List.of("ROLE_QA"))
+        ));
+        AgentPolicy policy = new AgentPolicy(false, "LOW", List.of(), List.of(), List.of("jira:issues"), List.of());
+
+        when(agentRegistryService.getAgent("writer")).thenReturn(Optional.of(agent));
+        when(agentRegistryService.getDefinition("writer")).thenReturn(Optional.of(definition("writer", policy)));
+        when(agent.canHandle(any(AgentContext.class))).thenReturn(true);
+
+        AgentStepPreflightResult result = service.validate(node, state);
+
+        assertThat(result.allowed()).isTrue();
+        assertThat(result.context().payload()).containsEntry("dryRun", true);
+    }
+
+    @Test
+    void rejectsNonDryRunWhenRequiredWriteScopeIsMissing() {
+        ComputableGraph.Node node = node("writer", Map.of("change", "create issue"));
+        ExecutionState state = state(Map.of(
+                "mode", "AGENT",
                 WorkflowSecurityContextKeys.REQUEST_IDENTITY, identity(List.of(), List.of("ROLE_QA"))
         ));
         AgentPolicy policy = new AgentPolicy(false, "LOW", List.of(), List.of(), List.of("jira:issues"), List.of());

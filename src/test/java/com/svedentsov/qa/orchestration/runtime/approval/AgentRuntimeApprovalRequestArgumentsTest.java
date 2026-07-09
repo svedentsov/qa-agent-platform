@@ -1,6 +1,6 @@
 package com.svedentsov.qa.orchestration.runtime.approval;
 
-import com.svedentsov.qa.orchestration.runtime.AgentRuntimeDecision;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;

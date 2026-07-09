@@ -57,7 +57,10 @@ export const PullModelPanel: FC<PullModelPanelProps> = ({ isOpen, onClose, onPul
     const panelContent = (
         <>
             <div className={`${styles.overlay} ${isOpen ? styles.visible : ''}`} onClick={onClose} />
-            <div className={`${styles.panel} ${isOpen ? styles.open : ''}`}>
+            <div
+                className={`${styles.panel} ${isOpen ? styles.open : ''}`}
+                style={{ transform: isOpen ? 'translateX(0)' : 'translateX(100%)', transition: 'none' }}
+            >
                 <div className={styles.header}>
                     <div className={styles.headerLeft}>
                         <div className={styles.iconBox}>

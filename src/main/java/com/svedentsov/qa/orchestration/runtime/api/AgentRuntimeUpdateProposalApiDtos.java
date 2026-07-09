@@ -17,6 +17,9 @@ public final class AgentRuntimeUpdateProposalApiDtos {
     private AgentRuntimeUpdateProposalApiDtos() {
     }
 
+    /**
+     * Хранит компактный набор данных Proposal, передаваемый внутри контура HTTP API agent runtime.
+     */
     public record Proposal(
             UUID id,
             String proposalType,
@@ -67,6 +70,9 @@ public final class AgentRuntimeUpdateProposalApiDtos {
         }
     }
 
+    /**
+     * Хранит компактный набор данных Decision Request, передаваемый внутри контура HTTP API agent runtime.
+     */
     public record DecisionRequest(
             String actorUserId,
             String actor,

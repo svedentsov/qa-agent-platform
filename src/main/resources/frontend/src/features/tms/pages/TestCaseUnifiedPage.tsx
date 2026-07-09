@@ -25,6 +25,7 @@ import { CommentsPanel } from '../components/CommentsPanel';
 import { VersionsPanel } from '../components/VersionsPanel';
 import { useSlidingHighlight } from '../../../hooks/useSlidingHighlight';
 import { useTestCasesStore } from '../useTestCasesStore';
+import { ModalOverlay, Button } from '../../../components';
 import sharedStyles from './styles/shared.module.css';
 import styles from './TestCaseUnifiedPage.module.css';
 import toast from 'react-hot-toast';
@@ -39,6 +40,11 @@ type Mode = 'create' | 'edit';
  */
 type TabId = 'details' | 'steps' | 'attachments' | 'traceability' | 'comments' | 'history';
 
+type LeaveConfirmation = {
+  message: string;
+  onConfirm: () => void;
+};
+
 const TABS: HeaderTab[] = [
   { id: 'details', label: 'Подробнее' },
   { id: 'steps', label: 'Шаги' },
@@ -47,6 +53,11 @@ const TABS: HeaderTab[] = [
   { id: 'comments', label: 'Комментарии' },
   { id: 'history', label: 'История' },
 ];
+
+const normalizeTabId = (tabParam: string | null): TabId => {
+  if (tabParam === 'sources') return 'traceability';
+  return (tabParam && TABS.some(t => t.id === tabParam) ? tabParam : 'details') as TabId;
+};
 
 interface TestCaseUnifiedPageProps {
   projectId?: string;
@@ -87,6 +98,7 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
 
   // Pipeline state
   const [showPipelineModal, setShowPipelineModal] = useState(false);
+  const [leaveConfirmation, setLeaveConfirmation] = useState<LeaveConfirmation | null>(null);
 
   // Project selection state - initialize from effective projectId
   const [selectedProjectId, setSelectedProjectId] = useState<string>(projectId);
@@ -106,7 +118,7 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
   // Tabs state - инициализируем из URL параметра tab
   const [activeTab, setActiveTab] = useState<TabId>(() => {
     const tabParam = urlParams.get('tab');
-    return (tabParam && TABS.some(t => t.id === tabParam) ? tabParam : 'details') as TabId;
+    return normalizeTabId(tabParam);
   });
   const tabsRef = useRef<HTMLDivElement>(null);
   const tabsHighlightStyle = useSlidingHighlight(tabsRef, activeTab, { direction: 'horizontal' });
@@ -157,6 +169,14 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
   } = useTestCaseForm(existingTestCase);
 
   // Refs для textarea полей
+  const handleConfirmLeave = useCallback(() => {
+    const action = leaveConfirmation?.onConfirm;
+    setLeaveConfirmation(null);
+    setTestCaseFormDirty(false);
+    setIsDirty(false);
+    action?.();
+  }, [leaveConfirmation, setIsDirty, setTestCaseFormDirty]);
+
   const descriptionRef = useRef<HTMLTextAreaElement>(null);
   const preconditionsRef = useRef<HTMLTextAreaElement>(null);
   const expectedResultRef = useRef<HTMLTextAreaElement>(null);
@@ -259,7 +279,11 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
   // Отмена редактирования
   const handleCancel = () => {
     if (isDirty) {
-      if (!confirm('Есть несохраненные изменения. Вы уверены?')) return;
+      setLeaveConfirmation({
+        message: 'Вы изменили тест-кейс. Если уйти сейчас, изменения не сохранятся.',
+        onConfirm: () => navigate(`/tms/projects/${effectiveProjectId}`),
+      });
+      return;
     }
     navigate(`/tms/projects/${effectiveProjectId}`);
   };
@@ -311,10 +335,14 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
   const handleSelectProject = (newProjectId: string) => {
     // Проверяем, есть ли несохраненные изменения
     if (isDirty) {
-      const confirmed = confirm('Есть несохраненные изменения. Перейти к другому проекту без сохранения?');
-      if (!confirmed) {
-        return; // Пользователь отменил переход
-      }
+      setLeaveConfirmation({
+        message: 'Вы изменили тест-кейс. Перейти к другому проекту без сохранения?',
+        onConfirm: () => {
+          setStoreProjectId(newProjectId);
+          navigate(`/tms/projects/${newProjectId}`);
+        },
+      });
+      return;
     }
 
     // Сбрасываем флаг изменений
@@ -383,13 +411,15 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
   // Обработчик навигации к предыдущему/следующему тест-кейсу
   const handleNavigateToTestCase = useCallback((id: string) => {
     if (isDirty) {
-      const confirmed = confirm('Есть несохраненные изменения. Перейти к другому тест-кейсу без сохранения?');
-      if (!confirmed) return;
-      setTestCaseFormDirty(false);
+      setLeaveConfirmation({
+        message: 'Вы изменили тест-кейс. Перейти к другому тест-кейсу без сохранения?',
+        onConfirm: () => navigate(`/tms/${id}/edit?tab=${activeTab}`),
+      });
+      return;
     }
     // Сохраняем текущую вкладку при навигации
     navigate(`/tms/${id}/edit?tab=${activeTab}`);
-  }, [isDirty, setTestCaseFormDirty, navigate, activeTab]);
+  }, [isDirty, navigate, activeTab]);
 
   // Синхронизируем isDirty локального хука с глобальным store
   useEffect(() => {
@@ -686,6 +716,7 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
                                   value={formData.priority}
                                   onChange={(e) => handleChange('priority', e.target.value as Priority)}
                                 >
+                                  <option value={Priority.CRITICAL}>Критический</option>
                                   <option value={Priority.HIGH}>Высокий</option>
                                   <option value={Priority.MEDIUM}>Средний</option>
                                   <option value={Priority.LOW}>Низкий</option>
@@ -706,6 +737,17 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
                                   <option value={TestCaseType.POSITIVE}>Позитивный</option>
                                   <option value={TestCaseType.NEGATIVE}>Негативный</option>
                                   <option value={TestCaseType.EDGE_CASE}>Граничный</option>
+                                  <option value={TestCaseType.SECURITY}>Безопасность</option>
+                                  <option value={TestCaseType.PERFORMANCE}>Производительность</option>
+                                  <option value={TestCaseType.USABILITY}>Удобство использования</option>
+                                  <option value={TestCaseType.COMPATIBILITY}>Совместимость</option>
+                                  <option value={TestCaseType.REGRESSION}>Регрессионный</option>
+                                  <option value={TestCaseType.SMOKE}>Дымовой</option>
+                                  <option value={TestCaseType.E2E}>E2E</option>
+                                  <option value={TestCaseType.API}>API</option>
+                                  <option value={TestCaseType.UI}>UI</option>
+                                  <option value={TestCaseType.UNIT}>Модульный</option>
+                                  <option value={TestCaseType.INTEGRATION}>Интеграционный</option>
                                 </select>
                               </div>
                             </div>
@@ -796,6 +838,33 @@ export const TestCaseUnifiedPage: React.FC<TestCaseUnifiedPageProps> = ({
                 onCommentsChange={setReviewComments}
                 isSubmitting={reviewMutation.isPending}
               />
+
+              <ModalOverlay
+                isOpen={leaveConfirmation !== null}
+                onClose={() => setLeaveConfirmation(null)}
+                title="Несохраненные изменения"
+                maxWidth="420px"
+              >
+                <p className={styles.leaveConfirmText}>
+                  {leaveConfirmation?.message}
+                </p>
+                <div className={styles.leaveConfirmActions}>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => setLeaveConfirmation(null)}
+                  >
+                    Остаться
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="danger"
+                    onClick={handleConfirmLeave}
+                  >
+                    Покинуть без сохранения
+                  </Button>
+                </div>
+              </ModalOverlay>
 
             </>
           )}

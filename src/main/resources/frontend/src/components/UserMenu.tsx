@@ -1,4 +1,4 @@
-import React, { FC, useState, useRef, memo } from 'react';
+import React, { FC, useCallback, useState, useRef, memo } from 'react';
 import {
     Sparkles,
     BadgeCheck,
@@ -29,6 +29,7 @@ const MenuItem: FC<MenuItemProps> = ({ icon: Icon, label, onClick }) => (
 
 export const UserMenu: FC = memo(() => {
     const [isOpen, setIsOpen] = useState(false);
+    const [isConfirmingLogout, setIsConfirmingLogout] = useState(false);
     const triggerRef = useRef<HTMLButtonElement>(null);
     const { user, logout } = useUserStore();
     const { navigate } = useRouter();
@@ -39,29 +40,58 @@ export const UserMenu: FC = memo(() => {
         avatarUrl: undefined,
     };
 
+    const toggleMenu = useCallback(() => {
+        setIsOpen((current) => !current);
+    }, []);
+
+    const closeMenu = useCallback(() => {
+        setIsOpen(false);
+        setIsConfirmingLogout(false);
+
+        if (document.activeElement === triggerRef.current) {
+            triggerRef.current.blur();
+        }
+    }, []);
+
+    const keepTriggerClickInside = useCallback((event: React.MouseEvent<HTMLDivElement> | React.TouchEvent<HTMLDivElement>) => {
+        if (isOpen) {
+            event.stopPropagation();
+        }
+    }, [isOpen]);
 
     const handleLogout = () => {
         if (!user) {
             setIsOpen(false);
+            setIsConfirmingLogout(false);
             return;
         }
 
-        if (window.confirm('Вы уверены, что хотите выйти?')) {
-            logout();
-            setIsOpen(false);
-        }
+        setIsConfirmingLogout(true);
+    };
+
+    const confirmLogout = () => {
+        logout();
+        setIsConfirmingLogout(false);
+        setIsOpen(false);
     };
 
     const trigger = (
-        <div className={`${styles.userButtonShell} ${isOpen ? styles.active : ''}`}>
+        <div
+            className={`${styles.userMenuStack} ${isOpen ? styles.userMenuStackActive : ''}`}
+            onMouseDown={keepTriggerClickInside}
+            onTouchStart={keepTriggerClickInside}
+            onClick={toggleMenu}
+            data-sidebar-footer-trigger="true"
+        >
+            <div className={styles.userButtonShell}>
             <button
                 ref={triggerRef}
                 className={styles.userButton}
                 data-button-height="auto"
-                onClick={() => setIsOpen(!isOpen)}
                 aria-label="Меню пользователя"
                 aria-expanded={isOpen}
                 aria-haspopup="menu"
+                type="button"
             >
                 <div className={styles.userAvatar}>
                     {displayUser.avatarUrl ? (
@@ -77,7 +107,8 @@ export const UserMenu: FC = memo(() => {
                     </div>
                 </div>
             </button>
-            <SystemMetricsWidget inline />
+            <SystemMetricsWidget inline footerAction />
+            </div>
         </div>
     );
 
@@ -96,7 +127,21 @@ export const UserMenu: FC = memo(() => {
             <div className={styles.menuSeparator} />
             {user && (
                 <div role="group">
-                    <MenuItem icon={LogOut} label="Выйти" onClick={handleLogout} />
+                    {isConfirmingLogout ? (
+                        <div className={styles.logoutConfirm} role="group" aria-label="Подтверждение выхода">
+                            <p>Выйти из аккаунта?</p>
+                            <div className={styles.logoutActions}>
+                                <button className={styles.menuItem} role="menuitem" type="button" onClick={() => setIsConfirmingLogout(false)} data-button-height="auto">
+                                    Отмена
+                                </button>
+                                <button className={`${styles.menuItem} ${styles.menuItemDanger}`} role="menuitem" type="button" onClick={confirmLogout} data-button-height="auto">
+                                    Подтвердить выход
+                                </button>
+                            </div>
+                        </div>
+                    ) : (
+                        <MenuItem icon={LogOut} label="Выйти" onClick={handleLogout} />
+                    )}
                 </div>
             )}
         </div>
@@ -106,7 +151,7 @@ export const UserMenu: FC = memo(() => {
         <Popover
             trigger={trigger}
             isOpen={isOpen}
-            onClose={() => setIsOpen(false)}
+            onClose={closeMenu}
             triggerRef={triggerRef}
             position="right-end"
         >

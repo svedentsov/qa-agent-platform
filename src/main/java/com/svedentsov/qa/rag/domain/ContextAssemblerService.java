@@ -23,9 +23,9 @@ public class ContextAssemblerService {
     private static final int SYSTEM_PROMPT_RESERVE = 500;
 
     public ContextAssemblerService(
-            TokenizationService tokenizationService,
-            ContextArrangementStrategy arrangementStrategy,
-            AppProperties appProperties) {
+        TokenizationService tokenizationService,
+        ContextArrangementStrategy arrangementStrategy,
+        AppProperties appProperties) {
         this.tokenizationService = tokenizationService;
         this.arrangementStrategy = arrangementStrategy;
         this.maxContextTokens = appProperties.context().maxTokens() - SYSTEM_PROMPT_RESERVE;
@@ -34,7 +34,7 @@ public class ContextAssemblerService {
 
     public Mono<List<Document>> assembleContext(List<Document> documents) {
         return Mono.fromCallable(() -> executeAssembly(documents))
-                .subscribeOn(Schedulers.boundedElastic());
+            .subscribeOn(Schedulers.boundedElastic());
     }
 
     private List<Document> executeAssembly(List<Document> documents) {

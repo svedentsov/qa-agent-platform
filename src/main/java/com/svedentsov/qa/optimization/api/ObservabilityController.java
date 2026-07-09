@@ -1,6 +1,6 @@
 package com.svedentsov.qa.optimization.api;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.optimization.api.dto.TraceAnalysisRequest;
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,11 +21,11 @@ import java.util.List;
 @Tag(name = "Observability Director", description = "API для AI-управляемого анализа производительности")
 public class ObservabilityController {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
 
     @PostMapping("/analyze-trace")
     @Operation(summary = "Проанализировать распределенный трейс для запроса")
     public Mono<List<AgentResult>> analyzeTrace(@Valid @RequestBody TraceAnalysisRequest request) {
-        return orchestratorService.invoke("observability-analysis-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("observability-analysis-pipeline", request.toAgentContext());
     }
 }

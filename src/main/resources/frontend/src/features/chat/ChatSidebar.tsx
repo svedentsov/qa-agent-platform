@@ -10,11 +10,13 @@ import type { NavigationListEntry } from '../../components/navigation-list';
 import { SearchInput } from '../../components/SearchInput';
 import { Tooltip } from '../../components/Tooltip';
 import { ScrollOverlay } from '../../components/scroll/organisms/ScrollOverlay';
-import { Plus } from 'lucide-react';
+import { Pin, PinOff, Plus } from 'lucide-react';
+import { sortChatSessionsByActivity } from './utils/chatSessionSorting';
 import styles from './ChatSidebar.module.css';
 
 interface ChatSidebarProps {
   currentSessionId: string | null;
+  isOpen: boolean;
 }
 
 let savedChatSidebarScrollTop = 0;
@@ -38,10 +40,10 @@ const getChatDeleteConfirmationMessage = (count: number) => {
   return `Вы уверены, что хотите удалить ${count} ${chatNoun}?`;
 };
 
-export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
+export function ChatSidebar({ currentSessionId, isOpen }: ChatSidebarProps) {
   const { searchTerm, setSearchTerm } = useChatSidebarStore();
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
-  const { sessions, isLoading, createChat, deleteChat, renameChat, reorderChats } = useChatSessions(debouncedSearchTerm);
+  const { sessions, isLoading, createChat, deleteChat, renameChat, setChatPinned } = useChatSessions(debouncedSearchTerm);
   const { navigate } = useRouter();
   const { notifications, clearNotification } = useNotificationStore();
 
@@ -142,19 +144,34 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
       return ids;
   }, [activeStreams]);
 
+  const sortedSessions = useMemo(() => sortChatSessionsByActivity(sessions), [sessions]);
+
+  const handlePinToggle = useCallback((sessionId: string, pinned: boolean) => {
+    setChatPinned({ sessionId, pinned });
+  }, [setChatPinned]);
+
   const navigationItems = useMemo<NavigationListEntry[]>(() => (
-    sessions.map((session) => ({
+    sortedSessions.map((session) => ({
       id: session.sessionId,
       title: session.chatName,
       href: getChatHref(session.sessionId),
       description: session.lastMessageContent || undefined,
       timestamp: session.lastMessageTimestamp,
+      badge: session.pinned ? <Pin size={12} aria-label="Закреплён" /> : undefined,
       searchText: [
         session.chatName,
         session.lastMessageContent ?? '',
       ].join(' '),
+      actions: [
+        {
+          key: session.pinned ? 'unpin-chat' : 'pin-chat',
+          label: session.pinned ? 'Открепить чат' : 'Закрепить чат',
+          icon: session.pinned ? <PinOff size={14} /> : <Pin size={14} />,
+          onClick: () => handlePinToggle(session.sessionId, !session.pinned),
+        },
+      ],
     }))
-  ), [sessions]);
+  ), [handlePinToggle, sortedSessions]);
 
   const handleCreateChat = useCallback(async () => {
     const newChat = await createChat();
@@ -189,10 +206,6 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
   const handleRename = useCallback((sessionId: string, newName: string) => {
     renameChat({ sessionId, newName });
   }, [renameChat]);
-
-  const handleReorder = useCallback((sessionIds: string[]) => {
-    reorderChats(sessionIds);
-  }, [reorderChats]);
 
   const sidebarClasses = styles.sidebar;
   const contentFrameClasses = [
@@ -232,6 +245,7 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
         <ScrollOverlay
           ref={contentRef}
           className={styles.sidebarContent}
+          hidden={!isOpen}
           hideHorizontalScrollbar
           hideScrollbarsWhenIdle
           verticalOverlayOffsetX={0}
@@ -253,7 +267,6 @@ export function ChatSidebar({ currentSessionId }: ChatSidebarProps) {
             onNavigate={handleNavigation}
             onDelete={handleDelete}
             onRename={handleRename}
-            onReorder={handleReorder}
             onClearNotification={clearNotification}
           />
         </ScrollOverlay>

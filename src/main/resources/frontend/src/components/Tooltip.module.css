@@ -5,7 +5,7 @@
 
 .tooltipContent {
   position: fixed;
-  z-index: 1000;
+  z-index: 11010;
 
   width: max-content;
   max-width: 350px;

@@ -13,6 +13,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * Описывает вложенный компонент Agent Runtime Trajectory Writer, используемый в контуре сохранения траекторий agent runtime.
+ */
 final class AgentRuntimeTrajectoryWriter {
 
     private final R2dbcEntityTemplate entityTemplate;
@@ -69,6 +72,9 @@ final class AgentRuntimeTrajectoryWriter {
         }
     }
 
+    /**
+     * Хранит компактный набор данных Write Request, передаваемый внутри контура сохранения траекторий agent runtime.
+     */
     record WriteRequest(
             UUID sessionId,
             UUID userMessageId,

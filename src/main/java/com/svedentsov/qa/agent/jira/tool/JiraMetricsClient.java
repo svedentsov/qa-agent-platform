@@ -21,6 +21,8 @@ import java.util.*;
 @RequiredArgsConstructor
 public class JiraMetricsClient {
 
+    private static final String LOCAL_FIXTURE_SOURCE = "local-fixture";
+
     @Value("${jira.base-url:}")
     private String baseUrl;
 
@@ -38,12 +40,16 @@ public class JiraMetricsClient {
     public Mono<JiraMetricsReport> fetchMetrics(String project, Instant startDate, Instant endDate) {
         log.debug("Получение Jira метрик для проекта {} за период {} - {}", project, startDate, endDate);
 
-        if (baseUrl == null || baseUrl.isEmpty()) {
-            return Mono.just(generateDemoReport(project, startDate, endDate));
+        if (usesLocalFixture(project)) {
+            return Mono.just(generateLocalFixtureReport());
         }
 
         return fetchIssues(project, startDate, endDate)
                 .map(issues -> calculateMetrics(issues, startDate, endDate));
+    }
+
+    public String resolveMetricsSource(String project) {
+        return usesLocalFixture(project) ? LOCAL_FIXTURE_SOURCE : "jira-api";
     }
 
     /**
@@ -87,7 +93,7 @@ public class JiraMetricsClient {
     @SuppressWarnings("unchecked")
     private JiraMetricsReport calculateMetrics(List<Map<String, Object>> issues, Instant startDate, Instant endDate) {
         if (issues.isEmpty()) {
-            return generateDemoReport("PROJECT", startDate, endDate);
+            return emptyReport();
         }
 
         int totalIssues = issues.size();
@@ -219,36 +225,34 @@ public class JiraMetricsClient {
         }
     }
 
-    /**
-     * Генерирует демо-данные для тестирования.
-     */
-    private JiraMetricsReport generateDemoReport(String project, Instant startDate, Instant endDate) {
-        Random random = new Random();
+    private boolean usesLocalFixture(String project) {
+        return (project != null && project.startsWith("LOCAL"))
+                || baseUrl == null
+                || baseUrl.isBlank()
+                || baseUrl.contains("your-domain.atlassian.net")
+                || apiToken == null
+                || apiToken.isBlank();
+    }
 
+    private JiraMetricsReport generateLocalFixtureReport() {
         Map<String, Integer> issuesByType = new LinkedHashMap<>();
-        issuesByType.put("Story", 15 + random.nextInt(10));
-        issuesByType.put("Task", 20 + random.nextInt(15));
-        issuesByType.put("Bug", 8 + random.nextInt(7));
-        issuesByType.put("Epic", 2 + random.nextInt(3));
-        issuesByType.put("Sub-task", 25 + random.nextInt(20));
+        issuesByType.put("Story", 3);
+        issuesByType.put("Task", 2);
+        issuesByType.put("Bug", 2);
 
         Map<String, Integer> issuesByPriority = new LinkedHashMap<>();
-        issuesByPriority.put("Highest", 3 + random.nextInt(5));
-        issuesByPriority.put("High", 10 + random.nextInt(10));
-        issuesByPriority.put("Medium", 25 + random.nextInt(20));
-        issuesByPriority.put("Low", 15 + random.nextInt(15));
+        issuesByPriority.put("High", 2);
+        issuesByPriority.put("Medium", 4);
+        issuesByPriority.put("Low", 1);
 
         Map<String, Integer> issuesByStatus = new LinkedHashMap<>();
-        issuesByStatus.put("To Do", 15 + random.nextInt(10));
-        issuesByStatus.put("In Progress", 12 + random.nextInt(8));
-        issuesByStatus.put("In Review", 5 + random.nextInt(5));
-        issuesByStatus.put("Done", 35 + random.nextInt(20));
-        issuesByStatus.put("Closed", 10 + random.nextInt(10));
+        issuesByStatus.put("To Do", 2);
+        issuesByStatus.put("In Progress", 1);
+        issuesByStatus.put("Done", 4);
 
         Map<String, Double> avgTimeInStatus = new LinkedHashMap<>();
-        avgTimeInStatus.put("To Do", 2.5 + random.nextDouble() * 3);
-        avgTimeInStatus.put("In Progress", 5.0 + random.nextDouble() * 5);
-        avgTimeInStatus.put("In Review", 1.5 + random.nextDouble() * 2);
+        avgTimeInStatus.put("To Do", 1.5);
+        avgTimeInStatus.put("In Progress", 2.0);
         avgTimeInStatus.put("Done", 0.0);
 
         int totalIssues = issuesByStatus.values().stream().mapToInt(Integer::intValue).sum();
@@ -256,18 +260,36 @@ public class JiraMetricsClient {
 
         return JiraMetricsReport.builder()
                 .totalIssues(totalIssues)
-                .avgCycleTimeDays(4.5 + random.nextDouble() * 3)
-                .avgLeadTimeDays(7.0 + random.nextDouble() * 5)
-                .throughputPerWeek(8 + random.nextInt(5))
+                .avgCycleTimeDays(3.5)
+                .avgLeadTimeDays(5.0)
+                .throughputPerWeek(4)
                 .avgTimeInStatus(avgTimeInStatus)
                 .issuesByType(issuesByType)
                 .issuesByPriority(issuesByPriority)
                 .issuesByStatus(issuesByStatus)
-                .overdueIssues(3 + random.nextInt(5))
-                .blockedIssues(random.nextInt(3))
+                .overdueIssues(1)
+                .blockedIssues(1)
                 .bugCount(bugCount)
                 .bugRate((double) bugCount / totalIssues)
-                .avgAgeOfOpenIssues(5.0 + random.nextDouble() * 10)
+                .avgAgeOfOpenIssues(4.0)
+                .build();
+    }
+
+    private JiraMetricsReport emptyReport() {
+        return JiraMetricsReport.builder()
+                .totalIssues(0)
+                .avgCycleTimeDays(0)
+                .avgLeadTimeDays(0)
+                .throughputPerWeek(0)
+                .avgTimeInStatus(Map.of())
+                .issuesByType(Map.of())
+                .issuesByPriority(Map.of())
+                .issuesByStatus(Map.of())
+                .overdueIssues(0)
+                .blockedIssues(0)
+                .bugCount(0)
+                .bugRate(0)
+                .avgAgeOfOpenIssues(0)
                 .build();
     }
 }

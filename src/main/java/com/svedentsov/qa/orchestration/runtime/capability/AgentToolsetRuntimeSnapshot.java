@@ -3,6 +3,7 @@ package com.svedentsov.qa.orchestration.runtime.capability;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeIsolationEnvelope;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeImmutableMaps;
 import com.svedentsov.qa.orchestration.runtime.CapabilityProfile;
+import com.svedentsov.qa.orchestration.runtime.mode.AgentRuntimeModeFingerprintService;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -25,6 +26,9 @@ public record AgentToolsetRuntimeSnapshot(
         Instant capturedAt,
         String requestSource,
         String mode,
+        String runtimeModeId,
+        String runtimeModeFingerprint,
+        String runtimeModeSelectedBy,
         String sessionId,
         int availabilityCacheTtlSeconds,
         String scopeHash,
@@ -33,11 +37,17 @@ public record AgentToolsetRuntimeSnapshot(
         int deferrableCapabilities
 ) {
 
+    private static final AgentRuntimeModeFingerprintService MODE_FINGERPRINT_SERVICE =
+            new AgentRuntimeModeFingerprintService();
+
     public AgentToolsetRuntimeSnapshot {
         profile = profile == null ? CapabilityProfile.AGENT : profile;
         capturedAt = capturedAt == null ? Instant.now() : capturedAt;
         requestSource = hasText(requestSource) ? requestSource.trim() : "universal";
         mode = hasText(mode) ? mode.trim() : "";
+        runtimeModeId = hasText(runtimeModeId) ? runtimeModeId.trim() : "";
+        runtimeModeFingerprint = hasText(runtimeModeFingerprint) ? runtimeModeFingerprint.trim() : "";
+        runtimeModeSelectedBy = hasText(runtimeModeSelectedBy) ? runtimeModeSelectedBy.trim() : "";
         sessionId = hasText(sessionId) ? sessionId.trim() : "";
         availabilityCacheTtlSeconds = Math.max(0, availabilityCacheTtlSeconds);
         scopeHash = hasText(scopeHash) ? scopeHash.trim() : sha256("scope:" + generation + ":" + profile + ":" + sessionId);
@@ -61,6 +71,9 @@ public record AgentToolsetRuntimeSnapshot(
         String sessionId = envelope == null || envelope.sessionId() == null ? "" : envelope.sessionId().toString();
         String mode = envelope == null || envelope.mode() == null ? "" : envelope.mode().name();
         String requestSource = envelope == null ? "universal" : envelope.requestSource();
+        String runtimeModeId = runtimeModeId(request, envelope);
+        String runtimeModeFingerprint = runtimeModeFingerprint(request, envelope);
+        String runtimeModeSelectedBy = envelope == null ? "" : envelope.runtimeModeSelectedBy();
         String scopePayload = scopePayload(generation, resolvedProfile, envelope);
         return new AgentToolsetRuntimeSnapshot(
                 generation,
@@ -68,6 +81,9 @@ public record AgentToolsetRuntimeSnapshot(
                 Instant.now(),
                 requestSource,
                 mode,
+                runtimeModeId,
+                runtimeModeFingerprint,
+                runtimeModeSelectedBy,
                 sessionId,
                 availabilityCacheTtlSeconds,
                 sha256(scopePayload),
@@ -84,6 +100,10 @@ public record AgentToolsetRuntimeSnapshot(
         details.put("capturedAt", capturedAt.toString());
         details.put("requestSource", requestSource);
         details.put("mode", mode);
+        details.put("runtimeModeId", runtimeModeId);
+        details.put("runtimeModeFingerprint", runtimeModeFingerprint);
+        details.put("runtimeModeSelectedBy", runtimeModeSelectedBy);
+        details.put("selectedBy", runtimeModeSelectedBy);
         details.put("sessionScoped", !sessionId.isBlank());
         details.put("scopeHash", scopeHash);
         details.put("availabilityCacheTtlSeconds", availabilityCacheTtlSeconds);
@@ -138,8 +158,35 @@ public record AgentToolsetRuntimeSnapshot(
                 String.join(",", envelope.authorizedTenantIds()),
                 String.join(",", envelope.authorizedProjectIds()),
                 envelope.mode() == null ? "" : envelope.mode().name(),
-                empty(envelope.requestSource())
+                empty(envelope.requestSource()),
+                empty(envelope.runtimeModeId()),
+                empty(envelope.runtimeModeFingerprint()),
+                empty(envelope.runtimeModeSelectedBy())
         );
+    }
+
+    private static String runtimeModeId(
+            AgentCapabilityCatalogRequest request,
+            AgentRuntimeIsolationEnvelope envelope
+    ) {
+        if (request != null && request.runtimeMode() != null) {
+            return request.runtimeMode().id();
+        }
+        return envelope == null ? "" : envelope.runtimeModeId();
+    }
+
+    private static String runtimeModeFingerprint(
+            AgentCapabilityCatalogRequest request,
+            AgentRuntimeIsolationEnvelope envelope
+    ) {
+        String fromEnvelope = envelope == null ? "" : envelope.runtimeModeFingerprint();
+        if (hasText(fromEnvelope)) {
+            return fromEnvelope;
+        }
+        if (request != null && request.runtimeMode() != null) {
+            return MODE_FINGERPRINT_SERVICE.fingerprint(request.runtimeMode());
+        }
+        return "";
     }
 
     private static String empty(String value) {

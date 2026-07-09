@@ -2,8 +2,8 @@ package com.svedentsov.qa.tms.application.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.svedentsov.qa.tms.api.dto.ChecklistDraftResponse;
 import com.svedentsov.qa.tms.api.dto.GenerateDraftRequest;
+import com.svedentsov.qa.tms.api.dto.GeneratedTestCasesResponse;
 import com.svedentsov.qa.tms.domain.draftgeneration.entity.DraftGenerationRun;
 import com.svedentsov.qa.tms.domain.draftgeneration.repository.DraftGenerationRunRepository;
 import com.svedentsov.qa.tms.domain.requirement.entity.Requirement;
@@ -11,7 +11,6 @@ import com.svedentsov.qa.tms.domain.requirement.entity.RequirementTestCaseLink;
 import com.svedentsov.qa.tms.domain.requirement.repository.RequirementRepository;
 import com.svedentsov.qa.tms.domain.requirement.repository.RequirementTestCaseLinkRepository;
 import com.svedentsov.qa.tms.domain.requirement.service.RequirementService;
-import com.svedentsov.qa.tms.domain.testcase.entity.ChecklistDraft;
 import com.svedentsov.qa.tms.domain.testcase.entity.TestCase;
 import com.svedentsov.qa.tms.domain.testcase.model.Priority;
 import com.svedentsov.qa.tms.domain.testcase.model.TestCaseStatus;
@@ -143,17 +142,10 @@ class DraftGenerationRunServiceTest {
                 eq(List.of(requirementId)),
                 any(GenerateDraftRequest.class),
                 eq("qa-user")
-        )).thenReturn(Mono.just(new ChecklistDraftResponse(
-                UUID.randomUUID(),
+        )).thenReturn(Mono.just(new GeneratedTestCasesResponse(
                 null,
                 projectId,
-                ChecklistDraft.DraftStatus.DRAFT,
-                List.of(),
                 "test-case-draft-generator",
-                false,
-                null,
-                null,
-                null,
                 now,
                 now,
                 List.of(testCaseId)

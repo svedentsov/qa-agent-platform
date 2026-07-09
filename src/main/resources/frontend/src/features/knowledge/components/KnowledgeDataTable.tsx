@@ -1,6 +1,6 @@
 ﻿import React, { useMemo, useCallback, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Trash2, Download, Loader2, Play, FolderPlus, Edit, MoveRight } from 'lucide-react';
+import { Trash2, Download, Loader2, FolderPlus, Edit, MoveRight } from 'lucide-react';
 import { UnifiedItem, SortBy, SortDirection } from '../types';
 import { formatShortDate } from '../utils';
 import { api } from '../../../api';
@@ -444,17 +444,17 @@ export const KnowledgeDataTable: React.FC<KnowledgeDataTableProps> = ({
       });
     }
 
-    // Для страниц - генерация тестов
+    // Для страниц - импорт в TMS-источники
     if (item.type === 'page' && onGenerateTests) {
       menuItems.push({
         key: 'generate-tests',
-        label: 'Сгенерировать тесты',
-        icon: <Play size={14} />,
+        label: 'Импортировать в проект',
+        icon: <FolderPlus size={14} />,
         onClick: () => onGenerateTests(item),
       });
     }
 
-    // Для файлов - привязка к проекту и генерация тестов
+    // Для файлов - привязка к проекту
     if (item.type === 'file') {
       if (onLinkToProject) {
         menuItems.push({
@@ -467,8 +467,8 @@ export const KnowledgeDataTable: React.FC<KnowledgeDataTableProps> = ({
       if (onGenerateTests) {
         menuItems.push({
           key: 'generate-tests-file',
-          label: 'Сгенерировать тесты',
-          icon: <Play size={14} />,
+          label: 'Импортировать в проект',
+          icon: <FolderPlus size={14} />,
           onClick: () => onGenerateTests(item),
         });
       }

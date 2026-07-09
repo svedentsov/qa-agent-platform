@@ -1,5 +1,7 @@
 package com.svedentsov.qa.orchestration.runtime;
 
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
+
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -56,6 +58,14 @@ record AgentContextReferenceMetadata(Map<String, Object> values) {
     static AgentContextReferenceMetadata payloadKey(String payloadKey) {
         Map<String, Object> metadata = new LinkedHashMap<>();
         metadata.put("payloadKey", Objects.requireNonNull(payloadKey, "Нужно указать ключ payload"));
+        return new AgentContextReferenceMetadata(metadata);
+    }
+
+    static AgentContextReferenceMetadata requestTextLink(String sourceField, String linkType) {
+        Map<String, Object> metadata = new LinkedHashMap<>();
+        metadata.put("sourceField", sourceField == null || sourceField.isBlank() ? "query" : sourceField);
+        metadata.put("linkType", linkType == null || linkType.isBlank() ? "url" : linkType);
+        metadata.put("rawContentIncluded", false);
         return new AgentContextReferenceMetadata(metadata);
     }
 

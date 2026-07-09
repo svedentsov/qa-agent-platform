@@ -127,10 +127,33 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
         const saved = localStorage.getItem('testCasesViewMode');
         return (saved === 'grid' || saved === 'list') ? saved : 'list';
     });
+    const [isCompactViewport, setIsCompactViewport] = useState(() => (
+        typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
+    ));
 
     useEffect(() => {
         localStorage.setItem('testCasesViewMode', viewMode);
     }, [viewMode]);
+
+    useEffect(() => {
+        if (typeof window === 'undefined') {
+            return undefined;
+        }
+
+        const mediaQuery = window.matchMedia('(max-width: 768px)');
+        const updateViewportMode = () => setIsCompactViewport(mediaQuery.matches);
+
+        updateViewportMode();
+        if (typeof mediaQuery.addEventListener === 'function') {
+            mediaQuery.addEventListener('change', updateViewportMode);
+            return () => mediaQuery.removeEventListener('change', updateViewportMode);
+        }
+
+        mediaQuery.addListener(updateViewportMode);
+        return () => mediaQuery.removeListener(updateViewportMode);
+    }, []);
+
+    const effectiveViewMode = isCompactViewport ? 'grid' : viewMode;
 
     const [searchQuery, setSearchQuery] = useState('');
     const [showFilters, setShowFilters] = useState(false);
@@ -687,7 +710,9 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                                 onClearFilters={clearFilters}
                                 onClick={() => setShowFilters(prev => !prev)}
                             />
-                            <ViewModeToggle value={viewMode} onChange={setViewMode} />
+                            {!isCompactViewport && (
+                                <ViewModeToggle value={viewMode} onChange={setViewMode} />
+                            )}
                         </>
                     }
                 />
@@ -713,7 +738,7 @@ export const TestCasesList: React.FC<TestCasesListProps> = ({
                             Создать тест-кейс
                         </button>
                     </div>
-                ) : viewMode === 'grid' ? (
+                ) : effectiveViewMode === 'grid' ? (
                     <div className="data-table-grid-frame">
                         <TestCasesGrid
                             testCases={filteredAndSortedTestCases}

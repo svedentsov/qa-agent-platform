@@ -22,12 +22,12 @@ public class FastRagConfidenceGate {
         Set<String> requestedAttributes = factAnswerBuilder.requestedFactAttributes(query);
         if (!requestedAttributes.isEmpty()) {
             return (draft.structured() && draft.attributes().containsAll(requestedAttributes))
-                    || (draft.termScore() >= 2
-                    && draft.confidence() >= INDEXED_MIN_CONFIDENCE
-                    && supportsRequestedAttributes(query, draft.text(), requestedAttributes));
+                || (draft.termScore() >= 2
+                && draft.confidence() >= INDEXED_MIN_CONFIDENCE
+                && supportsRequestedAttributes(query, draft.text(), requestedAttributes));
         }
         return draft.structured()
-                || (draft.score() >= INDEXED_MIN_SCORE && draft.confidence() >= INDEXED_MIN_CONFIDENCE);
+            || (draft.score() >= INDEXED_MIN_SCORE && draft.confidence() >= INDEXED_MIN_CONFIDENCE);
     }
 
     private boolean supportsRequestedAttributes(String query, String text, Set<String> requestedAttributes) {
@@ -37,24 +37,24 @@ public class FastRagConfidenceGate {
             boolean supported = switch (attribute) {
                 case "sla" -> lower.contains("sla");
                 case "owner" -> lower.contains("owner")
-                        || lower.contains("владел")
-                        || lower.contains("ответств")
-                        || lower.contains("команд");
+                    || lower.contains("владел")
+                    || lower.contains("ответств")
+                    || lower.contains("команд");
                 case "rate_limit" -> lower.contains("rate") && lower.contains("limit");
                 case "rollback_code" -> (lower.contains("rollback") && lower.contains("code"))
-                        || (lower.contains("код") && lower.contains("откат"));
+                    || (lower.contains("код") && lower.contains("откат"));
                 case "code" -> (lower.contains("code") || lower.contains("код"))
-                        && (!queryLower.contains("cache") || lower.contains("cache"))
-                        && (!queryLower.contains("rollback") || lower.contains("rollback"))
-                        && (!queryLower.contains("откат") || lower.contains("откат"))
-                        && (!queryLower.contains("launch") || lower.contains("launch"));
+                    && (!queryLower.contains("cache") || lower.contains("cache"))
+                    && (!queryLower.contains("rollback") || lower.contains("rollback"))
+                    && (!queryLower.contains("откат") || lower.contains("откат"))
+                    && (!queryLower.contains("launch") || lower.contains("launch"));
                 case "token" -> lower.contains("token");
                 case "feature_flag" -> lower.contains("flag");
                 case "window" -> lower.contains("window") || lower.contains("окно");
                 case "support_tier" -> lower.contains("tier");
                 case "data_retention" -> lower.contains("retention") || lower.contains("хран");
                 case "maintenance_window" -> (lower.contains("maintenance") && lower.contains("window"))
-                        || (lower.contains("окно") && lower.contains("поддерж"));
+                    || (lower.contains("окно") && lower.contains("поддерж"));
                 case "support_channel" -> lower.contains("channel") || lower.contains("канал");
                 case "checklist" -> lower.contains("checklist");
                 default -> lower.contains(attribute.replace('_', ' '));

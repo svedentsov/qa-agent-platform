@@ -238,6 +238,26 @@ public class UnifiedTmsAgent extends SkillBasedAgent {
     }
 
     @Override
+    public boolean canHandle(AgentContext context) {
+        if (super.canHandle(context)) {
+            return true;
+        }
+        Map<String, Object> payload = context == null || context.payload() == null
+                ? Map.of()
+                : context.payload();
+        if (isDryRun(payload)) {
+            return true;
+        }
+        Object requestedAgent = payload.get("requestedAgent");
+        Object explicitAgentCall = payload.get("explicitAgentCall");
+        return (getAgentName().equals(String.valueOf(requestedAgent)) || Boolean.TRUE.equals(explicitAgentCall))
+                && (hasText(payload.get("query"))
+                || hasText(payload.get("task"))
+                || hasText(payload.get("userQuery"))
+                || hasText(payload.get("question")));
+    }
+
+    @Override
     protected Mono<AgentResult> doExecute(AgentContext context) {
         if (isDryRun(context.payload())) {
             Map<String, Object> details = new LinkedHashMap<>();
@@ -290,6 +310,10 @@ public class UnifiedTmsAgent extends SkillBasedAgent {
     private boolean isDryRun(Map<String, Object> payload) {
         Object value = payload.get("dryRun");
         return value instanceof Boolean bool ? bool : Boolean.parseBoolean(String.valueOf(value));
+    }
+
+    private boolean hasText(Object value) {
+        return value != null && !String.valueOf(value).isBlank();
     }
 
     // ==================== Configuration Building ====================
@@ -452,7 +476,7 @@ public class UnifiedTmsAgent extends SkillBasedAgent {
     // ==================== Helper Methods ====================
 
     protected AgentMode determineMode(AgentContext context) {
-        String modeStr = (String) context.getInput("mode");
+        String modeStr = firstModeValue(context, "executionMode", "agentMode", "tmsMode", "mode");
         if (modeStr != null) {
             try {
                 return AgentMode.valueOf(modeStr.toUpperCase());
@@ -469,6 +493,19 @@ public class UnifiedTmsAgent extends SkillBasedAgent {
         return configuration.getDefaultMode() != null
                 ? configuration.getDefaultMode()
                 : AgentMode.ADAPTIVE;
+    }
+
+    private String firstModeValue(AgentContext context, String... keys) {
+        if (context == null || keys == null) {
+            return null;
+        }
+        for (String key : keys) {
+            Object value = context.getInput(key);
+            if (value != null && !String.valueOf(value).isBlank()) {
+                return String.valueOf(value).trim();
+            }
+        }
+        return null;
     }
 
     protected String getQueryFromContext(AgentContext context) {

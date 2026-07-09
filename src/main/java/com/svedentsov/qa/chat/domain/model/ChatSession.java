@@ -46,6 +46,10 @@ public class ChatSession {
     @Column("sort_order")
     private Integer sortOrder;
 
+    @Builder.Default
+    @Column("pinned")
+    private Boolean pinned = false;
+
     @Transient
     private ChatMessage lastMessage;
 }

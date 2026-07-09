@@ -19,6 +19,9 @@ public final class AgentRuntimeAsyncDelegationApiDtos {
     private AgentRuntimeAsyncDelegationApiDtos() {
     }
 
+    /**
+     * Хранит компактный набор данных Decision Request, передаваемый внутри контура HTTP API agent runtime.
+     */
     public record DecisionRequest(
             String actorUserId,
             String actor,
@@ -27,6 +30,9 @@ public final class AgentRuntimeAsyncDelegationApiDtos {
     ) {
     }
 
+    /**
+     * Хранит компактный набор данных Entry, передаваемый внутри контура HTTP API agent runtime.
+     */
     public record Entry(
             UUID handleId,
             UUID parentExecutionId,
@@ -61,6 +67,9 @@ public final class AgentRuntimeAsyncDelegationApiDtos {
         }
     }
 
+    /**
+     * Хранит компактный набор данных Process Entry, передаваемый внутри контура HTTP API agent runtime.
+     */
     public record ProcessEntry(
             UUID processId,
             UUID parentExecutionId,
@@ -95,6 +104,9 @@ public final class AgentRuntimeAsyncDelegationApiDtos {
         }
     }
 
+    /**
+     * Хранит компактный набор данных Process Links, передаваемый внутри контура HTTP API agent runtime.
+     */
     public record ProcessLinks(
             String parentExecutionId,
             String childExecutionId,

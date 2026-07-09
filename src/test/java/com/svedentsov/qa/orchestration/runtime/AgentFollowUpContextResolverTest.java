@@ -144,6 +144,42 @@ class AgentFollowUpContextResolverTest {
     }
 
     @Test
+    void resolvesKnowledgeFileUrlAsExplicitFileContext() {
+        UUID sessionId = UUID.randomUUID();
+        UUID fileId = UUID.randomUUID();
+        UniversalRequest request = request(
+                "show file http://localhost:8080/knowledge/files/" + fileId,
+                sessionId
+        );
+
+        StepVerifier.create(resolver.resolve(request))
+                .assertNext(resolved -> {
+                    assertThat(resolved).isNotSameAs(request);
+                    assertThat(resolved.fileIds()).containsExactly(fileId);
+                    assertThat(resolved.knowledgePageIds()).isNull();
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void resolvesKnowledgePageUrlAsExplicitPageContext() {
+        UUID sessionId = UUID.randomUUID();
+        UUID pageId = UUID.randomUUID();
+        UniversalRequest request = request(
+                "show document http://localhost:8080/knowledge/" + pageId + "?tab=content",
+                sessionId
+        );
+
+        StepVerifier.create(resolver.resolve(request))
+                .assertNext(resolved -> {
+                    assertThat(resolved).isNotSameAs(request);
+                    assertThat(resolved.fileIds()).isNull();
+                    assertThat(resolved.knowledgePageIds()).containsExactly(pageId);
+                })
+                .verifyComplete();
+    }
+
+    @Test
     void doesNotInheritFileForUnrelatedFollowUp() {
         UUID sessionId = UUID.randomUUID();
         UUID fileId = UUID.randomUUID();

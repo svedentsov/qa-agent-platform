@@ -237,6 +237,12 @@
     flex-shrink: 0;
 }
 
+.itemActionMenu {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+}
+
 .tagText {
     font-size: 12px;
     color: hsl(var(--muted-foreground));
@@ -548,6 +554,10 @@
 
     .itemTags {
         align-self: flex-start;
+    }
+
+    .itemActionMenu {
+        align-self: flex-end;
     }
 
     .itemFooter {

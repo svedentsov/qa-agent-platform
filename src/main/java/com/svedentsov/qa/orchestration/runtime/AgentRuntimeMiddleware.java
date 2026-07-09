@@ -1,5 +1,7 @@
 package com.svedentsov.qa.orchestration.runtime;
 
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
+
 import reactor.core.publisher.Mono;
 
 import java.util.UUID;
@@ -27,6 +29,9 @@ public interface AgentRuntimeMiddleware {
         return next.execute();
     }
 
+    /**
+     * Задает локальный контракт Runtime Capability Execution для контура agent runtime.
+     */
     @FunctionalInterface
     interface RuntimeCapabilityExecution {
         Mono<AgentRuntimeObservation> execute();

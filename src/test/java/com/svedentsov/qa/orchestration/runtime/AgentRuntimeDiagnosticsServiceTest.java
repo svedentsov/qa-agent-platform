@@ -4,6 +4,8 @@ import com.svedentsov.qa.orchestration.config.AgentWorkflowProperties;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalog;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalogRequest;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalogService;
+import com.svedentsov.qa.orchestration.runtime.mode.AgentRuntimeModeRegistry;
+import com.svedentsov.qa.orchestration.runtime.mode.AgentRuntimeModeResolver;
 import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.junit.jupiter.api.Test;
 import reactor.test.StepVerifier;
@@ -14,6 +16,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -32,6 +35,8 @@ class AgentRuntimeDiagnosticsServiceTest {
         properties.setRuntimeInputCostPer1kTokens(1.25);
         properties.setRuntimeOutputCostPer1kTokens(4.50);
         properties.setRuntimeMaxEstimatedCost(2.0);
+        properties.setRuntimeModesCustomConfigEnabled(true);
+        properties.setRuntimeModesConfigLocation("classpath:/agent-runtime-modes.yml");
         properties.getRuntimeModelPricing().put("qa-model", new AgentWorkflowProperties.RuntimeModelPricing());
         AgentCapabilityCatalog catalog = new AgentCapabilityCatalog(3, CapabilityProfile.AGENT, Instant.now(), List.of(), List.of());
         RequestIdentity identity = new RequestIdentity(
@@ -52,7 +57,8 @@ class AgentRuntimeDiagnosticsServiceTest {
                 catalogService,
                 properties,
                 new AgentProjectInstructionBoundaryService(),
-                lifecycleService
+                lifecycleService,
+                new AgentRuntimeModeResolver()
         );
 
         StepVerifier.create(service.diagnostics(CapabilityProfile.AGENT, sessionId)
@@ -60,6 +66,11 @@ class AgentRuntimeDiagnosticsServiceTest {
                 .assertNext(response -> {
                     assertThat(response.flags().runtimeLoopEnabled()).isTrue();
                     assertThat(response.flags().routeAgentModeFirst()).isTrue();
+                    assertThat(response.flags().runtimeModesEnabled()).isTrue();
+                    assertThat(response.flags().runtimeModesCustomConfigEnabled()).isTrue();
+                    assertThat(response.flags().runtimeModesCustomConfigAllowScopeExpansion()).isFalse();
+                    assertThat(response.flags().runtimeModesStrictEnforcement()).isTrue();
+                    assertThat(response.flags().runtimeModesConfigLocation()).isEqualTo("classpath:/agent-runtime-modes.yml");
                     assertThat(response.limits().runtimeMaxIterations()).isEqualTo(7);
                     assertThat(response.limits().runtimeMaxEstimatedTokens()).isEqualTo(12345);
                     assertThat(response.limits().runtimeCostProvider()).isEqualTo("test-provider");
@@ -71,7 +82,15 @@ class AgentRuntimeDiagnosticsServiceTest {
                     assertThat(response.isolation().sessionId()).isEqualTo(sessionId);
                     assertThat(response.isolation().username()).isEqualTo("qa@example.test");
                     assertThat(response.isolation().projectId()).isEqualTo("project-a");
+                    assertThat(response.isolation().runtimeModeId()).isEqualTo(AgentRuntimeModeRegistry.AGENT_DEFAULT);
+                    assertThat(response.isolation().runtimeModeFingerprint()).startsWith("mode_");
                     assertThat(response.catalog()).isSameAs(catalog);
+                    assertThat(response.runtimeMode().runtimeModeId()).isEqualTo(AgentRuntimeModeRegistry.AGENT_DEFAULT);
+                    assertThat(response.runtimeMode().selectedBy()).isEqualTo("CAPABILITY_PROFILE");
+                    assertThat(response.runtimeMode().fingerprint()).startsWith("mode_");
+                    assertThat(response.runtimeMode().policy())
+                            .containsEntry("id", AgentRuntimeModeRegistry.AGENT_DEFAULT)
+                            .containsEntry("compatibilityProfile", CapabilityProfile.AGENT.name());
                     assertThat(response.stability()).isNotNull();
                     assertThat(response.stability().projectInstructionBoundaryEnabled()).isTrue();
                     assertThat(response.stability().sessionLifecycleEnabled()).isTrue();
@@ -88,5 +107,49 @@ class AgentRuntimeDiagnosticsServiceTest {
                             .containsEntry("status", "RUNNING");
                 })
                 .verifyComplete();
+
+        verify(catalogService).build(org.mockito.ArgumentMatchers.argThat(request ->
+                request.profile() == CapabilityProfile.AGENT
+                        && request.runtimeMode() != null
+                        && AgentRuntimeModeRegistry.AGENT_DEFAULT.equals(request.runtimeMode().id())
+                        && request.isolationEnvelope() != null
+                        && AgentRuntimeModeRegistry.AGENT_DEFAULT.equals(request.isolationEnvelope().runtimeModeId())
+        ));
+    }
+
+    @Test
+    void resolvesRequestedRuntimeModeForDiagnosticsPreview() {
+        AgentCapabilityCatalogService catalogService = mock(AgentCapabilityCatalogService.class);
+        AgentWorkflowProperties properties = new AgentWorkflowProperties();
+        AgentCapabilityCatalog catalog = new AgentCapabilityCatalog(4, CapabilityProfile.AGENT, Instant.now(), List.of(), List.of());
+        when(catalogService.build(any(AgentCapabilityCatalogRequest.class))).thenReturn(catalog);
+
+        AgentRuntimeDiagnosticsService service = new AgentRuntimeDiagnosticsService(
+                catalogService,
+                properties,
+                new AgentProjectInstructionBoundaryService(),
+                new AgentSessionLifecycleService(null),
+                new AgentRuntimeModeResolver()
+        );
+
+        StepVerifier.create(service.diagnostics(CapabilityProfile.AGENT, null, AgentRuntimeModeRegistry.ARCHITECT_PLAN))
+                .assertNext(response -> {
+                    assertThat(response.runtimeMode().requestedModeId()).isEqualTo(AgentRuntimeModeRegistry.ARCHITECT_PLAN);
+                    assertThat(response.runtimeMode().runtimeModeId()).isEqualTo(AgentRuntimeModeRegistry.ARCHITECT_PLAN);
+                    assertThat(response.runtimeMode().selectedBy()).isEqualTo("USER_REQUEST");
+                    assertThat(response.isolation().runtimeModeId()).isEqualTo(AgentRuntimeModeRegistry.ARCHITECT_PLAN);
+                    assertThat(response.runtimeMode().policy())
+                            .containsEntry("id", AgentRuntimeModeRegistry.ARCHITECT_PLAN)
+                            .containsEntry("readOnlyByDefault", true)
+                            .containsEntry("allowWriteScopes", false);
+                })
+                .verifyComplete();
+
+        verify(catalogService).build(org.mockito.ArgumentMatchers.argThat(request ->
+                request.runtimeMode() != null
+                        && AgentRuntimeModeRegistry.ARCHITECT_PLAN.equals(request.runtimeMode().id())
+                        && request.isolationEnvelope() != null
+                        && AgentRuntimeModeRegistry.ARCHITECT_PLAN.equals(request.isolationEnvelope().runtimeModeId())
+        ));
     }
 }

@@ -93,13 +93,6 @@ public class TestCaseController {
                 .map(ResponseEntity::ok);
     }
 
-    @GetMapping("/drafts/{draftId}/test-cases")
-    @Operation(summary = "Получить тест-кейсы, созданные из черновика")
-    public Flux<TestCaseResponse> getTestCasesByDraft(
-            @PathVariable UUID draftId) {
-        return testCaseCrudService.getTestCasesByDraft(draftId);
-    }
-
     @PutMapping("/test-cases/{id}")
     @Operation(summary = "Обновить тест-кейс")
     public Mono<ResponseEntity<TestCaseResponse>> updateTestCase(

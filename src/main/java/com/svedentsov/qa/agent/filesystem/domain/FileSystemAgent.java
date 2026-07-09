@@ -17,7 +17,15 @@ import java.util.Map;
 @Slf4j
 @Component
 @Toolbox(name = "FileSystemTools", description = "Инструменты для работы с файловой системой.")
-@AgentMetadata(level = AgentLevel.L2, category = AgentCategory.INFRASTRUCTURE, tags = {"filesystem", "file-operations", "io", "storage"})
+@AgentMetadata(
+        level = AgentLevel.L2,
+        category = AgentCategory.INFRASTRUCTURE,
+        tags = {"filesystem", "file-operations", "io", "storage"},
+        requiresApproval = true,
+        permissions = {"PROJECT_FILE_WRITE"},
+        writeScopes = {"workspace:files"},
+        riskLevel = "HIGH"
+)
 @RequiredArgsConstructor
 public class FileSystemAgent implements ToolAgent {
 

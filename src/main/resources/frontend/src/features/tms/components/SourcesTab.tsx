@@ -1,6 +1,5 @@
-import React, { useEffect, useRef, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { Loader2, ExternalLink, Trash2, RefreshCw, FileText, Unlink, BookOpen, GitBranch, Link2, BarChart3, Sparkles, X, MessageSquare, FileSearch, ArrowLeft, ChevronUp, ChevronDown } from 'lucide-react';
-import { TableToolbarButton } from '../../../components/table-toolbar/atoms/TableToolbarButton';
 import { SectionHeader } from '../../../components/containers';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -10,9 +9,7 @@ import { TraceabilityLinkDto, LinkConfidenceResult, evaluateLinkConfidence } fro
 import { api as fileApi } from '../../../api';
 import { useRouter } from '../../../hooks/useRouter';
 import { FileDto } from '../../../types';
-import { SourceTypeType, GenerateDraftRequest, TestCase } from '../types';
-import { useTestCasesStore } from '../useTestCasesStore';
-import { GenerationSettingsModal, GenerationSettings } from './GenerationSettingsModal';
+import { SourceTypeType, TestCase } from '../types';
 import styles from './shared/SourceTraceability.module.css';
 
 interface SourcesTabProps {
@@ -30,12 +27,6 @@ const SOURCE_TYPE_LABELS: Record<SourceTypeType, string> = {
 export const SourcesTab: React.FC<SourcesTabProps> = ({ projectId, onAttachSource }) => {
   const navigate = useRouter().navigate;
   const queryClient = useQueryClient();
-  const { startGeneration, stopGeneration, generation } = useTestCasesStore();
-  
-  // Состояние для модального окна настроек генерации
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [selectedSourceId, setSelectedSourceId] = useState<string | null>(null);
-  const [selectedSourceTitle, setSelectedSourceTitle] = useState<string>('');
   
   // Состояние для оценки уверенности связей
   const [evaluatingLinkId, setEvaluatingLinkId] = useState<string | null>(null);
@@ -188,68 +179,6 @@ export const SourcesTab: React.FC<SourcesTabProps> = ({ projectId, onAttachSourc
     },
   });
 
-  // Ref для отслеживания polling интервала и таймаута остановки генерации
-  const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
-  const stopGenerationTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-
-  // Generate test cases mutation
-  const generateDraftMutation = useMutation({
-    mutationFn: ({ sourceId, request }: { sourceId: string; request: GenerateDraftRequest }) => 
-      api.generateDraft(sourceId, request),
-    onSuccess: (_, variables) => {
-      const sourceId = variables.sourceId;
-      toast.success('Генерация тест-кейсов запущена');
-      // Инвалидируем кэш тест-кейсов проекта для обновления вкладки "Тест-кейсы"
-      queryClient.invalidateQueries({ queryKey: ['testCases', projectId] });
-      
-      // Запускаем polling для обновления данных каждые 2 секунды в течение 30 секунд
-      let pollingCount = 0;
-      const maxPollingCount = 15; // 15 * 2 сек = 30 сек
-      
-      if (pollingIntervalRef.current) {
-        clearInterval(pollingIntervalRef.current);
-      }
-      
-      pollingIntervalRef.current = setInterval(() => {
-        pollingCount++;
-        // Обновляем тест-кейсы проекта
-        queryClient.invalidateQueries({ queryKey: ['testCases', projectId] });
-        queryClient.invalidateQueries({ queryKey: ['sourceTestCases', projectId] });
-        
-        if (pollingCount >= maxPollingCount) {
-          if (pollingIntervalRef.current) {
-            clearInterval(pollingIntervalRef.current);
-            pollingIntervalRef.current = null;
-          }
-          // Останавливаем состояние генерации
-          stopGeneration();
-        }
-      }, 2000);
-      
-      // Останавливаем пульсацию через 10 секунд после запуска (генерация обычно завершается быстро)
-      stopGenerationTimeoutRef.current = setTimeout(() => {
-        stopGeneration();
-      }, 10000);
-    },
-    onError: (error: Error) => {
-      toast.error(`Ошибка: ${error.message}`);
-      // Останавливаем состояние генерации при ошибке
-      stopGeneration();
-    },
-  });
-
-  // Очищаем polling и таймауты при размонтировании компонента
-  useEffect(() => {
-    return () => {
-      if (pollingIntervalRef.current) {
-        clearInterval(pollingIntervalRef.current);
-      }
-      if (stopGenerationTimeoutRef.current) {
-        clearTimeout(stopGenerationTimeoutRef.current);
-      }
-    };
-  }, []);
-
   const handleDeleteSource = (sourceId: string, sourceTitle: string) => {
     if (confirm(`Удалить источник "${sourceTitle}"? Это действие нельзя отменить.`)) {
       deleteMutation.mutate(sourceId);
@@ -260,36 +189,6 @@ export const SourcesTab: React.FC<SourcesTabProps> = ({ projectId, onAttachSourc
     if (confirm(`Отвязать файл "${fileName}" от проекта?`)) {
       unlinkFileMutation.mutate(fileId);
     }
-  };
-
-  const handleOpenGenerateModal = (sourceId: string) => {
-    const source = sources.find(s => s.id === sourceId);
-    setSelectedSourceId(sourceId);
-    setSelectedSourceTitle(source?.title || 'Источник');
-    setIsModalOpen(true);
-  };
-
-  const handleCloseModal = () => {
-    setIsModalOpen(false);
-    setSelectedSourceId(null);
-    setSelectedSourceTitle('');
-  };
-
-  const handleGenerateWithSettings = (settings: GenerationSettings) => {
-    if (!selectedSourceId) return;
-    
-    const source = sources.find(s => s.id === selectedSourceId);
-    const sourceTitle = source?.title || null;
-    startGeneration(selectedSourceId, sourceTitle);
-    
-    const request: GenerateDraftRequest = {
-      testTypes: settings.testTypes,
-      count: settings.count,
-      priority: settings.priority,
-    };
-    
-    generateDraftMutation.mutate({ sourceId: selectedSourceId, request });
-    handleCloseModal();
   };
 
   const getTestCasesForSource = (sourceId: string) => {
@@ -495,14 +394,6 @@ export const SourcesTab: React.FC<SourcesTabProps> = ({ projectId, onAttachSourc
                         )}
                       </>
                     )}
-                    <TableToolbarButton
-                       icon={generation.isGenerating && generation.sourceId === source.id ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
-                       variant="ai"
-                       loading={generation.isGenerating && generation.sourceId === source.id}
-                       onClick={() => handleOpenGenerateModal(source.id)}
-                       disabled={generateDraftMutation.isPending}
-                       tooltip="Настройки генерации"
-                     />
                     <button
                       className={`${styles.actionBtn} ${styles.actionBtnDanger}`}
                       onClick={() => handleDeleteSource(source.id, source.title)}
@@ -564,14 +455,6 @@ export const SourcesTab: React.FC<SourcesTabProps> = ({ projectId, onAttachSourc
         </button>
       )}
       </div>
-
-      <GenerationSettingsModal
-        isOpen={isModalOpen}
-        onClose={handleCloseModal}
-        onGenerate={handleGenerateWithSettings}
-        sourceTitle={selectedSourceTitle}
-        isGenerating={generateDraftMutation.isPending}
-      />
 
       {/* Боковая панель отчёта об оценке связи */}
       {selectedEvaluation && selectedSourceForPanel && (

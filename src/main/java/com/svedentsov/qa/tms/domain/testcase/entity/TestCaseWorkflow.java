@@ -27,9 +27,6 @@ public class TestCaseWorkflow {
     @Column("test_case_id")
     private UUID testCaseId;
 
-    @Column("draft_id")
-    private UUID draftId;
-
     @Column("pipeline_execution_id")
     private UUID pipelineExecutionId;
 

@@ -23,7 +23,6 @@ public final class PipelineDtos {
      * Опции пайплайна генерации.
      */
     public record PipelineOptions(
-            boolean generateDrafts,
             boolean autoApprove,
             Integer targetCount
     ) {

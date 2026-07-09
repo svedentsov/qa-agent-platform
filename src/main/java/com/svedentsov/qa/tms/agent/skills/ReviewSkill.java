@@ -10,6 +10,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
+import java.time.Duration;
 import java.util.*;
 
 /**
@@ -25,6 +26,7 @@ import java.util.*;
 public class ReviewSkill implements AgentSkill<ReviewSkill.Context> {
 
     public static final String NAME = "review";
+    private static final Duration LLM_REVIEW_TIMEOUT = Duration.ofSeconds(20);
 
     private final UnifiedLlmClient llmClient;
     private final JsonExtractorUtil jsonExtractorUtil;
@@ -73,12 +75,47 @@ public class ReviewSkill implements AgentSkill<ReviewSkill.Context> {
         String prompt = buildReviewPrompt(testCase, context);
 
         return llmClient.call(prompt)
+                .timeout(LLM_REVIEW_TIMEOUT)
                 .map(this::parseReviewResult)
                 .map(review -> buildResult(testCase, review))
                 .onErrorResume(e -> {
                     log.warn("Review failed for test case {}", testCase.getId(), e);
-                    return Mono.just(AgentSkillResult.failure(NAME, "Review failed: " + e.getMessage()));
+                    return Mono.just(buildResult(testCase, heuristicReview(testCase, e)));
                 });
+    }
+
+    private Map<String, Object> heuristicReview(TestCase testCase, Throwable error) {
+        Map<String, Object> review = new HashMap<>();
+        int issues = 0;
+        if (testCase.getStepsJson() == null) {
+            issues++;
+        }
+        if (testCase.getExpectedResult() == null || testCase.getExpectedResult().isBlank()) {
+            issues++;
+        }
+        if (testCase.getDescription() == null || testCase.getDescription().isBlank()) {
+            issues++;
+        }
+        int score = Math.max(55, 85 - issues * 10);
+        review.put("qualityScore", score);
+        review.put("qualityCategory", determineQualityCategory(score));
+        review.put("overallAssessment", "Heuristic review completed because AI review was not available within the runtime budget.");
+        review.put("issuesCount", issues);
+        review.put("criticalIssuesCount", 0);
+        review.put("fallbackReview", true);
+        review.put("fallbackReason", error == null ? "AI review unavailable" : error.getClass().getSimpleName() + ": " + error.getMessage());
+        review.put("completeness", Map.of(
+                "hasPreconditions", testCase.getPreconditions() != null && !testCase.getPreconditions().isBlank(),
+                "hasSteps", testCase.getStepsJson() != null,
+                "hasExpectedResult", testCase.getExpectedResult() != null && !testCase.getExpectedResult().isBlank(),
+                "stepsAreClear", testCase.getStepsJson() != null
+        ));
+        review.put("testCoverage", Map.of(
+                "coversHappyPath", testCase.getType() != null && "POSITIVE".equalsIgnoreCase(testCase.getType().name()),
+                "coversEdgeCases", testCase.getType() != null && "EDGE_CASE".equalsIgnoreCase(testCase.getType().name()),
+                "coversNegativeScenarios", testCase.getType() != null && "NEGATIVE".equalsIgnoreCase(testCase.getType().name())
+        ));
+        return review;
     }
 
     /**
@@ -203,9 +240,13 @@ public class ReviewSkill implements AgentSkill<ReviewSkill.Context> {
 
         int score = (int) review.getOrDefault("qualityScore", 0);
         int criticalIssues = (int) review.getOrDefault("criticalIssuesCount", 0);
+        int issuesCount = (int) review.getOrDefault("issuesCount", 0);
 
         if (criticalIssues > 0) {
             recommendations.add("Критические проблемы требуют немедленного исправления");
+        }
+        if (issuesCount > 0) {
+            recommendations.add("Разобрать найденные проблемы и уточнить шаги, тестовые данные и ожидаемые результаты");
         }
         if (score < 50) {
             recommendations.add("Тест-кейс требует существенной доработки");

@@ -25,6 +25,6 @@ END $$;
 CREATE INDEX IF NOT EXISTS idx_agent_session_lifecycle_status_updated
     ON agent_session_lifecycle(status, updated_at DESC);
 
-COMMENT ON TABLE agent_session_lifecycle IS 'Durable state for Hermes-like agent session lifecycle recovery after JVM restart.';
+COMMENT ON TABLE agent_session_lifecycle IS 'Durable state for agent session lifecycle recovery after JVM restart.';
 COMMENT ON COLUMN agent_session_lifecycle.clean_shutdown_marker IS 'False means the last runtime turn started but did not finish cleanly.';
 COMMENT ON COLUMN agent_session_lifecycle.active_process_guard IS 'True means restart recovery must decide whether an active process can be resumed or must be suspended.';

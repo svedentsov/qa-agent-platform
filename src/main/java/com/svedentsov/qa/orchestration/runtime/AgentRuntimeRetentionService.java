@@ -79,6 +79,9 @@ public class AgentRuntimeRetentionService {
         return ttl;
     }
 
+    /**
+     * Хранит компактный набор данных Agent Runtime Retention Result, передаваемый внутри контура agent runtime.
+     */
     public record AgentRuntimeRetentionResult(
             int reclaimedTaskLeases,
             int deletedTrajectories,

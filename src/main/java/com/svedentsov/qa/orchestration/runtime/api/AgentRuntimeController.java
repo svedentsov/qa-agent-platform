@@ -38,9 +38,10 @@ public class AgentRuntimeController {
     @Operation(summary = "Получить флаги, лимиты, изоляцию и каталог возможностей агентского режима")
     public Mono<AgentRuntimeDiagnosticsResponse> diagnostics(
             @RequestParam(defaultValue = "AGENT") CapabilityProfile profile,
-            @RequestParam(required = false) UUID sessionId
+            @RequestParam(required = false) UUID sessionId,
+            @RequestParam(required = false) String runtimeModeId
     ) {
-        return diagnosticsService.diagnostics(profile, sessionId);
+        return diagnosticsService.diagnostics(profile, sessionId, runtimeModeId);
     }
 
     @PostMapping("/catalog/invalidate")
@@ -55,6 +56,9 @@ public class AgentRuntimeController {
         return controlService.handle(command);
     }
 
+    /**
+     * Хранит компактный набор данных Agent Runtime Catalog Invalidation Response, передаваемый внутри контура HTTP API agent runtime.
+     */
     public record AgentRuntimeCatalogInvalidationResponse(long generation) {
     }
 }

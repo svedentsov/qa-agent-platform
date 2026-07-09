@@ -91,7 +91,7 @@ class ScheduledAgentRuntimeTrajectoryRecorderTest {
         assertThat(details.get("scheduledJobId")).isEqualTo(5_501L);
         assertThat(details.get("runtimeRunId")).isEqualTo(runId.toString());
         assertThat(details.get("success")).isEqualTo(true);
-        assertThat(details.get("fallback")).isEqualTo(false);
+        assertThat(details.get("completed")).isEqualTo(true);
         assertThat(details.get("targetType")).isEqualTo(ScheduleTargetType.AGENT.name());
         assertThat(details.get("triggerType")).isEqualTo(JobTriggerType.CRON.name());
         assertThat(details.get("scheduledHeartbeatEnabled")).isEqualTo(true);

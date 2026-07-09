@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.*;
 import com.svedentsov.qa.agent.copilot.api.dto.CopilotRequest;
 import com.svedentsov.qa.agent.copilot.api.dto.CopilotResponse;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeWorkflowInvoker;
 import com.svedentsov.qa.shared.llm.LlmClient;
 import com.svedentsov.qa.shared.llm.ModelCapability;
 import com.svedentsov.qa.shared.prompts.PromptService;
@@ -25,7 +26,7 @@ import java.util.UUID;
 public class QaCopilotService {
 
     private final CopilotSessionService sessionService;
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentRuntimeWorkflowInvoker runtimeWorkflowInvoker;
     private final LlmClient llmClient;
     private final PromptService promptService;
     private final ObjectMapper objectMapper;
@@ -35,7 +36,7 @@ public class QaCopilotService {
         CopilotSession session = sessionService.getSession(sessionId);
 
         session.addMessage(new CopilotSession.ChatMessage(CopilotSession.Role.USER, request.message()));
-        return orchestratorService.invokeWorkflow(request.message(), session.toAgentContext())
+        return runtimeWorkflowInvoker.invoke(request.message(), session.toAgentContext(), sessionId)
                 .flatMap(results -> {
                     Mono<String> summaryMono = summarizeResults(request.message(), results);
                     return summaryMono.map(summary -> {

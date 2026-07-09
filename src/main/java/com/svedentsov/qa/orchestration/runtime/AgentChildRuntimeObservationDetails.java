@@ -1,5 +1,7 @@
 package com.svedentsov.qa.orchestration.runtime;
 
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
+
 import com.svedentsov.qa.agent.AgentResult;
 
 import java.util.LinkedHashMap;
@@ -22,7 +24,7 @@ final record AgentChildRuntimeObservationDetails(
         String status,
         String summary,
         Map<String, Object> resultDetails,
-        boolean fallback,
+        boolean completed,
         int finalAnswerLength,
         int observationCount,
         int traceEventCount,
@@ -99,7 +101,7 @@ final record AgentChildRuntimeObservationDetails(
                 null,
                 null,
                 null,
-                result != null && result.fallbackToWorkflow(),
+                result != null && result.completed(),
                 result == null ? 0 : length(result.finalAnswer()),
                 result == null ? 0 : result.observations().size(),
                 result == null ? 0 : result.trace().size(),
@@ -131,7 +133,7 @@ final record AgentChildRuntimeObservationDetails(
         details.put("trajectoryExecutionId", childExecutionId);
         if (childRuntime) {
             details.put("childRuntime", true);
-            details.put("fallback", fallback);
+            details.put("completed", completed);
             details.put("finalAnswerLength", finalAnswerLength);
             details.put("observationCount", observationCount);
             details.put("traceEventCount", traceEventCount);

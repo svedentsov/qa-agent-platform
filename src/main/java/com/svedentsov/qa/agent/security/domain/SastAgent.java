@@ -4,7 +4,12 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.svedentsov.qa.agent.*;
+import com.svedentsov.qa.agent.AgentCategory;
+import com.svedentsov.qa.agent.AgentContext;
+import com.svedentsov.qa.agent.AgentLevel;
+import com.svedentsov.qa.agent.AgentMetadata;
+import com.svedentsov.qa.agent.AgentResult;
+import com.svedentsov.qa.agent.ToolAgent;
 import com.svedentsov.qa.agent.git.tools.GitApiClient;
 import com.svedentsov.qa.agent.security.model.SecurityFinding;
 import com.svedentsov.qa.shared.exception.ProcessingException;
@@ -42,32 +47,64 @@ public class SastAgent implements ToolAgent {
 
     @Override
     public String getDescription() {
-        return "Выполняет статическое сканирование (SAST) измененного Java-кода на предмет уязвимостей.";
+        return "Runs SAST analysis for Java source code.";
     }
 
     @Override
     public boolean canHandle(AgentContext context) {
-        return context.payload().containsKey("changedFiles") && context.payload().containsKey("newRef");
+        return hasGitInput(context) || hasInlineSourceCode(context);
     }
 
     @Override
     @SuppressWarnings("unchecked")
     public Mono<AgentResult> execute(AgentContext context) {
+        if (hasInlineSourceCode(context)) {
+            String filePath = stringValue(context.payload().get("filePath"), "DirectSecuritySource.java");
+            return scanFile(filePath, sourceCode(context))
+                    .map(this::successResult);
+        }
+
         List<String> changedFiles = (List<String>) context.payload().get("changedFiles");
         String newRef = (String) context.payload().get("newRef");
 
         return Flux.fromIterable(changedFiles)
                 .filter(file -> file.endsWith(".java"))
                 .flatMap(file -> gitApiClient.getFileContent(file, newRef)
-                        .flatMap(content -> scanFile(file, content))
-                )
+                        .flatMap(content -> scanFile(file, content)))
                 .collectList()
                 .map(allFindings -> {
                     List<SecurityFinding> flattened = allFindings.stream().flatMap(List::stream).toList();
-                    String summary = "SAST-сканирование завершено. Найдено уязвимостей: " + flattened.size();
-                    log.info(summary);
-                    return new AgentResult(getName(), AgentResult.Status.SUCCESS, summary, Map.of("sastFindings", flattened));
+                    AgentResult result = successResult(flattened);
+                    log.info(result.summary());
+                    return result;
                 });
+    }
+
+    private AgentResult successResult(List<SecurityFinding> findings) {
+        String summary = "SAST scan completed. Findings: " + findings.size();
+        return new AgentResult(getName(), AgentResult.Status.SUCCESS, summary, Map.of("sastFindings", findings));
+    }
+
+    private boolean hasGitInput(AgentContext context) {
+        return context.payload().containsKey("changedFiles") && context.payload().containsKey("newRef");
+    }
+
+    private boolean hasInlineSourceCode(AgentContext context) {
+        return !sourceCode(context).isBlank();
+    }
+
+    private String sourceCode(AgentContext context) {
+        for (String key : List.of("sourceCode", "code", "fileContent")) {
+            Object value = context.payload().get(key);
+            if (value instanceof String text && !text.isBlank()) {
+                return text;
+            }
+        }
+        return "";
+    }
+
+    private String stringValue(Object value, String defaultValue) {
+        return value instanceof String text && !text.isBlank() ? text : defaultValue;
     }
 
     private Mono<List<SecurityFinding>> scanFile(String filePath, String content) {
@@ -99,8 +136,8 @@ public class SastAgent implements ToolAgent {
             }
             return Collections.emptyList();
         } catch (JsonProcessingException e) {
-            log.error("Не удалось распарсить JSON-ответ от SAST LLM: {}", jsonResponse, e);
-            throw new ProcessingException("SAST LLM вернул невалидный JSON.", e);
+            log.error("Failed to parse SAST JSON from LLM response: {}", jsonResponse, e);
+            throw new ProcessingException("SAST LLM returned invalid JSON.", e);
         }
     }
 

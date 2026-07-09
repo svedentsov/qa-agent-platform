@@ -1,5 +1,7 @@
 package com.svedentsov.qa.orchestration.runtime;
 
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
+
 /**
  * Общие ключи временного основанного на {@code Map} контракта контекста агентской среды.
  *

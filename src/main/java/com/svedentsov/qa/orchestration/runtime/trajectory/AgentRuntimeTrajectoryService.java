@@ -12,6 +12,7 @@ import com.svedentsov.qa.orchestration.runtime.AgentRuntimeLogSanitizer;
 import io.r2dbc.postgresql.codec.Json;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.r2dbc.core.R2dbcEntityTemplate;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
@@ -37,6 +38,8 @@ public class AgentRuntimeTrajectoryService {
     private final AgentRuntimeTrajectoryRepository repository;
     private final ObjectMapper objectMapper;
     private final AgentContextReferenceResolver contextReferenceResolver;
+    @Nullable
+    private final ApplicationEventPublisher eventPublisher;
     private final AgentRuntimeTrajectoryWriter trajectoryWriter;
     private final AgentRuntimeTrajectoryRedactor redactor = new AgentRuntimeTrajectoryRedactor();
     private final AgentRuntimeTrajectoryArtifactFactory artifactFactory = new AgentRuntimeTrajectoryArtifactFactory();
@@ -47,14 +50,25 @@ public class AgentRuntimeTrajectoryService {
             AgentRuntimeTrajectoryRepository repository,
             R2dbcEntityTemplate entityTemplate,
             ObjectMapper objectMapper,
-            @Nullable AgentContextReferenceResolver contextReferenceResolver
+            @Nullable AgentContextReferenceResolver contextReferenceResolver,
+            @Nullable ApplicationEventPublisher eventPublisher
     ) {
         this.repository = repository;
         this.objectMapper = objectMapper;
         this.contextReferenceResolver = contextReferenceResolver == null
                 ? new AgentContextReferenceResolver()
                 : contextReferenceResolver;
+        this.eventPublisher = eventPublisher;
         this.trajectoryWriter = new AgentRuntimeTrajectoryWriter(entityTemplate, objectMapper);
+    }
+
+    public AgentRuntimeTrajectoryService(
+            AgentRuntimeTrajectoryRepository repository,
+            R2dbcEntityTemplate entityTemplate,
+            ObjectMapper objectMapper,
+            @Nullable AgentContextReferenceResolver contextReferenceResolver
+    ) {
+        this(repository, entityTemplate, objectMapper, contextReferenceResolver, null);
     }
 
     public AgentRuntimeTrajectoryService(
@@ -62,7 +76,7 @@ public class AgentRuntimeTrajectoryService {
             R2dbcEntityTemplate entityTemplate,
             ObjectMapper objectMapper
     ) {
-        this(repository, entityTemplate, objectMapper, new AgentContextReferenceResolver());
+        this(repository, entityTemplate, objectMapper, new AgentContextReferenceResolver(), null);
     }
 
     public Mono<AgentRuntimeTrajectory> recordTurn(
@@ -99,7 +113,7 @@ public class AgentRuntimeTrajectoryService {
                 interactionMode,
                 redactedTrace,
                 artifacts
-        ));
+        )).doOnNext(this::publishSavedEvent);
     }
 
     public Mono<Void> recordTurnBestEffort(
@@ -188,6 +202,24 @@ public class AgentRuntimeTrajectoryService {
         );
     }
 
+    private void publishSavedEvent(AgentRuntimeTrajectory trajectory) {
+        if (eventPublisher == null || trajectory == null || trajectory.getId() == null) {
+            return;
+        }
+        try {
+            eventPublisher.publishEvent(new AgentRuntimeTrajectorySavedEvent(trajectory));
+        } catch (RuntimeException error) {
+            log.warn(
+                    "Post-run trajectory event publishing failed. trajectoryId={}, error={}",
+                    trajectory.getId(),
+                    AgentRuntimeLogSanitizer.errorSummary(error)
+            );
+        }
+    }
+
+    /**
+     * Хранит компактный набор данных Replay Eval Result, передаваемый внутри контура сохранения траекторий agent runtime.
+     */
     public record ReplayEvalResult(
             UUID trajectoryId,
             UUID sessionId,

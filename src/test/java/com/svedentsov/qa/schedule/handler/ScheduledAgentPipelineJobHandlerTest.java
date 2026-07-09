@@ -2,7 +2,7 @@ package com.svedentsov.qa.schedule.handler;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.AgentContext;
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.schedule.entity.ScheduledJob;
 import com.svedentsov.qa.schedule.model.JobExecutionResult;
@@ -30,7 +30,7 @@ import static org.mockito.Mockito.when;
 class ScheduledAgentPipelineJobHandlerTest {
 
     @Mock
-    private AgentOrchestratorService orchestratorService;
+    private AgentPipelineExecutionService orchestratorService;
 
     private ScheduledAgentPipelineJobHandler handler;
 
@@ -41,21 +41,21 @@ class ScheduledAgentPipelineJobHandlerTest {
 
     @Test
     void shouldInvokeAgentWithSchedulePayload() throws Exception {
-        when(orchestratorService.invokeSingle(eq("test-agent"), org.mockito.ArgumentMatchers.any(AgentContext.class)))
+        when(orchestratorService.runSingleAgent(eq("test-agent"), org.mockito.ArgumentMatchers.any(AgentContext.class)))
                 .thenReturn(Mono.just(new AgentResult("test-agent", AgentResult.Status.SUCCESS, "done", Map.of("ok", true))));
 
         JobExecutionResult result = handler.executeWithResult(agentJob());
 
         assertTrue(result.success());
         ArgumentCaptor<AgentContext> captor = ArgumentCaptor.forClass(AgentContext.class);
-        verify(orchestratorService).invokeSingle(eq("test-agent"), captor.capture());
+        verify(orchestratorService).runSingleAgent(eq("test-agent"), captor.capture());
         assertEquals("prj", captor.getValue().payload().get("projectId"));
         assertEquals(10L, captor.getValue().payload().get("scheduledJobId"));
     }
 
     @Test
     void shouldInvokePipelineAndFailWhenAgentResultFails() throws Exception {
-        when(orchestratorService.invoke(eq("test-pipeline"), org.mockito.ArgumentMatchers.any(AgentContext.class)))
+        when(orchestratorService.runPipeline(eq("test-pipeline"), org.mockito.ArgumentMatchers.any(AgentContext.class)))
                 .thenReturn(Mono.just(List.of(new AgentResult("step", AgentResult.Status.FAILURE, "boom", Map.of()))));
 
         ScheduledJob job = agentJob();
@@ -70,7 +70,7 @@ class ScheduledAgentPipelineJobHandlerTest {
 
     @Test
     void shouldFailWhenAgentResultFails() throws Exception {
-        when(orchestratorService.invokeSingle(eq("test-agent"), org.mockito.ArgumentMatchers.any(AgentContext.class)))
+        when(orchestratorService.runSingleAgent(eq("test-agent"), org.mockito.ArgumentMatchers.any(AgentContext.class)))
                 .thenReturn(Mono.just(new AgentResult("test-agent", AgentResult.Status.FAILURE, "boom", Map.of())));
 
         JobExecutionResult result = handler.executeWithResult(agentJob());
@@ -81,7 +81,7 @@ class ScheduledAgentPipelineJobHandlerTest {
 
     @Test
     void shouldInvokePipelineSuccessfully() throws Exception {
-        when(orchestratorService.invoke(eq("test-pipeline"), org.mockito.ArgumentMatchers.any(AgentContext.class)))
+        when(orchestratorService.runPipeline(eq("test-pipeline"), org.mockito.ArgumentMatchers.any(AgentContext.class)))
                 .thenReturn(Mono.just(List.of(new AgentResult("step", AgentResult.Status.SUCCESS, "done", Map.of("ok", true)))));
 
         ScheduledJob job = agentJob();

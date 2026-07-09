@@ -2,7 +2,7 @@ package com.svedentsov.qa.orchestration.runtime.trajectory;
 
 import com.svedentsov.qa.orchestration.dto.InteractionMode;
 import com.svedentsov.qa.orchestration.runtime.AgentContextReferences;
-import com.svedentsov.qa.orchestration.runtime.AgentRuntimeDecisionArgumentsSnapshot;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeImmutableMaps;
 import com.svedentsov.qa.orchestration.runtime.AgentTurnContextBuilder;
 
@@ -68,15 +68,12 @@ final class AgentRuntimeTrajectoryArtifactFactory {
             if (name != null) {
                 finalEvent = name;
                 String normalized = name.toLowerCase(Locale.ROOT);
-                containsError = containsError || normalized.contains("error") || normalized.contains("failed");
                 fallback = fallback || normalized.contains("fallback");
                 recoverable = recoverable || normalized.contains("recoverable_checkpoint");
                 finalAnswer = finalAnswer || normalized.contains("final");
             }
-            String eventText = stringValue(event);
-            eventText = eventText == null ? "" : eventText.toLowerCase(Locale.ROOT);
-            containsError = containsError || eventText.contains("error") || eventText.contains("exception");
-            pendingApproval = pendingApproval || eventText.contains("pending_approval") || eventText.contains("approval_required");
+            containsError = containsError || hasFailureSignal(name, event);
+            pendingApproval = pendingApproval || hasPendingApprovalSignal(name, event);
         }
         String status;
         if (recoverable) {
@@ -91,6 +88,69 @@ final class AgentRuntimeTrajectoryArtifactFactory {
             status = "COMPLETED";
         }
         return new TrajectorySummary(status, finalEvent, containsError, fallback, pendingApproval, recoverable, finalAnswer);
+    }
+
+    private boolean hasFailureSignal(String eventName, Map<String, Object> event) {
+        String normalizedName = normalize(eventName);
+        if (containsAny(normalizedName, "error", "failed", "failure")) {
+            return true;
+        }
+        Map<String, Object> details = mapValue(event == null ? null : event.get("details"));
+        Map<String, Object> nestedDetails = mapValue(details.get("details"));
+        return isFailureStatus(event == null ? null : event.get("status"))
+                || isFailureStatus(details.get("status"))
+                || isFailureStatus(nestedDetails.get("status"))
+                || hasErrorField(event)
+                || hasErrorField(details)
+                || hasErrorField(nestedDetails);
+    }
+
+    private boolean hasPendingApprovalSignal(String eventName, Map<String, Object> event) {
+        String normalizedName = normalize(eventName);
+        if (containsAny(normalizedName, "pending_approval", "approval_required")) {
+            return true;
+        }
+        Map<String, Object> details = mapValue(event == null ? null : event.get("details"));
+        Map<String, Object> nestedDetails = mapValue(details.get("details"));
+        Map<String, Object> message = mapValue(details.get("message"));
+        return isPendingApprovalStatus(event == null ? null : event.get("status"))
+                || isPendingApprovalStatus(details.get("status"))
+                || isPendingApprovalStatus(nestedDetails.get("status"))
+                || "approval_required".equals(normalize(message.get("name")));
+    }
+
+    private boolean isFailureStatus(Object value) {
+        String normalized = normalize(value);
+        return "failure".equals(normalized) || "failed".equals(normalized) || "error".equals(normalized);
+    }
+
+    private boolean isPendingApprovalStatus(Object value) {
+        String normalized = normalize(value);
+        return "pending_approval".equals(normalized) || "approval_required".equals(normalized);
+    }
+
+    private boolean hasErrorField(Map<String, Object> values) {
+        if (values == null || values.isEmpty()) {
+            return false;
+        }
+        return values.containsKey("errorType") || values.containsKey("errorCode") || values.containsKey("errorMessage");
+    }
+
+    private boolean containsAny(String value, String... candidates) {
+        if (value == null || value.isBlank()) {
+            return false;
+        }
+        for (String candidate : candidates) {
+            if (candidate != null && !candidate.isBlank() && value.contains(candidate)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private String normalize(Object value) {
+        String text = stringValue(value);
+        return text == null ? "" : text.trim().toLowerCase(Locale.ROOT);
     }
 
     private AgentRuntimeTrajectoryReplayFixture replayFixture(
@@ -287,6 +347,9 @@ final class AgentRuntimeTrajectoryArtifactFactory {
         return first != null ? first : second;
     }
 
+    /**
+     * Хранит компактный набор данных Agent Runtime Trajectory Artifacts, передаваемый внутри контура сохранения траекторий agent runtime.
+     */
     record AgentRuntimeTrajectoryArtifacts(
             String status,
             String finalEvent,
@@ -299,6 +362,9 @@ final class AgentRuntimeTrajectoryArtifactFactory {
     ) {
     }
 
+    /**
+     * Хранит компактный набор данных Trajectory Summary, передаваемый внутри контура сохранения траекторий agent runtime.
+     */
     private record TrajectorySummary(
             String status,
             String finalEvent,

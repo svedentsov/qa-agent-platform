@@ -35,6 +35,13 @@ const TEST_TABS = [
     { id: 'reports', label: 'Отчёты' },
 ];
 
+const PROJECT_TAB_IDS = new Set(TEST_TABS.map((tab) => tab.id));
+
+const tabFromSearch = (search: string): TabType => {
+    const tab = new URLSearchParams(search).get('tab');
+    return tab && PROJECT_TAB_IDS.has(tab) ? tab as TabType : 'list';
+};
+
 export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = ({
     projectId,
     onCreateTestCase
@@ -57,33 +64,26 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
     const [isTraceabilityGraphOpen, setIsTraceabilityGraphOpen] = useState(false);
     const [isExtractingRequirements, setIsExtractingRequirements] = useState(false);
     
-    // Get initial tab from URL - defaults to 'list'
-    const getInitialTab = (): TabType => {
-        const params = new URLSearchParams(window.location.search);
-        const tab = params.get('tab');
-        if (tab === 'runs') return 'runs';
-        if (tab === 'plans') return 'plans';
-        if (tab === 'reports') return 'reports';
-        if (tab === 'traceability') return 'traceability';
-        if (tab === 'sources') return 'sources';
-        return 'list';
-    };
-    
-    const [activeTab, setActiveTab] = useState<TabType>(getInitialTab);
+    const [activeTab, setActiveTab] = useState<TabType>(() => tabFromSearch(window.location.search));
     
     // Update URL when tab changes
     const handleTabChange = (tab: string) => {
-        setActiveTab(tab as TabType);
-        const newUrl = `${pathname}?tab=${tab}`;
-        window.history.replaceState({ pathname, tab }, '', newUrl);
+        const nextTab = tabFromSearch(`?tab=${tab}`);
+        setActiveTab(nextTab);
+        const browserUrl = new URL(window.location.href);
+        browserUrl.searchParams.set('tab', nextTab);
+        window.history.replaceState({ pathname, tab: nextTab }, '', `${browserUrl.pathname}${browserUrl.search}${browserUrl.hash}`);
     };
     
     // Ensure URL has tab parameter on first load (defaults to list)
     useEffect(() => {
-        const params = new URLSearchParams(search);
-        if (!params.has('tab')) {
-            const newUrl = `${pathname}?tab=list`;
-            window.history.replaceState({ pathname, tab: 'list' }, '', newUrl);
+        const params = new URLSearchParams(window.location.search);
+        const tab = params.get('tab');
+        if (!tab || !PROJECT_TAB_IDS.has(tab)) {
+            const browserUrl = new URL(window.location.href);
+            browserUrl.searchParams.set('tab', 'list');
+            window.history.replaceState({ pathname, tab: 'list' }, '', `${browserUrl.pathname}${browserUrl.search}${browserUrl.hash}`);
+            setActiveTab('list');
         }
     }, [pathname, search]);
     
@@ -91,33 +91,13 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
     useEffect(() => {
         // Read tab directly from window.location.search for accurate value
         // (search from router may be stale after replaceState calls)
-        const params = new URLSearchParams(window.location.search);
-        const tabFromUrl = params.get('tab');
-        
-        let newTab: TabType = 'list';
-        if (tabFromUrl === 'runs') newTab = 'runs';
-        else if (tabFromUrl === 'plans') newTab = 'plans';
-        else if (tabFromUrl === 'reports') newTab = 'reports';
-        else if (tabFromUrl === 'traceability') newTab = 'traceability';
-        else if (tabFromUrl === 'sources') newTab = 'sources';
-        
-        setActiveTab(newTab);
+        setActiveTab(tabFromSearch(window.location.search));
     }, [projectId, search, projectSelectTimestamp]); // Trigger on projectId, search or timestamp change
     
     // Also listen for navigation events (when same project is selected)
     useEffect(() => {
         const handlePopState = () => {
-            const params = new URLSearchParams(window.location.search);
-            const tabFromUrl = params.get('tab');
-            
-            let newTab: TabType = 'list';
-            if (tabFromUrl === 'runs') newTab = 'runs';
-            else if (tabFromUrl === 'plans') newTab = 'plans';
-            else if (tabFromUrl === 'reports') newTab = 'reports';
-            else if (tabFromUrl === 'traceability') newTab = 'traceability';
-            else if (tabFromUrl === 'sources') newTab = 'sources';
-            
-            setActiveTab(newTab);
+            setActiveTab(tabFromSearch(window.location.search));
         };
         
         window.addEventListener('popstate', handlePopState);
@@ -212,6 +192,7 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
                 queryKey: ['sources', projectId],
                 queryFn: () => api.getSourcesByProject(projectId),
             });
+
         };
         
         prefetchData();
@@ -313,6 +294,7 @@ export const ProjectTestCasesContent: React.FC<ProjectTestCasesContentProps> = (
             {/* Page Header */}
             <SectionHeader
                 isPageHeader
+                className={styles.projectPageHeader}
                 title={<><Heading level={2} className={styles.pageTitle}>Тестирование</Heading></>}
                 actions={getActionsForTab()}
             >

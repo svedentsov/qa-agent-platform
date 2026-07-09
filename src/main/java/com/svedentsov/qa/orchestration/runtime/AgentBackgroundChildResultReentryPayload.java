@@ -1,5 +1,11 @@
 package com.svedentsov.qa.orchestration.runtime;
 
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeTaskTextArguments;
+
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
+
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
+
 /**
  * Нормализует текст и подзадачу для возврата результата фонового дочернего запуска в чат.
  */

@@ -7,6 +7,7 @@ import com.svedentsov.qa.schedule.model.CronExpressionValidator;
 import com.svedentsov.qa.schedule.model.JobStatus;
 import com.svedentsov.qa.schedule.model.JobTriggerType;
 import com.svedentsov.qa.schedule.model.ScheduleTargetType;
+import com.svedentsov.qa.schedule.model.ScheduledExecutionMode;
 import com.svedentsov.qa.schedule.repository.JobExecutionRepository;
 import com.svedentsov.qa.schedule.repository.ScheduledJobRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -117,6 +118,7 @@ class ScheduleTimelineServiceTest {
     void shouldFilterByTargetTypeAndStatus() {
         ScheduledJob agent = oneTimeJob(1L, "agent-job", "agent.Handler", "2026-05-13T10:00:00Z");
         agent.setTargetType(ScheduleTargetType.AGENT);
+        agent.setExecutionMode(ScheduledExecutionMode.GATED_AGENT);
         ScheduledJob pipeline = oneTimeJob(2L, "pipeline-job", "pipeline.Handler", "2026-05-13T10:00:00Z");
         pipeline.setTargetType(ScheduleTargetType.PIPELINE);
 
@@ -139,6 +141,7 @@ class ScheduleTimelineServiceTest {
                 .assertNext(response -> {
                     assertEquals(1, response.summary().totalItems());
                     assertEquals("AGENT", response.groups().getFirst().id());
+                    assertEquals(ScheduledExecutionMode.GATED_AGENT, response.groups().getFirst().items().getFirst().executionMode());
                     assertTrue(response.groups().getFirst().items().stream().allMatch(item -> item.name().equals("agent-job")));
                 })
                 .verifyComplete();

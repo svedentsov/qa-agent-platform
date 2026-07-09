@@ -1,7 +1,7 @@
 package com.svedentsov.qa.optimization;
 
 import com.svedentsov.qa.agent.AgentContext;
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.analytics.model.ReleaseReadinessReport;
 import com.svedentsov.qa.agent.analytics.model.RiskMatrixItem;
@@ -23,7 +23,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class QaCommandCenterService {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
 
     public Mono<QaDashboard> generateDashboard(String baseRef, String headRef) {
         String minimalJacocoReport = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><!DOCTYPE report PUBLIC \"-//JACOCO//DTD Report 1.1//EN\" \"report.dtd\"><report name=\"qa-agent-platform\"></report>";
@@ -35,9 +35,9 @@ public class QaCommandCenterService {
                 "days", 30
         ));
 
-        Mono<List<AgentResult>> readinessMono = orchestratorService.invoke("release-readiness-pipeline", context);
-        Mono<List<AgentResult>> testDebtMono = orchestratorService.invoke("test-debt-report-pipeline", context);
-        Mono<List<AgentResult>> riskMatrixMono = orchestratorService.invoke("risk-matrix-generation-pipeline", context);
+        Mono<List<AgentResult>> readinessMono = orchestratorService.runPipeline("release-readiness-pipeline", context);
+        Mono<List<AgentResult>> testDebtMono = orchestratorService.runPipeline("test-debt-report-pipeline", context);
+        Mono<List<AgentResult>> riskMatrixMono = orchestratorService.runPipeline("risk-matrix-generation-pipeline", context);
 
         return Mono.zip(readinessMono, testDebtMono, riskMatrixMono)
                 .map(tuple -> {

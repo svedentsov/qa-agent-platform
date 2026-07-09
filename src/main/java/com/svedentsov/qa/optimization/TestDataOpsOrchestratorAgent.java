@@ -33,7 +33,7 @@ public class TestDataOpsOrchestratorAgent implements ToolAgent {
     private final PromptService promptService;
     private final ObjectMapper objectMapper;
     private final ObjectProvider<ToolRegistryService> toolRegistryProvider;
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
     private final JsonExtractorUtil jsonExtractorUtil;
 
     @Override
@@ -71,7 +71,7 @@ public class TestDataOpsOrchestratorAgent implements ToolAgent {
                         if (nodeToExecute.arguments() != null) {
                             arguments.putAll(nodeToExecute.arguments());
                         }
-                        return orchestratorService.invokeSingle(nodeToExecute.agentName(), new AgentContext(arguments));
+                        return orchestratorService.runSingleAgent(nodeToExecute.agentName(), new AgentContext(arguments));
                     });
 
         } catch (JsonProcessingException e) {

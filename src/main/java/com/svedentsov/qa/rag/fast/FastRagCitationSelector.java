@@ -23,20 +23,20 @@ public class FastRagCitationSelector {
             return citations;
         }
         List<SourceCitation> matching = citations.stream()
-                .filter(citation -> {
-                    String snippet = normalize(citation.textSnippet());
-                    return snippet.contains(normalizedDraft) || normalizedDraft.contains(snippet);
-                })
-                .toList();
+            .filter(citation -> {
+                String snippet = normalize(citation.textSnippet());
+                return snippet.contains(normalizedDraft) || normalizedDraft.contains(snippet);
+            })
+            .toList();
         if (matching.isEmpty()) {
             List<String> identifiers = identifierTokens(draftText);
             if (!identifiers.isEmpty()) {
                 matching = citations.stream()
-                        .filter(citation -> {
-                            String snippet = normalize(citation.textSnippet());
-                            return identifiers.stream().allMatch(snippet::contains);
-                        })
-                        .toList();
+                    .filter(citation -> {
+                        String snippet = normalize(citation.textSnippet());
+                        return identifiers.stream().allMatch(snippet::contains);
+                    })
+                    .toList();
             }
         }
         return matching.isEmpty() ? citations : matching;

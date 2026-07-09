@@ -1,6 +1,6 @@
 package com.svedentsov.qa.optimization.api;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.optimization.api.dto.TestDataRequest;
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,11 +21,11 @@ import java.util.List;
 @Tag(name = "Test DataOps Orchestrator", description = "API для интеллектуальной генерации тестовых данных")
 public class TestDataOpsController {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
 
     @PostMapping("/request")
     @Operation(summary = "Запросить тестовые данные на естественном языке")
     public Mono<List<AgentResult>> requestTestData(@Valid @RequestBody TestDataRequest request) {
-        return orchestratorService.invoke("test-data-ops-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("test-data-ops-pipeline", request.toAgentContext());
     }
 }

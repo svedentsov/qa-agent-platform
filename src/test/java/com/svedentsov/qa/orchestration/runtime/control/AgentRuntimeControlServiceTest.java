@@ -1,6 +1,6 @@
 package com.svedentsov.qa.orchestration.runtime.control;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.orchestration.config.AgentWorkflowProperties;
 import com.svedentsov.qa.orchestration.dto.UniversalResponse;
 import com.svedentsov.qa.shared.task.TaskLifecycleService;
@@ -24,7 +24,7 @@ class AgentRuntimeControlServiceTest {
 
     @Test
     void cancelCommandCancelsTaskAndOrchestratorExecution() {
-        AgentOrchestratorService orchestratorService = mock(AgentOrchestratorService.class);
+        AgentPipelineExecutionService orchestratorService = mock(AgentPipelineExecutionService.class);
         TaskLifecycleService taskLifecycleService = mock(TaskLifecycleService.class);
         AgentRuntimeControlInbox controlInbox = mock(AgentRuntimeControlInbox.class);
         AgentWorkflowProperties properties = new AgentWorkflowProperties();
@@ -64,7 +64,7 @@ class AgentRuntimeControlServiceTest {
 
     @Test
     void interruptCommandEmitsRuntimeInterruptedTraceBeforeCancellation() {
-        AgentOrchestratorService orchestratorService = mock(AgentOrchestratorService.class);
+        AgentPipelineExecutionService orchestratorService = mock(AgentPipelineExecutionService.class);
         TaskLifecycleService taskLifecycleService = mock(TaskLifecycleService.class);
         AgentRuntimeControlInbox controlInbox = mock(AgentRuntimeControlInbox.class);
         AgentWorkflowProperties properties = new AgentWorkflowProperties();
@@ -111,7 +111,7 @@ class AgentRuntimeControlServiceTest {
 
     @Test
     void statusCommandReturnsTaskStatusAndEmitsTraceWithoutMutatingExecution() {
-        AgentOrchestratorService orchestratorService = mock(AgentOrchestratorService.class);
+        AgentPipelineExecutionService orchestratorService = mock(AgentPipelineExecutionService.class);
         TaskLifecycleService taskLifecycleService = mock(TaskLifecycleService.class);
         AgentRuntimeControlInbox controlInbox = mock(AgentRuntimeControlInbox.class);
         AgentWorkflowProperties properties = new AgentWorkflowProperties();
@@ -153,7 +153,7 @@ class AgentRuntimeControlServiceTest {
 
     @Test
     void approveCommandResumesExecution() {
-        AgentOrchestratorService orchestratorService = mock(AgentOrchestratorService.class);
+        AgentPipelineExecutionService orchestratorService = mock(AgentPipelineExecutionService.class);
         TaskLifecycleService taskLifecycleService = mock(TaskLifecycleService.class);
         AgentRuntimeControlInbox controlInbox = mock(AgentRuntimeControlInbox.class);
         AgentWorkflowProperties properties = new AgentWorkflowProperties();
@@ -185,7 +185,7 @@ class AgentRuntimeControlServiceTest {
 
     @Test
     void rejectCommandIsIgnoredWhenTaskAlreadyCompleted() {
-        AgentOrchestratorService orchestratorService = mock(AgentOrchestratorService.class);
+        AgentPipelineExecutionService orchestratorService = mock(AgentPipelineExecutionService.class);
         TaskLifecycleService taskLifecycleService = mock(TaskLifecycleService.class);
         AgentRuntimeControlInbox controlInbox = mock(AgentRuntimeControlInbox.class);
         AgentWorkflowProperties properties = new AgentWorkflowProperties();
@@ -217,7 +217,7 @@ class AgentRuntimeControlServiceTest {
 
     @Test
     void steerCommandIsQueuedForRuntimeLoop() {
-        AgentOrchestratorService orchestratorService = mock(AgentOrchestratorService.class);
+        AgentPipelineExecutionService orchestratorService = mock(AgentPipelineExecutionService.class);
         TaskLifecycleService taskLifecycleService = mock(TaskLifecycleService.class);
         AgentRuntimeControlInbox controlInbox = mock(AgentRuntimeControlInbox.class);
         AgentWorkflowProperties properties = new AgentWorkflowProperties();
@@ -246,7 +246,7 @@ class AgentRuntimeControlServiceTest {
 
     @Test
     void disabledControlPlaneRejectsCommandWithoutSideEffects() {
-        AgentOrchestratorService orchestratorService = mock(AgentOrchestratorService.class);
+        AgentPipelineExecutionService orchestratorService = mock(AgentPipelineExecutionService.class);
         TaskLifecycleService taskLifecycleService = mock(TaskLifecycleService.class);
         AgentRuntimeControlInbox controlInbox = mock(AgentRuntimeControlInbox.class);
         AgentWorkflowProperties properties = new AgentWorkflowProperties();

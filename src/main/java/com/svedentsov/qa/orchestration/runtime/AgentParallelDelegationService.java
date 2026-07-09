@@ -1,5 +1,13 @@
 package com.svedentsov.qa.orchestration.runtime;
 
+import com.svedentsov.qa.orchestration.runtime.execution.AgentParallelDelegationFailureDetails;
+
+import com.svedentsov.qa.orchestration.runtime.execution.AgentParallelDelegationTargets;
+
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
+
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
+
 import com.svedentsov.qa.agent.AgentContext;
 import org.springframework.lang.Nullable;
 import reactor.core.publisher.Flux;
@@ -227,6 +235,9 @@ final class AgentParallelDelegationService {
         return value != null && !value.isBlank();
     }
 
+    /**
+     * Хранит компактный набор данных Parallel Child, передаваемый внутри контура agent runtime.
+     */
     private record ParallelChild(
             int index,
             String target,

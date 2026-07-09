@@ -6,7 +6,7 @@ export function DocsPage() {
         <div className={styles.docsContainer}>
             <iframe
                 src="/swagger-ui.html"
-                title="API Documentation"
+                title="Документация API"
                 className={styles.iframe}
             />
         </div>

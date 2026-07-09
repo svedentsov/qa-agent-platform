@@ -20,6 +20,9 @@ public final class AgentRuntimeTrajectoryApiDtos {
     private AgentRuntimeTrajectoryApiDtos() {
     }
 
+    /**
+     * Хранит компактный набор данных Trajectory, передаваемый внутри контура HTTP API agent runtime.
+     */
     public record Trajectory(
             UUID id,
             UUID sessionId,
@@ -75,6 +78,9 @@ public final class AgentRuntimeTrajectoryApiDtos {
         }
     }
 
+    /**
+     * Хранит компактный набор данных Replay Evaluation, передаваемый внутри контура HTTP API agent runtime.
+     */
     public record ReplayEvaluation(
             UUID trajectoryId,
             UUID sessionId,

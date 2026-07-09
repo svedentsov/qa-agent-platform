@@ -1,7 +1,5 @@
 import type {
     FileDto,
-    GenerateTestsFromFileRequest,
-    GeneratedTestCaseResponse,
     UpdateFileMimeTypeRequest,
     UpdateFileSpaceRequest,
 } from '../types/fileApiTypes';
@@ -65,12 +63,6 @@ export const createFileApi = ({
         body: JSON.stringify(data)
     })),
     reindexFile: (fileId: string) => handleApi(() => apiClientVoid(`/files/${fileId}/reindex`, {method: 'POST'})),
-    generateTestsFromFile: (fileId: string, request: GenerateTestsFromFileRequest) => handleApi(() =>
-        apiClient<GeneratedTestCaseResponse>(`/files/${fileId}/generate-tests`, {
-            method: 'POST',
-            body: JSON.stringify(request)
-        })
-    ),
     linkFileToProject: (fileId: string, projectId: string | null) => handleApi(() =>
         apiClient<FileDto>(`/files/${fileId}/project`, {
             method: 'PUT',

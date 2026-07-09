@@ -2,7 +2,7 @@ package com.svedentsov.qa.agent.registry.api;
 
 import com.svedentsov.qa.agent.AgentCategory;
 import com.svedentsov.qa.agent.AgentContext;
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.registry.AgentRegistryService;
 import com.svedentsov.qa.agent.registry.api.dto.AgentTestRequest;
@@ -25,7 +25,7 @@ import java.util.Map;
 public class AgentRegistryController {
 
     private final AgentRegistryService agentRegistryService;
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
 
     @GetMapping
     @Operation(summary = "Получить список всех зарегистрированных агентов")
@@ -121,7 +121,7 @@ public class AgentRegistryController {
             @Parameter(description = "Имя агента")
             @PathVariable String agentName,
             @RequestBody @Valid AgentTestRequest request) {
-        return orchestratorService.invokeSingle(agentName, new AgentContext(request.arguments()));
+        return orchestratorService.runSingleAgent(agentName, new AgentContext(request.arguments()));
     }
 
     /**

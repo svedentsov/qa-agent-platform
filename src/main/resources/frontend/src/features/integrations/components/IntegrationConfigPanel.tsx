@@ -37,6 +37,8 @@ const AUTH_METHODS = [
     { id: 'NONE', label: 'Без авторизации' },
 ] as const;
 
+type ValidationErrors = Partial<Record<'name' | 'baseUrl' | 'username' | 'token', string>>;
+
 export const IntegrationConfigPanel: FC<IntegrationConfigPanelProps> = ({
     integrationId,
     initialType,
@@ -50,10 +52,22 @@ export const IntegrationConfigPanel: FC<IntegrationConfigPanelProps> = ({
     const [isLoading, setIsLoading] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
     const [isChecking, setIsChecking] = useState(false);
+    const [validationErrors, setValidationErrors] = useState<ValidationErrors>({});
 
     const configDef = useMemo(() =>
         INTEGRATIONS_CONFIG.find(c => c.id === formData.type),
     [formData.type]);
+
+    const integrationNeedsUser = useMemo(
+        () => configDef?.fields.some(f => f.dtoKey === 'username') ?? false,
+        [configDef]
+    );
+
+    const showUsername = formData.authMethod === 'BASIC' || integrationNeedsUser;
+    const userLabel = formData.authMethod === 'BASIC' ? 'Логин' : 'ID / Email';
+    const tokenLabel = formData.authMethod === 'BASIC'
+        ? 'Пароль'
+        : (formData.authMethod === 'OAUTH2' ? 'Access Token' : 'API-ключ');
 
     const Icon = configDef?.icon;
 
@@ -63,6 +77,7 @@ export const IntegrationConfigPanel: FC<IntegrationConfigPanelProps> = ({
         const init = async () => {
             setFormData(INITIAL_DATA);
             setCustomParamsState({});
+            setValidationErrors({});
 
             if (integrationId) {
                 setIsLoading(true);
@@ -123,13 +138,50 @@ export const IntegrationConfigPanel: FC<IntegrationConfigPanelProps> = ({
 
     const handleChange = <K extends keyof IntegrationDto>(field: K, value: IntegrationDto[K]) => {
         setFormData(prev => ({ ...prev, [field]: value }));
+        if (field in validationErrors) {
+            setValidationErrors(prev => {
+                const next = { ...prev };
+                delete next[field as keyof ValidationErrors];
+                return next;
+            });
+        }
     };
 
     const handleCustomParamChange = (key: string, value: string) => {
         setCustomParamsState(prev => ({ ...prev, [key]: value }));
     };
 
+    const validateForm = (): ValidationErrors => {
+        const errors: ValidationErrors = {};
+
+        if (!formData.name.trim()) {
+            errors.name = 'Укажите название интеграции.';
+        }
+
+        if (!formData.baseUrl.trim()) {
+            errors.baseUrl = 'Укажите базовый URL.';
+        }
+
+        if (formData.authMethod !== 'NONE') {
+            if (showUsername && !formData.username?.trim()) {
+                errors.username = `Укажите ${userLabel.toLowerCase()}.`;
+            }
+
+            if (!formData.token?.trim()) {
+                errors.token = `Укажите ${tokenLabel.toLowerCase()}.`;
+            }
+        }
+
+        return errors;
+    };
+
     const handleSave = async () => {
+        const errors = validateForm();
+        if (Object.keys(errors).length > 0) {
+            setValidationErrors(errors);
+            return;
+        }
+
         setIsSaving(true);
         try {
             await api.saveIntegration(formData);
@@ -173,35 +225,43 @@ export const IntegrationConfigPanel: FC<IntegrationConfigPanelProps> = ({
         const method = formData.authMethod;
         if (method === 'NONE') return null;
 
-        const integrationNeedsUser = configDef?.fields.some(f => f.dtoKey === 'username');
-        const showUsername = method === 'BASIC' || integrationNeedsUser;
-
-        const userLabel = method === 'BASIC' ? 'Логин' : 'ID / Email';
-        const tokenLabel = method === 'BASIC' ? 'Пароль' : (method === 'OAUTH2' ? 'Access Token' : 'API-ключ');
-
         return (
             <div className={styles.credentialsBox}>
                 {showUsername && (
                     <div className={styles.fieldGroup}>
-                        <label className={styles.label}>{userLabel}</label>
+                        <label className={styles.label} htmlFor="integration-username">{userLabel}</label>
                         <input
+                            id="integration-username"
                             className={styles.input}
                             value={formData.username}
                             onChange={(e) => handleChange('username', e.target.value)}
                             autoComplete="off"
+                            required
+                            aria-invalid={!!validationErrors.username}
+                            aria-describedby={validationErrors.username ? 'integration-username-error' : undefined}
                         />
+                        {validationErrors.username && (
+                            <p className={styles.fieldError} id="integration-username-error">{validationErrors.username}</p>
+                        )}
                     </div>
                 )}
                 <div className={styles.fieldGroup}>
-                    <label className={styles.label}>{tokenLabel}</label>
+                    <label className={styles.label} htmlFor="integration-token">{tokenLabel}</label>
                     <input
+                        id="integration-token"
                         type="password"
                         className={styles.input}
                         value={formData.token}
                         onChange={(e) => handleChange('token', e.target.value)}
                         placeholder="********"
                         autoComplete="new-password"
+                        required
+                        aria-invalid={!!validationErrors.token}
+                        aria-describedby={validationErrors.token ? 'integration-token-error' : undefined}
                     />
+                    {validationErrors.token && (
+                        <p className={styles.fieldError} id="integration-token-error">{validationErrors.token}</p>
+                    )}
                 </div>
                 <button
                     className={styles.checkBtn}
@@ -251,23 +311,37 @@ export const IntegrationConfigPanel: FC<IntegrationConfigPanelProps> = ({
                         <div className={styles.formContent}>
 
                             <div className={styles.fieldGroup}>
-                                <label className={styles.label}>Название</label>
+                                <label className={styles.label} htmlFor="integration-name">Название</label>
                                 <input
+                                    id="integration-name"
                                     className={styles.input}
                                     value={formData.name}
                                     onChange={(e) => handleChange('name', e.target.value)}
                                     placeholder="Например: Jira Prod"
+                                    required
+                                    aria-invalid={!!validationErrors.name}
+                                    aria-describedby={validationErrors.name ? 'integration-name-error' : undefined}
                                 />
+                                {validationErrors.name && (
+                                    <p className={styles.fieldError} id="integration-name-error">{validationErrors.name}</p>
+                                )}
                             </div>
 
                             <div className={styles.fieldGroup}>
-                                <label className={styles.label}>Базовый URL</label>
+                                <label className={styles.label} htmlFor="integration-base-url">Базовый URL</label>
                                 <input
+                                    id="integration-base-url"
                                     className={styles.input}
                                     value={formData.baseUrl}
                                     onChange={(e) => handleChange('baseUrl', e.target.value)}
                                     placeholder="https://api.example.com"
+                                    required
+                                    aria-invalid={!!validationErrors.baseUrl}
+                                    aria-describedby={validationErrors.baseUrl ? 'integration-base-url-error' : undefined}
                                 />
+                                {validationErrors.baseUrl && (
+                                    <p className={styles.fieldError} id="integration-base-url-error">{validationErrors.baseUrl}</p>
+                                )}
                             </div>
 
                             <div className={styles.fieldGroup}>

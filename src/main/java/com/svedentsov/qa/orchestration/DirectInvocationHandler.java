@@ -3,7 +3,7 @@ package com.svedentsov.qa.orchestration;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.AgentContext;
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.datageneration.model.ConversationalAgentResponse;
 import com.svedentsov.qa.agent.routing.QueryIntent;
@@ -26,6 +26,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+/**
+ * Описывает вложенный компонент Direct Invocation Handler, используемый в контуре универсального агентского workflow.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -46,7 +49,7 @@ public class DirectInvocationHandler implements IntentHandler {
             "testData"
     );
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
     private final ObjectMapper objectMapper;
     private final DialogManager dialogManager;
 
@@ -74,7 +77,7 @@ public class DirectInvocationHandler implements IntentHandler {
         String agentName = command.agentName();
         String userGoal = command.userGoal();
         log.info("Прямой вызов агента через команду '/'. Агент: '{}'. Цель: {}", agentName, userGoal);
-        return orchestratorService.invokeSingle(agentName, buildDirectContext(request, fullQuery, agentName, userGoal))
+        return orchestratorService.runSingleAgent(agentName, buildDirectContext(request, fullQuery, agentName, userGoal))
                 .flatMap(result -> saveDirectTurn(request, taskId, agentName, userGoal, result).thenReturn(result));
     }
 
@@ -117,6 +120,9 @@ public class DirectInvocationHandler implements IntentHandler {
         return Character.isWhitespace(current) || Character.isSpaceChar(current);
     }
 
+    /**
+     * Хранит компактный набор данных Direct Command, передаваемый внутри контура универсального агентского workflow.
+     */
     private record DirectCommand(String agentName, String userGoal) {
     }
 

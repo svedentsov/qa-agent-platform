@@ -184,7 +184,7 @@ export const TestCasesPage: React.FC = () => {
           onUnarchiveProject={handleUnarchiveProject}
         />
 
-        <Content>
+        <Content className={styles.content}>
           {projects.length === 0 ? (
             renderNoProjectsEmptyState()
           ) : currentProject ? (

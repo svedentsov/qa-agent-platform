@@ -50,7 +50,7 @@ public class ChatSessionService {
                     .collect(Collectors.joining(" & "));
             sessionsFlux = chatSessionRepository.searchSessions(username, tsQuery);
         } else {
-            sessionsFlux = chatSessionRepository.findByUserNameOrderBySortOrderAscUpdatedAtDesc(username);
+            sessionsFlux = chatSessionRepository.findByUserNameOrderByActivityDesc(username);
         }
         return sessionsFlux.collectList()
                 .flatMapMany(sessions -> Flux.fromIterable(sessions)
@@ -65,7 +65,7 @@ public class ChatSessionService {
     public Mono<ChatSession> createNewChat() {
         return securityContextAccessor.getCurrentUsername()
                 .flatMap(username -> {
-                    return chatSessionRepository.findByUserNameOrderBySortOrderAscUpdatedAtDesc(username)
+                    return chatSessionRepository.findByUserNameOrderByActivityDesc(username)
                 .map(ChatSession::getChatName)
                 .collect(Collectors.toSet())
                 .flatMap(existingNames ->
@@ -108,6 +108,15 @@ public class ChatSessionService {
         return findAndVerifyOwnership(sessionId)
                 .flatMap(session -> {
                     session.getActiveBranches().put(parentMessageId.toString(), activeChildId.toString());
+                    return chatSessionRepository.save(session);
+                })
+                .then();
+    }
+
+    public Mono<Void> setChatPinned(UUID sessionId, boolean pinned) {
+        return findAndVerifyOwnership(sessionId)
+                .flatMap(session -> {
+                    session.setPinned(pinned);
                     return chatSessionRepository.save(session);
                 })
                 .then();

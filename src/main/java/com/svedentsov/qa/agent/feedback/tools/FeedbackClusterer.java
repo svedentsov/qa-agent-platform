@@ -39,6 +39,9 @@ public class FeedbackClusterer {
         Map<String, List<Map<String, Object>>> keywordGroups = new HashMap<>();
 
         String[][] topicKeywords = {
+                {"refund", "refunds", "chargeback", "return"},
+                {"payment", "payments", "card", "authorization", "3ds", "3-d secure", "checkout", "money", "captured"},
+                {"mobile", "button", "screen", "ux", "ui"},
                 {"ci", "cd", "pipeline", "deployment", "build"},
                 {"test", "testing", "coverage", "unit", "integration"},
                 {"security", "vulnerability", "scan", "auth"},
@@ -50,6 +53,9 @@ public class FeedbackClusterer {
         };
 
         String[] topicLabels = {
+                "Refunds",
+                "Payments",
+                "Mobile UX",
                 "CI/CD Pipeline",
                 "Testing",
                 "Security",
@@ -59,10 +65,13 @@ public class FeedbackClusterer {
                 "Code Quality",
                 "Errors & Bugs"
         };
+        Map<String, List<String>> keywordsByLabel = new HashMap<>();
+        for (int i = 0; i < topicLabels.length; i++) {
+            keywordsByLabel.put(topicLabels[i], Arrays.asList(topicKeywords[i]));
+        }
 
         for (Map<String, Object> item : items) {
-            String text = ((String) item.getOrDefault("query", "")).toLowerCase() + " " +
-                    ((String) item.getOrDefault("comment", "")).toLowerCase();
+            String text = feedbackText(item);
 
             boolean grouped = false;
             for (int i = 0; i < topicKeywords.length; i++) {
@@ -101,7 +110,7 @@ public class FeedbackClusterer {
 
             List<String> samples = clusterItems.stream()
                     .limit(3)
-                    .map(i -> (String) i.getOrDefault("comment", ""))
+                    .map(this::sampleText)
                     .filter(c -> c != null && !c.isEmpty())
                     .collect(Collectors.toList());
 
@@ -109,7 +118,7 @@ public class FeedbackClusterer {
                     .id("cluster-" + clusterId++)
                     .label(label)
                     .description("Кластер отзывов по теме: " + label)
-                    .keywords(Arrays.asList(topicKeywords[Math.min(clusterId - 2, topicKeywords.length - 1)]))
+                    .keywords(keywordsByLabel.getOrDefault(label, List.of()))
                     .itemCount(clusterItems.size())
                     .avgRating(avgRating)
                     .sentiment(avgRating > 3 ? 0.5 + (avgRating - 3) * 0.25 : avgRating / 6.0)
@@ -131,6 +140,22 @@ public class FeedbackClusterer {
                 .outliers(outliers)
                 .totalItems(items.size())
                 .build();
+    }
+
+    private String feedbackText(Map<String, Object> item) {
+        return List.of("query", "comment", "text", "message", "feedback", "title", "category").stream()
+                .map(key -> String.valueOf(item.getOrDefault(key, "")))
+                .filter(value -> value != null && !value.isBlank() && !"null".equalsIgnoreCase(value))
+                .collect(Collectors.joining(" "))
+                .toLowerCase(Locale.ROOT);
+    }
+
+    private String sampleText(Map<String, Object> item) {
+        return List.of("comment", "text", "message", "feedback", "query").stream()
+                .map(key -> String.valueOf(item.getOrDefault(key, "")))
+                .filter(value -> value != null && !value.isBlank() && !"null".equalsIgnoreCase(value))
+                .findFirst()
+                .orElse("");
     }
 
     private FeedbackClusterReport generateDemoClusterReport() {

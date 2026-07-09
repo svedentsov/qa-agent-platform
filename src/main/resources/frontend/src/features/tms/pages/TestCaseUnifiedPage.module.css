@@ -962,3 +962,16 @@
   border-radius: 6px;
   animation: skeleton-pulse 1.5s ease-in-out infinite;
 }
+
+.leaveConfirmText {
+  margin: 0;
+  color: hsl(var(--foreground));
+  line-height: 1.5;
+}
+
+.leaveConfirmActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}

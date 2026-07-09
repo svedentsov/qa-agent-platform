@@ -1,6 +1,6 @@
 package com.svedentsov.qa.agent.coverage.api;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.coverage.api.dto.CoverageAuditRequest;
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,11 +21,11 @@ import java.util.List;
 @Tag(name = "Test Coverage Agents", description = "API для аудита тестового покрытия")
 public class CoverageController {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
 
     @PostMapping("/audit")
     @Operation(summary = "Провести аудит тестового покрытия для изменений в коде")
     public Mono<List<AgentResult>> auditCoverage(@Valid @RequestBody CoverageAuditRequest request) {
-        return orchestratorService.invoke("coverage-audit-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("coverage-audit-pipeline", request.toAgentContext());
     }
 }

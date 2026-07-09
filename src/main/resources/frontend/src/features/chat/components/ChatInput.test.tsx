@@ -431,6 +431,17 @@ describe('ChatInput', () => {
         expect(screen.queryByText('Filter Match Agent')).toBeNull();
     });
 
+    it('does not open the slash agent picker for URL paths in plain text', () => {
+        renderInput();
+
+        const editor = screen.getByRole('textbox');
+        editor.focus();
+
+        insertTextAtCaret(editor, 'what is on http://localhost:8080/chat?sessionId=b47c75b9-0df7-4cdb-9eb6-722b76d0e333');
+
+        expect(screen.queryByRole('menu')).toBeNull();
+    });
+
     it('places prompt, upload, and file selection actions after the agent button', () => {
         renderInput();
 

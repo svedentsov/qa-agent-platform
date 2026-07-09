@@ -8,6 +8,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -74,20 +75,36 @@ public class SlackNotifierAgent implements ToolAgent {
                 .blocks((String) payload.get(BLOCKS_KEY))
                 .build();
 
+        String source = slackApiClient.resolveDeliverySource(slackMessage);
         return slackApiClient.sendMessage(slackMessage)
                 .map(result -> {
-                    String summary = String.format("Сообщение успешно отправлено пользователю %s", userId);
+                    if (!result.isSuccess()) {
+                        String error = result.getErrorMessage() == null ? "Slack API returned success=false" : result.getErrorMessage();
+                        return new AgentResult(
+                                getName(),
+                                AgentResult.Status.FAILURE,
+                                "Slack notification failed: source=" + source + ", error=" + error,
+                                Map.of("source", source, "error", error, "userId", userId)
+                        );
+                    }
+                    String deliveredChannel = result.getChannel() == null ? "" : result.getChannel();
+                    String summary = String.format("Slack notification delivered: source=%s, userId=%s, channel=%s, messageId=%s, timestamp=%s",
+                            source, userId, deliveredChannel, result.getMessageId(), result.getTimestamp());
                     log.info(summary);
+
+                    Map<String, Object> details = new LinkedHashMap<>();
+                    details.put("source", source);
+                    details.put("userId", userId);
+                    details.put("channel", deliveredChannel);
+                    details.put("messageId", result.getMessageId());
+                    details.put("timestamp", result.getTimestamp());
+                    details.put("messagePreview", message);
 
                     return new AgentResult(
                             getName(),
                             AgentResult.Status.SUCCESS,
                             summary,
-                            Map.of(
-                                    "messageId", result.getMessageId(),
-                                    "channel", result.getChannel(),
-                                    "timestamp", result.getTimestamp()
-                            )
+                            details
                     );
                 })
                 .onErrorResume(error -> {

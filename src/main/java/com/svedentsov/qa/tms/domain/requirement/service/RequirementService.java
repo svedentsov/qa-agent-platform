@@ -5,8 +5,8 @@ import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.ingestion.ContentExtractionService;
 import com.svedentsov.qa.knowledge.repository.KnowledgePageRepository;
 import com.svedentsov.qa.tms.agent.TmsRequirementExtractorAgent;
-import com.svedentsov.qa.tms.api.dto.ChecklistDraftResponse;
 import com.svedentsov.qa.tms.api.dto.GenerateDraftRequest;
+import com.svedentsov.qa.tms.api.dto.GeneratedTestCasesResponse;
 import com.svedentsov.qa.tms.api.dto.RequirementDto;
 import com.svedentsov.qa.tms.api.dto.RequirementLinkDto;
 import com.svedentsov.qa.tms.api.dto.TraceabilityMatrixDto;
@@ -399,7 +399,7 @@ public class RequirementService {
      * Генерирует черновики тест-кейсов из требований проекта и автоматически связывает их с требованиями.
      */
     @Transactional
-    public Mono<ChecklistDraftResponse> generateDraftsFromRequirements(
+    public Mono<GeneratedTestCasesResponse> generateDraftsFromRequirements(
             UUID projectId,
             List<UUID> requirementIds,
             GenerateDraftRequest request,
@@ -765,9 +765,9 @@ public class RequirementService {
         return content.toString();
     }
 
-    private Mono<ChecklistDraftResponse> linkGeneratedTestCases(
+    private Mono<GeneratedTestCasesResponse> linkGeneratedTestCases(
             List<Requirement> requirements,
-            ChecklistDraftResponse response,
+            GeneratedTestCasesResponse response,
             String initiatedBy) {
         List<UUID> generatedTestCaseIds = response.testCaseIds() != null ? response.testCaseIds() : List.of();
         if (generatedTestCaseIds.isEmpty()) {

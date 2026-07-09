@@ -8,6 +8,7 @@ import { useSessionStore } from '../state/sessionStore';
 import { useStreamingStore } from '../state/streamingStore';
 import { cleanLlmResponse } from '../utils/formatters';
 import { normalizeGenerationStats } from '../features/chat/utils/generationStats';
+import { sortChatSessionsByActivity } from '../features/chat/utils/chatSessionSorting';
 
 const STREAM_TEXT_FLUSH_INTERVAL_MS = 33;
 const CANCELLED_GENERATION_TEXT = 'Генерация остановлена пользователем.';
@@ -347,11 +348,7 @@ export function useStreamManager() {
               }
               return session;
           });
-          return updatedSessions.sort((a, b) => {
-               const timeA = new Date(a.lastMessageTimestamp || 0).getTime();
-               const timeB = new Date(b.lastMessageTimestamp || 0).getTime();
-               return timeB - timeA;
-          });
+          return sortChatSessionsByActivity(updatedSessions);
       });
 
       const currentSessionId = useSessionStore.getState().currentSessionId;

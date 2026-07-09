@@ -74,6 +74,9 @@ record ScheduledAgentRuntimeContextPayload(
 
 }
 
+/**
+ * Хранит компактный набор данных Scheduled Agent Runtime Context Job Metadata, передаваемый внутри контура планировщика agent runtime.
+ */
 record ScheduledAgentRuntimeContextJobMetadata(
         Long scheduledJobId,
         String scheduleName,

@@ -3,7 +3,11 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as scheduleApi from '../api/scheduleApi';
-import { useJobExecutionHistory } from '../hooks/useScheduleJobs';
+import {
+  useJobExecutionDetail,
+  useJobExecutionHistory,
+  useScheduleJobSummary,
+} from '../hooks/useScheduleJobs';
 import {
   JobExecutionDetailResponse,
   JobExecutionHistoryResponse,
@@ -348,6 +352,42 @@ describe('JobDetailPanel', () => {
     expect(screen.getByText('sales_report_2026-05-19.xlsx')).toBeTruthy();
     expect(screen.getByText('1.14.3 (a1b2c3d)')).toBeTruthy();
     expect(screen.queryByText(/Export|Import|Экспорт|Импорт|Скачать|Download/i)).toBeNull();
+  });
+
+  it('shows scheduled runtime mode details from result metadata', () => {
+    const resultData = '{"executionMode":"NO_AGENT","agentSkipped":true,"wakeAgent":false,"llmCalls":0}';
+    vi.mocked(useScheduleJobSummary).mockReturnValue({
+      data: {
+        ...summary,
+        job: {
+          ...summary.job,
+          executionMode: 'NO_AGENT',
+          deterministicHandlerClass: 'com.company.NoAgentHandler',
+          deterministicParameters: '{"source":"metrics"}',
+        },
+        lastExecution: summary.lastExecution
+          ? {
+              ...summary.lastExecution,
+              resultData,
+            }
+          : null,
+      },
+    } as unknown as ReturnType<typeof useScheduleJobSummary>);
+    vi.mocked(useJobExecutionDetail).mockReturnValue({
+      data: {
+        ...executionDetail,
+        resultData,
+      },
+    } as unknown as ReturnType<typeof useJobExecutionDetail>);
+
+    renderPanel();
+
+    expect(screen.getByText('NO_AGENT')).toBeTruthy();
+    expect(screen.getByText('com.company.NoAgentHandler')).toBeTruthy();
+    expect(screen.getByText('Agent skipped')).toBeTruthy();
+    expect(screen.getByText('Wake agent')).toBeTruthy();
+    expect(screen.getByText('LLM calls')).toBeTruthy();
+    expect(screen.getByText('0')).toBeTruthy();
   });
 
   it('переключает вкладки и применяет фильтр истории запусков', async () => {

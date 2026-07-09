@@ -18,6 +18,7 @@ export interface MenuButtonProps {
   className?: string;
   /** Показывать ли кнопку всегда (без скрытия при наведении) */
   alwaysVisible?: boolean;
+  ariaLabel?: string;
 }
 
 /**
@@ -34,6 +35,7 @@ export const MenuButton: React.FC<MenuButtonProps> = ({
   size = 'md',
   className,
   alwaysVisible = false,
+  ariaLabel,
 }) => {
   const sizeClass = {
     sm: styles.menuButtonSm,
@@ -49,6 +51,7 @@ export const MenuButton: React.FC<MenuButtonProps> = ({
       disabled={disabled}
       aria-haspopup="menu"
       aria-expanded={isOpen}
+      aria-label={ariaLabel ?? (label ? undefined : 'Действия')}
     >
       {icon}
       {label && <span>{label}</span>}

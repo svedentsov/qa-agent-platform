@@ -1,6 +1,7 @@
 package com.svedentsov.qa.tms.agent;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.agent.AgentLevel;
 import com.svedentsov.qa.shared.llm.UnifiedLlmClient;
 import com.svedentsov.qa.shared.util.JsonExtractorUtil;
@@ -16,7 +17,9 @@ import com.svedentsov.qa.tms.agent.skills.SmartTaggingSkill;
 import com.svedentsov.qa.tms.agent.tools.AgentToolRegistry;
 import org.springframework.stereotype.Component;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * L3 Универсальный агент для анализа тест-кейсов.
@@ -58,5 +61,87 @@ public class TmsAnalysisAgent extends UnifiedTmsAgent {
                         .executionConfig(TmsAgentConfiguration.ExecutionConfig.defaultConfig())
                         .build(),
                 strategyResolver);
+    }
+
+    @Override
+    public Object createSkillContext(String skillName, AgentContext context, UUID testCaseId, UUID projectId) {
+        UUID resolvedTestCaseId = testCaseId != null ? testCaseId : extractTestCaseId(context);
+        String requirements = firstNonBlank(
+                context.getInput("requirements"),
+                context.getInput("query"),
+                context.getInput("userQuery"),
+                context.getInput("question")
+        );
+        String projectContext = firstNonBlank(
+                context.getInput("projectContext"),
+                context.getInput("additionalContext"),
+                context.getInput("context")
+        );
+
+        return switch (skillName) {
+            case ReviewSkill.NAME -> new ReviewSkill.Context(
+                    resolvedTestCaseId,
+                    requirements,
+                    booleanValue(context.getInput("detailedAnalysis"), false)
+            );
+            case PriorityAnalysisSkill.NAME -> new PriorityAnalysisSkill.Context(
+                    resolvedTestCaseId,
+                    projectContext,
+                    booleanValue(context.getInput("considerHistory"), false)
+            );
+            case SmartTaggingSkill.NAME -> new SmartTaggingSkill.Context(
+                    resolvedTestCaseId != null ? resolvedTestCaseId.toString() : firstNonBlank(context.getInput("testCaseId")),
+                    firstNonBlank(context.getInput("testCaseTitle"), context.getInput("title"), requirements),
+                    firstNonBlank(context.getInput("testCaseDescription"), context.getInput("description")),
+                    stringList(context.getInput("testCaseSteps")),
+                    stringList(firstNonNull(context.getInput("existingTags"), context.getInput("tags"))),
+                    booleanValue(context.getInput("includeReasoning"), true)
+            );
+            default -> super.createSkillContext(skillName, context, testCaseId, projectId);
+        };
+    }
+
+    private static String firstNonBlank(Object... values) {
+        for (Object value : values) {
+            if (value == null) {
+                continue;
+            }
+            String text = String.valueOf(value).trim();
+            if (!text.isEmpty() && !"null".equalsIgnoreCase(text)) {
+                return text;
+            }
+        }
+        return "";
+    }
+
+    private static Object firstNonNull(Object first, Object second) {
+        return first != null ? first : second;
+    }
+
+    private static List<String> stringList(Object value) {
+        if (value instanceof Collection<?> collection && !collection.isEmpty()) {
+            return collection.stream()
+                    .map(String::valueOf)
+                    .map(String::trim)
+                    .filter(item -> !item.isEmpty())
+                    .toList();
+        }
+        if (value instanceof String text && !text.isBlank()) {
+            return java.util.Arrays.stream(text.split(","))
+                    .map(String::trim)
+                    .filter(item -> !item.isEmpty())
+                    .toList();
+        }
+        return List.of();
+    }
+
+    private static boolean booleanValue(Object value, boolean defaultValue) {
+        if (value instanceof Boolean bool) {
+            return bool;
+        }
+        if (value instanceof String text && !text.isBlank()) {
+            return Boolean.parseBoolean(text.trim());
+        }
+        return defaultValue;
     }
 }

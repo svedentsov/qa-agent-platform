@@ -16,6 +16,8 @@ enum AgentContextPayloadReferenceKey {
     DIFF_ID("diffId", AgentContextReferenceType.GIT_DIFF, false),
     FILE_ID("fileId", AgentContextReferenceType.FILE, true),
     SOURCE_ID("sourceId", AgentContextReferenceType.FILE, true),
+    TEST_CASE_ID("testCaseId", AgentContextReferenceType.TMS_TEST_CASE, true),
+    TMS_TEST_CASE_ID("tmsTestCaseId", AgentContextReferenceType.TMS_TEST_CASE, true),
     URL("url", AgentContextReferenceType.URL, true);
 
     private final String payloadKey;

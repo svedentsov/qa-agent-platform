@@ -48,6 +48,11 @@ public class ChatSessionController {
         return chatSessionService.setActiveBranch(sessionId, request.parentMessageId(), request.activeChildId()).thenReturn(ResponseEntity.ok().build());
     }
 
+    @PutMapping("/{sessionId}/pin")
+    public Mono<ResponseEntity<Void>> setChatPinned(@PathVariable UUID sessionId, @Valid @RequestBody ChatSessionDto.PinRequest request) {
+        return chatSessionService.setChatPinned(sessionId, request.pinned()).thenReturn(ResponseEntity.ok().build());
+    }
+
     @DeleteMapping("/{sessionId}")
     public Mono<ResponseEntity<Void>> deleteChat(@PathVariable UUID sessionId) {
         return chatSessionService.deleteChat(sessionId).thenReturn(ResponseEntity.noContent().build());

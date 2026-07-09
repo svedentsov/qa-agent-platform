@@ -63,7 +63,7 @@ class ScheduledAgentRuntimeSafetyBlockedPayloadTest {
         assertThat(data)
                 .containsEntry("scheduledJobId", 77L)
                 .containsEntry("runtimeRunId", runId.toString())
-                .containsEntry("fallback", true)
+                .containsEntry("completed", false)
                 .containsEntry("observationCount", 0)
                 .containsEntry("scheduledSafetyBlocked", true)
                 .containsEntry("failureType", ScheduledAgentSafetyProfile.FAILURE_TYPE)
@@ -74,7 +74,7 @@ class ScheduledAgentRuntimeSafetyBlockedPayloadTest {
         assertThat(trace).hasSize(1);
         assertThat(trace.getFirst()).isInstanceOf(Map.class);
         Map<?, ?> event = (Map<?, ?>) trace.getFirst();
-        assertThat(event.get("event")).isEqualTo(AgentRuntimeTraceEvent.SCHEDULED_AGENT_RUNTIME_FALLBACK);
+        assertThat(event.get("event")).isEqualTo(AgentRuntimeTraceEvent.SCHEDULED_AGENT_RUNTIME_INCOMPLETE);
         assertThat(event.get("details")).isInstanceOf(Map.class);
         Map<?, ?> details = (Map<?, ?>) event.get("details");
         assertThat(details.get("scheduledJobId")).isEqualTo(77L);
@@ -171,7 +171,7 @@ class ScheduledAgentRuntimeSafetyBlockedPayloadTest {
         Map<String, Object> reliability = new LinkedHashMap<>();
         reliability.put("scheduledJobId", 999L);
         reliability.put("runtimeRunId", "wrong-reliability-run");
-        reliability.put("fallback", false);
+        reliability.put("completed", true);
         reliability.put("observationCount", 99);
         reliability.put("trace", List.of(Map.of("event", "wrong")));
         reliability.put("scheduledSafetyBlocked", false);
@@ -190,7 +190,7 @@ class ScheduledAgentRuntimeSafetyBlockedPayloadTest {
         assertThat(data)
                 .containsEntry("scheduledJobId", 79L)
                 .containsEntry("runtimeRunId", runId.toString())
-                .containsEntry("fallback", true)
+                .containsEntry("completed", false)
                 .containsEntry("observationCount", 0)
                 .containsEntry("scheduledSafetyBlocked", true)
                 .containsEntry("failureType", ScheduledAgentSafetyProfile.FAILURE_TYPE)
@@ -198,7 +198,7 @@ class ScheduledAgentRuntimeSafetyBlockedPayloadTest {
                 .containsEntry("scheduledCatchupPolicy", "skip_late_duplicate_tick");
         List<?> trace = (List<?>) data.get("trace");
         Map<?, ?> event = (Map<?, ?>) trace.getFirst();
-        assertThat(event.get("event")).isEqualTo(AgentRuntimeTraceEvent.SCHEDULED_AGENT_RUNTIME_FALLBACK);
+        assertThat(event.get("event")).isEqualTo(AgentRuntimeTraceEvent.SCHEDULED_AGENT_RUNTIME_INCOMPLETE);
         Map<?, ?> details = (Map<?, ?>) event.get("details");
         assertThat(details.get("runtimeRunId")).isEqualTo(runId.toString());
         assertThat(details.get("sessionId")).isEqualTo(sessionId.toString());
@@ -348,7 +348,7 @@ class ScheduledAgentRuntimeSafetyBlockedPayloadTest {
         assertThat(data)
                 .containsEntry("scheduledJobId", null)
                 .containsEntry("runtimeRunId", null)
-                .containsEntry("fallback", true)
+                .containsEntry("completed", false)
                 .containsEntry("observationCount", 0)
                 .containsEntry("scheduledSafetyBlocked", true)
                 .containsEntry("failureType", null)

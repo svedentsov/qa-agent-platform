@@ -48,14 +48,9 @@ export interface Scenario {
     emotionDelta: Record<string, number>;
 }
 
-export interface WorkflowNode {
-    id: string;
-    agentName: string;
-    arguments: AgentRuntimeJsonObject;
-    dependencies: string[];
-}
+export type WorkflowPlanItem = AgentRuntimeJsonObject;
 
 export type SystemStateEvent =
     | { eventType: 'EMOTION_STATE_UPDATED'; state: AiEmotionState }
     | { eventType: 'GOAL_INTENTION_FORMED'; executionId: string; goal: string; justification: string }
-    | { eventType: 'WORKFLOW_EXECUTION_UPDATE'; executionId: string; status: ExecutionStatus; plan: WorkflowNode[]; activeNodeId: string | null };
+    | { eventType: 'WORKFLOW_EXECUTION_UPDATE'; executionId: string; status: ExecutionStatus; plan: WorkflowPlanItem[]; activeNodeId: string | null };

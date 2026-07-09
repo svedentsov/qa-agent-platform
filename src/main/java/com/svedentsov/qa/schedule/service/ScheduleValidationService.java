@@ -3,6 +3,7 @@ package com.svedentsov.qa.schedule.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.svedentsov.qa.orchestration.runtime.schedule.ScheduledAgentRuntimeJobHandler;
 import com.svedentsov.qa.schedule.dto.CreateScheduledJobRequest;
 import com.svedentsov.qa.schedule.dto.CronPreview;
 import com.svedentsov.qa.schedule.dto.ExecutionEstimate;
@@ -18,7 +19,9 @@ import com.svedentsov.qa.schedule.model.CronExpressionValidator;
 import com.svedentsov.qa.schedule.model.JobHandlerRegistry;
 import com.svedentsov.qa.schedule.model.JobHandlerValidator;
 import com.svedentsov.qa.schedule.model.JobTriggerType;
+import com.svedentsov.qa.schedule.model.ResultProducingJobHandler;
 import com.svedentsov.qa.schedule.model.ScheduleDefaults;
+import com.svedentsov.qa.schedule.model.ScheduledExecutionMode;
 import com.svedentsov.qa.schedule.model.ValidationResult;
 import org.springframework.stereotype.Service;
 
@@ -30,7 +33,9 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 @Service
@@ -77,6 +82,7 @@ public class ScheduleValidationService {
             validateParameterSchema(request, parameters, errors, warnings);
             collectParameterWarnings(parameters, warnings);
         }
+        validateScheduledAgentRuntimeMode(request, parameters, errors, warnings);
 
         List<ScheduledRunPreview> nextRuns = List.of();
         CronPreview cron = null;
@@ -364,6 +370,7 @@ public class ScheduleValidationService {
                                        ZoneId zone) {
         warnIfExecutionCanOverlap(request, nextRuns, warnings);
         warnIfPeakBatchWindow(parameters, nextRuns, warnings, zone);
+        warnIfScheduledAgentRuntimeLlmCost(request, parameters, nextRuns, warnings);
     }
 
     private void warnIfExecutionCanOverlap(CreateScheduledJobRequest request,
@@ -414,6 +421,61 @@ public class ScheduleValidationService {
         }
     }
 
+    private void warnIfScheduledAgentRuntimeLlmCost(CreateScheduledJobRequest request,
+                                                    JsonNode parameters,
+                                                    List<ScheduledRunPreview> nextRuns,
+                                                    List<ScheduleWarning> warnings) {
+        if (!ScheduledAgentRuntimeJobHandler.class.getName().equals(request.handlerClass())) {
+            return;
+        }
+        ScheduledExecutionMode mode = scheduledExecutionMode(request, parameters, new ArrayList<>());
+        if (mode == null || mode == ScheduledExecutionMode.NO_AGENT) {
+            return;
+        }
+        Long estimatedRunsPerDay = estimateRunsPerDay(request, nextRuns);
+        if (estimatedRunsPerDay == null) {
+            return;
+        }
+        String severity = estimatedRunsPerDay > 96 ? "high" : estimatedRunsPerDay > 24 ? "medium" : "low";
+        if (mode == ScheduledExecutionMode.AGENT) {
+            warnings.add(new ScheduleWarning(
+                    "scheduled_agent_llm_cost",
+                    severity,
+                    "Scheduled agent LLM cost",
+                    "AGENT scheduled execution can call the LLM runtime on every tick.",
+                    "executionMode is AGENT and the scheduler preview estimates recurring executions.",
+                    "estimatedMaxLlmCallsPerDay=" + estimatedRunsPerDay,
+                    "Use GATED_AGENT or NO_AGENT when the tick can be decided deterministically."
+            ));
+            return;
+        }
+        warnings.add(new ScheduleWarning(
+                "scheduled_gated_agent_llm_ceiling",
+                severity,
+                "Scheduled gated-agent LLM ceiling",
+                "GATED_AGENT can skip LLM calls, but the maximum LLM wake rate equals the schedule frequency.",
+                "executionMode is GATED_AGENT; every tick runs the gate and may wake the agent.",
+                "estimatedMaxLlmCallsPerDay=" + estimatedRunsPerDay,
+                "Keep the gate selective and read-only; lower schedule frequency if the upper bound is too high."
+        ));
+    }
+
+    private Long estimateRunsPerDay(CreateScheduledJobRequest request, List<ScheduledRunPreview> nextRuns) {
+        if (JobTriggerType.ONE_TIME.equals(request.triggerType())) {
+            return 1L;
+        }
+        if (JobTriggerType.INTERVAL.equals(request.triggerType()) && request.intervalMs() != null && request.intervalMs() > 0) {
+            return Math.max(1L, (long) Math.ceil(86_400_000D / request.intervalMs()));
+        }
+        if (nextRuns != null && nextRuns.size() >= 2) {
+            long distanceMs = nextRuns.get(1).scheduledAt().toEpochMilli() - nextRuns.get(0).scheduledAt().toEpochMilli();
+            if (distanceMs > 0) {
+                return Math.max(1L, (long) Math.ceil(86_400_000D / distanceMs));
+            }
+        }
+        return null;
+    }
+
     private void validateParameterSchema(CreateScheduledJobRequest request,
                                          JsonNode parameters,
                                          List<FieldValidationError> errors,
@@ -428,6 +490,253 @@ public class ScheduleValidationService {
                         jobHandlerRegistry.findByClassName(request.handlerClass())
                                 .map(ScheduledJobHandlerDescriptor::allowAdditionalParameters)
                                 .orElse(true)));
+    }
+
+    private void validateScheduledAgentRuntimeMode(CreateScheduledJobRequest request,
+                                                   JsonNode parameters,
+                                                   List<FieldValidationError> errors,
+                                                   List<ScheduleWarning> warnings) {
+        if (!ScheduledAgentRuntimeJobHandler.class.getName().equals(request.handlerClass())) {
+            return;
+        }
+        validateJsonObjectString(request.deterministicParameters(), "deterministicParameters", errors);
+        validateJsonObjectString(request.gateParameters(), "gateParameters", errors);
+        ScheduledExecutionMode mode = scheduledExecutionMode(request, parameters, errors);
+        if (mode == null) {
+            return;
+        }
+        if (mode == ScheduledExecutionMode.NO_AGENT) {
+            String handlerClass = firstNonBlank(
+                    request.deterministicHandlerClass(),
+                    textField(parameters, "noAgentHandlerClass"),
+                    textField(parameters, "deterministicHandlerClass")
+            );
+            if (!hasText(request.deterministicHandlerClass())
+                    && hasDifferentHandlers(parameters, "noAgentHandlerClass", "deterministicHandlerClass")) {
+                errors.add(new FieldValidationError(
+                        "parameters.noAgentHandlerClass",
+                        "conflicting_handler",
+                        "NO_AGENT handler aliases must point to the same handler"
+                ));
+                return;
+            }
+            validateRegisteredResultProducingHandler(
+                    handlerClass,
+                    hasText(request.deterministicHandlerClass()) ? "deterministicHandlerClass" : "parameters.deterministicHandlerClass",
+                    "NO_AGENT requires a registered ResultProducingJobHandler",
+                    errors
+            );
+            warnings.add(new ScheduleWarning(
+                    "llm_skipped",
+                    "low",
+                    "Agent skipped",
+                    "NO_AGENT scheduled execution will not call the LLM runtime.",
+                    "executionMode is configured as NO_AGENT.",
+                    "executionMode=NO_AGENT",
+                    "Use this mode only for deterministic registered handlers."
+            ));
+            return;
+        }
+        if (mode == ScheduledExecutionMode.GATED_AGENT) {
+            validateRegisteredResultProducingHandler(
+                    firstNonBlank(request.gateHandlerClass(), textField(parameters, "gateHandlerClass")),
+                    hasText(request.gateHandlerClass()) ? "gateHandlerClass" : "parameters.gateHandlerClass",
+                    "GATED_AGENT requires a registered gate ResultProducingJobHandler",
+                    errors
+            );
+            warnings.add(new ScheduleWarning(
+                    "gated_agent",
+                    "low",
+                    "Gated agent",
+                    "GATED_AGENT will call the LLM runtime only when the gate returns wakeAgent=true.",
+                    "executionMode is configured as GATED_AGENT.",
+                    "executionMode=GATED_AGENT",
+                    "Ensure the gate is read-only and returns the documented wakeAgent contract."
+            ));
+        }
+    }
+
+    private ScheduledExecutionMode scheduledExecutionMode(CreateScheduledJobRequest request,
+                                                          JsonNode parameters,
+                                                          List<FieldValidationError> errors) {
+        if (request.executionMode() != null) {
+            return request.executionMode();
+        }
+        Set<ScheduledExecutionMode> requested = new LinkedHashSet<>();
+        JsonNode explicit = parameters == null ? null : parameters.get("executionMode");
+        if (explicit != null && !explicit.isNull()) {
+            if (!explicit.isTextual()) {
+                errors.add(new FieldValidationError(
+                        "parameters.executionMode",
+                        "invalid_type",
+                        "executionMode must be a string"
+                ));
+                return null;
+            }
+            ScheduledExecutionMode parsed = parseScheduledExecutionMode(explicit.asText(), errors);
+            if (parsed != null) {
+                requested.add(parsed);
+            }
+        }
+        collectLegacyModeFlag(parameters, "noAgent", ScheduledExecutionMode.NO_AGENT, requested, errors);
+        collectLegacyModeFlag(parameters, "gatedAgent", ScheduledExecutionMode.GATED_AGENT, requested, errors);
+        if (requested.size() > 1) {
+            errors.add(new FieldValidationError(
+                    "parameters.executionMode",
+                    "conflicting_execution_mode",
+                    "Scheduled execution mode flags are conflicting"
+            ));
+            return null;
+        }
+        return requested.stream().findFirst().orElse(ScheduledExecutionMode.AGENT);
+    }
+
+    private ScheduledExecutionMode parseScheduledExecutionMode(String value, List<FieldValidationError> errors) {
+        if (value == null || value.isBlank()) {
+            return ScheduledExecutionMode.AGENT;
+        }
+        String normalized = value.trim()
+                .replace('-', '_')
+                .replace(' ', '_')
+                .toUpperCase(Locale.ROOT);
+        try {
+            return ScheduledExecutionMode.valueOf(normalized);
+        } catch (IllegalArgumentException ex) {
+            errors.add(new FieldValidationError(
+                    "parameters.executionMode",
+                    "not_allowed",
+                    "executionMode must be AGENT, NO_AGENT, or GATED_AGENT"
+            ));
+            return null;
+        }
+    }
+
+    private void collectLegacyModeFlag(JsonNode parameters,
+                                       String fieldName,
+                                       ScheduledExecutionMode mode,
+                                       Set<ScheduledExecutionMode> requested,
+                                       List<FieldValidationError> errors) {
+        if (parameters == null) {
+            return;
+        }
+        JsonNode flag = parameters.get(fieldName);
+        if (flag == null || flag.isNull()) {
+            return;
+        }
+        Boolean value = booleanField(flag);
+        if (value == null) {
+            errors.add(new FieldValidationError(
+                    "parameters." + fieldName,
+                    "invalid_type",
+                    fieldName + " must be a boolean"
+            ));
+            return;
+        }
+        if (value) {
+            requested.add(mode);
+        }
+    }
+
+    private void validateRegisteredResultProducingHandler(String handlerClass,
+                                                          String fieldName,
+                                                          String missingMessage,
+                                                          List<FieldValidationError> errors) {
+        if (handlerClass == null || handlerClass.isBlank()) {
+            errors.add(new FieldValidationError(fieldName, "required", missingMessage));
+            return;
+        }
+        if (ScheduledAgentRuntimeJobHandler.class.getName().equals(handlerClass.trim())) {
+            errors.add(new FieldValidationError(
+                    fieldName,
+                    "self_reference",
+                    "Deterministic scheduled execution cannot delegate back to ScheduledAgentRuntimeJobHandler"
+            ));
+            return;
+        }
+        var handler = jobHandlerRegistry.findHandler(handlerClass);
+        if (handler.isEmpty()) {
+            errors.add(new FieldValidationError(
+                    fieldName,
+                    "handler_not_registered",
+                    "Handler must be registered in JobHandlerRegistry: " + handlerClass
+            ));
+            return;
+        }
+        if (!(handler.get() instanceof ResultProducingJobHandler)) {
+            errors.add(new FieldValidationError(
+                    fieldName,
+                    "invalid_handler_type",
+                    "Handler must implement ResultProducingJobHandler: " + handlerClass
+            ));
+        }
+    }
+
+    private void validateJsonObjectString(String value, String fieldName, List<FieldValidationError> errors) {
+        if (value == null || value.isBlank()) {
+            return;
+        }
+        try {
+            JsonNode node = objectMapper.readTree(value);
+            if (!node.isObject()) {
+                errors.add(new FieldValidationError(
+                        fieldName,
+                        "invalid_json_object",
+                        fieldName + " must be a JSON object"
+                ));
+            }
+        } catch (JsonProcessingException ex) {
+            errors.add(new FieldValidationError(
+                    fieldName,
+                    "invalid_json",
+                    fieldName + " must contain valid JSON: " + ex.getOriginalMessage()
+            ));
+        }
+    }
+
+    private boolean hasDifferentHandlers(JsonNode parameters, String firstField, String secondField) {
+        String first = textField(parameters, firstField);
+        String second = textField(parameters, secondField);
+        return first != null && second != null && !first.equals(second);
+    }
+
+    private String firstNonBlank(String... values) {
+        for (String value : values) {
+            if (value != null && !value.isBlank()) {
+                return value.trim();
+            }
+        }
+        return null;
+    }
+
+    private String textField(JsonNode parameters, String fieldName) {
+        if (parameters == null) {
+            return null;
+        }
+        JsonNode value = parameters.get(fieldName);
+        if (value != null && value.isTextual() && !value.asText().isBlank()) {
+            return value.asText().trim();
+        }
+        return null;
+    }
+
+    private boolean hasText(String value) {
+        return value != null && !value.isBlank();
+    }
+
+    private Boolean booleanField(JsonNode value) {
+        if (value.isBoolean()) {
+            return value.asBoolean();
+        }
+        if (value.isTextual()) {
+            String normalized = value.asText().trim().toLowerCase(Locale.ROOT);
+            if ("true".equals(normalized)) {
+                return true;
+            }
+            if ("false".equals(normalized)) {
+                return false;
+            }
+        }
+        return null;
     }
 
     private void validateSchemaFields(JsonNode parameters,

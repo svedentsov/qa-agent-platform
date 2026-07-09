@@ -1,6 +1,6 @@
 package com.svedentsov.qa.optimization.api;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.optimization.api.dto.PrioritizationRequest;
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,11 +21,11 @@ import java.util.List;
 @Tag(name = "Prioritization Agent", description = "API для автоматической приоритизации задач")
 public class PrioritizationController {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
 
     @PostMapping("/plan-sprint")
     @Operation(summary = "Сгенерировать приоритизированный план на спринт")
     public Mono<List<AgentResult>> prioritizeBacklog(@Valid @RequestBody PrioritizationRequest request) {
-        return orchestratorService.invoke("prioritization-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("prioritization-pipeline", request.toAgentContext());
     }
 }

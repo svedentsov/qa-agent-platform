@@ -21,6 +21,7 @@ import reactor.core.publisher.Mono;
 import reactor.core.publisher.MonoSink;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -36,6 +37,7 @@ public class UserBehaviorSimulatorAgent implements ToolAgent {
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
     private static final int MAX_STEPS = 10;
+    private static final String EXPECTED_TEXT_KEY = "expectedText";
 
     @Override
     public String getName() {
@@ -54,26 +56,24 @@ public class UserBehaviorSimulatorAgent implements ToolAgent {
 
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
-        String startUrl = (String) context.payload().get("startUrl");
-        String goal = (String) context.payload().get("goal");
+        Map<String, Object> payload = context.payload();
+        String startUrl = (String) payload.get("startUrl");
+        String goal = (String) payload.get("goal");
+        String expectedText = asText(payload.get(EXPECTED_TEXT_KEY));
 
-        if (isDryRun(context.payload())) {
+        if (isDryRun(payload)) {
+            String dryRunSummary = "Dry run: browser simulation request validated without launching Playwright.";
             SimulationReport report = new SimulationReport(
                     goal,
                     List.of(),
                     "SUCCESS",
-                    "Dry run: browser simulation request validated without launching Playwright."
+                    formatSimulationSummary("SUCCESS", 0, dryRunSummary)
             );
-            return Mono.just(new AgentResult(
-                    getName(),
-                    AgentResult.Status.SUCCESS,
-                    report.summary(),
-                    Map.of(
-                            "simulationReport", report,
-                            "dryRun", true,
-                            "startUrl", startUrl
-                    )
-            ));
+            Map<String, Object> details = new LinkedHashMap<>();
+            details.put("simulationReport", report);
+            details.put("dryRun", true);
+            details.put("startUrl", startUrl);
+            return Mono.just(resultFromReport(report, details));
         }
 
         return Mono.usingWhen(
@@ -85,6 +85,9 @@ public class UserBehaviorSimulatorAgent implements ToolAgent {
                 browser -> {
                     Page page = browser.newPage();
                     playwrightService.goTo(page, startUrl);
+                    if (expectedText != null) {
+                        return Mono.fromCallable(() -> runExpectedTextSimulation(goal, page, expectedText, startUrl));
+                    }
                     return Mono.create(sink -> runNextStep(goal, new ArrayList<>(), 0, page, sink));
                 },
                 browser -> Mono.fromRunnable(() -> {
@@ -142,9 +145,54 @@ public class UserBehaviorSimulatorAgent implements ToolAgent {
     }
 
     private void finishSimulation(String goal, List<AgentCommand> history, String outcome, String summary, MonoSink<AgentResult> sink) {
-        SimulationReport report = new SimulationReport(goal, history, outcome, summary);
-        AgentResult result = new AgentResult(getName(), "SUCCESS".equals(outcome) ? AgentResult.Status.SUCCESS : AgentResult.Status.FAILURE, summary, Map.of("simulationReport", report));
-        sink.success(result);
+        SimulationReport report = new SimulationReport(goal, history, outcome,
+                formatSimulationSummary(outcome, history == null ? 0 : history.size(), summary));
+        sink.success(resultFromReport(report, Map.of("simulationReport", report)));
+    }
+
+    private AgentResult runExpectedTextSimulation(String goal, Page page, String expectedText, String startUrl) {
+        playwrightService.assertText(page, "body", expectedText);
+        AgentCommand assertion = new AgentCommand(
+                "assert",
+                Map.of("selector", "body", "text", expectedText),
+                "Expected text is visible on the page."
+        );
+        String assertionSummary = "Expected text '" + expectedText + "' is visible on " + startUrl + ".";
+        SimulationReport report = new SimulationReport(
+                goal,
+                List.of(assertion),
+                "SUCCESS",
+                formatSimulationSummary("SUCCESS", 1, assertionSummary)
+        );
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("simulationReport", report);
+        details.put("startUrl", startUrl);
+        details.put("expectedText", expectedText);
+        details.put("deterministicAssertion", true);
+        return resultFromReport(report, details);
+    }
+
+    private AgentResult resultFromReport(SimulationReport report, Map<String, Object> extraDetails) {
+        Map<String, Object> details = new LinkedHashMap<>(extraDetails);
+        details.put("finalOutcome", report.finalOutcome());
+        details.put("stepCount", report.steps() == null ? 0 : report.steps().size());
+        details.put("summary", report.summary());
+        return new AgentResult(
+                getName(),
+                "SUCCESS".equals(report.finalOutcome()) ? AgentResult.Status.SUCCESS : AgentResult.Status.FAILURE,
+                report.summary(),
+                details
+        );
+    }
+
+    private String formatSimulationSummary(String outcome, int stepCount, String summary) {
+        String safeSummary = summary == null || summary.isBlank() ? "No summary provided." : summary;
+        if (safeSummary.startsWith("Simulation completed: finalOutcome=")) {
+            return safeSummary;
+        }
+        return "Simulation completed: finalOutcome=" + outcome
+                + ", steps=" + stepCount
+                + ", summary=" + safeSummary;
     }
 
     private AgentCommand parseLlmResponse(String jsonResponse) {
@@ -159,5 +207,13 @@ public class UserBehaviorSimulatorAgent implements ToolAgent {
     private boolean isDryRun(Map<String, Object> payload) {
         Object value = payload.get("dryRun");
         return Boolean.TRUE.equals(value) || "true".equalsIgnoreCase(String.valueOf(value));
+    }
+
+    private String asText(Object value) {
+        if (value == null) {
+            return null;
+        }
+        String text = String.valueOf(value).trim();
+        return text.isEmpty() ? null : text;
     }
 }

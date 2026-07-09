@@ -68,14 +68,33 @@ public class TestDataConversationalAgent implements QaAgent {
 
     @Override
     public boolean canHandle(AgentContext context) {
-        return context.payload().containsKey("userMessage")
-                || context.payload().containsKey("session");
+        Map<String, Object> payload = context.payload();
+        return payload.containsKey("userMessage")
+                || payload.containsKey("session")
+                || (isExplicitInvocation(payload)
+                && (hasText(payload.get("query")) || hasText(payload.get("task"))));
     }
 
     @Override
     public Mono<AgentResult> execute(AgentContext context) {
-        String userMessage = (String) context.payload().get("userMessage");
-        ConversationalDataSession existingSession = (ConversationalDataSession) context.payload().get("session");
+        String userMessage = firstText(
+                context.payload().get("userMessage"),
+                context.payload().get("query"),
+                context.payload().get("task")
+        );
+        Object sessionValue = context.payload().get("session");
+        ConversationalDataSession existingSession = sessionValue instanceof ConversationalDataSession sessionValueTyped
+                ? sessionValueTyped
+                : null;
+
+        if (!hasText(userMessage)) {
+            return Mono.just(new AgentResult(
+                    getName(),
+                    AgentResult.Status.FAILURE,
+                    "Test data conversation requires userMessage, query, or task text.",
+                    Map.of("missingFields", List.of("userMessage"))
+            ));
+        }
 
         final ConversationalDataSession session = existingSession != null
                 ? existingSession
@@ -118,6 +137,26 @@ public class TestDataConversationalAgent implements QaAgent {
     /**
      * Обрабатывает диалог с пользователем.
      */
+    private boolean isExplicitInvocation(Map<String, Object> payload) {
+        Object requestedAgent = payload.get("requestedAgent");
+        Object explicitAgentCall = payload.get("explicitAgentCall");
+        return getName().equals(String.valueOf(requestedAgent))
+                || Boolean.TRUE.equals(explicitAgentCall);
+    }
+
+    private String firstText(Object... values) {
+        for (Object value : values) {
+            if (hasText(value)) {
+                return String.valueOf(value).trim();
+            }
+        }
+        return null;
+    }
+
+    private boolean hasText(Object value) {
+        return value != null && !String.valueOf(value).isBlank();
+    }
+
     private Mono<ConversationalAgentResponse> processConversation(
             String userMessage,
             ConversationalDataSession session) {

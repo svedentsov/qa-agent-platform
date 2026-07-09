@@ -1,9 +1,16 @@
 package com.svedentsov.qa.orchestration.runtime;
 
+import com.svedentsov.qa.orchestration.runtime.execution.AgentRuntimeApprovalRequiredTraceDetails;
+
+import com.svedentsov.qa.orchestration.runtime.execution.AgentRuntimeAgentResultDetails;
+
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
+
 import com.svedentsov.qa.agent.orchestration.model.PendingApproval;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapability;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityType;
 import com.svedentsov.qa.orchestration.runtime.capability.CapabilityAvailability;
+import com.svedentsov.qa.orchestration.runtime.planning.AgentRuntimePromptObservationView;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;

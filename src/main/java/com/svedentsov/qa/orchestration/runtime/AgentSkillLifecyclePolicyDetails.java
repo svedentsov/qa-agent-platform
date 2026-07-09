@@ -70,6 +70,9 @@ record AgentSkillLifecyclePolicyDetails(
     }
 }
 
+/**
+ * Хранит компактный набор данных Agent Skill Lifecycle Audit Event, передаваемый внутри контура agent runtime.
+ */
 record AgentSkillLifecycleAuditEvent(
         String decision,
         String reason,

@@ -7,6 +7,7 @@ import com.svedentsov.qa.schedule.model.JobStatus;
 import com.svedentsov.qa.schedule.model.JobTriggerType;
 import com.svedentsov.qa.schedule.model.RetryState;
 import com.svedentsov.qa.schedule.model.RetryStrategy;
+import com.svedentsov.qa.schedule.model.ScheduledExecutionMode;
 import com.svedentsov.qa.schedule.repository.JobExecutionArtifactRepository;
 import com.svedentsov.qa.schedule.repository.JobExecutionAttemptRepository;
 import com.svedentsov.qa.schedule.repository.JobExecutionRepository;
@@ -86,6 +87,8 @@ class ScheduleSummaryServiceTest {
         StepVerifier.create(service.getSummary(10L))
                 .assertNext(summary -> {
                     assertEquals("DailySalesReportJob", summary.job().name());
+                    assertEquals(ScheduledExecutionMode.NO_AGENT, summary.job().executionMode());
+                    assertEquals("com.company.NoAgentHandler", summary.job().deterministicHandlerClass());
                     assertEquals(JobStatus.WARNING, summary.lastExecution().status());
                     assertEquals(3L, summary.lastExecution().artifactCount());
                     assertEquals("prod", summary.lastExecution().environment());
@@ -197,6 +200,9 @@ class ScheduleSummaryServiceTest {
         job.setNextExecutionAt(Instant.parse("2026-05-06T06:00:00Z"));
         job.setHandlerClass("com.company.agents.jobs.sales.DailySalesReportJob");
         job.setParameters("{\"department\":\"sales\"}");
+        job.setExecutionMode(ScheduledExecutionMode.NO_AGENT);
+        job.setDeterministicHandlerClass("com.company.NoAgentHandler");
+        job.setDeterministicParameters("{\"department\":\"sales\"}");
         job.setStatus(JobStatus.PENDING);
         job.setEnabled(true);
         job.setMaxRetries(2L);

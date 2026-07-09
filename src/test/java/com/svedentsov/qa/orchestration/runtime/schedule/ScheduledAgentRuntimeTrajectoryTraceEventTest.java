@@ -58,7 +58,7 @@ class ScheduledAgentRuntimeTrajectoryTraceEventTest {
         assertThat(details.get("scheduledJobId")).isEqualTo(42L);
         assertThat(details.get("runtimeRunId")).isEqualTo(runId.toString());
         assertThat(details.get("success")).isEqualTo(true);
-        assertThat(details.get("fallback")).isEqualTo(false);
+        assertThat(details.get("completed")).isEqualTo(true);
         assertThat(details.get("skipMemory")).isEqualTo(true);
         assertThat(details.get("targetType")).isEqualTo(ScheduleTargetType.AGENT.name());
         assertThat(details.get("triggerType")).isEqualTo(JobTriggerType.CRON.name());
@@ -124,7 +124,7 @@ class ScheduledAgentRuntimeTrajectoryTraceEventTest {
         reliability.put("scheduledJobId", 999L);
         reliability.put("runtimeRunId", "wrong-run");
         reliability.put("success", false);
-        reliability.put("fallback", true);
+        reliability.put("completed", false);
         reliability.put("skipMemory", false);
         reliability.put("targetType", "WRONG_TARGET");
         reliability.put("triggerType", "WRONG_TRIGGER");
@@ -142,7 +142,7 @@ class ScheduledAgentRuntimeTrajectoryTraceEventTest {
         assertThat(details.get("scheduledJobId")).isEqualTo(44L);
         assertThat(details.get("runtimeRunId")).isEqualTo(runId.toString());
         assertThat(details.get("success")).isEqualTo(true);
-        assertThat(details.get("fallback")).isEqualTo(false);
+        assertThat(details.get("completed")).isEqualTo(true);
         assertThat(details.get("skipMemory")).isEqualTo(true);
         assertThat(details.get("targetType")).isEqualTo(ScheduleTargetType.AGENT.name());
         assertThat(details.get("triggerType")).isEqualTo(JobTriggerType.CRON.name());
@@ -259,7 +259,7 @@ class ScheduledAgentRuntimeTrajectoryTraceEventTest {
                 null,
                 null,
                 false,
-                true,
+                false,
                 null,
                 null,
                 reliability
@@ -269,7 +269,7 @@ class ScheduledAgentRuntimeTrajectoryTraceEventTest {
                 .containsEntry("scheduledJobId", null)
                 .containsEntry("runtimeRunId", null)
                 .containsEntry("success", false)
-                .containsEntry("fallback", true)
+                .containsEntry("completed", false)
                 .containsEntry("skipMemory", true)
                 .containsEntry("targetType", null)
                 .containsEntry("triggerType", null)

@@ -119,7 +119,7 @@ class RagFastPathPostgresBenchmarkTest {
     private FastRagAnswerService createService() {
         DocumentFtsRepository ftsRepository = new DocumentFtsRepository(databaseClient, objectMapper);
         FastRagFactIndexService factIndexService = new FastRagFactIndexService(databaseClient, objectMapper);
-        FastRagEligibilityPolicy eligibilityPolicy = new FastRagEligibilityPolicy(true, 240, 4);
+        FastRagEligibilityPolicy eligibilityPolicy = new FastRagEligibilityPolicy(true, 240, 2048, 4);
         FastRagDocumentProvider documentProvider = new FastRagDocumentProvider(
                 eligibilityPolicy,
                 mock(KnowledgeBaseService.class),

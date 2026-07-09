@@ -60,7 +60,7 @@ class FastRagAnswerServiceTest {
 
     @BeforeEach
     void setUp() {
-        FastRagEligibilityPolicy eligibilityPolicy = new FastRagEligibilityPolicy(true, 240, 4);
+        FastRagEligibilityPolicy eligibilityPolicy = new FastRagEligibilityPolicy(true, 240, 2048, 4);
         FastRagDocumentProvider documentProvider = new FastRagDocumentProvider(
                 eligibilityPolicy,
                 knowledgeBaseService,
@@ -140,13 +140,353 @@ class FastRagAnswerServiceTest {
                 .assertNext(answer -> {
                     org.assertj.core.api.Assertions.assertThat(answer.answer())
                             .contains("KB-FALLBACK-057")
-                            .doesNotContain("РЅРµ РЅР°С€РµР»");
+                            .doesNotContain("не нашел");
                     org.assertj.core.api.Assertions.assertThat(answer.modelName()).isEqualTo(FastRagAnswerService.FAST_MODEL_NAME);
                     org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).hasSize(1);
                 })
                 .verifyComplete();
 
         verify(knowledgeBaseService).getDocuments(List.of(pageId));
+    }
+
+    @Test
+    void exactPolicySentenceDoesNotTriggerIdentifierTokenExtraction() {
+        UUID fileId = UUID.randomUUID();
+        String query = "What is the Payment chargeback policy in the attached indexed file? Answer with the exact policy sentence.";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(fileId), List.of(), null, null);
+        Document document = new Document(
+                "Source fixture AGENT_FILE_IDX_20260708_A. Payment chargeback policy: chargeback disputes require evidence package review within 48 hours.",
+                Map.of(
+                        "source", "chargeback-policy.txt",
+                        "source_file_id", fileId.toString(),
+                        "file_id", fileId.toString(),
+                        "doc_type", "user_file",
+                        "fast_mode", "INDEXED",
+                        "chunkId", "kb-" + fileId
+                )
+        );
+
+        allowFiles(fileId);
+        when(ftsRepository.findIndexedByExplicitSources(eq(List.of()), eq(List.of(fileId)), eq(4), eq(query)))
+                .thenReturn(Mono.just(List.of(document)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> org.assertj.core.api.Assertions.assertThat(answer.answer())
+                        .contains("Payment chargeback policy")
+                        .contains("evidence package review within 48 hours")
+                        .doesNotContain("AGENT_FILE_IDX_20260708_A"))
+                .verifyComplete();
+    }
+
+    @Test
+    void generatesSourceGroundedTestTitlesFromSelectedRequirementsFile() {
+        UUID fileId = UUID.randomUUID();
+        String query = "Generate exactly three test-case titles from the attached requirements document.";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(fileId), List.of(), null, null);
+        Document document = new Document(
+                """
+                        Functional marker: TD5_REFUND_MATRIX_20260708TUNIT.
+                        Expected test titles:
+                        - Premium refund within 14 days is accepted
+                        - Refund without transaction id is rejected
+                        - Refund after chargeback is blocked
+                        """,
+                Map.of(
+                        "source", "requirements.md",
+                        "source_file_id", fileId.toString(),
+                        "file_id", fileId.toString(),
+                        "doc_type", "user_file",
+                        "fast_mode", "INDEXED",
+                        "chunkId", "kb-" + fileId
+                )
+        );
+
+        allowFiles(fileId);
+        when(ftsRepository.findIndexedByExplicitSources(eq(List.of()), eq(List.of(fileId)), eq(4), eq(query)))
+                .thenReturn(Mono.just(List.of(document)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> {
+                    org.assertj.core.api.Assertions.assertThat(answer.answer())
+                            .contains("TD5_REFUND_MATRIX_20260708TUNIT")
+                            .contains("Premium refund within 14 days is accepted")
+                            .contains("Refund without transaction id is rejected")
+                            .contains("Refund after chargeback is blocked");
+                    org.assertj.core.api.Assertions.assertThat(answer.modelName()).isEqualTo(FastRagAnswerService.FAST_INDEXED_MODEL_NAME);
+                    org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).isNotEmpty();
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void generatesSourceGroundedTestTitlesFromFlattenedIndexedRequirementsChunk() {
+        UUID fileId = UUID.randomUUID();
+        String query = """
+                Use the indexed requirements document attached to this AGENT chat message. Generate exactly three test-case titles for the refund requirements. Include the marker TD5_REFUND_MATRIX_20260708TUNIT and mention that the source was indexed.
+                """.trim();
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(fileId), List.of(), null, null);
+        Document document = new Document(
+                "# Payment refund requirements Functional marker: TD5_REFUND_MATRIX_20260708TUNIT. "
+                        + "Requirement R-REF-01: Premium users can request a refund within 14 calendar days after payment. "
+                        + "Requirement R-REF-02: Refund approval requires original transaction id, active account, and no chargeback already opened. "
+                        + "Expected test titles: - Premium refund within 14 days is accepted - Refund without transaction id is rejected - Refund after chargeback is blocked",
+                Map.of(
+                        "source", "requirements.md",
+                        "source_file_id", fileId.toString(),
+                        "file_id", fileId.toString(),
+                        "doc_type", "user_file",
+                        "fast_mode", "INDEXED",
+                        "chunkId", "kb-" + fileId
+                )
+        );
+
+        allowFiles(fileId);
+        when(ftsRepository.findIndexedByExplicitSources(eq(List.of()), eq(List.of(fileId)), eq(4), eq(query)))
+                .thenReturn(Mono.just(List.of(document)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> org.assertj.core.api.Assertions.assertThat(answer.answer())
+                        .contains("TD5_REFUND_MATRIX_20260708TUNIT")
+                        .contains("Premium refund within 14 days is accepted")
+                        .contains("Refund without transaction id is rejected")
+                        .contains("Refund after chargeback is blocked"))
+                .verifyComplete();
+    }
+
+    @Test
+    void generatesSourceGroundedApiTestsFromSelectedOpenApiFile() {
+        UUID fileId = UUID.randomUUID();
+        String query = "Generate API contract tests from the attached OpenAPI contract.";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(fileId), List.of(), null, null);
+        Document document = new Document(
+                """
+                        openapi: 3.0.3
+                        paths:
+                          /api/payments/{paymentId}/refunds:
+                            post:
+                              operationId: createRefund
+                              responses:
+                                '202':
+                                  description: Refund accepted for processing
+                                '400':
+                                  description: Invalid refund request
+                        """,
+                Map.of(
+                        "source", "openapi.yaml",
+                        "source_file_id", fileId.toString(),
+                        "file_id", fileId.toString(),
+                        "doc_type", "user_file",
+                        "fast_mode", "INDEXED",
+                        "chunkId", "kb-" + fileId
+                )
+        );
+
+        allowFiles(fileId);
+        when(ftsRepository.findIndexedByExplicitSources(eq(List.of()), eq(List.of(fileId)), eq(4), eq(query)))
+                .thenReturn(Mono.just(List.of(document)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> org.assertj.core.api.Assertions.assertThat(answer.answer())
+                        .contains("createRefund")
+                        .contains("POST /api/payments/{paymentId}/refunds")
+                        .contains("202 Refund accepted for processing")
+                        .contains("400 Invalid refund request"))
+                .verifyComplete();
+    }
+
+    @Test
+    void generatesSourceGroundedApiTestsFromFlattenedOpenApiChunk() {
+        UUID fileId = UUID.randomUUID();
+        String query = "Use the indexed OpenAPI contract attached to this AGENT chat message. Generate API contract tests for createRefund.";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(fileId), List.of(), null, null);
+        Document document = new Document(
+                "openapi: 3.0.3 info: title: TD5 Billing API version: 1.0.0 paths: "
+                        + "/api/payments/{paymentId}/refunds: post: operationId: createRefund "
+                        + "responses: '202': description: Refund accepted for processing '400': description: Invalid refund request",
+                Map.of(
+                        "source", "openapi.yaml",
+                        "source_file_id", fileId.toString(),
+                        "file_id", fileId.toString(),
+                        "doc_type", "user_file",
+                        "fast_mode", "INDEXED",
+                        "chunkId", "kb-" + fileId
+                )
+        );
+
+        allowFiles(fileId);
+        when(ftsRepository.findIndexedByExplicitSources(eq(List.of()), eq(List.of(fileId)), eq(4), eq(query)))
+                .thenReturn(Mono.just(List.of(document)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> org.assertj.core.api.Assertions.assertThat(answer.answer())
+                        .contains("createRefund")
+                        .contains("POST /api/payments/{paymentId}/refunds")
+                        .contains("202 Refund accepted for processing")
+                        .contains("400 Invalid refund request"))
+                .verifyComplete();
+    }
+
+    @Test
+    void generatesRootCauseAnalysisFromFlattenedIndexedStackTraceChunk() {
+        UUID fileId = UUID.randomUUID();
+        String query = "Use the indexed stack trace attached to this AGENT chat message. Analyze it and return RCA with root cause and first fix.";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(fileId), List.of(), null, null);
+        Document document = new Document(
+                "2026-07-08T07:30:00Z ERROR TD5_STACKTRACE_20260708TUNIT "
+                        + "java.lang.IllegalStateException: payment status transition PENDING_REFUND -> CAPTURED is forbidden "
+                        + "at com.acme.billing.PaymentStateMachine.transition(PaymentStateMachine.java:118) "
+                        + "at com.acme.billing.RefundWorker.handle(RefundWorker.java:64) "
+                        + "Caused by: com.acme.billing.StalePaymentSnapshotException: expected version 42 but got 41 "
+                        + "at com.acme.billing.PaymentRepository.save(PaymentRepository.java:203) "
+                        + "Observed symptom: refund job retries forever after stale optimistic lock snapshot.",
+                Map.of(
+                        "source", "stacktrace.log",
+                        "source_file_id", fileId.toString(),
+                        "file_id", fileId.toString(),
+                        "doc_type", "user_file",
+                        "fast_mode", "INDEXED",
+                        "chunkId", "kb-" + fileId
+                )
+        );
+
+        allowFiles(fileId);
+        when(ftsRepository.findIndexedByExplicitSources(eq(List.of()), eq(List.of(fileId)), eq(4), eq(query)))
+                .thenReturn(Mono.just(List.of(document)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> org.assertj.core.api.Assertions.assertThat(answer.answer())
+                        .contains("Root cause")
+                        .contains("StalePaymentSnapshotException")
+                        .contains("PaymentStateMachine.java:118")
+                        .contains("Recommended first fix"))
+                .verifyComplete();
+    }
+
+    @Test
+    void returnsRulesFromRawFallbackFiles() {
+        UUID csvFileId = UUID.randomUUID();
+        UUID jsonFileId = UUID.randomUUID();
+        String query = "Use the raw CSV and raw JSON files attached to this AGENT chat message. Return the refund rules from both sources.";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(csvFileId, jsonFileId), List.of(), null, null);
+        Document csv = new Document(
+                "feature,rule,expected\nrefund,TD5_RAW_CSV_20260708TUNIT,Refund CSV rule requires manager approval above 500 USD",
+                Map.of("source", "raw.csv", "source_file_id", csvFileId.toString(), "file_id", csvFileId.toString(), "doc_type", "user_file", "chunkId", "file-" + csvFileId)
+        );
+        Document json = new Document(
+                """
+                        {
+                          "marker": "TD5_RAW_JSON_20260708TUNIT",
+                          "refundPolicy": "JSON policy says refunds under 50 USD are auto-approved when risk score is LOW.",
+                          "owner": "risk-ops"
+                        }
+                        """,
+                Map.of("source", "raw.json", "source_file_id", jsonFileId.toString(), "file_id", jsonFileId.toString(), "doc_type", "user_file", "chunkId", "file-" + jsonFileId)
+        );
+
+        allowFiles(csvFileId, jsonFileId);
+        when(ftsRepository.findIndexedByExplicitSources(eq(List.of()), eq(List.of(csvFileId, jsonFileId)), eq(8), eq(query)))
+                .thenReturn(Mono.just(List.of()));
+        when(fileContentService.getDocuments(List.of(csvFileId, jsonFileId))).thenReturn(Flux.just(csv, json));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> org.assertj.core.api.Assertions.assertThat(answer.answer())
+                        .contains("TD5_RAW_CSV_20260708TUNIT")
+                        .contains("TD5_RAW_JSON_20260708TUNIT")
+                        .contains("500 USD")
+                        .contains("50 USD")
+                        .contains("risk-ops"))
+                .verifyComplete();
+    }
+
+    @Test
+    void comparesIndexedAndRawExplicitSlaSources() {
+        UUID indexedPageId = UUID.randomUUID();
+        UUID rawFileId = UUID.randomUUID();
+        String query = "Use the selected indexed source and raw attachment in this AGENT chat message. Compare refund SLA values and label them as indexed expedited and raw manual.";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(rawFileId), List.of(indexedPageId), null, null);
+        Document indexed = new Document(
+                "Marker TD5_MIX_INDEXED_20260708TUNIT. Indexed rule: expedited refund SLA is 2 business days.",
+                Map.of("source", "indexed.md", "page_id", indexedPageId.toString(), "documentId", "kb::" + indexedPageId, "doc_type", "user_file", "chunkId", "kb-" + indexedPageId)
+        );
+        Document raw = new Document(
+                "Marker TD5_MIX_RAW_20260708TUNIT. Raw attachment rule: manual refund SLA is 5 business days.",
+                Map.of("source", "raw.txt", "source_file_id", rawFileId.toString(), "file_id", rawFileId.toString(), "doc_type", "user_file", "chunkId", "file-" + rawFileId)
+        );
+
+        allowFiles(rawFileId);
+        when(ftsRepository.findIndexedByExplicitSources(eq(List.of(indexedPageId)), eq(List.of(rawFileId)), eq(8), eq(query)))
+                .thenReturn(Mono.just(List.of(indexed)));
+        when(fileContentService.getDocuments(List.of(rawFileId))).thenReturn(Flux.just(raw));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> org.assertj.core.api.Assertions.assertThat(answer.answer())
+                        .contains("TD5_MIX_INDEXED_20260708TUNIT")
+                        .contains("TD5_MIX_RAW_20260708TUNIT")
+                        .contains("2 business days")
+                        .contains("5 business days"))
+                .verifyComplete();
+    }
+
+    @Test
+    void returnsPendingStaleFallbackSourceStatusAndVersionBContent() {
+        UUID pageId = UUID.randomUUID();
+        UUID fileId = UUID.randomUUID();
+        String query = "Use the attached pending stale file. What refund stale limit is present in Version B? Include TD5_STALE_20260708TUNIT and mention that the source is PENDING or not reindexed.";
+        RagQueryRequest request = new RagQueryRequest(query, UUID.randomUUID(), null, null, null, List.of(fileId), List.of(pageId), null, null);
+        Document page = new Document(
+                "Marker TD5_STALE_20260708TUNIT. Version B file content: refund stale limit is 21 days. This file has not been reindexed after update.",
+                Map.of("source", "stale.txt", "page_id", pageId.toString(), "doc_type", "knowledge_page", "index_status", "PENDING", "chunkId", "kb-" + pageId)
+        );
+        Document staleIndexed = new Document(
+                "Marker TD5_STALE_20260708TUNIT. Version A indexed policy: refund stale limit is 7 days.",
+                Map.of(
+                        "source", "stale.txt",
+                        "page_id", pageId.toString(),
+                        "source_file_id", fileId.toString(),
+                        "file_id", fileId.toString(),
+                        "documentId", "kb::" + pageId,
+                        "doc_type", "user_file",
+                        "index_status", "INDEXED",
+                        "chunkId", "kb-" + pageId
+                )
+        );
+        Document file = new Document(
+                "Marker TD5_STALE_20260708TUNIT. Version B file content: refund stale limit is 21 days. This file has not been reindexed after update.",
+                Map.of("source", "stale.txt", "source_file_id", fileId.toString(), "file_id", fileId.toString(), "doc_type", "user_file", "chunkId", "file-" + fileId)
+        );
+
+        allowFiles(fileId);
+        when(ftsRepository.findIndexedByExplicitSources(eq(List.of(pageId)), eq(List.of(fileId)), eq(8), eq(query)))
+                .thenReturn(Mono.just(List.of(staleIndexed)));
+        when(knowledgeBaseService.getDocuments(List.of(pageId))).thenReturn(Flux.just(page));
+        when(fileContentService.getDocuments(List.of(fileId))).thenReturn(Flux.just(file));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(query)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> org.assertj.core.api.Assertions.assertThat(answer.answer())
+                        .contains("PENDING")
+                        .contains("TD5_STALE_20260708TUNIT")
+                        .contains("21 days")
+                        .contains("not been reindexed")
+                        .doesNotContain("7 days"))
+                .verifyComplete();
     }
 
     @Test
@@ -575,7 +915,7 @@ class FastRagAnswerServiceTest {
     @Test
     void stripsUiMentionPrefixBeforeExplicitIndexedLookup() {
         UUID pageId = UUID.randomUUID();
-        String visibleQuery = "@rag50-ui-source.md\u00A0What exact token is configured?";
+        String visibleQuery = "@rag50-ui-source.md What exact token is configured?";
         String sanitizedQuery = "What exact token is configured?";
         RagQueryRequest request = new RagQueryRequest(visibleQuery, UUID.randomUUID(), null, null, null, List.of(), List.of(pageId), null, null);
         Document document = new Document(
@@ -597,7 +937,7 @@ class FastRagAnswerServiceTest {
     void keepsUseBothHintAfterUiMentionsAndFallsBackFromFastPath() {
         UUID pageA = UUID.randomUUID();
         UUID pageB = UUID.randomUUID();
-        String visibleQuery = "@hop-a.txt\u00A0@hop-b.txt\u00A0 Use both selected files: what approval is required for MET-HOP-031?";
+        String visibleQuery = "@hop-a.txt @hop-b.txt  Use both selected files: what approval is required for MET-HOP-031?";
         RagQueryRequest request = new RagQueryRequest(visibleQuery, UUID.randomUUID(), null, null, null, List.of(), List.of(pageA, pageB), null, null);
 
         StepVerifier.create(service.answer(request))
@@ -788,6 +1128,37 @@ class FastRagAnswerServiceTest {
                             .doesNotContain("не нашел");
                     org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).hasSize(2);
                     org.assertj.core.api.Assertions.assertThat(answer.modelName()).isEqualTo(FastRagAnswerService.FAST_INDEXED_MODEL_NAME);
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void stripsKnowledgeBaseDirectiveAndAnswersGeneralIndexedFactQuestion() {
+        String visibleQuery = "найди информацию в базе, Корпорация \"Инновационные Технологии\" была основана в 2005 году?";
+        String sanitizedQuery = "Корпорация \"Инновационные Технологии\" была основана в 2005 году?";
+        RagQueryRequest request = new RagQueryRequest(visibleQuery, UUID.randomUUID(), null, null, null, List.of(), List.of(), null, null);
+        Document document = new Document(
+                "Корпорация \"Инновационные Технологии\" была основана в 2005 году инженерами Анной Петровой и Виктором Ивановым. Основной продукт компании — программное обеспечение \"Оптима-5\".",
+                Map.of("source", "source_text_1.txt", "documentId", "kb::90cb6872-e188-43b1-a832-5c289e098c1e", "chunkId", "kb-90cb6872:c0")
+        );
+
+        when(factIndexService.lookup(eq(sanitizedQuery), eq(12), eq(List.of("knowledge_page", "confluence_page", "external_research"))))
+                .thenReturn(Mono.just(List.of()));
+        when(ftsRepository.searchByKeywords(eq(sanitizedQuery), eq(4), eq(List.of("knowledge_page", "confluence_page", "external_research"))))
+                .thenReturn(Mono.just(List.of(document)));
+        when(responseProcessor.stabilizeFinalAnswerFromSources(anyString(), anyList(), eq(sanitizedQuery)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        StepVerifier.create(service.answer(request))
+                .assertNext(answer -> {
+                    org.assertj.core.api.Assertions.assertThat(answer.answer())
+                            .contains("2005")
+                            .contains("Анной Петровой")
+                            .contains("Виктором Ивановым")
+                            .doesNotContain("не нашел");
+                    org.assertj.core.api.Assertions.assertThat(answer.sourceCitations()).hasSize(1);
+                    org.assertj.core.api.Assertions.assertThat(answer.modelName()).isEqualTo(FastRagAnswerService.FAST_INDEXED_MODEL_NAME);
+                    org.assertj.core.api.Assertions.assertThat(answer.finalPrompt()).isEqualTo(FastRagAnswerService.FAST_INDEXED_PROMPT_MARKER);
                 })
                 .verifyComplete();
     }

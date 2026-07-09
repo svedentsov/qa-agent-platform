@@ -1,20 +1,17 @@
 import React, { useState, useEffect } from 'react';
-import { Play, Loader2, FileText, File, Settings, Link } from 'lucide-react';
+import { FolderInput, Loader2, FileText, File, Link } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { getUnifiedFileProjectId, UnifiedItem } from '../types';
-import { TestCaseProject, TestCaseTypeType } from '../../tms/types';
+import { TestCaseProject } from '../../tms/types';
 import * as testCaseApi from '../../tms/api/testCaseApi';
-import { generateTestsFromFile, api } from '../../../api';
+import { api } from '../../../api';
 import { useRouter } from '../../../hooks/useRouter';
 import { 
   ModalOverlay, 
   Button, 
   Select, 
-  Input, 
-  Textarea, 
   Checkbox,
   FormGroup,
-  CollapsibleSection 
 } from '../../../components';
 import styles from './GenerateTestsModal.module.css';
 
@@ -23,8 +20,6 @@ interface GenerateTestsModalProps {
   onClose: () => void;
   items: UnifiedItem[];
 }
-
-type TestType = TestCaseTypeType;
 
 export const GenerateTestsModal: React.FC<GenerateTestsModalProps> = ({
   isOpen,
@@ -37,12 +32,6 @@ export const GenerateTestsModal: React.FC<GenerateTestsModalProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   
-  // Общие настройки генерации тестов
-  const [testTypes, setTestTypes] = useState<TestType[]>(['POSITIVE', 'NEGATIVE', 'EDGE_CASE']);
-  const [testCount, setTestCount] = useState<number>(5);
-  const [assignedTo, setAssignedTo] = useState<string>('');
-  const [additionalContext, setAdditionalContext] = useState<string>('');
-  const [showAdvanced, setShowAdvanced] = useState(false);
   const [linkFilesToProject, setLinkFilesToProject] = useState(true);
 
   // Загрузка списка проектов
@@ -50,7 +39,6 @@ export const GenerateTestsModal: React.FC<GenerateTestsModalProps> = ({
     if (isOpen) {
       loadProjects();
       setLinkFilesToProject(true);
-      setShowAdvanced(false);
     }
   }, [isOpen]);
 
@@ -70,25 +58,17 @@ export const GenerateTestsModal: React.FC<GenerateTestsModalProps> = ({
     }
   };
 
-  const handleTestTypeToggle = (type: TestType) => {
-    setTestTypes(prev => 
-      prev.includes(type) 
-        ? prev.filter(t => t !== type)
-        : [...prev, type]
-    );
-  };
-
   const handleSubmit = async () => {
     const pageItems = items.filter(item => item.type === 'page');
     const fileItems = items.filter(item => item.type === 'file');
 
     if (pageItems.length === 0 && fileItems.length === 0) {
-      toast.error('Выберите хотя бы один элемент для генерации тестов');
+      toast.error('Выберите хотя бы один элемент для импорта');
       return;
     }
 
     if (!selectedProjectId) {
-      toast.error('Выберите проект для генерации тестов');
+      toast.error('Выберите проект для импорта источников');
       return;
     }
 
@@ -99,21 +79,14 @@ export const GenerateTestsModal: React.FC<GenerateTestsModalProps> = ({
       if (pageItems.length > 0) {
         for (const item of pageItems) {
           try {
-            const source = await testCaseApi.importFromKnowledge({
+            await testCaseApi.importFromKnowledge({
               projectId: selectedProjectId,
               knowledgePageId: item.id,
               title: item.title,
               content: item.content,
             });
             
-            await testCaseApi.generateDraft(source.id, {
-              testTypes: testTypes.length > 0 ? testTypes : undefined,
-              count: testCount,
-              assignedTo: assignedTo || undefined,
-              additionalContext: additionalContext || undefined,
-            });
-            
-            toast.success(`Страница "${item.title}" импортирована и запущена генерация`);
+            toast.success(`Страница "${item.title}" импортирована как источник проекта`);
           } catch (error) {
             console.error(`Не удалось обработать страницу ${item.title}:`, error);
             toast.error(`Ошибка обработки страницы "${item.title}": ${error instanceof Error ? error.message : 'Неизвестная ошибка'}`);
@@ -133,22 +106,10 @@ export const GenerateTestsModal: React.FC<GenerateTestsModalProps> = ({
               }
             }
             
-            const result = await generateTestsFromFile(item.id, {
-              fileId: item.id,
-              projectId: selectedProjectId,
-              testTypes: testTypes.length > 0 ? testTypes : undefined,
-              count: testCount,
-              assignedTo: assignedTo || undefined,
-              additionalContext: additionalContext || undefined,
-            });
-            
-            toast.success(
-              `Сгенерировано ${result.totalCount} тест-кейсов из файла "${result.fileName}" ` +
-              `(+: ${result.positiveCount}, -: ${result.negativeCount}, ~: ${result.boundaryCount})`
-            );
+            toast.success(`Файл "${item.fileName || item.title}" привязан к источникам проекта`);
           } catch (error) {
-            console.error(`Не удалось сгенерировать тесты из файла ${item.title}:`, error);
-            toast.error(`Ошибка генерации тестов из файла "${item.title}": ${error instanceof Error ? error.message : 'Неизвестная ошибка'}`);
+            console.error(`Не удалось привязать файл ${item.title}:`, error);
+            toast.error(`Ошибка привязки файла "${item.title}": ${error instanceof Error ? error.message : 'Неизвестная ошибка'}`);
           }
         }
       }
@@ -170,6 +131,7 @@ export const GenerateTestsModal: React.FC<GenerateTestsModalProps> = ({
   const fileItems = items.filter(item => item.type === 'file');
   const hasFiles = fileItems.length > 0;
   const hasItems = pageItems.length > 0 || fileItems.length > 0;
+  const submitLabel = 'Импортировать источники';
 
   const projectOptions = projects.map(project => ({
     value: project.id,
@@ -180,7 +142,7 @@ export const GenerateTestsModal: React.FC<GenerateTestsModalProps> = ({
     <ModalOverlay
       isOpen={isOpen}
       onClose={onClose}
-      title="Генерация тестов"
+      title="Импорт источников"
     >
       <div className={styles.body}>
         {/* Selected items info */}
@@ -266,76 +228,6 @@ export const GenerateTestsModal: React.FC<GenerateTestsModalProps> = ({
           </FormGroup>
         )}
 
-        {/* Generation settings */}
-        {hasItems && (
-          <CollapsibleSection
-            title="Настройки генерации"
-            icon={<Settings size={16} />}
-            isOpen={showAdvanced}
-            onToggle={() => setShowAdvanced(!showAdvanced)}
-          >
-            {/* Test types */}
-            <FormGroup label="Типы тестов">
-              <div className={styles.checkboxGroup}>
-                <Checkbox
-                  checked={testTypes.includes('POSITIVE')}
-                  onChange={() => handleTestTypeToggle('POSITIVE')}
-                  disabled={isSubmitting}
-                >
-                  Позитивные
-                </Checkbox>
-                <Checkbox
-                  checked={testTypes.includes('NEGATIVE')}
-                  onChange={() => handleTestTypeToggle('NEGATIVE')}
-                  disabled={isSubmitting}
-                >
-                  Негативные
-                </Checkbox>
-                <Checkbox
-                  checked={testTypes.includes('EDGE_CASE')}
-                  onChange={() => handleTestTypeToggle('EDGE_CASE')}
-                  disabled={isSubmitting}
-                >
-                  Граничные
-                </Checkbox>
-              </div>
-            </FormGroup>
-
-            {/* Test count */}
-            <FormGroup label="Количество тестов (на элемент)">
-              <Input
-                type="number"
-                value={testCount}
-                onChange={(e) => setTestCount(Math.max(1, parseInt(e.target.value) || 1))}
-                min={1}
-                max={20}
-                disabled={isSubmitting}
-              />
-            </FormGroup>
-
-            {/* Assigned to */}
-            <FormGroup label="Исполнитель">
-              <Input
-                value={assignedTo}
-                onChange={(e) => setAssignedTo(e.target.value)}
-                placeholder="Email или имя исполнителя"
-                disabled={isSubmitting}
-              />
-            </FormGroup>
-
-            {/* Additional context */}
-            <FormGroup label="Дополнительный контекст">
-              <Textarea
-                value={additionalContext}
-                onChange={(e) => setAdditionalContext(e.target.value)}
-                placeholder="Дополнительная информация для генерации тестов..."
-                rows={3}
-                disabled={isSubmitting}
-              />
-            </FormGroup>
-          </CollapsibleSection>
-        )}
-
         {/* Info block */}
         <div className={styles.infoBlock}>
           <h4 className={styles.infoTitle}>Что будет сделано:</h4>
@@ -344,10 +236,11 @@ export const GenerateTestsModal: React.FC<GenerateTestsModalProps> = ({
               <li>Страницы базы знаний импортированы как источники проекта</li>
             )}
             {hasFiles && (
-              <li>Файлы обработаны ИИ-агентом для извлечения требований</li>
+              <li>Файлы привязаны к источникам выбранного проекта</li>
             )}
-            <li>Сгенерированы тест-кейсы выбранных типов</li>
-            <li>Тест-кейсы сохранены как черновики для ревью</li>
+            {hasItems && (
+              <li>Тест-кейсы создаются из списка тест-кейсов проекта или через агентный режим чата</li>
+            )}
           </ul>
         </div>
       </div>
@@ -365,9 +258,9 @@ export const GenerateTestsModal: React.FC<GenerateTestsModalProps> = ({
           onClick={handleSubmit}
           disabled={isSubmitting || !hasItems || !selectedProjectId}
           loading={isSubmitting}
-          icon={<Play size={16} />}
+          icon={<FolderInput size={16} />}
         >
-          Сгенерировать тесты
+          {submitLabel}
         </Button>
       </div>
     </ModalOverlay>

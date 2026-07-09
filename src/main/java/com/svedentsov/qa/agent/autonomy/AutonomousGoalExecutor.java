@@ -1,8 +1,8 @@
 package com.svedentsov.qa.agent.autonomy;
 
 import com.svedentsov.qa.agent.AgentContext;
-import com.svedentsov.qa.agent.AgentOrchestratorService;
 import com.svedentsov.qa.agent.AgentResult;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeWorkflowInvoker;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -15,13 +15,13 @@ import java.util.List;
 @RequiredArgsConstructor
 public class AutonomousGoalExecutor {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentRuntimeWorkflowInvoker runtimeWorkflowInvoker;
 
     public Mono<List<AgentResult>> executeGoal(String goal, AgentContext initialContext) {
         log.info("Автономный исполнитель получил новую цель: '{}'", goal);
 
         // Вся сложная логика делегирована унифицированному оркестратору
-        return orchestratorService.invokeWorkflow(goal, initialContext)
+        return runtimeWorkflowInvoker.invoke(goal, initialContext)
                 .doOnSuccess(results -> log.info("Автономная цель '{}' успешно выполнена. Результатов: {}", goal, results.size()))
                 .doOnError(error -> log.error("Ошибка при выполнении автономной цели '{}'", goal, error));
     }

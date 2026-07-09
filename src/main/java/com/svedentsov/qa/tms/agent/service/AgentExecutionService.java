@@ -1,7 +1,7 @@
 package com.svedentsov.qa.tms.agent.service;
 
 import com.svedentsov.qa.agent.AgentContext;
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -9,28 +9,22 @@ import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
 /**
- * Сервис для запуска агентов в контексте тест-кейсов.
- * Обеспечивает прямой вызов агентов через оркестратор.
+ * Executes registered agents in a test-case context.
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class AgentExecutionService {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
 
     /**
-     * Выполнить агент с готовым контекстом.
-     * Использует invokeSingle для прямого вызова агента без пайплайна.
-     *
-     * @param agentName имя агента
-     * @param context   контекст выполнения
-     * @return результат выполнения агента
+     * Runs a single agent directly through the static pipeline executor.
      */
     public Mono<AgentResult> executeAgent(String agentName, AgentContext context) {
         log.info("Executing agent {} with context", agentName);
 
-        return orchestratorService.invokeSingle(agentName, context)
+        return orchestratorService.runSingleAgent(agentName, context)
                 .doOnNext(result -> log.info("Agent {} completed with status {}",
                         agentName, result != null ? result.status() : "null"))
                 .onErrorResume(error -> {

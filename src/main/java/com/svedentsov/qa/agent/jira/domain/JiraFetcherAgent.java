@@ -55,12 +55,16 @@ public class JiraFetcherAgent implements ToolAgent {
             ));
         }
 
+        String source = jiraApiClient.resolveIssueSource(issueKey);
         return jiraApiClient.getIssueDetails(issueKey)
                 .map(issueDto -> {
                     JiraIssueDto.Fields fields = issueDto.fields();
                     String bugReportText = fields.summary() + "\n\n" + fields.description();
-                    String summary = String.format("Успешно извлечены данные для задачи %s (Статус: %s)",
-                            issueKey, fields.status().name());
+                    String issueStatus = fields.status() == null ? "UNKNOWN" : fields.status().name();
+                    String issueType = fields.issuetype() == null ? "UNKNOWN" : fields.issuetype().name();
+                    String summary = String.format(
+                            "Jira issue fetched: source=%s, issueKey=%s, issueSummary=%s, issueStatus=%s, issueType=%s",
+                            source, issueKey, fields.summary(), issueStatus, issueType);
 
                     log.info("JiraFetcherAgent: данные для {} успешно извлечены.", issueKey);
                     return new AgentResult(
@@ -68,9 +72,12 @@ public class JiraFetcherAgent implements ToolAgent {
                             AgentResult.Status.SUCCESS,
                             summary,
                             Map.of(
+                                    "source", source,
+                                    "jiraIssueKey", issueKey,
                                     "bugReportText", bugReportText,
                                     "issueSummary", fields.summary(),
-                                    "issueStatus", fields.status().name()
+                                    "issueStatus", issueStatus,
+                                    "issueType", issueType
                             )
                     );
                 });

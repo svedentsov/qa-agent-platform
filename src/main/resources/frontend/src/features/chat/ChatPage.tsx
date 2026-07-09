@@ -85,7 +85,7 @@ export function ChatPage() {
                     />
                 )}
                 <div className={`${styles.chatSidebarLayer} ${isChatSidebarOpen ? styles.chatSidebarLayerOpen : styles.chatSidebarLayerCollapsed}`}>
-                    <ChatSidebar currentSessionId={effectiveSessionId} />
+                    <ChatSidebar currentSessionId={effectiveSessionId} isOpen={isChatSidebarOpen} />
                 </div>
                 {content}
             </div>

@@ -105,7 +105,6 @@ export const SourceAttachModal: React.FC<SourceAttachModalProps> = ({
     onSuccess: () => {
       toast.success('Источник импортирован из Confluence');
       queryClient.invalidateQueries({ queryKey: ['testCaseSources', projectId] });
-      queryClient.invalidateQueries({ queryKey: ['checklistDrafts', projectId] });
       onClose();
     },
     onError: (error: Error) => {
@@ -140,7 +139,6 @@ export const SourceAttachModal: React.FC<SourceAttachModalProps> = ({
       }
       if (projectId) {
         queryClient.invalidateQueries({ queryKey: ['testCaseSources', projectId] });
-        queryClient.invalidateQueries({ queryKey: ['checklistDrafts', projectId] });
         queryClient.invalidateQueries({ queryKey: ['projectFiles', projectId] });
         queryClient.invalidateQueries({ queryKey: ['available-files'] });
       }

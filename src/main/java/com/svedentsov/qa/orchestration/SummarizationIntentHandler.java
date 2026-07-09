@@ -13,6 +13,9 @@ import reactor.core.publisher.Mono;
 
 import java.util.UUID;
 
+/**
+ * Описывает вложенный компонент Summarization Intent Handler, используемый в контуре универсального агентского workflow.
+ */
 @Service
 @RequiredArgsConstructor
 public class SummarizationIntentHandler implements IntentHandler {

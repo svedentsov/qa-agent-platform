@@ -17,7 +17,7 @@ class AgentRuntimeTrajectoryArtifactFactoryTest {
     private final AgentRuntimeTrajectoryArtifactFactory factory = new AgentRuntimeTrajectoryArtifactFactory();
 
     @Test
-    void summarizesNonStringEventNamesAndErrorTextThroughRuntimeHelper() {
+    void summarizesNonStringEventNamesAndErrorFieldsThroughRuntimeHelper() {
         AgentRuntimeTrajectoryArtifactFactory.AgentRuntimeTrajectoryArtifacts artifacts = factory.build(
                 UUID.randomUUID(),
                 UUID.randomUUID(),
@@ -28,7 +28,7 @@ class AgentRuntimeTrajectoryArtifactFactoryTest {
                 "assistant content",
                 List.of(Map.of(
                         "event", 101,
-                        "details", Map.of("message", "exception boom")
+                        "details", Map.of("errorType", "IllegalStateException")
                 )),
                 AgentContextReferences.empty()
         );
@@ -42,6 +42,44 @@ class AgentRuntimeTrajectoryArtifactFactoryTest {
         assertThat(artifacts.evalSummary().toMap())
                 .containsEntry("finalEvent", "101")
                 .containsEntry("containsError", true);
+    }
+
+    @Test
+    void ignoresErrorWordsInsideSuccessfulEvidenceContent() {
+        AgentRuntimeTrajectoryArtifactFactory.AgentRuntimeTrajectoryArtifacts artifacts = factory.build(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                InteractionMode.AGENT,
+                "Analyze the attached stack trace.",
+                "Root cause: StalePaymentSnapshotException.",
+                List.of(
+                        Map.of("event", "agent_runtime_decision", "details", Map.of("type", "CALL_RAG")),
+                        Map.of(
+                                "event", "agent_runtime_observation",
+                                "details", Map.of(
+                                        "status", "SUCCESS",
+                                        "details", Map.of(
+                                                "sourceCount", 1,
+                                                "terminalAnswer", true,
+                                                "sources", List.of(Map.of(
+                                                        "textSnippet", "ERROR java.lang.IllegalStateException Caused by StalePaymentSnapshotException"
+                                                ))
+                                        ),
+                                        "summary", "Root cause: StalePaymentSnapshotException"
+                                )
+                        ),
+                        Map.of("event", "agent_runtime_final_answer", "details", Map.of("answerLength", 42))
+                ),
+                AgentContextReferences.empty()
+        );
+
+        assertThat(artifacts.status()).isEqualTo("COMPLETED");
+        assertThat(artifacts.containsError()).isFalse();
+        assertThat(artifacts.evalSummary().toMap())
+                .containsEntry("failureFixture", false)
+                .containsEntry("containsError", false);
     }
 
     @Test

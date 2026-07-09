@@ -14,7 +14,7 @@ class ScheduledAgentRuntimeTraceDataReaderTest {
     @Test
     void readsTraceEventsAndNormalizesKeys() {
         Map<Object, Object> rawEvent = new LinkedHashMap<>();
-        rawEvent.put("event", "scheduled_agent_runtime_fallback");
+        rawEvent.put("event", "scheduled_agent_runtime_incomplete");
         rawEvent.put(42, "answer");
         rawEvent.put(null, "hidden");
 
@@ -25,7 +25,7 @@ class ScheduledAgentRuntimeTraceDataReaderTest {
         assertThat(trace).hasSize(1);
         assertThat(trace.getFirst())
                 .containsExactly(
-                        Map.entry("event", "scheduled_agent_runtime_fallback"),
+                        Map.entry("event", "scheduled_agent_runtime_incomplete"),
                         Map.entry("42", "answer")
                 );
     }

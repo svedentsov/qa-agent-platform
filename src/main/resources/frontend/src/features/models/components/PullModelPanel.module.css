@@ -33,7 +33,11 @@
 }
 
 .panel.open {
-    transform: translateX(0);
+    transform: translateX(0) !important;
+}
+
+.open {
+    transform: translateX(0) !important;
 }
 
 .header {

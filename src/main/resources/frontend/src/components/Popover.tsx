@@ -78,14 +78,17 @@ export const Popover: FC<PopoverProps> = ({ trigger, children, isOpen, onClose, 
     if (isOpen) {
       recalculatePosition();
       const triggerEl = triggerRef.current;
+      const contentEl = contentRef.current;
       const observer = new ResizeObserver(recalculatePosition);
       if (triggerEl) observer.observe(triggerEl);
+      if (contentEl) observer.observe(contentEl);
 
       window.addEventListener('resize', recalculatePosition);
       window.addEventListener('scroll', recalculatePosition, true);
 
       return () => {
         if (triggerEl) observer.unobserve(triggerEl);
+        if (contentEl) observer.unobserve(contentEl);
         window.removeEventListener('resize', recalculatePosition);
         window.removeEventListener('scroll', recalculatePosition, true);
       };

@@ -49,7 +49,7 @@ const signalsForScenario = (scenarioNumber: number): string[] => {
   if (scenarioNumber >= 71 && scenarioNumber <= 78) return ['PROMPT_USAGE', 'PROMPT_LIBRARY'];
   if (scenarioNumber >= 79 && scenarioNumber <= 80) return ['MODEL_SELECTION', 'GENERATION_STATS'];
   if (scenarioNumber >= 81 && scenarioNumber <= 90) return ['CHAT_HISTORY', 'BRANCHING'];
-  if (scenarioNumber === 96) return ['ERROR_HANDLING', 'agent_runtime_fallback'];
+  if (scenarioNumber === 96) return ['ERROR_HANDLING', 'agent_runtime_final_answer'];
   if (scenarioNumber >= 91 && scenarioNumber <= 96) return ['ERROR_HANDLING', 'RECOVERY'];
   if (scenarioNumber >= 97 && scenarioNumber <= 100) return ['UI_STATE', 'ACCESSIBILITY'];
   return ['CALL_AGENT', 'AGENT_MODE'];
@@ -163,7 +163,7 @@ const runtimeTraceFor = (scenario: Scenario) => [
     },
   },
   {
-    event: scenario.signals.includes('agent_runtime_fallback') ? 'agent_runtime_fallback' : 'agent_runtime_final_answer',
+    event: 'agent_runtime_final_answer',
     message: `${scenario.id} completed with signals ${scenario.signals.join(', ')}`,
     details: {
       scenarioId: scenario.id,

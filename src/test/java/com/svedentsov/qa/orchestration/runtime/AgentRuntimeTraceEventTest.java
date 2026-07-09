@@ -21,11 +21,11 @@ class AgentRuntimeTraceEventTest {
                         AgentRuntimeTraceEvent.WORKFLOW_FAILED,
                         AgentRuntimeTraceEvent.WORKFLOW_CANCELLED,
                         AgentRuntimeTraceEvent.AGENT_RUNTIME_STARTED,
+                        AgentRuntimeTraceEvent.AGENT_EXPERIENCE_MEMORY_RETRIEVED,
                         AgentRuntimeTraceEvent.AGENT_RUNTIME_DECISION,
                         AgentRuntimeTraceEvent.AGENT_RUNTIME_OBSERVATION,
                         AgentRuntimeTraceEvent.APPROVAL_REQUIRED,
                         AgentRuntimeTraceEvent.AGENT_RUNTIME_FINAL_ANSWER,
-                        AgentRuntimeTraceEvent.AGENT_RUNTIME_FALLBACK,
                         AgentRuntimeTraceEvent.AGENT_RUNTIME_FAILED,
                         AgentRuntimeTraceEvent.RUNTIME_PROMPT_CACHE_INVALIDATION_REFUSED,
                         AgentRuntimeTraceEvent.RUNTIME_RECOVERABLE_CHECKPOINT,
@@ -45,7 +45,7 @@ class AgentRuntimeTraceEventTest {
                         AgentRuntimeTraceEvent.AGENT_BACKGROUND_CHILD_RESULT_REENTERED,
                         AgentRuntimeTraceEvent.AGENT_TASK_BOARD_RESULT_REENTERED,
                         AgentRuntimeTraceEvent.SCHEDULED_AGENT_RUNTIME_RESULT,
-                        AgentRuntimeTraceEvent.SCHEDULED_AGENT_RUNTIME_FALLBACK
+                        AgentRuntimeTraceEvent.SCHEDULED_AGENT_RUNTIME_INCOMPLETE
                 );
         assertThat(events).allSatisfy(event -> assertThat(event).isNotBlank());
         assertThatThrownBy(() -> events.add("new_unreviewed_event"))

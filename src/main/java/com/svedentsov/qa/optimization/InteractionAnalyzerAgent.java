@@ -49,7 +49,7 @@ public class InteractionAnalyzerAgent implements ToolAgent {
 
                     Map<String, Long> frequentFailures = recentExecutions.stream()
                             .filter(exec -> exec.getStatus() == ExecutionState.Status.FAILED)
-                            .map(exec -> exec.getPlanSteps().get(exec.getCurrentStepIndex()).agentName())
+                            .map(this::failedAgentName)
                             .collect(Collectors.groupingBy(Function.identity(), Collectors.counting()));
 
                     InteractionAnalysisReport report = new InteractionAnalysisReport(frequentPairs, frequentFailures);
@@ -70,5 +70,15 @@ public class InteractionAnalyzerAgent implements ToolAgent {
         return java.util.stream.IntStream.range(0, steps.size() - 1)
                 .mapToObj(i -> steps.get(i).agentName() + " -> " + steps.get(i + 1).agentName())
                 .toList();
+    }
+
+    private String failedAgentName(ExecutionState execution) {
+        List<ComputableGraph.Node> steps = execution.getPlanSteps();
+        int index = execution.getCurrentStepIndex();
+        if (steps == null || steps.isEmpty() || index < 0 || index >= steps.size()) {
+            return "unknown";
+        }
+        String agentName = steps.get(index).agentName();
+        return agentName == null || agentName.isBlank() ? "unknown" : agentName;
     }
 }

@@ -3,7 +3,13 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AgentRuntimeTaskBoardPage } from './AgentRuntimeTaskBoardPage';
 import { api } from '../../api';
-import { AgentAsyncDelegationEntry, AgentRuntimeProcessEntry, AgentRuntimeTaskBoardSnapshot } from '../../types';
+import toast from 'react-hot-toast';
+import {
+  AgentAsyncDelegationEntry,
+  AgentRuntimeDiagnosticsResponse,
+  AgentRuntimeProcessEntry,
+  AgentRuntimeTaskBoardSnapshot,
+} from '../../types';
 
 const navigateMock = vi.hoisted(() => vi.fn());
 const routerState = vi.hoisted(() => ({
@@ -41,6 +47,7 @@ vi.mock('../../api', () => ({
     failAgentRuntimeTask: vi.fn(),
     listAgentAsyncDelegations: vi.fn(),
     listAgentRuntimeProcesses: vi.fn(),
+    getAgentRuntimeDiagnostics: vi.fn(),
     cancelAgentAsyncDelegation: vi.fn(),
     interruptAgentAsyncDelegation: vi.fn(),
     interruptAllAgentAsyncDelegations: vi.fn(),
@@ -152,6 +159,40 @@ function renderPage() {
 beforeEach(() => {
   vi.mocked(api.listAgentAsyncDelegations).mockResolvedValue([]);
   vi.mocked(api.listAgentRuntimeProcesses).mockResolvedValue([]);
+  vi.mocked(api.getAgentRuntimeDiagnostics).mockResolvedValue({
+    flags: {} as never,
+    limits: {} as never,
+    isolation: {
+      roles: [],
+      permissions: [],
+      authorizedTenantIds: [],
+      authorizedProjectIds: [],
+      capabilityProfile: 'AGENT',
+      requestSource: 'universal',
+      runtimeModeId: 'AGENT_DEFAULT',
+      runtimeModeFingerprint: 'mode_test123456',
+      runtimeModeSelectedBy: 'CAPABILITY_PROFILE',
+    },
+    catalog: {
+      generation: 1,
+      profile: 'AGENT',
+      builtAt: '2026-06-27T10:00:00Z',
+      visible: [],
+      deferrable: [],
+    },
+    runtimeMode: {
+      requestedModeId: '',
+      runtimeModeId: 'AGENT_DEFAULT',
+      displayName: 'Agent Default',
+      capabilityProfile: 'AGENT',
+      selectedBy: 'CAPABILITY_PROFILE',
+      fingerprint: 'mode_test123456',
+      fallbackFrom: '',
+      fallbackReason: '',
+      strictEnforcement: false,
+      policy: {},
+    },
+  });
 });
 
 afterEach(() => {
@@ -173,6 +214,8 @@ describe('AgentRuntimeTaskBoardPage', () => {
     renderPage();
 
     expect(await screen.findByText('Сохраняемая доска задач')).toBeTruthy();
+    expect(await screen.findByText('AGENT_DEFAULT')).toBeTruthy();
+    expect(await screen.findByText('mode_test123456')).toBeTruthy();
     expect(await screen.findByText('Доска выполнения - board-1')).toBeTruthy();
     expect(await screen.findByText('root-cause-analyzer')).toBeTruthy();
     expect((await screen.findAllByText('Зарезервирована')).length).toBeGreaterThan(0);
@@ -208,6 +251,112 @@ describe('AgentRuntimeTaskBoardPage', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /Вернуть просроченные/i }));
     await waitFor(() => expect(api.reclaimAgentRuntimeTaskLeases).toHaveBeenCalledWith('board-1', undefined));
+  });
+
+  it('copies runtime mode diagnostics from the fingerprint panel', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    });
+    vi.mocked(api.listAgentRuntimeTaskBoards).mockResolvedValue([snapshot.board]);
+    vi.mocked(api.getAgentRuntimeTaskBoardSnapshot).mockResolvedValue(snapshot);
+
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: /Скопировать диагностику режима/i }));
+
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Режим выполнения: AGENT_DEFAULT')));
+    expect(writeText.mock.calls[0][0]).toContain('Отпечаток: mode_test123456');
+    expect(writeText.mock.calls[0][0]).toContain('Выбран через: CAPABILITY_PROFILE');
+    expect(writeText.mock.calls[0][0]).toContain('Профиль: AGENT');
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Диагностика режима скопирована'));
+  });
+
+  it('previews requested runtime mode policy and approval gates', async () => {
+    const diagnosticsFor = (runtimeModeId = 'AGENT_DEFAULT'): AgentRuntimeDiagnosticsResponse => ({
+      flags: {} as never,
+      limits: {} as never,
+      isolation: {
+        roles: [],
+        permissions: [],
+        authorizedTenantIds: [],
+        authorizedProjectIds: [],
+        capabilityProfile: 'AGENT',
+        requestSource: 'universal',
+        runtimeModeId,
+        runtimeModeFingerprint: runtimeModeId === 'ARCHITECT_PLAN' ? 'mode_architect123' : 'mode_test123456',
+        runtimeModeSelectedBy: runtimeModeId === 'ARCHITECT_PLAN' ? 'USER_REQUEST' : 'CAPABILITY_PROFILE',
+      },
+      catalog: {
+        generation: 1,
+        profile: 'AGENT',
+        builtAt: '2026-06-27T10:00:00Z',
+        visible: [],
+        deferrable: [],
+        runtimeMode: {
+          id: runtimeModeId,
+          displayName: runtimeModeId === 'ARCHITECT_PLAN' ? 'Architect Plan' : 'Agent Default',
+          persona: { readOnlyByDefault: runtimeModeId === 'ARCHITECT_PLAN' },
+          decisions: { allowedDecisionTypes: [], deniedDecisionTypes: [] },
+          capabilities: {
+            allowedTypes: runtimeModeId === 'ARCHITECT_PLAN' ? ['RUNTIME_ACTION', 'SYSTEM_AGENT', 'RAG'] : ['RUNTIME_ACTION', 'SYSTEM_AGENT'],
+            deniedNames: [],
+            deniedTags: [],
+            allowCustomAgents: runtimeModeId !== 'ARCHITECT_PLAN',
+            allowPipelines: runtimeModeId !== 'ARCHITECT_PLAN',
+            allowExternalIntegrations: runtimeModeId !== 'ARCHITECT_PLAN',
+            allowWriteScopes: runtimeModeId !== 'ARCHITECT_PLAN',
+          },
+          approval: {
+            requireApprovalForAnySideEffect: runtimeModeId === 'ARCHITECT_PLAN',
+            requireApprovalForExternalIntegration: true,
+            requireApprovalForWriteScope: true,
+            requireApprovalForHighRisk: true,
+          },
+          mutations: {
+            allowMemoryProposals: runtimeModeId === 'ARCHITECT_PLAN',
+            allowSkillUpdateProposals: runtimeModeId === 'ARCHITECT_PLAN',
+            allowDirectMemoryMutation: false,
+            allowDirectSkillMutation: false,
+          },
+        },
+      },
+      runtimeMode: {
+        requestedModeId: runtimeModeId === 'AGENT_DEFAULT' ? '' : runtimeModeId,
+        runtimeModeId,
+        displayName: runtimeModeId === 'ARCHITECT_PLAN' ? 'Architect Plan' : 'Agent Default',
+        capabilityProfile: 'AGENT',
+        selectedBy: runtimeModeId === 'ARCHITECT_PLAN' ? 'USER_REQUEST' : 'CAPABILITY_PROFILE',
+        fingerprint: runtimeModeId === 'ARCHITECT_PLAN' ? 'mode_architect123' : 'mode_test123456',
+        fallbackFrom: '',
+        fallbackReason: '',
+        strictEnforcement: true,
+        policy: {},
+      },
+    });
+
+    vi.mocked(api.listAgentRuntimeTaskBoards).mockResolvedValue([snapshot.board]);
+    vi.mocked(api.getAgentRuntimeTaskBoardSnapshot).mockResolvedValue(snapshot);
+    vi.mocked(api.getAgentRuntimeDiagnostics).mockImplementation((params) => (
+      Promise.resolve(diagnosticsFor(params?.runtimeModeId || 'AGENT_DEFAULT'))
+    ));
+
+    renderPage();
+
+    expect((await screen.findAllByText('Agent Default')).length).toBeGreaterThan(0);
+    fireEvent.change(await screen.findByLabelText('Выбор режима диагностики'), {
+      target: { value: 'ARCHITECT_PLAN' },
+    });
+
+    expect((await screen.findAllByText('Architect Plan')).length).toBeGreaterThan(0);
+    expect(await screen.findByText('mode_architect123')).toBeTruthy();
+    expect(await screen.findByText(/Прямые записи отключены режимом/i)).toBeTruthy();
+    expect(await screen.findByText(/Требуется подтверждение: любой побочный эффект, внешнюю интеграцию, область записи, высокий риск/i)).toBeTruthy();
+    await waitFor(() => expect(api.getAgentRuntimeDiagnostics).toHaveBeenLastCalledWith(expect.objectContaining({
+      profile: 'AGENT',
+      runtimeModeId: 'ARCHITECT_PLAN',
+    })));
   });
 
   it('shows async delegation handles and sends cancel/interrupt commands through the UI', async () => {

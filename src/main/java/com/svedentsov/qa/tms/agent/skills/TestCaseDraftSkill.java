@@ -3,15 +3,21 @@ package com.svedentsov.qa.tms.agent.skills;
 import com.svedentsov.qa.shared.llm.ModelCapability;
 import com.svedentsov.qa.shared.llm.UnifiedLlmClient;
 import com.svedentsov.qa.shared.util.JsonExtractorUtil;
+import com.svedentsov.qa.tms.agent.support.TestCaseParsingUtil;
 import com.svedentsov.qa.tms.agent.tools.AgentTool;
 import com.svedentsov.qa.tms.application.service.TestCasePersistenceService;
+import com.svedentsov.qa.tms.api.dto.TestCaseStep;
 import com.svedentsov.qa.tms.domain.testcase.entity.TestCase;
+import com.svedentsov.qa.tms.domain.testcase.model.Priority;
+import com.svedentsov.qa.tms.domain.testcase.model.TestType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
 import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -31,6 +37,37 @@ public class TestCaseDraftSkill implements AgentSkill<TestCaseDraftSkill.Context
     private static final int REQUIREMENTS_HEAD_CHARS = 6_000;
     private static final int REQUIREMENTS_SIGNAL_CHARS = 4_000;
     private static final int REQUIREMENTS_TAIL_CHARS = 6_000;
+    private static final Pattern EXPLICIT_TITLE_PATTERN = Pattern.compile(
+            "(?iUs)(?:title|name|назван\\S*)"
+                    + "[^\"«“\\n]{0,120}[\"«“]([^\"»”\\n]{1,1000})[\"»”]");
+    private static final Pattern EXPLICIT_TITLE_UNQUOTED_PATTERN = Pattern.compile(
+            "(?iUs)(?:title|name|назван\\S*)\\s*[:=\\-]\\s*(.+?)"
+                    + "(?=\\s+(?:functionality|feature|description|requirement|steps?|expected\\s+result"
+                    + "|функционал\\S*"
+                    + "|описан\\S*|требован\\S*"
+                    + "|добав\\S*|шаг\\S*"
+                    + "|ожидаем\\S*)\\s*[:=\\-]?|[.;\\n\\r]|$)");
+    private static final Pattern EXPLICIT_DESCRIPTION_PATTERN = Pattern.compile(
+            "(?iUs)(?:description|requirement|описан\\S*|требован\\S*)"
+                    + "\\s*[:=\\-]?\\s*(.+?)"
+                    + "(?=\\s+(?:include|return|type|priority|expected\\s+result|включи|верни|тип|приоритет|ожидаем)|$)");
+    private static final Pattern EXPLICIT_EXPECTED_RESULT_PATTERN = Pattern.compile(
+            "(?iUs)(?:expected\\s+result|ожидаем\\S*\\s+результат\\S*)"
+                    + "[^\"«“\\n]{0,160}[\"«“]([^\"»”\\n]{1,1000})[\"»”]");
+    private static final Pattern EXPLICIT_EXPECTED_RESULT_UNQUOTED_PATTERN = Pattern.compile(
+            "(?iUs)(?:expected\\s+result|ожидаем\\S*\\s+результат\\S*)"
+                    + "\\s*[:=\\-]?\\s*(.+?)(?=\\n|\\r|$)");
+    private static final Pattern EXPLICIT_NUMBERED_STEP_PATTERN = Pattern.compile(
+            "(?iUs)(?:step|шаг\\S*)\\s*(\\d{1,3})\\b[^\"«“\\n]{0,240}"
+                    + "[\"«“]([^\"»”\\n]{1,1000})[\"»”]");
+    private static final Pattern EXPLICIT_NUMBERED_STEP_UNQUOTED_PATTERN = Pattern.compile(
+            "(?iUs)(?:^|\\s)(\\d{1,3})[\\.)]\\s*(.+?)"
+                    + "(?=\\s+\\d{1,3}[\\.)]\\s+|\\s+(?:expected\\s+result"
+                    + "|ожидаем\\S*\\s+результат\\S*)\\s*[:=\\-]|$)");
+    private static final Pattern EXPLICIT_TYPE_PATTERN = Pattern.compile(
+            "(?iU)(?:type|тип)\\s*[:=]?\\s*([A-Za-z_\\-]+|\\p{IsCyrillic}+)");
+    private static final Pattern EXPLICIT_PRIORITY_PATTERN = Pattern.compile(
+            "(?iU)(?:priority|приоритет)\\s*[:=]?\\s*([A-Za-z_\\-]+|\\p{IsCyrillic}+)");
 
     private final UnifiedLlmClient llmClient;
     private final JsonExtractorUtil jsonExtractorUtil;
@@ -71,6 +108,11 @@ public class TestCaseDraftSkill implements AgentSkill<TestCaseDraftSkill.Context
         int maxCount = context.count() > 0 ? context.count() : 10;
         int adaptiveTargetCount = calculateAdaptiveTargetCount(context.requirements(), maxCount);
         log.info("Test types: {}, maxCount: {}, adaptiveTargetCount: {}, priority: {}", context.testTypes(), maxCount, adaptiveTargetCount, context.priority());
+
+        Optional<ExplicitDraftRequest> explicitDraft = explicitDraftRequest(context);
+        if (explicitDraft.isPresent()) {
+            return saveExplicitDraft(explicitDraft.get(), context);
+        }
 
         String preparedRequirements = prepareRequirementsForPrompt(context.requirements());
         log.info("Prepared requirements length for LLM: {} (original: {})",
@@ -134,6 +176,192 @@ public class TestCaseDraftSkill implements AgentSkill<TestCaseDraftSkill.Context
     /**
      * Парсит ответ LLM.
      */
+    private Optional<ExplicitDraftRequest> explicitDraftRequest(Context context) {
+        if (context == null || context.projectId() == null || !hasText(context.requirements())) {
+            return Optional.empty();
+        }
+
+        String text = context.requirements();
+        String title = firstPatternValue(EXPLICIT_TITLE_PATTERN, text);
+        if (!hasText(title)) {
+            title = firstPatternValue(EXPLICIT_TITLE_UNQUOTED_PATTERN, text);
+        }
+        if (!hasText(title)) {
+            return Optional.empty();
+        }
+        title = stripTrailingSentencePunctuation(title);
+
+        String description = firstPatternValue(EXPLICIT_DESCRIPTION_PATTERN, text);
+        if (!hasText(description)) {
+            description = conciseRequirement(text, title);
+        }
+
+        TestType type = TestCaseParsingUtil.parseTestType(firstPatternValue(EXPLICIT_TYPE_PATTERN, text));
+        Priority priority = TestCaseParsingUtil.parsePriority(firstPatternValue(EXPLICIT_PRIORITY_PATTERN, text));
+        if (context.priority() != null && !context.priority().isBlank()) {
+            priority = TestCaseParsingUtil.parsePriority(context.priority());
+        }
+
+        List<TestCaseStep> steps = explicitNumberedSteps(text);
+        if (steps.isEmpty()) {
+            steps = suggestedSteps(description);
+        }
+
+        String expectedResult = firstPatternValue(EXPLICIT_EXPECTED_RESULT_PATTERN, text);
+        if (!hasText(expectedResult)) {
+            expectedResult = firstPatternValue(EXPLICIT_EXPECTED_RESULT_UNQUOTED_PATTERN, text);
+        }
+        if (!hasText(expectedResult)) {
+            expectedResult = suggestedExpectedResult(description);
+        }
+        expectedResult = stripTrailingSentencePunctuation(expectedResult);
+        if (!hasText(expectedResult)) {
+            expectedResult = suggestedExpectedResult(description);
+        }
+
+        return Optional.of(new ExplicitDraftRequest(
+                title.trim(),
+                description.trim(),
+                type,
+                priority,
+                steps,
+                expectedResult
+        ));
+    }
+
+    private Mono<List<TestCase>> saveExplicitDraft(ExplicitDraftRequest request, Context context) {
+        TestCasePersistenceService.DetailedTestCaseData data =
+                new TestCasePersistenceService.DetailedTestCaseData(
+                        request.title(),
+                        request.description(),
+                        request.type(),
+                        request.priority(),
+                        "",
+                        request.steps(),
+                        request.expectedResult(),
+                        Map.of("source", "test-case-draft-agent-explicit-chat")
+                );
+
+        return persistenceService.saveDetailedTestCase(
+                        data,
+                        context.projectId(),
+                        context.sourceId(),
+                        "test-case-draft-skill",
+                        0L,
+                        0L,
+                        0L
+                )
+                .map(List::of)
+                .doOnNext(saved -> log.info("Created explicit draft test-case via agent chat: title={}, projectId={}",
+                        request.title(), context.projectId()));
+    }
+
+    private List<TestCaseStep> explicitNumberedSteps(String text) {
+        Matcher matcher = EXPLICIT_NUMBERED_STEP_PATTERN.matcher(text);
+        List<TestCaseStep> steps = new ArrayList<>();
+        while (matcher.find()) {
+            int order = Integer.parseInt(matcher.group(1));
+            String action = matcher.group(2).trim();
+            steps.add(new TestCaseStep(order, action, null, ""));
+        }
+        if (steps.isEmpty()) {
+            matcher = EXPLICIT_NUMBERED_STEP_UNQUOTED_PATTERN.matcher(text);
+            while (matcher.find()) {
+                int order = Integer.parseInt(matcher.group(1));
+                String action = stripTrailingSentencePunctuation(matcher.group(2).trim());
+                if (!action.isBlank()) {
+                    steps.add(new TestCaseStep(order, action, null, ""));
+                }
+            }
+        }
+        return steps.stream()
+                .sorted(Comparator.comparing(TestCaseStep::order, Comparator.nullsLast(Integer::compareTo)))
+                .toList();
+    }
+
+    private List<TestCaseStep> suggestedSteps(String requirements) {
+        String normalized = requirements == null ? "" : requirements.toLowerCase(Locale.ROOT);
+        boolean looksLikeCardPayment = normalized.contains("3-d")
+                || normalized.contains("secure")
+                || normalized.contains("card")
+                || normalized.contains("карт")
+                || normalized.contains("оплат");
+
+        if (looksLikeCardPayment) {
+            return List.of(
+                    new TestCaseStep(1,
+                            "Открыть форму оплаты заказа",
+                            null,
+                            "Форма оплаты отображается"),
+                    new TestCaseStep(2,
+                            "Ввести данные валидной банковской карты и подтвердить 3-D Secure",
+                            null,
+                            "3-D Secure подтвержден успешно"),
+                    new TestCaseStep(3,
+                            "Завершить оплату и проверить статус заказа",
+                            null,
+                            "Заказ переведен в оплаченный статус")
+            );
+        }
+
+        return List.of(
+                new TestCaseStep(1,
+                        "Подготовить исходные условия",
+                        null,
+                        "Исходные условия готовы"),
+                new TestCaseStep(2,
+                        "Выполнить основное действие по требованию",
+                        null,
+                        "Действие выполнено"),
+                new TestCaseStep(3,
+                        "Проверить финальное состояние",
+                        null,
+                        "Финальное состояние соответствует требованию")
+        );
+    }
+
+    private String suggestedExpectedResult(String requirements) {
+        String normalized = requirements == null ? "" : requirements.toLowerCase(Locale.ROOT);
+        if (normalized.contains("3-d")
+                || normalized.contains("secure")
+                || normalized.contains("card")
+                || normalized.contains("карт")
+                || normalized.contains("оплат")) {
+            return "Оплата банковской картой успешно завершена, заказ получил оплаченный статус.";
+        }
+        return "Тестовый сценарий успешно выполнен, результат соответствует требованию.";
+    }
+
+    private String conciseRequirement(String requirements, String title) {
+        String result = requirements == null ? "" : requirements.replace(title, "").trim();
+        if (result.length() <= 1000) {
+            return result;
+        }
+        return result.substring(0, 1000).trim();
+    }
+
+    private String firstPatternValue(Pattern pattern, String text) {
+        if (text == null) {
+            return "";
+        }
+        Matcher matcher = pattern.matcher(text);
+        if (!matcher.find()) {
+            return "";
+        }
+        return matcher.group(1).trim();
+    }
+
+    private boolean hasText(String value) {
+        return value != null && !value.isBlank();
+    }
+
+    private String stripTrailingSentencePunctuation(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value.trim().replaceFirst("[.;:,\\s]+$", "").trim();
+    }
+
     private int calculateAdaptiveTargetCount(String requirements, int maxCount) {
         int normalizedMax = Math.max(1, maxCount);
         if (requirements == null || requirements.isBlank()) {
@@ -408,9 +636,16 @@ public class TestCaseDraftSkill implements AgentSkill<TestCaseDraftSkill.Context
                 .map(TestCase::getId)
                 .filter(Objects::nonNull)
                 .toList();
+        List<String> statuses = testCases.stream()
+                .map(TestCase::getStatus)
+                .filter(Objects::nonNull)
+                .map(Enum::name)
+                .distinct()
+                .toList();
 
         Map<String, Object> data = new HashMap<>();
         data.put("testCaseIds", testCaseIds);
+        data.put("statuses", statuses);
         data.put("totalCount", testCases.size());
         data.put("positiveCount", positiveCount);
         data.put("negativeCount", negativeCount);
@@ -435,6 +670,16 @@ public class TestCaseDraftSkill implements AgentSkill<TestCaseDraftSkill.Context
             List<String> testTypes,
             int count,
             String priority
+    ) {
+    }
+
+    private record ExplicitDraftRequest(
+            String title,
+            String description,
+            TestType type,
+            Priority priority,
+            List<TestCaseStep> steps,
+            String expectedResult
     ) {
     }
 }

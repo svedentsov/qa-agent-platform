@@ -156,5 +156,6 @@ export interface ChatSession {
   chatName: string;
   lastMessageContent?: string;
   lastMessageTimestamp?: string;
+  pinned?: boolean;
   activeBranches?: Record<string, string>;
 }

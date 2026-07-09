@@ -1,16 +1,25 @@
 package com.svedentsov.qa.orchestration.runtime;
 
+import com.svedentsov.qa.orchestration.runtime.execution.CapabilityExecutionEngine;
+
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
+
 import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.orchestration.config.AgentWorkflowProperties;
 import com.svedentsov.qa.orchestration.dto.InteractionMode;
 import com.svedentsov.qa.orchestration.dto.UniversalRequest;
+import com.svedentsov.qa.orchestration.memory.AgentExperienceRetrievedRecord;
+import com.svedentsov.qa.orchestration.memory.AgentExperienceRuntimeMemoryBlock;
 import com.svedentsov.qa.orchestration.runtime.control.AgentRuntimeControlCommand;
 import com.svedentsov.qa.orchestration.runtime.control.AgentRuntimeControlCommandType;
 import com.svedentsov.qa.orchestration.runtime.control.AgentRuntimeControlInbox;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalog;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalogRequest;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalogService;
-import com.svedentsov.qa.shared.llm.ModelCapability;
+import com.svedentsov.qa.orchestration.runtime.loop.AgentConversationLoop;
+import com.svedentsov.qa.orchestration.runtime.mode.AgentRuntimeModeRegistry;
+import com.svedentsov.qa.orchestration.runtime.planning.AgentRuntimePlanner;
+import com.svedentsov.qa.orchestration.runtime.planning.AgentRuntimePlannerRepairException;
 import com.svedentsov.qa.shared.llm.UnifiedLlmClient;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -120,7 +129,7 @@ class AgentRuntimeServiceTest {
 
         StepVerifier.create(service.run(request, context, taskId))
                 .assertNext(result -> {
-                    assertThat(result.fallbackToWorkflow()).isFalse();
+                    assertThat(result.completed()).isTrue();
                     assertThat(result.finalAnswer()).isEqualTo("Runtime done");
                     assertThat(result.observations()).containsExactly(observation);
                     assertThat(result.observations().getFirst().messageLike())
@@ -152,6 +161,72 @@ class AgentRuntimeServiceTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void recordsExperienceMemoryTraceWithoutRawMemoryContent() {
+        AgentWorkflowProperties properties = new AgentWorkflowProperties();
+        properties.setRuntimeLoopEnabled(true);
+        AgentRuntimeService service = service(properties);
+        UniversalRequest request = request();
+        UUID recordId = UUID.randomUUID();
+        AgentExperienceRuntimeMemoryBlock memoryBlock = new AgentExperienceRuntimeMemoryBlock(
+                true,
+                List.of(new AgentExperienceRetrievedRecord(
+                        recordId,
+                        "SECRET_MEMORY_TITLE",
+                        "SECRET_MEMORY_SUMMARY",
+                        "SECRET_MEMORY_LESSON",
+                        0.91d,
+                        0.82d,
+                        List.of("trajectory:memory"),
+                        List.of("same_runtime_mode")
+                )),
+                180,
+                List.of(Map.of("reason", "low_confidence"), Map.of("reason", "scope_mismatch")),
+                "SECRET_MEMORY_INSTRUCTION"
+        );
+        AgentContext context = new AgentContext(Map.of(
+                "query", request.query(),
+                AgentTurnContextBuilder.CAPABILITY_PROFILE_KEY, "AGENT",
+                AgentTurnContextBuilder.RUNTIME_MODE_ID_KEY, AgentRuntimeModeRegistry.TMS_WORKER,
+                AgentTurnContextBuilder.EXPERIENCE_MEMORY_KEY, memoryBlock
+        ));
+
+        when(catalogService.build(any(AgentCapabilityCatalogRequest.class))).thenReturn(catalog());
+        when(planner.decide(any(AgentRuntimeState.class))).thenReturn(Mono.just(AgentRuntimeDecision.finalAnswer("memory aware answer")));
+
+        StepVerifier.create(service.run(request, context, UUID.randomUUID()))
+                .assertNext(result -> {
+                    assertThat(result.completed()).isTrue();
+                    assertThat(result.finalAnswer()).isEqualTo("memory aware answer");
+                    assertThat(result.trace()).extracting(event -> event.get("event"))
+                            .containsExactly(
+                                    AgentRuntimeTraceEvent.AGENT_RUNTIME_STARTED,
+                                    AgentRuntimeTraceEvent.AGENT_EXPERIENCE_MEMORY_RETRIEVED,
+                                    AgentRuntimeTraceEvent.AGENT_RUNTIME_DECISION,
+                                    AgentRuntimeTraceEvent.AGENT_RUNTIME_FINAL_ANSWER
+                            );
+                    Map<String, Object> memoryDetails = (Map<String, Object>) result.trace().get(1).get("details");
+                    assertThat(memoryDetails)
+                            .containsEntry("retrievalEnabled", true)
+                            .containsEntry("recordCount", 1)
+                            .containsEntry("tokenEstimate", 180)
+                            .containsEntry("omittedCount", 2)
+                            .containsEntry("runtimeModeId", AgentRuntimeModeRegistry.TMS_WORKER);
+                    assertThat((List<String>) memoryDetails.get("recordIds")).containsExactly(recordId.toString());
+                    assertThat((List<String>) memoryDetails.get("omittedReasons"))
+                            .containsExactly("low_confidence", "scope_mismatch");
+                    assertThat(result.trace().toString())
+                            .doesNotContain("SECRET_MEMORY_TITLE")
+                            .doesNotContain("SECRET_MEMORY_SUMMARY")
+                            .doesNotContain("SECRET_MEMORY_LESSON")
+                            .doesNotContain("SECRET_MEMORY_INSTRUCTION");
+                })
+                .verifyComplete();
+
+        verifyNoInteractions(executionEngine);
+    }
+
+    @Test
     void fallsBackBeforePlannerWhenEstimatedTokenBudgetIsExceeded() {
         AgentWorkflowProperties properties = new AgentWorkflowProperties();
         properties.setRuntimeLoopEnabled(true);
@@ -164,12 +239,12 @@ class AgentRuntimeServiceTest {
 
         StepVerifier.create(service.run(request, context, UUID.randomUUID()))
                 .assertNext(result -> {
-                    assertThat(result.fallbackToWorkflow()).isFalse();
+                    assertThat(result.completed()).isTrue();
                     assertThat(result.finalAnswer())
                             .contains("Оценочный токен-бюджет агентского режима превышен")
                             .contains("Сократите запрос");
                     assertThat(result.trace()).extracting(event -> event.get("event"))
-                            .containsExactly("agent_runtime_started", "agent_runtime_fallback");
+                            .containsExactly("agent_runtime_started", "agent_runtime_final_answer");
                     assertThat(result.trace().getLast().get("details").toString())
                             .contains("tokenBudgetExceeded=true")
                             .contains("estimatedInputTokens")
@@ -212,10 +287,10 @@ class AgentRuntimeServiceTest {
 
         StepVerifier.create(service.run(request, context, UUID.randomUUID()))
                 .assertNext(result -> {
-                    assertThat(result.fallbackToWorkflow()).isFalse();
+                    assertThat(result.completed()).isTrue();
                     assertThat(result.finalAnswer()).contains("выбранный контекст");
                     assertThat(result.trace()).extracting(event -> event.get("event"))
-                            .containsExactly("agent_runtime_started", "agent_runtime_fallback");
+                            .containsExactly("agent_runtime_started", "agent_runtime_final_answer");
                     assertThat(result.trace().getLast().get("details").toString())
                             .contains("tokenBudgetExceeded=true")
                             .contains("estimatedInputTokens")
@@ -310,7 +385,7 @@ class AgentRuntimeServiceTest {
     }
 
     @Test
-    void returnsFallbackWhenPlannerDelegatesToWorkflow() {
+    void returnsControlledAnswerWhenPlannerDelegatesToWorkflow() {
         AgentWorkflowProperties properties = new AgentWorkflowProperties();
         properties.setRuntimeLoopEnabled(true);
         AgentRuntimeService service = service(properties);
@@ -318,13 +393,14 @@ class AgentRuntimeServiceTest {
         AgentContext context = new AgentContext(Map.of("query", request.query()));
 
         when(catalogService.build(any(AgentCapabilityCatalogRequest.class))).thenReturn(catalog());
-        when(planner.decide(any(AgentRuntimeState.class))).thenReturn(Mono.just(AgentRuntimeDecision.fallback("no explicit agent")));
+        when(planner.decide(any(AgentRuntimeState.class))).thenReturn(Mono.just(AgentRuntimeDecision.controlledStop("no explicit agent")));
 
         StepVerifier.create(service.run(request, context, UUID.randomUUID()))
                 .assertNext(result -> {
-                    assertThat(result.fallbackToWorkflow()).isTrue();
+                    assertThat(result.completed()).isTrue();
+                    assertThat(result.finalAnswer()).contains("Агентский режим активен");
                     assertThat(result.trace()).extracting(event -> event.get("event"))
-                            .contains("agent_runtime_fallback");
+                            .contains("agent_runtime_final_answer");
                 })
                 .verifyComplete();
 
@@ -332,7 +408,7 @@ class AgentRuntimeServiceTest {
     }
 
     @Test
-    void returnsControlledFallbackAnswerWhenDirectAnswerFails() {
+    void returnsControlledFallbackAnswerWhenModelPlannerCannotSelectAction() {
         AgentWorkflowProperties properties = new AgentWorkflowProperties();
         properties.setRuntimeLoopEnabled(true);
         properties.setRuntimeModelPlannerEnabled(true);
@@ -341,23 +417,23 @@ class AgentRuntimeServiceTest {
         AgentContext context = new AgentContext(Map.of("query", request.query()));
 
         when(catalogService.build(any(AgentCapabilityCatalogRequest.class))).thenReturn(catalog());
-        when(llmClient.call(org.mockito.ArgumentMatchers.contains(request.query()), org.mockito.ArgumentMatchers.eq(ModelCapability.BALANCED)))
-                .thenReturn(Mono.error(new RuntimeException("прямой ответ не выполнен")));
+        when(planner.decide(any(AgentRuntimeState.class)))
+                .thenReturn(Mono.just(AgentRuntimeDecision.controlledStop("model planner unavailable")));
 
         StepVerifier.create(service.run(request, context, UUID.randomUUID()))
                 .assertNext(result -> {
-                    assertThat(result.fallbackToWorkflow()).isFalse();
+                    assertThat(result.completed()).isTrue();
                     assertThat(result.finalAnswer()).contains("Агентский режим активен");
                     assertThat(result.trace()).extracting(event -> event.get("event"))
                             .contains("agent_runtime_final_answer");
                 })
                 .verifyComplete();
 
-        verifyNoInteractions(planner, executionEngine);
+        verifyNoInteractions(executionEngine);
     }
 
     @Test
-    void returnsDirectAnswerForSimpleModelPlannedTurn() {
+    void returnsModelPlannedFinalAnswerForSimpleTurn() {
         AgentWorkflowProperties properties = new AgentWorkflowProperties();
         properties.setRuntimeLoopEnabled(true);
         properties.setRuntimeModelPlannerEnabled(true);
@@ -366,12 +442,12 @@ class AgentRuntimeServiceTest {
         AgentContext context = new AgentContext(Map.of("query", request.query()));
 
         when(catalogService.build(any(AgentCapabilityCatalogRequest.class))).thenReturn(catalog());
-        when(llmClient.call(org.mockito.ArgumentMatchers.contains(request.query()), org.mockito.ArgumentMatchers.eq(ModelCapability.BALANCED)))
-                .thenReturn(Mono.just("Direct runtime answer"));
+        when(planner.decide(any(AgentRuntimeState.class)))
+                .thenReturn(Mono.just(AgentRuntimeDecision.finalAnswer("Direct runtime answer")));
 
         StepVerifier.create(service.run(request, context, UUID.randomUUID()))
                 .assertNext(result -> {
-                    assertThat(result.fallbackToWorkflow()).isFalse();
+                    assertThat(result.completed()).isTrue();
                     assertThat(result.finalAnswer()).isEqualTo("Direct runtime answer");
                     assertThat(result.trace()).extracting(event -> event.get("event"))
                             .containsExactly(
@@ -382,11 +458,11 @@ class AgentRuntimeServiceTest {
                 })
                 .verifyComplete();
 
-        verifyNoInteractions(planner, executionEngine);
+        verifyNoInteractions(executionEngine);
     }
 
     @Test
-    void fallsBackBeforeExecutionWhenAgentCallBudgetIsExhausted() {
+    void returnsControlledAnswerBeforeExecutionWhenAgentCallBudgetIsExhausted() {
         AgentWorkflowProperties properties = new AgentWorkflowProperties();
         properties.setRuntimeLoopEnabled(true);
         properties.setRuntimeMaxAgentCalls(0);
@@ -401,9 +477,10 @@ class AgentRuntimeServiceTest {
 
         StepVerifier.create(service.run(request, context, UUID.randomUUID()))
                 .assertNext(result -> {
-                    assertThat(result.fallbackToWorkflow()).isTrue();
+                    assertThat(result.completed()).isTrue();
+                    assertThat(result.finalAnswer()).contains("Лимит вызовов возможностей");
                     assertThat(result.trace()).extracting(event -> event.get("event"))
-                            .contains("agent_runtime_fallback");
+                            .contains("agent_runtime_final_answer");
                 })
                 .verifyComplete();
 
@@ -439,12 +516,57 @@ class AgentRuntimeServiceTest {
 
         StepVerifier.create(service.run(request, context, UUID.randomUUID()))
                 .assertNext(result -> {
-                    assertThat(result.fallbackToWorkflow()).isFalse();
+                    assertThat(result.completed()).isTrue();
                     assertThat(result.finalAnswer()).isEqualTo("Восстановлено после исправления решения планировщика.");
                     assertThat(result.observations()).hasSize(1);
                     assertThat(result.trace()).extracting(event -> event.get("event"))
                             .containsExactly(
                                     "agent_runtime_started",
+                                    "agent_runtime_observation",
+                                    "agent_runtime_decision",
+                                    "agent_runtime_final_answer"
+                            );
+                })
+                .verifyComplete();
+
+        verifyNoInteractions(executionEngine);
+    }
+
+    @Test
+    void continuesPlannerRepairRetriesWithinIterationBudget() {
+        AgentWorkflowProperties properties = new AgentWorkflowProperties();
+        properties.setRuntimeLoopEnabled(true);
+        properties.setRuntimeMaxIterations(4);
+        AgentRuntimeService service = service(properties);
+        UniversalRequest request = request();
+        AgentContext context = new AgentContext(Map.of("query", request.query()));
+        AtomicInteger plannerCalls = new AtomicInteger();
+
+        when(catalogService.build(any(AgentCapabilityCatalogRequest.class))).thenReturn(catalog());
+        when(planner.decide(any(AgentRuntimeState.class))).thenAnswer(invocation -> {
+            AgentRuntimeState state = invocation.getArgument(0);
+            int call = plannerCalls.getAndIncrement();
+            if (call < 2) {
+                return Mono.error(new AgentRuntimePlannerRepairException(
+                        "Planner repair " + call,
+                        Map.of("attempt", call)
+                ));
+            }
+            assertThat(state.observations()).hasSize(2);
+            assertThat(state.observations())
+                    .allMatch(observation -> "RUNTIME_PLANNER_REPAIR".equals(observation.capabilityName()));
+            return Mono.just(AgentRuntimeDecision.finalAnswer("Recovered after two planner repairs."));
+        });
+
+        StepVerifier.create(service.run(request, context, UUID.randomUUID()))
+                .assertNext(result -> {
+                    assertThat(result.completed()).isTrue();
+                    assertThat(result.finalAnswer()).isEqualTo("Recovered after two planner repairs.");
+                    assertThat(result.observations()).hasSize(2);
+                    assertThat(result.trace()).extracting(event -> event.get("event"))
+                            .containsExactly(
+                                    "agent_runtime_started",
+                                    "agent_runtime_observation",
                                     "agent_runtime_observation",
                                     "agent_runtime_decision",
                                     "agent_runtime_final_answer"
@@ -488,7 +610,7 @@ class AgentRuntimeServiceTest {
 
         StepVerifier.create(service.run(request, context, UUID.randomUUID()))
                 .assertNext(result -> {
-                    assertThat(result.fallbackToWorkflow()).isFalse();
+                    assertThat(result.completed()).isTrue();
                     assertThat(result.finalAnswer()).isEqualTo("Steer applied.");
                     assertThat(result.observations()).hasSize(1);
                     assertThat(result.trace()).extracting(event -> event.get("event"))
@@ -526,7 +648,7 @@ class AgentRuntimeServiceTest {
 
         StepVerifier.create(service.run(request, context, taskId))
                 .assertNext(result -> {
-                    assertThat(result.fallbackToWorkflow()).isFalse();
+                    assertThat(result.completed()).isTrue();
                     assertThat(result.finalAnswer()).contains("прерван");
                     assertThat(result.observations()).hasSize(1);
                     assertThat(result.trace()).extracting(event -> event.get("event"))

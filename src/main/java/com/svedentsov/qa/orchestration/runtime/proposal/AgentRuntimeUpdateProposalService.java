@@ -2,8 +2,13 @@ package com.svedentsov.qa.orchestration.runtime.proposal;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeLogSanitizer;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeRedactor;
+import com.svedentsov.qa.orchestration.runtime.learning.AgentLearningCandidateService;
+import com.svedentsov.qa.orchestration.runtime.learning.AgentLearningProperties;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.r2dbc.core.R2dbcEntityTemplate;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
@@ -23,11 +28,23 @@ import java.util.UUID;
  */
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class AgentRuntimeUpdateProposalService {
 
     private final AgentRuntimeUpdateProposalRepository repository;
     private final R2dbcEntityTemplate entityTemplate;
     private final ObjectMapper objectMapper;
+    private AgentLearningCandidateService learningCandidateService;
+    private AgentLearningProperties learningProperties = new AgentLearningProperties();
+
+    @Autowired(required = false)
+    void configureAgentLearning(
+            AgentLearningCandidateService learningCandidateService,
+            AgentLearningProperties learningProperties
+    ) {
+        this.learningCandidateService = learningCandidateService;
+        this.learningProperties = learningProperties == null ? new AgentLearningProperties() : learningProperties;
+    }
 
     public Mono<AgentRuntimeUpdateProposal> create(AgentRuntimeUpdateProposalRequest request) {
         AgentRuntimeUpdateProposalRequest validatedRequest;
@@ -62,7 +79,8 @@ public class AgentRuntimeUpdateProposalService {
         proposal.setDetailsJson(toJson(validatedRequest.details()));
         proposal.setCreatedAt(now);
         proposal.setUpdatedAt(now);
-        return entityTemplate.insert(AgentRuntimeUpdateProposal.class).using(proposal);
+        return entityTemplate.insert(AgentRuntimeUpdateProposal.class).using(proposal)
+                .flatMap(this::createLearningCandidateBestEffort);
     }
 
     public Mono<AgentRuntimeUpdateProposal> approve(UUID proposalId, String actor, String reason) {
@@ -153,6 +171,25 @@ public class AgentRuntimeUpdateProposalService {
         } catch (JsonProcessingException error) {
             throw new IllegalArgumentException("Не удалось сериализовать полезную нагрузку предложения", error);
         }
+    }
+
+    private Mono<AgentRuntimeUpdateProposal> createLearningCandidateBestEffort(AgentRuntimeUpdateProposal proposal) {
+        if (learningCandidateService == null
+                || learningProperties == null
+                || !learningProperties.isEnabled()
+                || !learningProperties.isCandidatesEnabled()) {
+            return Mono.just(proposal);
+        }
+        return learningCandidateService.createFromProposal(proposal)
+                .onErrorResume(error -> {
+                    log.warn(
+                            "Не удалось создать learning candidate для proposal {}: {}",
+                            proposal == null ? null : proposal.getId(),
+                            AgentRuntimeLogSanitizer.errorSummary(error)
+                    );
+                    return Mono.empty();
+                })
+                .thenReturn(proposal);
     }
 
     private UUID parseUuid(String value) {

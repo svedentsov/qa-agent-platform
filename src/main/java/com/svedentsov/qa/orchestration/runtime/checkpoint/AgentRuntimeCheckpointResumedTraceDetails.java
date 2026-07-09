@@ -1,6 +1,6 @@
 package com.svedentsov.qa.orchestration.runtime.checkpoint;
 
-import com.svedentsov.qa.orchestration.runtime.AgentRuntimeDecisionArgumentsSnapshot;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeImmutableMaps;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeRedactor;
 

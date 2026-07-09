@@ -3,6 +3,7 @@ package com.svedentsov.qa.orchestration.runtime.provider;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.orchestration.config.AgentWorkflowProperties;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeState;
+import com.svedentsov.qa.orchestration.runtime.mode.AgentRuntimeModeMetrics;
 import com.svedentsov.qa.shared.llm.LlmProvider;
 import com.svedentsov.qa.shared.llm.LlmRequestOptions;
 
@@ -18,13 +19,23 @@ public final class AgentRuntimeProviderPlannerRequestFactory {
 
     private final AgentWorkflowProperties workflowProperties;
     private final ObjectMapper objectMapper;
+    private final AgentRuntimeModeMetrics runtimeModeMetrics;
 
     public AgentRuntimeProviderPlannerRequestFactory(
             AgentWorkflowProperties workflowProperties,
             ObjectMapper objectMapper
     ) {
+        this(workflowProperties, objectMapper, AgentRuntimeModeMetrics.noop());
+    }
+
+    public AgentRuntimeProviderPlannerRequestFactory(
+            AgentWorkflowProperties workflowProperties,
+            ObjectMapper objectMapper,
+            AgentRuntimeModeMetrics runtimeModeMetrics
+    ) {
         this.workflowProperties = workflowProperties;
         this.objectMapper = objectMapper;
+        this.runtimeModeMetrics = runtimeModeMetrics == null ? AgentRuntimeModeMetrics.noop() : runtimeModeMetrics;
     }
 
     public boolean usesConfiguredProviderPlanner() {
@@ -45,7 +56,7 @@ public final class AgentRuntimeProviderPlannerRequestFactory {
             return options;
         }
         LlmRequestOptions toolOptions = options.withTools(
-                AgentRuntimeProviderToolSchema.definitions(state == null ? null : state.catalog()),
+                AgentRuntimeProviderToolSchema.definitions(state == null ? null : state.catalog(), runtimeModeMetrics),
                 "required"
         );
         if (!workflowProperties.isRuntimePlannerProviderStatefulContinuationEnabled()) {

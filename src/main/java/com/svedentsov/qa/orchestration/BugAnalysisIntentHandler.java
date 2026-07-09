@@ -1,7 +1,7 @@
 package com.svedentsov.qa.orchestration;
 
 import com.svedentsov.qa.agent.AgentContext;
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.buganalysis.mappers.BugAnalysisMapper;
 import com.svedentsov.qa.agent.routing.QueryIntent;
 import com.svedentsov.qa.orchestration.dto.UniversalRequest;
@@ -16,11 +16,14 @@ import reactor.core.publisher.Mono;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * Описывает вложенный компонент Bug Analysis Intent Handler, используемый в контуре универсального агентского workflow.
+ */
 @Service
 @RequiredArgsConstructor
 public class BugAnalysisIntentHandler implements IntentHandler {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
     private final BugAnalysisMapper bugAnalysisMapper;
 
     @Override
@@ -31,7 +34,7 @@ public class BugAnalysisIntentHandler implements IntentHandler {
     @Override
     public Mono<UniversalSyncResponse> handleSync(UniversalRequest request, UUID taskId) {
         AgentContext bugAnalysisContext = new AgentContext(Map.of("rawReportText", request.query()));
-        return orchestratorService.invoke("bug-report-analysis-pipeline", bugAnalysisContext)
+        return orchestratorService.runPipeline("bug-report-analysis-pipeline", bugAnalysisContext)
                 .map(bugAnalysisMapper::toReport)
                 .map(report -> UniversalSyncResponse.from(report, canHandle()));
     }

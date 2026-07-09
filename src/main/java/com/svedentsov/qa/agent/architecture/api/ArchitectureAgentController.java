@@ -1,6 +1,6 @@
 package com.svedentsov.qa.agent.architecture.api;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.architecture.api.dto.ArchConsistencyRequest;
 import com.svedentsov.qa.agent.architecture.api.dto.ArchitecturalGuidanceRequest;
@@ -23,23 +23,23 @@ import java.util.List;
 @Tag(name = "Architecture Agents", description = "API для проверки архитектурной консистентности и получения ревью")
 public class ArchitectureAgentController {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
 
     @PostMapping("/check-consistency")
     @Operation(summary = "Проверить измененный код на соответствие эталонной архитектуре")
     public Mono<List<AgentResult>> checkArchitectureConsistency(@Valid @RequestBody ArchConsistencyRequest request) {
-        return orchestratorService.invoke("arch-consistency-mapping-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("arch-consistency-mapping-pipeline", request.toAgentContext());
     }
 
     @PostMapping("/full-review")
     @Operation(summary = "Получить полное архитектурное ревью для изменений (AI Governor)")
     public Mono<List<AgentResult>> getFullArchitecturalReview(@Valid @RequestBody ArchitecturalGuidanceRequest request) {
-        return orchestratorService.invoke("architectural-guardian-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("architectural-guardian-pipeline", request.toAgentContext());
     }
 
     @PostMapping("/visualize")
     @Operation(summary = "Сгенерировать диаграмму зависимостей для изменений")
     public Mono<List<AgentResult>> visualizeDependencies(@Valid @RequestBody VisualizationRequest request) {
-        return orchestratorService.invoke("architecture-visualization-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("architecture-visualization-pipeline", request.toAgentContext());
     }
 }

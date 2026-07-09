@@ -98,12 +98,6 @@ public class PendingApproval {
     private UUID testCaseId;
 
     /**
-     * Связанный черновик.
-     */
-    @Column("draft_id")
-    private UUID draftId;
-
-    /**
      * Связанный проект.
      */
     @Column("project_id")

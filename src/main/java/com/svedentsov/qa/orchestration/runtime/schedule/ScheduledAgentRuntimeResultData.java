@@ -20,7 +20,7 @@ import java.util.UUID;
 record ScheduledAgentRuntimeResultData(
         Long scheduledJobId,
         UUID runtimeRunId,
-        boolean fallback,
+        boolean completed,
         int observationCount,
         List<Map<String, Object>> trace,
         Map<String, Object> reliabilityMetadata,
@@ -45,7 +45,7 @@ record ScheduledAgentRuntimeResultData(
         return new ScheduledAgentRuntimeResultData(
                 job == null ? null : job.getId(),
                 runId,
-                result != null && result.fallbackToWorkflow(),
+                result != null && result.completed(),
                 observations == null ? 0 : observations.size(),
                 result == null || result.trace() == null ? List.of() : result.trace(),
                 reliabilityMetadata,
@@ -58,7 +58,7 @@ record ScheduledAgentRuntimeResultData(
         // Метаданные надежности являются дополнительными; нижележащие ключи результата агентской среды являются основными.
         data.put("scheduledJobId", scheduledJobId);
         data.put("runtimeRunId", runtimeRunId == null ? null : runtimeRunId.toString());
-        data.put("fallback", fallback);
+        data.put("completed", completed);
         data.put("observationCount", observationCount);
         data.put("trace", trace);
         if (observations != null) {

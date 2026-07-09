@@ -26,10 +26,14 @@ import {
     KnowledgeBasePage,
     KnowledgeEditorPage,
 } from './features/knowledge';
-import { TestCasesPage, DraftEditorPage, DraftDetailPage, TestCaseUnifiedPage } from './features/tms';
+import { TestCasesPage, TestCaseUnifiedPage } from './features/tms';
 import { DataToolsPage } from './features/tms/pages/DataToolsPage';
 import { PromptsPage } from './features/prompts';
 import { SkillsPage } from './features/skills';
+import { AgentDoctorHealthPage } from './features/agent-doctor-health';
+import { AgentExperienceMemoryPage } from './features/agent-experience-memory';
+import { AgentLearningPage, LearningJourneyPage } from './features/agent-learning';
+import { AgentSkillCuratorPage } from './features/skill-curator';
 import { IssuesPage, IssueDetailPage } from './features/issues';
 import { SchedulePage } from './features/schedule';
 import { ObservabilityCostPerformancePage } from './features/agentops/observability';
@@ -100,8 +104,14 @@ const AIAgentTestingRuntimeDiagnosticsPage = React.lazy(() => import('./features
 const AgentRuntimeTaskBoardPage = React.lazy(() => import('./features/ai-agent-testing/AgentRuntimeTaskBoardPage')
     .then((module) => ({ default: module.AgentRuntimeTaskBoardPage })));
 
+const AgentTaskWorkspacesPage = React.lazy(() => import('./features/ai-agent-testing/AgentTaskWorkspacesPage')
+    .then((module) => ({ default: module.AgentTaskWorkspacesPage })));
+
 const AgentRuntimeTrajectoriesPage = React.lazy(() => import('./features/ai-agent-testing/AgentRuntimeTrajectoriesPage')
     .then((module) => ({ default: module.AgentRuntimeTrajectoriesPage })));
+
+const AgentPostRunReviewsPage = React.lazy(() => import('./features/ai-agent-testing/AgentPostRunReviewsPage')
+    .then((module) => ({ default: module.AgentPostRunReviewsPage })));
 
 const ScenarioBuilderPage = React.lazy(() => import('./features/agentops/scenario-builder')
     .then((module) => ({ default: module.ScenarioBuilderPage })));
@@ -134,6 +144,11 @@ const routes: AppRoute[] = [
     { path: '/knowledge', PageComponent: KnowledgeBasePage },
     { path: '/prompts', PageComponent: PromptsPage },
     { path: '/skills', PageComponent: SkillsPage },
+    { path: '/agent-doctor-health', PageComponent: AgentDoctorHealthPage },
+    { path: '/agent-experience-memory', PageComponent: AgentExperienceMemoryPage },
+    { path: '/agent-learning/journey', PageComponent: LearningJourneyPage },
+    { path: '/agent-learning', PageComponent: AgentLearningPage },
+    { path: '/agent-skill-curator', PageComponent: AgentSkillCuratorPage },
     { path: '/tms', PageComponent: TestCasesPage },
     { path: '/data-tools', PageComponent: DataToolsPage },
     { path: '/issues', PageComponent: IssuesPage },
@@ -253,9 +268,43 @@ class AppErrorBoundary extends React.Component<AppErrorBoundaryProps, AppErrorBo
 const PageRouter = () => {
     const { pathname, search, navigate } = useRouter();
 
-    // Перенаправление со старого URL /files на /knowledge
-    if (pathname.startsWith('/files')) {
-        navigate('/knowledge');
+    const legacyTestCasePathMatch = pathname.match(/^\/tms\/test-cases\/([^\/]+)(?:\/edit)?$/);
+    const tmsTestCasePathMatch = pathname.match(/^\/tms\/([a-f0-9-]+)$/i);
+    const redirectPath = (() => {
+        if (pathname.startsWith('/files')) {
+            return '/knowledge';
+        }
+        if (pathname === '/agentops') {
+            return '/agentops/observability';
+        }
+        if (pathname === '/agentops/scenarios/new') {
+            return `/ai-agent-testing/scenarios/new${search}`;
+        }
+        if (pathname.startsWith('/agentops/scenario-library')) {
+            return `${pathname.replace('/agentops/scenario-library', '/ai-agent-testing/scenario-library')}${search}`;
+        }
+        if (pathname.startsWith('/agentops/scenario-coverage-matrix')) {
+            return `${pathname.replace('/agentops/scenario-coverage-matrix', '/ai-agent-testing/scenario-coverage-matrix')}${search}`;
+        }
+        if (pathname === '/agentops/scenario-generator') {
+            return search ? `/ai-agent-testing/scenarios/new${search}` : getScenarioBuilderPath();
+        }
+        if (legacyTestCasePathMatch) {
+            return `/tms/${legacyTestCasePathMatch[1]}/edit${search}`;
+        }
+        if (tmsTestCasePathMatch && pathname !== '/tms/new' && !pathname.endsWith('/edit')) {
+            return `/tms/${tmsTestCasePathMatch[1]}/edit`;
+        }
+        return null;
+    })();
+
+    React.useEffect(() => {
+        if (redirectPath) {
+            navigate(redirectPath);
+        }
+    }, [navigate, redirectPath]);
+
+    if (redirectPath) {
         return null;
     }
 
@@ -268,26 +317,6 @@ const PageRouter = () => {
         return <ChatPage />;
     }
 
-    if (pathname === '/agentops') {
-        navigate('/agentops/observability');
-        return null;
-    }
-
-    if (pathname === '/agentops/scenarios/new') {
-        navigate(`/ai-agent-testing/scenarios/new${search}`);
-        return null;
-    }
-
-    if (pathname.startsWith('/agentops/scenario-library')) {
-        navigate(`${pathname.replace('/agentops/scenario-library', '/ai-agent-testing/scenario-library')}${search}`);
-        return null;
-    }
-
-    if (pathname.startsWith('/agentops/scenario-coverage-matrix')) {
-        navigate(`${pathname.replace('/agentops/scenario-coverage-matrix', '/ai-agent-testing/scenario-coverage-matrix')}${search}`);
-        return null;
-    }
-
     if (pathname === '/ai-agent-testing/task-board') {
         return (
             <React.Suspense fallback={<div className="page-loading">Загрузка доски задач агентского режима...</div>}>
@@ -296,10 +325,26 @@ const PageRouter = () => {
         );
     }
 
+    if (pathname === '/agent-runtime/task-workspaces') {
+        return (
+            <React.Suspense fallback={<div className="page-loading">Загружаем рабочие окружения задач...</div>}>
+                <AgentTaskWorkspacesPage />
+            </React.Suspense>
+        );
+    }
+
     if (pathname === '/ai-agent-testing/trajectories') {
         return (
             <React.Suspense fallback={<div className="page-loading">Загрузка записей выполнения...</div>}>
                 <AgentRuntimeTrajectoriesPage />
+            </React.Suspense>
+        );
+    }
+
+    if (pathname === '/ai-agent-testing/post-run-reviews') {
+        return (
+            <React.Suspense fallback={<div className="page-loading">Загружаем post-run review...</div>}>
+                <AgentPostRunReviewsPage />
             </React.Suspense>
         );
     }
@@ -333,11 +378,6 @@ const PageRouter = () => {
     if (pathname.startsWith('/ai-agent-testing/scenarios/') && pathname !== '/ai-agent-testing/scenarios/new') {
         const scenarioId = pathname.replace('/ai-agent-testing/scenarios/', '');
         return <AIAgentTestingScenarioDetailPage scenarioId={decodeURIComponent(scenarioId)} />;
-    }
-
-    if (pathname === '/agentops/scenario-generator') {
-        navigate(search ? `/ai-agent-testing/scenarios/new${search}` : getScenarioBuilderPath());
-        return null;
     }
 
     if (pathname.startsWith('/agentops/runs/') && pathname.endsWith('/review')) {
@@ -394,22 +434,6 @@ const PageRouter = () => {
         return <TestCasesPage />;
     }
 
-    // Редактор черновика
-    if (pathname.startsWith('/tms/drafts/') && pathname.endsWith('/edit')) {
-        return <DraftEditorPage />;
-    }
-
-    // Просмотр черновика (путь вида /tms/drafts/{id} но не /edit)
-    if (pathname.startsWith('/tms/drafts/') && !pathname.endsWith('/edit')) {
-        return <DraftDetailPage />;
-    }
-
-    const legacyTestCasePathMatch = pathname.match(/^\/tms\/test-cases\/([^\/]+)(?:\/edit)?$/);
-    if (legacyTestCasePathMatch) {
-        navigate(`/tms/${legacyTestCasePathMatch[1]}/edit${search}`);
-        return null;
-    }
-
     // Unified интерфейс тест-кейса (создание/редактирование)
     // Создание нового тест-кейса: /tms/new
     if (pathname === '/tms/new') {
@@ -420,12 +444,6 @@ const PageRouter = () => {
     // Используем pathname как key, чтобы компонент перемонтировался при переходе с /tms/new
     if (pathname.startsWith('/tms/') && pathname.endsWith('/edit')) {
         return <TestCaseUnifiedPage key={pathname} />;
-    }
-
-    // Перенаправление со старого URL просмотра /tms/{uuid} на /tms/{uuid}/edit
-    if (pathname.startsWith('/tms/') && !pathname.startsWith('/tms/projects/') && !pathname.startsWith('/tms/drafts/') && !pathname.endsWith('/edit')) {
-        navigate(`${pathname}/edit`);
-        return null;
     }
 
     // Детали проекта задач

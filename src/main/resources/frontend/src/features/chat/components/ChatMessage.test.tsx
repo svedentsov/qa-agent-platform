@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Message } from '../../../types';
 import { useChatPreferencesStore } from '../../../state/useChatPreferencesStore';
@@ -14,6 +14,8 @@ const apiMocks = vi.hoisted(() => ({
     approveAgentRuntimeUpdateProposal: vi.fn(),
     rejectAgentRuntimeUpdateProposal: vi.fn(),
     resumeAgentRuntimeCheckpoint: vi.fn(),
+    createAgentTaskWorkspace: vi.fn(),
+    startAgentTaskWorkspaceRun: vi.fn(),
 }));
 
 vi.mock('../../../api', () => ({
@@ -25,6 +27,8 @@ vi.mock('../../../api', () => ({
         approveAgentRuntimeUpdateProposal: apiMocks.approveAgentRuntimeUpdateProposal,
         rejectAgentRuntimeUpdateProposal: apiMocks.rejectAgentRuntimeUpdateProposal,
         resumeAgentRuntimeCheckpoint: apiMocks.resumeAgentRuntimeCheckpoint,
+        createAgentTaskWorkspace: apiMocks.createAgentTaskWorkspace,
+        startAgentTaskWorkspaceRun: apiMocks.startAgentTaskWorkspaceRun,
     },
 }));
 
@@ -96,6 +100,8 @@ describe('ChatMessage', () => {
 
     afterEach(() => {
         cleanup();
+        document.getElementById('tooltip-root')?.remove();
+        vi.useRealTimers();
         useChatPreferencesStore.setState({
             contentLayout: 'full',
             showGenerationMetrics: true,
@@ -130,6 +136,100 @@ describe('ChatMessage', () => {
         expect(navigate).not.toHaveBeenCalled();
     });
 
+    it('renders only time in message meta for today messages', () => {
+        vi.setSystemTime(new Date(2026, 3, 25, 12, 0));
+        const queryClient = new QueryClient();
+        const todayMessage: Message = {
+            ...userMessage,
+            id: 'message-today',
+            createdAt: new Date(2026, 3, 25, 9, 7).toISOString(),
+        };
+
+        const { container } = render(
+            <QueryClientProvider client={queryClient}>
+                <ChatMessage
+                    sessionId="session-1"
+                    message={todayMessage}
+                    isLastInTurn={true}
+                    isEditing={false}
+                    highlightTerm=""
+                    actions={actions}
+                    isFeedbackSending={false}
+                />
+            </QueryClientProvider>
+        );
+
+        const metaContainer = container.querySelector('[class*="messageMetaContainer"]');
+        const metaChildren = Array.from(metaContainer?.children ?? []);
+        expect(metaChildren[0]?.getAttribute('class')).toContain('messageActions');
+        expect(metaChildren[1]?.getAttribute('class')).toContain('messageTimestampContainer');
+        expect(metaChildren[1]?.querySelector('time')?.tagName).toBe('TIME');
+        expect(screen.getByText('09:07')).toBeTruthy();
+    });
+
+    it('shows the message time tooltip with the shared tooltip styling on hover', async () => {
+        const tooltipRoot = document.createElement('div');
+        tooltipRoot.id = 'tooltip-root';
+        document.body.appendChild(tooltipRoot);
+        vi.setSystemTime(new Date(2026, 3, 25, 12, 0));
+        const queryClient = new QueryClient();
+        const todayMessage: Message = {
+            ...userMessage,
+            id: 'message-time-tooltip',
+            createdAt: new Date(2026, 3, 25, 9, 7).toISOString(),
+        };
+
+        render(
+            <QueryClientProvider client={queryClient}>
+                <ChatMessage
+                    sessionId="session-1"
+                    message={todayMessage}
+                    isLastInTurn={true}
+                    isEditing={false}
+                    highlightTerm=""
+                    actions={actions}
+                    isFeedbackSending={false}
+                />
+            </QueryClientProvider>
+        );
+
+        fireEvent.mouseEnter(screen.getByText('09:07').parentElement!);
+        const timeTooltip = Array.from(tooltipRoot.querySelectorAll('[role="tooltip"]'))
+            .find(tooltip => tooltip.textContent === '25.04.2026 09:07:00') as HTMLElement;
+
+        await waitFor(() => {
+            expect(timeTooltip).toBeTruthy();
+            expect(timeTooltip.className).toContain('visible');
+            expect(timeTooltip.getAttribute('data-position')).toBe('bottom');
+        });
+    });
+
+    it('renders day month and time in message meta for older messages', () => {
+        vi.setSystemTime(new Date(2026, 3, 25, 12, 0));
+        const queryClient = new QueryClient();
+        const olderMessage: Message = {
+            ...userMessage,
+            id: 'message-older',
+            createdAt: new Date(2026, 3, 24, 1, 12).toISOString(),
+        };
+
+        render(
+            <QueryClientProvider client={queryClient}>
+                <ChatMessage
+                    sessionId="session-1"
+                    message={olderMessage}
+                    isLastInTurn={true}
+                    isEditing={false}
+                    highlightTerm=""
+                    actions={actions}
+                    isFeedbackSending={false}
+                />
+            </QueryClientProvider>
+        );
+
+        expect(screen.getByText('24 апреля 01:12')).toBeTruthy();
+    });
+
     it('renders streamed content as Markdown without showing the SSE badge', () => {
         const queryClient = new QueryClient();
         const assistantMessage: Message = {
@@ -148,7 +248,7 @@ describe('ChatMessage', () => {
             });
         });
 
-        render(
+        const { container } = render(
             <QueryClientProvider client={queryClient}>
                 <ChatMessage
                     sessionId="session-1"
@@ -166,6 +266,8 @@ describe('ChatMessage', () => {
         expect(screen.queryByText('**Partial** streamed answer')).toBeNull();
         expect(screen.getByText('Partial').tagName).toBe('STRONG');
         expect(screen.getByText('streamed answer')).toBeTruthy();
+        expect(container.querySelector('time')).toBeNull();
+        expect(container.querySelector('[class*="messageMetaContainer"]')).toBeNull();
     });
 
     it('renders live source citations from active stream state', () => {
@@ -326,6 +428,97 @@ describe('ChatMessage', () => {
         expect(screen.queryByText('агент')).toBeNull();
         expect(screen.getAllByText('test-case-generator').length).toBeGreaterThan(0);
         expect(screen.getAllByText('Generated regression checklist').length).toBeGreaterThan(0);
+    });
+
+    it('starts a task workspace from agent route preview in agent chat', async () => {
+        const queryClient = new QueryClient();
+        const taskId = '11111111-1111-4111-8111-111111111111';
+        const createdWorkspace = {
+            id: 'workspace-1',
+            lastRunId: null,
+            agentRouteId: 'route-created',
+            status: 'READY',
+        };
+        const startedWorkspace = {
+            ...createdWorkspace,
+            lastRunId: '22222222-2222-4222-8222-222222222222',
+            agentRouteId: 'route-started',
+            status: 'RUNNING',
+        };
+        apiMocks.createAgentTaskWorkspace.mockResolvedValue(createdWorkspace);
+        apiMocks.startAgentTaskWorkspaceRun.mockResolvedValue(startedWorkspace);
+        const assistantMessage: Message = {
+            id: 'assistant-route-preview',
+            taskId,
+            type: 'assistant',
+            text: 'Я подобрал маршрут агентов для этой задачи.',
+            createdAt: '2026-07-05T07:27:00.000Z',
+            interactionMode: 'AGENT',
+            workflowTrace: [
+                {
+                    event: 'ROUTE_RECOMMENDED',
+                    message: 'Подобрал маршрут агентов.',
+                    details: {
+                        routeId: 'preview-route-1',
+                        taskTitle: 'Отредактируй тест-кейсы восстановления пароля',
+                        recommendedRuntimeModeId: 'TMS_WORKER',
+                        workspaceLaunchAvailable: true,
+                        steps: [
+                            { agentId: 'tms-chat', displayName: 'Разбор задачи' },
+                            { agentId: 'test-quality-gate', displayName: 'Quality gate' },
+                        ],
+                    },
+                },
+            ],
+        };
+
+        render(
+            <QueryClientProvider client={queryClient}>
+                <ChatMessage
+                    sessionId="session-1"
+                    message={assistantMessage}
+                    isLastInTurn={true}
+                    isEditing={false}
+                    highlightTerm=""
+                    actions={actions}
+                    isFeedbackSending={false}
+                />
+            </QueryClientProvider>
+        );
+
+        expandAgentProcess();
+        expect(screen.getByText('Маршрут готов к запуску')).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Запустить workspace для предложенного маршрута' }));
+
+        await waitFor(() => {
+            expect(apiMocks.createAgentTaskWorkspace).toHaveBeenCalledWith({
+                taskId: null,
+                taskTitle: 'Отредактируй тест-кейсы восстановления пароля',
+                repoRoot: null,
+                baseRef: 'HEAD',
+                runtimeModeId: 'TMS_WORKER',
+                actor: 'Codex',
+                reason: 'Пользователь запустил workspace из route preview в чате.',
+            });
+        });
+        expect(apiMocks.startAgentTaskWorkspaceRun).toHaveBeenCalledWith('workspace-1', {
+            actor: 'Codex',
+            reason: 'Запуск маршрута агентов из чата.',
+            evidence: {
+                source: 'chat_route_preview',
+                sessionId: 'session-1',
+                sourceChatTaskId: taskId,
+                previewRouteId: 'preview-route-1',
+                taskTitle: 'Отредактируй тест-кейсы восстановления пароля',
+                agentIds: ['tms-chat', 'test-quality-gate'],
+            },
+        });
+        expect(await screen.findByText('Workspace запущен')).toBeTruthy();
+        expect(screen.getByText('workspace-1')).toBeTruthy();
+        expect(screen.getByText('route-started')).toBeTruthy();
+        expect(screen.getByText('22222222-2222-4222-8222-222222222222')).toBeTruthy();
+        expect(screen.getByRole('link', { name: 'Открыть рабочие окружения задач' }).getAttribute('href'))
+            .toBe('/agent-runtime/task-workspaces?workspaceId=workspace-1');
     });
 
     it('renders model-native runtime trace events with readable labels', () => {

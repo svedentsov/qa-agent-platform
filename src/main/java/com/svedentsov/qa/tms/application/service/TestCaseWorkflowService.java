@@ -1,20 +1,13 @@
 package com.svedentsov.qa.tms.application.service;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.AgentContext;
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.knowledge.domain.KnowledgePage;
 import com.svedentsov.qa.knowledge.repository.KnowledgePageRepository;
 import com.svedentsov.qa.knowledge.traceability.KnowledgeTraceabilityService;
-import com.svedentsov.qa.tms.agent.TmsDetailAgent;
 import com.svedentsov.qa.tms.agent.TmsDraftAgent;
 import com.svedentsov.qa.tms.api.dto.*;
-import com.svedentsov.qa.tms.domain.integration.entity.DocumentRegistry;
-import com.svedentsov.qa.tms.domain.requirement.entity.Requirement;
-import com.svedentsov.qa.tms.domain.requirement.repository.RequirementRepository;
-import com.svedentsov.qa.tms.domain.testcase.entity.ChecklistDraft;
 import com.svedentsov.qa.tms.domain.testcase.entity.TestCase;
 import com.svedentsov.qa.tms.domain.testcase.entity.TestCaseSource;
 import com.svedentsov.qa.tms.domain.testcase.entity.TestCaseWorkflow;
@@ -28,12 +21,11 @@ import reactor.core.publisher.Mono;
 import reactor.util.retry.Retry;
 
 import java.time.Duration;
-import java.util.LinkedHashMap;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 /**
  * Сервис для управления workflow генерации тест-кейсов с Human-in-the-Loop.
@@ -44,21 +36,16 @@ import java.util.stream.Collectors;
 public class TestCaseWorkflowService {
 
     private final TestCaseManagementService managementService;
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
     private final KnowledgePageRepository knowledgePageRepository;
-    private final RequirementRepository requirementRepository;
-    private final TraceabilityService traceabilityService;
     private final KnowledgeTraceabilityService knowledgeTraceabilityService;
-    private final ObjectMapper objectMapper;
 
     private static final int MAX_RETRY_ATTEMPTS = 3;
     private static final Duration RETRY_DELAY = Duration.ofSeconds(2);
-    private static final int MAX_DOCUMENTS_PER_REQUIREMENT = 3;
-    private static final int MAX_TEXT_LENGTH = 600;
 
     // ==================== ЭТАП 1: Генерация черновика ====================
 
-    public Mono<ChecklistDraftResponse> startDraftGeneration(UUID sourceId, GenerateDraftRequest request, String initiatedBy) {
+    public Mono<GeneratedTestCasesResponse> startDraftGeneration(UUID sourceId, GenerateDraftRequest request, String initiatedBy) {
         log.info("Запуск генерации черновика для source={} by {}", sourceId, initiatedBy);
 
         return managementService.getSourceEntity(sourceId)
@@ -133,7 +120,7 @@ public class TestCaseWorkflowService {
                         AgentContext context = new AgentContext(payload);
                         context = context.withSessionId(finalWorkflowId);
 
-                        return orchestratorService.invokeSingle("test-draft", context)
+                        return orchestratorService.runSingleAgent("test-draft", context)
                                 .retryWhen(Retry.backoff(MAX_RETRY_ATTEMPTS, RETRY_DELAY)
                                         .filter(throwable -> !(throwable instanceof IllegalStateException
                                                 || throwable instanceof WorkflowException))
@@ -150,7 +137,7 @@ public class TestCaseWorkflowService {
                 });
     }
 
-    private Mono<ChecklistDraftResponse> processDraftGenerationResult(
+    private Mono<GeneratedTestCasesResponse> processDraftGenerationResult(
             List<AgentResult> results,
             UUID workflowId,
             TestCaseSource source,
@@ -237,19 +224,12 @@ public class TestCaseWorkflowService {
 
         return createKnowledgeTraceabilityLinks(source, generatedTestCaseIds)
                 .then(managementService.completeWorkflow(workflowId))
-                .then(Mono.just(new ChecklistDraftResponse(
-                        null, // draftId больше нет - тест-кейсы созданы напрямую
+                .then(Mono.just(new GeneratedTestCasesResponse(
                         sourceId != null ? UUID.fromString(sourceId) : null,
                         projectId != null ? UUID.fromString(projectId) : null,
-                        null, // status - null, т.к. это не черновик
-                        null, // draftItems больше нет
                         "test-draft",
-                        false,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
+                        OffsetDateTime.now(),
+                        OffsetDateTime.now(),
                         generatedTestCaseIds
                 )))
                 .doOnSuccess(response -> log.info("Создано {} тест-кейсов (черновиков) для source={}",
@@ -296,321 +276,6 @@ public class TestCaseWorkflowService {
         return managementService.pauseWorkflow(workflowId, assignedTo,
                         "{\"error\": \"" + errorMessage.replace("\"", "'") + "\"}")
                 .doOnSuccess(w -> log.warn("Workflow {} остановлен из-за ошибки: {}", workflowId, errorMessage));
-    }
-
-    // ==================== ЭТАП 2: Детализация в тест-кейсы ====================
-
-    public Mono<List<TestCaseResponse>> startTestCaseGeneration(UUID draftId, GenerateTestCasesRequest request, String initiatedBy) {
-        log.info("Запуск детализации тест-кейсов для draft={} by {}", draftId, initiatedBy);
-
-        return managementService.getDraftEntity(draftId)
-                .flatMap(draft -> {
-                    if (draft.getStatus() != ChecklistDraft.DraftStatus.APPROVED) {
-                        return Mono.error(new IllegalStateException("Черновик должен быть одобрен перед детализацией"));
-                    }
-                    return managementService.getSourceEntity(draft.getSourceId())
-                            .map(source -> Map.entry(draft, source));
-                })
-                .flatMap(entry -> {
-                    ChecklistDraft draft = entry.getKey();
-                    TestCaseSource source = entry.getValue();
-
-                    String contextData = "{\"draftId\": \"" + draftId + "\", \"sourceId\": \"" + draft.getSourceId() + "\", \"projectId\": \"" + draft.getProjectId() + "\"}";
-
-                    TestCaseWorkflow workflow = TestCaseWorkflow.builder()
-                            .draftId(draftId)
-                            .workflowType(TestCaseWorkflow.WorkflowType.DETAILING)
-                            .currentStage("GENERATING_TEST_CASES")
-                            .stageStatus(TestCaseWorkflow.StageStatus.IN_PROGRESS)
-                            .assignedTo(request.assignedTo())
-                            .contextDataJson(Json.of(contextData))
-                            .build();
-
-                    return managementService.createWorkflow(workflow)
-                            .map(w -> Map.entry(Map.entry(draft, source), w));
-                })
-                .flatMap(entry -> {
-                    ChecklistDraft draft = entry.getKey().getKey();
-                    TestCaseSource source = entry.getKey().getValue();
-                    TestCaseWorkflow workflow = entry.getValue();
-                    UUID workflowId = workflow.getId();
-
-                    List<Map<String, Object>> draftItems = List.of();
-
-                    Json draftItemsJson = draft.getDraftItemsJson();
-                    if (draftItemsJson != null) {
-                        String jsonString = draftItemsJson.asString();
-                        if (jsonString != null && !jsonString.isEmpty()) {
-                            try {
-                                List<ChecklistDraft.DraftItem> items = objectMapper.readValue(jsonString, new TypeReference<List<ChecklistDraft.DraftItem>>() {
-                                });
-                                draftItems = items.stream()
-                                        .map(item -> objectMapper.convertValue(item, new TypeReference<Map<String, Object>>() {
-                                        }))
-                                        .collect(Collectors.toList());
-                            } catch (Exception e) {
-                                log.error("Ошибка десериализации draftItems: {}", e.getMessage());
-                            }
-                        }
-                    }
-                    final List<Map<String, Object>> finalDraftItems = draftItems;
-
-                    return buildDetailingSourceContent(source)
-                            .flatMap(detailingSourceContent -> {
-                                AgentContext context = AgentContext.builder()
-                                        .sessionId(workflowId)
-                                        .payload(Map.of(
-                                                TmsDetailAgent.DRAFT_ITEMS_KEY, finalDraftItems,
-                                                TmsDetailAgent.SOURCE_CONTENT_KEY, detailingSourceContent,
-                                                TmsDetailAgent.PROJECT_ID_KEY, draft.getProjectId().toString(),
-                                                TmsDetailAgent.SOURCE_ID_KEY, draft.getSourceId().toString(),
-                                                TmsDetailAgent.DRAFT_ID_KEY, draftId.toString()
-                                        ))
-                                        .build();
-
-                                return orchestratorService.invokeSingle("test-detail", context)
-                                        .map(List::of)
-                                        .flatMap(results -> processTestCaseGenerationResult(results, workflowId, draftId, request, initiatedBy));
-                            });
-                });
-    }
-
-    private Mono<String> buildDetailingSourceContent(TestCaseSource source) {
-        String baseContent = source.getContent() != null ? source.getContent() : "";
-        return loadRelatedRequirements(source)
-                .flatMap(requirements -> {
-                    if (requirements.isEmpty()) {
-                        return Mono.just(baseContent);
-                    }
-                    return Flux.fromIterable(requirements)
-                            .flatMap(requirement -> traceabilityService.getRequirementLinksWithDocuments(requirement.getId())
-                                    .map(TraceabilityService.TraceabilityLinkWithDocument::document)
-                                    .filter(Objects::nonNull)
-                                    .collectList()
-                                    .map(documents -> new RequirementContext(requirement, deduplicateDocuments(documents))))
-                            .collectList()
-                            .map(related -> appendRelatedContext(baseContent, related));
-                })
-                .onErrorResume(e -> {
-                    log.warn("Не удалось обогатить контент детализации для source {}: {}", source.getId(), e.getMessage());
-                    return Mono.just(baseContent);
-                });
-    }
-
-    private Mono<List<Requirement>> loadRelatedRequirements(TestCaseSource source) {
-        Requirement.SourceType requirementSourceType = mapToRequirementSourceType(source.getSourceType());
-        if (requirementSourceType == null) {
-            return Mono.just(List.of());
-        }
-
-        Mono<List<Requirement>> bySourceId = requirementRepository
-                .findBySourceIdAndSourceType(source.getId(), requirementSourceType.name())
-                .collectList();
-
-        if (source.getSourceType() != TestCaseSource.SourceType.KNOWLEDGE_PAGE
-                || source.getKnowledgePageId() == null
-                || source.getKnowledgePageId().isBlank()) {
-            return bySourceId;
-        }
-
-        UUID knowledgePageId;
-        try {
-            knowledgePageId = UUID.fromString(source.getKnowledgePageId());
-        } catch (IllegalArgumentException e) {
-            return bySourceId;
-        }
-
-        Mono<List<Requirement>> byKnowledgePage = requirementRepository
-                .findBySourceIdAndSourceType(knowledgePageId, Requirement.SourceType.KNOWLEDGE_BASE.name())
-                .collectList();
-
-        return Mono.zip(bySourceId, byKnowledgePage)
-                .map(tuple -> {
-                    Map<UUID, Requirement> merged = new LinkedHashMap<>();
-                    tuple.getT1().forEach(requirement -> merged.put(requirement.getId(), requirement));
-                    tuple.getT2().forEach(requirement -> merged.put(requirement.getId(), requirement));
-                    return List.copyOf(merged.values());
-                });
-    }
-
-    private Requirement.SourceType mapToRequirementSourceType(TestCaseSource.SourceType sourceType) {
-        if (sourceType == null) {
-            return null;
-        }
-        return switch (sourceType) {
-            case MANUAL -> Requirement.SourceType.MANUAL;
-            case FILE -> Requirement.SourceType.FILE;
-            case KNOWLEDGE_PAGE -> Requirement.SourceType.KNOWLEDGE_BASE;
-        };
-    }
-
-    private List<DocumentRegistry> deduplicateDocuments(List<DocumentRegistry> documents) {
-        if (documents == null || documents.isEmpty()) {
-            return List.of();
-        }
-        Map<UUID, DocumentRegistry> unique = new LinkedHashMap<>();
-        documents.forEach(document -> unique.put(document.getId(), document));
-        return List.copyOf(unique.values());
-    }
-
-    private String appendRelatedContext(String baseContent, List<RequirementContext> relatedRequirements) {
-        if (relatedRequirements == null || relatedRequirements.isEmpty()) {
-            return baseContent;
-        }
-
-        StringBuilder enriched = new StringBuilder();
-        if (baseContent != null && !baseContent.isBlank()) {
-            enriched.append(baseContent.trim()).append("\n\n");
-        }
-        enriched.append("=== Related Requirements and Documents ===\n");
-
-        int index = 1;
-        for (RequirementContext context : relatedRequirements) {
-            Requirement requirement = context.requirement();
-            enriched.append(index++).append(". Requirement: ")
-                    .append(normalize(requirement.getTitle()))
-                    .append('\n');
-            if (requirement.getDescription() != null && !requirement.getDescription().isBlank()) {
-                enriched.append("Description: ")
-                        .append(limit(normalize(requirement.getDescription()), MAX_TEXT_LENGTH))
-                        .append('\n');
-            }
-            enriched.append("Type: ").append(requirement.getType())
-                    .append("; Priority: ").append(requirement.getPriority())
-                    .append("; Status: ").append(requirement.getStatus())
-                    .append('\n');
-
-            List<DocumentRegistry> documents = context.documents();
-            if (documents == null || documents.isEmpty()) {
-                enriched.append("Linked documents: none\n\n");
-                continue;
-            }
-
-            enriched.append("Linked documents:\n");
-            int documentsCount = 0;
-            for (DocumentRegistry document : documents) {
-                if (documentsCount++ >= MAX_DOCUMENTS_PER_REQUIREMENT) {
-                    break;
-                }
-                enriched.append("- ")
-                        .append(normalize(document.getTitle()))
-                        .append(" [")
-                        .append(document.getSourceSystem())
-                        .append(']');
-                if (document.getSourceUrl() != null && !document.getSourceUrl().isBlank()) {
-                    enriched.append(" ").append(document.getSourceUrl());
-                }
-                enriched.append('\n');
-                if (document.getContent() != null && !document.getContent().isBlank()) {
-                    enriched.append("  Context: ")
-                            .append(limit(normalize(document.getContent()), MAX_TEXT_LENGTH))
-                            .append('\n');
-                }
-            }
-            enriched.append('\n');
-        }
-
-        return enriched.toString().trim();
-    }
-
-    private String normalize(String value) {
-        if (value == null || value.isBlank()) {
-            return "";
-        }
-        return value.replace('\n', ' ').replace('\r', ' ').trim();
-    }
-
-    private String limit(String value, int maxLength) {
-        if (value == null) {
-            return "";
-        }
-        if (value.length() <= maxLength) {
-            return value;
-        }
-        return value.substring(0, maxLength) + "...";
-    }
-
-    private record RequirementContext(Requirement requirement, List<DocumentRegistry> documents) {
-    }
-
-    private Mono<List<TestCaseResponse>> processTestCaseGenerationResult(
-            List<AgentResult> results, UUID workflowId, UUID draftId,
-            GenerateTestCasesRequest request, String initiatedBy) {
-
-        if (results.isEmpty()) {
-            return handleWorkflowError(workflowId, initiatedBy, "Агент не вернул результат")
-                    .then(Mono.error(new RuntimeException("Агент не вернул результат")));
-        }
-
-        AgentResult result = results.get(0);
-        if (result.status() == AgentResult.Status.FAILURE) {
-            return handleWorkflowError(workflowId, initiatedBy, result.summary())
-                    .then(Mono.error(new RuntimeException("Ошибка детализации: " + result.summary())));
-        }
-
-        // Теперь агент возвращает testCaseIds вместо полных объектов TestCase.
-        @SuppressWarnings("unchecked")
-        List<String> testCaseIds = (List<String>) result.details().get("testCaseIds");
-
-        if (testCaseIds == null || testCaseIds.isEmpty()) {
-            return handleWorkflowError(workflowId, initiatedBy, "Агент не вернул ID тест-кейсов")
-                    .then(Mono.error(new RuntimeException("Агент не вернул ID тест-кейсов")));
-        }
-
-        // Загружаем созданные тест-кейсы из БД по их ID.
-        return Flux.fromIterable(testCaseIds)
-                .flatMap(testCaseId -> managementService.getTestCaseEntity(UUID.fromString(testCaseId))
-                        .flatMap(tc -> {
-                            // Десериализация JSON-полей.
-                            List<TestCaseStep> steps = List.of();
-                            Map<String, Object> testData = Map.of();
-                            try {
-                                if (tc.getStepsJson() != null && tc.getStepsJson().asString() != null) {
-                                    steps = objectMapper.readValue(tc.getStepsJson().asString(), new TypeReference<List<TestCaseStep>>() {
-                                    });
-                                }
-                                if (tc.getTestDataJson() != null && tc.getTestDataJson().asString() != null) {
-                                    testData = objectMapper.readValue(tc.getTestDataJson().asString(), new TypeReference<Map<String, Object>>() {
-                                    });
-                                }
-                            } catch (Exception e) {
-                                log.error("Ошибка десериализации JSON-полей тест-кейса {}: {}", testCaseId, e.getMessage());
-                            }
-
-                            var createRequest = new CreateTestCaseRequest(
-                                    tc.getProjectId(),
-                                    tc.getSourceId(),
-                                    tc.getChecklistDraftId(),
-                                    tc.getTitle(),
-                                    tc.getDescription(),
-                                    tc.getType(),
-                                    tc.getPriority(),
-                                    tc.getStatus(),
-                                    tc.getPreconditions(),
-                                    steps,
-                                    tc.getExpectedResult(),
-                                    testData
-                            );
-                            return managementService.createTestCase(createRequest, "test-case-detail-agent")
-                                    .onErrorResume(e -> {
-                                        log.error("Ошибка сохранения тест-кейса '{}': {}", tc.getTitle(), e.getMessage());
-                                        return Mono.empty();
-                                    });
-                        })
-                        .onErrorResume(e -> {
-                            log.error("Ошибка загрузки тест-кейса {}: {}", testCaseId, e.getMessage());
-                            return Mono.empty();
-                        })
-                )
-                .collectList()
-                .flatMap(savedTestCases -> {
-                    return managementService.pauseWorkflow(workflowId,
-                                    request.assignedTo() != null ? request.assignedTo() : initiatedBy,
-                                    "{\"testCaseCount\": " + savedTestCases.size() + "}")
-                            .thenReturn(savedTestCases);
-                })
-                .doOnSuccess(savedTestCases -> log.info("Создано {} тест-кейсов из черновика {}, ожидают ревью",
-                        savedTestCases.size(), draftId));
     }
 
     // ==================== Возобновление Workflow ====================

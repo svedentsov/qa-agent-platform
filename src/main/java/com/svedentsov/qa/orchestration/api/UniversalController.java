@@ -26,6 +26,9 @@ import reactor.core.publisher.Mono;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+/**
+ * Описывает вложенный компонент Universal Controller, используемый в контуре HTTP API agent runtime.
+ */
 @Slf4j
 @RestController
 @RequestMapping("/api/v1/orchestrator")

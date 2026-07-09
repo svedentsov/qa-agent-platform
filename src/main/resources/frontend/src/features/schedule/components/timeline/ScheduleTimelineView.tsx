@@ -459,6 +459,9 @@ const TimelineCard: React.FC<{
             <span className={styles.cardTime}>{timeLabel(item.localStart)}</span>
             <strong>{item.name}</strong>
             <span>{item.triggerLabel}</span>
+            {item.executionMode && item.executionMode !== 'AGENT' && (
+                <span className={styles.modeBadge}>{executionModeLabel(item.executionMode)}</span>
+            )}
             {(item.resourceRequirements?.length ?? 0) > 0 && (
                 <span className={styles.cardResources}>
                     {item.resourceRequirements?.map(resource => resource.resourceCode).join(', ')}
@@ -642,6 +645,7 @@ const TimelineInspector: React.FC<{
                 <div className={styles.selectedBox}>
                     <strong>{selectedItem.name}</strong>
                     <span>{selectedItem.localStart}</span>
+                    <span>Mode: {executionModeLabel(selectedItem.executionMode)}</span>
                     <small>{selectedItem.handlerClass ? shortName(selectedItem.handlerClass) : '-'}</small>
                 </div>
                 <div className={styles.actionGrid}>
@@ -817,6 +821,8 @@ const groupGridStyle = (columns: number, items: ScheduleTimelineItem[]) => ({
 }) as React.CSSProperties;
 
 const timeLabel = (value: string) => value.slice(11, 16);
+
+const executionModeLabel = (mode: string | null | undefined) => mode || 'AGENT';
 
 const formatDuration = (valueMs: number) => {
     if (valueMs < 60_000) return `${Math.round(valueMs / 1000)} сек`;

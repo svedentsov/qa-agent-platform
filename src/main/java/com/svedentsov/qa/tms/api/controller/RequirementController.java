@@ -2,8 +2,6 @@ package com.svedentsov.qa.tms.api.controller;
 
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.tms.application.util.RequestValidationUtil;
-import com.svedentsov.qa.tms.api.dto.ChecklistDraftResponse;
-import com.svedentsov.qa.tms.api.dto.GenerateDraftRequest;
 import com.svedentsov.qa.tms.api.dto.RequirementDto;
 import com.svedentsov.qa.tms.api.dto.RequirementLinkDto;
 import com.svedentsov.qa.tms.api.dto.TraceabilityMatrixDto;
@@ -231,28 +229,6 @@ public class RequirementController {
         );
     }
 
-    @PostMapping("/generate-drafts")
-    @Operation(summary = "Generate draft test cases from selected requirements")
-    public Mono<ResponseEntity<ChecklistDraftResponse>> generateDraftsFromRequirements(
-            @RequestBody GenerateDraftsFromRequirementsRequest request,
-            @RequestHeader(value = "X-User-Name", required = true) String userName) {
-        GenerateDraftRequest generateDraftRequest = new GenerateDraftRequest(
-                null,
-                request.assignedTo(),
-                request.testTypes(),
-                request.count(),
-                request.priority(),
-                request.additionalContext()
-        );
-        return requirementService.generateDraftsFromRequirements(
-                        request.projectId(),
-                        request.requirementIds(),
-                        generateDraftRequest,
-                        userName
-                )
-                .map(ResponseEntity::ok);
-    }
-
     // ==================== Links Management ====================
 
     @GetMapping("/{requirementId}/links")
@@ -388,17 +364,6 @@ public class RequirementController {
             List<UUID> testCaseIds,
             Float confidenceThreshold,
             Integer maxLinks
-    ) {
-    }
-
-    public record GenerateDraftsFromRequirementsRequest(
-            UUID projectId,
-            List<UUID> requirementIds,
-            String assignedTo,
-            List<String> testTypes,
-            Integer count,
-            String priority,
-            String additionalContext
     ) {
     }
 

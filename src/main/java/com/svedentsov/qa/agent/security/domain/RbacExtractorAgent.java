@@ -2,8 +2,14 @@ package com.svedentsov.qa.agent.security.domain;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.svedentsov.qa.agent.*;
+import com.svedentsov.qa.agent.AgentCategory;
+import com.svedentsov.qa.agent.AgentContext;
+import com.svedentsov.qa.agent.AgentLevel;
+import com.svedentsov.qa.agent.AgentMetadata;
+import com.svedentsov.qa.agent.AgentResult;
+import com.svedentsov.qa.agent.ToolAgent;
 import com.svedentsov.qa.agent.git.tools.GitApiClient;
 import com.svedentsov.qa.shared.exception.ProcessingException;
 import com.svedentsov.qa.shared.llm.LlmClient;
@@ -40,28 +46,34 @@ public class RbacExtractorAgent implements ToolAgent {
 
     @Override
     public String getDescription() {
-        return "Извлекает правила RBAC/ACL из измененных Java-файлов с помощью LLM.";
+        return "Extracts RBAC/ACL rules from Java source code with an LLM.";
     }
 
     @Override
     public boolean canHandle(AgentContext context) {
-        return context.payload().containsKey("changedFiles") && context.payload().containsKey("newRef");
+        return hasGitInput(context) || hasInlineSourceCode(context);
     }
 
     @Override
     @SuppressWarnings("unchecked")
     public Mono<AgentResult> execute(AgentContext context) {
+        if (hasInlineSourceCode(context)) {
+            String filePath = stringValue(context.payload().get("filePath"), "DirectSecurityController.java");
+            return extractRulesFromCode(sourceCode(context), filePath)
+                    .map(this::successResult);
+        }
+
         List<String> changedFiles = (List<String>) context.payload().get("changedFiles");
         String newRef = (String) context.payload().get("newRef");
 
-        log.info("RbacExtractorAgent: анализ {} измененных файлов в ref '{}'", changedFiles.size(), newRef);
+        log.info("RbacExtractorAgent: analyzing {} changed files in ref '{}'", changedFiles.size(), newRef);
 
         return Flux.fromIterable(changedFiles)
                 .filter(filePath -> filePath.endsWith(".java") && (filePath.contains("controller") || filePath.contains("config")))
                 .flatMap(filePath -> gitApiClient.getFileContent(filePath, newRef)
                         .flatMap(content -> extractRulesFromCode(content, filePath))
                         .onErrorResume(e -> {
-                            log.error("Ошибка при обработке файла {}: {}", filePath, e.getMessage());
+                            log.error("Failed to process file {}: {}", filePath, e.getMessage());
                             return Mono.empty();
                         }))
                 .collectList()
@@ -69,17 +81,42 @@ public class RbacExtractorAgent implements ToolAgent {
                     List<Map<String, String>> flattenedRules = allRules.stream()
                             .flatMap(List::stream)
                             .toList();
-
-                    String summary = String.format("Анализ безопасности завершен. Найдено %d правил доступа.", flattenedRules.size());
-                    log.info(summary);
-
-                    return new AgentResult(
-                            getName(),
-                            AgentResult.Status.SUCCESS,
-                            summary,
-                            Map.of("extractedRules", flattenedRules)
-                    );
+                    AgentResult result = successResult(flattenedRules);
+                    log.info(result.summary());
+                    return result;
                 });
+    }
+
+    private AgentResult successResult(List<Map<String, String>> rules) {
+        String summary = String.format("Security analysis completed. Found %d access rules.", rules.size());
+        return new AgentResult(
+                getName(),
+                AgentResult.Status.SUCCESS,
+                summary,
+                Map.of("extractedRules", rules)
+        );
+    }
+
+    private boolean hasGitInput(AgentContext context) {
+        return context.payload().containsKey("changedFiles") && context.payload().containsKey("newRef");
+    }
+
+    private boolean hasInlineSourceCode(AgentContext context) {
+        return !sourceCode(context).isBlank();
+    }
+
+    private String sourceCode(AgentContext context) {
+        for (String key : List.of("sourceCode", "code", "fileContent")) {
+            Object value = context.payload().get(key);
+            if (value instanceof String text && !text.isBlank()) {
+                return text;
+            }
+        }
+        return "";
+    }
+
+    private String stringValue(Object value, String defaultValue) {
+        return value instanceof String text && !text.isBlank() ? text : defaultValue;
     }
 
     private Mono<List<Map<String, String>>> extractRulesFromCode(String code, String filePath) {
@@ -97,11 +134,39 @@ public class RbacExtractorAgent implements ToolAgent {
             if (cleanedJson.isEmpty() || "[]".equals(cleanedJson)) {
                 return Collections.emptyList();
             }
-            return objectMapper.readValue(cleanedJson, new TypeReference<>() {
-            });
+            JsonNode root = objectMapper.readTree(cleanedJson);
+            JsonNode rulesNode = extractRulesNode(root);
+            if (rulesNode == null || rulesNode.isNull()) {
+                return Collections.emptyList();
+            }
+            if (rulesNode.isArray()) {
+                return objectMapper.convertValue(rulesNode, new TypeReference<List<Map<String, String>>>() {
+                });
+            }
+            if (rulesNode.isObject()) {
+                return List.of(objectMapper.convertValue(rulesNode, new TypeReference<Map<String, String>>() {
+                }));
+            }
+            return Collections.emptyList();
         } catch (JsonProcessingException e) {
-            log.error("Не удалось распарсить JSON-ответ от LLM для RBAC: {}", llmResponse, e);
-            throw new ProcessingException("LLM вернула невалидный JSON для RBAC.", e);
+            log.error("Failed to parse RBAC JSON from LLM response: {}", llmResponse, e);
+            throw new ProcessingException("LLM returned invalid RBAC JSON.", e);
         }
+    }
+
+    private JsonNode extractRulesNode(JsonNode root) {
+        if (root == null || root.isArray()) {
+            return root;
+        }
+        for (String fieldName : List.of("rules", "extractedRules", "rbacRules", "items", "results")) {
+            JsonNode candidate = root.get(fieldName);
+            if (candidate != null) {
+                return candidate;
+            }
+        }
+        if (root.has("resource") || root.has("action") || root.has("principal")) {
+            return root;
+        }
+        return null;
     }
 }

@@ -1,6 +1,6 @@
 package com.svedentsov.qa.agent.executive.api;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.executive.api.dto.ArchitecturalHealthRequest;
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,11 +21,11 @@ import java.util.List;
 @Tag(name = "Governance Agents")
 public class ArchitectureController {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
 
     @PostMapping("/analyze-health")
     @Operation(summary = "Проанализировать долгосрочное здоровье архитектуры (AI Chief Architect)")
     public Mono<List<AgentResult>> analyzeArchitecturalHealth(@Valid @RequestBody ArchitecturalHealthRequest request) {
-        return orchestratorService.invoke("architectural-evolution-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("architectural-evolution-pipeline", request.toAgentContext());
     }
 }

@@ -55,14 +55,28 @@ export const statusLabel = (status?: string): string => {
             return 'Требуется подтверждение';
         case 'agent_runtime_final_answer':
             return 'Итоговый ответ агентского режима';
-        case 'agent_runtime_fallback':
-            return 'Резервный сценарий агентского режима';
         case 'runtime.interrupted':
             return 'Агентский режим прерван';
         case 'runtime.cancelled':
             return 'Агентский режим отменен';
         case 'runtime.rejected':
             return 'Агентский режим отклонен';
+        case 'ROUTE_RECOMMENDED':
+            return 'Маршрут агентов предложен';
+        case 'ROUTE_FROZEN':
+            return 'Маршрут зафиксирован';
+        case 'ROUTE_STARTED':
+            return 'Маршрут запущен';
+        case 'ROUTE_GATE_PASSED':
+            return 'Проверка маршрута пройдена';
+        case 'SUBAGENT_STARTED':
+            return 'Агент начал работу';
+        case 'SUBAGENT_PROGRESS':
+            return 'Агент выполняет шаг';
+        case 'SUBAGENT_FINISHED':
+            return 'Агент завершил шаг';
+        case 'ROUTE_STEP_ARTIFACT_RECORDED':
+            return 'Артефакт шага сохранен';
         default:
             return status || 'Событие';
     }
@@ -78,8 +92,6 @@ export const eventLabel = (event?: string): string => {
             return 'Наблюдение агентского режима';
         case 'agent_runtime_final_answer':
             return 'Итоговый ответ агентского режима';
-        case 'agent_runtime_fallback':
-            return 'Резервный сценарий агентского режима';
         case 'approval_required':
             return 'Требуется подтверждение';
         case 'runtime.interrupted':
@@ -114,6 +126,22 @@ export const eventLabel = (event?: string): string => {
             return 'Сценарий отменен';
         case 'workflow_started':
             return 'Сценарий запущен';
+        case 'ROUTE_RECOMMENDED':
+            return 'Маршрут агентов предложен';
+        case 'ROUTE_FROZEN':
+            return 'Маршрут зафиксирован';
+        case 'ROUTE_STARTED':
+            return 'Маршрут запущен';
+        case 'ROUTE_GATE_PASSED':
+            return 'Проверка маршрута пройдена';
+        case 'SUBAGENT_STARTED':
+            return 'Агент начал работу';
+        case 'SUBAGENT_PROGRESS':
+            return 'Агент выполняет шаг';
+        case 'SUBAGENT_FINISHED':
+            return 'Агент завершил шаг';
+        case 'ROUTE_STEP_ARTIFACT_RECORDED':
+            return 'Артефакт шага сохранен';
         default:
             return event ? 'Служебная запись' : 'Запись потока';
     }

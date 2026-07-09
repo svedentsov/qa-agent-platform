@@ -9,6 +9,7 @@ import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.select.Elements;
 import org.springframework.stereotype.Component;
+import org.springframework.http.MediaType;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
 
@@ -48,6 +49,7 @@ public class WebPageFetcher {
                 .get()
                 .uri(url)
                 .header("User-Agent", userAgent)
+                .accept(MediaType.TEXT_HTML, MediaType.APPLICATION_XHTML_XML, MediaType.APPLICATION_JSON, MediaType.TEXT_PLAIN, MediaType.ALL)
                 .headers(headers -> {
                     if (options.getHeaders() != null) {
                         options.getHeaders().forEach(headers::add);
@@ -55,6 +57,7 @@ public class WebPageFetcher {
                 })
                 .retrieve()
                 .bodyToMono(String.class)
+                .defaultIfEmpty("")
                 .map(html -> parseHtml(url, html, options, System.currentTimeMillis() - startTime))
                 .onErrorResume(error -> {
                     log.error("Ошибка при извлечении {}: {}", url, error.getMessage());
@@ -62,6 +65,7 @@ public class WebPageFetcher {
                             .url(url)
                             .statusCode(500)
                             .loadTimeMs(System.currentTimeMillis() - startTime)
+                            .metadata(Map.of("error", error.getMessage() == null ? "fetch failed" : error.getMessage()))
                             .build());
                 });
     }

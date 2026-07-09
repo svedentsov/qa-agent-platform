@@ -1,11 +1,9 @@
 package com.svedentsov.qa.tms.application.service;
 
 import com.svedentsov.qa.shared.exception.NotFoundException;
-import com.svedentsov.qa.tms.api.dto.ChecklistDraftResponse;
 import com.svedentsov.qa.tms.api.dto.CreateTestCaseRequest;
 import com.svedentsov.qa.tms.api.dto.SourceResponse;
 import com.svedentsov.qa.tms.api.dto.TestCaseResponse;
-import com.svedentsov.qa.tms.domain.testcase.entity.ChecklistDraft;
 import com.svedentsov.qa.tms.domain.testcase.entity.TestCase;
 import com.svedentsov.qa.tms.domain.testcase.entity.TestCaseSource;
 import com.svedentsov.qa.tms.domain.testcase.entity.TestCaseWorkflow;
@@ -27,7 +25,6 @@ import java.util.UUID;
 public class TestCaseManagementService {
 
     private final TestCaseCrudService crudService;
-    private final DraftService draftService;
     private final SourceService sourceService;
     private final WorkflowQueryService workflowQueryService;
     private final TestCaseRepository testCaseRepository;
@@ -55,16 +52,6 @@ public class TestCaseManagementService {
      */
     public Mono<TestCase> saveTestCaseEntity(TestCase testCase) {
         return testCaseRepository.save(testCase);
-    }
-
-    // ==================== Draft operations ====================
-
-    public Mono<ChecklistDraftResponse> getDraft(UUID id) {
-        return draftService.getDraft(id);
-    }
-
-    public Mono<ChecklistDraft> getDraftEntity(UUID id) {
-        return draftService.getDraftEntity(id);
     }
 
     // ==================== Source operations ====================

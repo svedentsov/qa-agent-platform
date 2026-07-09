@@ -23,6 +23,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Описывает вложенный компонент Universal Facade, используемый в контуре универсального агентского workflow.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -253,9 +256,15 @@ public class UniversalFacade {
                 .count();
     }
 
+    /**
+     * Хранит компактный набор данных Intent Decision, передаваемый внутри контура универсального агентского workflow.
+     */
     private record IntentDecision(QueryIntent intent, String reason) {
     }
 
+    /**
+     * Хранит компактный набор данных Resolved Route, передаваемый внутри контура универсального агентского workflow.
+     */
     private record ResolvedRoute(IntentHandler handler, QueryIntent intent, Map<String, Object> routeTrace) {
     }
 }

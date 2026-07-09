@@ -1,8 +1,8 @@
 package com.svedentsov.qa.agent.executive.api;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.executive.api.dto.ProductStrategyRequest;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeWorkflowInvoker;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -21,7 +21,7 @@ import java.util.List;
 @Tag(name = "Strategic Meta-Agents")
 public class ProductStrategyController {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentRuntimeWorkflowInvoker runtimeWorkflowInvoker;
 
     @PostMapping("/product-portfolio")
     @Operation(summary = "Сформировать продуктовую стратегию на основе анализа рынка и фидбэка (AI CPO)")
@@ -34,6 +34,6 @@ public class ProductStrategyController {
                 request.analysisPeriodDays(), String.join(", ", request.competitorUrls())
         );
 
-        return orchestratorService.invokeWorkflow(goal, request.toAgentContext());
+        return runtimeWorkflowInvoker.invoke(goal, request.toAgentContext());
     }
 }

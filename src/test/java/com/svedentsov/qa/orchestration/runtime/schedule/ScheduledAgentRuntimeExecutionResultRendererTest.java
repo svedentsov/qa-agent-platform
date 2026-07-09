@@ -43,13 +43,13 @@ class ScheduledAgentRuntimeExecutionResultRendererTest {
         assertThat(data)
                 .containsEntry("scheduledJobId", 42L)
                 .containsEntry("runtimeRunId", runId.toString())
-                .containsEntry("fallback", false)
+                .containsEntry("completed", true)
                 .containsEntry("observationCount", 1)
                 .containsEntry("scheduledCatchupPolicy", "skip_late_duplicate_tick");
     }
 
     @Test
-    void rendersFallbackWhenRuntimeHasNoFinalAnswerOrFallbackFlag() {
+    void rendersIncompleteWhenRuntimeHasNoFinalAnswerOrIncompleteFlag() {
         JobExecutionResult emptyAnswer = ScheduledAgentRuntimeExecutionResultRenderer.fromRuntimeResult(
                 startedAt(),
                 job(43L),
@@ -57,7 +57,7 @@ class ScheduledAgentRuntimeExecutionResultRendererTest {
                 new AgentRuntimeResult("", false, List.of(), List.of()),
                 Map.of()
         );
-        JobExecutionResult fallback = ScheduledAgentRuntimeExecutionResultRenderer.fromRuntimeResult(
+        JobExecutionResult incomplete = ScheduledAgentRuntimeExecutionResultRenderer.fromRuntimeResult(
                 startedAt(),
                 job(44L),
                 UUID.randomUUID(),
@@ -66,10 +66,10 @@ class ScheduledAgentRuntimeExecutionResultRendererTest {
         );
 
         assertThat(emptyAnswer.success()).isFalse();
-        assertThat(emptyAnswer.failureType()).isEqualTo("RUNTIME_FALLBACK");
-        assertThat(emptyAnswer.message()).isEqualTo("Агентский режим перешел в резервный сценарий до получения планового результата.");
-        assertThat(fallback.success()).isFalse();
-        assertThat(fallback.failureType()).isEqualTo("RUNTIME_FALLBACK");
+        assertThat(emptyAnswer.failureType()).isEqualTo("INCOMPLETE_RUNTIME_RESULT");
+        assertThat(emptyAnswer.message()).isEqualTo("Агентский режим завершился без полного планового результата.");
+        assertThat(incomplete.success()).isFalse();
+        assertThat(incomplete.failureType()).isEqualTo("INCOMPLETE_RUNTIME_RESULT");
     }
 
     @Test

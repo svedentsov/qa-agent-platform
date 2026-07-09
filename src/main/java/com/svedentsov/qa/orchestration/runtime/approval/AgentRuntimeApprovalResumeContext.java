@@ -1,8 +1,8 @@
 package com.svedentsov.qa.orchestration.runtime.approval;
 
 import com.svedentsov.qa.orchestration.dto.InteractionMode;
-import com.svedentsov.qa.orchestration.runtime.AgentRuntimeDecision;
-import com.svedentsov.qa.orchestration.runtime.AgentRuntimeDecisionType;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionType;
 import com.svedentsov.qa.orchestration.runtime.CapabilityProfile;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityType;
 

@@ -17,6 +17,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * Хранит компактный набор данных Universal Request, передаваемый внутри контура DTO универсального orchestration API.
+ */
 @Schema(description = "Универсальный объект передачи данных для запросов к ИИ-оркестратору")
 @ValidRequestPayload
 public record UniversalRequest(
@@ -93,6 +96,9 @@ public record UniversalRequest(
         return new AgentContext(payload);
     }
 
+    /**
+     * Хранит компактный набор данных RAG Options, передаваемый внутри контура DTO универсального orchestration API.
+     */
     @Schema(description = "Параметры для поиска по базе знаний")
     public record RagOptions(
             @Min(value = 1) @Max(value = 10) Integer topK,

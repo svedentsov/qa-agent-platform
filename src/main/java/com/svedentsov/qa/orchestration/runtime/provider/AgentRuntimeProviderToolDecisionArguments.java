@@ -1,7 +1,7 @@
 package com.svedentsov.qa.orchestration.runtime.provider;
 
-import com.svedentsov.qa.orchestration.runtime.AgentRuntimeDecisionArgumentsSnapshot;
-import com.svedentsov.qa.orchestration.runtime.AgentRuntimeDecisionType;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionType;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeImmutableMaps;
 
 import java.util.LinkedHashMap;

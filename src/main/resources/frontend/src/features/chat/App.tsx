@@ -51,6 +51,7 @@ export const App: FC<AppProps> = ({
   const skipScrollButtonClickRef = useRef(false);
   const [composerOverlayHeight, setComposerOverlayHeight] = useState(128);
   const [isComposerHovered, setIsComposerHovered] = useState(false);
+  const [isMessageMetaHovered, setIsMessageMetaHovered] = useState(false);
   const [activeScrollButtonLongPress, setActiveScrollButtonLongPress] = useState<ChatScrollLongPressDirection | null>(null);
 
   const searchTerm = useChatSidebarStore(s => s.searchTerm);
@@ -124,36 +125,44 @@ export const App: FC<AppProps> = ({
   }, []);
 
   useEffect(() => {
-    const updateComposerHoverState = (event: PointerEvent | MouseEvent) => {
+    const updateHoverState = (event: PointerEvent | MouseEvent) => {
       const target = composerHoverTargetRef.current;
 
       if (!target) {
         setIsComposerHovered(false);
-        return;
+      } else {
+        const composerElement = target.querySelector('[class*="inputWrapper"]') as HTMLElement | null;
+        const rect = (composerElement ?? target).getBoundingClientRect();
+        const isInside = event.clientX >= rect.left
+          && event.clientX <= rect.right
+          && event.clientY >= rect.top
+          && event.clientY <= rect.bottom;
+
+        setIsComposerHovered(previous => previous === isInside ? previous : isInside);
       }
 
-      const composerElement = target.querySelector('[class*="inputWrapper"]') as HTMLElement | null;
-      const rect = (composerElement ?? target).getBoundingClientRect();
-      const isInside = event.clientX >= rect.left
-        && event.clientX <= rect.right
-        && event.clientY >= rect.top
-        && event.clientY <= rect.bottom;
-
-      setIsComposerHovered(previous => previous === isInside ? previous : isInside);
+      const eventTarget = event.target instanceof Element ? event.target : null;
+      const isInsideMessageMeta = Boolean(
+        eventTarget?.closest('[data-chat-message-meta="true"], [data-chat-message-actions="true"]')
+      );
+      setIsMessageMetaHovered(previous => previous === isInsideMessageMeta ? previous : isInsideMessageMeta);
     };
 
-    const resetComposerHoverState = () => setIsComposerHovered(false);
+    const resetHoverState = () => {
+      setIsComposerHovered(false);
+      setIsMessageMetaHovered(false);
+    };
 
-    window.addEventListener('pointermove', updateComposerHoverState, { passive: true });
-    window.addEventListener('mousemove', updateComposerHoverState, { passive: true });
-    window.addEventListener('pointerleave', resetComposerHoverState);
-    window.addEventListener('mouseleave', resetComposerHoverState);
+    window.addEventListener('pointermove', updateHoverState, { passive: true });
+    window.addEventListener('mousemove', updateHoverState, { passive: true });
+    window.addEventListener('pointerleave', resetHoverState);
+    window.addEventListener('mouseleave', resetHoverState);
 
     return () => {
-      window.removeEventListener('pointermove', updateComposerHoverState);
-      window.removeEventListener('mousemove', updateComposerHoverState);
-      window.removeEventListener('pointerleave', resetComposerHoverState);
-      window.removeEventListener('mouseleave', resetComposerHoverState);
+      window.removeEventListener('pointermove', updateHoverState);
+      window.removeEventListener('mousemove', updateHoverState);
+      window.removeEventListener('pointerleave', resetHoverState);
+      window.removeEventListener('mouseleave', resetHoverState);
     };
   }, []);
 
@@ -316,7 +325,7 @@ export const App: FC<AppProps> = ({
         className={chatMessageContainerClass}
         ref={refs.containerRef}
         hideHorizontalScrollbar
-        hideVerticalScrollbar={isComposerHovered}
+        hideVerticalScrollbar={isComposerHovered || isMessageMetaHovered}
         hideScrollbarsWhenIdle
         verticalOverlayScope="self"
       >

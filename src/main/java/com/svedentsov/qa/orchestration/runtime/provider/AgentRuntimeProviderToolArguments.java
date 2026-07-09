@@ -5,7 +5,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeImmutableMaps;
-import com.svedentsov.qa.orchestration.runtime.AgentRuntimePlannerRepairException;
+import com.svedentsov.qa.orchestration.runtime.planning.AgentRuntimePlannerRepairException;
 
 import java.util.Map;
 

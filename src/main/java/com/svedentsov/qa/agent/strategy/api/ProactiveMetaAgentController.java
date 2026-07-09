@@ -1,6 +1,6 @@
 package com.svedentsov.qa.agent.strategy.api;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.incidentresponse.api.dto.IncidentAlertRequest;
 import com.svedentsov.qa.agent.strategy.api.dto.MarketAnalysisRequest;
@@ -22,17 +22,17 @@ import java.util.List;
 @Tag(name = "Strategic Meta-Agents")
 public class ProactiveMetaAgentController {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
 
     @PostMapping("/incident-analysis")
     @Operation(summary = "Принять алерт от системы мониторинга и запустить расследование")
     public Mono<List<AgentResult>> handleMonitoringAlert(@Valid @RequestBody IncidentAlertRequest request) {
-        return orchestratorService.invoke("incident-response-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("incident-response-pipeline", request.toAgentContext());
     }
 
     @PostMapping("/analyze-market-opportunity")
     @Operation(summary = "Проанализировать конкурента и найти пробелы в функциональности")
     public Mono<List<AgentResult>> analyzeMarketOpportunity(@Valid @RequestBody MarketAnalysisRequest request) {
-        return orchestratorService.invoke("market-opportunity-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("market-opportunity-pipeline", request.toAgentContext());
     }
 }

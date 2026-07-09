@@ -78,6 +78,7 @@ const timeline: ScheduleTimelineResponse = {
                     targetType: 'AGENT',
                     targetName: 'supplier-risk',
                     handlerClass: 'com.company.SupplierRiskHandler',
+                    executionMode: 'GATED_AGENT',
                     triggerType: 'CRON',
                     triggerLabel: 'Расписание каждые 2 ч.',
                     scheduledAt: '2026-05-13T07:00:00Z',
@@ -107,6 +108,7 @@ const timeline: ScheduleTimelineResponse = {
                     targetType: 'AGENT',
                     targetName: 's3-export',
                     handlerClass: 'com.company.SupplierRiskHandler',
+                    executionMode: 'AGENT',
                     triggerType: 'CRON',
                     triggerLabel: 'Расписание ежедневно',
                     scheduledAt: '2026-05-13T07:15:00Z',
@@ -192,6 +194,9 @@ describe('Лента расписания', () => {
 
     it('renders grouped timeline cards, interval details, conflicts and resources', () => {
         renderTimeline();
+
+        expect(screen.getByText('GATED_AGENT')).toBeTruthy();
+        expect(screen.getByText('Mode: GATED_AGENT')).toBeTruthy();
 
         expect(screen.getAllByText('Агенты').length).toBeGreaterThan(0);
         expect(screen.getAllByText('Агент: Риск поставщика').length).toBeGreaterThan(0);

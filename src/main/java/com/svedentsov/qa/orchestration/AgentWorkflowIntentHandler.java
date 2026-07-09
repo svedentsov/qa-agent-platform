@@ -1,8 +1,7 @@
 package com.svedentsov.qa.orchestration;
 
 import com.svedentsov.qa.agent.AgentContext;
-import com.svedentsov.qa.agent.AgentOrchestratorService;
-import com.svedentsov.qa.agent.AgentResult;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.routing.QueryIntent;
 import com.svedentsov.qa.chat.domain.model.ChatSession;
 import com.svedentsov.qa.orchestration.config.AgentWorkflowProperties;
@@ -17,6 +16,7 @@ import com.svedentsov.qa.orchestration.runtime.AgentTurnContextBuilder;
 import com.svedentsov.qa.shared.task.TaskLifecycleService;
 import com.svedentsov.qa.shared.task.TaskStatus;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -32,6 +32,9 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.ConcurrentHashMap;
 
+/**
+ * Описывает вложенный компонент Agent Workflow Intent Handler, используемый в контуре универсального агентского workflow.
+ */
 @Slf4j
 @Service
 public class AgentWorkflowIntentHandler implements IntentHandler {
@@ -58,15 +61,15 @@ public class AgentWorkflowIntentHandler implements IntentHandler {
     private static final String E2E_RUNTIME_CONTROL_DELAY_TRIGGER = "E2E_RUNTIME_CONTROL_DELAY";
     private static final String E2E_LIVE_SOURCES_DELAY_TRIGGER = "E2E_LIVE_SOURCES_DELAY";
     private static final String E2E_RUNTIME_TIMEOUT_TRIGGER = "E2E095_RUNTIME_TIMEOUT";
-    private static final String E2E_RUNTIME_FALLBACK_TRIGGER = "E2E096_RUNTIME_FALLBACK";
+    private static final String E2E_RUNTIME_CONTROLLED_STOP_TRIGGER = "E2E096_RUNTIME_CONTROLLED_STOP";
     private static final String E2E_RUNTIME_TIMEOUT_ANSWER = "E2E095 controlled final answer after runtime timeout.";
-    private static final String E2E_RUNTIME_FALLBACK_ANSWER = "E2E096 controlled legacy workflow fallback answer.";
+    private static final String E2E_RUNTIME_CONTROLLED_STOP_ANSWER = "E2E096 controlled runtime stop answer.";
     private static final int AGENT_ANSWER_STREAM_CHUNK_CHARS = 80;
     private static final Duration AGENT_ANSWER_STREAM_CHUNK_DELAY = Duration.ofMillis(35);
     private static final Duration E2E_SLOW_CHUNKS_DELAY = Duration.ofMillis(300);
     private static final Duration E2E_RUNTIME_CONTROL_DELAY = Duration.ofSeconds(4);
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
     private final DialogManager dialogManager;
     private final AgentTurnContextBuilder turnContextBuilder;
     private final AgentRuntimeService runtimeService;
@@ -78,8 +81,9 @@ public class AgentWorkflowIntentHandler implements IntentHandler {
     private final AtomicBoolean rolloutWarningLogged = new AtomicBoolean();
     private final Set<UUID> terminalErrorTaskIds = ConcurrentHashMap.newKeySet();
 
+    @Autowired
     public AgentWorkflowIntentHandler(
-            AgentOrchestratorService orchestratorService,
+            AgentPipelineExecutionService orchestratorService,
             DialogManager dialogManager,
             AgentTurnContextBuilder turnContextBuilder,
             AgentRuntimeService runtimeService,
@@ -111,7 +115,7 @@ public class AgentWorkflowIntentHandler implements IntentHandler {
         return dialogManager.findOrCreateSession(request.sessionId())
                 .flatMap(session -> turnContextBuilder.build(request)
                         .map(context -> withTaskId(context, taskId))
-                        .flatMap(context -> runRuntimeOrWorkflowSync(session, request, context, taskId)))
+                        .flatMap(context -> runRuntimeSync(session, request, context, taskId)))
                 .doOnCancel(() -> cancelWorkflow(taskId));
     }
 
@@ -152,46 +156,11 @@ public class AgentWorkflowIntentHandler implements IntentHandler {
                                                         e2eTraceProbeTurn
                                                 );
                                             }
-                                            if (workflowProperties.isRuntimeLoopEnabled()) {
-                                                return Flux.concat(
-                                                        knowledgeSourcesBuilder.traceEvents(sources),
-                                                        e2eLiveSourcesDelay(request, sources),
-                                                        Flux.just(new UniversalResponse.StatusUpdate(WORKFLOW_STATUS_RUNNING)),
-                                                        runRuntimeOrWorkflowStream(session, request, context, taskId, finalPrompt, routeTrace)
-                                                );
-                                            }
                                             return Flux.concat(
                                                     knowledgeSourcesBuilder.traceEvents(sources),
                                                     e2eLiveSourcesDelay(request, sources),
                                                     Flux.just(new UniversalResponse.StatusUpdate(WORKFLOW_STATUS_RUNNING)),
-                                                    invokeWorkflowWithTimeout(request.query(), context, taskId)
-                                                            .flatMapMany(results -> {
-                                                                String answer = responseComposer.summarizeResults(results);
-                                                                List<Map<String, Object>> workflowTrace = traceSupport.mergeTrace(routeTrace, traceSupport.workflowTracePayload(results));
-                                                                workflowTrace = withE2eTraceProbes(request, workflowTrace);
-                                                                Flux<UniversalResponse> saveAndRespond = dialogManager.saveTurnWithWorkflowTrace(
-                                                                                session,
-                                                                                request.query(),
-                                                                                answer,
-                                                                                taskId,
-                                                                                finalPrompt,
-                                                                                request.parentMessageId(),
-                                                                                request.fileIds(),
-                                                                                request.knowledgePageIds(),
-                                                                        request.promptUsages(),
-                                                                        request.mode(),
-                                                                        workflowTrace
-                                                                )
-                                                                        .then(markTaskCompleted(taskId))
-                                                                        .thenMany(Flux.concat(
-                                                                                traceSupport.workflowTraceEvents(workflowTrace),
-                                                                                streamAnswerThenDone(answer, "Агентский сценарий завершен.")
-                                                                        ));
-                                                                return Flux.concat(
-                                                                        Flux.just(new UniversalResponse.StatusUpdate(WORKFLOW_STATUS_SAVING)),
-                                                                        saveAndRespond
-                                                                );
-                                                            })
+                                                    runRuntimeStream(session, request, context, taskId, finalPrompt, routeTrace)
                                             );
                                         })
                                 )
@@ -211,53 +180,14 @@ public class AgentWorkflowIntentHandler implements IntentHandler {
         });
     }
 
-    private Mono<UniversalSyncResponse> runRuntimeOrWorkflowSync(
+    private Mono<UniversalSyncResponse> runRuntimeSync(
             ChatSession session,
             UniversalRequest request,
             AgentContext context,
             UUID taskId
     ) {
-        if (!workflowProperties.isRuntimeLoopEnabled()) {
-            return runWorkflowSync(session, request, context, taskId, null);
-        }
         return runtimeService.run(request, context, taskId)
-                .flatMap(result -> {
-                    if (result.fallbackToWorkflow()) {
-                        return runWorkflowSync(session, request, context, taskId, traceSupport.runtimeTracePayload(result));
-                    }
-                    return persistRuntimeSync(session, request, context, taskId, result);
-                });
-    }
-
-    private Mono<UniversalSyncResponse> runWorkflowSync(
-            ChatSession session,
-            UniversalRequest request,
-            AgentContext context,
-            UUID taskId,
-            List<Map<String, Object>> prefixTrace
-    ) {
-        return invokeWorkflowWithTimeout(request.query(), context, taskId)
-                .flatMap(results -> {
-                    String answer = responseComposer.summarizeResults(results);
-                    UniversalResponse.Sources sources = knowledgeSourcesBuilder.fromContext(context);
-                    String finalPrompt = sources != null ? sources.finalPrompt() : null;
-                    List<Map<String, Object>> workflowTrace = traceSupport.mergeTrace(prefixTrace, traceSupport.workflowTracePayload(results));
-                    workflowTrace = withE2eTraceProbes(request, workflowTrace);
-                    return dialogManager.saveTurnWithWorkflowTrace(
-                                    session,
-                                    request.query(),
-                                    answer,
-                                    taskId,
-                                    finalPrompt,
-                                    request.parentMessageId(),
-                                    request.fileIds(),
-                                    request.knowledgePageIds(),
-                                    request.promptUsages(),
-                                    request.mode(),
-                                    workflowTrace
-                            )
-                            .thenReturn(syncResponse(answer, session.getSessionId(), sources));
-                });
+                .flatMap(result -> persistRuntimeSync(session, request, context, taskId, result));
     }
 
     private Mono<UniversalSyncResponse> persistRuntimeSync(
@@ -287,7 +217,7 @@ public class AgentWorkflowIntentHandler implements IntentHandler {
                 .thenReturn(syncResponse(answer, session.getSessionId(), sources));
     }
 
-    private Flux<UniversalResponse> runRuntimeOrWorkflowStream(
+    private Flux<UniversalResponse> runRuntimeStream(
             ChatSession session,
             UniversalRequest request,
             AgentContext context,
@@ -298,48 +228,7 @@ public class AgentWorkflowIntentHandler implements IntentHandler {
         return runtimeService.run(request, context, taskId)
                 .flatMapMany(result -> {
                     List<Map<String, Object>> runtimeTrace = traceSupport.mergeTrace(routeTrace, traceSupport.runtimeTracePayload(result));
-                    if (result.fallbackToWorkflow()) {
-                        return runWorkflowStream(session, request, context, taskId, finalPrompt, runtimeTrace);
-                    }
                     return persistRuntimeStream(session, request, taskId, finalPrompt, result, runtimeTrace);
-                });
-    }
-
-    private Flux<UniversalResponse> runWorkflowStream(
-            ChatSession session,
-            UniversalRequest request,
-            AgentContext context,
-            UUID taskId,
-            String finalPrompt,
-            List<Map<String, Object>> prefixTrace
-    ) {
-        return invokeWorkflowWithTimeout(request.query(), context, taskId)
-                .flatMapMany(results -> {
-                    String answer = responseComposer.summarizeResults(results);
-                    List<Map<String, Object>> workflowTrace = traceSupport.mergeTrace(prefixTrace, traceSupport.workflowTracePayload(results));
-                    workflowTrace = withE2eTraceProbes(request, workflowTrace);
-                    Flux<UniversalResponse> saveAndRespond = dialogManager.saveTurnWithWorkflowTrace(
-                                    session,
-                                    request.query(),
-                                    answer,
-                                    taskId,
-                                    finalPrompt,
-                                    request.parentMessageId(),
-                                    request.fileIds(),
-                                    request.knowledgePageIds(),
-                                    request.promptUsages(),
-                                    request.mode(),
-                                    workflowTrace
-                            )
-                            .then(markTaskCompleted(taskId))
-                            .thenMany(Flux.concat(
-                                    traceSupport.workflowTraceEvents(workflowTrace),
-                                    streamAnswerThenDone(answer, "Агентский сценарий завершен.")
-                            ));
-                    return Flux.concat(
-                            Flux.just(new UniversalResponse.StatusUpdate(WORKFLOW_STATUS_SAVING)),
-                            saveAndRespond
-                    );
                 });
     }
 
@@ -416,11 +305,6 @@ public class AgentWorkflowIntentHandler implements IntentHandler {
             return contentStream;
         }
         return contentStream.delayElements(chunkDelay);
-    }
-
-    private Mono<List<AgentResult>> invokeWorkflowWithTimeout(String query, AgentContext context, UUID taskId) {
-        return orchestratorService.invokeWorkflow(query, context, taskId)
-                .timeout(workflowTimeout());
     }
 
     private Duration workflowTimeout() {
@@ -707,15 +591,15 @@ public class AgentWorkflowIntentHandler implements IntentHandler {
                     "E2E runtime timeout probe completed."
             );
         }
-        if (hasQueryMarker(request, E2E_RUNTIME_FALLBACK_TRIGGER)) {
+        if (hasQueryMarker(request, E2E_RUNTIME_CONTROLLED_STOP_TRIGGER)) {
             return persistE2eControlledTraceTurn(
                     session,
                     request,
                     taskId,
                     finalPrompt,
-                    e2eRuntimeFallbackTrace(),
-                    E2E_RUNTIME_FALLBACK_ANSWER,
-                    "E2E runtime fallback probe completed."
+                    e2eRuntimeControlledStopTrace(),
+                    E2E_RUNTIME_CONTROLLED_STOP_ANSWER,
+                    "E2E runtime controlled stop probe completed."
             );
         }
         return null;
@@ -854,27 +738,27 @@ public class AgentWorkflowIntentHandler implements IntentHandler {
         return List.of(event);
     }
 
-    private List<Map<String, Object>> e2eRuntimeFallbackTrace() {
-        Map<String, Object> fallbackDetails = new LinkedHashMap<>();
-        fallbackDetails.put("status", "FALLBACK");
-        fallbackDetails.put("fallbackToWorkflow", true);
-        fallbackDetails.put("reason", "E2E runtime fallback requested");
+    private List<Map<String, Object>> e2eRuntimeControlledStopTrace() {
+        Map<String, Object> finalAnswerDetails = new LinkedHashMap<>();
+        finalAnswerDetails.put("status", "CONTROLLED_FINAL");
+        finalAnswerDetails.put("controlledStop", true);
+        finalAnswerDetails.put("reason", "E2E runtime controlled stop requested");
 
-        Map<String, Object> fallbackEvent = new LinkedHashMap<>();
-        fallbackEvent.put("event", "agent_runtime_fallback");
-        fallbackEvent.put("message", "E2E runtime fallback to legacy workflow");
-        fallbackEvent.put("details", fallbackDetails);
+        Map<String, Object> finalAnswerEvent = new LinkedHashMap<>();
+        finalAnswerEvent.put("event", "agent_runtime_final_answer");
+        finalAnswerEvent.put("message", "E2E runtime controlled stop");
+        finalAnswerEvent.put("details", finalAnswerDetails);
 
         Map<String, Object> completedDetails = new LinkedHashMap<>();
         completedDetails.put("status", "COMPLETED");
-        completedDetails.put("source", "legacy_workflow");
+        completedDetails.put("source", "agent_runtime");
 
         Map<String, Object> completedEvent = new LinkedHashMap<>();
         completedEvent.put("event", "workflow_completed");
-        completedEvent.put("message", "E2E legacy workflow fallback completed");
+        completedEvent.put("message", "E2E controlled runtime stop completed");
         completedEvent.put("details", completedDetails);
 
-        return List.of(fallbackEvent, completedEvent);
+        return List.of(finalAnswerEvent, completedEvent);
     }
 
     private Flux<UniversalResponse> persistWorkflowError(

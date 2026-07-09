@@ -1,8 +1,7 @@
 package com.svedentsov.qa.orchestration;
 
 import com.svedentsov.qa.agent.AgentContext;
-import com.svedentsov.qa.agent.AgentOrchestratorService;
-import com.svedentsov.qa.agent.AgentResult;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.routing.QueryIntent;
 import com.svedentsov.qa.chat.domain.model.ChatSession;
 import com.svedentsov.qa.orchestration.config.AgentWorkflowProperties;
@@ -41,7 +40,7 @@ import static org.mockito.Mockito.never;
 class AgentWorkflowIntentHandlerTest {
 
     @Mock
-    private AgentOrchestratorService orchestratorService;
+    private AgentPipelineExecutionService orchestratorService;
 
     @Mock
     private DialogManager dialogManager;
@@ -56,7 +55,7 @@ class AgentWorkflowIntentHandlerTest {
     private TaskLifecycleService taskLifecycleService;
 
     @Test
-    void handleSyncPassesEnrichedContextToWorkflowOrchestrator() {
+    void handleSyncPassesEnrichedContextToRuntimeLoop() {
         AgentWorkflowIntentHandler handler = handler();
         UUID sessionId = UUID.randomUUID();
         UUID taskId = UUID.randomUUID();
@@ -66,13 +65,12 @@ class AgentWorkflowIntentHandlerTest {
                 "mode", "AGENT",
                 "knowledgeContext", Map.of("summary", "trusted bounded summary")
         ));
-        AgentResult result = new AgentResult("test-case-generator", AgentResult.Status.SUCCESS, "Generated tests", Map.of());
         ChatSession session = ChatSession.builder().sessionId(sessionId).build();
 
         when(dialogManager.findOrCreateSession(sessionId)).thenReturn(Mono.just(session));
         when(contextEnricher.enrich(request)).thenReturn(Mono.just(enrichedContext));
-        when(orchestratorService.invokeWorkflow(eq(request.query()), any(AgentContext.class), eq(taskId)))
-                .thenReturn(Mono.just(List.of(result)));
+        when(runtimeService.run(eq(request), any(AgentContext.class), eq(taskId)))
+                .thenReturn(Mono.just(runtimeAnswer("Generated tests")));
         when(dialogManager.saveTurnWithWorkflowTrace(
                 same(session),
                 eq(request.query()),
@@ -95,10 +93,11 @@ class AgentWorkflowIntentHandlerTest {
                 .verifyComplete();
 
         ArgumentCaptor<AgentContext> contextCaptor = ArgumentCaptor.forClass(AgentContext.class);
-        verify(orchestratorService).invokeWorkflow(eq(request.query()), contextCaptor.capture(), eq(taskId));
+        verify(runtimeService).run(eq(request), contextCaptor.capture(), eq(taskId));
         assertThat(contextCaptor.getValue().payload())
                 .containsEntry("taskId", taskId)
                 .containsEntry("knowledgeContext", Map.of("summary", "trusted bounded summary"));
+        verifyNoInteractions(orchestratorService);
     }
 
     @Test
@@ -112,13 +111,12 @@ class AgentWorkflowIntentHandlerTest {
                 "mode", "AGENT",
                 "knowledgeContext", Map.of("summary", "file summary")
         ));
-        AgentResult result = new AgentResult("agent", AgentResult.Status.SUCCESS, "Workflow done", Map.of());
         ChatSession session = ChatSession.builder().sessionId(sessionId).build();
 
         when(dialogManager.findOrCreateSession(sessionId)).thenReturn(Mono.just(session));
         when(contextEnricher.enrich(request)).thenReturn(Mono.just(enrichedContext));
-        when(orchestratorService.invokeWorkflow(eq(request.query()), any(AgentContext.class), eq(taskId)))
-                .thenReturn(Mono.just(List.of(result)));
+        when(runtimeService.run(eq(request), any(AgentContext.class), eq(taskId)))
+                .thenReturn(Mono.just(runtimeAnswer("Workflow done")));
         when(dialogManager.saveTurnWithWorkflowTrace(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(Mono.empty());
 
@@ -133,29 +131,58 @@ class AgentWorkflowIntentHandlerTest {
                 .verifyComplete();
 
         ArgumentCaptor<AgentContext> contextCaptor = ArgumentCaptor.forClass(AgentContext.class);
-        verify(orchestratorService).invokeWorkflow(eq(request.query()), contextCaptor.capture(), eq(taskId));
+        verify(runtimeService).run(eq(request), contextCaptor.capture(), eq(taskId));
         assertThat(contextCaptor.getValue().payload()).containsEntry("taskId", taskId);
+        verifyNoInteractions(orchestratorService);
     }
 
     @Test
-    void handleStreamUsesUserVisibleDetailsTextBeforeGenericSummary() {
+    void handleStreamDoesNotEmitRouteRecommendedPreview() {
+        AgentWorkflowIntentHandler handler = handler();
+        UUID sessionId = UUID.randomUUID();
+        UUID taskId = UUID.randomUUID();
+        UniversalRequest request = request(sessionId, List.of(UUID.randomUUID()), null);
+        AgentContext enrichedContext = new AgentContext(Map.of(
+                "query", request.query(),
+                "mode", "AGENT",
+                "knowledgeContext", Map.of("summary", "file summary")
+        ));
+        ChatSession session = ChatSession.builder().sessionId(sessionId).build();
+
+        when(dialogManager.findOrCreateSession(sessionId)).thenReturn(Mono.just(session));
+        when(contextEnricher.enrich(request)).thenReturn(Mono.just(enrichedContext));
+        when(runtimeService.run(eq(request), any(AgentContext.class), eq(taskId)))
+                .thenReturn(Mono.just(runtimeAnswer("Workflow done")));
+        when(dialogManager.saveTurnWithWorkflowTrace(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()))
+                .thenReturn(Mono.empty());
+
+        StepVerifier.create(handler.handleStream(request, taskId).collectList())
+                .assertNext(events -> {
+                    assertThat(events)
+                            .extracting(Object::toString)
+                            .noneMatch(text -> text.contains("ROUTE_RECOMMENDED"));
+                    assertThat(events).contains(new UniversalResponse.Content("Workflow done"));
+                    assertThat(events.get(events.size() - 1)).isInstanceOf(UniversalResponse.Done.class);
+                })
+                .verifyComplete();
+
+        verify(runtimeService).run(eq(request), any(AgentContext.class), eq(taskId));
+        verifyNoInteractions(orchestratorService);
+    }
+
+    @Test
+    void handleStreamEmitsRuntimeFinalAnswer() {
         AgentWorkflowIntentHandler handler = handler();
         UUID sessionId = UUID.randomUUID();
         UUID taskId = UUID.randomUUID();
         UniversalRequest request = request(sessionId, null, null);
         AgentContext enrichedContext = new AgentContext(Map.of("query", request.query(), "mode", "AGENT"));
-        AgentResult result = new AgentResult(
-                "explainer",
-                AgentResult.Status.SUCCESS,
-                "Объяснение успешно сгенерировано.",
-                Map.of("explanation", "1. Payment success path. Risk: gateway timeout.")
-        );
         ChatSession session = ChatSession.builder().sessionId(sessionId).build();
 
         when(dialogManager.findOrCreateSession(sessionId)).thenReturn(Mono.just(session));
         when(contextEnricher.enrich(request)).thenReturn(Mono.just(enrichedContext));
-        when(orchestratorService.invokeWorkflow(eq(request.query()), any(AgentContext.class), eq(taskId)))
-                .thenReturn(Mono.just(List.of(result)));
+        when(runtimeService.run(eq(request), any(AgentContext.class), eq(taskId)))
+                .thenReturn(Mono.just(runtimeAnswer("1. Payment success path. Risk: gateway timeout.")));
         when(dialogManager.saveTurnWithWorkflowTrace(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(Mono.empty());
 
@@ -182,6 +209,7 @@ class AgentWorkflowIntentHandlerTest {
                 eq(request.mode()),
                 eq(null)
         );
+        verifyNoInteractions(orchestratorService);
     }
 
     @Test
@@ -216,13 +244,12 @@ class AgentWorkflowIntentHandlerTest {
                         ))
                 )
         ));
-        AgentResult result = new AgentResult("agent", AgentResult.Status.SUCCESS, "Workflow done", Map.of());
         ChatSession session = ChatSession.builder().sessionId(sessionId).build();
 
         when(dialogManager.findOrCreateSession(sessionId)).thenReturn(Mono.just(session));
         when(contextEnricher.enrich(request)).thenReturn(Mono.just(enrichedContext));
-        when(orchestratorService.invokeWorkflow(eq(request.query()), any(AgentContext.class), eq(taskId)))
-                .thenReturn(Mono.just(List.of(result)));
+        when(runtimeService.run(eq(request), any(AgentContext.class), eq(taskId)))
+                .thenReturn(Mono.just(runtimeAnswer("Workflow done")));
         when(dialogManager.saveTurnWithWorkflowTrace(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(Mono.empty());
 
@@ -261,33 +288,32 @@ class AgentWorkflowIntentHandlerTest {
                 eq(null)
         );
         assertThat(finalPromptCaptor.getValue()).contains("workflow_context_retrieved");
+        verifyNoInteractions(orchestratorService);
     }
 
     @Test
     @SuppressWarnings({"rawtypes", "unchecked"})
-    void handleStreamEmitsWorkflowTraceEventAndSavesTrace() {
+    void handleStreamEmitsRuntimeTraceEventAndSavesTrace() {
         AgentWorkflowIntentHandler handler = handler();
         UUID sessionId = UUID.randomUUID();
         UUID taskId = UUID.randomUUID();
         UniversalRequest request = request(sessionId, null, null);
         AgentContext enrichedContext = new AgentContext(Map.of("query", request.query(), "mode", "AGENT"));
-        AgentResult result = new AgentResult("agent", AgentResult.Status.SUCCESS, "Workflow done", Map.of());
-        AgentResult traceResult = new AgentResult(
-                AgentOrchestratorService.WORKFLOW_TRACE_AGENT,
-                AgentResult.Status.SUCCESS,
-                "Workflow trace",
-                Map.of(
+        ChatSession session = ChatSession.builder().sessionId(sessionId).build();
+        List<Map<String, Object>> runtimeTrace = List.of(Map.of(
+                "event", "agent_runtime_final_answer",
+                "message", "Runtime completed",
+                "details", Map.of(
                         "status", "COMPLETED",
                         "plan", List.of(Map.of("stepId", "step-1", "agentName", "agent")),
                         "steps", List.of(Map.of("agentName", "agent", "status", "SUCCESS", "summary", "Workflow done"))
                 )
-        );
-        ChatSession session = ChatSession.builder().sessionId(sessionId).build();
+        ));
 
         when(dialogManager.findOrCreateSession(sessionId)).thenReturn(Mono.just(session));
         when(contextEnricher.enrich(request)).thenReturn(Mono.just(enrichedContext));
-        when(orchestratorService.invokeWorkflow(eq(request.query()), any(AgentContext.class), eq(taskId)))
-                .thenReturn(Mono.just(List.of(result, traceResult)));
+        when(runtimeService.run(eq(request), any(AgentContext.class), eq(taskId)))
+                .thenReturn(Mono.just(new AgentRuntimeResult("Workflow done", false, List.of(), runtimeTrace)));
         when(dialogManager.saveTurnWithWorkflowTrace(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(Mono.empty());
 
@@ -296,7 +322,7 @@ class AgentWorkflowIntentHandlerTest {
                 .expectNextMatches(UniversalResponse.StatusUpdate.class::isInstance)
                 .expectNextMatches(UniversalResponse.StatusUpdate.class::isInstance)
                 .expectNextMatches(event -> event instanceof UniversalResponse.WorkflowTrace trace
-                        && trace.event().equals("workflow_completed")
+                        && trace.event().equals("agent_runtime_final_answer")
                         && trace.details().get("status").equals("COMPLETED"))
                 .expectNextMatches(event -> isThinking(event, UniversalResponse.ThoughtStatus.RUNNING))
                 .expectNext(new UniversalResponse.Content("Workflow done"))
@@ -319,6 +345,7 @@ class AgentWorkflowIntentHandlerTest {
                 traceCaptor.capture()
         );
         assertThat(traceCaptor.getValue()).hasSize(1);
+        verifyNoInteractions(orchestratorService);
     }
 
     @Test
@@ -329,7 +356,6 @@ class AgentWorkflowIntentHandlerTest {
         UUID taskId = UUID.randomUUID();
         UniversalRequest request = request(sessionId, null, null);
         AgentContext enrichedContext = new AgentContext(Map.of("query", request.query(), "mode", "AGENT"));
-        AgentResult result = new AgentResult("agent", AgentResult.Status.SUCCESS, "Workflow done", Map.of());
         ChatSession session = ChatSession.builder().sessionId(sessionId).build();
         List<Map<String, Object>> routeTrace = List.of(Map.of(
                 "event", "route_decided",
@@ -339,8 +365,8 @@ class AgentWorkflowIntentHandlerTest {
 
         when(dialogManager.findOrCreateSession(sessionId)).thenReturn(Mono.just(session));
         when(contextEnricher.enrich(request)).thenReturn(Mono.just(enrichedContext));
-        when(orchestratorService.invokeWorkflow(eq(request.query()), any(AgentContext.class), eq(taskId)))
-                .thenReturn(Mono.just(List.of(result)));
+        when(runtimeService.run(eq(request), any(AgentContext.class), eq(taskId)))
+                .thenReturn(Mono.just(runtimeAnswer("Workflow done")));
         when(dialogManager.saveTurnWithWorkflowTrace(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(Mono.empty());
 
@@ -373,6 +399,7 @@ class AgentWorkflowIntentHandlerTest {
                 traceCaptor.capture()
         );
         assertThat(traceCaptor.getValue()).containsExactlyElementsOf(routeTrace);
+        verifyNoInteractions(orchestratorService);
     }
 
     @Test
@@ -420,7 +447,7 @@ class AgentWorkflowIntentHandlerTest {
 
     @Test
     @SuppressWarnings({"rawtypes", "unchecked"})
-    void handleSyncFallsBackToWorkflowAndPersistsRuntimeTracePrefix() {
+    void handleSyncPersistsControlledRuntimeAnswer() {
         AgentWorkflowProperties properties = new AgentWorkflowProperties();
         properties.setRuntimeLoopEnabled(true);
         AgentWorkflowIntentHandler handler = handler(properties);
@@ -428,32 +455,29 @@ class AgentWorkflowIntentHandlerTest {
         UUID taskId = UUID.randomUUID();
         UniversalRequest request = request(sessionId, null, null);
         AgentContext enrichedContext = new AgentContext(Map.of("query", request.query(), "mode", "AGENT"));
-        AgentResult result = new AgentResult("agent", AgentResult.Status.SUCCESS, "Workflow done", Map.of());
         ChatSession session = ChatSession.builder().sessionId(sessionId).build();
         List<Map<String, Object>> runtimeTrace = List.of(Map.of(
-                "event", "agent_runtime_fallback",
-                "message", "Runtime delegated",
-                "details", Map.of("rationale", "no explicit agent")
+                "event", "agent_runtime_final_answer",
+                "message", "Runtime returned controlled answer",
+                "details", Map.of("controlledStop", true, "rationale", "no explicit agent")
         ));
 
         when(dialogManager.findOrCreateSession(sessionId)).thenReturn(Mono.just(session));
         when(contextEnricher.enrich(request)).thenReturn(Mono.just(enrichedContext));
         when(runtimeService.run(eq(request), any(AgentContext.class), eq(taskId)))
-                .thenReturn(Mono.just(AgentRuntimeResult.fallback(runtimeTrace)));
-        when(orchestratorService.invokeWorkflow(eq(request.query()), any(AgentContext.class), eq(taskId)))
-                .thenReturn(Mono.just(List.of(result)));
+                .thenReturn(Mono.just(new AgentRuntimeResult("Runtime controlled answer", false, List.of(), runtimeTrace)));
         when(dialogManager.saveTurnWithWorkflowTrace(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(Mono.empty());
 
         StepVerifier.create(handler.handleSync(request, taskId))
-                .assertNext(response -> assertThat(response.answer()).isEqualTo("Workflow done"))
+                .assertNext(response -> assertThat(response.answer()).isEqualTo("Runtime controlled answer"))
                 .verifyComplete();
 
         ArgumentCaptor<List> traceCaptor = ArgumentCaptor.forClass(List.class);
         verify(dialogManager).saveTurnWithWorkflowTrace(
                 same(session),
                 eq(request.query()),
-                eq("Workflow done"),
+                eq("Runtime controlled answer"),
                 eq(taskId),
                 eq(null),
                 eq(request.parentMessageId()),
@@ -464,6 +488,7 @@ class AgentWorkflowIntentHandlerTest {
                 traceCaptor.capture()
         );
         assertThat(traceCaptor.getValue()).containsExactlyElementsOf(runtimeTrace);
+        verifyNoInteractions(orchestratorService);
     }
 
     @Test
@@ -490,19 +515,17 @@ class AgentWorkflowIntentHandlerTest {
         UUID taskId = UUID.randomUUID();
         UniversalRequest request = request(sessionId, null, null);
         AgentContext enrichedContext = new AgentContext(Map.of("query", request.query(), "mode", "AGENT"));
-        AgentResult result = new AgentResult("agent", AgentResult.Status.SUCCESS, "Workflow done", Map.of());
-        AgentResult traceResult = new AgentResult(
-                AgentOrchestratorService.WORKFLOW_TRACE_AGENT,
-                AgentResult.Status.SUCCESS,
-                "Workflow trace",
-                Map.of("status", "COMPLETED")
-        );
         ChatSession session = ChatSession.builder().sessionId(sessionId).build();
+        List<Map<String, Object>> runtimeTrace = List.of(Map.of(
+                "event", "agent_runtime_final_answer",
+                "message", "Runtime completed",
+                "details", Map.of("status", "COMPLETED")
+        ));
 
         when(dialogManager.findOrCreateSession(sessionId)).thenReturn(Mono.just(session));
         when(contextEnricher.enrich(request)).thenReturn(Mono.just(enrichedContext));
-        when(orchestratorService.invokeWorkflow(eq(request.query()), any(AgentContext.class), eq(taskId)))
-                .thenReturn(Mono.just(List.of(result, traceResult)));
+        when(runtimeService.run(eq(request), any(AgentContext.class), eq(taskId)))
+                .thenReturn(Mono.just(new AgentRuntimeResult("Workflow done", false, List.of(), runtimeTrace)));
         when(dialogManager.saveTurnWithWorkflowTrace(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(Mono.empty());
 
@@ -529,6 +552,7 @@ class AgentWorkflowIntentHandlerTest {
                 eq(request.mode()),
                 eq(null)
         );
+        verifyNoInteractions(orchestratorService);
     }
 
     @Test
@@ -543,7 +567,7 @@ class AgentWorkflowIntentHandlerTest {
 
         when(dialogManager.findOrCreateSession(sessionId)).thenReturn(Mono.just(session));
         when(contextEnricher.enrich(request)).thenReturn(Mono.just(enrichedContext));
-        when(orchestratorService.invokeWorkflow(eq(request.query()), any(AgentContext.class), eq(taskId)))
+        when(runtimeService.run(eq(request), any(AgentContext.class), eq(taskId)))
                 .thenReturn(Mono.error(new RuntimeException("planner failed")));
         when(dialogManager.saveTurnWithWorkflowTrace(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(Mono.empty());
@@ -574,6 +598,7 @@ class AgentWorkflowIntentHandlerTest {
                 traceCaptor.capture()
         );
         assertThat(traceCaptor.getValue()).hasSize(1);
+        verifyNoInteractions(orchestratorService);
     }
 
     @Test
@@ -732,11 +757,11 @@ class AgentWorkflowIntentHandlerTest {
     }
 
     @Test
-    void handleStreamPersistsE2eRuntimeFallbackTrace() {
+    void handleStreamPersistsE2eRuntimeControlledStopTrace() {
         AgentWorkflowIntentHandler handler = handler();
         UUID sessionId = UUID.randomUUID();
         UUID taskId = UUID.randomUUID();
-        UniversalRequest request = request("E2E096_RUNTIME_FALLBACK verify fallback trace", sessionId, null, null);
+        UniversalRequest request = request("E2E096_RUNTIME_CONTROLLED_STOP verify controlled stop trace", sessionId, null, null);
         AgentContext enrichedContext = new AgentContext(Map.of("query", request.query(), "mode", "AGENT"));
         ChatSession session = ChatSession.builder().sessionId(sessionId).build();
 
@@ -751,9 +776,9 @@ class AgentWorkflowIntentHandlerTest {
                 .assertNext(event -> {
                     assertThat(event).isInstanceOf(UniversalResponse.WorkflowTrace.class);
                     UniversalResponse.WorkflowTrace trace = (UniversalResponse.WorkflowTrace) event;
-                    assertThat(trace.event()).isEqualTo("agent_runtime_fallback");
-                    assertThat(trace.message()).contains("fallback");
-                    assertThat(trace.details()).containsEntry("fallbackToWorkflow", true);
+                    assertThat(trace.event()).isEqualTo("agent_runtime_final_answer");
+                    assertThat(trace.message()).contains("controlled stop");
+                    assertThat(trace.details()).containsEntry("controlledStop", true);
                 })
                 .assertNext(event -> {
                     assertThat(event).isInstanceOf(UniversalResponse.WorkflowTrace.class);
@@ -761,7 +786,7 @@ class AgentWorkflowIntentHandlerTest {
                     assertThat(trace.event()).isEqualTo("workflow_completed");
                 })
                 .expectNextMatches(event -> isThinking(event, UniversalResponse.ThoughtStatus.RUNNING))
-                .expectNext(new UniversalResponse.Content("E2E096 controlled legacy workflow fallback answer."))
+                .expectNext(new UniversalResponse.Content("E2E096 controlled runtime stop answer."))
                 .expectNextMatches(event -> isThinking(event, UniversalResponse.ThoughtStatus.COMPLETED))
                 .expectNextMatches(UniversalResponse.Done.class::isInstance)
                 .verifyComplete();
@@ -770,7 +795,7 @@ class AgentWorkflowIntentHandlerTest {
         verify(dialogManager).saveTurnWithWorkflowTrace(
                 same(session),
                 eq(request.query()),
-                eq("E2E096 controlled legacy workflow fallback answer."),
+                eq("E2E096 controlled runtime stop answer."),
                 eq(taskId),
                 eq(null),
                 eq(request.parentMessageId()),
@@ -784,8 +809,8 @@ class AgentWorkflowIntentHandlerTest {
         @SuppressWarnings("unchecked")
         Map<String, Object> savedTrace = (Map<String, Object>) traceCaptor.getValue().getFirst();
         assertThat(savedTrace)
-                .containsEntry("event", "agent_runtime_fallback")
-                .containsEntry("message", "E2E runtime fallback to legacy workflow");
+                .containsEntry("event", "agent_runtime_final_answer")
+                .containsEntry("message", "E2E runtime controlled stop");
         verifyNoInteractions(runtimeService, orchestratorService);
     }
 
@@ -925,6 +950,10 @@ class AgentWorkflowIntentHandlerTest {
                 properties,
                 taskLifecycleService
         );
+    }
+
+    private AgentRuntimeResult runtimeAnswer(String answer) {
+        return new AgentRuntimeResult(answer, false, List.of(), List.of());
     }
 
     private boolean isThinking(UniversalResponse event, UniversalResponse.ThoughtStatus status) {

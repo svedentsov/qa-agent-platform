@@ -2,8 +2,8 @@ package com.svedentsov.qa.orchestration.runtime.provider;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeRedactor;
-import com.svedentsov.qa.orchestration.runtime.AgentRuntimeDecisionType;
-import com.svedentsov.qa.orchestration.runtime.AgentRuntimePlannerDecisionDto;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionType;
+import com.svedentsov.qa.orchestration.runtime.planning.AgentRuntimePlannerDecisionDto;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;

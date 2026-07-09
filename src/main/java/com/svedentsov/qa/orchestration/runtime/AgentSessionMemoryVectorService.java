@@ -1,5 +1,7 @@
 package com.svedentsov.qa.orchestration.runtime;
 
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
+
 import com.svedentsov.qa.chat.domain.model.ChatMessage;
 import com.svedentsov.qa.optimization.VectorStoreRepository;
 import com.svedentsov.qa.rag.retrieval.search.VectorSearchService;
@@ -99,6 +101,46 @@ public class AgentSessionMemoryVectorService {
                 .then(Mono.fromRunnable(vectorCacheService::evictAll));
     }
 
+    public Mono<Void> indexCuratedMemory(
+            UUID sessionId,
+            UUID candidateId,
+            String content,
+            Map<String, Object> additionalMetadata
+    ) {
+        if (sessionId == null || candidateId == null || !hasText(content)) {
+            return Mono.empty();
+        }
+        String documentId = curatedMemoryDocumentId(candidateId);
+        Map<String, Object> metadata = new LinkedHashMap<>();
+        metadata.put("doc_type", DOC_TYPE);
+        metadata.put("source", "agent_learning_candidate");
+        metadata.put("documentId", documentId);
+        metadata.put("index_status", "INDEXED");
+        metadata.put("sessionId", sessionId.toString());
+        metadata.put("messageId", candidateId.toString());
+        metadata.put("role", "CURATED_MEMORY");
+        metadata.put("candidateId", candidateId.toString());
+        if (additionalMetadata != null) {
+            additionalMetadata.forEach((key, value) -> {
+                if (key != null && value != null) {
+                    metadata.put(key, value.toString());
+                }
+            });
+        }
+        Document document = new Document(candidateId.toString(), truncateForIndex(AgentRuntimeRedactor.redactText(content)), metadata);
+        return vectorStoreRepository.deleteByDocumentIds(List.of(documentId))
+                .then(Mono.fromRunnable(() -> vectorStore.add(List.of(document))).subscribeOn(Schedulers.boundedElastic()))
+                .then(Mono.fromRunnable(vectorCacheService::evictAll));
+    }
+
+    public Mono<Void> removeCuratedMemory(UUID candidateId) {
+        if (candidateId == null) {
+            return Mono.empty();
+        }
+        return vectorStoreRepository.deleteByDocumentIds(List.of(curatedMemoryDocumentId(candidateId)))
+                .then(Mono.fromRunnable(vectorCacheService::evictAll));
+    }
+
     private List<ChatMessage> indexableMessages(List<ChatMessage> messages) {
         if (messages == null || messages.isEmpty()) {
             return List.of();
@@ -178,6 +220,10 @@ public class AgentSessionMemoryVectorService {
 
     private String documentId(UUID messageId) {
         return "chat-message:" + messageId;
+    }
+
+    private String curatedMemoryDocumentId(UUID candidateId) {
+        return "learning-candidate:" + candidateId;
     }
 
     private void putIfPresent(Map<String, Object> metadata, String key, Object value) {

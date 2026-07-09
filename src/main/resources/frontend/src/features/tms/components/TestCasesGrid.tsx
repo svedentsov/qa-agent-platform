@@ -3,6 +3,7 @@ import { Pencil, Copy, Trash2, Clock, Loader2, CheckCircle2, XCircle } from 'luc
 import { TestCase, TestCaseStep } from '../types';
 import { InlineEditableField } from './InlineEditableField';
 import { ContextMenu, ContextMenuItem } from '../../../components/menu/molecules';
+import { RowActionsMenu } from '../../../components/menu/organisms';
 import { getTokenCosts, TokenCosts, quickUpdateTestCase } from '../api/testCaseApi';
 import { useTestCasesStore } from '../useTestCasesStore';
 import { EnrichmentStatus } from '../../../components/table/molecules/MiniProgress';
@@ -360,6 +361,17 @@ export const TestCasesGrid: React.FC<TestCasesGridProps> = ({
                                         {enrichmentState.message}
                                     </div>
                                 )}
+                                <div
+                                    className={styles.itemActionMenu}
+                                    onMouseDown={(e) => e.stopPropagation()}
+                                    onClick={(e) => e.stopPropagation()}
+                                >
+                                    <RowActionsMenu
+                                        onEdit={() => handleEdit(tc)}
+                                        onClone={onClone ? () => handleClone(tc) : undefined}
+                                        onDelete={onDelete ? () => handleDelete(tc) : undefined}
+                                    />
+                                </div>
                                 <div className={styles.itemTags}>
                                     <InlineEditableField
                                         testCaseId={tc.id}

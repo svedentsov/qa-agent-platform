@@ -12,5 +12,6 @@ public enum AgentContextReferenceType {
     ARTIFACT,
     TRAJECTORY,
     GIT_DIFF,
+    TMS_TEST_CASE,
     INLINE_CONTEXT
 }

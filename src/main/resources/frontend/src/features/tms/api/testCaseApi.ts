@@ -13,27 +13,17 @@ export {
 
 export {
   deleteSource,
-  generateDraft,
-  generateTestCasesFromDraft,
-  getDraft,
-  getDraftsByProject,
   getSourcesByProject,
   getTestCasesBySource,
   importFromConfluence,
   importFromKnowledge,
-  reviewDraft,
-  submitDraftForDetailing,
-  updateDraft,
-} from './sourceDraftApi';
-
-export type { GenerateTestCasesAcceptedResponse } from './sourceDraftApi';
+} from './sourceApi';
 
 export {
   cloneTestCase,
   createTestCase,
   deleteTestCase,
   getTestCase,
-  getTestCasesByDraft,
   getTestCasesByProject,
   reviewTestCase,
   testCaseExists,

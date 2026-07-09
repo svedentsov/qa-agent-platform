@@ -31,6 +31,8 @@ public class AgentCapabilityCatalogService {
     private final AgentRegisteredCapabilityFactory registeredCapabilityFactory;
     private final AgentCustomCapabilityFactory customCapabilityFactory;
     private final AgentPipelineCapabilityFactory pipelineCapabilityFactory;
+    private final AgentCapabilityModeFilter modeFilter;
+    private final AgentWorkflowProperties workflowProperties;
     private final AtomicLong generation = new AtomicLong();
 
     @Autowired
@@ -46,6 +48,8 @@ public class AgentCapabilityCatalogService {
         this.registeredCapabilityFactory = new AgentRegisteredCapabilityFactory(agentRegistryService, toolRegistryService);
         this.customCapabilityFactory = new AgentCustomCapabilityFactory();
         this.pipelineCapabilityFactory = new AgentPipelineCapabilityFactory(agentRegistryService, pipelineRegistryService);
+        this.modeFilter = new AgentCapabilityModeFilter();
+        this.workflowProperties = workflowProperties == null ? new AgentWorkflowProperties() : workflowProperties;
     }
 
     public AgentCapabilityCatalogService(
@@ -73,6 +77,7 @@ public class AgentCapabilityCatalogService {
     }
 
     public AgentCapabilityCatalog build(AgentCapabilityCatalogRequest request) {
+        AgentCapabilityCatalogRequest effectiveRequest = effectiveRequest(request);
         CapabilityProfile profile = request == null ? CapabilityProfile.AGENT : request.profile();
         List<AgentInvocationDto> agentMentions = request == null ? List.of() : request.agentMentions();
 
@@ -82,10 +87,11 @@ public class AgentCapabilityCatalogService {
         capabilities.addAll(customCapabilityFactory.buildCustomAgents(agentMentions, profile));
         capabilities.addAll(customCapabilityFactory.buildSkills(agentMentions, profile));
         capabilities.addAll(pipelineCapabilityFactory.build(profile));
+        capabilities = new ArrayList<>(modeFilter.apply(capabilities, effectiveRequest == null ? null : effectiveRequest.runtimeMode()));
 
         long currentGeneration = generation.get();
         List<AgentCapability> checkedCapabilities = capabilities.stream()
-                .map(capability -> availabilityResolver.apply(capability, request, currentGeneration))
+                .map(capability -> availabilityResolver.apply(capability, effectiveRequest, currentGeneration))
                 .toList();
 
         List<AgentCapability> visible = checkedCapabilities.stream()
@@ -106,11 +112,24 @@ public class AgentCapabilityCatalogService {
                 AgentToolsetRuntimeSnapshot.from(
                         currentGeneration,
                         profile,
-                        request,
+                        effectiveRequest,
                         visible,
                         deferrable,
                         availabilityResolver.cacheTtlSeconds()
-                )
+                ),
+                effectiveRequest == null ? null : effectiveRequest.runtimeMode()
+        );
+    }
+
+    private AgentCapabilityCatalogRequest effectiveRequest(AgentCapabilityCatalogRequest request) {
+        if (request == null || workflowProperties.isRuntimeModesEnabled()) {
+            return request;
+        }
+        return new AgentCapabilityCatalogRequest(
+                request.profile(),
+                request.isolationEnvelope(),
+                request.agentMentions(),
+                null
         );
     }
 

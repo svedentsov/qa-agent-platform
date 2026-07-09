@@ -27,6 +27,9 @@ public final class AgentTaskBoardApiDtos {
     private AgentTaskBoardApiDtos() {
     }
 
+    /**
+     * Хранит компактный набор данных Board, передаваемый внутри контура HTTP API agent runtime.
+     */
     public record Board(
             UUID id,
             String name,
@@ -51,6 +54,9 @@ public final class AgentTaskBoardApiDtos {
         }
     }
 
+    /**
+     * Хранит компактный набор данных Task, передаваемый внутри контура HTTP API agent runtime.
+     */
     public record Task(
             UUID id,
             UUID boardId,
@@ -89,6 +95,9 @@ public final class AgentTaskBoardApiDtos {
         }
     }
 
+    /**
+     * Хранит компактный набор данных Lease, передаваемый внутри контура HTTP API agent runtime.
+     */
     public record Lease(
             UUID taskId,
             String workerId,
@@ -107,12 +116,18 @@ public final class AgentTaskBoardApiDtos {
         }
     }
 
+    /**
+     * Хранит компактный набор данных Claim, передаваемый внутри контура HTTP API agent runtime.
+     */
     public record Claim(Task task, Lease lease) {
         public static Claim from(AgentTaskClaim claim) {
             return new Claim(Task.from(claim.task()), Lease.from(claim.lease()));
         }
     }
 
+    /**
+     * Хранит компактный набор данных Worker Command, передаваемый внутри контура HTTP API agent runtime.
+     */
     public record WorkerCommand(
             String workerId,
             Long leaseTtlSeconds,
@@ -124,6 +139,9 @@ public final class AgentTaskBoardApiDtos {
         }
     }
 
+    /**
+     * Хранит компактный набор данных Snapshot, передаваемый внутри контура HTTP API agent runtime.
+     */
     public record Snapshot(
             Board board,
             List<Task> tasks,

@@ -678,9 +678,15 @@ const ExtractedSignalsPanel: React.FC<{
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
+          {rows.map((row, index) => (
             <tr
-              key={row.id ?? row.signalCode}
+              key={[
+                row.id ?? row.signalCode,
+                row.sourceEvent ?? 'source',
+                row.extractionRule ?? 'rule',
+                row.usedMetricCodes?.join(',') ?? row.usedMetricLabel ?? 'metric',
+                index,
+              ].join(':')}
               className={isSelectedSignal(row, selectedSignalCode) ? styles.inspectorSelectedRow : ''}
               onClick={() => onSelect(row)}
             >

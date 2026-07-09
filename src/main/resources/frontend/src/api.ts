@@ -11,11 +11,15 @@ import { createChatStreamResponse } from './features/chat/api/chatStreamApi';
 import { createIntegrationApi } from './features/integrations/api/integrationCoreApi';
 import { createFileApi } from './features/knowledge/api/fileCoreApi';
 import { createKnowledgeApi } from './features/knowledge/api/knowledgeCoreApi';
+import { createAgentDoctorApi } from './features/agent-doctor-health/api/agentDoctorApi';
+import { createAgentExperienceMemoryApi } from './features/agent-experience-memory/api/agentExperienceMemoryApi';
+import { createAgentLearningApi } from './features/agent-learning/api/agentLearningApi';
 import { createModelApi } from './features/models/api/modelCoreApi';
 import { createPipelineApi } from './features/pipelines/api/pipelineCoreApi';
 import { createSystemPromptApi } from './features/prompts/api/systemPromptCoreApi';
 import { createSettingsApi } from './features/settings/api/settingsCoreApi';
 import { createSkillApi } from './features/skills/api/skillCoreApi';
+import { createSkillCuratorApi } from './features/skill-curator/api/skillCuratorApi';
 export type {
     CustomAgentRuntimeTestMessage,
     CustomAgentRuntimeTestRequest,
@@ -27,6 +31,32 @@ export type {
     UpdateAgentSkillBindingsRequest,
     UpdateSkillRequest,
 } from './features/skills/skillApiTypes';
+export type {
+    AgentSkillCandidate,
+    AgentSkillCuratorDiagnostics,
+    AgentSkillProposal,
+} from './features/skill-curator/skillCuratorApiTypes';
+export type {
+    AgentDiagnosis,
+    AgentDoctorDiagnostics,
+    AgentHealthScan,
+    AgentHealthScanDetail,
+    AgentRepairProposal,
+} from './features/agent-doctor-health/agentDoctorApiTypes';
+export type {
+    AgentExperienceMemoryDiagnostics,
+    AgentExperienceRecord,
+    AgentExperienceRetrieveResponse,
+} from './features/agent-experience-memory/agentExperienceMemoryApiTypes';
+export type {
+    AgentLearningCandidate,
+    AgentLearningCandidateDetails,
+    AgentLearningCandidateQuery,
+    AgentLearningDiagnostics,
+    AgentLearningEvaluationRun,
+    AgentLearningEvent,
+    AgentLearningPromotionResponse,
+} from './features/agent-learning/agentLearningApiTypes';
 export type { SystemSettingsMap } from './features/settings/settingsApiTypes';
 export type { IntegrationDto } from './features/integrations/integrationApiTypes';
 
@@ -110,6 +140,11 @@ export function buildIdentityHeaders(endpoint: string): Record<string, string> {
     }
 
     const agentOpsPermissions = endpoint.startsWith('/agentops')
+        || endpoint.startsWith('/agent-skill-curator')
+        || endpoint.startsWith('/agent-doctor')
+        || endpoint.startsWith('/agent-experience-memory')
+        || endpoint.startsWith('/orchestrator/agent-runtime/learning')
+        || endpoint.startsWith('/orchestrator/agent-runtime/post-run-reviews')
         ? readStoredList(AGENTOPS_PERMISSIONS_STORAGE_KEY)
         : [];
     if (agentOpsPermissions.length > 0) {
@@ -369,7 +404,11 @@ export const api = {
 
     ...createAgentRegistryApi({apiClient, handleApi}),
     ...createAgentRuntimeApi({ apiClient, handleApi }),
+    ...createAgentDoctorApi({ apiClient, handleApi }),
+    ...createAgentExperienceMemoryApi({ apiClient, handleApi }),
+    ...createAgentLearningApi({ apiClient, handleApi }),
     ...createSkillApi({apiClient, apiClientVoid, handleApi}),
+    ...createSkillCuratorApi({apiClient, handleApi}),
     ...createAgentCognitiveMonitorApi({apiClient, apiClientVoid, handleApi}),
 
     ...createSystemPromptApi({apiClient, apiClientVoid, apiClientText, handleApi}),
@@ -393,8 +432,4 @@ export const api = {
     ...createPipelineApi({apiClient, apiClientVoid, handleApi}),
 
 };
-
-// Named export for generateTestsFromFile (used by GenerateTestsModal)
-export const generateTestsFromFile = api.generateTestsFromFile;
-
 

@@ -31,7 +31,7 @@ import java.util.UUID;
  * Используется:
  * - TestCaseDraftSkill для сохранения черновиков
  * - TestCaseGenerationSkill для сохранения полных тест-кейсов
- * - TestCaseDetailSkill для сохранения детализированных тест-кейсов
+ * - TestCaseEnrichmentSkill для обновления существующих тест-кейсов
  */
 @Slf4j
 @Service
@@ -258,13 +258,11 @@ public class TestCasePersistenceService {
     /**
      * Сохраняет детальный тест-кейс из данных LLM.
      * <p>
-     * Используется TestCaseDetailSkill для сохранения
-     * детализированных тест-кейсов из черновиков.
+     * Используется агентами для сохранения DRAFT test-case без legacy checklist-draft сущности.
      *
      * @param data      данные тест-кейса от LLM
      * @param projectId ID проекта
      * @param sourceId  ID источника
-     * @param draftId   ID черновика
      * @param createdBy кто создал
      * @return сохранённый тест-кейс
      */
@@ -272,22 +270,19 @@ public class TestCasePersistenceService {
             DetailedTestCaseData data,
             UUID projectId,
             UUID sourceId,
-            UUID draftId,
             String createdBy) {
 
-        return saveDetailedTestCase(data, projectId, sourceId, draftId, createdBy, 0L, 0L);
+        return saveDetailedTestCase(data, projectId, sourceId, createdBy, 0L, 0L);
     }
 
     /**
      * Сохраняет детальный тест-кейс из данных LLM с информацией о токенах.
      * <p>
-     * Используется TestCaseDetailSkill для сохранения
-     * детализированных тест-кейсов из черновиков.
+     * Используется агентами для сохранения DRAFT test-case без legacy checklist-draft сущности.
      *
      * @param data         данные тест-кейса от LLM
      * @param projectId    ID проекта
      * @param sourceId     ID источника
-     * @param draftId      ID черновика
      * @param createdBy    кто создал
      * @param inputTokens  количество входных токенов
      * @param outputTokens количество выходных токенов
@@ -297,24 +292,21 @@ public class TestCasePersistenceService {
             DetailedTestCaseData data,
             UUID projectId,
             UUID sourceId,
-            UUID draftId,
             String createdBy,
             long inputTokens,
             long outputTokens) {
 
-        return saveDetailedTestCase(data, projectId, sourceId, draftId, createdBy, inputTokens, outputTokens, 0L);
+        return saveDetailedTestCase(data, projectId, sourceId, createdBy, inputTokens, outputTokens, 0L);
     }
 
     /**
      * Сохраняет детальный тест-кейс из данных LLM с информацией о токенах и времени генерации.
      * <p>
-     * Используется TestCaseDetailSkill для сохранения
-     * детализированных тест-кейсов из черновиков.
+     * Используется агентами для сохранения DRAFT test-case без legacy checklist-draft сущности.
      *
      * @param data                 данные тест-кейса от LLM
      * @param projectId            ID проекта
      * @param sourceId             ID источника
-     * @param draftId              ID черновика
      * @param createdBy            кто создал
      * @param inputTokens          количество входных токенов
      * @param outputTokens         количество выходных токенов
@@ -325,7 +317,6 @@ public class TestCasePersistenceService {
             DetailedTestCaseData data,
             UUID projectId,
             UUID sourceId,
-            UUID draftId,
             String createdBy,
             long inputTokens,
             long outputTokens,
@@ -340,7 +331,6 @@ public class TestCasePersistenceService {
             TestCase testCase = TestCase.builder()
                     .projectId(projectId)
                     .sourceId(sourceId)
-                    .checklistDraftId(draftId)
                     .title(data.title())
                     .description(data.description())
                     .type(data.type())
@@ -355,7 +345,7 @@ public class TestCasePersistenceService {
                     .outputTokens(outputTokens)
                     .generationDurationMs(generationDurationMs)
                     .progress(100) // Детализированный тест-кейс полностью готов
-                    .createdBy(createdBy != null ? createdBy : "test-case-detail-skill")
+                    .createdBy(createdBy != null ? createdBy : "test-case-agent")
                     .createdAt(now)
                     .updatedAt(now)
                     .build();
@@ -504,7 +494,6 @@ public class TestCasePersistenceService {
      * @param dataList  список данных тест-кейсов
      * @param projectId ID проекта
      * @param sourceId  ID источника
-     * @param draftId   ID черновика
      * @param createdBy кто создал
      * @return список сохранённых тест-кейсов
      */
@@ -512,21 +501,18 @@ public class TestCasePersistenceService {
             List<DetailedTestCaseData> dataList,
             UUID projectId,
             UUID sourceId,
-            UUID draftId,
             String createdBy) {
 
         if (dataList == null || dataList.isEmpty()) {
             return Mono.just(List.of());
         }
-
-        log.info("Сохранение {} детальных тест-кейсов для draft={}", dataList.size(), draftId);
-
+        log.info("Saving {} detailed test-cases", dataList.size());
         return Flux.fromIterable(dataList)
                 .index()
                 .flatMap(tuple -> {
                     long index = tuple.getT1() + 1;
                     DetailedTestCaseData data = tuple.getT2();
-                    return saveDetailedTestCase(data, projectId, sourceId, draftId, createdBy)
+                    return saveDetailedTestCase(data, projectId, sourceId, createdBy)
                             .doOnSuccess(saved -> log.info("[{}/{}] Сохранён: '{}'",
                                     index, dataList.size(), saved.getTitle()));
                 })
@@ -564,7 +550,7 @@ public class TestCasePersistenceService {
     /**
      * Данные детального тест-кейса для сохранения.
      * <p>
-     * Используется TestCaseDetailSkill.
+     * Используется агентами генерации и обогащения.
      */
     public record DetailedTestCaseData(
             String title,

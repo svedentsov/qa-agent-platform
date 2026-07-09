@@ -31,7 +31,7 @@ class AgentTaskExecutionResultPayloadTest {
                 .containsEntry("boardId", task.getBoardId().toString())
                 .containsEntry("workerId", "worker-1")
                 .containsEntry("status", "SUCCEEDED")
-                .containsEntry("fallback", false)
+                .containsEntry("completed", true)
                 .containsEntry("finalAnswer", "Готовый результат")
                 .containsEntry("observationCount", 0);
         assertThat(payload.get("trace")).isEqualTo(List.of(Map.of("event", "agent_runtime_final_answer")));
@@ -58,7 +58,7 @@ class AgentTaskExecutionResultPayloadTest {
                 .containsEntry("status", "FAILED")
                 .containsEntry("errorType", "IllegalStateException")
                 .containsEntry("error", "сломалось")
-                .doesNotContainKeys("fallback", "finalAnswer", "observationCount", "trace");
+                .doesNotContainKeys("completed", "finalAnswer", "observationCount", "trace");
         assertThat(payload.get("completedAt")).isInstanceOf(String.class);
     }
 

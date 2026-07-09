@@ -139,6 +139,38 @@ class AgentContextReferenceResolverTest {
     }
 
     @Test
+    void extractsLinkedTmsTestCaseAsTypedContextReference() {
+        UUID sessionId = UUID.randomUUID();
+        UUID testCaseId = UUID.fromString("114830ce-6bb5-43db-811a-01d9cc0c4db0");
+        UniversalRequest request = new UniversalRequest(
+                "какое содержимое теста http://localhost:8080/tms/" + testCaseId + "/edit ?",
+                sessionId,
+                null,
+                null,
+                null,
+                null,
+                null,
+                List.of(),
+                List.of(),
+                null,
+                null,
+                null,
+                InteractionMode.AGENT
+        );
+
+        AgentContextReferences references = resolver.resolve(request, new AgentContext(Map.of()), null);
+
+        assertThat(references.references())
+                .anySatisfy(reference -> {
+                    assertThat(reference.type()).isEqualTo(AgentContextReferenceType.TMS_TEST_CASE);
+                    assertThat(reference.sourceId()).isEqualTo(testCaseId.toString());
+                    assertThat(reference.sourceUri()).isEqualTo("tms:test-case:" + testCaseId);
+                    assertThat(reference.metadata()).containsEntry("linkType", "tms_test_case");
+                });
+        assertThat(references.rawContentIncluded()).isFalse();
+    }
+
+    @Test
     void resolvesTaskBoardResultHandlesThroughTypedPayloadMapping() {
         UUID sessionId = UUID.randomUUID();
         UUID boardId = UUID.randomUUID();

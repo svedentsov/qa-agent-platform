@@ -23,7 +23,11 @@ public final class AgentContractCatalog {
             entry("mermaid-diagram-generator", fields(requiredObjectSpec("data"), optionalString("diagramType"), optionalString("title"))),
             entry("adversarial-tester", fields(requiredStringSpec("requirementsText"), requiredObjectSpec("initialTestCase"))),
             entry("test-mentor", fields(requiredStringSpec("requirementsText"), requiredStringSpec("testCode"))),
+            entry("checklist-generator", fields(requiredStringSpec("functionality"), optionalString("description"), optionalString("testType"))),
+            entry("hierarchical-checklist-builder", fields(requiredStringSpec("feature"), optionalString("context"))),
             entry("self-improving-test-designer", fields(requiredStringSpec("classCode"), requiredStringSpec("methodName"))),
+            entry("test-report-generator", requiredArray("testResults")),
+            entry("test-verifier", fields(requiredStringSpec("requirementsText"), requiredStringSpec("testCode"))),
             entry("root-cause-analyzer", fields(requiredArraySpec("flakyTests"), requiredStringSpec("gitDiffContent"), requiredStringSpec("applicationLogs"))),
             entry("synthetic-data-builder", fields(requiredStringSpec("classDefinition"), requiredInteger("count"))),
             entry("data-generator", fields(requiredStringSpec("sourceSqlQuery"), requiredInteger("recordCount"))),
@@ -36,7 +40,12 @@ public final class AgentContractCatalog {
             entry("knowledge-gap-clusterer", requiredArray("gapQueries")),
             entry("user-feedback-clusterer", requiredArray("feedbackItems")),
             entry("feedback-to-test-converter", requiredArray("feedbackItems")),
+            entry("feedback-to-golden-record", requiredString("feedbackId")),
+            entry("file-system", fields(requiredStringSpec("operation"), requiredStringSpec("path"), optionalString("content"), optionalString("source"), optionalString("destination"))),
             entry("sprint-planner", requiredObject("bugPatternReport")),
+            entry("simulation-analysis", requiredObject("simulationResults")),
+            entry("self-modification", fields(optionalString("diff"), optionalString("patch"), optionalString("changeRequest"), optionalArray("targetFiles"))),
+            entry("test-case-migration", fields(requiredStringSpec("sourceFormat"), requiredStringSpec("targetFormat"), requiredArraySpec("testCases"))),
             entry("test-metrics-analyzer", requiredIntegerOnly("days")),
             entry("flakiness-tracker", requiredIntegerOnly("days"))
     );
@@ -115,6 +124,10 @@ public final class AgentContractCatalog {
 
     private static FieldSpec optionalInteger(String name) {
         return new FieldSpec(name, "integer", false);
+    }
+
+    private static FieldSpec optionalArray(String name) {
+        return new FieldSpec(name, "array", false);
     }
 
     private static FieldSpec optionalNumber(String name) {

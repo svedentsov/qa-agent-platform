@@ -17,7 +17,11 @@ final record AgentTaskRuntimeContextMetadata(
         String workerId,
         String traceId,
         String assignedAgent,
-        String capabilityProfile
+        String capabilityProfile,
+        String taskWorkspaceId,
+        String taskWorkspacePath,
+        String taskWorkspaceRuntimeModeId,
+        String taskWorkspaceRuntimeModeFingerprint
 ) {
 
     private static final String REQUEST_SOURCE = "agent_task_board";
@@ -29,17 +33,30 @@ final record AgentTaskRuntimeContextMetadata(
         traceId = safe(traceId);
         assignedAgent = safe(assignedAgent);
         capabilityProfile = safe(capabilityProfile);
+        taskWorkspaceId = safe(taskWorkspaceId);
+        taskWorkspacePath = safe(taskWorkspacePath);
+        taskWorkspaceRuntimeModeId = safe(taskWorkspaceRuntimeModeId);
+        taskWorkspaceRuntimeModeFingerprint = safe(taskWorkspaceRuntimeModeFingerprint);
     }
 
-    static AgentTaskRuntimeContextMetadata from(AgentTask task, String workerId) {
+    static AgentTaskRuntimeContextMetadata from(AgentTask task, String workerId, AgentTaskInputPayload inputPayload) {
+        AgentTaskInputPayload input = inputPayload == null ? AgentTaskInputPayload.fromApi(Map.of()) : inputPayload;
         return new AgentTaskRuntimeContextMetadata(
                 task == null || task.getId() == null ? null : task.getId().toString(),
                 task == null || task.getBoardId() == null ? null : task.getBoardId().toString(),
                 workerId,
                 task == null ? null : task.getTraceId(),
                 task == null ? null : task.getAssignedAgent(),
-                task == null ? null : task.getCapabilityProfile()
+                task == null ? null : task.getCapabilityProfile(),
+                input.taskWorkspaceId(),
+                input.taskWorkspacePath(),
+                input.taskWorkspaceRuntimeModeId(),
+                input.taskWorkspaceRuntimeModeFingerprint()
         );
+    }
+
+    static AgentTaskRuntimeContextMetadata from(AgentTask task, String workerId) {
+        return from(task, workerId, AgentTaskInputPayload.fromApi(Map.of()));
     }
 
     Map<String, Object> toMap() {
@@ -51,6 +68,11 @@ final record AgentTaskRuntimeContextMetadata(
         metadata.put("agentTaskTraceId", traceId);
         metadata.put("agentTaskAssignedAgent", assignedAgent);
         metadata.put("agentTaskCapabilityProfile", capabilityProfile);
+        metadata.put("taskWorkspaceId", taskWorkspaceId);
+        metadata.put("taskWorkspacePath", taskWorkspacePath);
+        metadata.put("taskWorkspaceWorkingDirectory", taskWorkspacePath);
+        metadata.put("taskWorkspaceRuntimeModeId", taskWorkspaceRuntimeModeId);
+        metadata.put("taskWorkspaceRuntimeModeFingerprint", taskWorkspaceRuntimeModeFingerprint);
         metadata.put(AgentTurnContextBuilder.CAPABILITY_PROFILE_KEY, CapabilityProfile.TASK_WORKER.name());
         metadata.put("workerOnlyTaskToolsVisible", true);
         metadata.put("agentTaskResultImmutable", true);

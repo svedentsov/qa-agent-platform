@@ -36,6 +36,10 @@ export const createChatApi = ({apiClient, apiClientVoid, handleApi}: ChatApiDepe
         method: 'PUT',
         body: JSON.stringify({parentMessageId: params.parentId, activeChildId: params.childId})
     })),
+    setChatPinned: (params: { sessionId: string; pinned: boolean }) => handleApi(() => apiClientVoid(`/chats/${params.sessionId}/pin`, {
+        method: 'PUT',
+        body: JSON.stringify({pinned: params.pinned})
+    })),
     reorderChats: (sessionIds: string[]) => handleApi(() => apiClientVoid('/chats/reorder', {
         method: 'PUT',
         body: JSON.stringify(sessionIds)

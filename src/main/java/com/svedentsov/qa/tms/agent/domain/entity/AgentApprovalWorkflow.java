@@ -24,9 +24,6 @@ public class AgentApprovalWorkflow {
     @Column("test_case_id")
     private UUID testCaseId;
 
-    @Column("draft_id")
-    private UUID draftId;
-
     @Column("project_id")
     private UUID projectId;
 

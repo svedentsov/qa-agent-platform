@@ -12,6 +12,8 @@ export type ScheduleMappingLevel = 'INFO' | 'WARN' | 'ERROR';
 
 export type ScheduleValidationStatus = 'UNKNOWN' | 'SUCCESS' | 'WARNING' | 'ERROR';
 
+export type ScheduledExecutionMode = 'AGENT' | 'NO_AGENT' | 'GATED_AGENT';
+
 export interface ScheduledJobResponse {
     id: number;
     name: string;
@@ -24,6 +26,11 @@ export interface ScheduledJobResponse {
     nextExecutionAt: string | null;
     handlerClass: string;
     parameters: string | null;
+    executionMode?: ScheduledExecutionMode | null;
+    deterministicHandlerClass?: string | null;
+    deterministicParameters?: string | null;
+    gateHandlerClass?: string | null;
+    gateParameters?: string | null;
     status: JobStatus;
     createdAt: string;
     updatedAt: string;
@@ -90,6 +97,11 @@ export interface CreateScheduledJobRequest {
     timeZone: string | null;
     handlerClass: string;
     parameters: string | null;
+    executionMode?: ScheduledExecutionMode | null;
+    deterministicHandlerClass?: string | null;
+    deterministicParameters?: string | null;
+    gateHandlerClass?: string | null;
+    gateParameters?: string | null;
     maxRetries: number | null;
     timeoutMs: number | null;
     enabled: boolean;
@@ -188,6 +200,11 @@ export interface JobScheduleOverview {
     timeZone: string | null;
     handlerClass: string;
     parameters: string | null;
+    executionMode?: ScheduledExecutionMode | null;
+    deterministicHandlerClass?: string | null;
+    deterministicParameters?: string | null;
+    gateHandlerClass?: string | null;
+    gateParameters?: string | null;
     status: JobStatus;
     enabled: boolean;
     createdAt: string | null;
@@ -561,6 +578,7 @@ export interface ScheduleTimelineItem {
     targetType: ScheduleTargetType | null;
     targetName: string | null;
     handlerClass: string | null;
+    executionMode?: ScheduledExecutionMode | null;
     triggerType: JobTriggerType;
     triggerLabel: string;
     scheduledAt: string;

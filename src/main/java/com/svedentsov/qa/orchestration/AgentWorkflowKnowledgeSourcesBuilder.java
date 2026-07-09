@@ -14,6 +14,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+/**
+ * Собирает служебное состояние Agent Workflow Knowledge Sources Builder для контура универсального агентского workflow.
+ */
 final class AgentWorkflowKnowledgeSourcesBuilder {
 
     private static final String WORKFLOW_CONTEXT_RETRIEVED = AgentRuntimeTraceEvent.WORKFLOW_CONTEXT_RETRIEVED;

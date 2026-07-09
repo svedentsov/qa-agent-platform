@@ -6,7 +6,7 @@ import {
   useRunNormalizationWorkbenchSimulation,
   useSaveNormalizationWorkbench,
 } from '../hooks/useAgentOpsGovernanceQueries';
-import { NormalizationWorkbenchResponse } from '../types';
+import { NormalizationWorkbenchResponse, NormalizationWorkbenchSimulationResponse } from '../types';
 import { NormalizationWorkbenchPage } from './NormalizationWorkbenchPage';
 
 vi.mock('../../../../hooks/useRouter', () => ({
@@ -216,5 +216,47 @@ describe('NormalizationWorkbenchPage', () => {
         ]),
       })
     );
+  });
+
+  it('сбрасывает устаревший результат пересчета вместе с полями', async () => {
+    const reset = vi.fn();
+    const failedSimulation: NormalizationWorkbenchSimulationResponse = {
+      modelVersionId: 'version-1',
+      projectId: null,
+      runId: null,
+      title: 'Блокирующий порог нарушен',
+      message: 'Один из жестких порогов блокирует положительный результат.',
+      totalScore: 62.8,
+      verdict: 'fail',
+      metrics: {
+        accuracy: {
+          metricCode: 'accuracy',
+          rawValue: 0.72,
+          normalizedScore: 10,
+          contribution: 6,
+          status: 'fail',
+        },
+      },
+      summary: {
+        topNegativeContributors: [],
+      },
+      hardGateResults: [],
+    };
+    vi.mocked(useRunNormalizationWorkbenchSimulation).mockReturnValue({
+      data: failedSimulation,
+      mutate: vi.fn(),
+      reset,
+      isPending: false,
+    } as unknown as ReturnType<typeof useRunNormalizationWorkbenchSimulation>);
+
+    render(<NormalizationWorkbenchPage />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    fireEvent.change(screen.getAllByDisplayValue('0.75')[0], { target: { value: '0.72' } });
+    fireEvent.click(screen.getByText('Сбросить'));
+
+    expect(reset).toHaveBeenCalled();
   });
 });

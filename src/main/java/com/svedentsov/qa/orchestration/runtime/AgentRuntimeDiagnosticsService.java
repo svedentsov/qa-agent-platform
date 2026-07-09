@@ -7,11 +7,14 @@ import com.svedentsov.qa.orchestration.runtime.api.AgentRuntimeDiagnosticsRespon
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalog;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalogRequest;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalogService;
+import com.svedentsov.qa.orchestration.runtime.mode.AgentRuntimeModeResolution;
+import com.svedentsov.qa.orchestration.runtime.mode.AgentRuntimeModeResolver;
 import com.svedentsov.qa.shared.security.RequestIdentity;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -28,8 +31,13 @@ public class AgentRuntimeDiagnosticsService {
     private final AgentWorkflowProperties workflowProperties;
     private final AgentProjectInstructionBoundaryService projectInstructionBoundaryService;
     private final AgentSessionLifecycleService sessionLifecycleService;
+    private final AgentRuntimeModeResolver runtimeModeResolver;
 
     public Mono<AgentRuntimeDiagnosticsResponse> diagnostics(CapabilityProfile profile, UUID sessionId) {
+        return diagnostics(profile, sessionId, null);
+    }
+
+    public Mono<AgentRuntimeDiagnosticsResponse> diagnostics(CapabilityProfile profile, UUID sessionId, String runtimeModeId) {
         CapabilityProfile effectiveProfile = profile == null ? CapabilityProfile.AGENT : profile;
         return Mono.deferContextual(contextView -> {
             RequestIdentity identity = contextView.hasKey(RequestIdentity.CONTEXT_KEY)
@@ -37,8 +45,26 @@ public class AgentRuntimeDiagnosticsService {
                     : null;
             UniversalRequest request = syntheticRequest(sessionId, effectiveProfile);
             AgentRuntimeIsolationEnvelope isolation = AgentRuntimeIsolationEnvelope.from(request, identity);
-            AgentCapabilityCatalog catalog = catalogService.build(new AgentCapabilityCatalogRequest(effectiveProfile, isolation, request.agentMentions()));
-            return Mono.just(new AgentRuntimeDiagnosticsResponse(flags(), limits(), isolation, catalog, stability(sessionId)));
+            AgentRuntimeModeResolution modeResolution = runtimeModeResolver.resolve(
+                    request,
+                    isolation,
+                    runtimeModePayload(runtimeModeId)
+            );
+            AgentRuntimeIsolationEnvelope modeAwareIsolation = isolation.withRuntimeMode(modeResolution);
+            AgentCapabilityCatalog catalog = catalogService.build(new AgentCapabilityCatalogRequest(
+                    modeAwareIsolation.capabilityProfile(),
+                    modeAwareIsolation,
+                    request.agentMentions(),
+                    modeResolution.effectiveMode()
+            ));
+            return Mono.just(new AgentRuntimeDiagnosticsResponse(
+                    flags(),
+                    limits(),
+                    modeAwareIsolation,
+                    catalog,
+                    AgentRuntimeDiagnosticsResponse.AgentRuntimeModeDiagnostics.from(modeResolution),
+                    stability(sessionId)
+            ));
         });
     }
 
@@ -75,6 +101,11 @@ public class AgentRuntimeDiagnosticsService {
                 workflowProperties.isProgressiveDisclosureEnabled(),
                 workflowProperties.isControlPlaneEnabled(),
                 workflowProperties.isStrictSideEffectPreflight(),
+                workflowProperties.isRuntimeModesEnabled(),
+                workflowProperties.isRuntimeModesCustomConfigEnabled(),
+                workflowProperties.isRuntimeModesCustomConfigAllowScopeExpansion(),
+                workflowProperties.isRuntimeModesStrictEnforcement(),
+                workflowProperties.getRuntimeModesConfigLocation(),
                 workflowProperties.isEmitTrace()
         );
     }
@@ -121,5 +152,12 @@ public class AgentRuntimeDiagnosticsService {
                 ),
                 sessionLifecycleService.traceSummary(sessionId)
         );
+    }
+
+    private Map<String, Object> runtimeModePayload(String runtimeModeId) {
+        if (runtimeModeId == null || runtimeModeId.isBlank()) {
+            return Map.of();
+        }
+        return Map.of(AgentRuntimeModeResolver.REQUESTED_RUNTIME_MODE_ID_KEY, runtimeModeId.trim());
     }
 }

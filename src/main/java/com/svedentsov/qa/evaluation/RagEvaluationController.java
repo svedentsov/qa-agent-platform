@@ -1,6 +1,6 @@
 package com.svedentsov.qa.evaluation;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.evaluation.api.dto.FeedbackToTestRequest;
 import com.svedentsov.qa.evaluation.model.EvaluationResult;
@@ -28,7 +28,7 @@ import java.util.List;
 public class RagEvaluationController {
 
     private final RagEvaluationService evaluationService;
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
 
     @ReadOperation
     @Operation(summary = "Запустить оценку RAG по 'золотому датасету' (Actuator)")
@@ -39,6 +39,6 @@ public class RagEvaluationController {
     @PostMapping("/generate-test-from-feedback")
     @Operation(summary = "Сгенерировать тест для 'золотого датасета' из фидбэка пользователя")
     public Mono<List<AgentResult>> generateTestFromFeedback(@Valid @RequestBody FeedbackToTestRequest request) {
-        return orchestratorService.invoke("feedback-to-test-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("feedback-to-test-pipeline", request.toAgentContext());
     }
 }

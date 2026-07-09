@@ -36,9 +36,6 @@ public class TestCase {
     @Column("source_id")
     private UUID sourceId;  // может быть null при ручном создании
 
-    @Column("checklist_draft_id")
-    private UUID checklistDraftId;
-
     @Column("title")
     private String title;
 

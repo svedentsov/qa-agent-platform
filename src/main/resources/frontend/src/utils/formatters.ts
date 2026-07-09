@@ -55,6 +55,17 @@ export const formatChatDateSmart = (dateString: string | undefined): string => {
   return new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short' }).format(date);
 };
 
+export const formatChatMessageMetaDate = (dateString: string | undefined): string => {
+  const date = safeParseDate(dateString);
+  if (!date) return '';
+  const now = new Date();
+  const isToday = date.getDate() === now.getDate() && date.getMonth() === now.getMonth() && date.getFullYear() === now.getFullYear();
+  const time = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' }).format(date);
+  if (isToday) return time;
+  const dayMonth = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long' }).format(date);
+  return `${dayMonth} ${time}`;
+};
+
 export const formatStopwatchTime = (seconds: number): string => `${seconds.toFixed(1)}s`;
 
 /**

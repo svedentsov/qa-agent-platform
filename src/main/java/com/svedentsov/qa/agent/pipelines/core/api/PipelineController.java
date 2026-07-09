@@ -1,7 +1,7 @@
 package com.svedentsov.qa.agent.pipelines.core.api;
 
 import com.svedentsov.qa.agent.AgentContext;
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.pipelines.core.PipelineRegistryService;
 import com.svedentsov.qa.agent.pipelines.core.PipelineRegistryService.PipelineDefinition;
@@ -30,7 +30,7 @@ import java.util.*;
 public class PipelineController {
 
     private final PipelineRegistryService registryService;
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
     private final PipelineExecutionService executionService;
 
     @GetMapping
@@ -66,7 +66,7 @@ public class PipelineController {
             @PathVariable String name,
             @RequestBody @Valid PipelineRunRequest request) {
 
-        return orchestratorService.invokeAndGetFinalResult(name, new AgentContext(request.arguments()));
+        return orchestratorService.runPipelineAndGetFinalResult(name, new AgentContext(request.arguments()));
     }
 
     @GetMapping("/count")

@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 public final class FastRagSourceScopeExtractor {
 
     private static final Pattern QUOTED_SOURCE_PATTERN = Pattern.compile(
-            "(?iuU)\\b(?:source|document|page|источник(?:е|а|и|ом)?|документ(?:е|а|ом)?|страниц(?:е|а|ы|у)?)\\s*[:=-]?\\s*[\"«“]([^\"»”]{3,160})[\"»”]"
+        "(?iuU)\\b(?:source|document|page|источник(?:е|а|и|ом)?|документ(?:е|а|ом)?|страниц(?:е|а|ы|у)?)\\s*[:=-]?\\s*[\"«“]([^\"»”]{3,160})[\"»”]"
     );
 
     private FastRagSourceScopeExtractor() {

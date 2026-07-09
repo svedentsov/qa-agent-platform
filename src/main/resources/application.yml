@@ -347,6 +347,11 @@ app:
     control-plane-enabled: ${APP_AGENT_WORKFLOW_CONTROL_PLANE_ENABLED:true}
     strict-side-effect-preflight: ${APP_AGENT_WORKFLOW_STRICT_SIDE_EFFECT_PREFLIGHT:true}
     rollout-warnings-enabled: ${APP_AGENT_WORKFLOW_ROLLOUT_WARNINGS_ENABLED:true}
+    runtime-modes-enabled: ${APP_AGENT_WORKFLOW_RUNTIME_MODES_ENABLED:true}
+    runtime-modes-custom-config-enabled: ${APP_AGENT_WORKFLOW_RUNTIME_MODES_CUSTOM_CONFIG_ENABLED:false}
+    runtime-modes-custom-config-allow-scope-expansion: ${APP_AGENT_WORKFLOW_RUNTIME_MODES_CUSTOM_CONFIG_ALLOW_SCOPE_EXPANSION:false}
+    runtime-modes-strict-enforcement: ${APP_AGENT_WORKFLOW_RUNTIME_MODES_STRICT_ENFORCEMENT:true}
+    runtime-modes-config-location: ${APP_AGENT_WORKFLOW_RUNTIME_MODES_CONFIG_LOCATION:}
     runtime-max-iterations: ${APP_AGENT_WORKFLOW_RUNTIME_MAX_ITERATIONS:5}
     runtime-max-agent-calls: ${APP_AGENT_WORKFLOW_RUNTIME_MAX_AGENT_CALLS:5}
     runtime-max-duration-seconds: ${APP_AGENT_WORKFLOW_RUNTIME_MAX_DURATION_SECONDS:120}
@@ -357,6 +362,51 @@ app:
     runtime-output-cost-per-1k-tokens: ${APP_AGENT_WORKFLOW_RUNTIME_OUTPUT_COST_PER_1K_TOKENS:0}
     runtime-max-estimated-cost: ${APP_AGENT_WORKFLOW_RUNTIME_MAX_ESTIMATED_COST:0}
     availability-cache-ttl-seconds: ${APP_AGENT_WORKFLOW_AVAILABILITY_CACHE_TTL_SECONDS:30}
+
+  agent-skill-curator:
+    enabled: ${APP_AGENT_SKILL_CURATOR_ENABLED:true}
+    background-enabled: ${APP_AGENT_SKILL_CURATOR_BACKGROUND_ENABLED:false}
+    auto-proposal-enabled: ${APP_AGENT_SKILL_CURATOR_AUTO_PROPOSAL_ENABLED:true}
+    writer-enabled: ${APP_AGENT_SKILL_CURATOR_WRITER_ENABLED:false}
+    global-scope-approval-required: ${APP_AGENT_SKILL_CURATOR_GLOBAL_SCOPE_APPROVAL_REQUIRED:true}
+    cron: "${APP_AGENT_SKILL_CURATOR_CRON:0 17 * * * *}"
+    proposal-limit-per-run: ${APP_AGENT_SKILL_CURATOR_PROPOSAL_LIMIT_PER_RUN:10}
+    stale-after-days: ${APP_AGENT_SKILL_CURATOR_STALE_AFTER_DAYS:45}
+    ready-overall-threshold: ${APP_AGENT_SKILL_CURATOR_READY_OVERALL_THRESHOLD:0.65}
+    ready-evidence-threshold: ${APP_AGENT_SKILL_CURATOR_READY_EVIDENCE_THRESHOLD:0.45}
+    mandatory-review-safety-threshold: ${APP_AGENT_SKILL_CURATOR_MANDATORY_REVIEW_SAFETY_THRESHOLD:0.85}
+    near-duplicate-threshold: ${APP_AGENT_SKILL_CURATOR_NEAR_DUPLICATE_THRESHOLD:0.56}
+    exact-duplicate-threshold: ${APP_AGENT_SKILL_CURATOR_EXACT_DUPLICATE_THRESHOLD:0.82}
+
+  agent-learning:
+    enabled: ${APP_AGENT_LEARNING_ENABLED:false}
+    candidates-enabled: ${APP_AGENT_LEARNING_CANDIDATES_ENABLED:false}
+    evaluation-required-for-promotion: ${APP_AGENT_LEARNING_EVALUATION_REQUIRED_FOR_PROMOTION:true}
+    canary-enabled: ${APP_AGENT_LEARNING_CANARY_ENABLED:false}
+    auto-promotion-enabled: ${APP_AGENT_LEARNING_AUTO_PROMOTION_ENABLED:false}
+    max-evaluation-trajectories: ${APP_AGENT_LEARNING_MAX_EVALUATION_TRAJECTORIES:50}
+    minimum-evidence-trajectories: ${APP_AGENT_LEARNING_MINIMUM_EVIDENCE_TRAJECTORIES:10}
+    minimum-score-delta: ${APP_AGENT_LEARNING_MINIMUM_SCORE_DELTA:0.03}
+
+  agent-experience-memory:
+    enabled: ${APP_AGENT_EXPERIENCE_MEMORY_ENABLED:false}
+    extraction-enabled: ${APP_AGENT_EXPERIENCE_MEMORY_EXTRACTION_ENABLED:false}
+    retrieval-enabled: ${APP_AGENT_EXPERIENCE_MEMORY_RETRIEVAL_ENABLED:false}
+    review-required-for-global: ${APP_AGENT_EXPERIENCE_MEMORY_REVIEW_REQUIRED_FOR_GLOBAL:true}
+    curator-enabled: ${APP_AGENT_EXPERIENCE_MEMORY_CURATOR_ENABLED:false}
+    default-ttl-days: ${APP_AGENT_EXPERIENCE_MEMORY_DEFAULT_TTL_DAYS:90}
+    max-retrieval-records: ${APP_AGENT_EXPERIENCE_MEMORY_MAX_RETRIEVAL_RECORDS:6}
+    active-confidence-threshold: ${APP_AGENT_EXPERIENCE_MEMORY_ACTIVE_CONFIDENCE_THRESHOLD:0.65}
+
+  agent-doctor:
+    enabled: ${APP_AGENT_DOCTOR_ENABLED:true}
+    scheduled-scans-enabled: ${APP_AGENT_DOCTOR_SCHEDULED_SCANS_ENABLED:false}
+    repair-proposals-enabled: ${APP_AGENT_DOCTOR_REPAIR_PROPOSALS_ENABLED:true}
+    auto-verify-enabled: ${APP_AGENT_DOCTOR_AUTO_VERIFY_ENABLED:false}
+    default-lookback-hours: ${APP_AGENT_DOCTOR_DEFAULT_LOOKBACK_HOURS:24}
+    max-trajectories-per-scan: ${APP_AGENT_DOCTOR_MAX_TRAJECTORIES_PER_SCAN:100}
+    loop-signal-threshold: ${APP_AGENT_DOCTOR_LOOP_SIGNAL_THRESHOLD:4}
+    token-bloat-event-threshold: ${APP_AGENT_DOCTOR_TOKEN_BLOAT_EVENT_THRESHOLD:30}
 
   http-client:
     connect-timeout: 10s

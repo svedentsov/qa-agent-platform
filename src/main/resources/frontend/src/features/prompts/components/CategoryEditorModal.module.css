@@ -83,6 +83,13 @@
     font-size: 0.875rem;
 }
 
+.confirmText {
+    margin: 0;
+    color: hsl(var(--foreground));
+    font-size: 0.9375rem;
+    line-height: 1.5;
+}
+
 .footer {
     display: flex;
     align-items: center;

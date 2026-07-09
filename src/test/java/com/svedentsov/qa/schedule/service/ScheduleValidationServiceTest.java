@@ -1,6 +1,7 @@
 package com.svedentsov.qa.schedule.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.svedentsov.qa.orchestration.runtime.schedule.ScheduledAgentRuntimeJobHandler;
 import com.svedentsov.qa.schedule.dto.CreateScheduledJobRequest;
 import com.svedentsov.qa.schedule.dto.ParameterSchemaField;
 import com.svedentsov.qa.schedule.dto.SchedulePreviewResponse;
@@ -10,7 +11,10 @@ import com.svedentsov.qa.schedule.model.JobHandlerMetadata;
 import com.svedentsov.qa.schedule.model.JobHandlerRegistry;
 import com.svedentsov.qa.schedule.model.JobHandlerValidator;
 import com.svedentsov.qa.schedule.model.JobTriggerType;
+import com.svedentsov.qa.schedule.model.JobExecutionResult;
+import com.svedentsov.qa.schedule.model.ResultProducingJobHandler;
 import com.svedentsov.qa.schedule.model.RetryStrategy;
+import com.svedentsov.qa.schedule.model.ScheduledExecutionMode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -32,7 +36,19 @@ class ScheduleValidationServiceTest {
     void setUp() {
         CronExpressionValidator cronExpressionValidator = new CronExpressionValidator();
         ScheduleCalculationService calculationService = new ScheduleCalculationService(cronExpressionValidator);
-        JobHandlerRegistry jobHandlerRegistry = new JobHandlerRegistry(List.of(new SchemaHandler(), new StrictSchemaHandler()));
+        DeterministicResultHandler deterministicHandler = new DeterministicResultHandler();
+        ScheduledAgentRuntimeJobHandler scheduledAgentHandler = new ScheduledAgentRuntimeJobHandler(
+                null,
+                null,
+                new ObjectMapper(),
+                null
+        );
+        JobHandlerRegistry jobHandlerRegistry = new JobHandlerRegistry(List.of(
+                new SchemaHandler(),
+                new StrictSchemaHandler(),
+                deterministicHandler,
+                scheduledAgentHandler
+        ));
         service = new ScheduleValidationService(
                 new ObjectMapper(),
                 cronExpressionValidator,
@@ -240,6 +256,173 @@ class ScheduleValidationServiceTest {
         assertTrue(response.errors().stream().anyMatch(error -> "handlerClass".equals(error.field())));
     }
 
+    @Test
+    void shouldRejectNoAgentWithoutDeterministicHandler() {
+        CreateScheduledJobRequest request = scheduledAgentRequest("""
+                {"executionMode":"NO_AGENT"}
+                """);
+
+        SchedulePreviewResponse response = service.validateAndPreview(request, 5, Instant.parse("2026-05-06T00:00:00Z"));
+
+        assertFalse(response.valid());
+        assertTrue(response.errors().stream()
+                .anyMatch(error -> "parameters.deterministicHandlerClass".equals(error.field())
+                        && "required".equals(error.code())));
+    }
+
+    @Test
+    void shouldAcceptNoAgentWithRegisteredResultProducingHandler() {
+        CreateScheduledJobRequest request = scheduledAgentRequest("""
+                {"executionMode":"no-agent","deterministicHandlerClass":"%s","noAgentParameters":{"source":"metrics"}}
+                """.formatted(DeterministicResultHandler.class.getName()));
+
+        SchedulePreviewResponse response = service.validateAndPreview(request, 5, Instant.parse("2026-05-06T00:00:00Z"));
+
+        assertTrue(response.valid());
+        assertTrue(response.warnings().stream().anyMatch(warning -> "llm_skipped".equals(warning.code())));
+    }
+
+    @Test
+    void shouldAcceptNoAgentWithFirstClassFields() {
+        CreateScheduledJobRequest request = scheduledAgentRequest(
+                "{}",
+                ScheduledExecutionMode.NO_AGENT,
+                DeterministicResultHandler.class.getName(),
+                "{\"source\":\"metrics\"}",
+                null,
+                null
+        );
+
+        SchedulePreviewResponse response = service.validateAndPreview(request, 5, Instant.parse("2026-05-06T00:00:00Z"));
+
+        assertTrue(response.valid());
+        assertTrue(response.warnings().stream().anyMatch(warning -> "llm_skipped".equals(warning.code())));
+    }
+
+    @Test
+    void shouldAcceptGatedAgentWithFirstClassFields() {
+        CreateScheduledJobRequest request = scheduledAgentRequest(
+                "{}",
+                ScheduledExecutionMode.GATED_AGENT,
+                null,
+                null,
+                DeterministicResultHandler.class.getName(),
+                "{\"source\":\"ci\"}"
+        );
+
+        SchedulePreviewResponse response = service.validateAndPreview(request, 5, Instant.parse("2026-05-06T00:00:00Z"));
+
+        assertTrue(response.valid());
+        assertTrue(response.warnings().stream().anyMatch(warning -> "gated_agent".equals(warning.code())));
+    }
+
+    @Test
+    void shouldRejectInvalidFirstClassDeterministicParameters() {
+        CreateScheduledJobRequest request = scheduledAgentRequest(
+                "{}",
+                ScheduledExecutionMode.NO_AGENT,
+                DeterministicResultHandler.class.getName(),
+                "[\"not-object\"]",
+                null,
+                null
+        );
+
+        SchedulePreviewResponse response = service.validateAndPreview(request, 5, Instant.parse("2026-05-06T00:00:00Z"));
+
+        assertFalse(response.valid());
+        assertTrue(response.errors().stream()
+                .anyMatch(error -> "deterministicParameters".equals(error.field())
+                        && "invalid_json_object".equals(error.code())));
+    }
+
+    @Test
+    void shouldLetFirstClassExecutionModeOverrideLegacyParameterFlags() {
+        CreateScheduledJobRequest request = scheduledAgentRequest(
+                "{\"executionMode\":\"AGENT\",\"noAgent\":true}",
+                ScheduledExecutionMode.AGENT,
+                null,
+                null,
+                null,
+                null
+        );
+
+        SchedulePreviewResponse response = service.validateAndPreview(request, 5, Instant.parse("2026-05-06T00:00:00Z"));
+
+        assertTrue(response.valid());
+        assertFalse(response.errors().stream()
+                .anyMatch(error -> "conflicting_execution_mode".equals(error.code())));
+    }
+
+    @Test
+    void shouldRejectGatedAgentWithoutGateHandler() {
+        CreateScheduledJobRequest request = scheduledAgentRequest("""
+                {"executionMode":"GATED_AGENT"}
+                """);
+
+        SchedulePreviewResponse response = service.validateAndPreview(request, 5, Instant.parse("2026-05-06T00:00:00Z"));
+
+        assertFalse(response.valid());
+        assertTrue(response.errors().stream()
+                .anyMatch(error -> "parameters.gateHandlerClass".equals(error.field())
+                        && "required".equals(error.code())));
+    }
+
+    @Test
+    void shouldRejectGatedAgentWithNonResultProducingGateHandler() {
+        CreateScheduledJobRequest request = scheduledAgentRequest("""
+                {"executionMode":"GATED_AGENT","gateHandlerClass":"%s"}
+                """.formatted(SchemaHandler.class.getName()));
+
+        SchedulePreviewResponse response = service.validateAndPreview(request, 5, Instant.parse("2026-05-06T00:00:00Z"));
+
+        assertFalse(response.valid());
+        assertTrue(response.errors().stream()
+                .anyMatch(error -> "parameters.gateHandlerClass".equals(error.field())
+                        && "invalid_handler_type".equals(error.code())));
+    }
+
+    @Test
+    void shouldRejectConflictingScheduledExecutionModeFlags() {
+        CreateScheduledJobRequest request = scheduledAgentRequest("""
+                {"executionMode":"AGENT","noAgent":true}
+                """);
+
+        SchedulePreviewResponse response = service.validateAndPreview(request, 5, Instant.parse("2026-05-06T00:00:00Z"));
+
+        assertFalse(response.valid());
+        assertTrue(response.errors().stream()
+                .anyMatch(error -> "parameters.executionMode".equals(error.field())
+                        && "conflicting_execution_mode".equals(error.code())));
+    }
+
+    @Test
+    void shouldWarnAboutScheduledAgentLlmCost() {
+        CreateScheduledJobRequest request = scheduledAgentIntervalRequest("""
+                {"executionMode":"AGENT","query":"Analyze nightly failures"}
+                """);
+
+        SchedulePreviewResponse response = service.validateAndPreview(request, 5, Instant.parse("2026-05-06T00:00:00Z"));
+
+        assertTrue(response.valid());
+        assertTrue(response.warnings().stream()
+                .anyMatch(warning -> "scheduled_agent_llm_cost".equals(warning.code())
+                        && warning.evidence().contains("estimatedMaxLlmCallsPerDay=144")));
+    }
+
+    @Test
+    void shouldWarnAboutGatedAgentLlmCeiling() {
+        CreateScheduledJobRequest request = scheduledAgentIntervalRequest("""
+                {"executionMode":"GATED_AGENT","query":"Analyze only if needed","gateHandlerClass":"%s"}
+                """.formatted(DeterministicResultHandler.class.getName()));
+
+        SchedulePreviewResponse response = service.validateAndPreview(request, 5, Instant.parse("2026-05-06T00:00:00Z"));
+
+        assertTrue(response.valid());
+        assertTrue(response.warnings().stream()
+                .anyMatch(warning -> "scheduled_gated_agent_llm_ceiling".equals(warning.code())
+                        && warning.evidence().contains("estimatedMaxLlmCallsPerDay=144")));
+    }
+
     private CreateScheduledJobRequest validRequest(String cronExpression, String parameters) {
         return new CreateScheduledJobRequest(
                 "Sync",
@@ -257,6 +440,66 @@ class ScheduleValidationServiceTest {
         );
     }
 
+    private CreateScheduledJobRequest scheduledAgentIntervalRequest(String parameters) {
+        return new CreateScheduledJobRequest(
+                "Scheduled agent",
+                "Description",
+                JobTriggerType.INTERVAL,
+                null,
+                600_000L,
+                null,
+                "Europe/Moscow",
+                ScheduledAgentRuntimeJobHandler.class.getName(),
+                parameters,
+                0L,
+                300_000L,
+                true
+        );
+    }
+
+    private CreateScheduledJobRequest scheduledAgentRequest(String parameters) {
+        return scheduledAgentRequest(parameters, null, null, null, null, null);
+    }
+
+    private CreateScheduledJobRequest scheduledAgentRequest(String parameters,
+                                                            ScheduledExecutionMode executionMode,
+                                                            String deterministicHandlerClass,
+                                                            String deterministicParameters,
+                                                            String gateHandlerClass,
+                                                            String gateParameters) {
+        return new CreateScheduledJobRequest(
+                "Scheduled agent",
+                "Description",
+                JobTriggerType.CRON,
+                "0 2 * * *",
+                null,
+                null,
+                "Europe/Moscow",
+                ScheduledAgentRuntimeJobHandler.class.getName(),
+                parameters,
+                executionMode,
+                deterministicHandlerClass,
+                deterministicParameters,
+                gateHandlerClass,
+                gateParameters,
+                0L,
+                300_000L,
+                true,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+        );
+    }
+
     public static class TestRunnableHandler implements Runnable {
         public TestRunnableHandler() {
         }
@@ -268,6 +511,13 @@ class ScheduleValidationServiceTest {
 
     public static class UnsupportedHandler {
         public UnsupportedHandler() {
+        }
+    }
+
+    public static class DeterministicResultHandler implements ResultProducingJobHandler {
+        @Override
+        public JobExecutionResult executeWithResult(com.svedentsov.qa.schedule.entity.ScheduledJob job) {
+            return new JobExecutionResult(true, "ok", null, 10L);
         }
     }
 

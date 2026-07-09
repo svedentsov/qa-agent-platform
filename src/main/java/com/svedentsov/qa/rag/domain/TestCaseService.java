@@ -29,28 +29,28 @@ public class TestCaseService {
     public Mono<List<Document>> findRelevantTestCases(String query) {
         log.info("Поиск релевантных тест-кейсов для запроса: '{}'", query);
         Filter.Expression filter = new Filter.Expression(
-                Filter.ExpressionType.EQ,
-                new Filter.Key("metadata.doc_type"),
-                new Filter.Value("test_case")
+            Filter.ExpressionType.EQ,
+            new Filter.Key("metadata.doc_type"),
+            new Filter.Value("test_case")
         );
         var retrievalConfig = retrievalProperties.hybrid().vectorSearch();
         return queryProcessingPipeline.process(query)
-                .flatMap(processedQueries -> retrievalStrategy.retrieve(
-                        processedQueries,
-                        query,
-                        retrievalConfig.topK(),
-                        retrievalConfig.similarityThreshold(),
-                        filter
-                ));
+            .flatMap(processedQueries -> retrievalStrategy.retrieve(
+                processedQueries,
+                query,
+                retrievalConfig.topK(),
+                retrievalConfig.similarityThreshold(),
+                filter
+            ));
     }
 
     public void indexManualTestCase(ManualIndexRequest request) {
         log.info("Запуск ручной индексации для тест-кейса: {}", request.filePath());
         IndexingRequest indexingRequest = new IndexingRequest(
-                request.filePath(),
-                request.filePath(),
-                request.content(),
-                Map.of("doc_type", "test_case")
+            request.filePath(),
+            request.filePath(),
+            request.content(),
+            Map.of("doc_type", "test_case")
         );
         indexingPipelineService.process(indexingRequest);
     }

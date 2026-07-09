@@ -13,6 +13,8 @@ import { TrustScoreIndicator } from './TrustScoreIndicator';
 import { ValidationBadge } from './ValidationBadge';
 import { GenerationMetrics } from './GenerationMetrics';
 import { useMessageActions } from '../hooks/useMessageActions';
+import { formatChatMessageMetaDate, formatDateTimeFull } from '../../../utils/formatters';
+import { Tooltip } from '../../../components/Tooltip';
 import styles from './ChatMessage.module.css';
 import chatViewStyles from '../../../components/markdown/ChatMarkdownView.module.css';
 
@@ -97,6 +99,12 @@ export const ChatMessage: FC<ChatMessageProps> = memo((props) => {
       activeStream?.workflowTrace,
       !!activeStream
   ]);
+  const messageTimeLabel = formatChatMessageMetaDate(effectiveMessage.createdAt);
+  const messageTimeTitle = messageTimeLabel ? formatDateTimeFull(effectiveMessage.createdAt) : '';
+  const hasBranchControls = Boolean(branchInfo && branchInfo.total > 1 && effectiveMessage.parentId && !isEditing);
+  const hasMessageActions = !isEditing && !effectiveMessage.isStreaming;
+  const shouldShowTimestamp = Boolean(messageTimeLabel && (hasMessageActions || hasBranchControls || isEditing));
+  const shouldShowMetaContainer = hasBranchControls || hasMessageActions || shouldShowTimestamp;
 
   return (
     <>
@@ -125,9 +133,13 @@ export const ChatMessage: FC<ChatMessageProps> = memo((props) => {
           {!isEditing && !isUser && (
               <Sources message={effectiveMessage} onViewSource={setViewingSource} />
           )}
-          <div className={`${styles.messageMetaContainer} ${isLastInTurn || isEditing || (branchInfo && branchInfo.total > 1) ? styles.metaVisible : ''}`}>
-            <div className={styles.messageActions}>
-                {branchInfo && branchInfo.total > 1 && effectiveMessage.parentId && !isEditing && (
+          {shouldShowMetaContainer && (
+          <div
+            className={`${styles.messageMetaContainer} ${isLastInTurn || isEditing || (branchInfo && branchInfo.total > 1) ? styles.metaVisible : ''}`}
+            data-chat-message-meta="true"
+          >
+            <div className={styles.messageActions} data-chat-message-actions="true">
+                {hasBranchControls && branchInfo && (
                   <BranchControls
                     current={branchInfo.current}
                     total={branchInfo.total}
@@ -136,7 +148,7 @@ export const ChatMessage: FC<ChatMessageProps> = memo((props) => {
                   />
                 )}
 
-                {!isEditing && (
+                {hasMessageActions && (
                    <MessageActions
                       message={effectiveMessage}
                       isLastInTurn={isLastInTurn}
@@ -148,7 +160,21 @@ export const ChatMessage: FC<ChatMessageProps> = memo((props) => {
                    />
                 )}
             </div>
+            {shouldShowTimestamp && (
+              <div className={styles.messageTimestampContainer} data-chat-message-meta="true">
+                <Tooltip content={messageTimeTitle} position="bottom">
+                  <time
+                    className={styles.messageTimestamp}
+                    dateTime={effectiveMessage.createdAt}
+                    aria-label={`Время сообщения: ${messageTimeLabel}`}
+                  >
+                    {messageTimeLabel}
+                  </time>
+                </Tooltip>
+              </div>
+            )}
           </div>
+          )}
         </div>
       </div>
 

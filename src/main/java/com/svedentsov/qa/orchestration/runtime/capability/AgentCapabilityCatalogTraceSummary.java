@@ -18,7 +18,8 @@ record AgentCapabilityCatalogTraceSummary(
         int visibleCapabilities,
         int deferrableCapabilities,
         String toolsetFingerprint,
-        Map<String, Object> toolsetSnapshot
+        Map<String, Object> toolsetSnapshot,
+        String runtimeModeId
 ) {
 
     AgentCapabilityCatalogTraceSummary {
@@ -26,6 +27,28 @@ record AgentCapabilityCatalogTraceSummary(
         builtAt = builtAt == null ? Instant.now() : builtAt;
         toolsetFingerprint = AgentRuntimeRedactor.redactText(toolsetFingerprint);
         toolsetSnapshot = AgentRuntimeRedactor.redactNullableMap(toolsetSnapshot);
+        runtimeModeId = AgentRuntimeRedactor.redactText(runtimeModeId == null ? "" : runtimeModeId);
+    }
+
+    AgentCapabilityCatalogTraceSummary(
+            long generation,
+            CapabilityProfile profile,
+            Instant builtAt,
+            int visibleCapabilities,
+            int deferrableCapabilities,
+            String toolsetFingerprint,
+            Map<String, Object> toolsetSnapshot
+    ) {
+        this(
+                generation,
+                profile,
+                builtAt,
+                visibleCapabilities,
+                deferrableCapabilities,
+                toolsetFingerprint,
+                toolsetSnapshot,
+                ""
+        );
     }
 
     static AgentCapabilityCatalogTraceSummary from(AgentCapabilityCatalog catalog) {
@@ -36,7 +59,8 @@ record AgentCapabilityCatalogTraceSummary(
                 catalog.visible().size(),
                 catalog.deferrable().size(),
                 catalog.toolsetFingerprint(),
-                catalog.toolsetSnapshot().traceSummary()
+                catalog.toolsetSnapshot().traceSummary(),
+                catalog.runtimeMode() == null ? "" : catalog.runtimeMode().id()
         );
     }
 
@@ -49,6 +73,9 @@ record AgentCapabilityCatalogTraceSummary(
         summary.put("deferrableCapabilities", deferrableCapabilities);
         summary.put("toolsetFingerprint", toolsetFingerprint);
         summary.put("toolsetSnapshot", toolsetSnapshot);
+        if (!runtimeModeId.isBlank()) {
+            summary.put("runtimeModeId", runtimeModeId);
+        }
         return AgentRuntimeImmutableMaps.copyNestedNullableValues(summary);
     }
 }

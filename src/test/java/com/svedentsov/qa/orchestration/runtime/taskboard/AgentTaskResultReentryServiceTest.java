@@ -68,7 +68,7 @@ class AgentTaskResultReentryServiceTest {
         ChatSession session = ChatSession.builder()
                 .sessionId(sessionId)
                 .userName("qa-user")
-                .chatName("Hermes result re-entry")
+                .chatName("Agent result re-entry")
                 .build();
         ChatMessage parent = ChatMessage.builder()
                 .id(parentId)
@@ -161,7 +161,7 @@ class AgentTaskResultReentryServiceTest {
         ChatSession session = ChatSession.builder()
                 .sessionId(sessionId)
                 .userName("qa-user")
-                .chatName("Hermes result re-entry")
+                .chatName("Agent result re-entry")
                 .build();
         AgentRuntimeResult result = new AgentRuntimeResult(
                 "Done token=" + secret,
@@ -251,7 +251,7 @@ class AgentTaskResultReentryServiceTest {
         ChatSession session = ChatSession.builder()
                 .sessionId(sessionId)
                 .userName("qa-user")
-                .chatName("Hermes result re-entry")
+                .chatName("Agent result re-entry")
                 .build();
         ChatMessage existing = ChatMessage.builder()
                 .id(UUID.randomUUID())

@@ -47,8 +47,8 @@ public class UserFeedbackClustererAgent implements ToolAgent {
 
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> feedbackItems = (List<Map<String, Object>>) payload.get(FEEDBACK_ITEMS_KEY);
-        Integer numClusters = (Integer) payload.getOrDefault(NUM_CLUSTERS_KEY, 5);
-        Integer minClusterSize = (Integer) payload.getOrDefault(MIN_CLUSTER_SIZE_KEY, 3);
+        int numClusters = integerValue(payload.get(NUM_CLUSTERS_KEY), 5);
+        int minClusterSize = integerValue(payload.get(MIN_CLUSTER_SIZE_KEY), defaultMinClusterSize(feedbackItems));
 
         log.info("UserFeedbackClustererAgent: кластеризация {} отзывов",
                 feedbackItems != null ? feedbackItems.size() : 0);
@@ -82,5 +82,23 @@ public class UserFeedbackClustererAgent implements ToolAgent {
                             Map.of("error", error.getMessage())
                     ));
                 });
+    }
+
+    private int defaultMinClusterSize(List<Map<String, Object>> feedbackItems) {
+        return feedbackItems != null && feedbackItems.size() <= 10 ? 1 : 3;
+    }
+
+    private int integerValue(Object value, int defaultValue) {
+        if (value instanceof Number number) {
+            return Math.max(1, number.intValue());
+        }
+        if (value instanceof String text) {
+            try {
+                return Math.max(1, Integer.parseInt(text.trim()));
+            } catch (NumberFormatException ignored) {
+                return defaultValue;
+            }
+        }
+        return defaultValue;
     }
 }

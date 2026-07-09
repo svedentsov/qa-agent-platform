@@ -1,13 +1,20 @@
 package com.svedentsov.qa.orchestration.runtime;
 
+import com.svedentsov.qa.orchestration.runtime.execution.CapabilityExecutionEngine;
+
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
+
 import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.orchestration.config.AgentWorkflowProperties;
 import com.svedentsov.qa.orchestration.context.AgentWorkflowContextEnricher;
 import com.svedentsov.qa.orchestration.dto.MessageDto;
 import com.svedentsov.qa.orchestration.dto.UniversalRequest;
+import com.svedentsov.qa.orchestration.memory.AgentExperienceRuntimeMemoryBlock;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalog;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalogRequest;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalogService;
+import com.svedentsov.qa.orchestration.runtime.loop.AgentConversationLoop;
+import com.svedentsov.qa.orchestration.runtime.mode.AgentRuntimeModeSpec;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
@@ -26,8 +33,7 @@ import java.util.UUID;
  * добавляет метаданные агентской среды в {@link AgentContext} и передает управление
  * итеративному циклу {@link AgentConversationLoop}. Здесь не должно появляться
  * детальное планирование или исполнение инструментов: этот класс отвечает за
- * входные границы, стартовую трассу и безопасный резервный сценарий, если цикл агентской среды
- * отключен или вход уже превышает бюджет.</p>
+ * входные границы, стартовую трассу и безопасный контролируемый ответ, если вход уже превышает бюджет.</p>
  */
 @Service
 @RequiredArgsConstructor
@@ -49,27 +55,25 @@ public class AgentRuntimeService {
      * вызовы возможностей выполняются ниже, в {@link CapabilityExecutionEngine}.</p>
      */
     public Mono<AgentRuntimeResult> run(UniversalRequest request, AgentContext context, UUID taskId) {
-        if (!workflowProperties.isRuntimeLoopEnabled()) {
-            return Mono.just(AgentRuntimeResult.fallback(List.of()));
-        }
-
         AgentCapabilityCatalog catalog = catalogService.build(new AgentCapabilityCatalogRequest(
                 capabilityProfile(request, context),
                 isolationEnvelope(context),
-                request == null ? List.of() : request.agentMentions()
+                request == null ? List.of() : request.agentMentions(),
+                runtimeMode(context)
         ));
         AgentRuntimeBudget budget = runtimeBudget(request, context);
         AgentContext runtimeContext = contextWithBudget(context, budget);
         List<Map<String, Object>> trace = new ArrayList<>();
         addTrace(trace, AgentRuntimeTraceEvent.AGENT_RUNTIME_STARTED, "Цикл агентского режима запущен.", startDetails(taskId, catalog, runtimeContext));
+        addExperienceMemoryTrace(trace, runtimeContext);
         if (budget.inputOverTokenBudget()) {
             addTrace(
                     trace,
-                    AgentRuntimeTraceEvent.AGENT_RUNTIME_FALLBACK,
-                    "Оценочный токен-бюджет превышен до вызова планировщика.",
+                    AgentRuntimeTraceEvent.AGENT_RUNTIME_FINAL_ANSWER,
+                    "Оценочный токен-бюджет превышен до вызова планировщика; возвращен контролируемый ответ runtime.",
                     AgentRuntimeBudgetFallbackDetails.exceeded(budget).toMap()
             );
-            return Mono.just(AgentRuntimeResult.controlledFallback(TOKEN_BUDGET_EXCEEDED_ANSWER, traceSnapshot(trace)));
+            return Mono.just(AgentRuntimeResult.controlledAnswer(TOKEN_BUDGET_EXCEEDED_ANSWER, traceSnapshot(trace)));
         }
 
         AgentRuntimeState state = new AgentRuntimeState(request, runtimeContext, catalog, List.of(), 0);
@@ -99,6 +103,14 @@ public class AgentRuntimeService {
         }
         Object raw = context.payload().get(AgentTurnContextBuilder.ISOLATION_ENVELOPE_KEY);
         return raw instanceof AgentRuntimeIsolationEnvelope envelope ? envelope : null;
+    }
+
+    private AgentRuntimeModeSpec runtimeMode(AgentContext context) {
+        if (context == null || context.payload() == null) {
+            return null;
+        }
+        Object raw = context.payload().get(AgentTurnContextBuilder.RUNTIME_MODE_KEY);
+        return raw instanceof AgentRuntimeModeSpec mode ? mode : null;
     }
 
     private Map<String, Object> startDetails(UUID taskId, AgentCapabilityCatalog catalog, AgentContext context) {
@@ -228,6 +240,7 @@ public class AgentRuntimeService {
         if (context != null && context.payload() != null) {
             tokens += estimatedKnowledgeContextTokens(context.payload().get(AgentWorkflowContextEnricher.KNOWLEDGE_CONTEXT_KEY));
             tokens += roughTokenCount(context.payload().get(AgentTurnContextBuilder.MEMORY_SNAPSHOT_KEY));
+            tokens += roughTokenCount(context.payload().get(AgentTurnContextBuilder.EXPERIENCE_MEMORY_KEY));
             tokens += roughTokenCount(context.payload().get(AgentTurnContextBuilder.CONTEXT_COMPRESSION_KEY));
             tokens += roughTokenCount(context.payload().get(AgentTurnContextBuilder.SKILL_INDEX_KEY));
         }
@@ -343,6 +356,58 @@ public class AgentRuntimeService {
                 .toList();
     }
 
+    private void addExperienceMemoryTrace(List<Map<String, Object>> trace, AgentContext context) {
+        Map<String, Object> details = experienceMemoryTraceDetails(context);
+        if (details.isEmpty()) {
+            return;
+        }
+        addTrace(
+                trace,
+                AgentRuntimeTraceEvent.AGENT_EXPERIENCE_MEMORY_RETRIEVED,
+                "Подобран scoped блок experience memory для агентского режима.",
+                details
+        );
+    }
+
+    private Map<String, Object> experienceMemoryTraceDetails(AgentContext context) {
+        Object raw = contextValue(context, AgentTurnContextBuilder.EXPERIENCE_MEMORY_KEY);
+        if (!(raw instanceof AgentExperienceRuntimeMemoryBlock block)) {
+            return Map.of();
+        }
+        Map<String, Object> details = new LinkedHashMap<>();
+        List<String> recordIds = block.records().stream()
+                .filter(record -> record != null && record.recordId() != null)
+                .map(record -> record.recordId().toString())
+                .toList();
+        List<String> omittedReasons = omittedReasons(block);
+        details.put("retrievalEnabled", block.retrievalEnabled());
+        details.put("recordCount", block.records().size());
+        details.put("recordIds", recordIds);
+        details.put("tokenEstimate", block.tokenEstimate());
+        details.put("omittedCount", block.omitted().size());
+        details.put("omittedReasons", omittedReasons);
+        if (!block.retrievalEnabled()) {
+            details.put("reason", omittedReasons.isEmpty() ? "disabled" : omittedReasons.getFirst());
+        }
+        Object runtimeModeId = contextValue(context, AgentTurnContextBuilder.RUNTIME_MODE_ID_KEY);
+        if (runtimeModeId != null && !runtimeModeId.toString().isBlank()) {
+            details.put("runtimeModeId", runtimeModeId.toString());
+        }
+        return details;
+    }
+
+    private List<String> omittedReasons(AgentExperienceRuntimeMemoryBlock block) {
+        return block.omitted().stream()
+                .map(omitted -> omitted == null ? null : omitted.get("reason"))
+                .map(value -> value == null ? "" : value.toString().trim())
+                .filter(value -> !value.isBlank())
+                .distinct()
+                .toList();
+    }
+
+    /**
+     * Хранит компактный набор данных Agent Runtime Cost Profile, передаваемый внутри контура agent runtime.
+     */
     private record AgentRuntimeCostProfile(
             String provider,
             String modelName,

@@ -7,12 +7,12 @@ import com.svedentsov.qa.agent.orchestration.model.PendingApproval;
 import com.svedentsov.qa.orchestration.dto.InteractionMode;
 import com.svedentsov.qa.orchestration.dto.UniversalRequest;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeApprovalContextPayload;
-import com.svedentsov.qa.orchestration.runtime.AgentRuntimeDecision;
-import com.svedentsov.qa.orchestration.runtime.AgentRuntimeDecisionType;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionType;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeLogSanitizer;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeObservation;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeState;
-import com.svedentsov.qa.orchestration.runtime.CapabilityExecutionEngine;
+import com.svedentsov.qa.orchestration.runtime.execution.CapabilityExecutionEngine;
 import com.svedentsov.qa.orchestration.runtime.CapabilityProfile;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapability;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalog;
@@ -170,6 +170,9 @@ public class AgentRuntimeApprovalResumeService {
         );
     }
 
+    /**
+     * Хранит компактный набор данных Resume Payload, передаваемый внутри контура утверждений agent runtime.
+     */
     private record ResumePayload(
             AgentRuntimeDecision decision,
             AgentRuntimeState state,

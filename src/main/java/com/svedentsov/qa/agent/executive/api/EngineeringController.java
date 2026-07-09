@@ -1,6 +1,6 @@
 package com.svedentsov.qa.agent.executive.api;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.executive.api.dto.EngineeringVelocityRequest;
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,11 +21,11 @@ import java.util.List;
 @Tag(name = "Engineering Intelligence Agents", description = "API для анализа и оптимизации SDLC")
 public class EngineeringController {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
 
     @PostMapping("/analyze-velocity")
     @Operation(summary = "Проанализировать производительность SDLC (AI VP of Engineering)")
     public Mono<List<AgentResult>> analyzeEngineeringVelocity(@Valid @RequestBody EngineeringVelocityRequest request) {
-        return orchestratorService.invoke("engineering-velocity-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("engineering-velocity-pipeline", request.toAgentContext());
     }
 }

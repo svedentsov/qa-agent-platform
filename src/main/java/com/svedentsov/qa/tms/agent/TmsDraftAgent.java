@@ -78,7 +78,16 @@ public class TmsDraftAgent extends UnifiedTmsAgent {
 
     @Override
     public boolean canHandle(AgentContext context) {
-        return context.payload().containsKey(SOURCE_CONTENT_KEY);
+        String sourceContent = firstText(
+                context.payload().get(SOURCE_CONTENT_KEY),
+                context.payload().get("query"),
+                context.payload().get("task"),
+                context.payload().get("userQuery"),
+                context.payload().get("question")
+        );
+        return super.canHandle(context)
+                || context.payload().containsKey(SOURCE_CONTENT_KEY)
+                || (sourceContent != null && firstText(context.payload().get(PROJECT_ID_KEY)) != null);
     }
 
     @Override
@@ -89,10 +98,16 @@ public class TmsDraftAgent extends UnifiedTmsAgent {
         log.debug("context.payload() keys: {}", context.payload().keySet());
 
         // Извлекаем параметры из контекста
-        String sourceContent = (String) context.payload().get(SOURCE_CONTENT_KEY);
-        String sourceId = (String) context.payload().get(SOURCE_ID_KEY);
-        String projectIdStr = (String) context.payload().get(PROJECT_ID_KEY);
-        String additionalContext = (String) context.payload().get("additionalContext");
+        String sourceContent = firstText(
+                context.payload().get(SOURCE_CONTENT_KEY),
+                context.payload().get("query"),
+                context.payload().get("task"),
+                context.payload().get("userQuery"),
+                context.payload().get("question")
+        );
+        String sourceId = firstText(context.payload().get(SOURCE_ID_KEY));
+        String projectIdStr = firstText(context.payload().get(PROJECT_ID_KEY), projectId);
+        String additionalContext = firstText(context.payload().get("additionalContext"));
 
         log.info("sourceContent length: {}", sourceContent != null ? sourceContent.length() : "null");
         log.debug("sourceContent preview: {}", sourceContent != null && sourceContent.length() > 200 ? sourceContent.substring(0, 200) + "..." : sourceContent);
@@ -100,7 +115,6 @@ public class TmsDraftAgent extends UnifiedTmsAgent {
 
         // Валидация обязательных параметров
         validateRequired(sourceContent, SOURCE_CONTENT_KEY);
-        validateRequired(sourceId, SOURCE_ID_KEY);
         validateRequired(projectIdStr, PROJECT_ID_KEY);
 
         // Извлекаем новые параметры генерации с значениями по умолчанию
@@ -109,12 +123,12 @@ public class TmsDraftAgent extends UnifiedTmsAgent {
             testTypes = List.of("POSITIVE", "NEGATIVE", "EDGE_CASE");
         }
 
-        Integer maxCount = (Integer) context.payload().get(COUNT_KEY);
+        Integer maxCount = integerValue(context.payload().get(COUNT_KEY));
         if (maxCount == null || maxCount <= 0) {
-            maxCount = 10;
+            maxCount = looksLikeSingleDraftRequest(sourceContent) ? 1 : 10;
         }
 
-        String priority = (String) context.payload().get(PRIORITY_KEY);
+        String priority = firstText(context.payload().get(PRIORITY_KEY));
         if (priority == null || priority.isBlank()) {
             priority = "AUTO";
         }
@@ -126,7 +140,7 @@ public class TmsDraftAgent extends UnifiedTmsAgent {
                 sourceContent,
                 additionalContext,
                 UUID.fromString(projectIdStr),
-                UUID.fromString(sourceId),
+                uuidOrNull(sourceId),
                 testTypes,
                 maxCount,
                 priority
@@ -144,5 +158,63 @@ public class TmsDraftAgent extends UnifiedTmsAgent {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException(fieldName + " is required");
         }
+    }
+
+    private String firstText(Object... values) {
+        if (values == null) {
+            return null;
+        }
+        for (Object value : values) {
+            if (value == null) {
+                continue;
+            }
+            String text = String.valueOf(value).trim();
+            if (!text.isBlank()) {
+                return text;
+            }
+        }
+        return null;
+    }
+
+    private UUID uuidOrNull(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        try {
+            return UUID.fromString(value.trim());
+        } catch (IllegalArgumentException ignored) {
+            return null;
+        }
+    }
+
+    private Integer integerValue(Object value) {
+        if (value instanceof Number number) {
+            return number.intValue();
+        }
+        if (value == null) {
+            return null;
+        }
+        try {
+            return Integer.parseInt(String.valueOf(value).trim());
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+    }
+
+    private boolean looksLikeSingleDraftRequest(String sourceContent) {
+        if (sourceContent == null) {
+            return false;
+        }
+        String normalized = sourceContent.toLowerCase();
+        return normalized.contains("one draft")
+                || normalized.contains("single draft")
+                || normalized.contains("a draft test-case")
+                || normalized.contains("draft test-case")
+                || normalized.contains("создай черновик")
+                || normalized.contains("один черновик")
+                || normalized.contains("черновик тест-кейс")
+                || normalized.contains("черновика тест-кейс")
+                || normalized.contains("черновой тест-кейс")
+                || normalized.contains("один чернов");
     }
 }

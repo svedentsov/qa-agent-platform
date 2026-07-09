@@ -85,6 +85,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
           activeOption={activeTab || ''}
           onChange={(id) => onTabChange?.(id)}
           className={sharedStyles['header-tab-list']}
+          persistState={false}
         />
       )}
       {actions && actions.length > 0 && (

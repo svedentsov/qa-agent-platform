@@ -26,7 +26,7 @@ public interface TestCaseRepository extends R2dbcRepository<TestCase, UUID> {
 
     Flux<TestCase> findAllByProjectIdAndStatusNotOrderByCreatedAtDesc(UUID projectId, TestCaseStatus status);
 
-    Flux<TestCase> findAllByChecklistDraftIdOrderByCreatedAtAsc(UUID draftId);
+    Flux<TestCase> findAllByStatusNotOrderByCreatedAtDesc(TestCaseStatus status);
 
     Mono<Long> countByProjectIdAndStatus(UUID projectId, TestCaseStatus status);
 
@@ -41,6 +41,15 @@ public interface TestCaseRepository extends R2dbcRepository<TestCase, UUID> {
     Flux<ProjectStatusCount> countByProjectIdsGroupedByStatus(@Param("projectIds") UUID[] projectIds);
 
     Mono<TestCase> findByTitleAndProjectId(String title, UUID projectId);
+
+    @Query("""
+            SELECT *
+            FROM test_cases
+            WHERE lower(title) = lower(:title)
+            ORDER BY updated_at DESC NULLS LAST, created_at DESC NULLS LAST
+            LIMIT :limit
+            """)
+    Flux<TestCase> findByTitleCaseInsensitive(@Param("title") String title, @Param("limit") int limit);
 
     // FTS Queries
     // Используем websearch_to_tsquery для более естественного поиска

@@ -12,15 +12,22 @@ import com.svedentsov.qa.tms.agent.execution.StrategyResolver;
 import com.svedentsov.qa.tms.agent.service.AgentCollaborationEventService;
 import com.svedentsov.qa.tms.agent.service.AgentCoverageService;
 import com.svedentsov.qa.tms.agent.skills.AgentSkillRegistry;
+import com.svedentsov.qa.tms.agent.skills.ProjectCoverageAnalysisSkill;
+import com.svedentsov.qa.tms.agent.skills.TestDebtAnalysisSkill;
+import com.svedentsov.qa.tms.agent.skills.TrendAnalysisSkill;
 import com.svedentsov.qa.tms.agent.tools.AgentToolRegistry;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * L3 Универсальный агент для аналитики проекта.
@@ -51,6 +58,9 @@ public class TmsProjectAnalyticsAgent extends UnifiedTmsAgent {
     public static final String MODE_SINGLE = "SINGLE";
     public static final String MODE_DASHBOARD = "DASHBOARD";
     public static final String MODE_FULL = "FULL";
+    private static final Pattern UUID_PATTERN = Pattern.compile(
+            "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+    );
 
     private final AgentCoverageService coverageService;
 
@@ -69,8 +79,8 @@ public class TmsProjectAnalyticsAgent extends UnifiedTmsAgent {
                         .name("project-analytics")
                         .promptTemplateName("test-coverage-analyzer")
                         .description("Универсальный агент для аналитики проекта: покрытие, техдолг, влияние, кластеризация")
-                        .skills(List.of("ProjectCoverageAnalysisSkill", "TestDebtAnalysisSkill", "TrendAnalysisSkill", "ImpactAnalysisSkill", "TestClusteringSkill"))
-                        .defaultMode(AgentMode.ADAPTIVE)
+                        .skills(List.of(ProjectCoverageAnalysisSkill.NAME, TestDebtAnalysisSkill.NAME, TrendAnalysisSkill.NAME))
+                        .defaultMode(AgentMode.SINGLE)
                         .enrichmentConfig(TmsAgentConfiguration.EnrichmentConfig.builder()
                                 .adaptiveEnabled(true)
                                 .ragEnabled(true)
@@ -85,14 +95,13 @@ public class TmsProjectAnalyticsAgent extends UnifiedTmsAgent {
 
     @Override
     protected Mono<AgentResult> doExecute(AgentContext context) {
-        UUID projectId = extractProjectId(context);
+        UUID projectId = resolveProjectId(context);
         String analysisType = (String) context.getInputOrDefault("analysisType", COVERAGE);
 
         log.info("TmsProjectAnalyticsAgent: projectId={}, analysisType={}", projectId, analysisType);
 
         // Определяем skill на основе типа анализа
-        String skillName = resolveSkillNameFromAnalysisType(analysisType);
-        context = enrichContextWithAnalysisType(context, analysisType);
+        context = enrichContextWithAnalysisType(context, analysisType, projectId);
 
         // Для анализа покрытия обогащаем контекст историческими данными
         Mono<AgentContext> enrichedContextMono = COVERAGE.equals(analysisType) && projectId != null
@@ -130,22 +139,24 @@ public class TmsProjectAnalyticsAgent extends UnifiedTmsAgent {
      */
     private String resolveSkillNameFromAnalysisType(String analysisType) {
         return switch (analysisType.toUpperCase()) {
-            case COVERAGE -> "ProjectCoverageAnalysisSkill";
-            case DEBT -> "TestDebtAnalysisSkill";
-            case IMPACT -> "ImpactAnalysisSkill";
-            case CLUSTERING -> "TestClusteringSkill";
-            case TREND -> "TrendAnalysisSkill";
-            default -> "ProjectCoverageAnalysisSkill";
+            case DEBT -> TestDebtAnalysisSkill.NAME;
+            case TREND -> TrendAnalysisSkill.NAME;
+            case COVERAGE, IMPACT, CLUSTERING -> ProjectCoverageAnalysisSkill.NAME;
+            default -> ProjectCoverageAnalysisSkill.NAME;
         };
     }
 
     /**
      * Обогащает контекст типом анализа.
      */
-    private AgentContext enrichContextWithAnalysisType(AgentContext context, String analysisType) {
+    private AgentContext enrichContextWithAnalysisType(AgentContext context, String analysisType, UUID projectId) {
         Map<String, Object> modifiedPayload = new HashMap<>(context.payload() != null ? context.payload() : Map.of());
         modifiedPayload.put("skillName", resolveSkillNameFromAnalysisType(analysisType));
         modifiedPayload.put("analysisType", analysisType);
+        modifiedPayload.putIfAbsent("agentMode", AgentMode.SINGLE.name());
+        if (projectId != null) {
+            modifiedPayload.put("projectId", projectId.toString());
+        }
 
         return AgentContext.builder()
                 .payload(modifiedPayload)
@@ -155,6 +166,100 @@ public class TmsProjectAnalyticsAgent extends UnifiedTmsAgent {
     /**
      * Обогащает результат типом анализа.
      */
+    @Override
+    public Object createSkillContext(String skillName, AgentContext context, UUID testCaseId, UUID projectId) {
+        UUID resolvedProjectId = projectId != null ? projectId : resolveProjectId(context);
+        if (ProjectCoverageAnalysisSkill.NAME.equals(skillName)) {
+            return ProjectCoverageAnalysisSkill.Context.forProject(
+                    resolvedProjectId,
+                    requirementsMap(context == null ? null : context.getInput("requirements")),
+                    getAgentName()
+            );
+        }
+        return super.createSkillContext(skillName, context, testCaseId, projectId);
+    }
+
+    private UUID resolveProjectId(AgentContext context) {
+        if (context == null) {
+            return null;
+        }
+        UUID explicit = extractProjectId(context);
+        if (explicit != null) {
+            return explicit;
+        }
+        return firstUuidFromText(context.getInput("query"))
+                .or(() -> firstUuidFromText(context.getInput("task")))
+                .or(() -> firstUuidFromText(context.getInput("userQuery")))
+                .or(() -> firstUuidFromText(context.getInput("question")))
+                .or(() -> firstUuidFromRuntimeArguments(context.payload()))
+                .orElse(null);
+    }
+
+    private Optional<UUID> firstUuidFromRuntimeArguments(Map<String, Object> payload) {
+        if (payload == null || !(payload.get("runtimeArguments") instanceof Map<?, ?> arguments)) {
+            return Optional.empty();
+        }
+        return uuidValue(arguments.get("projectId"))
+                .or(() -> uuidValue(arguments.get("tmsProjectId")))
+                .or(() -> firstUuidFromText(arguments.get("query")))
+                .or(() -> firstUuidFromText(arguments.get("task")))
+                .or(() -> firstUuidFromText(arguments.get("userQuery")))
+                .or(() -> firstUuidFromText(arguments.get("question")));
+    }
+
+    private Optional<UUID> uuidValue(Object value) {
+        if (value instanceof UUID uuid) {
+            return Optional.of(uuid);
+        }
+        if (value == null || String.valueOf(value).isBlank()) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(UUID.fromString(String.valueOf(value).trim()));
+        } catch (IllegalArgumentException ignored) {
+            return Optional.empty();
+        }
+    }
+
+    private Optional<UUID> firstUuidFromText(Object value) {
+        if (value == null || String.valueOf(value).isBlank()) {
+            return Optional.empty();
+        }
+        Matcher matcher = UUID_PATTERN.matcher(String.valueOf(value));
+        if (!matcher.find()) {
+            return Optional.empty();
+        }
+        return uuidValue(matcher.group());
+    }
+
+    private static Map<String, Integer> requirementsMap(Object value) {
+        if (!(value instanceof Map<?, ?> map) || map.isEmpty()) {
+            return null;
+        }
+        Map<String, Integer> result = new LinkedHashMap<>();
+        map.forEach((key, rawValue) -> {
+            String requirementId = key == null ? "" : String.valueOf(key).trim();
+            Integer count = intValue(rawValue);
+            if (!requirementId.isEmpty() && count != null) {
+                result.put(requirementId, count);
+            }
+        });
+        return result.isEmpty() ? null : result;
+    }
+
+    private static Integer intValue(Object value) {
+        if (value instanceof Number number) {
+            return number.intValue();
+        }
+        if (value instanceof String text && !text.isBlank()) {
+            try {
+                return Integer.parseInt(text.trim());
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return null;
+    }
+
     private AgentResult enrichResultWithAnalysisType(AgentResult result, String analysisType) {
         if (result.data() != null) {
             @SuppressWarnings("unchecked")

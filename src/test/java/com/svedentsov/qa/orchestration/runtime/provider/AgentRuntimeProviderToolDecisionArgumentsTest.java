@@ -1,6 +1,6 @@
 package com.svedentsov.qa.orchestration.runtime.provider;
 
-import com.svedentsov.qa.orchestration.runtime.AgentRuntimeDecisionType;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionType;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;

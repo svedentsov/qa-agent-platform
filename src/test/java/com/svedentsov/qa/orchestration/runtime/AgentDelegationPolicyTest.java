@@ -1,5 +1,9 @@
 package com.svedentsov.qa.orchestration.runtime;
 
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionType;
+
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
+
 import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalog;
 import org.junit.jupiter.api.Test;

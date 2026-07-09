@@ -12,14 +12,7 @@ import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -29,7 +22,7 @@ import java.util.regex.Pattern;
 public class FastRagFactIndexService {
 
     private static final Pattern PLAN_SLA_PATTERN = Pattern.compile(
-            "(?i)\\bplan\\s+([A-Za-z0-9_-]+)\\s+has\\s+SLA\\s+([^.;]+?)\\s+and\\s+owner\\s+([^.;]+?)(?=[.;]|$)");
+        "(?i)\\bplan\\s+([A-Za-z0-9_-]+)\\s+has\\s+SLA\\s+([^.;]+?)\\s+and\\s+owner\\s+([^.;]+?)(?=[.;]|$)");
     private static final Pattern API_RATE_LIMIT_PATTERN = Pattern.compile("(?i)\\bapi rate limit\\s*:\\s*([^.;]+)");
     private static final Pattern ROLLBACK_CODE_PATTERN = Pattern.compile("(?iu)(?:\\brollback code|код\\s+отката)\\s*[:=\\-]\\s*([A-Za-z0-9_-]+(?:-[A-Za-z0-9_-]+)*)");
     private static final Pattern CACHE_TEST_CODE_PATTERN = Pattern.compile("(?iu)(?:\\bcache test code|код(?:\\s+[^:.;]{1,40})?)\\s*[:=\\-]\\s*([A-Za-z0-9_-]+(?:-[A-Za-z0-9_-]+)*)");
@@ -37,11 +30,11 @@ public class FastRagFactIndexService {
     private static final Pattern FEATURE_FLAG_PATTERN = Pattern.compile("(?i)\\bfeature flag\\s*:\\s*([A-Za-z0-9_-]+)");
     private static final Pattern RETRY_WINDOW_PATTERN = Pattern.compile("(?i)\\bproduction retry window is\\s*([^.;]+)");
     private static final Pattern OWNER_PATTERN = Pattern.compile(
-            "(?iu)\\b(?:escalation owner|release gate owner|cache test owner|owner)\\s*[:=\\-]\\s*([^.;]+)"
-                    + "|\\b(?:owned by|owner is)\\s+([^.;]+)"
-                    + "|(?:ответственн(?:ый|ая|ое|ые)?)(?:\\s+за\\s+[^:.;]+)?\\s*[:=\\-]\\s*([^.;]+)"
-                    + "|(?:владелец)(?:\\s+[^:.;]{1,40})?\\s*[:=\\-]\\s*([^.;]+)"
-                    + "|(?:обрабатываются|сопровождаются)\\s+([^.;]+)"
+        "(?iu)\\b(?:escalation owner|release gate owner|cache test owner|owner)\\s*[:=\\-]\\s*([^.;]+)"
+            + "|\\b(?:owned by|owner is)\\s+([^.;]+)"
+            + "|(?:ответственн(?:ый|ая|ое|ые)?)(?:\\s+за\\s+[^:.;]+)?\\s*[:=\\-]\\s*([^.;]+)"
+            + "|(?:владелец)(?:\\s+[^:.;]{1,40})?\\s*[:=\\-]\\s*([^.;]+)"
+            + "|(?:обрабатываются|сопровождаются)\\s+([^.;]+)"
     );
     private static final Pattern SUPPORT_TIER_PATTERN = Pattern.compile("(?i)\\bsupport tier\\s*[:=-]\\s*([^.;]+)");
     private static final Pattern DATA_RETENTION_PATTERN = Pattern.compile("(?iu)(?:\\bdata retention|срок\\s+хранения(?:\\s+[^:.;]+)?)\\s*[:=\\-]\\s*([^.;]+)");
@@ -58,9 +51,9 @@ public class FastRagFactIndexService {
         }
         List<FactDraft> drafts = extractFacts(request, sourceVersion, cleanText, baseMetadata);
         return deleteByDocumentId(request.documentId())
-                .thenMany(Flux.fromIterable(drafts).concatMap(this::insertFact))
-                .then()
-                .doOnSuccess(ignored -> log.debug("Fast RAG fact index replaced {} facts for documentId={}", drafts.size(), request.documentId()));
+            .thenMany(Flux.fromIterable(drafts).concatMap(this::insertFact))
+            .then()
+            .doOnSuccess(ignored -> log.debug("Fast RAG fact index replaced {} facts for documentId={}", drafts.size(), request.documentId()));
     }
 
     public Mono<Void> deleteByDocumentIds(List<String> documentIds) {
@@ -68,8 +61,8 @@ public class FastRagFactIndexService {
             return Mono.empty();
         }
         return Flux.fromIterable(documentIds)
-                .concatMap(this::deleteByDocumentId)
-                .then();
+            .concatMap(this::deleteByDocumentId)
+            .then();
     }
 
     public Mono<List<FastRagFact>> lookup(String query, int limit, List<String> docTypes) {
@@ -83,11 +76,11 @@ public class FastRagFactIndexService {
         }
 
         StringBuilder sql = new StringBuilder("""
-                SELECT id, document_id, source_name, source_type, source_version, entity, attribute, value,
-                       confidence, source_span, source_offset_start, source_offset_end, metadata::text AS metadata
-                FROM rag_fast_facts
-                WHERE attribute IN (
-                """);
+            SELECT id, document_id, source_name, source_type, source_version, entity, attribute, value,
+                   confidence, source_span, source_offset_start, source_offset_end, metadata::text AS metadata
+            FROM rag_fast_facts
+            WHERE attribute IN (
+            """);
         List<String> attributeParams = new ArrayList<>();
         for (int i = 0; i < attributes.size(); i++) {
             attributeParams.add(":attribute" + i);
@@ -111,12 +104,12 @@ public class FastRagFactIndexService {
             sql.append(" AND lower(source_name) IN (").append(String.join(", ", sourceNameParams)).append(")\n");
         }
         sql.append("""
-                ORDER BY confidence DESC, created_at DESC
-                LIMIT :limit
-                """);
+            ORDER BY confidence DESC, created_at DESC
+            LIMIT :limit
+            """);
 
         DatabaseClient.GenericExecuteSpec spec = databaseClient.sql(sql.toString())
-                .bind("limit", Math.max(1, limit));
+            .bind("limit", Math.max(1, limit));
         for (int i = 0; i < attributes.size(); i++) {
             spec = spec.bind("attribute" + i, attributes.get(i));
         }
@@ -129,30 +122,30 @@ public class FastRagFactIndexService {
 
         String normalizedQuery = normalize(query);
         return spec.map((row, metadata) -> new FastRagFact(
-                        row.get("id", UUID.class),
-                        row.get("document_id", String.class),
-                        row.get("source_name", String.class),
-                        row.get("source_type", String.class),
-                        row.get("source_version", String.class),
-                        row.get("entity", String.class),
-                        row.get("attribute", String.class),
-                        row.get("value", String.class),
-                        row.get("confidence", Double.class) == null ? 0.0 : row.get("confidence", Double.class),
-                        row.get("source_span", String.class),
-                        row.get("source_offset_start", Integer.class),
-                        row.get("source_offset_end", Integer.class),
-                        parseMetadata(row.get("metadata", String.class))
-                ))
-                .all()
-                .filter(fact -> matchesEntity(normalizedQuery, fact.entity()))
-                .take(Math.max(1, limit))
-                .collectList();
+                row.get("id", UUID.class),
+                row.get("document_id", String.class),
+                row.get("source_name", String.class),
+                row.get("source_type", String.class),
+                row.get("source_version", String.class),
+                row.get("entity", String.class),
+                row.get("attribute", String.class),
+                row.get("value", String.class),
+                row.get("confidence", Double.class) == null ? 0.0 : row.get("confidence", Double.class),
+                row.get("source_span", String.class),
+                row.get("source_offset_start", Integer.class),
+                row.get("source_offset_end", Integer.class),
+                parseMetadata(row.get("metadata", String.class))
+            ))
+            .all()
+            .filter(fact -> matchesEntity(normalizedQuery, fact.entity()))
+            .take(Math.max(1, limit))
+            .collectList();
     }
 
     private Mono<Void> deleteByDocumentId(String documentId) {
         return databaseClient.sql("DELETE FROM rag_fast_facts WHERE document_id = :documentId")
-                .bind("documentId", documentId)
-                .then();
+            .bind("documentId", documentId)
+            .then();
     }
 
     private Mono<Void> insertFact(FactDraft fact) {
@@ -163,29 +156,29 @@ public class FastRagFactIndexService {
             return Mono.error(e);
         }
         return databaseClient.sql("""
-                        INSERT INTO rag_fast_facts (
-                            document_id, source_name, source_type, source_version, entity, entity_normalized,
-                            attribute, value, confidence, source_span, source_offset_start, source_offset_end, metadata
-                        )
-                        VALUES (
-                            :documentId, :sourceName, :sourceType, :sourceVersion, :entity, :entityNormalized,
-                            :attribute, :value, :confidence, :sourceSpan, :sourceOffsetStart, :sourceOffsetEnd, :metadata::jsonb
-                        )
-                        """)
-                .bind("documentId", fact.documentId())
-                .bind("sourceName", fact.sourceName())
-                .bind("sourceType", fact.sourceType())
-                .bind("sourceVersion", fact.sourceVersion())
-                .bind("entity", fact.entity())
-                .bind("entityNormalized", normalize(fact.entity()))
-                .bind("attribute", fact.attribute())
-                .bind("value", fact.value())
-                .bind("confidence", fact.confidence())
-                .bind("sourceSpan", fact.sourceSpan())
-                .bind("sourceOffsetStart", fact.sourceOffsetStart())
-                .bind("sourceOffsetEnd", fact.sourceOffsetEnd())
-                .bind("metadata", Json.of(metadataJson))
-                .then();
+                INSERT INTO rag_fast_facts (
+                    document_id, source_name, source_type, source_version, entity, entity_normalized,
+                    attribute, value, confidence, source_span, source_offset_start, source_offset_end, metadata
+                )
+                VALUES (
+                    :documentId, :sourceName, :sourceType, :sourceVersion, :entity, :entityNormalized,
+                    :attribute, :value, :confidence, :sourceSpan, :sourceOffsetStart, :sourceOffsetEnd, :metadata::jsonb
+                )
+                """)
+            .bind("documentId", fact.documentId())
+            .bind("sourceName", fact.sourceName())
+            .bind("sourceType", fact.sourceType())
+            .bind("sourceVersion", fact.sourceVersion())
+            .bind("entity", fact.entity())
+            .bind("entityNormalized", normalize(fact.entity()))
+            .bind("attribute", fact.attribute())
+            .bind("value", fact.value())
+            .bind("confidence", fact.confidence())
+            .bind("sourceSpan", fact.sourceSpan())
+            .bind("sourceOffsetStart", fact.sourceOffsetStart())
+            .bind("sourceOffsetEnd", fact.sourceOffsetEnd())
+            .bind("metadata", Json.of(metadataJson))
+            .then();
     }
 
     private List<FactDraft> extractFacts(IndexingRequest request, Object sourceVersion, String text, Map<String, Object> baseMetadata) {
@@ -224,7 +217,7 @@ public class FastRagFactIndexService {
                 continue;
             }
             facts.add(fact(request, sourceVersion, baseMetadata, entity, attribute, value,
-                    matcher.group().trim(), matcher.start(), matcher.end()));
+                matcher.group().trim(), matcher.start(), matcher.end()));
         }
     }
 
@@ -248,18 +241,18 @@ public class FastRagFactIndexService {
         metadata.put("rag_index_freshness", "INDEXED");
         metadata.put("rag_acl_decision", "INHERITED");
         return new FactDraft(
-                request.documentId(),
-                request.sourceName(),
-                String.valueOf(metadata.getOrDefault("doc_type", "unknown")),
-                sourceVersion == null ? "" : String.valueOf(sourceVersion),
-                entity,
-                attribute,
-                value,
-                1.0,
-                sourceSpan,
-                start,
-                end,
-                metadata
+            request.documentId(),
+            request.sourceName(),
+            String.valueOf(metadata.getOrDefault("doc_type", "unknown")),
+            sourceVersion == null ? "" : String.valueOf(sourceVersion),
+            entity,
+            attribute,
+            value,
+            1.0,
+            sourceSpan,
+            start,
+            end,
+            metadata
         );
     }
 
@@ -267,8 +260,10 @@ public class FastRagFactIndexService {
         String lower = query == null ? "" : query.toLowerCase(Locale.ROOT);
         Set<String> attributes = new LinkedHashSet<>();
         if (lower.contains("sla")) attributes.add("sla");
-        if (lower.contains("owner") || lower.contains("who") || lower.contains("владел") || lower.contains("кто")) attributes.add("owner");
-        if ((lower.contains("rate") && lower.contains("limit")) || lower.contains("лимит")) attributes.add("rate_limit");
+        if (lower.contains("owner") || lower.contains("who") || lower.contains("владел") || lower.contains("кто"))
+            attributes.add("owner");
+        if ((lower.contains("rate") && lower.contains("limit")) || lower.contains("лимит"))
+            attributes.add("rate_limit");
         boolean asksCode = lower.contains("code") || lower.contains("код");
         boolean asksRollbackCode = (lower.contains("rollback") || lower.contains("откат")) && asksCode;
         boolean asksCacheTestCode = lower.contains("cache") && asksCode;
@@ -277,7 +272,7 @@ public class FastRagFactIndexService {
         if (lower.contains("token") || lower.contains("токен")) attributes.add("token");
         if (lower.contains("flag") || lower.contains("флаг")) attributes.add("feature_flag");
         boolean asksMaintenanceWindow = (lower.contains("maintenance") && (lower.contains("window") || lower.contains("окно")))
-                || (lower.contains("окно") && lower.contains("поддерж"));
+            || (lower.contains("окно") && lower.contains("поддерж"));
         if (asksMaintenanceWindow) {
             attributes.add("maintenance_window");
         } else if (lower.contains("window") || lower.contains("окно")) {
@@ -285,7 +280,8 @@ public class FastRagFactIndexService {
         }
         if (lower.contains("support tier") || lower.contains("tier")) attributes.add("support_tier");
         if (lower.contains("retention") || lower.contains("хран")) attributes.add("data_retention");
-        if (lower.contains("support channel") || lower.contains("primary channel") || lower.contains("channel") || lower.contains("канал")) attributes.add("support_channel");
+        if (lower.contains("support channel") || lower.contains("primary channel") || lower.contains("channel") || lower.contains("канал"))
+            attributes.add("support_channel");
         return List.copyOf(attributes);
     }
 
@@ -311,9 +307,9 @@ public class FastRagFactIndexService {
             return List.of();
         }
         return docTypes.stream()
-                .filter(type -> type != null && type.matches("[A-Za-z0-9_.-]+"))
-                .distinct()
-                .toList();
+            .filter(type -> type != null && type.matches("[A-Za-z0-9_.-]+"))
+            .distinct()
+            .toList();
     }
 
     private List<String> safeSourceNames(List<String> sourceNames) {
@@ -321,11 +317,11 @@ public class FastRagFactIndexService {
             return List.of();
         }
         return sourceNames.stream()
-                .map(sourceName -> sourceName == null ? "" : sourceName.trim())
-                .filter(sourceName -> !sourceName.isBlank())
-                .filter(sourceName -> sourceName.length() <= 160)
-                .distinct()
-                .toList();
+            .map(sourceName -> sourceName == null ? "" : sourceName.trim())
+            .filter(sourceName -> !sourceName.isBlank())
+            .filter(sourceName -> sourceName.length() <= 160)
+            .distinct()
+            .toList();
     }
 
     private String normalize(String value) {
@@ -348,18 +344,18 @@ public class FastRagFactIndexService {
     }
 
     private record FactDraft(
-            String documentId,
-            String sourceName,
-            String sourceType,
-            String sourceVersion,
-            String entity,
-            String attribute,
-            String value,
-            double confidence,
-            String sourceSpan,
-            int sourceOffsetStart,
-            int sourceOffsetEnd,
-            Map<String, Object> metadata
+        String documentId,
+        String sourceName,
+        String sourceType,
+        String sourceVersion,
+        String entity,
+        String attribute,
+        String value,
+        double confidence,
+        String sourceSpan,
+        int sourceOffsetStart,
+        int sourceOffsetEnd,
+        Map<String, Object> metadata
     ) {
     }
 }

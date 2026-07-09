@@ -39,6 +39,9 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
+/**
+ * Описывает вложенный компонент Dialog Manager, используемый в контуре универсального агентского workflow.
+ */
 @Service
 @Slf4j
 @RequiredArgsConstructor

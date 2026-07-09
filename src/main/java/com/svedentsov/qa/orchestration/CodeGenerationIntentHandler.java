@@ -18,6 +18,9 @@ import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+/**
+ * Описывает вложенный компонент Code Generation Intent Handler, используемый в контуре универсального агентского workflow.
+ */
 @Service
 @Slf4j
 @RequiredArgsConstructor

@@ -1,6 +1,6 @@
 package com.svedentsov.qa.agent.strategy.api;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.strategy.api.dto.MetaAgentRequest;
 import com.svedentsov.qa.agent.strategy.api.dto.SprintPlanningRequest;
@@ -22,17 +22,17 @@ import java.util.List;
 @Tag(name = "Strategic Meta-Agents", description = "API для запуска мета-агентов, принимающих стратегические решения")
 public class MetaAgentController {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
 
     @PostMapping("/plan-refactoring")
     @Operation(summary = "Сформировать стратегию рефакторинга (AI Tech Lead)")
     public Mono<List<AgentResult>> planRefactoring(@Valid @RequestBody MetaAgentRequest request) {
-        return orchestratorService.invoke("strategic-refactoring-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("strategic-refactoring-pipeline", request.toAgentContext());
     }
 
     @PostMapping("/plan-sprint")
     @Operation(summary = "Сформировать план на спринт (AI Product Manager)")
     public Mono<List<AgentResult>> planSprint(@Valid @RequestBody SprintPlanningRequest request) {
-        return orchestratorService.invoke("sprint-planning-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("sprint-planning-pipeline", request.toAgentContext());
     }
 }

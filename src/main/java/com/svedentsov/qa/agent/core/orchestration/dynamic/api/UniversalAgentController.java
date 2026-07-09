@@ -1,8 +1,8 @@
 package com.svedentsov.qa.agent.core.orchestration.dynamic.api;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.core.orchestration.dynamic.api.dto.DynamicTaskRequest;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeWorkflowInvoker;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -21,13 +21,13 @@ import java.util.List;
 @Tag(name = "Динамический оркестратор агентов", description = "API для выполнения сложных задач с помощью динамических конвейеров")
 public class UniversalAgentController {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentRuntimeWorkflowInvoker runtimeWorkflowInvoker;
 
     @PostMapping("/execute-task")
     @Operation(summary = "Выполнить сложную задачу с помощью ИИ-планировщика",
             description = "Принимает задачу на естественном языке. Планировщик языковой модели создает план из доступных " +
                     "агентов-инструментов, который затем выполняется.")
     public Mono<List<AgentResult>> executeDynamicTask(@Valid @RequestBody DynamicTaskRequest request) {
-        return orchestratorService.invokeWorkflow(request.taskDescription(), request.toAgentContext());
+        return runtimeWorkflowInvoker.invoke(request.taskDescription(), request.toAgentContext());
     }
 }

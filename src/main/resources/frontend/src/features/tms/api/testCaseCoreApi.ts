@@ -24,11 +24,6 @@ export const getTestCasesByProject = async (projectId: string, page = 0, size = 
   return response.data;
 };
 
-export const getTestCasesByDraft = async (draftId: string): Promise<TestCase[]> => {
-  const response = await api.get<TestCase[]>(`${BASE_URL}/drafts/${draftId}/test-cases`);
-  return response.data;
-};
-
 export const createTestCase = async (data: CreateTestCaseRequest): Promise<TestCase> => {
   const response = await api.post<TestCase>(TEST_CASES_URL, data);
   return response.data;

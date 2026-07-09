@@ -5,7 +5,6 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.tms.api.dto.*;
 import com.svedentsov.qa.tms.domain.integration.entity.TestCaseProject;
-import com.svedentsov.qa.tms.domain.testcase.entity.ChecklistDraft;
 import com.svedentsov.qa.tms.domain.testcase.entity.TestCase;
 import com.svedentsov.qa.tms.domain.testcase.entity.TestCaseSource;
 import com.svedentsov.qa.tms.domain.testcase.entity.TestCaseVersion;
@@ -72,31 +71,11 @@ public class TestCaseMapper {
         );
     }
 
-    public ChecklistDraftResponse toChecklistDraftResponse(ChecklistDraft draft) {
-        return new ChecklistDraftResponse(
-                draft.getId(),
-                draft.getSourceId(),
-                draft.getProjectId(),
-                draft.getStatus(),
-                parseJson(draft.getDraftItemsJson(), new TypeReference<List<DraftItemDto>>() {
-                }, List.of()),
-                draft.getGeneratedByAgent(),
-                draft.isHumanReviewed(),
-                draft.getReviewedBy(),
-                draft.getReviewedAt(),
-                draft.getReviewComments(),
-                draft.getCreatedAt(),
-                draft.getUpdatedAt(),
-                null
-        );
-    }
-
     public TestCaseResponse toTestCaseResponse(TestCase testCase) {
         return new TestCaseResponse(
                 testCase.getId(),
                 testCase.getProjectId(),
                 testCase.getSourceId(),
-                testCase.getChecklistDraftId(),
                 testCase.getTitle(),
                 testCase.getDescription(),
                 testCase.getType(),
@@ -140,7 +119,6 @@ public class TestCaseMapper {
         return TestCase.builder()
                 .projectId(request.projectId())
                 .sourceId(request.sourceId())
-                .checklistDraftId(request.checklistDraftId())
                 .title(request.title())
                 .description(request.description())
                 .type(request.type())
@@ -168,25 +146,6 @@ public class TestCaseMapper {
         testCase.setTestDataJson(toJson(request.testData()));
         testCase.setExpectedResult(request.expectedResult());
         testCase.setUpdatedAt(OffsetDateTime.now());
-    }
-
-    public void updateDraftFromRequest(ChecklistDraft draft, UpdateDraftRequest request) {
-        if (request.draftItems() != null) {
-            draft.setDraftItemsJson(toJson(request.draftItems()));
-        }
-        if (request.reviewComments() != null) {
-            draft.setReviewComments(request.reviewComments());
-        }
-        draft.setUpdatedAt(OffsetDateTime.now());
-    }
-
-    public ChecklistDraft.DraftItem toDraftItemEntity(DraftItemDto dto) {
-        return ChecklistDraft.DraftItem.builder()
-                .id(dto.id())
-                .title(dto.title())
-                .description(dto.description())
-                .priority(dto.priority())
-                .build();
     }
 
     /**

@@ -7,6 +7,11 @@ import com.svedentsov.qa.evaluation.EvaluationProperties;
 import com.svedentsov.qa.ingestion.IngestionProperties;
 import com.svedentsov.qa.optimization.IndexOptimizerProperties;
 import com.svedentsov.qa.orchestration.config.AgentWorkflowProperties;
+import com.svedentsov.qa.orchestration.doctor.AgentDoctorProperties;
+import com.svedentsov.qa.orchestration.memory.AgentExperienceMemoryProperties;
+import com.svedentsov.qa.orchestration.runtime.learning.AgentLearningProperties;
+import com.svedentsov.qa.orchestration.runtime.postrun.PostRunReviewProperties;
+import com.svedentsov.qa.orchestration.skillcurator.AgentSkillCuratorProperties;
 import com.svedentsov.qa.rag.domain.reranking.RerankingProperties;
 import com.svedentsov.qa.rag.retrieval.RetrievalProperties;
 import com.svedentsov.qa.shared.config.properties.*;
@@ -48,6 +53,11 @@ import org.springframework.scheduling.annotation.EnableScheduling;
         KnowledgeDomainProperties.class,
         QuotaProperties.class,
         AgentWorkflowProperties.class,
+        AgentDoctorProperties.class,
+        AgentExperienceMemoryProperties.class,
+        AgentLearningProperties.class,
+        PostRunReviewProperties.class,
+        AgentSkillCuratorProperties.class,
         FileManagerProperties.class,
         GitHubProperties.class,
         RateLimitingProperties.class,

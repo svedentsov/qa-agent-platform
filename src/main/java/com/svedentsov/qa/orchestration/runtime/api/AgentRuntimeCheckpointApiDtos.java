@@ -11,6 +11,9 @@ public final class AgentRuntimeCheckpointApiDtos {
     private AgentRuntimeCheckpointApiDtos() {
     }
 
+    /**
+     * Хранит компактный набор данных Resume Request, передаваемый внутри контура HTTP API agent runtime.
+     */
     public record ResumeRequest(
             String actorUserId,
             String actor,

@@ -32,6 +32,10 @@ public record AgentTaskInputPayload(Map<String, Object> values) {
     private static final String AGENT_MENTIONS_KEY = "agentMentions";
     private static final String MODEL_NAME_KEY = "modelName";
     private static final String MODEL_KEY = "model";
+    private static final String TASK_WORKSPACE_ID_KEY = "taskWorkspaceId";
+    private static final String TASK_WORKSPACE_PATH_KEY = "taskWorkspacePath";
+    private static final String TASK_WORKSPACE_RUNTIME_MODE_ID_KEY = "taskWorkspaceRuntimeModeId";
+    private static final String TASK_WORKSPACE_RUNTIME_MODE_FINGERPRINT_KEY = "taskWorkspaceRuntimeModeFingerprint";
 
     public AgentTaskInputPayload {
         values = AgentRuntimeImmutableMaps.copyNestedStringKeys(values);
@@ -105,6 +109,22 @@ public record AgentTaskInputPayload(Map<String, Object> values) {
                 stringValue(MODEL_NAME_KEY),
                 stringValue(MODEL_KEY)
         );
+    }
+
+    String taskWorkspaceId() {
+        return stringValue(TASK_WORKSPACE_ID_KEY);
+    }
+
+    String taskWorkspacePath() {
+        return stringValue(TASK_WORKSPACE_PATH_KEY);
+    }
+
+    String taskWorkspaceRuntimeModeId() {
+        return stringValue(TASK_WORKSPACE_RUNTIME_MODE_ID_KEY);
+    }
+
+    String taskWorkspaceRuntimeModeFingerprint() {
+        return stringValue(TASK_WORKSPACE_RUNTIME_MODE_FINGERPRINT_KEY);
     }
 
     private UUID sessionIdValue(boolean strict) {

@@ -1,6 +1,6 @@
 package com.svedentsov.qa.optimization.api;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.optimization.api.dto.ResourceAllocationRequest;
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,11 +21,11 @@ import java.util.List;
 @Tag(name = "Resource Allocation Agent", description = "API для анализа и оптимизации инфраструктурных ресурсов")
 public class ResourceAllocationController {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
 
     @PostMapping("/analyze")
     @Operation(summary = "Проанализировать использование ресурсов и предложить оптимизацию")
     public Mono<List<AgentResult>> analyzeAndSuggest(@Valid @RequestBody ResourceAllocationRequest request) {
-        return orchestratorService.invoke("resource-allocation-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("resource-allocation-pipeline", request.toAgentContext());
     }
 }

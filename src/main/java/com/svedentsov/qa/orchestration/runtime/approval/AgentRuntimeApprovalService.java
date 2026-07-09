@@ -5,7 +5,7 @@ import com.svedentsov.qa.agent.orchestration.model.ApprovalStatus;
 import com.svedentsov.qa.agent.orchestration.model.PendingApproval;
 import com.svedentsov.qa.agent.orchestration.repository.PendingApprovalRepository;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeApprovalContextPayload;
-import com.svedentsov.qa.orchestration.runtime.AgentRuntimeDecision;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeState;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapability;
 import com.svedentsov.qa.shared.exception.AccessDeniedException;

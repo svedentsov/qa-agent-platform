@@ -20,10 +20,22 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+/**
+ * Описывает вложенный компонент Agent Follow Up Context Resolver, используемый в контуре agent runtime.
+ */
 @Component
 public class AgentFollowUpContextResolver {
 
     private static final int HISTORY_SCAN_LIMIT = 20;
+    private static final String UUID_TOKEN = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
+    private static final Pattern SOURCE_FILE_URL_PATTERN = Pattern.compile(
+            "(?:https?://[^\\s\"'<>/]+)?/(?:knowledge/files|api/v1/files)/(" + UUID_TOKEN + ")(?=$|[^0-9a-fA-F-])",
+            Pattern.CASE_INSENSITIVE
+    );
+    private static final Pattern KNOWLEDGE_PAGE_URL_PATTERN = Pattern.compile(
+            "(?:https?://[^\\s\"'<>/]+)?/knowledge/(?!files/)(" + UUID_TOKEN + ")(?=$|[^0-9a-fA-F-])",
+            Pattern.CASE_INSENSITIVE
+    );
     private static final Pattern SOURCE_NAME_PATTERN = Pattern.compile(
             "(?<![\\p{L}\\p{N}_-])[\\p{L}\\p{N}._-]+\\.(?:txt|md|pdf|csv|json|docx?|xlsx?|ya?ml)(?![\\p{L}\\p{N}_-])",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS
@@ -54,6 +66,10 @@ public class AgentFollowUpContextResolver {
                 || request.sessionId() == null
                 || !looksLikeContextFollowUp(request.query())) {
             return Mono.just(request);
+        }
+        SourceUrlContext sourceUrlContext = explicitSourceUrlContext(request.query());
+        if (sourceUrlContext != null) {
+            return Mono.just(withContext(request, sourceUrlContext.fileIds(), sourceUrlContext.knowledgePageIds()));
         }
         String mentionedSourceName = mentionedConcreteSourceName(request.query());
         if (mentionedSourceName != null) {
@@ -88,6 +104,30 @@ public class AgentFollowUpContextResolver {
             return request;
         }
         return withContext(request, attachment.fileIds(), attachment.knowledgePageIds());
+    }
+
+    private SourceUrlContext explicitSourceUrlContext(String query) {
+        if (query == null || query.isBlank()) {
+            return null;
+        }
+        List<UUID> fileIds = idsFromMatches(SOURCE_FILE_URL_PATTERN, query);
+        List<UUID> pageIds = idsFromMatches(KNOWLEDGE_PAGE_URL_PATTERN, query);
+        if (fileIds.isEmpty() && pageIds.isEmpty()) {
+            return null;
+        }
+        return new SourceUrlContext(fileIds, pageIds);
+    }
+
+    private List<UUID> idsFromMatches(Pattern pattern, String query) {
+        java.util.regex.Matcher matcher = pattern.matcher(query);
+        Set<UUID> ids = new LinkedHashSet<>();
+        while (matcher.find()) {
+            UUID id = parseUuid(matcher.group(1));
+            if (id != null) {
+                ids.add(id);
+            }
+        }
+        return List.copyOf(ids);
     }
 
     private UniversalRequest withContext(UniversalRequest request, List<UUID> fileIds, List<UUID> knowledgePageIds) {
@@ -235,6 +275,15 @@ public class AgentFollowUpContextResolver {
         }
     }
 
+    /**
+     * Хранит компактный набор данных Context Attachment, передаваемый внутри контура agent runtime.
+     */
     private record ContextAttachment(List<UUID> fileIds, List<UUID> knowledgePageIds, List<String> names) {
+    }
+
+    /**
+     * Хранит компактный набор данных Source URL Context, передаваемый внутри контура agent runtime.
+     */
+    private record SourceUrlContext(List<UUID> fileIds, List<UUID> knowledgePageIds) {
     }
 }

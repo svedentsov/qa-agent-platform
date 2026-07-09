@@ -1,6 +1,6 @@
 package com.svedentsov.qa.agent.compliance.api;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.compliance.api.dto.ScaRequest;
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,11 +21,11 @@ import java.util.List;
 @Tag(name = "SCA Agents", description = "API для анализа лицензий и уязвимостей зависимостей")
 public class ScaAgentController {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
 
     @PostMapping("/scan-licenses")
     @Operation(summary = "Проверить лицензии зависимостей на соответствие политике")
     public Mono<List<AgentResult>> scanLicenses(@Valid @RequestBody ScaRequest request) {
-        return orchestratorService.invoke("sca-compliance-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("sca-compliance-pipeline", request.toAgentContext());
     }
 }

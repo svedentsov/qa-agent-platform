@@ -150,6 +150,13 @@
     line-height: 1.4;
 }
 
+.fieldError {
+    margin: 0;
+    color: hsl(var(--destructive));
+    font-size: 0.8rem;
+    line-height: 1.4;
+}
+
 .subTitle {
     font-size: 0.9rem;
     font-weight: 600;

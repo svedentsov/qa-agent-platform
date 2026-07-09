@@ -69,6 +69,10 @@
     white-space: nowrap;
 }
 
+.projectPageHeader {
+    min-width: 0;
+}
+
 .pageTabs {
     flex: 1 1 auto;
     min-width: 0;
@@ -746,53 +750,6 @@
     background: hsl(var(--muted) / 0.2);
     border-radius: 2px;
     width: 40%;
-}
-
-/* Drafts */
-.draftsList {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-}
-
-.draftCard {
-    background: hsl(var(--card));
-    border: 1px solid hsl(var(--border-subtle));
-    border-radius: var(--radius);
-    padding: 1rem;
-    cursor: pointer;
-    transition: all 0.2s;
-}
-
-.draftCard:hover {
-    border-color: hsl(var(--primary));
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
-}
-
-.draftHeader {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 0.5rem;
-}
-
-.draftId {
-    font-size: 0.8125rem;
-    color: hsl(var(--muted-foreground));
-    font-family: var(--font-family-mono);
-}
-
-.draftStats {
-    display: flex;
-    gap: 1rem;
-    font-size: 0.8125rem;
-    color: hsl(var(--muted-foreground));
-    margin-bottom: 0.75rem;
-}
-
-.draftActions {
-    display: flex;
-    gap: 0.5rem;
 }
 
 /* Sources */
@@ -2179,4 +2136,48 @@
     font-weight: 500;
     color: hsl(var(--foreground));
     animation: generation-pulse 2s ease-in-out infinite;
+}
+
+@media (max-width: 768px) {
+    .container {
+        min-width: 0;
+    }
+
+    .projectPageHeader.projectPageHeader {
+        height: auto;
+        min-height: 0;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 12px;
+    }
+
+    .projectPageHeader [class*="sectionTitleWrapper"] {
+        flex: 1 1 auto;
+        min-width: 120px;
+    }
+
+    .projectPageHeader [class*="sectionActions"] {
+        flex: 0 0 auto;
+        margin-left: 0;
+    }
+
+    .projectPageHeader .pageTitle {
+        font-size: 1rem;
+        line-height: 1.25;
+    }
+
+    .projectPageHeader .pageTabs.pageTabs {
+        order: 3;
+        flex: 1 0 100% !important;
+        min-width: 0;
+        max-width: 100%;
+        flex-wrap: wrap;
+        row-gap: 4px;
+        overflow-x: visible;
+    }
+
+    .projectPageHeader .pageTabs button {
+        flex: 0 0 auto;
+    }
 }

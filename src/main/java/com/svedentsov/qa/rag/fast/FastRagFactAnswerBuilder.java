@@ -39,15 +39,15 @@ public class FastRagFactAnswerBuilder {
         List<SourceCitation> citations = factCitations(facts);
         answer = responseProcessor.stabilizeFinalAnswerFromSources(answer, citations, query);
         return Mono.just(new RagAnswer(
-                answer,
-                citations,
-                List.of(),
-                FastRagAnswerService.FAST_FACT_PROMPT_MARKER,
-                null,
-                null,
-                0,
-                durationMs,
-                FastRagAnswerService.FAST_FACT_MODEL_NAME
+            answer,
+            citations,
+            List.of(),
+            FastRagAnswerService.FAST_FACT_PROMPT_MARKER,
+            null,
+            null,
+            0,
+            durationMs,
+            FastRagAnswerService.FAST_FACT_MODEL_NAME
         ));
     }
 
@@ -55,8 +55,10 @@ public class FastRagFactAnswerBuilder {
         String lower = query == null ? "" : query.toLowerCase(java.util.Locale.ROOT);
         Set<String> attributes = new LinkedHashSet<>();
         if (lower.contains("sla")) attributes.add("sla");
-        if (lower.contains("owner") || lower.contains("who") || lower.contains("владел") || lower.contains("кто")) attributes.add("owner");
-        if ((lower.contains("rate") && lower.contains("limit")) || lower.contains("лимит")) attributes.add("rate_limit");
+        if (lower.contains("owner") || lower.contains("who") || lower.contains("владел") || lower.contains("кто"))
+            attributes.add("owner");
+        if ((lower.contains("rate") && lower.contains("limit")) || lower.contains("лимит"))
+            attributes.add("rate_limit");
         boolean asksCodeBlock = lower.contains("code block");
         boolean asksCode = (lower.contains("code") && !asksCodeBlock) || lower.contains("код");
         boolean asksRollbackCode = (lower.contains("rollback") || lower.contains("откат")) && asksCode;
@@ -70,7 +72,7 @@ public class FastRagFactAnswerBuilder {
         if (lower.contains("token") || lower.contains("токен")) attributes.add("token");
         if (lower.contains("flag") || lower.contains("флаг")) attributes.add("feature_flag");
         boolean asksMaintenanceWindow = (lower.contains("maintenance") && (lower.contains("window") || lower.contains("окно")))
-                || (lower.contains("окно") && lower.contains("поддерж"));
+            || (lower.contains("окно") && lower.contains("поддерж"));
         if (asksMaintenanceWindow) {
             attributes.add("maintenance_window");
         } else if (lower.contains("window") || lower.contains("окно")) {
@@ -78,7 +80,8 @@ public class FastRagFactAnswerBuilder {
         }
         if (lower.contains("support tier") || lower.contains("tier")) attributes.add("support_tier");
         if (lower.contains("retention") || lower.contains("хран")) attributes.add("data_retention");
-        if (lower.contains("support channel") || lower.contains("primary channel") || lower.contains("channel") || lower.contains("канал")) attributes.add("support_channel");
+        if (lower.contains("support channel") || lower.contains("primary channel") || lower.contains("channel") || lower.contains("канал"))
+            attributes.add("support_channel");
         if (lower.contains("checklist")) attributes.add("checklist");
         return attributes;
     }
@@ -101,21 +104,21 @@ public class FastRagFactAnswerBuilder {
             return entity + ": SLA " + values.get("sla") + ", владелец " + values.get("owner") + ".";
         }
         return values.entrySet().stream()
-                .map(entry -> factLabel(entry.getKey()) + ": " + entry.getValue() + ".")
-                .distinct()
-                .collect(Collectors.joining("\n"));
+            .map(entry -> factLabel(entry.getKey()) + ": " + entry.getValue() + ".")
+            .distinct()
+            .collect(Collectors.joining("\n"));
     }
 
     private List<SourceCitation> factCitations(List<FastRagFact> facts) {
         return facts.stream()
-                .map(fact -> new SourceCitation(
-                        fact.sourceName(),
-                        trimSnippet(fact.sourceSpan()),
-                        factMetadata(fact),
-                        fact.id() == null ? fact.documentId() : fact.id().toString(),
-                        (float) fact.confidence()
-                ))
-                .toList();
+            .map(fact -> new SourceCitation(
+                fact.sourceName(),
+                trimSnippet(fact.sourceSpan()),
+                factMetadata(fact),
+                fact.id() == null ? fact.documentId() : fact.id().toString(),
+                (float) fact.confidence()
+            ))
+            .toList();
     }
 
     private Map<String, Object> factMetadata(FastRagFact fact) {

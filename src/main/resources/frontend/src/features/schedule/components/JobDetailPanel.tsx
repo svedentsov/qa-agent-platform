@@ -10,6 +10,7 @@ import {
     JobTriggerType,
     RescheduleJobRequest,
     ScheduleResourceRequirementRequest,
+    ScheduledExecutionMode,
     ScheduledJobResponse,
 } from '../types/schedule.types';
 import {
@@ -40,6 +41,12 @@ const triggerLabels: Record<JobTriggerType, string> = {
     INTERVAL: 'Интервал',
     ONE_TIME: 'Однократно',
     EVENT: 'Событие',
+};
+
+const executionModeLabels: Record<ScheduledExecutionMode, string> = {
+    AGENT: 'AGENT',
+    NO_AGENT: 'NO_AGENT',
+    GATED_AGENT: 'GATED_AGENT',
 };
 
 type DetailTab = 'overview' | 'schedule' | 'resources' | 'history' | 'parameters' | 'logs' | 'errors' | 'audit';
@@ -205,6 +212,11 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
     const artifacts = executionDetail?.artifacts ?? [];
     const attempts = executionDetail?.attempts ?? [];
     const errorText = executionDetail?.errorMessage ?? executionDetail?.failureType ?? summary?.lastExecution?.errorMessage ?? null;
+    const runtimeSnapshot = scheduledRuntimeSnapshot(
+        executionDetail?.resultData
+        ?? summary?.lastExecution?.resultData
+        ?? historyRows[0]?.resultData
+    );
 
     const tabs = useMemo(() => [
         { id: 'overview' as const, label: 'Обзор' },
@@ -258,6 +270,22 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
                                 <InfoRow label="Следующий запуск" value={formatDate(overview?.nextExecutionAt ?? job.nextExecutionAt)} />
                                 <InfoRow label="Последний запуск" value={formatDate(overview?.lastExecutionAt ?? job.lastExecutionAt)} />
                                 <InfoRow label="Класс обработчика" value={overview?.handlerClass ?? job.handlerClass} />
+                                <InfoRow label="Режим выполнения" value={formatExecutionMode(overview?.executionMode ?? job.executionMode ?? runtimeSnapshot.executionMode)} />
+                                {(overview?.deterministicHandlerClass ?? job.deterministicHandlerClass) && (
+                                    <InfoRow label="NO_AGENT обработчик" value={overview?.deterministicHandlerClass ?? job.deterministicHandlerClass ?? '-'} />
+                                )}
+                                {(overview?.gateHandlerClass ?? job.gateHandlerClass ?? runtimeSnapshot.gateHandlerClass) && (
+                                    <InfoRow label="Gate обработчик" value={overview?.gateHandlerClass ?? job.gateHandlerClass ?? runtimeSnapshot.gateHandlerClass ?? '-'} />
+                                )}
+                                {runtimeSnapshot.agentSkipped !== undefined && (
+                                    <InfoRow label="Agent skipped" value={runtimeSnapshot.agentSkipped ? 'true' : 'false'} />
+                                )}
+                                {runtimeSnapshot.wakeAgent !== undefined && (
+                                    <InfoRow label="Wake agent" value={runtimeSnapshot.wakeAgent ? 'true' : 'false'} />
+                                )}
+                                {runtimeSnapshot.llmCalls !== undefined && (
+                                    <InfoRow label="LLM calls" value={runtimeSnapshot.llmCalls === null ? '-' : String(runtimeSnapshot.llmCalls)} />
+                                )}
                                 <InfoRow label="Политика повторов" value={retryDescription} />
                                 <InfoRow label="Таймаут" value={formatDuration(overview?.timeoutMs ?? job.timeoutMs)} />
                                 <InfoRow label="Окружение" value={summary?.lastExecution?.environment ?? executionDetail?.environment ?? '-'} />
@@ -505,10 +533,24 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
                 )}
 
                 {activeTab === 'parameters' && (
-                    <section className={styles.panelSection}>
-                        <h4 className={styles.panelSectionTitle}>Параметры</h4>
-                        <pre className={styles.codeBlock}>{overview?.parameters ?? job.parameters ?? '{}'}</pre>
-                    </section>
+                    <>
+                        <section className={styles.panelSection}>
+                            <h4 className={styles.panelSectionTitle}>Параметры</h4>
+                            <pre className={styles.codeBlock}>{overview?.parameters ?? job.parameters ?? '{}'}</pre>
+                        </section>
+                        {(overview?.deterministicParameters ?? job.deterministicParameters) && (
+                            <section className={styles.panelSection}>
+                                <h4 className={styles.panelSectionTitle}>NO_AGENT параметры</h4>
+                                <pre className={styles.codeBlock}>{overview?.deterministicParameters ?? job.deterministicParameters}</pre>
+                            </section>
+                        )}
+                        {(overview?.gateParameters ?? job.gateParameters) && (
+                            <section className={styles.panelSection}>
+                                <h4 className={styles.panelSectionTitle}>Gate параметры</h4>
+                                <pre className={styles.codeBlock}>{overview?.gateParameters ?? job.gateParameters}</pre>
+                            </section>
+                        )}
+                    </>
                 )}
 
                 {activeTab === 'logs' && (
@@ -615,6 +657,82 @@ const InfoRow: React.FC<{ label: string; value: string }> = ({ label, value }) =
         <span className={styles.infoValue} title={value}>{value}</span>
     </div>
 );
+
+interface ScheduledRuntimeSnapshot {
+    executionMode?: ScheduledExecutionMode;
+    agentSkipped?: boolean;
+    wakeAgent?: boolean;
+    llmCalls?: number | null;
+    gateHandlerClass?: string;
+}
+
+const formatExecutionMode = (mode: ScheduledExecutionMode | string | null | undefined) => {
+    if (!mode) return 'AGENT';
+    return executionModeLabels[mode as ScheduledExecutionMode] ?? mode;
+};
+
+const scheduledRuntimeSnapshot = (resultData: string | null | undefined): ScheduledRuntimeSnapshot => {
+    if (!resultData) {
+        return {};
+    }
+    const objectData = parseResultDataObject(resultData);
+    return {
+        executionMode: enumValue(valueFromResult(objectData, resultData, 'executionMode')),
+        agentSkipped: booleanValue(valueFromResult(objectData, resultData, 'agentSkipped')),
+        wakeAgent: booleanValue(
+            valueFromResult(objectData, resultData, 'wakeAgent')
+            ?? valueFromResult(objectData, resultData, 'scheduledGateWakeAgent')
+        ),
+        llmCalls: numberValue(valueFromResult(objectData, resultData, 'llmCalls')),
+        gateHandlerClass: stringValue(valueFromResult(objectData, resultData, 'gateHandlerClass')),
+    };
+};
+
+const parseResultDataObject = (resultData: string): Record<string, unknown> | null => {
+    try {
+        const parsed = JSON.parse(resultData);
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+            ? parsed as Record<string, unknown>
+            : null;
+    } catch {
+        return null;
+    }
+};
+
+const valueFromResult = (objectData: Record<string, unknown> | null, source: string, key: string) => {
+    if (objectData && Object.prototype.hasOwnProperty.call(objectData, key)) {
+        return objectData[key];
+    }
+    const match = new RegExp(`${key}=([^,}]+)`).exec(source);
+    return match?.[1]?.trim();
+};
+
+const enumValue = (value: unknown): ScheduledExecutionMode | undefined => {
+    const text = stringValue(value);
+    return text === 'AGENT' || text === 'NO_AGENT' || text === 'GATED_AGENT' ? text : undefined;
+};
+
+const booleanValue = (value: unknown): boolean | undefined => {
+    if (typeof value === 'boolean') return value;
+    if (typeof value === 'string' && value.toLowerCase() === 'true') return true;
+    if (typeof value === 'string' && value.toLowerCase() === 'false') return false;
+    return undefined;
+};
+
+const numberValue = (value: unknown): number | null | undefined => {
+    if (value === null) return null;
+    if (typeof value === 'number' && Number.isFinite(value)) return value;
+    if (typeof value === 'string') {
+        if (value.toLowerCase() === 'null') return null;
+        const parsed = Number(value);
+        return Number.isFinite(parsed) ? parsed : undefined;
+    }
+    return undefined;
+};
+
+const stringValue = (value: unknown): string | undefined => {
+    return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+};
 
 const invalidateSchedule = async (queryClient: QueryClient, jobId: number) => {
     await queryClient.invalidateQueries({ queryKey: ['scheduleJobs'] });

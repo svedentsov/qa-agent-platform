@@ -39,7 +39,7 @@ public class FeedbackToTestAgent implements ToolAgent {
 
     @Override
     public String getName() {
-        return "feedback-to-test-converter";
+        return "feedback-to-golden-record";
     }
 
     @Override
@@ -49,9 +49,7 @@ public class FeedbackToTestAgent implements ToolAgent {
 
     @Override
     public boolean canHandle(AgentContext context) {
-        return context.payload().containsKey("feedbackId")
-                || context.payload().containsKey("feedbackItem")
-                || context.payload().containsKey("feedbackItems");
+        return context.payload().containsKey("feedbackId");
     }
 
     @Override
@@ -135,7 +133,7 @@ public class FeedbackToTestAgent implements ToolAgent {
         return new AgentResult(
                 getName(),
                 AgentResult.Status.SUCCESS,
-                "Dry run: feedback-to-test conversion validated without loading context or writing a golden record.",
+                "Dry run: feedback-to-golden-record conversion validated without loading context or writing a golden record.",
                 details
         );
     }

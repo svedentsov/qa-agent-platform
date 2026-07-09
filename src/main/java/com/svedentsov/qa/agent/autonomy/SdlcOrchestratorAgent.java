@@ -4,7 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.AgentContext;
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.registry.ToolRegistryService;
 import com.svedentsov.qa.shared.exception.ProcessingException;
@@ -29,7 +29,7 @@ import java.util.*;
 @RequiredArgsConstructor
 public class SdlcOrchestratorAgent {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
     private final ToolRegistryService toolRegistry;
     private final LlmClient llmClient;
     private final PromptService promptService;
@@ -89,7 +89,7 @@ public class SdlcOrchestratorAgent {
             finalPayload.putAll(step.context());
         }
         AgentContext finalContext = new AgentContext(finalPayload);
-        return orchestratorService.invoke(step.pipeline(), finalContext);
+        return orchestratorService.runPipeline(step.pipeline(), finalContext);
     }
 
     private List<StrategicPlanStep> parseStrategicPlan(String llmResponse) {

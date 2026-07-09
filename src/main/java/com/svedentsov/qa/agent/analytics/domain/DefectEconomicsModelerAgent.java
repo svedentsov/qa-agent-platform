@@ -74,12 +74,17 @@ public class DefectEconomicsModelerAgent implements ToolAgent {
                     try {
                         String dossierJson = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(dossier);
                         return promptService.renderAsync("defectEconomicsPrompt", Map.of("dossierJson", dossierJson))
-                                .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true));
+                                .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true))
+                                .map(llmResponse -> parseLlmResponseOrFallback(
+                                        llmResponse.getT1(),
+                                        tuple.getT2(),
+                                        tuple.getT3(),
+                                        filePath
+                                ));
                     } catch (JsonProcessingException e) {
                         return Mono.error(new ProcessingException("Ошибка сериализации досье дефекта", e));
                     }
                 })
-                .map(tuple -> parseLlmResponse(tuple.getT1()))
                 .map(assessment -> {
                     double remediationCost = costService.calculateRemediationCost(assessment.estimatedDevHoursToFix());
                     double inactionCost = costService.calculateInactionCost(assessment.estimatedSupportTicketsPerMonth());
@@ -100,5 +105,70 @@ public class DefectEconomicsModelerAgent implements ToolAgent {
         } catch (JsonProcessingException e) {
             throw new ProcessingException("LLM вернула невалидный JSON для экономической оценки.", e);
         }
+    }
+
+    private EconomicImpactAssessment parseLlmResponseOrFallback(
+            String jsonResponse,
+            CodeMetrics metrics,
+            long historicalFailureCount,
+            String filePath
+    ) {
+        try {
+            return parseLlmResponse(jsonResponse);
+        } catch (ProcessingException error) {
+            log.warn(
+                    "Defect economics LLM output was not valid JSON for '{}'; using deterministic fallback. Cause: {}",
+                    filePath,
+                    error.getMessage()
+            );
+            return fallbackAssessment(metrics, historicalFailureCount, filePath);
+        }
+    }
+
+    private EconomicImpactAssessment fallbackAssessment(CodeMetrics metrics, long historicalFailureCount, String filePath) {
+        CodeMetrics safeMetrics = metrics == null ? new CodeMetrics(1, 1, 1) : metrics;
+        int devHours = boundedInt(
+                Math.ceil(safeMetrics.cyclomaticComplexity() / 4.0)
+                        + Math.ceil(safeMetrics.nPathComplexity() / 25.0)
+                        + Math.ceil(safeMetrics.lineCount() / 200.0)
+                        + Math.min(16, Math.max(0, historicalFailureCount) * 2.0),
+                1,
+                80
+        );
+        int supportTickets = boundedInt(
+                Math.max(
+                        Math.max(0, historicalFailureCount) * 2.0,
+                        riskTicketFloor(safeMetrics)
+                ),
+                1,
+                200
+        );
+        int userImpact = boundedInt(
+                5.0
+                        + Math.min(45, Math.max(0, historicalFailureCount) * 5.0)
+                        + Math.min(30, safeMetrics.cyclomaticComplexity() / 2.0)
+                        + Math.min(20, safeMetrics.lineCount() / 250.0),
+                1,
+                100
+        );
+        String subject = filePath == null || filePath.isBlank() ? "requested source" : filePath;
+        String summary = "Fallback economic estimate for " + subject
+                + ": LLM did not return valid JSON; estimate is based on static complexity, line count, and historical failures.";
+        return new EconomicImpactAssessment(devHours, supportTickets, userImpact, summary);
+    }
+
+    private double riskTicketFloor(CodeMetrics metrics) {
+        if (metrics.cyclomaticComplexity() >= 20 || metrics.nPathComplexity() >= 100 || metrics.lineCount() >= 600) {
+            return 3.0;
+        }
+        if (metrics.cyclomaticComplexity() >= 10 || metrics.nPathComplexity() >= 50 || metrics.lineCount() >= 300) {
+            return 2.0;
+        }
+        return 1.0;
+    }
+
+    private int boundedInt(double value, int min, int max) {
+        int rounded = (int) Math.ceil(value);
+        return Math.max(min, Math.min(max, rounded));
     }
 }

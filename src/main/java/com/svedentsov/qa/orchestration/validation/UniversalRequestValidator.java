@@ -6,6 +6,9 @@ import jakarta.validation.ConstraintValidatorContext;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
+/**
+ * Описывает вложенный компонент Universal Request Validator, используемый в контуре универсального агентского workflow.
+ */
 public class UniversalRequestValidator implements ConstraintValidator<ValidRequestPayload, UniversalRequest> {
 
     @Override

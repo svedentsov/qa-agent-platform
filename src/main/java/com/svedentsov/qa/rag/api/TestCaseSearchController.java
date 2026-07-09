@@ -1,6 +1,6 @@
 package com.svedentsov.qa.rag.api;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.testanalysis.api.dto.DeduplicationRequest;
 import com.svedentsov.qa.rag.api.dto.ManualIndexRequest;
@@ -26,7 +26,7 @@ import java.util.List;
 public class TestCaseSearchController {
 
     private final TestCaseService testCaseService;
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
 
     @GetMapping("/search")
     @Operation(summary = "Найти релевантные тест-кейсы по описанию (Finder)")
@@ -45,6 +45,6 @@ public class TestCaseSearchController {
     @PostMapping("/find-duplicates")
     @Operation(summary = "Найти дубликаты для заданного тест-кейса")
     public Mono<List<AgentResult>> findDuplicates(@Valid @RequestBody DeduplicationRequest request) {
-        return orchestratorService.invoke("test-case-deduplication-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("test-case-deduplication-pipeline", request.toAgentContext());
     }
 }

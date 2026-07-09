@@ -3,7 +3,7 @@ package com.svedentsov.qa.agent.events;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.AgentContext;
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.events.dto.GitHubPullRequestPayload;
 import com.svedentsov.qa.agent.events.dto.JiraIssuePayload;
@@ -11,6 +11,7 @@ import com.svedentsov.qa.agent.git.tool.GitHubApiClient;
 import com.svedentsov.qa.agent.jira.domain.JiraFetcherAgent;
 import com.svedentsov.qa.agent.jira.tool.JiraApiClient;
 import com.svedentsov.qa.agent.testanalysis.domain.TestPrioritizerAgent;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeWorkflowInvoker;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
@@ -29,7 +30,8 @@ public class EventProcessingService {
     private final ObjectMapper objectMapper;
     private final GitHubApiClient gitHubApiClient;
     private final JiraApiClient jiraApiClient;
-    private final AgentOrchestratorService agentOrchestratorService;
+    private final AgentPipelineExecutionService agentOrchestratorService;
+    private final AgentRuntimeWorkflowInvoker runtimeWorkflowInvoker;
 
     @Async("applicationTaskExecutor")
     public void processGitHubEvent(String eventType, String payloadRaw) {
@@ -52,7 +54,7 @@ public class EventProcessingService {
             gitHubApiClient.getPullRequestDiff(owner, repo, prNumber)
                     .flatMap(diff -> {
                         AgentContext context = new AgentContext(Map.of(TestPrioritizerAgent.GIT_DIFF_CONTENT_KEY, diff));
-                        return agentOrchestratorService.invoke("github-pr-pipeline", context);
+                        return agentOrchestratorService.runPipeline("github-pr-pipeline", context);
                     })
                     .flatMap(results -> {
                         String comment = formatPipelineResultAsGithubComment(results);
@@ -90,7 +92,7 @@ public class EventProcessingService {
                     "jobName", "regression-test-suite"
             );
 
-            agentOrchestratorService.invokeWorkflow(taskDescription, new AgentContext(initialContext))
+            runtimeWorkflowInvoker.invoke(taskDescription, new AgentContext(initialContext))
                     .subscribe(
                             results -> log.info("Конвейер планирования тестов для push в '{}' успешно завершен.", ref),
                             error -> log.error("Ошибка в конвейере планирования тестов:", error)
@@ -124,7 +126,7 @@ public class EventProcessingService {
         String bugText = payload.issue().fields().summary() + "\n" + payload.issue().fields().description();
         AgentContext context = new AgentContext(Map.of("bugReportText", bugText));
 
-        agentOrchestratorService.invoke("jira-bug-creation-pipeline", context)
+        agentOrchestratorService.runPipeline("jira-bug-creation-pipeline", context)
                 .flatMap(results -> postJiraComment(issueKey, results))
                 .subscribe(
                         v -> logPipelineCompletion("Jira-задачи " + issueKey, null),
@@ -136,7 +138,7 @@ public class EventProcessingService {
         log.info("Обработка события обновления задачи: {}", issueKey);
         AgentContext context = new AgentContext(Map.of(JiraFetcherAgent.JIRA_ISSUE_KEY, issueKey));
 
-        agentOrchestratorService.invoke("jira-update-analysis-pipeline", context)
+        agentOrchestratorService.runPipeline("jira-update-analysis-pipeline", context)
                 .flatMap(results -> postJiraComment(issueKey, results))
                 .subscribe(
                         v -> logPipelineCompletion("Jira-задачи " + issueKey, null),

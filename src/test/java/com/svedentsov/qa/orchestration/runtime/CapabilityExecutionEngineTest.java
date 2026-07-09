@@ -1,7 +1,13 @@
 package com.svedentsov.qa.orchestration.runtime;
 
+import com.svedentsov.qa.orchestration.runtime.execution.CapabilityExecutionEngine;
+
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionType;
+
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
+
 import com.svedentsov.qa.agent.AgentContext;
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.orchestration.model.ApprovalStatus;
 import com.svedentsov.qa.agent.orchestration.model.PendingApproval;
@@ -22,6 +28,8 @@ import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalog
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityType;
 import com.svedentsov.qa.orchestration.runtime.capability.CapabilityAvailability;
 import com.svedentsov.qa.orchestration.runtime.approval.AgentRuntimeApprovalService;
+import com.svedentsov.qa.orchestration.runtime.mode.AgentRuntimeModeRegistry;
+import com.svedentsov.qa.orchestration.runtime.mode.AgentRuntimeModeSpec;
 import com.svedentsov.qa.orchestration.runtime.proposal.AgentRuntimeUpdateProposal;
 import com.svedentsov.qa.orchestration.runtime.proposal.AgentRuntimeUpdateProposalRequest;
 import com.svedentsov.qa.orchestration.runtime.proposal.AgentRuntimeUpdateProposalService;
@@ -55,7 +63,7 @@ import static org.mockito.Mockito.when;
 class CapabilityExecutionEngineTest {
 
     @Mock
-    private AgentOrchestratorService orchestratorService;
+    private AgentPipelineExecutionService orchestratorService;
 
     @Mock
     private AgentRuntimeRagService ragService;
@@ -93,7 +101,7 @@ class CapabilityExecutionEngineTest {
                 Map.of("answer", "RCA complete")
         );
 
-        when(orchestratorService.invokeSingle(eq("root-cause-analyzer"), any(AgentContext.class)))
+        when(orchestratorService.runSingleAgent(eq("root-cause-analyzer"), any(AgentContext.class)))
                 .thenReturn(Mono.just(result));
 
         StepVerifier.create(engine.execute(
@@ -109,12 +117,287 @@ class CapabilityExecutionEngineTest {
                 .verifyComplete();
 
         ArgumentCaptor<AgentContext> contextCaptor = ArgumentCaptor.forClass(AgentContext.class);
-        verify(orchestratorService).invokeSingle(eq("root-cause-analyzer"), contextCaptor.capture());
+        verify(orchestratorService).runSingleAgent(eq("root-cause-analyzer"), contextCaptor.capture());
         assertThat(contextCaptor.getValue().sessionId()).isEqualTo(taskId);
         assertThat(contextCaptor.getValue().payload())
                 .containsEntry("taskId", taskId)
                 .containsKey("agentRuntimeDecision")
                 .containsKey("runtimeArguments");
+    }
+
+    @Test
+    void callAgentExtractsTestCaseIdForTmsTestCaseAgentFromNaturalQuery() {
+        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
+        UUID taskId = UUID.randomUUID();
+        UUID testCaseId = UUID.fromString("31e2c69c-dd66-4d4e-b550-ff0261f298ee");
+        String query = "Проанализируй качество тест-кейса " + testCaseId
+                + " через агента test-case-analyzer. Верни score, найденные проблемы и рекомендации.";
+        AgentRuntimeState state = state(catalog(agent("test-case-analyzer", false)));
+        AgentResult result = new AgentResult(
+                "test-case-analyzer",
+                AgentResult.Status.SUCCESS,
+                "Analysis complete",
+                Map.of("answer", "score=60")
+        );
+
+        when(orchestratorService.runSingleAgent(eq("test-case-analyzer"), any(AgentContext.class)))
+                .thenReturn(Mono.just(result));
+
+        StepVerifier.create(engine.execute(
+                        AgentRuntimeDecision.callAgent(
+                                "test-case-analyzer",
+                                Map.of("query", query, "explicitAgentCall", true),
+                                "explicit test-case agent call"
+                        ),
+                        state,
+                        taskId
+                ))
+                .assertNext(observation -> assertThat(observation.status()).isEqualTo(AgentRuntimeObservation.Status.SUCCESS))
+                .verifyComplete();
+
+        ArgumentCaptor<AgentContext> contextCaptor = ArgumentCaptor.forClass(AgentContext.class);
+        verify(orchestratorService).runSingleAgent(eq("test-case-analyzer"), contextCaptor.capture());
+        @SuppressWarnings("unchecked")
+        Map<String, Object> runtimeArguments = (Map<String, Object>) contextCaptor.getValue().payload().get("runtimeArguments");
+        assertThat(contextCaptor.getValue().payload())
+                .containsEntry("testCaseId", testCaseId.toString());
+        assertThat(runtimeArguments).containsEntry("query", query);
+    }
+
+    @Test
+    void callAgentDoesNotTreatProjectIdAsTestCaseIdForDraftCreationAgent() {
+        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
+        UUID taskId = UUID.randomUUID();
+        UUID projectId = UUID.fromString("798dd840-b2a0-48dc-b2e7-aa141400e1ca");
+        String query = "Через агента test-case-draft-generator "
+                + "создай в проекте " + projectId
+                + " черновой тест-кейс "
+                + "с названием \"Codex explicit draft\".";
+        AgentRuntimeState state = state(catalog(agent("test-case-draft-generator", false)));
+        AgentResult result = new AgentResult(
+                "test-case-draft-generator",
+                AgentResult.Status.SUCCESS,
+                "Draft created",
+                Map.of("answer", "created")
+        );
+
+        when(orchestratorService.runSingleAgent(eq("test-case-draft-generator"), any(AgentContext.class)))
+                .thenReturn(Mono.just(result));
+
+        StepVerifier.create(engine.execute(
+                        AgentRuntimeDecision.callAgent(
+                                "test-case-draft-generator",
+                                Map.of("query", query, "explicitAgentCall", true),
+                                "explicit draft creation"
+                        ),
+                        state,
+                        taskId
+                ))
+                .assertNext(observation -> assertThat(observation.status()).isEqualTo(AgentRuntimeObservation.Status.SUCCESS))
+                .verifyComplete();
+
+        ArgumentCaptor<AgentContext> contextCaptor = ArgumentCaptor.forClass(AgentContext.class);
+        verify(orchestratorService).runSingleAgent(eq("test-case-draft-generator"), contextCaptor.capture());
+        assertThat(contextCaptor.getValue().payload())
+                .containsEntry("projectId", projectId.toString())
+                .doesNotContainKey("testCaseId");
+    }
+
+    @Test
+    void callAgentExtractsArchConsistencyPayloadFromRussianQuery() {
+        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
+        UUID taskId = UUID.randomUUID();
+        String principles = "Контроллеры не должны содержать бизнес-логику; runtime orchestration не должен зависеть от UI";
+        String changedFile = "src/main/java/com/svedentsov/qa/orchestration/runtime/AgentRuntimeService.java";
+        String query = "Через агента arch-consistency-mapper выполни проверку. "
+                + "Параметры для агента: architecturePrinciples = \"" + principles
+                + "\"; changedFiles = [\"" + changedFile + "\"]; newRef = \"HEAD\". Это не dry-run.";
+        AgentRuntimeState state = state(catalog(agent("arch-consistency-mapper", false)));
+        AgentResult result = new AgentResult(
+                "arch-consistency-mapper",
+                AgentResult.Status.SUCCESS,
+                "Architecture consistency complete",
+                Map.of("answer", "overallStatus=FALLBACK_REVIEW_REQUIRED")
+        );
+
+        when(orchestratorService.runSingleAgent(eq("arch-consistency-mapper"), any(AgentContext.class)))
+                .thenReturn(Mono.just(result));
+
+        StepVerifier.create(engine.execute(
+                        AgentRuntimeDecision.callAgent(
+                                "arch-consistency-mapper",
+                                Map.of("query", query, "explicitAgentCall", true),
+                                "explicit arch consistency mapper call"
+                        ),
+                        state,
+                        taskId
+                ))
+                .assertNext(observation -> assertThat(observation.status()).isEqualTo(AgentRuntimeObservation.Status.SUCCESS))
+                .verifyComplete();
+
+        ArgumentCaptor<AgentContext> contextCaptor = ArgumentCaptor.forClass(AgentContext.class);
+        verify(orchestratorService).runSingleAgent(eq("arch-consistency-mapper"), contextCaptor.capture());
+        assertThat(contextCaptor.getValue().payload())
+                .containsEntry("architecturePrinciples", principles)
+                .containsEntry("changedFiles", List.of(changedFile))
+                .containsEntry("newRef", "HEAD");
+    }
+
+    @Test
+    void callAgentExtractsPerformancePredictorPayloadFromRussianQuery() {
+        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
+        UUID taskId = UUID.randomUUID();
+        String changedFile = "src/main/java/com/svedentsov/qa/orchestration/runtime/AgentRuntimeService.java";
+        String query = "Через агента performance-predictor выполни реальный прогноз. "
+                + "Параметры для агента: changedFiles = [\"" + changedFile
+                + "\"]; newRef = \"HEAD\". Верни filePath, riskLevel и predictedLatencyIncrease.";
+        AgentRuntimeState state = state(catalog(agent("performance-predictor", false)));
+        AgentResult result = new AgentResult(
+                "performance-predictor",
+                AgentResult.Status.SUCCESS,
+                "Performance impact forecast complete",
+                Map.of("answer", "riskLevel=LOW")
+        );
+
+        when(orchestratorService.runSingleAgent(eq("performance-predictor"), any(AgentContext.class)))
+                .thenReturn(Mono.just(result));
+
+        StepVerifier.create(engine.execute(
+                        AgentRuntimeDecision.callAgent(
+                                "performance-predictor",
+                                Map.of("query", query, "explicitAgentCall", true),
+                                "explicit performance predictor call"
+                        ),
+                        state,
+                        taskId
+                ))
+                .assertNext(observation -> assertThat(observation.status()).isEqualTo(AgentRuntimeObservation.Status.SUCCESS))
+                .verifyComplete();
+
+        ArgumentCaptor<AgentContext> contextCaptor = ArgumentCaptor.forClass(AgentContext.class);
+        verify(orchestratorService).runSingleAgent(eq("performance-predictor"), contextCaptor.capture());
+        assertThat(contextCaptor.getValue().payload())
+                .containsEntry("changedFiles", List.of(changedFile))
+                .containsEntry("newRef", "HEAD");
+    }
+
+    @Test
+    void callAgentExtractsGeoLegalPayloadFromRussianQuery() {
+        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
+        UUID taskId = UUID.randomUUID();
+        String changedFile = "src/main/java/com/svedentsov/qa/orchestration/runtime/AgentRuntimeService.java";
+        String query = "Через агента geo-legal-navigator выполни реальную проверку соответствия кода. "
+                + "Параметры для агента: jurisdiction = \"EU GDPR\"; changedFiles = [\"" + changedFile
+                + "\"]; newRef = \"HEAD\". Верни jurisdiction, overallStatus и findings.";
+        AgentRuntimeState state = state(catalog(agent("geo-legal-navigator", false)));
+        AgentResult result = new AgentResult(
+                "geo-legal-navigator",
+                AgentResult.Status.SUCCESS,
+                "Geo-legal review completed",
+                Map.of("answer", "overallStatus=FALLBACK_REVIEW_REQUIRED")
+        );
+
+        when(orchestratorService.runSingleAgent(eq("geo-legal-navigator"), any(AgentContext.class)))
+                .thenReturn(Mono.just(result));
+
+        StepVerifier.create(engine.execute(
+                        AgentRuntimeDecision.callAgent(
+                                "geo-legal-navigator",
+                                Map.of("query", query, "explicitAgentCall", true),
+                                "explicit geo legal navigator call"
+                        ),
+                        state,
+                        taskId
+                ))
+                .assertNext(observation -> assertThat(observation.status()).isEqualTo(AgentRuntimeObservation.Status.SUCCESS))
+                .verifyComplete();
+
+        ArgumentCaptor<AgentContext> contextCaptor = ArgumentCaptor.forClass(AgentContext.class);
+        verify(orchestratorService).runSingleAgent(eq("geo-legal-navigator"), contextCaptor.capture());
+        assertThat(contextCaptor.getValue().payload())
+                .containsEntry("jurisdiction", "EU GDPR")
+                .containsEntry("changedFiles", List.of(changedFile))
+                .containsEntry("newRef", "HEAD");
+    }
+
+    @Test
+    void callAgentBuildsSprintPlannerBugPatternReportFromExtractedFields() {
+        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
+        UUID taskId = UUID.randomUUID();
+        Map<String, Object> callbackCluster = Map.of(
+                "name", "3ds-callback",
+                "count", 5,
+                "severity", "high",
+                "recommendation", "починить идемпотентность callback"
+        );
+        AgentRuntimeState state = state(catalog(agentWithContract(
+                "sprint-planner",
+                false,
+                List.of("bugPatternReport")
+        )));
+        AgentResult result = new AgentResult(
+                "sprint-planner",
+                AgentResult.Status.SUCCESS,
+                "Sprint plan completed",
+                Map.of("answer", "sprintGoal=Reduce payment regressions")
+        );
+
+        when(orchestratorService.runSingleAgent(eq("sprint-planner"), any(AgentContext.class)))
+                .thenReturn(Mono.just(result));
+
+        StepVerifier.create(engine.execute(
+                        AgentRuntimeDecision.callAgent(
+                                "sprint-planner",
+                                Map.of(
+                                        "query", "Через агента sprint-planner составь план спринта.",
+                                        "summary", "Регрессии платежного callback доминируют в production дефектах",
+                                        "clusters", List.of(callbackCluster),
+                                        "recommendedFocus", List.of("callback idempotency"),
+                                        "explicitAgentCall", true
+                                ),
+                                "explicit sprint planner call"
+                        ),
+                        state,
+                        taskId
+                ))
+                .assertNext(observation -> assertThat(observation.status()).isEqualTo(AgentRuntimeObservation.Status.SUCCESS))
+                .verifyComplete();
+
+        ArgumentCaptor<AgentContext> contextCaptor = ArgumentCaptor.forClass(AgentContext.class);
+        verify(orchestratorService).runSingleAgent(eq("sprint-planner"), contextCaptor.capture());
+        assertThat(contextCaptor.getValue().payload()).containsKey("bugPatternReport");
+        assertThat(contextCaptor.getValue().payload().get("bugPatternReport"))
+                .isInstanceOfSatisfying(Map.class, report -> assertThat(report)
+                        .containsEntry("summary", "Регрессии платежного callback доминируют в production дефектах")
+                        .containsEntry("clusters", List.of(callbackCluster))
+                        .containsEntry("recommendedFocus", List.of("callback idempotency")));
+    }
+
+    @Test
+    void executeApprovedCannotBypassRuntimeModeDenial() {
+        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
+        AgentRuntimeModeSpec mode = new AgentRuntimeModeRegistry().required(AgentRuntimeModeRegistry.ARCHITECT_PLAN);
+        AgentRuntimeState state = state(catalogWithMode(mode, agent("architecture-review-synthesizer", false)));
+
+        StepVerifier.create(engine.executeApproved(
+                        AgentRuntimeDecision.callAgent("autonomous-developer", Map.of("query", "commit fix"), "approved bypass"),
+                        state,
+                        UUID.randomUUID(),
+                        "approval-1"
+                ))
+                .assertNext(observation -> {
+                    assertThat(observation.status()).isEqualTo(AgentRuntimeObservation.Status.FAILURE);
+                    assertThat(observation.details())
+                            .containsEntry("status", "DENIED_BY_MODE")
+                            .containsEntry("reason", "TARGET_NOT_AVAILABLE_IN_MODE_CATALOG")
+                            .containsEntry("modeId", AgentRuntimeModeRegistry.ARCHITECT_PLAN)
+                            .containsEntry("decisionType", AgentRuntimeDecisionType.CALL_AGENT.name())
+                            .containsEntry("target", "autonomous-developer");
+                    assertThat(observation.details().get("modeFingerprint").toString()).startsWith("mode_");
+                })
+                .verifyComplete();
+
+        verify(orchestratorService, never()).runSingleAgent(any(String.class), any(AgentContext.class));
     }
 
     @Test
@@ -134,7 +417,7 @@ class CapabilityExecutionEngineTest {
                 Map.of("answer", "checklist ok")
         );
 
-        when(orchestratorService.invokeSingle(eq("read-only-checklist"), any(AgentContext.class)))
+        when(orchestratorService.runSingleAgent(eq("read-only-checklist"), any(AgentContext.class)))
                 .thenReturn(Mono.just(result));
 
         StepVerifier.create(engine.execute(
@@ -149,7 +432,7 @@ class CapabilityExecutionEngineTest {
                 .verifyComplete();
 
         ArgumentCaptor<AgentContext> contextCaptor = ArgumentCaptor.forClass(AgentContext.class);
-        verify(orchestratorService).invokeSingle(eq("read-only-checklist"), contextCaptor.capture());
+        verify(orchestratorService).runSingleAgent(eq("read-only-checklist"), contextCaptor.capture());
         Map<String, Object> payload = contextCaptor.getValue().payload();
         assertThat(payload)
                 .containsEntry("question", query)
@@ -301,7 +584,7 @@ class CapabilityExecutionEngineTest {
                 Map.of("answer", largeAnswer)
         );
 
-        when(orchestratorService.invokeSingle(eq("root-cause-analyzer"), any(AgentContext.class)))
+        when(orchestratorService.runSingleAgent(eq("root-cause-analyzer"), any(AgentContext.class)))
                 .thenReturn(Mono.just(result));
 
         StepVerifier.create(engine.execute(
@@ -367,7 +650,7 @@ class CapabilityExecutionEngineTest {
                 Map.of("answer", moderateAnswer)
         );
 
-        when(orchestratorService.invokeSingle(eq("root-cause-analyzer"), any(AgentContext.class)))
+        when(orchestratorService.runSingleAgent(eq("root-cause-analyzer"), any(AgentContext.class)))
                 .thenReturn(Mono.just(result));
 
         StepVerifier.create(engine.execute(
@@ -403,7 +686,7 @@ class CapabilityExecutionEngineTest {
                 Map.of()
         );
 
-        when(orchestratorService.invokeSingle(eq("root-cause-analyzer"), any(AgentContext.class)))
+        when(orchestratorService.runSingleAgent(eq("root-cause-analyzer"), any(AgentContext.class)))
                 .thenReturn(Mono.just(result));
 
         StepVerifier.create(engine.execute(
@@ -444,7 +727,7 @@ class CapabilityExecutionEngineTest {
                 .verifyComplete();
 
         ArgumentCaptor<AgentContext> contextCaptor = ArgumentCaptor.forClass(AgentContext.class);
-        verify(orchestratorService).invokeSingle(eq("root-cause-analyzer"), contextCaptor.capture());
+        verify(orchestratorService).runSingleAgent(eq("root-cause-analyzer"), contextCaptor.capture());
         Map<String, Object> decisionDetails = (Map<String, Object>) contextCaptor.getValue()
                 .payload()
                 .get("agentRuntimeDecision");
@@ -500,8 +783,95 @@ class CapabilityExecutionEngineTest {
                 })
                 .verifyComplete();
 
-        verify(orchestratorService, never()).invokeSingle(eq("curation-action"), any(AgentContext.class));
+        verify(orchestratorService, never()).runSingleAgent(eq("curation-action"), any(AgentContext.class));
         verify(approvalService).createPendingApproval(any(AgentCapability.class), eq(decision), eq(state), eq(taskId));
+    }
+
+    @Test
+    void callAgentDryRunBypassesApprovalGateAndRunsSafeValidation() {
+        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(
+                orchestratorService,
+                ragService,
+                customAgentRuntimeService,
+                subtaskService,
+                skillRuntimeService,
+                updateProposalService,
+                chatMessageRepository,
+                approvalService
+        );
+        UUID taskId = UUID.randomUUID();
+        AgentRuntimeState state = state(catalog(agent("curation-action", true)));
+        AgentRuntimeDecision decision = AgentRuntimeDecision.callAgent(
+                "curation-action",
+                Map.of("query", "Validate curation ticket", "dryRun", true),
+                "dry run"
+        );
+        AgentResult agentResult = new AgentResult(
+                "curation-action",
+                AgentResult.Status.SUCCESS,
+                "Dry run completed. Jira curation ticket was not created.",
+                Map.of("dryRun", true)
+        );
+
+        when(orchestratorService.runSingleAgent(eq("curation-action"), any(AgentContext.class)))
+                .thenReturn(Mono.just(agentResult));
+
+        StepVerifier.create(engine.execute(decision, state, taskId))
+                .assertNext(observation -> {
+                    assertThat(observation.status()).isEqualTo(AgentRuntimeObservation.Status.SUCCESS);
+                    assertThat(observation.capabilityName()).isEqualTo("curation-action");
+                    assertThat(observation.summary()).contains("Dry run completed");
+                    assertThat(observation.details()).doesNotContainKey("approvalRequired");
+                })
+                .verifyComplete();
+
+        verify(orchestratorService).runSingleAgent(eq("curation-action"), any(AgentContext.class));
+        verify(approvalService, never()).createPendingApproval(any(AgentCapability.class), any(), any(), any());
+    }
+
+    @Test
+    void callAgentMapsPendingAgentResultToPendingApprovalObservation() {
+        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(
+                orchestratorService,
+                ragService,
+                customAgentRuntimeService,
+                subtaskService,
+                skillRuntimeService,
+                updateProposalService,
+                chatMessageRepository,
+                approvalService
+        );
+        UUID taskId = UUID.randomUUID();
+        AgentRuntimeState state = state(catalog(agent("human-in-the-loop-gate", false)));
+        AgentRuntimeDecision decision = AgentRuntimeDecision.callAgent(
+                "human-in-the-loop-gate",
+                Map.of("actionToApprove", "Approve patch"),
+                "approval gate"
+        );
+        AgentResult agentResult = new AgentResult(
+                "human-in-the-loop-gate",
+                AgentResult.Status.PENDING,
+                "Approval request created. ID: approval-123.",
+                Map.of("approvalId", "approval-123", "status", "PENDING")
+        );
+
+        when(orchestratorService.runSingleAgent(eq("human-in-the-loop-gate"), any(AgentContext.class)))
+                .thenReturn(Mono.just(agentResult));
+
+        StepVerifier.create(engine.execute(decision, state, taskId))
+                .assertNext(observation -> {
+                    assertThat(observation.status()).isEqualTo(AgentRuntimeObservation.Status.PENDING_APPROVAL);
+                    assertThat(observation.capabilityName()).isEqualTo("human-in-the-loop-gate");
+                    assertThat(observation.summary()).contains("Approval request created");
+                    assertThat(observation.details())
+                            .containsEntry("agentName", "human-in-the-loop-gate")
+                            .containsEntry("approvalId", "approval-123")
+                            .containsKey("resultDetails");
+                })
+                .verifyComplete();
+
+        verify(orchestratorService).runSingleAgent(eq("human-in-the-loop-gate"), any(AgentContext.class));
+        verify(approvalService, never()).createPendingApproval(any(AgentCapability.class), any(), any(), any());
     }
 
     @Test
@@ -553,7 +923,7 @@ class CapabilityExecutionEngineTest {
                 })
                 .verifyComplete();
 
-        verify(orchestratorService, never()).invoke(eq("knowledge-ci-cd-pipeline"), any(AgentContext.class), eq(taskId));
+        verify(orchestratorService, never()).runPipeline(eq("knowledge-ci-cd-pipeline"), any(AgentContext.class), eq(taskId));
     }
 
     @Test
@@ -594,7 +964,7 @@ class CapabilityExecutionEngineTest {
                 Map.of()
         );
 
-        when(orchestratorService.invoke(eq("knowledge-ci-cd-pipeline"), any(AgentContext.class), eq(taskId)))
+        when(orchestratorService.runPipeline(eq("knowledge-ci-cd-pipeline"), any(AgentContext.class), eq(taskId)))
                 .thenReturn(Mono.just(List.of(pipelineResult)));
 
         StepVerifier.create(engine.executeApproved(decision, state, taskId, "approval-123"))
@@ -614,7 +984,7 @@ class CapabilityExecutionEngineTest {
 
         ArgumentCaptor<AgentContext> contextCaptor = ArgumentCaptor.forClass(AgentContext.class);
         verify(approvalService, never()).createPendingApproval(any(AgentCapability.class), any(), any(), any());
-        verify(orchestratorService).invoke(eq("knowledge-ci-cd-pipeline"), contextCaptor.capture(), eq(taskId));
+        verify(orchestratorService).runPipeline(eq("knowledge-ci-cd-pipeline"), contextCaptor.capture(), eq(taskId));
         assertThat(contextCaptor.getValue().payload())
                 .containsEntry("sideEffectCheckpointId", "checkpoint-1")
                 .containsEntry("sideEffectCheckpointPersisted", true)
@@ -1291,7 +1661,7 @@ class CapabilityExecutionEngineTest {
         AgentResult first = new AgentResult("test-quality-gate", AgentResult.Status.SUCCESS, "Gate passed", Map.of());
         AgentResult second = new AgentResult("project-statistics", AgentResult.Status.SUCCESS, "Stats collected", Map.of());
 
-        when(orchestratorService.invoke(eq("release-readiness-pipeline"), any(AgentContext.class), eq(taskId)))
+        when(orchestratorService.runPipeline(eq("release-readiness-pipeline"), any(AgentContext.class), eq(taskId)))
                 .thenReturn(Mono.just(List.of(first, second)));
 
         StepVerifier.create(engine.execute(
@@ -1513,7 +1883,7 @@ class CapabilityExecutionEngineTest {
                 List.of(),
                 0
         );
-        when(orchestratorService.invokeSingle(eq("data-subset-masker"), any(AgentContext.class)))
+        when(orchestratorService.runSingleAgent(eq("data-subset-masker"), any(AgentContext.class)))
                 .thenReturn(Mono.just(new AgentResult(
                         "data-subset-masker",
                         AgentResult.Status.SUCCESS,
@@ -1532,7 +1902,7 @@ class CapabilityExecutionEngineTest {
                 .verifyComplete();
 
         verify(approvalService, never()).createPendingApproval(any(), any(), any(), any());
-        verify(orchestratorService).invokeSingle(eq("data-subset-masker"), any(AgentContext.class));
+        verify(orchestratorService).runSingleAgent(eq("data-subset-masker"), any(AgentContext.class));
     }
 
     @Test
@@ -1559,7 +1929,7 @@ class CapabilityExecutionEngineTest {
                 })
                 .verifyComplete();
 
-        verify(orchestratorService, never()).invokeSingle(eq("bug-report-summarizer"), any(AgentContext.class));
+        verify(orchestratorService, never()).runSingleAgent(eq("bug-report-summarizer"), any(AgentContext.class));
     }
 
     @Test
@@ -1573,7 +1943,7 @@ class CapabilityExecutionEngineTest {
                 Map.of("answer", "Bug summarized")
         );
 
-        when(orchestratorService.invokeSingle(eq("bug-report-summarizer"), any(AgentContext.class)))
+        when(orchestratorService.runSingleAgent(eq("bug-report-summarizer"), any(AgentContext.class)))
                 .thenReturn(Mono.just(result));
 
         StepVerifier.create(engine.execute(
@@ -1591,7 +1961,7 @@ class CapabilityExecutionEngineTest {
                 })
                 .verifyComplete();
 
-        verify(orchestratorService).invokeSingle(eq("bug-report-summarizer"), any(AgentContext.class));
+        verify(orchestratorService).runSingleAgent(eq("bug-report-summarizer"), any(AgentContext.class));
     }
 
     @Test
@@ -1609,7 +1979,7 @@ class CapabilityExecutionEngineTest {
                 Map.of("answer", "### Чек-лист агента только для чтения")
         );
 
-        when(orchestratorService.invokeSingle(eq("read-only-checklist"), any(AgentContext.class)))
+        when(orchestratorService.runSingleAgent(eq("read-only-checklist"), any(AgentContext.class)))
                 .thenReturn(Mono.just(result));
 
         StepVerifier.create(engine.execute(
@@ -1624,7 +1994,7 @@ class CapabilityExecutionEngineTest {
                 .verifyComplete();
 
         ArgumentCaptor<AgentContext> contextCaptor = ArgumentCaptor.forClass(AgentContext.class);
-        verify(orchestratorService).invokeSingle(eq("read-only-checklist"), contextCaptor.capture());
+        verify(orchestratorService).runSingleAgent(eq("read-only-checklist"), contextCaptor.capture());
         assertThat(contextCaptor.getValue().payload())
                 .containsEntry("question", query)
                 .containsKey("context")
@@ -1730,6 +2100,18 @@ class CapabilityExecutionEngineTest {
         return new AgentCapabilityCatalog(0, CapabilityProfile.AGENT, Instant.now(), visible, deferrable);
     }
 
+    private AgentCapabilityCatalog catalogWithMode(AgentRuntimeModeSpec mode, AgentCapability... capabilities) {
+        return new AgentCapabilityCatalog(
+                0,
+                mode.compatibilityProfile(),
+                Instant.now(),
+                List.of(capabilities),
+                List.of(),
+                null,
+                mode
+        );
+    }
+
     private Map<String, Object> capabilityMatch(List<?> matches) {
         return castMap(matches.getFirst());
     }
@@ -1750,6 +2132,21 @@ class CapabilityExecutionEngineTest {
                 requiresApproval,
                 CapabilityAvailability.available(),
                 Map.of(),
+                List.of()
+        );
+    }
+
+    private AgentCapability agentWithContract(String name, boolean requiresApproval, List<String> requiredFields) {
+        return new AgentCapability(
+                name,
+                AgentCapabilityType.SYSTEM_AGENT,
+                "Agent",
+                CapabilityProfile.AGENT,
+                true,
+                false,
+                requiresApproval,
+                CapabilityAvailability.available(),
+                Map.of("contract", Map.of("requiredFields", requiredFields)),
                 List.of()
         );
     }

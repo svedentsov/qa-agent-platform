@@ -4,6 +4,7 @@ import com.svedentsov.qa.schedule.model.JobTriggerType;
 import com.svedentsov.qa.schedule.model.RetryStrategy;
 import com.svedentsov.qa.schedule.model.ScheduleMappingLevel;
 import com.svedentsov.qa.schedule.model.ScheduleTargetType;
+import com.svedentsov.qa.schedule.model.ScheduledExecutionMode;
 
 public record UpdateScheduledJobRequest(
         String name,
@@ -15,6 +16,11 @@ public record UpdateScheduledJobRequest(
         String timeZone,
         String handlerClass,
         String parameters,
+        ScheduledExecutionMode executionMode,
+        String deterministicHandlerClass,
+        String deterministicParameters,
+        String gateHandlerClass,
+        String gateParameters,
         Long maxRetries,
         Long timeoutMs,
         Boolean enabled,

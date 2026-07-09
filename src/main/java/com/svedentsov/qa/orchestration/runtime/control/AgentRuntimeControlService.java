@@ -1,6 +1,6 @@
 package com.svedentsov.qa.orchestration.runtime.control;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.orchestration.config.AgentWorkflowProperties;
 import com.svedentsov.qa.orchestration.dto.UniversalResponse;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeTraceEvent;
@@ -25,7 +25,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class AgentRuntimeControlService {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
     private final TaskLifecycleService taskLifecycleService;
     private final AgentWorkflowProperties workflowProperties;
     private final AgentRuntimeControlInbox controlInbox;

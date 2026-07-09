@@ -1,6 +1,6 @@
 package com.svedentsov.qa.optimization.api;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.optimization.api.dto.ExperimentRequest;
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,11 +21,11 @@ import java.util.List;
 @Tag(name = "Experiment Manager Agent", description = "API для проведения A/B-тестирования RAG-конфигураций")
 public class ExperimentController {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
 
     @PostMapping("/run")
     @Operation(summary = "Запустить эксперимент по оценке RAG-конфигураций")
     public Mono<List<AgentResult>> runExperiment(@Valid @RequestBody ExperimentRequest request) {
-        return orchestratorService.invoke("experiment-execution-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("experiment-execution-pipeline", request.toAgentContext());
     }
 }

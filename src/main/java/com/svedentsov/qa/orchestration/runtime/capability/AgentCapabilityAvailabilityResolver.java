@@ -1,7 +1,7 @@
 package com.svedentsov.qa.orchestration.runtime.capability;
 
 import com.svedentsov.qa.orchestration.config.AgentWorkflowProperties;
-import com.svedentsov.qa.orchestration.runtime.AgentRuntimeDecisionArgumentsSnapshot;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeLogSanitizer;
 
 import java.time.Instant;
@@ -213,6 +213,9 @@ final class AgentCapabilityAvailabilityResolver {
         return value == null ? "" : value;
     }
 
+    /**
+     * Хранит компактный набор данных Cached Availability, передаваемый внутри контура каталога возможностей agent runtime.
+     */
     private record CachedAvailability(CapabilityAvailability availability, Instant expiresAt) {
     }
 }

@@ -1,5 +1,7 @@
 package com.svedentsov.qa.orchestration.runtime;
 
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
+
 import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.orchestration.dto.UniversalRequest;
 
@@ -87,6 +89,9 @@ final class AgentContextReferenceFactory {
 
     String sourceUri(AgentContextReferenceType type, String sourceId) {
         String normalized = safeText(sourceId);
+        if (type == AgentContextReferenceType.TMS_TEST_CASE) {
+            return "tms:test-case:" + normalized;
+        }
         if (type == AgentContextReferenceType.URL && (normalized.startsWith("http://") || normalized.startsWith("https://"))) {
             return normalized;
         }

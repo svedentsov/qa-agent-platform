@@ -1,6 +1,6 @@
 package com.svedentsov.qa.orchestration;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.orchestration.config.AgentWorkflowProperties;
 import com.svedentsov.qa.orchestration.dto.UniversalResponse;
@@ -144,7 +144,7 @@ class AgentWorkflowTraceSupportTest {
         AgentWorkflowTraceSupport support = support();
         AgentResult userResult = new AgentResult("agent", AgentResult.Status.SUCCESS, "done", Map.of("answer", "ok"));
         AgentResult traceResult = new AgentResult(
-                AgentOrchestratorService.WORKFLOW_TRACE_AGENT,
+                AgentPipelineExecutionService.PIPELINE_TRACE_AGENT,
                 AgentResult.Status.SUCCESS,
                 "trace",
                 Map.of("stage", "complete")

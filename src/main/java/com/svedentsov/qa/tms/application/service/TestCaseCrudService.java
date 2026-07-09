@@ -67,11 +67,6 @@ public class TestCaseCrudService {
                 .map(mapper::toTestCaseResponse);
     }
 
-    public Flux<TestCaseResponse> getTestCasesByDraft(UUID draftId) {
-        return testCaseRepository.findAllByChecklistDraftIdOrderByCreatedAtAsc(draftId)
-                .map(mapper::toTestCaseResponse);
-    }
-
     public Flux<TestCaseResponse> getTestCasesBySource(UUID sourceId) {
         return testCaseRepository.findAllBySourceIdOrderByCreatedAtDesc(sourceId)
                 .map(mapper::toTestCaseResponse);

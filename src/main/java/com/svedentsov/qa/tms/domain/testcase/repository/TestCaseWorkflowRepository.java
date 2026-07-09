@@ -13,8 +13,6 @@ public interface TestCaseWorkflowRepository extends R2dbcRepository<TestCaseWork
 
     Flux<TestCaseWorkflow> findAllByTestCaseIdOrderByCreatedAtDesc(UUID testCaseId);
 
-    Flux<TestCaseWorkflow> findAllByDraftIdOrderByCreatedAtDesc(UUID draftId);
-
     Flux<TestCaseWorkflow> findAllByAssignedToAndStageStatusOrderByCreatedAtDesc(
             String assignedTo, TestCaseWorkflow.StageStatus stageStatus);
 
@@ -23,8 +21,6 @@ public interface TestCaseWorkflowRepository extends R2dbcRepository<TestCaseWork
     Flux<TestCaseWorkflow> findAllByWorkflowTypeOrderByCreatedAtDesc(TestCaseWorkflow.WorkflowType workflowType);
 
     Mono<TestCaseWorkflow> findFirstByTestCaseIdOrderByCreatedAtDesc(UUID testCaseId);
-
-    Mono<TestCaseWorkflow> findFirstByDraftIdOrderByCreatedAtDesc(UUID draftId);
 
     Mono<Long> countByAssignedToAndStageStatus(String assignedTo, TestCaseWorkflow.StageStatus stageStatus);
 

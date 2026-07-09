@@ -1,6 +1,6 @@
 package com.svedentsov.qa.optimization.api;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.optimization.api.dto.ConsistencyCheckRequest;
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,11 +21,11 @@ import java.util.List;
 @Tag(name = "Knowledge Base Consistency", description = "API для аудита и проверки консистентности данных")
 public class ConsistencyController {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
 
     @PostMapping("/check")
     @Operation(summary = "Проверить утверждение на консистентность по всем источникам")
     public Mono<List<AgentResult>> checkConsistency(@Valid @RequestBody ConsistencyCheckRequest request) {
-        return orchestratorService.invoke("consistency-check-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("consistency-check-pipeline", request.toAgentContext());
     }
 }

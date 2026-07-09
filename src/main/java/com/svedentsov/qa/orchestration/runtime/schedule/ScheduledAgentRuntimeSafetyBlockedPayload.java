@@ -57,7 +57,7 @@ record ScheduledAgentRuntimeSafetyBlockedPayload(
 
     List<Map<String, Object>> trace() {
         return List.of(new ScheduledAgentRuntimeTraceEventPayload(
-                AgentRuntimeTraceEvent.SCHEDULED_AGENT_RUNTIME_FALLBACK,
+                AgentRuntimeTraceEvent.SCHEDULED_AGENT_RUNTIME_INCOMPLETE,
                 MESSAGE,
                 details()
         ).toMap());
@@ -68,7 +68,7 @@ record ScheduledAgentRuntimeSafetyBlockedPayload(
         // Метаданные надежности являются дополнительными; нижележащие ключи идентификации заблокированного запуска являются основными.
         data.put("scheduledJobId", scheduledJobId);
         data.put("runtimeRunId", runtimeRunId == null ? null : runtimeRunId.toString());
-        data.put("fallback", true);
+        data.put("completed", false);
         data.put("observationCount", 0);
         data.put("trace", trace());
         data.put("scheduledSafetyBlocked", true);

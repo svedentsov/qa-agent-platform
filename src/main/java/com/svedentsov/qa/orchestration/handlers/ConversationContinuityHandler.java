@@ -19,6 +19,9 @@ import reactor.core.publisher.Mono;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * Описывает вложенный компонент Conversation Continuity Handler, используемый в контуре маршрутизации намерений.
+ */
 @Component
 @Order(1)
 @Slf4j

@@ -138,6 +138,11 @@ public class ScheduleService {
                     job.setNextExecutionAt(preview.nextRuns().isEmpty() ? null : preview.nextRuns().getFirst().scheduledAt());
                     job.setHandlerClass(request.handlerClass());
                     job.setParameters(request.parameters());
+                    job.setExecutionMode(request.executionMode());
+                    job.setDeterministicHandlerClass(trimToNull(request.deterministicHandlerClass()));
+                    job.setDeterministicParameters(request.deterministicParameters());
+                    job.setGateHandlerClass(trimToNull(request.gateHandlerClass()));
+                    job.setGateParameters(request.gateParameters());
                     job.setMaxRetries(request.maxRetries());
                     applyRetryPolicy(job, request);
                     job.setTimeoutMs(request.timeoutMs());
@@ -229,6 +234,11 @@ public class ScheduleService {
                 request.intervalMs(),
                 request.executeAt(),
                 request.timeZone(),
+                null,
+                null,
+                null,
+                null,
+                null,
                 null,
                 null,
                 null,
@@ -714,6 +724,11 @@ public class ScheduleService {
                 firstNonNull(request.timeZone(), job.getTimeZone()),
                 firstNonNull(request.handlerClass(), job.getHandlerClass()),
                 firstNonNull(request.parameters(), job.getParameters()),
+                firstNonNull(request.executionMode(), job.getExecutionMode()),
+                firstNonNull(request.deterministicHandlerClass(), job.getDeterministicHandlerClass()),
+                firstNonNull(request.deterministicParameters(), job.getDeterministicParameters()),
+                firstNonNull(request.gateHandlerClass(), job.getGateHandlerClass()),
+                firstNonNull(request.gateParameters(), job.getGateParameters()),
                 firstNonNull(request.maxRetries(), job.getMaxRetries()),
                 firstNonNull(request.timeoutMs(), job.getTimeoutMs()),
                 enabled,
@@ -747,6 +762,11 @@ public class ScheduleService {
         job.setNextExecutionAt(preview.nextRuns().isEmpty() ? null : preview.nextRuns().getFirst().scheduledAt());
         job.setHandlerClass(request.handlerClass());
         job.setParameters(request.parameters());
+        job.setExecutionMode(request.executionMode());
+        job.setDeterministicHandlerClass(trimToNull(request.deterministicHandlerClass()));
+        job.setDeterministicParameters(request.deterministicParameters());
+        job.setGateHandlerClass(trimToNull(request.gateHandlerClass()));
+        job.setGateParameters(request.gateParameters());
         job.setMaxRetries(request.maxRetries());
         applyRetryPolicy(job, request);
         job.setTimeoutMs(request.timeoutMs());

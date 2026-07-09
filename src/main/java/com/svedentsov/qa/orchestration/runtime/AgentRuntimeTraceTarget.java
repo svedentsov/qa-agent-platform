@@ -1,11 +1,14 @@
 package com.svedentsov.qa.orchestration.runtime;
 
-final class AgentRuntimeTraceTarget {
+/**
+ * Описывает вложенный компонент Agent Runtime Trace Target, используемый в контуре agent runtime.
+ */
+public final class AgentRuntimeTraceTarget {
 
     private AgentRuntimeTraceTarget() {
     }
 
-    static String safe(String value) {
+    public static String safe(String value) {
         if (value == null || value.isBlank()) {
             return "";
         }

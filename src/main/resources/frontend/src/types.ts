@@ -4,6 +4,14 @@ export type {
   AgentAsyncDelegationStatus,
   AgentCapability,
   AgentCapabilityCatalog,
+  AgentPostRunCandidateRef,
+  AgentPostRunDiagnosticsSnapshot,
+  AgentPostRunReview,
+  AgentPostRunReviewDiagnostics,
+  AgentPostRunReviewDisplay,
+  AgentPostRunReviewOutcome,
+  AgentPostRunReviewReplayRequest,
+  AgentPostRunReviewStatus,
   AgentRuntimeApprovalDecisionRequest,
   AgentRuntimeApprovalResponse,
   AgentRuntimeApprovalStatus,
@@ -17,6 +25,7 @@ export type {
   AgentRuntimeIsolationEnvelope,
   AgentRuntimeJsonObject,
   AgentRuntimeLimits,
+  AgentRuntimeModeDiagnostics,
   AgentRuntimeProcessEntry,
   AgentRuntimeReplayEvaluation,
   AgentRuntimeStability,
@@ -49,10 +58,6 @@ export type {
 
 export type {
   FileDto,
-  GenerateTestsFromFileRequest,
-  GeneratedTestCase,
-  GeneratedTestCaseResponse,
-  TestCaseStep,
   UpdateFileMimeTypeRequest,
   UpdateFileSpaceRequest,
   UploadProgress,
@@ -127,7 +132,7 @@ export type {
   Scenario,
   SimulationResult,
   SystemStateEvent,
-  WorkflowNode,
+  WorkflowPlanItem,
 } from './features/agents/types/agentCognitiveMonitorTypes';
 
 export interface Page<T> {

@@ -21,13 +21,10 @@ public class NormalizingEmbeddingModel implements EmbeddingModel {
     @Override
     public EmbeddingResponse call(EmbeddingRequest request) {
         EmbeddingResponse originalResponse = delegate.call(request);
-
         List<Embedding> normalizedEmbeddings = originalResponse.getResults().stream()
-                .map(this::normalizeEmbedding)
-                .collect(Collectors.toList());
-
+            .map(this::normalizeEmbedding)
+            .collect(Collectors.toList());
         log.trace("Выполнена L2-нормализация для {} эмбеддингов.", normalizedEmbeddings.size());
-
         return new EmbeddingResponse(normalizedEmbeddings, originalResponse.getMetadata());
     }
 
@@ -51,8 +48,8 @@ public class NormalizingEmbeddingModel implements EmbeddingModel {
     @Override
     public List<float[]> embed(List<String> texts) {
         return delegate.embed(texts).stream()
-                .map(EmbeddingUtils::normalize)
-                .collect(Collectors.toList());
+            .map(EmbeddingUtils::normalize)
+            .collect(Collectors.toList());
     }
 
     @Override

@@ -1,6 +1,6 @@
 package com.svedentsov.qa.optimization.api;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.optimization.api.dto.SelfImprovementRequest;
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,11 +21,11 @@ import java.util.List;
 @Tag(name = "Self-Improvement Agent", description = "API для запуска мета-анализа и улучшения AI-агентов")
 public class SelfImprovementController {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
 
     @PostMapping("/analyze-and-suggest")
     @Operation(summary = "Проанализировать работу агентов и предложить улучшения промптов")
     public Mono<List<AgentResult>> analyzeAndSuggest(@Valid @RequestBody SelfImprovementRequest request) {
-        return orchestratorService.invoke("self-improvement-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("self-improvement-pipeline", request.toAgentContext());
     }
 }

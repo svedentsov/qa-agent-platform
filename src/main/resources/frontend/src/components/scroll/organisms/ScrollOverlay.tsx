@@ -201,6 +201,11 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
     updatePointerInsideHoverArea(isElementHovered(hoverTarget) || isInsideLastPointerPosition);
   }, [getIdleHoverTarget, updatePointerInsideHoverArea]);
 
+  const clearPointerInsideHoverArea = useCallback(() => {
+    lastKnownPointerPosition = null;
+    updatePointerInsideHoverArea(false);
+  }, [updatePointerInsideHoverArea]);
+
   const getHorizontalScrollHost = useCallback((): HTMLElement | null => {
     if (!containerRef.current) return null;
 
@@ -392,25 +397,44 @@ export const ScrollOverlay = forwardRef<HTMLDivElement, ScrollOverlayProps>(({
       updatePointerInsideHoverAreaFromPoint(event.clientX, event.clientY);
     };
     const handlePointerLeave = () => {
-      lastKnownPointerPosition = null;
-      updatePointerInsideHoverArea(false);
+      clearPointerInsideHoverArea();
+    };
+    const handlePointerExitDocument = (event: PointerEvent | MouseEvent) => {
+      if (event.relatedTarget !== null) {
+        return;
+      }
+
+      clearPointerInsideHoverArea();
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState !== 'visible') {
+        clearPointerInsideHoverArea();
+      }
     };
     const frameId = requestAnimationFrame(syncPointerInsideHoverArea);
 
     window.addEventListener('pointermove', handlePointerMove, { passive: true });
     window.addEventListener('pointerdown', handlePointerDown, { passive: true });
     window.addEventListener('pointerleave', handlePointerLeave);
+    window.addEventListener('blur', handlePointerLeave);
+    document.addEventListener('pointerout', handlePointerExitDocument);
+    document.addEventListener('mouseout', handlePointerExitDocument);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
       cancelAnimationFrame(frameId);
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerdown', handlePointerDown);
       window.removeEventListener('pointerleave', handlePointerLeave);
+      window.removeEventListener('blur', handlePointerLeave);
+      document.removeEventListener('pointerout', handlePointerExitDocument);
+      document.removeEventListener('mouseout', handlePointerExitDocument);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, [
+    clearPointerInsideHoverArea,
     hideScrollbarsWhenIdle,
     syncPointerInsideHoverArea,
-    updatePointerInsideHoverArea,
     updatePointerInsideHoverAreaFromPoint,
   ]);
 

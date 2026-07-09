@@ -7,6 +7,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
@@ -72,10 +74,15 @@ public class GitMetricsFetcherAgent implements ToolAgent {
 
         return gitMetricsClient.fetchMetrics(repository, startDate, endDate)
                 .map(metrics -> {
-                    String summary = String.format("Метрики PR для %s: создано %d PR, среднее время ревью %.1f часа, " +
-                                    "средний размер %.0f строк, merge rate %.1f%%",
+                    String source = isLocalRepositoryRequest(repository) ? "local-git" : "git-provider";
+                    String metricModel = "local-git".equals(source) ? "local commits as integrated changes" : "pull requests";
+                    String summary = String.format("Метрики Git для %s: source=%s, metricModel=%s, totalPRs=%d, mergedPRs=%d, openPRs=%d, avgReviewTimeHours=%.1f, avgPRSize=%.0f, mergeRate=%.1f%%",
                             repository,
+                            source,
+                            metricModel,
                             metrics.getTotalPRs(),
+                            metrics.getMergedPRs(),
+                            metrics.getOpenPRs(),
                             metrics.getAvgReviewTimeHours(),
                             metrics.getAvgPRSize(),
                             metrics.getMergeRate() * 100);
@@ -84,6 +91,8 @@ public class GitMetricsFetcherAgent implements ToolAgent {
 
                     Map<String, Object> resultData = new java.util.HashMap<>();
                     resultData.put("repository", repository);
+                    resultData.put("source", source);
+                    resultData.put("metricModel", metricModel);
                     resultData.put("totalPRs", metrics.getTotalPRs());
                     resultData.put("mergedPRs", metrics.getMergedPRs());
                     resultData.put("openPRs", metrics.getOpenPRs());
@@ -116,5 +125,22 @@ public class GitMetricsFetcherAgent implements ToolAgent {
     private boolean isDryRun(Map<String, Object> payload) {
         Object value = payload.get("dryRun");
         return value instanceof Boolean bool ? bool : Boolean.parseBoolean(String.valueOf(value));
+    }
+
+    private boolean isLocalRepositoryRequest(String repository) {
+        if (repository == null || repository.isBlank()) {
+            return false;
+        }
+        String candidate = repository.startsWith("local:")
+                ? repository.substring("local:".length())
+                : repository;
+        if (".".equals(candidate) || "local".equalsIgnoreCase(candidate)) {
+            return true;
+        }
+        try {
+            return Files.isDirectory(Path.of(candidate).toAbsolutePath().normalize());
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 }

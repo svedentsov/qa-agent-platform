@@ -13,6 +13,7 @@ final class AgentRuntimeCoreCapabilityFactory {
     List<AgentCapability> build(CapabilityProfile profile) {
         List<AgentCapability> capabilities = new ArrayList<>(List.of(
                 runtimeAction("FINAL_ANSWER", "Возвращает пользователю финальный ответ.", profile),
+                runtimeAction("CONTROLLED_STOP", "Возвращает контролируемый runtime-ответ, когда запрос нельзя безопасно выполнить доступными возможностями.", profile),
                 runtimeAction("ASK_CLARIFICATION", "Запрашивает у пользователя недостающую информацию перед действием.", profile),
                 runtimeAction("CAPABILITY_SEARCH", "Ищет доступные возможности по запросу, типу или тегу в текущем контуре.", profile),
                 runtimeAction("CAPABILITY_DESCRIBE", "Описывает одну доступную возможность перед вызовом.", profile),
@@ -20,7 +21,7 @@ final class AgentRuntimeCoreCapabilityFactory {
                 runtimeAction("SKILL_VIEW", "Загружает полное содержимое одного выбранного навыка среды выполнения по доступному ID.", profile),
                 runtimeAction("MEMORY_PROPOSE", "Создает ожидающее предложение по обновлению долговременной памяти без прямой записи в память.", profile),
                 runtimeAction("SKILL_UPDATE_PROPOSE", "Создает ожидающее предложение по обновлению навыка без изменения самого навыка.", profile),
-                runtimeAction("CALL_RAG", "Извлекает контекст проекта, файлов и базы знаний как доказательства.", profile)
+                runtimeAction("CALL_RAG", "Извлекает контекст проекта, файлов, TMS test-case ссылок и базы знаний как доказательства.", profile)
         ));
         if (profile == CapabilityProfile.TASK_WORKER) {
             capabilities.add(runtimeWorkerAction("TASK_BOARD_HEARTBEAT", "Обновляет пульс аренды текущей задачи исполнителя.", profile));

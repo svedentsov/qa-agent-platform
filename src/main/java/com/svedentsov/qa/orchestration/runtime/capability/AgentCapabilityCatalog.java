@@ -1,6 +1,7 @@
 package com.svedentsov.qa.orchestration.runtime.capability;
 
 import com.svedentsov.qa.orchestration.runtime.CapabilityProfile;
+import com.svedentsov.qa.orchestration.runtime.mode.AgentRuntimeModeSpec;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -23,7 +24,8 @@ public record AgentCapabilityCatalog(
         Instant builtAt,
         List<AgentCapability> visible,
         List<AgentCapability> deferrable,
-        AgentToolsetRuntimeSnapshot toolsetSnapshot
+        AgentToolsetRuntimeSnapshot toolsetSnapshot,
+        AgentRuntimeModeSpec runtimeMode
 ) {
 
     public AgentCapabilityCatalog {
@@ -32,8 +34,26 @@ public record AgentCapabilityCatalog(
         visible = List.copyOf(visible == null ? List.of() : visible);
         deferrable = List.copyOf(deferrable == null ? List.of() : deferrable);
         toolsetSnapshot = toolsetSnapshot == null
-                ? AgentToolsetRuntimeSnapshot.from(generation, profile, null, visible, deferrable, 0)
+                ? AgentToolsetRuntimeSnapshot.from(
+                        generation,
+                        profile,
+                        runtimeMode == null ? null : new AgentCapabilityCatalogRequest(profile, null, List.of(), runtimeMode),
+                        visible,
+                        deferrable,
+                        0
+                )
                 : toolsetSnapshot;
+    }
+
+    public AgentCapabilityCatalog(
+            long generation,
+            CapabilityProfile profile,
+            Instant builtAt,
+            List<AgentCapability> visible,
+            List<AgentCapability> deferrable,
+            AgentToolsetRuntimeSnapshot toolsetSnapshot
+    ) {
+        this(generation, profile, builtAt, visible, deferrable, toolsetSnapshot, null);
     }
 
     public AgentCapabilityCatalog(
@@ -49,7 +69,8 @@ public record AgentCapabilityCatalog(
                 builtAt,
                 visible,
                 deferrable,
-                AgentToolsetRuntimeSnapshot.from(generation, profile, null, visible, deferrable, 0)
+                AgentToolsetRuntimeSnapshot.from(generation, profile, null, visible, deferrable, 0),
+                null
         );
     }
 

@@ -1,5 +1,9 @@
 package com.svedentsov.qa.orchestration.runtime;
 
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDelegationArguments;
+
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
+
 import com.svedentsov.qa.agent.AgentContext;
 import org.springframework.lang.Nullable;
 
@@ -162,6 +166,9 @@ final record AgentChildContextPayload(
         return value != null && !value.isBlank();
     }
 
+    /**
+     * Хранит компактный набор данных Agent Child Runtime Budget, передаваемый внутри контура agent runtime.
+     */
     private record AgentChildRuntimeBudget(
             int maxSteps,
             int maxDurationMs,
@@ -177,6 +184,9 @@ final record AgentChildContextPayload(
         }
     }
 
+    /**
+     * Хранит компактный набор данных Agent Child Runtime Decision Snapshot, передаваемый внутри контура agent runtime.
+     */
     private record AgentChildRuntimeDecisionSnapshot(
             String type,
             String target,

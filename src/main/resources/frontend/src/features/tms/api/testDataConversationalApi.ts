@@ -1,6 +1,6 @@
 import { api } from '../../../api';
 
-const BASE_URL = '/tms/test-data/conversational';
+const BASE_URL = '/test-data/conversational';
 
 // ==================== Types ====================
 

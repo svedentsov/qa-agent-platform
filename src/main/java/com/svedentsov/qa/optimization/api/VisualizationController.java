@@ -1,6 +1,6 @@
 package com.svedentsov.qa.optimization.api;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.optimization.api.dto.VisualizationRequest;
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,11 +21,11 @@ import java.util.List;
 @Tag(name = "Visualization Agent", description = "API для генерации графиков и диаграмм из данных")
 public class VisualizationController {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
 
     @PostMapping("/generate")
     @Operation(summary = "Сгенерировать код визуализации из данных")
     public Mono<List<AgentResult>> generateVisualization(@Valid @RequestBody VisualizationRequest request) {
-        return orchestratorService.invoke("visualization-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("visualization-pipeline", request.toAgentContext());
     }
 }

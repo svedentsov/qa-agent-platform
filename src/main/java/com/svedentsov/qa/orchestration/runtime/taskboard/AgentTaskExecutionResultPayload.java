@@ -19,7 +19,7 @@ final record AgentTaskExecutionResultPayload(
         String boardId,
         String workerId,
         String status,
-        Boolean fallback,
+        Boolean completed,
         String finalAnswer,
         Integer observationCount,
         List<Map<String, Object>> trace,
@@ -28,14 +28,14 @@ final record AgentTaskExecutionResultPayload(
 ) {
 
     static AgentTaskExecutionResultPayload fromResult(AgentTask task, String workerId, AgentRuntimeResult result) {
-        boolean success = result != null && !result.fallbackToWorkflow() && hasText(result.finalAnswer());
+        boolean success = result != null && result.completed();
         return new AgentTaskExecutionResultPayload(
                 Instant.now().toString(),
                 taskId(task),
                 boardId(task),
                 workerId,
                 success ? "SUCCEEDED" : "FAILED",
-                result != null && result.fallbackToWorkflow(),
+                result == null ? null : result.completed(),
                 result == null ? "" : result.finalAnswer(),
                 result == null || result.observations() == null ? 0 : result.observations().size(),
                 result == null || result.trace() == null ? List.of() : result.trace(),
@@ -72,8 +72,8 @@ final record AgentTaskExecutionResultPayload(
         payload.put("taskId", taskId);
         payload.put("boardId", boardId);
         payload.put("workerId", AgentRuntimeRedactor.redactText(workerId));
-        if (fallback != null) {
-            payload.put("fallback", fallback);
+        if (completed != null) {
+            payload.put("completed", completed);
         }
         if (finalAnswer != null) {
             payload.put("finalAnswer", AgentRuntimeRedactor.redactText(finalAnswer));

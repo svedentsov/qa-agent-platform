@@ -69,6 +69,33 @@ public class WebCrawlerAgent implements ToolAgent {
                     String title = result.getTitle() != null ? result.getTitle() : "";
                     var links = result.getLinks() != null ? result.getLinks() : java.util.Collections.emptyList();
                     var metadata = result.getMetadata() != null ? result.getMetadata() : Map.of();
+                    if (result.getStatusCode() >= 400) {
+                        String summary = String.format("Не удалось извлечь содержимое с %s. HTTP/status: %d",
+                                url, result.getStatusCode());
+                        return new AgentResult(
+                                getName(),
+                                AgentResult.Status.FAILURE,
+                                summary,
+                                Map.of(
+                                        "url", url,
+                                        "statusCode", result.getStatusCode(),
+                                        "metadata", metadata
+                                )
+                        );
+                    }
+                    if (text.isBlank() && title.isBlank() && links.isEmpty()) {
+                        String summary = "Страница загружена, но текстовое содержимое не извлечено.";
+                        return new AgentResult(
+                                getName(),
+                                AgentResult.Status.FAILURE,
+                                summary,
+                                Map.of(
+                                        "url", url,
+                                        "statusCode", result.getStatusCode(),
+                                        "metadata", metadata
+                                )
+                        );
+                    }
                     String summary = String.format("Успешно извлечено содержимое с %s. Длина текста: %d символов",
                             url, text.length());
                     log.info(summary);

@@ -1,5 +1,7 @@
 package com.svedentsov.qa.orchestration.runtime;
 
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
+
 import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.agent.openapi.api.dto.OpenApiSourceRequest;
 import com.svedentsov.qa.orchestration.context.AgentWorkflowContextEnricher;
@@ -13,6 +15,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Извлекает безопасные ссылки на контекст из запроса, полезной нагрузки агентской среды,
@@ -24,6 +28,13 @@ import java.util.UUID;
  */
 @Component
 public class AgentContextReferenceResolver {
+
+    private static final String UUID_REGEX =
+            "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
+    private static final Pattern URL_PATTERN = Pattern.compile("https?://[^\\s<>)\\]\"']+");
+    private static final Pattern TMS_TEST_CASE_PATH = Pattern.compile(
+            "(?i)(?:https?://[^\\s<>)\\]\"']+)?(?:/api/v1/tms/test-cases|/tms)/(" + UUID_REGEX + ")(?:/(?:edit|view))?"
+    );
 
     private final AgentContextReferenceFactory referenceFactory = new AgentContextReferenceFactory();
 
@@ -44,6 +55,7 @@ public class AgentContextReferenceResolver {
         addUuidReferences(references, AgentContextReferenceType.KNOWLEDGE_PAGE, request == null ? null : request.knowledgePageIds(), ownerScope);
         addOpenApiReference(references, request, ownerScope);
         addInlineContextReference(references, request, ownerScope);
+        addRequestTextLinkReferences(references, request, ownerScope);
         addKnowledgeContextReferences(references, context, ownerScope);
         addContextPayloadReferences(references, context, ownerScope, "runtime-payload");
 
@@ -246,6 +258,84 @@ public class AgentContextReferenceResolver {
                 AgentContextReferenceFactory.SECURITY_ALLOWED_INLINE_HASH_ONLY,
                 AgentContextReferenceMetadata.inlineContext(context.length()).toMap()
         ));
+    }
+
+    private void addRequestTextLinkReferences(
+            List<AgentContextReference> references,
+            UniversalRequest request,
+            String ownerScope
+    ) {
+        if (request == null) {
+            return;
+        }
+        addRequestTextLinkReferences(references, request.query(), ownerScope, "query");
+        addRequestTextLinkReferences(references, request.context(), ownerScope, "context");
+    }
+
+    private void addRequestTextLinkReferences(
+            List<AgentContextReference> references,
+            String value,
+            String ownerScope,
+            String sourceField
+    ) {
+        if (value == null || value.isBlank()) {
+            return;
+        }
+        Matcher tmsMatcher = TMS_TEST_CASE_PATH.matcher(value);
+        while (tmsMatcher.find()) {
+            addTmsTestCaseReference(references, tmsMatcher.group(1), ownerScope, sourceField);
+        }
+        Matcher urlMatcher = URL_PATTERN.matcher(value);
+        while (urlMatcher.find()) {
+            String url = trimUrl(urlMatcher.group());
+            if (tmsTestCaseId(url) != null) {
+                continue;
+            }
+            references.add(referenceFactory.reference(
+                    AgentContextReferenceType.URL,
+                    url,
+                    url,
+                    ownerScope,
+                    "request-text-link",
+                    AgentContextReferenceFactory.SECURITY_ALLOWED_REFERENCE_ONLY,
+                    AgentContextReferenceMetadata.requestTextLink(sourceField, "url").toMap()
+            ));
+        }
+    }
+
+    private void addTmsTestCaseReference(
+            List<AgentContextReference> references,
+            String testCaseId,
+            String ownerScope,
+            String sourceField
+    ) {
+        if (testCaseId == null || testCaseId.isBlank()) {
+            return;
+        }
+        references.add(referenceFactory.reference(
+                AgentContextReferenceType.TMS_TEST_CASE,
+                testCaseId,
+                referenceFactory.sourceUri(AgentContextReferenceType.TMS_TEST_CASE, testCaseId),
+                ownerScope,
+                "request-text-link",
+                AgentContextReferenceFactory.SECURITY_ALLOWED_REFERENCE_ONLY,
+                AgentContextReferenceMetadata.requestTextLink(sourceField, "tms_test_case").toMap()
+        ));
+    }
+
+    private String tmsTestCaseId(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        Matcher matcher = TMS_TEST_CASE_PATH.matcher(value);
+        return matcher.find() ? matcher.group(1) : null;
+    }
+
+    private String trimUrl(String value) {
+        if (value == null || value.isBlank()) {
+            return "";
+        }
+        return value.replaceAll("[.,;:!?]+$", "");
     }
 
     private void addKnowledgeContextReferences(

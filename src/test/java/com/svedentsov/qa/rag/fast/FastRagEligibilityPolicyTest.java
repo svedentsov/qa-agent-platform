@@ -10,7 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class FastRagEligibilityPolicyTest {
 
-    private final FastRagEligibilityPolicy policy = new FastRagEligibilityPolicy(true, 240, 4);
+    private final FastRagEligibilityPolicy policy = new FastRagEligibilityPolicy(true, 240, 2048, 4);
 
     @Test
     void rejectsExplicitMultiHopUseBothRequest() {
@@ -87,6 +87,24 @@ class FastRagEligibilityPolicyTest {
     }
 
     @Test
+    void keepsGeneralIndexedFoundedFactQuestionEligible() {
+        RagQueryRequest request = unscopedRequest("Корпорация \"Инновационные Технологии\" была основана в 2005 году?");
+
+        assertThat(policy.isIndexedLookupEligible(request)).isTrue();
+        assertThat(policy.decide(request).reason())
+                .isEqualTo(FastRagEligibilityPolicy.Reason.ELIGIBLE_INDEXED_FACT);
+    }
+
+    @Test
+    void keepsExplicitRussianKnowledgeBaseFactLookupEligible() {
+        RagQueryRequest request = unscopedRequest("найди информацию в базе, Корпорация \"Инновационные Технологии\" была основана в 2005 году?");
+
+        assertThat(policy.isIndexedLookupEligible(request)).isTrue();
+        assertThat(policy.decide(request).reason())
+                .isEqualTo(FastRagEligibilityPolicy.Reason.ELIGIBLE_INDEXED_FACT);
+    }
+
+    @Test
     void keepsOutputFileLookupWithExactIdentifierEligible() {
         RagQueryRequest request = unscopedRequest("выведи файл RAG_UI_ALPHA_MARKER_20260624");
 
@@ -112,6 +130,42 @@ class FastRagEligibilityPolicyTest {
         assertThat(policy.isIndexedLookupEligible(request)).isTrue();
         assertThat(policy.decide(request).reason())
                 .isEqualTo(FastRagEligibilityPolicy.Reason.ELIGIBLE_INDEXED_EXACT_IDENTIFIER);
+    }
+
+    @Test
+    void keepsLongExplicitSourceDraftEligibleWithinExplicitSourceLimit() {
+        String query = """
+                Use the indexed requirements document attached to this AGENT chat message. Generate exactly three test-case titles for the refund requirements. Include the marker TD5_REFUND_MATRIX_20260708T1783484860033 and mention that the source was indexed.
+                """.trim();
+        assertThat(query.length()).isGreaterThan(240);
+
+        RagQueryRequest request = request(query);
+
+        assertThat(policy.decideExplicitSource(request))
+                .isEqualTo(new FastRagEligibilityPolicy.Decision(
+                        true,
+                        FastRagEligibilityPolicy.Route.EXPLICIT_SOURCE,
+                        FastRagEligibilityPolicy.Reason.ELIGIBLE_EXPLICIT_SOURCE_DRAFT
+                ));
+    }
+
+    @Test
+    void keepsExplicitSourceReturnRulesCommandEligible() {
+        RagQueryRequest request = request(
+                "Use the raw CSV and raw JSON files attached to this AGENT chat message. Return the refund rules from both sources."
+        );
+
+        assertThat(policy.decideExplicitSource(request).eligible()).isTrue();
+    }
+
+    @Test
+    void stillRejectsLongUnscopedIndexedLookupAtGeneralLimit() {
+        String query = "What owner is configured for the indexed payment refund policy? ".repeat(8);
+
+        RagQueryRequest request = unscopedRequest(query);
+
+        assertThat(policy.decideIndexedLookup(request).reason())
+                .isEqualTo(FastRagEligibilityPolicy.Reason.REJECTED_QUERY_TOO_LONG);
     }
 
     private RagQueryRequest request(String query) {

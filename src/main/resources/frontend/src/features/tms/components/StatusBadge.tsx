@@ -43,10 +43,22 @@ const TYPE_COLORS: Record<TestCaseTypeType, string> = {
   [TestCaseType.POSITIVE]: 'hsl(142, 71%, 88%)',    // green-200 (прозрачный)
   [TestCaseType.NEGATIVE]: 'hsl(0, 84%, 88%)',      // red-200 (прозрачный)
   [TestCaseType.EDGE_CASE]: 'hsl(38, 92%, 88%)',    // amber-200 (прозрачный)
+  [TestCaseType.SECURITY]: 'hsl(0, 84%, 88%)',
+  [TestCaseType.PERFORMANCE]: 'hsl(199, 89%, 88%)',
+  [TestCaseType.USABILITY]: 'hsl(262, 83%, 90%)',
+  [TestCaseType.COMPATIBILITY]: 'hsl(217, 91%, 90%)',
+  [TestCaseType.REGRESSION]: 'hsl(25, 95%, 88%)',
+  [TestCaseType.SMOKE]: 'hsl(220, 9%, 85%)',
+  [TestCaseType.E2E]: 'hsl(188, 86%, 88%)',
+  [TestCaseType.API]: 'hsl(221, 83%, 90%)',
+  [TestCaseType.UI]: 'hsl(316, 70%, 90%)',
+  [TestCaseType.UNIT]: 'hsl(142, 71%, 88%)',
+  [TestCaseType.INTEGRATION]: 'hsl(38, 92%, 88%)',
 };
 
 // Цвета для приоритета
 const PRIORITY_COLORS: Record<PriorityType, string> = {
+  [Priority.CRITICAL]: 'hsl(0, 84%, 82%)',
   [Priority.HIGH]: 'hsl(0, 84%, 88%)',       // red-200 (прозрачный)
   [Priority.MEDIUM]: 'hsl(38, 92%, 88%)',    // amber-200 (прозрачный)
   [Priority.LOW]: 'hsl(142, 71%, 88%)',      // green-200 (прозрачный)

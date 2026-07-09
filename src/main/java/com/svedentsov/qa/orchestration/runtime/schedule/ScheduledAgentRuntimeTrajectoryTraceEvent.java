@@ -18,7 +18,7 @@ record ScheduledAgentRuntimeTrajectoryTraceEvent(
         Long scheduledJobId,
         UUID runtimeRunId,
         boolean success,
-        boolean fallback,
+        boolean completed,
         String targetType,
         String triggerType,
         Map<String, Object> reliabilityMetadata
@@ -37,7 +37,7 @@ record ScheduledAgentRuntimeTrajectoryTraceEvent(
                 job == null ? null : job.getId(),
                 runId,
                 executionResult != null && executionResult.success(),
-                result != null && result.fallbackToWorkflow(),
+                result != null && result.completed(),
                 job == null || job.getTargetType() == null ? null : job.getTargetType().name(),
                 job == null || job.getTriggerType() == null ? null : job.getTriggerType().name(),
                 reliabilityMetadata
@@ -58,9 +58,9 @@ record ScheduledAgentRuntimeTrajectoryTraceEvent(
 
     ScheduledAgentRuntimeTraceEventPayload toTraceEvent() {
         return new ScheduledAgentRuntimeTraceEventPayload(
-                fallback
-                        ? AgentRuntimeTraceEvent.SCHEDULED_AGENT_RUNTIME_FALLBACK
-                        : AgentRuntimeTraceEvent.SCHEDULED_AGENT_RUNTIME_RESULT,
+                completed
+                        ? AgentRuntimeTraceEvent.SCHEDULED_AGENT_RUNTIME_RESULT
+                        : AgentRuntimeTraceEvent.SCHEDULED_AGENT_RUNTIME_INCOMPLETE,
                 MESSAGE,
                 details()
         );
@@ -71,7 +71,7 @@ record ScheduledAgentRuntimeTrajectoryTraceEvent(
                 scheduledJobId,
                 runtimeRunId,
                 success,
-                fallback,
+                completed,
                 targetType,
                 triggerType,
                 reliabilityMetadata

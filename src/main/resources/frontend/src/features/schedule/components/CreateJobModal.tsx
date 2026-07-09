@@ -9,6 +9,7 @@ import {
     ScheduleMappingLevel,
     SchedulePreviewResponse,
     ScheduleTargetType,
+    ScheduledExecutionMode,
     ScheduleWarning
 } from '../types/schedule.types';
 import { FormField, FormFieldsGrid, Modal } from '../../../components';
@@ -39,6 +40,11 @@ interface FormData {
     parameterSchemaId: string;
     projectId: string;
     parameters: string;
+    executionMode: ScheduledExecutionMode;
+    deterministicHandlerClass: string;
+    deterministicParameters: string;
+    gateHandlerClass: string;
+    gateParameters: string;
     maxRetries: number;
     timeoutMs: number;
     enabled: boolean;
@@ -59,10 +65,26 @@ const initialFormData: FormData = {
     owner: '',
     parameterSchemaId: '',
     projectId: '',
-    parameters: '{\n  "source": "crm_system",\n  "target": "data_warehouse",\n  "batchSize": 1000\n}',
+    parameters: '{\n  "query": "Проанализируй ночные падения регрессионных тестов",\n  "modelName": "qwen2.5:14b"\n}',
+    executionMode: 'AGENT',
+    deterministicHandlerClass: '',
+    deterministicParameters: '{}',
+    gateHandlerClass: '',
+    gateParameters: '{}',
     maxRetries: 3,
     timeoutMs: 300000,
     enabled: true,
+};
+
+const activateSegmentWithKeyboard = (
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    activate: () => void
+) => {
+    if (event.key !== 'Enter' && event.key !== ' ') {
+        return;
+    }
+    event.preventDefault();
+    activate();
 };
 
 const triggerLabels: Record<JobTriggerType, string> = {
@@ -87,6 +109,12 @@ const mappingLevelLabels: Record<ScheduleMappingLevel, string> = {
     ERROR: 'Ошибка',
 };
 
+const executionModeLabels: Record<ScheduledExecutionMode, string> = {
+    AGENT: 'AGENT',
+    NO_AGENT: 'NO_AGENT',
+    GATED_AGENT: 'GATED_AGENT',
+};
+
 const errorTextByCode: Record<string, string> = {
     required: 'Поле обязательно',
     invalid_cron: 'Недопустимое cron-выражение',
@@ -108,6 +136,12 @@ const errorTextByCode: Record<string, string> = {
     below_min: 'Значение параметра меньше минимума',
     above_max: 'Значение параметра больше максимума',
     not_allowed: 'Недопустимое значение параметра',
+    invalid_json_object: 'JSON должен быть объектом',
+    handler_not_registered: 'Обработчик не зарегистрирован',
+    invalid_handler_type: 'Обработчик должен возвращать результат',
+    self_reference: 'Нельзя делегировать задачу этому же обработчику',
+    conflicting_execution_mode: 'Конфликт режима выполнения',
+    conflicting_handler: 'Конфликт обработчиков',
 };
 
 const warningText = (warning: ScheduleWarning) => {
@@ -131,6 +165,14 @@ const warningText = (warning: ScheduleWarning) => {
                 'Parameter is not declared by the selected handler schema',
                 'Параметр не описан в схеме выбранного обработчика'
             );
+        case 'llm_skipped':
+            return 'NO_AGENT выполнит задачу без вызова LLM';
+        case 'gated_agent':
+            return 'GATED_AGENT вызовет LLM только при wakeAgent=true';
+        case 'scheduled_agent_llm_cost':
+            return 'AGENT может вызывать LLM на каждом тике расписания';
+        case 'scheduled_gated_agent_llm_ceiling':
+            return 'GATED_AGENT ограничивает фактические вызовы LLM решением gate';
         default:
             return warning.message;
     }
@@ -185,6 +227,11 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
         owner: formData.owner || null,
         parameterSchemaId: formData.parameterSchemaId || null,
         parameters: formData.parameters || null,
+        executionMode: formData.executionMode,
+        deterministicHandlerClass: formData.executionMode === 'NO_AGENT' ? formData.deterministicHandlerClass || null : null,
+        deterministicParameters: formData.executionMode === 'NO_AGENT' ? formData.deterministicParameters || null : null,
+        gateHandlerClass: formData.executionMode === 'GATED_AGENT' ? formData.gateHandlerClass || null : null,
+        gateParameters: formData.executionMode === 'GATED_AGENT' ? formData.gateParameters || null : null,
         maxRetries: formData.maxRetries,
         timeoutMs: formData.timeoutMs,
         enabled: formData.enabled,
@@ -413,6 +460,7 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                                     type="button"
                                     className={`${styles.segmentButton} ${formData.triggerType === type ? styles.active : ''}`}
                                     onClick={() => updateTrigger(type)}
+                                    onKeyDown={(event) => activateSegmentWithKeyboard(event, () => updateTrigger(type))}
                                 >
                                     {triggerLabels[type]}
                                 </button>
@@ -446,6 +494,68 @@ export const CreateJobModal: React.FC<CreateJobModalProps> = ({ isOpen, onClose,
                             />
                             {renderFieldError('handlerClass')}
                         </FormField>
+                        <FormField label="Режим выполнения">
+                            <div className={styles.segmented} role="group" aria-label="Режим выполнения">
+                                {(Object.keys(executionModeLabels) as ScheduledExecutionMode[]).map(mode => (
+                                    <button
+                                        key={mode}
+                                        type="button"
+                                        className={`${styles.segmentButton} ${formData.executionMode === mode ? styles.active : ''}`}
+                                        onClick={() => setFormData({ ...formData, executionMode: mode })}
+                                        onKeyDown={(event) => activateSegmentWithKeyboard(event, () => setFormData({ ...formData, executionMode: mode }))}
+                                    >
+                                        {executionModeLabels[mode]}
+                                    </button>
+                                ))}
+                            </div>
+                            {renderFieldError('parameters.executionMode')}
+                        </FormField>
+                        {formData.executionMode === 'NO_AGENT' && (
+                            <>
+                                <FormField label="Детерминированный обработчик">
+                                    <input
+                                        type="text"
+                                        className={`${styles.input} ${getFieldError(errors, 'deterministicHandlerClass') || getFieldError(errors, 'parameters.deterministicHandlerClass') ? styles.invalid : ''}`}
+                                        value={formData.deterministicHandlerClass}
+                                        onChange={(e) => setFormData({ ...formData, deterministicHandlerClass: e.target.value })}
+                                        placeholder="com.example.DeterministicHandler"
+                                    />
+                                    {renderFieldError('deterministicHandlerClass') || renderFieldError('parameters.deterministicHandlerClass')}
+                                </FormField>
+                                <FormField label="Параметры NO_AGENT JSON">
+                                    <textarea
+                                        className={`${styles.textarea} ${styles.codeArea} ${getFieldError(errors, 'deterministicParameters') ? styles.invalid : ''}`}
+                                        value={formData.deterministicParameters}
+                                        onChange={(e) => setFormData({ ...formData, deterministicParameters: e.target.value })}
+                                        rows={4}
+                                    />
+                                    {renderFieldError('deterministicParameters')}
+                                </FormField>
+                            </>
+                        )}
+                        {formData.executionMode === 'GATED_AGENT' && (
+                            <>
+                                <FormField label="Gate обработчик">
+                                    <input
+                                        type="text"
+                                        className={`${styles.input} ${getFieldError(errors, 'gateHandlerClass') || getFieldError(errors, 'parameters.gateHandlerClass') ? styles.invalid : ''}`}
+                                        value={formData.gateHandlerClass}
+                                        onChange={(e) => setFormData({ ...formData, gateHandlerClass: e.target.value })}
+                                        placeholder="com.example.GateHandler"
+                                    />
+                                    {renderFieldError('gateHandlerClass') || renderFieldError('parameters.gateHandlerClass')}
+                                </FormField>
+                                <FormField label="Параметры gate JSON">
+                                    <textarea
+                                        className={`${styles.textarea} ${styles.codeArea} ${getFieldError(errors, 'gateParameters') ? styles.invalid : ''}`}
+                                        value={formData.gateParameters}
+                                        onChange={(e) => setFormData({ ...formData, gateParameters: e.target.value })}
+                                        rows={4}
+                                    />
+                                    {renderFieldError('gateParameters')}
+                                </FormField>
+                            </>
+                        )}
                         <FormFieldsGrid>
                             <FormField label="Тип цели">
                                 <select

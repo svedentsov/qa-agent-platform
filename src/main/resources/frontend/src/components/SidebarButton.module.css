@@ -6,7 +6,7 @@
     border-radius: 0;
     color: hsl(var(--muted-foreground));
     background-color: transparent;
-    transition: color 0.2s;
+    transition: none;
     text-decoration: none;
     font-size: var(--font-size-sm);
     font-weight: 500;
@@ -31,7 +31,7 @@
     background-color: transparent;
     pointer-events: none;
     z-index: -1;
-    transition: background-color 0.2s;
+    transition: none;
 }
 
 .button:hover:not(.active)::before {
@@ -44,6 +44,15 @@
 
 .button.active {
     color: hsl(var(--foreground));
+}
+
+.button:focus {
+    outline: none;
+}
+
+.button:focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: -2px;
 }
 
 .button.subItem {

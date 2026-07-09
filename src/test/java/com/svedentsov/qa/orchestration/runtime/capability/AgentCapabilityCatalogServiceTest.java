@@ -1,6 +1,7 @@
 package com.svedentsov.qa.orchestration.runtime.capability;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.svedentsov.qa.agent.AgentCategory;
 import com.svedentsov.qa.agent.AgentLevel;
 import com.svedentsov.qa.agent.datageneration.domain.DataSubsetService;
 import com.svedentsov.qa.agent.datageneration.impl.DataSubsetMaskerAgent;
@@ -17,6 +18,7 @@ import com.svedentsov.qa.orchestration.dto.InteractionMode;
 import com.svedentsov.qa.orchestration.dto.SkillInvocationDto;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeIsolationEnvelope;
 import com.svedentsov.qa.orchestration.runtime.CapabilityProfile;
+import com.svedentsov.qa.orchestration.runtime.mode.AgentRuntimeModeRegistry;
 import com.svedentsov.qa.shared.llm.LlmClient;
 import com.svedentsov.qa.shared.prompts.PromptService;
 import org.junit.jupiter.api.Test;
@@ -472,6 +474,170 @@ class AgentCapabilityCatalogServiceTest {
                 .containsEntry("requiresClaimedWorkerLease", true);
     }
 
+    @Test
+    void chatReadonlyModeFiltersAgentsPipelinesSkillsAndMutationActions() {
+        AgentRegistryService agentRegistryService = mock(AgentRegistryService.class);
+        PipelineRegistryService pipelineRegistryService = mock(PipelineRegistryService.class);
+        AgentDefinition l4Orchestrator = new AgentDefinition("root-cause-analyzer", "Find RCA", "RcaAgent", AgentLevel.L4);
+        PipelineRegistryService.PipelineDefinition pipeline = new PipelineRegistryService.PipelineDefinition(
+                "root-cause-pipeline",
+                "Root cause workflow",
+                List.of(new PipelineRegistryService.PipelineStage(List.of("root-cause-analyzer"), false))
+        );
+        AgentInvocationDto customAgent = new AgentInvocationDto(
+                "custom-qa",
+                "QA Reviewer",
+                "Review generated tests",
+                "custom prompt",
+                "qa-model",
+                List.of(),
+                List.of("skill-1"),
+                true
+        );
+        AgentRuntimeModeRegistry modes = new AgentRuntimeModeRegistry();
+        when(agentRegistryService.getAllAgents()).thenReturn(List.of(l4Orchestrator));
+        when(agentRegistryService.getDefinition("root-cause-analyzer")).thenReturn(java.util.Optional.of(l4Orchestrator));
+        when(pipelineRegistryService.getAllPipelines()).thenReturn(List.of(pipeline));
+        AgentCapabilityCatalogService service = new AgentCapabilityCatalogService(agentRegistryService, pipelineRegistryService);
+
+        AgentCapabilityCatalog catalog = service.build(new AgentCapabilityCatalogRequest(
+                CapabilityProfile.CHAT,
+                null,
+                List.of(customAgent),
+                modes.required(AgentRuntimeModeRegistry.CHAT_READONLY)
+        ));
+
+        assertThat(catalog.visible()).extracting(AgentCapability::name)
+                .contains("FINAL_ANSWER", "ASK_CLARIFICATION", "SESSION_SEARCH", "CALL_RAG")
+                .doesNotContain(
+                        "CAPABILITY_SEARCH",
+                        "CAPABILITY_DESCRIBE",
+                        "MEMORY_PROPOSE",
+                        "SKILL_UPDATE_PROPOSE",
+                        "root-cause-analyzer",
+                        "custom-qa"
+                );
+        assertThat(catalog.deferrable()).extracting(AgentCapability::name)
+                .doesNotContain("root-cause-pipeline", "skill:skill-1");
+        assertThat(catalog.toolsetSnapshot().runtimeModeId()).isEqualTo(AgentRuntimeModeRegistry.CHAT_READONLY);
+    }
+
+    @Test
+    void architectPlanModeKeepsHighLevelPlanningAgentsAndHidesToolsPipelinesAndCustomAgents() {
+        AgentRegistryService agentRegistryService = mock(AgentRegistryService.class);
+        PipelineRegistryService pipelineRegistryService = mock(PipelineRegistryService.class);
+        AgentDefinition l2Tool = agent("bug-report-summarizer", AgentLevel.L2, AgentCategory.TESTING, AgentPolicy.none());
+        AgentDefinition l4Architect = agent("architecture-review-synthesizer", AgentLevel.L4, AgentCategory.ARCHITECTURE, AgentPolicy.none());
+        AgentDefinition highRisk = agent(
+                "autonomous-developer",
+                AgentLevel.L4,
+                AgentCategory.CODE_GENERATION,
+                new AgentPolicy(true, "HIGH", List.of("COMMIT"), List.of(), List.of("git:write"), List.of("git"))
+        );
+        PipelineRegistryService.PipelineDefinition pipeline = new PipelineRegistryService.PipelineDefinition(
+                "developer-pipeline",
+                "Developer workflow",
+                List.of(new PipelineRegistryService.PipelineStage(List.of("autonomous-developer"), false))
+        );
+        AgentInvocationDto customAgent = new AgentInvocationDto(
+                "custom-architect",
+                "Custom Architect",
+                "Custom planning",
+                "custom prompt",
+                "qa-model",
+                List.of(),
+                List.of(),
+                true
+        );
+        AgentRuntimeModeRegistry modes = new AgentRuntimeModeRegistry();
+        when(agentRegistryService.getAllAgents()).thenReturn(List.of(l2Tool, l4Architect, highRisk));
+        when(agentRegistryService.getDefinition("autonomous-developer")).thenReturn(java.util.Optional.of(highRisk));
+        when(pipelineRegistryService.getAllPipelines()).thenReturn(List.of(pipeline));
+        AgentCapabilityCatalogService service = new AgentCapabilityCatalogService(agentRegistryService, pipelineRegistryService);
+
+        AgentCapabilityCatalog catalog = service.build(new AgentCapabilityCatalogRequest(
+                CapabilityProfile.AGENT,
+                null,
+                List.of(customAgent),
+                modes.required(AgentRuntimeModeRegistry.ARCHITECT_PLAN)
+        ));
+
+        assertThat(catalog.allCapabilityNames())
+                .contains("architecture-review-synthesizer")
+                .doesNotContain(
+                        "bug-report-summarizer",
+                        "autonomous-developer",
+                        "developer-pipeline",
+                        "custom-architect",
+                        "CALL_PIPELINE"
+                );
+    }
+
+    @Test
+    void webhookSafeModeKeepsOnlyReadOnlyRuntimeActions() {
+        AgentRegistryService agentRegistryService = mock(AgentRegistryService.class);
+        PipelineRegistryService pipelineRegistryService = mock(PipelineRegistryService.class);
+        AgentDefinition l4Orchestrator = new AgentDefinition("root-cause-analyzer", "Find RCA", "RcaAgent", AgentLevel.L4);
+        AgentRuntimeModeRegistry modes = new AgentRuntimeModeRegistry();
+        when(agentRegistryService.getAllAgents()).thenReturn(List.of(l4Orchestrator));
+        when(pipelineRegistryService.getAllPipelines()).thenReturn(List.of());
+        AgentCapabilityCatalogService service = new AgentCapabilityCatalogService(agentRegistryService, pipelineRegistryService);
+
+        AgentCapabilityCatalog catalog = service.build(new AgentCapabilityCatalogRequest(
+                CapabilityProfile.WEBHOOK_SAFE,
+                null,
+                List.of(),
+                modes.required(AgentRuntimeModeRegistry.WEBHOOK_SAFE)
+        ));
+
+        assertThat(catalog.visible()).extracting(AgentCapability::name)
+                .contains("FINAL_ANSWER", "CONTROLLED_STOP", "CAPABILITY_SEARCH", "CAPABILITY_DESCRIBE", "SESSION_SEARCH", "CALL_RAG")
+                .doesNotContain("root-cause-analyzer", "MEMORY_PROPOSE", "SKILL_UPDATE_PROPOSE", "CALL_PIPELINE");
+        assertThat(catalog.deferrable()).isEmpty();
+    }
+
+    @Test
+    void disabledRuntimeModesFlagKeepsLegacyCatalogUnfiltered() {
+        AgentRegistryService agentRegistryService = mock(AgentRegistryService.class);
+        PipelineRegistryService pipelineRegistryService = mock(PipelineRegistryService.class);
+        AgentDefinition l4Architect = agent("architecture-review-synthesizer", AgentLevel.L4, AgentCategory.ARCHITECTURE, AgentPolicy.none());
+        AgentDefinition highRisk = agent(
+                "autonomous-developer",
+                AgentLevel.L4,
+                AgentCategory.CODE_GENERATION,
+                new AgentPolicy(true, "HIGH", List.of("COMMIT"), List.of(), List.of("git:write"), List.of("git"))
+        );
+        PipelineRegistryService.PipelineDefinition pipeline = new PipelineRegistryService.PipelineDefinition(
+                "developer-pipeline",
+                "Developer workflow",
+                List.of(new PipelineRegistryService.PipelineStage(List.of("autonomous-developer"), false))
+        );
+        AgentRuntimeModeRegistry modes = new AgentRuntimeModeRegistry();
+        AgentWorkflowProperties properties = new AgentWorkflowProperties();
+        properties.setRuntimeModesEnabled(false);
+        when(agentRegistryService.getAllAgents()).thenReturn(List.of(l4Architect, highRisk));
+        when(agentRegistryService.getDefinition("autonomous-developer")).thenReturn(java.util.Optional.of(highRisk));
+        when(pipelineRegistryService.getAllPipelines()).thenReturn(List.of(pipeline));
+        AgentCapabilityCatalogService service = new AgentCapabilityCatalogService(
+                agentRegistryService,
+                pipelineRegistryService,
+                List.of(),
+                properties
+        );
+
+        AgentCapabilityCatalog catalog = service.build(new AgentCapabilityCatalogRequest(
+                CapabilityProfile.AGENT,
+                null,
+                List.of(),
+                modes.required(AgentRuntimeModeRegistry.ARCHITECT_PLAN)
+        ));
+
+        assertThat(catalog.allCapabilityNames())
+                .contains("architecture-review-synthesizer", "autonomous-developer", "developer-pipeline");
+        assertThat(catalog.runtimeMode()).isNull();
+        assertThat(catalog.toolsetSnapshot().runtimeModeId()).isBlank();
+    }
+
     private AgentDefinition approvalAgent() {
         return new AgentDefinition(
                 "jira-bug-creator",
@@ -489,6 +655,30 @@ class AgentCapabilityCatalogServiceTest {
                 List.of(),
                 List.of("JIRA_WRITE"),
                 true,
+                null,
+                null,
+                null,
+                null
+        );
+    }
+
+    private AgentDefinition agent(String name, AgentLevel level, AgentCategory category, AgentPolicy policy) {
+        return new AgentDefinition(
+                name,
+                "Agent " + name,
+                name + "Class",
+                level,
+                category,
+                List.of(),
+                null,
+                "1.0.0",
+                "platform",
+                null,
+                null,
+                policy,
+                List.of(),
+                policy == null ? List.of() : policy.permissions(),
+                policy != null && policy.requiresApproval(),
                 null,
                 null,
                 null,

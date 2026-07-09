@@ -18,7 +18,7 @@ const findTriggerBeforeCaret = (
     cursorRange.setEnd(range.startContainer, range.startOffset);
 
     const cursorContent = cursorRange.toString();
-    const triggerIndex = cursorContent.lastIndexOf(triggerChar);
+    const triggerIndex = findLastAutocompleteTriggerIndex(cursorContent, triggerChar);
     if (triggerIndex === -1) {
         return null;
     }
@@ -41,6 +41,23 @@ const findTriggerBeforeCaret = (
     }
 
     return null;
+};
+
+const isTriggerBoundary = (content: string, index: number): boolean => (
+    index === 0 || /\s/.test(content.charAt(index - 1))
+);
+
+const findLastAutocompleteTriggerIndex = (content: string, triggerChar: string): number => {
+    let index = content.lastIndexOf(triggerChar);
+
+    while (index !== -1) {
+        if (isTriggerBoundary(content, index)) {
+            return index;
+        }
+        index = content.lastIndexOf(triggerChar, index - 1);
+    }
+
+    return -1;
 };
 
 export function useAutocompleteMenu<T>({
@@ -75,11 +92,11 @@ export function useAutocompleteMenu<T>({
             cursorContent = rangeText.slice(0, range.startOffset);
         }
 
-        const lastTrigger = cursorContent.lastIndexOf(triggerChar);
+        const lastTrigger = findLastAutocompleteTriggerIndex(cursorContent, triggerChar);
 
         if (lastTrigger !== -1) {
             const afterTrigger = cursorContent.slice(lastTrigger + 1);
-            if (!afterTrigger.includes(' ')) {
+            if (!/\s/.test(afterTrigger)) {
                 setQuery(afterTrigger);
                 setIsOpen(true);
                 setActiveIndex(0);

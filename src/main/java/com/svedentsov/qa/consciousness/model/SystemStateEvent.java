@@ -4,10 +4,10 @@ import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.svedentsov.qa.agent.dynamic.ExecutionState;
 import com.svedentsov.qa.consciousness.AiEmotionState;
-import com.svedentsov.qa.optimization.model.WorkflowNode;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "eventType")
@@ -28,7 +28,7 @@ public sealed interface SystemStateEvent {
     record WorkflowExecutionUpdate(
             UUID executionId,
             ExecutionState.Status status,
-            List<WorkflowNode> plan,
+            List<Map<String, Object>> plan,
             String activeNodeId
     ) implements SystemStateEvent {
     }

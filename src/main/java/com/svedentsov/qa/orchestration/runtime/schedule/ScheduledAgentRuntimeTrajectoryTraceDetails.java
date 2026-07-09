@@ -14,7 +14,7 @@ record ScheduledAgentRuntimeTrajectoryTraceDetails(
         Long scheduledJobId,
         UUID runtimeRunId,
         boolean success,
-        boolean fallback,
+        boolean completed,
         String targetType,
         String triggerType,
         Map<String, Object> reliabilityMetadata
@@ -30,7 +30,7 @@ record ScheduledAgentRuntimeTrajectoryTraceDetails(
         details.put("scheduledJobId", scheduledJobId);
         details.put("runtimeRunId", runtimeRunId == null ? null : runtimeRunId.toString());
         details.put("success", success);
-        details.put("fallback", fallback);
+        details.put("completed", completed);
         details.put("skipMemory", true);
         details.put("targetType", targetType);
         details.put("triggerType", triggerType);

@@ -61,4 +61,38 @@ class AgentRuntimeDiagnosticsResponseTest {
         assertThatThrownBy(() -> exportedEvents.getFirst().put("late", true))
                 .isInstanceOf(UnsupportedOperationException.class);
     }
+
+    @Test
+    void runtimeModeSnapshotsNestedPolicyMapBeforeExportingApiResponse() {
+        Map<String, Object> nested = new LinkedHashMap<>();
+        nested.put("allowWriteScopes", false);
+        Map<String, Object> policy = new LinkedHashMap<>();
+        policy.put("capabilities", nested);
+
+        AgentRuntimeDiagnosticsResponse.AgentRuntimeModeDiagnostics runtimeMode =
+                new AgentRuntimeDiagnosticsResponse.AgentRuntimeModeDiagnostics(
+                        "",
+                        "ARCHITECT_PLAN",
+                        "Architect Plan",
+                        "AGENT",
+                        "USER_REQUEST",
+                        "mode_123",
+                        "",
+                        "",
+                        false,
+                        policy
+                );
+
+        nested.put("allowWriteScopes", true);
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> exportedCapabilities =
+                (Map<String, Object>) runtimeMode.policy().get("capabilities");
+
+        assertThat(exportedCapabilities).containsEntry("allowWriteScopes", false);
+        assertThatThrownBy(() -> runtimeMode.policy().put("late", true))
+                .isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> exportedCapabilities.put("late", true))
+                .isInstanceOf(UnsupportedOperationException.class);
+    }
 }

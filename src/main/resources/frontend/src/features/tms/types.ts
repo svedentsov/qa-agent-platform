@@ -11,10 +11,22 @@ export const TestCaseStatus = {
 export const TestCaseType = {
   POSITIVE: 'POSITIVE',
   NEGATIVE: 'NEGATIVE',
-  EDGE_CASE: 'EDGE_CASE'
+  EDGE_CASE: 'EDGE_CASE',
+  SECURITY: 'SECURITY',
+  PERFORMANCE: 'PERFORMANCE',
+  USABILITY: 'USABILITY',
+  COMPATIBILITY: 'COMPATIBILITY',
+  REGRESSION: 'REGRESSION',
+  SMOKE: 'SMOKE',
+  E2E: 'E2E',
+  API: 'API',
+  UI: 'UI',
+  UNIT: 'UNIT',
+  INTEGRATION: 'INTEGRATION'
 } as const;
 
 export const Priority = {
+  CRITICAL: 'CRITICAL',
   HIGH: 'HIGH',
   MEDIUM: 'MEDIUM',
   LOW: 'LOW'
@@ -32,14 +44,6 @@ export const SourceType = {
   KNOWLEDGE_PAGE: 'KNOWLEDGE_PAGE'
 } as const;
 
-export const DraftStatus = {
-  DRAFT: 'DRAFT',
-  REVIEWING: 'REVIEWING',
-  APPROVED: 'APPROVED',
-  NEEDS_CHANGES: 'NEEDS_CHANGES',
-  REJECTED: 'REJECTED'
-} as const;
-
 export const ReviewDecision = {
   APPROVED: 'APPROVED',
   REJECTED: 'REJECTED',
@@ -52,7 +56,6 @@ export type TestCaseTypeType = typeof TestCaseType[keyof typeof TestCaseType];
 export type PriorityType = typeof Priority[keyof typeof Priority];
 export type ProjectStatusType = typeof ProjectStatus[keyof typeof ProjectStatus];
 export type SourceTypeType = typeof SourceType[keyof typeof SourceType];
-export type DraftStatusType = typeof DraftStatus[keyof typeof DraftStatus];
 export type ReviewDecisionType = typeof ReviewDecision[keyof typeof ReviewDecision];
 
 export type TestCaseStatus = TestCaseStatusType;
@@ -60,7 +63,6 @@ export type TestCaseType = TestCaseTypeType;
 export type Priority = PriorityType;
 export type ProjectStatus = ProjectStatusType;
 export type SourceType = SourceTypeType;
-export type DraftStatus = DraftStatusType;
 export type ReviewDecision = ReviewDecisionType;
 
 // Status helpers with strict typing
@@ -87,10 +89,22 @@ export const TestCaseStatusColors: Record<TestCaseStatusType, string> = {
 export const TestTypeLabels: Record<TestCaseTypeType, string> = {
   [TestCaseType.POSITIVE]: 'Позитивный',
   [TestCaseType.NEGATIVE]: 'Негативный',
-  [TestCaseType.EDGE_CASE]: 'Граничный'
+  [TestCaseType.EDGE_CASE]: 'Граничный',
+  [TestCaseType.SECURITY]: 'Безопасность',
+  [TestCaseType.PERFORMANCE]: 'Производительность',
+  [TestCaseType.USABILITY]: 'Удобство использования',
+  [TestCaseType.COMPATIBILITY]: 'Совместимость',
+  [TestCaseType.REGRESSION]: 'Регрессионный',
+  [TestCaseType.SMOKE]: 'Дымовой',
+  [TestCaseType.E2E]: 'E2E',
+  [TestCaseType.API]: 'API',
+  [TestCaseType.UI]: 'UI',
+  [TestCaseType.UNIT]: 'Модульный',
+  [TestCaseType.INTEGRATION]: 'Интеграционный'
 };
 
 export const PriorityLabels: Record<PriorityType, string> = {
+  [Priority.CRITICAL]: 'Критический',
   [Priority.HIGH]: 'Высокий',
   [Priority.MEDIUM]: 'Средний',
   [Priority.LOW]: 'Низкий'
@@ -128,29 +142,6 @@ export interface TestCaseSource {
   createdAt: string;
 }
 
-export interface DraftItem {
-  id: string;
-  title: string;
-  description?: string;
-  priority: PriorityType;
-  tags?: string[];
-}
-
-export interface ChecklistDraft {
-  id: string;
-  sourceId: string;
-  projectId: string;
-  status: DraftStatusType;
-  draftItems: DraftItem[];
-  generatedByAgent: string;
-  humanReviewed: boolean;
-  reviewedBy?: string;
-  reviewedAt?: string;
-  reviewComments?: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
 export interface TestCaseStep {
   /** Порядковый номер шага */
   order?: number;
@@ -164,7 +155,6 @@ export interface TestCase {
   id: string;
   projectId: string;
   sourceId: string;
-  checklistDraftId?: string;
   title: string;
   description?: string;
   type: TestCaseTypeType;
@@ -212,7 +202,6 @@ export interface ImportFromKnowledgeRequest {
 export interface CreateTestCaseRequest {
   projectId: string;
   sourceId?: string;
-  checklistDraftId?: string;
   title: string;
   description?: string;
   type: TestCaseTypeType;
@@ -236,26 +225,9 @@ export interface UpdateTestCaseRequest {
   testData?: Record<string, unknown>;
 }
 
-export interface UpdateDraftRequest {
-  draftItems: DraftItem[];
-  reviewComments?: string;
-}
-
 export interface ReviewRequest {
   decision: ReviewDecisionType;
   comments?: string;
-}
-
-export interface GenerateDraftRequest {
-  assignedTo?: string;
-  testTypes?: TestCaseTypeType[];
-  count?: number;
-  priority?: 'AUTO' | PriorityType;
-  additionalContext?: string;
-}
-
-export interface GenerateTestCasesRequest {
-  assignedTo?: string;
 }
 
 // ==================== Pipeline Types ====================
@@ -314,7 +286,6 @@ export interface PipelineGenerationRequest {
 }
 
 export interface PipelineOptions {
-  generateDrafts?: boolean;
   autoApprove?: boolean;
   targetCount?: number;
 }
@@ -383,7 +354,6 @@ export type ApprovalType = ApprovalTypeType;
 export interface PendingApproval {
   id: string;
   testCaseId?: string;
-  draftId?: string;
   projectId?: string;
   approvalType: ApprovalTypeType;
   status: ApprovalStatusType;
@@ -1412,7 +1382,6 @@ export const WorkflowStatusLabels: Record<WorkflowStatusType, string> = {
 export interface AgentApprovalWorkflow {
   id: string;
   testCaseId?: string;
-  draftId?: string;
   projectId?: string;
   workflowType: WorkflowTypeType;
   requestingAgent: string;
@@ -1648,7 +1617,6 @@ export interface CreateDelegationRequest {
 
 export interface CreateApprovalWorkflowRequest {
   testCaseId?: string;
-  draftId?: string;
   projectId?: string;
   workflowType: WorkflowTypeType;
   approvingAgent?: string;

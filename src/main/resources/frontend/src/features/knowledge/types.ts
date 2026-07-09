@@ -3,10 +3,6 @@ import type { KnowledgePage, KnowledgePageTreeNode } from './types/knowledgeApiT
 
 export type {
     FileDto,
-    GenerateTestsFromFileRequest,
-    GeneratedTestCase,
-    GeneratedTestCaseResponse,
-    TestCaseStep,
     UpdateFileMimeTypeRequest,
     UpdateFileSpaceRequest,
     UploadProgress,

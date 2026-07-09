@@ -1,6 +1,6 @@
 package com.svedentsov.qa.agent.openapi.api;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.openapi.api.dto.SpecDriftAnalysisRequest;
 import com.svedentsov.qa.agent.openapi.api.dto.SpecToTestRequest;
@@ -22,19 +22,19 @@ import java.util.List;
 @Tag(name = "OpenAPI Agents", description = "API для семантического анализа OpenAPI спецификаций")
 public class OpenApiAgentController {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
 
     @PostMapping("/analyze-drift")
     @Operation(summary = "Обнаружить расхождения (drift) между спецификацией и кодом",
             description = "Запускает 'spec-drift-sentinel-pipeline', который сравнивает эндпоинты из " +
                     "спецификации с реально существующими в приложении.")
     public Mono<List<AgentResult>> analyzeSpecDrift(@Valid @RequestBody SpecDriftAnalysisRequest request) {
-        return orchestratorService.invoke("spec-drift-sentinel-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("spec-drift-sentinel-pipeline", request.toAgentContext());
     }
 
     @PostMapping("/generate-test")
     @Operation(summary = "Сгенерировать код API-теста из спецификации")
     public Mono<List<AgentResult>> generateTestFromSpec(@Valid @RequestBody SpecToTestRequest request) {
-        return orchestratorService.invoke("spec-to-test-generation-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("spec-to-test-generation-pipeline", request.toAgentContext());
     }
 }

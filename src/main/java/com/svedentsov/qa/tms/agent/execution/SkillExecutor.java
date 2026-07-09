@@ -78,6 +78,18 @@ public class SkillExecutor {
                     "Failed to create skill context for: " + skillName));
         }
 
+        if (skillContext instanceof Mono<?> contextMono) {
+            log.info("Асинхронный контекст создан, запуск выполнения skill '{}' после загрузки контекста...", skillName);
+            return contextMono
+                    .switchIfEmpty(Mono.error(new IllegalStateException("Empty skill context for: " + skillName)))
+                    .flatMap(resolvedContext -> executeSkillInternal(skill, resolvedContext, requiredTools, agent.getAgentName()))
+                    .onErrorResume(e -> {
+                        log.error("Ошибка создания асинхронного контекста для skill '{}': {}", skillName, e.getMessage(), e);
+                        return Mono.just(AgentResult.failure(agent.getAgentName(),
+                                "Failed to create skill context for: " + skillName + ": " + e.getMessage()));
+                    });
+        }
+
         log.info("Контекст создан, запуск выполнения skill '{}'...", skillName);
 
         return executeSkillInternal(skill, skillContext, requiredTools, agent.getAgentName());

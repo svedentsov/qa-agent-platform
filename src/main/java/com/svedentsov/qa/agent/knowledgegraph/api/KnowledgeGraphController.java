@@ -1,6 +1,6 @@
 package com.svedentsov.qa.agent.knowledgegraph.api;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.knowledgegraph.api.dto.KnowledgeGraphRequest;
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,11 +21,11 @@ import java.util.List;
 @Tag(name = "Knowledge Graph Agents", description = "API для запросов к графу знаний проекта")
 public class KnowledgeGraphController {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
 
     @PostMapping("/query")
     @Operation(summary = "Задать вопрос к графу знаний проекта")
     public Mono<List<AgentResult>> queryKnowledgeGraph(@Valid @RequestBody KnowledgeGraphRequest request) {
-        return orchestratorService.invoke("knowledge-aggregator-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("knowledge-aggregator-pipeline", request.toAgentContext());
     }
 }

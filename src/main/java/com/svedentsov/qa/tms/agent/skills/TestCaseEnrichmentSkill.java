@@ -555,7 +555,7 @@ public class TestCaseEnrichmentSkill implements AgentSkill<TestCaseEnrichmentSki
         if (text == null) {
             return "";
         }
-        return text.replaceAll("[ \\t\\u00A0]+", " ")
+        return text.replaceAll("[ \\t ]+", " ")
                 .replaceAll("(\\r?\\n){3,}", "\n\n")
                 .trim();
     }

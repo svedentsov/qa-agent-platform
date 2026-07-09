@@ -11,8 +11,6 @@ public interface AgentApprovalWorkflowRepository extends R2dbcRepository<AgentAp
 
     Flux<AgentApprovalWorkflow> findAllByTestCaseId(UUID testCaseId);
 
-    Flux<AgentApprovalWorkflow> findAllByDraftId(UUID draftId);
-
     Flux<AgentApprovalWorkflow> findAllByProjectId(UUID projectId);
 
     Flux<AgentApprovalWorkflow> findAllByRequestingAgentOrderByCreatedAtDesc(String requestingAgent);

@@ -1,6 +1,6 @@
 package com.svedentsov.qa.agent.ux.api;
 
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.ux.api.dto.UserSimulationRequest;
 import com.svedentsov.qa.agent.ux.api.dto.UxHeuristicsRequest;
@@ -22,17 +22,17 @@ import java.util.List;
 @Tag(name = "UX/UI Agents", description = "API для анализа пользовательского интерфейса")
 public class UxAgentController {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
 
     @PostMapping("/evaluate-heuristics")
     @Operation(summary = "Оценить HTML на соответствие эвристикам юзабилити")
     public Mono<List<AgentResult>> evaluateUxHeuristics(@Valid @RequestBody UxHeuristicsRequest request) {
-        return orchestratorService.invoke("ux-heuristics-evaluation-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("ux-heuristics-evaluation-pipeline", request.toAgentContext());
     }
 
     @PostMapping("/simulate-user-behavior")
     @Operation(summary = "Запустить AI-агента для симуляции E2E-сценария")
     public Mono<List<AgentResult>> simulateUserBehavior(@Valid @RequestBody UserSimulationRequest request) {
-        return orchestratorService.invoke("user-behavior-simulation-pipeline", request.toAgentContext());
+        return orchestratorService.runPipeline("user-behavior-simulation-pipeline", request.toAgentContext());
     }
 }

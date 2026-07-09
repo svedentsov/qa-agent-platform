@@ -1,7 +1,7 @@
 package com.svedentsov.qa.optimization;
 
 import com.svedentsov.qa.agent.AgentContext;
-import com.svedentsov.qa.agent.AgentOrchestratorService;
+import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -21,13 +21,13 @@ import java.util.Map;
 @Tag(name = "Optimization Agents", description = "API для запуска анализа и оптимизации RAG-конвейера")
 public class RagOptimizationController {
 
-    private final AgentOrchestratorService orchestratorService;
+    private final AgentPipelineExecutionService orchestratorService;
     private final IndexOptimizerService indexOptimizerService;
 
     @PostMapping("/rag/suggest-improvements")
     @Operation(summary = "Проанализировать производительность RAG и предложить улучшения")
     public Mono<List<AgentResult>> suggestRagImprovements() {
-        return orchestratorService.invoke("rag-optimizer-pipeline", new AgentContext(Map.of()));
+        return orchestratorService.runPipeline("rag-optimizer-pipeline", new AgentContext(Map.of()));
     }
 
     @PostMapping("/index/run")

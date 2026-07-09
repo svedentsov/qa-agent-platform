@@ -619,11 +619,10 @@
 .messageMetaContainer {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-start;
+    gap: 0.5rem;
     width: 100%;
     margin-top: 0.25rem;
-    opacity: 0;
-    transition: opacity 0.2s ease-in-out;
     min-height: 32px;
 }
 
@@ -631,13 +630,25 @@
     justify-content: flex-start;
 }
 
-.messageWrapper:hover .messageMetaContainer,
-.messageWrapper:focus-within .messageMetaContainer {
-    opacity: 1;
+.messageTimestampContainer {
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 auto;
+    height: 32px;
+    opacity: 0;
+    pointer-events: none;
 }
 
-.metaVisible {
-    opacity: 1;
+.messageTimestamp {
+    display: inline-flex;
+    align-items: center;
+    height: 32px;
+    color: hsl(var(--muted-foreground));
+    font-size: 0.75rem;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: default;
+    user-select: none;
 }
 
 .messageActions {
@@ -646,6 +657,18 @@
     height: 32px;
     gap: 0;
     flex-shrink: 0;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.messageWrapper:hover .messageActions,
+.messageWrapper:focus-within .messageActions,
+.metaVisible .messageActions,
+.messageWrapper:hover .messageTimestampContainer,
+.messageWrapper:focus-within .messageTimestampContainer,
+.metaVisible .messageTimestampContainer {
+    opacity: 1;
+    pointer-events: auto;
 }
 
 .messageActions :global([class*="tooltipContainer"]) {

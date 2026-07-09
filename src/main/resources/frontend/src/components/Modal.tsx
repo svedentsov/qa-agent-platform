@@ -1,5 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type { FC, ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import styles from './Modal.module.css';
 
@@ -22,16 +23,70 @@ export const Modal: FC<ModalProps> = ({
   noPadding = false,
   footer 
 }) => {
+  const modalContentRef = useRef<HTMLDivElement>(null);
+  const previouslyFocusedRef = useRef<HTMLElement | null>(null);
+
   useEffect(() => {
+    const focusableSelector = [
+      'button:not([disabled])',
+      '[href]',
+      'input:not([disabled])',
+      'select:not([disabled])',
+      'textarea:not([disabled])',
+      '[tabindex]:not([tabindex="-1"])',
+    ].join(',');
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         onClose();
+        return;
+      }
+
+      if (e.key !== 'Tab' || !modalContentRef.current) {
+        return;
+      }
+
+      const focusableElements = Array.from(
+        modalContentRef.current.querySelectorAll<HTMLElement>(focusableSelector)
+      );
+
+      if (focusableElements.length === 0) {
+        e.preventDefault();
+        modalContentRef.current.focus();
+        return;
+      }
+
+      const firstElement = focusableElements[0];
+      const lastElement = focusableElements[focusableElements.length - 1];
+
+      if (e.shiftKey && document.activeElement === firstElement) {
+        e.preventDefault();
+        lastElement.focus();
+      } else if (!e.shiftKey && document.activeElement === lastElement) {
+        e.preventDefault();
+        firstElement.focus();
       }
     };
 
     if (isOpen) {
+      previouslyFocusedRef.current = document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
       document.addEventListener('keydown', handleKeyDown);
       document.body.style.overflow = 'hidden';
+
+      const focusTimer = window.setTimeout(() => {
+        const firstFocusable = modalContentRef.current?.querySelector<HTMLElement>(focusableSelector);
+        (firstFocusable ?? modalContentRef.current)?.focus();
+      }, 0);
+
+      return () => {
+        window.clearTimeout(focusTimer);
+        document.removeEventListener('keydown', handleKeyDown);
+        document.body.style.overflow = 'auto';
+        previouslyFocusedRef.current?.focus();
+        previouslyFocusedRef.current = null;
+      };
     }
 
     return () => {
@@ -44,11 +99,17 @@ export const Modal: FC<ModalProps> = ({
     return null;
   }
 
-  return (
+  if (typeof document === 'undefined') {
+    return null;
+  }
+
+  const modal = (
     <div className={styles.overlay} onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="modal-title">
       <div
+          ref={modalContentRef}
           className={styles.modalContent}
           onClick={(e) => e.stopPropagation()}
+          tabIndex={-1}
           style={maxWidth ? { maxWidth } : undefined}
       >
         <div className={styles.modalHeader}>
@@ -68,4 +129,6 @@ export const Modal: FC<ModalProps> = ({
       </div>
     </div>
   );
+
+  return createPortal(modal, document.body);
 };

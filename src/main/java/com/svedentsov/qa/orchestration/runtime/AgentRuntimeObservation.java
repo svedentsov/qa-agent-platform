@@ -1,5 +1,7 @@
 package com.svedentsov.qa.orchestration.runtime;
 
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
+
 import com.svedentsov.qa.orchestration.runtime.provider.AgentRuntimeProviderToolCallMetadata;
 
 import java.util.LinkedHashMap;
@@ -24,6 +26,9 @@ public record AgentRuntimeObservation(
         String plannerMessageContent
 ) {
 
+    /**
+     * Перечисляет допустимые значения Status для контура agent runtime.
+     */
     public enum Status {
         SUCCESS,
         FAILURE,

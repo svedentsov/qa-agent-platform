@@ -2,10 +2,10 @@ package com.svedentsov.qa.orchestration.runtime.provider;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.svedentsov.qa.orchestration.runtime.AgentRuntimeDecisionArgumentsSnapshot;
-import com.svedentsov.qa.orchestration.runtime.AgentRuntimeDecisionType;
-import com.svedentsov.qa.orchestration.runtime.AgentRuntimePlannerDecisionDto;
-import com.svedentsov.qa.orchestration.runtime.AgentRuntimePlannerRepairException;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionType;
+import com.svedentsov.qa.orchestration.runtime.planning.AgentRuntimePlannerDecisionDto;
+import com.svedentsov.qa.orchestration.runtime.planning.AgentRuntimePlannerRepairException;
 
 import java.util.List;
 import java.util.Locale;

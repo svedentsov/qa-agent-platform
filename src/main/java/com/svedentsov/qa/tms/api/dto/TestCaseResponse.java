@@ -13,7 +13,6 @@ public record TestCaseResponse(
         UUID id,
         UUID projectId,
         UUID sourceId,
-        UUID checklistDraftId,
         String title,
         String description,
         TestType type,
