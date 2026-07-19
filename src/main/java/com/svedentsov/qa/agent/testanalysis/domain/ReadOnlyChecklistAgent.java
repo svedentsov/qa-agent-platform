@@ -123,6 +123,9 @@ public class ReadOnlyChecklistAgent implements ToolAgent {
         if (taskIndex >= 0) {
             result = result.substring(taskIndex + "Задача:".length()).trim();
         }
+        if (containsMachineJson(result)) {
+            return result;
+        }
         return result
                 .replace("read-only", "только для чтения")
                 .replace("smoke/checklist", "проверочный чек-лист")
@@ -133,6 +136,12 @@ public class ReadOnlyChecklistAgent implements ToolAgent {
                 .replace("turn", "ход")
                 .replace("dryRun/approval", "пробный режим или подтверждение")
                 .replace("safety boundary", "граница безопасности");
+    }
+
+    private boolean containsMachineJson(String value) {
+        String candidate = text(value, "").trim();
+        return (candidate.startsWith("{") && candidate.endsWith("}"))
+                || candidate.matches("(?is).*\\b(?:payload|json|arguments|args|body)\\s*[:=]\\s*\\{.*");
     }
 
     private Optional<String> contextSummary(Map<String, Object> requestContext) {

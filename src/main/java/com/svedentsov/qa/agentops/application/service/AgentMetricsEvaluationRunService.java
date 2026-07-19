@@ -22,6 +22,7 @@ public class AgentMetricsEvaluationRunService {
     private final AgentMetricsDashboardService dashboardService;
     private final SupportQualityService supportQualityService;
     private final AgentOpsEvaluationRunRepository evaluationRunRepository;
+    private final AgentOpsActorResolver actorResolver;
 
     public Mono<AgentMetricsEvaluationRunResponse> startFromDashboard(AgentMetricsEvaluationRunRequest request) {
         if (request == null) {
@@ -31,7 +32,8 @@ public class AgentMetricsEvaluationRunService {
             return Mono.error(new IllegalArgumentException("packageCode is required"));
         }
         int limit = request.limit() <= 0 ? DEFAULT_LIMIT : request.limit();
-        return dashboardService.getDashboard(
+        return actorResolver.resolve(request.createdBy())
+                .flatMap(actor -> dashboardService.getDashboard(
                         request.projectId(),
                         request.modelVersionId(),
                         request.start(),
@@ -46,15 +48,16 @@ public class AgentMetricsEvaluationRunService {
                         0,
                         limit
                 )
-                .flatMap(response -> startRuns(request, response.agents()));
+                .flatMap(response -> startRuns(request, response.agents(), actor)));
     }
 
     private Mono<AgentMetricsEvaluationRunResponse> startRuns(
             AgentMetricsEvaluationRunRequest request,
-            List<AgentMetricsDashboardResponse.AgentMetricsRowDto> agents
+            List<AgentMetricsDashboardResponse.AgentMetricsRowDto> agents,
+            String actor
     ) {
         return Flux.fromIterable(agents == null ? List.of() : agents)
-                .concatMap(agent -> startRun(request, agent))
+                .concatMap(agent -> startRun(request, agent, actor))
                 .collectList()
                 .map(items -> AgentMetricsEvaluationRunResponse.builder()
                         .requestedAgents(items.size())
@@ -67,7 +70,8 @@ public class AgentMetricsEvaluationRunService {
 
     private Mono<AgentMetricsEvaluationRunResponse.RunItemDto> startRun(
             AgentMetricsEvaluationRunRequest request,
-            AgentMetricsDashboardResponse.AgentMetricsRowDto agent
+            AgentMetricsDashboardResponse.AgentMetricsRowDto agent,
+            String actor
     ) {
         if (agent.agentName() == null || agent.agentName().isBlank()) {
             return Mono.just(item(agent, "skipped", "agentName is missing", null));
@@ -95,7 +99,7 @@ public class AgentMetricsEvaluationRunService {
                                 .temperature(request.temperature())
                                 .periodStart(request.start())
                                 .periodEnd(request.end())
-                                .createdBy(request.createdBy())
+                                .createdBy(actor)
                                 .build())
                         .map(response -> item(agent, "created", "evaluation run created", response))
                         .onErrorResume(error -> Mono.just(item(agent, "failed", error.getMessage(), null)))));

@@ -5,7 +5,7 @@ import { ThinkingStep } from './ThinkingStep';
 import { StatusIndicator } from './StatusIndicator';
 import { Message } from '../../../types';
 import { WorkflowTraceSummary } from './WorkflowTraceSummary';
-import { asTraceArray } from './workflowTracePresentation';
+import { asTraceArray, mergedDetails, statusLabel, stringValue } from './workflowTracePresentation';
 import styles from './ThinkingThoughts.module.css';
 
 interface ThinkingThoughtsProps {
@@ -18,7 +18,29 @@ export const ThinkingThoughts: FC<ThinkingThoughtsProps> = ({ message, sessionId
     const [isOpen, setIsOpen] = useState(false);
 
     const steps = taskState ? taskState.thinkingSteps : (message.thinkingProcess || []);
-    const workflowTrace = taskState ? taskState.workflowTrace : (message.workflowTrace || []);
+    const persistedTrace = taskState ? taskState.workflowTrace : (message.workflowTrace || []);
+    const traceHasRuntimeStatus = message.runtimeStatus
+        ? persistedTrace.some(item => {
+            const details = mergedDetails(item.details);
+            return stringValue(details.runtimeStatus || details.status) === message.runtimeStatus;
+        })
+        : false;
+    const workflowTrace = message.runtimeStatus && !traceHasRuntimeStatus
+        ? [
+            ...persistedTrace,
+            {
+                event: 'agent_runtime_terminal',
+                title: `Итог агентского режима: ${statusLabel(message.runtimeStatus)}`,
+                details: {
+                    status: message.runtimeStatus,
+                    runtimeStatus: message.runtimeStatus,
+                },
+            },
+        ]
+        : persistedTrace;
+    const runId = [...workflowTrace].reverse()
+        .map(item => stringValue(mergedDetails(item.details).runId))
+        .find(Boolean);
     const isStreaming = !!taskState;
     const hasWorkflowTrace = workflowTrace.length > 0;
     const latestWorkflowTrace = workflowTrace[workflowTrace.length - 1];
@@ -50,11 +72,19 @@ export const ThinkingThoughts: FC<ThinkingThoughtsProps> = ({ message, sessionId
     }
 
     return (
-        <div className={styles.thinkingContainer}>
+        <div
+            className={styles.thinkingContainer}
+            data-testid="agent-runtime-trace"
+            data-run-id={runId || undefined}
+            data-task-id={message.taskId || undefined}
+            data-status={message.runtimeStatus || (isStreaming ? 'RUNNING' : undefined)}
+        >
             <button
                 className={styles.summary}
                 onClick={() => setIsOpen(!isOpen)}
                 type="button"
+                aria-label="Показать трассу агентского режима"
+                aria-expanded={isOpen}
             >
                 <div className={styles.summaryLeft}>
                     <span className={styles.summaryIconSlot} aria-hidden="true">
@@ -94,7 +124,12 @@ export const ThinkingThoughts: FC<ThinkingThoughtsProps> = ({ message, sessionId
                     )}
 
                     {hasWorkflowTrace && (
-                        <WorkflowTraceSummary trace={workflowTrace} messageTaskId={message.taskId} sessionId={sessionId} />
+                        <WorkflowTraceSummary
+                            trace={workflowTrace}
+                            messageTaskId={message.taskId}
+                            sessionId={sessionId}
+                            isStreaming={isStreaming}
+                        />
                     )}
                 </div>
             )}

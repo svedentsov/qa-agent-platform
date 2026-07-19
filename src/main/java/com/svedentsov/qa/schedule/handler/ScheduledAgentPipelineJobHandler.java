@@ -9,8 +9,10 @@ import com.svedentsov.qa.schedule.entity.ScheduledJob;
 import com.svedentsov.qa.schedule.model.JobExecutionResult;
 import com.svedentsov.qa.schedule.model.JobHandlerMetadata;
 import com.svedentsov.qa.schedule.model.ResultProducingJobHandler;
+import com.svedentsov.qa.schedule.model.ScheduleDefaults;
 import com.svedentsov.qa.schedule.model.ScheduleMappingLevel;
 import com.svedentsov.qa.schedule.model.ScheduleTargetType;
+import com.svedentsov.qa.shared.reactive.BackgroundTaskSupervisor;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
@@ -27,10 +29,16 @@ public class ScheduledAgentPipelineJobHandler implements ResultProducingJobHandl
 
     private final AgentPipelineExecutionService orchestratorService;
     private final ObjectMapper objectMapper;
+    private final BackgroundTaskSupervisor backgroundTaskSupervisor;
 
-    public ScheduledAgentPipelineJobHandler(AgentPipelineExecutionService orchestratorService, ObjectMapper objectMapper) {
+    public ScheduledAgentPipelineJobHandler(
+            AgentPipelineExecutionService orchestratorService,
+            ObjectMapper objectMapper,
+            BackgroundTaskSupervisor backgroundTaskSupervisor
+    ) {
         this.orchestratorService = orchestratorService;
         this.objectMapper = objectMapper;
+        this.backgroundTaskSupervisor = backgroundTaskSupervisor;
     }
 
     @Override
@@ -44,11 +52,17 @@ public class ScheduledAgentPipelineJobHandler implements ResultProducingJobHandl
 
         AgentContext context = new AgentContext(payload(job));
         if (targetType == ScheduleTargetType.AGENT) {
-            AgentResult result = orchestratorService.runSingleAgent(targetName, context).block();
+            AgentResult result = backgroundTaskSupervisor.await(
+                    "scheduled-agent:" + targetName,
+                    orchestratorService.runSingleAgent(targetName, context),
+                    executionTimeout(job));
             return fromAgentResult(startedAt, result);
         }
 
-        List<AgentResult> results = orchestratorService.runPipeline(targetName, context).block();
+        List<AgentResult> results = backgroundTaskSupervisor.await(
+                "scheduled-pipeline:" + targetName,
+                orchestratorService.runPipeline(targetName, context),
+                executionTimeout(job));
         return fromPipelineResults(startedAt, targetName, results == null ? List.of() : results);
     }
 
@@ -173,5 +187,12 @@ public class ScheduledAgentPipelineJobHandler implements ResultProducingJobHandl
 
     private long durationMs(Instant startedAt) {
         return Duration.between(startedAt, Instant.now()).toMillis();
+    }
+
+    private Duration executionTimeout(ScheduledJob job) {
+        long timeoutMs = job != null && job.getTimeoutMs() != null
+                ? job.getTimeoutMs()
+                : ScheduleDefaults.DEFAULT_TIMEOUT_MS;
+        return Duration.ofMillis(timeoutMs);
     }
 }

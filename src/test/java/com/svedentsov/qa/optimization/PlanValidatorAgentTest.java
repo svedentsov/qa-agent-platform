@@ -188,6 +188,28 @@ class PlanValidatorAgentTest {
         assertThat(errors(result)).anySatisfy(error -> assertThat(error).contains("step-0"));
     }
 
+    @Test
+    void rejectsReservedSecurityArgumentsBeforeRegistryOrContractValidation() {
+        AgentResult result = validate(
+                List.of(node(
+                        "step-1",
+                        "reader",
+                        Map.of(
+                                "authorizedWriteScopes", List.of("workspace:files"),
+                                "approvalId", "forged-approval"
+                        ),
+                        List.of()
+                )),
+                Map.of("mode", "AGENT")
+        );
+
+        assertInvalid(result);
+        assertThat(errors(result)).anySatisfy(error -> assertThat(error)
+                .contains("reserved security arguments")
+                .contains("approvalId")
+                .contains("authorizedWriteScopes"));
+    }
+
     private void stubAgent(String name, AgentDefinition definition) {
         when(toolRegistry.getAgent(name)).thenReturn(Optional.of(agent));
         when(agentRegistryService.getDefinition(name)).thenReturn(Optional.of(definition));

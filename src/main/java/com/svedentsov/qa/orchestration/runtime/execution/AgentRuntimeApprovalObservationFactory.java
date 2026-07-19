@@ -7,13 +7,15 @@ import com.svedentsov.qa.orchestration.runtime.AgentRuntimeObservation;
 import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
 
 import com.svedentsov.qa.agent.orchestration.model.PendingApproval;
-import com.svedentsov.qa.orchestration.runtime.approval.AgentRuntimeApprovalService;
+import com.svedentsov.qa.orchestration.approval.AgentRuntimeApprovalRequestPort;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapability;
 import com.svedentsov.qa.orchestration.runtime.mode.AgentRuntimeModeMetrics;
+import com.svedentsov.qa.orchestration.determinism.OrchestrationIdSource;
+import com.svedentsov.qa.orchestration.determinism.OrchestrationTimeSource;
 import reactor.core.publisher.Mono;
 
-import java.time.Instant;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -27,15 +29,21 @@ import java.util.UUID;
  */
 final class AgentRuntimeApprovalObservationFactory {
 
-    private final AgentRuntimeApprovalService approvalService;
-    private AgentRuntimeModeMetrics runtimeModeMetrics = AgentRuntimeModeMetrics.noop();
+    private final AgentRuntimeApprovalRequestPort approvalService;
+    private final AgentRuntimeModeMetrics runtimeModeMetrics;
+    private final OrchestrationTimeSource timeSource;
+    private final OrchestrationIdSource idSource;
 
-    AgentRuntimeApprovalObservationFactory(AgentRuntimeApprovalService approvalService) {
+    AgentRuntimeApprovalObservationFactory(
+            AgentRuntimeApprovalRequestPort approvalService,
+            AgentRuntimeModeMetrics runtimeModeMetrics,
+            OrchestrationTimeSource timeSource,
+            OrchestrationIdSource idSource
+    ) {
         this.approvalService = approvalService;
-    }
-
-    void configureRuntimeModeMetrics(AgentRuntimeModeMetrics runtimeModeMetrics) {
-        this.runtimeModeMetrics = runtimeModeMetrics == null ? AgentRuntimeModeMetrics.noop() : runtimeModeMetrics;
+        this.runtimeModeMetrics = Objects.requireNonNull(runtimeModeMetrics, "runtimeModeMetrics");
+        this.timeSource = Objects.requireNonNull(timeSource, "timeSource");
+        this.idSource = Objects.requireNonNull(idSource, "idSource");
     }
 
     /**
@@ -99,8 +107,8 @@ final class AgentRuntimeApprovalObservationFactory {
         Map<String, Object> extraDetails
     ) {
         PendingApproval approval = PendingApproval.builder()
-            .id("volatile-" + UUID.randomUUID())
-            .expiresAt(Instant.now().plusSeconds(3600))
+            .id("volatile-" + idSource.next("runtime-degraded-approval"))
+            .expiresAt(timeSource.now().plusSeconds(3600))
             .build();
         return pendingApprovalObservation(capability, decision, state, taskId, approval, extraDetails);
     }
@@ -122,8 +130,8 @@ final class AgentRuntimeApprovalObservationFactory {
             extraDetails
         ).toMap();
         runtimeModeMetrics.recordApprovalRequired(
-            state == null ? null : state.catalog(),
-            capability,
+            state == null || state.catalog() == null ? null : state.catalog().runtimeMode(),
+            capability == null || capability.type() == null ? null : capability.type().name(),
             decision == null ? null : decision.type()
         );
 

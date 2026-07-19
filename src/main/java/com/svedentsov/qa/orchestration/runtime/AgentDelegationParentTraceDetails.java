@@ -7,8 +7,8 @@ import java.util.Map;
  * Типизированная модель трассы для роли родителя и дочернего агента при делегировании.
  */
 record AgentDelegationParentTraceDetails(
-        boolean background,
-        boolean parallel
+    boolean background,
+    boolean parallel
 ) {
 
     Map<String, Object> toMap() {

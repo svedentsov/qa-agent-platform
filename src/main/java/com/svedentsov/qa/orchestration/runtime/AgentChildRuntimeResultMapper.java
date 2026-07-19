@@ -1,9 +1,8 @@
 package com.svedentsov.qa.orchestration.runtime;
 
-import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
-
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.orchestration.AgentResultText;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
 
 import java.util.List;
 import java.util.Map;
@@ -15,16 +14,16 @@ import java.util.UUID;
 final class AgentChildRuntimeResultMapper {
 
     AgentRuntimeObservation fromChildResult(
-            String target,
-            AgentResult result,
-            UUID parentExecutionId,
-            UUID childExecutionId
+        String target,
+        AgentResult result,
+        UUID parentExecutionId,
+        UUID childExecutionId
     ) {
         if (result == null) {
             return failure(
-                    "subagent:" + target,
-                    "Подагент не вернул результат.",
-                    AgentChildRuntimeObservationDetails.missingChildResult(target, parentExecutionId, childExecutionId)
+                "subagent:" + target,
+                "Подагент не вернул результат.",
+                AgentChildRuntimeObservationDetails.missingChildResult(target, parentExecutionId, childExecutionId)
             );
         }
         AgentRuntimeObservation.Status status = AgentRuntimeObservation.Status.FAILURE;
@@ -34,40 +33,40 @@ final class AgentChildRuntimeResultMapper {
             status = AgentRuntimeObservation.Status.PENDING_APPROVAL;
         }
         Map<String, Object> details = AgentChildRuntimeObservationDetails
-                .fromChildResult(target, result, parentExecutionId, childExecutionId)
-                .toMap();
+            .fromChildResult(target, result, parentExecutionId, childExecutionId)
+            .toMap();
         return new AgentRuntimeObservation(
-                "subagent:" + target,
-                status,
-                summaryOrStatus(result),
-                details
+            "subagent:" + target,
+            status,
+            summaryOrStatus(result),
+            details
         );
     }
 
     AgentRuntimeObservation fromChildRuntimeResult(
-            String target,
-            AgentRuntimeResult result,
-            UUID parentExecutionId,
-            UUID childExecutionId
+        String target,
+        AgentRuntimeResult result,
+        UUID parentExecutionId,
+        UUID childExecutionId
     ) {
         if (result == null) {
             return failure(
-                    "subagent:" + target,
-                    "Дочерняя среда выполнения не вернула результат.",
-                    AgentChildRuntimeObservationDetails.missingChildRuntimeResult(target, parentExecutionId, childExecutionId)
+                "subagent:" + target,
+                "Дочерняя среда выполнения не вернула результат.",
+                AgentChildRuntimeObservationDetails.missingChildRuntimeResult(target, parentExecutionId, childExecutionId)
             );
         }
         AgentRuntimeObservation lastObservation = lastObservation(result);
         AgentRuntimeObservation.Status status = childRuntimeStatus(result, lastObservation);
         String summary = childRuntimeSummary(result, lastObservation);
         Map<String, Object> details = AgentChildRuntimeObservationDetails
-                .fromChildRuntimeResult(target, result, lastObservation, parentExecutionId, childExecutionId)
-                .toMap();
+            .fromChildRuntimeResult(target, result, lastObservation, parentExecutionId, childExecutionId)
+            .toMap();
         return new AgentRuntimeObservation(
-                "subagent:" + target,
-                status,
-                summary,
-                details
+            "subagent:" + target,
+            status,
+            summary,
+            details
         );
     }
 
@@ -126,10 +125,10 @@ final class AgentChildRuntimeResultMapper {
 
     private AgentRuntimeObservation failure(String capabilityName, String summary, Map<String, Object> details) {
         return new AgentRuntimeObservation(
-                capabilityName,
-                AgentRuntimeObservation.Status.FAILURE,
-                summary,
-                details
+            capabilityName,
+            AgentRuntimeObservation.Status.FAILURE,
+            summary,
+            details
         );
     }
 

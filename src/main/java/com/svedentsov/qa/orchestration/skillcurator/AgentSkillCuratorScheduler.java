@@ -1,5 +1,6 @@
 package com.svedentsov.qa.orchestration.skillcurator;
 
+import com.svedentsov.qa.orchestration.runtime.OrchestrationBackgroundProcessSupervisor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -15,20 +16,20 @@ class AgentSkillCuratorScheduler {
 
     private final AgentSkillCuratorService curatorService;
     private final AgentSkillCuratorProperties properties;
+    private final OrchestrationBackgroundProcessSupervisor backgroundSupervisor;
 
     @Scheduled(cron = "${app.agent-skill-curator.cron:0 17 * * * *}")
     void run() {
         if (!properties.isEnabled() || !properties.isBackgroundEnabled()) {
             return;
         }
-        curatorService.runBackgroundCurator()
-                .doOnNext(report -> log.info(
-                        "Agent Skill Curator background run finished: scanned={}, candidates={}, proposals={}",
-                        report.scanned(),
-                        report.candidatesCreated(),
-                        report.proposalsCreated()
-                ))
-                .doOnError(error -> log.warn("Agent Skill Curator background run failed: {}", error.getMessage()))
-                .subscribe();
+        backgroundSupervisor.launch(
+                "agent-skill-curator",
+                curatorService.runBackgroundCurator()
+                        .doOnNext(report -> log.info(
+                                "Agent Skill Curator background run finished: scanned={}, candidates={}, proposals={}",
+                                report.scanned(), report.candidatesCreated(), report.proposalsCreated()))
+                        .then()
+        );
     }
 }

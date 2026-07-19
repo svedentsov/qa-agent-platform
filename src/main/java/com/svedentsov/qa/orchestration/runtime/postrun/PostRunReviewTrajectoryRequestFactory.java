@@ -1,11 +1,6 @@
 package com.svedentsov.qa.orchestration.runtime.postrun;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.svedentsov.qa.orchestration.runtime.AgentRuntimeJsonTracePayload;
-import com.svedentsov.qa.orchestration.runtime.AgentRuntimeTraceEvent;
-import com.svedentsov.qa.orchestration.runtime.trajectory.AgentRuntimeTrajectory;
-import io.r2dbc.postgresql.codec.Json;
-import lombok.RequiredArgsConstructor;
+import com.svedentsov.qa.orchestration.improvement.contract.CompletedRunEvidence;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -16,24 +11,27 @@ import java.util.Map;
  * Описывает вложенный компонент Post Run Review Trajectory Request Factory, используемый в контуре post-run анализа agent runtime.
  */
 @Component
-@RequiredArgsConstructor
 public class PostRunReviewTrajectoryRequestFactory {
 
     private static final String SOURCE_AGENT_RUNTIME = "agent_runtime";
     private static final String SOURCE_TASK_BOARD = "agent_task_board";
     private static final String SOURCE_BACKGROUND_DELEGATION = "background_delegation";
     private static final String SOURCE_SCHEDULED_AGENT = "scheduled_agent";
+    private static final String EVENT_TASK_BOARD_RESULT = "agent_task_board_result_reentered";
+    private static final String EVENT_BACKGROUND_RESULT = "agent_background_child_result_reentered";
+    private static final String EVENT_SCHEDULED_RESULT = "scheduled_agent_runtime_result";
+    private static final String EVENT_SCHEDULED_INCOMPLETE = "scheduled_agent_runtime_incomplete";
+    private static final String EVENT_NO_AGENT = "scheduled_no_agent_execution";
+    private static final String EVENT_NO_AGENT_FAILED = "scheduled_no_agent_execution_failed";
 
-    private final ObjectMapper objectMapper;
-
-    public PostRunReviewRequest fromTrajectory(AgentRuntimeTrajectory trajectory) {
-        if (trajectory == null || trajectory.getId() == null) {
+    public PostRunReviewRequest fromTrajectory(CompletedRunEvidence trajectory) {
+        if (trajectory == null || trajectory.trajectoryId() == null) {
             throw new IllegalArgumentException("Saved trajectory is required for post-run review request");
         }
-        List<Map<String, Object>> trace = parseTrace(trajectory.getTraceJson());
+        List<Map<String, Object>> trace = trajectory.trace();
         return new PostRunReviewRequest(
-                trajectory.getId(),
-                trajectory.getTaskId(),
+                trajectory.trajectoryId(),
+                trajectory.sourceTaskId(),
                 firstText(trace, "tenantId"),
                 firstText(trace, "projectId"),
                 firstText(trace, "workspaceId"),
@@ -45,36 +43,28 @@ public class PostRunReviewTrajectoryRequestFactory {
         );
     }
 
-    boolean isNoAgentScheduledTrace(AgentRuntimeTrajectory trajectory) {
-        return parseTrace(trajectory == null ? null : trajectory.getTraceJson()).stream()
+    public boolean isNoAgentScheduledTrace(CompletedRunEvidence trajectory) {
+        return (trajectory == null ? List.<Map<String, Object>>of() : trajectory.trace()).stream()
                 .map(this::eventName)
-                .anyMatch(event -> AgentRuntimeTraceEvent.SCHEDULED_NO_AGENT_EXECUTION.equals(event)
-                        || AgentRuntimeTraceEvent.SCHEDULED_NO_AGENT_EXECUTION_FAILED.equals(event));
+                .anyMatch(event -> EVENT_NO_AGENT.equals(event) || EVENT_NO_AGENT_FAILED.equals(event));
     }
 
-    private List<Map<String, Object>> parseTrace(Json traceJson) {
-        if (traceJson == null || traceJson.asString() == null || traceJson.asString().isBlank()) {
-            return List.of();
-        }
-        return AgentRuntimeJsonTracePayload.parseOrEmpty(traceJson.asString(), objectMapper);
-    }
-
-    private String sessionId(AgentRuntimeTrajectory trajectory, List<Map<String, Object>> trace) {
-        if (trajectory.getSessionId() != null) {
-            return trajectory.getSessionId().toString();
+    private String sessionId(CompletedRunEvidence trajectory, List<Map<String, Object>> trace) {
+        if (trajectory.sessionId() != null) {
+            return trajectory.sessionId().toString();
         }
         return firstText(trace, "sessionId");
     }
 
     private String source(List<Map<String, Object>> trace) {
-        if (hasEvent(trace, AgentRuntimeTraceEvent.AGENT_TASK_BOARD_RESULT_REENTERED)) {
+        if (hasEvent(trace, EVENT_TASK_BOARD_RESULT)) {
             return SOURCE_TASK_BOARD;
         }
-        if (hasEvent(trace, AgentRuntimeTraceEvent.AGENT_BACKGROUND_CHILD_RESULT_REENTERED)) {
+        if (hasEvent(trace, EVENT_BACKGROUND_RESULT)) {
             return SOURCE_BACKGROUND_DELEGATION;
         }
-        if (hasEvent(trace, AgentRuntimeTraceEvent.SCHEDULED_AGENT_RUNTIME_RESULT)
-                || hasEvent(trace, AgentRuntimeTraceEvent.SCHEDULED_AGENT_RUNTIME_INCOMPLETE)) {
+        if (hasEvent(trace, EVENT_SCHEDULED_RESULT)
+                || hasEvent(trace, EVENT_SCHEDULED_INCOMPLETE)) {
             return SOURCE_SCHEDULED_AGENT;
         }
         String requestSource = firstText(trace, "requestSource");

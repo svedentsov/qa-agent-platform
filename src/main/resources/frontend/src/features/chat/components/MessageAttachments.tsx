@@ -1,4 +1,4 @@
-import React, { FC } from 'react';
+import { FC } from 'react';
 import { FileText, Book } from 'lucide-react';
 import styles from './MessageAttachments.module.css';
 
@@ -14,18 +14,10 @@ interface MessageAttachmentsProps {
 
 export const getAttachmentHref = (attachment: Attachment): string => {
     if (attachment.type === 'KNOWLEDGE') {
-        return `/knowledge/${encodeURIComponent(attachment.id)}`;
+        return `/knowledge/${encodeURIComponent(attachment.id)}?view=attachment`;
     }
 
-    return `/knowledge/files/${encodeURIComponent(attachment.id)}`;
-};
-
-const openAttachmentInNewTab = (event: React.MouseEvent<HTMLAnchorElement>, attachment: Attachment) => {
-    event.preventDefault();
-    const openedWindow = window.open(getAttachmentHref(attachment), '_blank');
-    if (openedWindow) {
-        openedWindow.opener = null;
-    }
+    return `/knowledge/files/${encodeURIComponent(attachment.id)}?view=attachment`;
 };
 
 export const MessageAttachments: FC<MessageAttachmentsProps> = ({ attachments }) => {
@@ -40,7 +32,6 @@ export const MessageAttachments: FC<MessageAttachmentsProps> = ({ attachments })
                     target="_blank"
                     rel="noopener noreferrer"
                     className={styles.attachmentLink}
-                    onClick={(event) => openAttachmentInNewTab(event, at)}
                 >
                     {at.type === 'FILE' ? <FileText className={styles.icon} /> : <Book className={styles.icon} />}
                     <span>{at.name}</span>

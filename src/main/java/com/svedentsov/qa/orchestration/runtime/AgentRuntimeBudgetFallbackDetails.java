@@ -7,9 +7,9 @@ import java.util.Map;
  * Детали раннего резервного сценария, когда запрос превышает оценочный токен-бюджет агентской среды.
  */
 final record AgentRuntimeBudgetFallbackDetails(
-        boolean budgetExhausted,
-        boolean tokenBudgetExceeded,
-        AgentRuntimeBudget budget
+    boolean budgetExhausted,
+    boolean tokenBudgetExceeded,
+    AgentRuntimeBudget budget
 ) {
 
     static AgentRuntimeBudgetFallbackDetails exceeded(AgentRuntimeBudget budget) {

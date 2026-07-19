@@ -1,6 +1,7 @@
 package com.svedentsov.qa.rag.pipeline.steps;
 
-import com.svedentsov.qa.orchestration.dto.UniversalResponse;
+import com.svedentsov.qa.assistant.contract.AssistantStreamEvent;
+import com.svedentsov.qa.assistant.contract.AssistantTaskEventPort;
 import com.svedentsov.qa.rag.pipeline.RagFlowContext;
 import com.svedentsov.qa.rag.pipeline.RagPipelineStep;
 import com.svedentsov.qa.shared.llm.LlmClient;
@@ -28,6 +29,7 @@ public class ContextualCompressionStep implements RagPipelineStep {
     private final LlmClient llmClient;
     private final PromptService promptService;
     private final TaskLifecycleService taskLifecycleService;
+    private final AssistantTaskEventPort taskEventPort;
 
     @Override
     public Mono<RagFlowContext> process(RagFlowContext context) {
@@ -37,22 +39,21 @@ public class ContextualCompressionStep implements RagPipelineStep {
             return Mono.just(context.withCompressedContext(""));
         }
         log.info("ContextualCompressionStep: сжатие {} найденных документов...", searchDocs.size());
-        taskLifecycleService.getActiveTaskForSession(context.sessionId())
-                .doOnNext(task -> taskLifecycleService.emitEvent(task.getId(), new UniversalResponse.StatusUpdate("Сжимаю результаты поиска...")))
-                .subscribe();
         String docsForCompression = searchDocs.stream()
                 .map(doc -> String.format("<doc id=\"%s\">\n%s\n</doc>",
                         doc.getMetadata().get("chunkId"), doc.getText()))
                 .collect(Collectors.joining("\n\n"));
-        return promptService.renderAsync("contextCompressorPrompt", Map.of(
-                "question", context.originalQuery(),
-                "documents", docsForCompression
-        )).flatMap(promptString ->
-                llmClient.callChat(new Prompt(promptString), ModelCapability.FASTEST, false)
-                        .map(tuple -> {
-                            log.info("ContextualCompressionStep: поиск успешно сжат.");
-                            return context.withCompressedContext(tuple.getT1());
-                        })
-        );
+        return taskLifecycleService.getActiveTaskForSession(context.sessionId())
+                .doOnNext(task -> taskEventPort.emit(task.getId(), new AssistantStreamEvent.StatusUpdate("Сжимаю результаты поиска...")))
+                .then(Mono.defer(() -> promptService.renderAsync("contextCompressorPrompt", Map.of(
+                        "question", context.originalQuery(),
+                        "documents", docsForCompression
+                )).flatMap(promptString ->
+                        llmClient.callChat(new Prompt(promptString), ModelCapability.FASTEST, false)
+                                .map(tuple -> {
+                                    log.info("ContextualCompressionStep: поиск успешно сжат.");
+                                    return context.withCompressedContext(tuple.getT1());
+                                })
+                )));
     }
 }

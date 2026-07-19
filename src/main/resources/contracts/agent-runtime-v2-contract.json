@@ -1,0 +1,513 @@
+{
+  "contractId": "agent-runtime-v2",
+  "contractVersion": "2.2.0",
+  "formatVersion": 1,
+  "statusContracts": {
+    "run": {
+      "field": "status",
+      "values": [
+        {
+          "name": "COMPLETED",
+          "successful": true,
+          "terminal": true
+        },
+        {
+          "name": "PENDING_APPROVAL",
+          "successful": false,
+          "terminal": false
+        },
+        {
+          "name": "CONTROLLED_STOP",
+          "successful": false,
+          "terminal": true
+        },
+        {
+          "name": "PROVIDER_ERROR",
+          "successful": false,
+          "terminal": true
+        },
+        {
+          "name": "BUDGET_EXHAUSTED",
+          "successful": false,
+          "terminal": true
+        },
+        {
+          "name": "TIMEOUT",
+          "successful": false,
+          "terminal": true
+        },
+        {
+          "name": "CANCELLED",
+          "successful": false,
+          "terminal": true
+        },
+        {
+          "name": "INCOMPLETE",
+          "successful": false,
+          "terminal": true
+        },
+        {
+          "name": "FAILED",
+          "successful": false,
+          "terminal": true
+        }
+      ],
+      "legacyMappings": [
+        {
+          "namespace": "trajectory",
+          "legacyName": "FALLBACK",
+          "canonicalName": "CONTROLLED_STOP"
+        },
+        {
+          "namespace": "trajectory",
+          "legacyName": "RECOVERABLE_FAILURE",
+          "canonicalName": "INCOMPLETE"
+        },
+        {
+          "namespace": "observation",
+          "legacyName": "SUCCESS",
+          "canonicalName": "COMPLETED"
+        },
+        {
+          "namespace": "observation",
+          "legacyName": "FAILURE",
+          "canonicalName": "FAILED"
+        },
+        {
+          "namespace": "observation",
+          "legacyName": "UNSUPPORTED",
+          "canonicalName": "INCOMPLETE"
+        }
+      ]
+    },
+    "source": {
+      "field": "status",
+      "values": [
+        "UPLOADED",
+        "EXTRACTING",
+        "INDEXING",
+        "READY",
+        "FAILED",
+        "QUARANTINED",
+        "DELETED"
+      ]
+    }
+  },
+  "failureCodes": {
+    "source": [
+      {
+        "code": "SOURCE_NOT_BOUND",
+        "publicCode": "SOURCE_NOT_BOUND"
+      },
+      {
+        "code": "SOURCE_NOT_READY",
+        "publicCode": "SOURCE_NOT_READY"
+      },
+      {
+        "code": "SOURCE_NOT_FOUND",
+        "publicCode": "SOURCE_NOT_FOUND"
+      },
+      {
+        "code": "SOURCE_FORBIDDEN",
+        "publicCode": "SOURCE_NOT_FOUND",
+        "auditOnly": true
+      },
+      {
+        "code": "SOURCE_AMBIGUOUS",
+        "publicCode": "SOURCE_AMBIGUOUS"
+      },
+      {
+        "code": "SOURCE_GONE",
+        "publicCode": "SOURCE_GONE"
+      },
+      {
+        "code": "EXTRACTION_FAILED",
+        "publicCode": "EXTRACTION_FAILED"
+      },
+      {
+        "code": "INDEXING_FAILED",
+        "publicCode": "INDEXING_FAILED"
+      },
+      {
+        "code": "NO_RELEVANT_CHUNK",
+        "publicCode": "NO_RELEVANT_CHUNK"
+      },
+      {
+        "code": "STALE_SOURCE_VERSION",
+        "publicCode": "STALE_SOURCE_VERSION"
+      },
+      {
+        "code": "PAYLOAD_TOO_LARGE",
+        "publicCode": "PAYLOAD_TOO_LARGE"
+      }
+    ],
+    "contextPacket": [
+      "CONTEXT_PACKET_MISSING",
+      "CONTEXT_PACKET_KEY_NOT_CONFIGURED",
+      "CONTEXT_PACKET_UNKNOWN_KEY",
+      "CONTEXT_PACKET_INVALID_SIGNATURE",
+      "CONTEXT_PACKET_EXPIRED",
+      "CONTEXT_PACKET_UNSUPPORTED_VERSION",
+      "CONTEXT_PACKET_COORDINATES_INCOMPLETE",
+      "CONTEXT_PACKET_COORDINATE_MISMATCH",
+      "CONTEXT_PACKET_SCOPE_EXPANSION",
+      "CONTEXT_PACKET_BUDGET_EXHAUSTED",
+      "CONTEXT_PACKET_INVALID_PAYLOAD",
+      "CONTEXT_PACKET_ACL_REVALIDATION_REQUIRED",
+      "CONTEXT_PACKET_REPLAY_DETECTED",
+      "CONTEXT_PACKET_REPLAY_PROTECTION_UNAVAILABLE",
+      "CONTEXT_PACKET_RECOVERY_UNAVAILABLE"
+    ],
+    "sourceTool": [
+      {
+        "code": "INVALID_ARGUMENTS",
+        "repairable": true,
+        "retryable": false
+      },
+      {
+        "code": "CORRELATION_REQUIRED",
+        "repairable": false,
+        "retryable": false
+      },
+      {
+        "code": "RETRIEVAL_UNAVAILABLE",
+        "repairable": true,
+        "retryable": true
+      },
+      {
+        "code": "EVIDENCE_COMMIT_FAILED",
+        "repairable": false,
+        "retryable": true
+      }
+    ],
+    "nativeTranscript": [
+      "TRANSCRIPT_DISABLED",
+      "REPOSITORY_UNAVAILABLE",
+      "CORRELATION_REQUIRED",
+      "INVALID_TRANSCRIPT",
+      "PAYLOAD_TOO_LARGE",
+      "CHECKPOINT_CONFLICT",
+      "TOOL_PAIR_MISSING",
+      "RECOVERY_ACTION_REQUIRED",
+      "RECOVERY_LEASE_UNAVAILABLE",
+      "TOOLSET_CHANGED"
+    ]
+  },
+  "coreSourceTools": {
+    "alwaysVisible": true,
+    "deferrable": false,
+    "requiresApproval": false,
+    "readOnly": true,
+    "successfulSourceCountMinimum": 1,
+    "trustBoundary": "UNTRUSTED_SOURCE_CONTENT",
+    "resolutionOrder": [
+      "EXPLICIT_SOURCE_VERSION",
+      "EXACT_NORMALIZED_NAME_OR_ALIAS",
+      "UNIQUE_ACCEPTED_BRANCH_TURN",
+      "UNIQUE_AUTHORIZED_ACCEPTED_TURN"
+    ],
+    "retrievalMethods": [
+      "SOURCE_READ",
+      "FTS",
+      "VECTOR",
+      "RAW"
+    ],
+    "tools": [
+      {
+        "providerName": "source_list",
+        "runtimeDecisionType": "SOURCE_LIST",
+        "required": ["limit"],
+        "additionalProperties": false
+      },
+      {
+        "providerName": "source_resolve",
+        "runtimeDecisionType": "SOURCE_RESOLVE",
+        "required": [],
+        "additionalProperties": false
+      },
+      {
+        "providerName": "source_read",
+        "runtimeDecisionType": "SOURCE_READ",
+        "required": ["maxBytes", "maxTokens"],
+        "additionalProperties": false,
+        "commitsEvidenceBeforeContinuation": true
+      },
+      {
+        "providerName": "source_search",
+        "runtimeDecisionType": "SOURCE_SEARCH",
+        "required": ["query", "limit", "maxBytes", "maxTokens"],
+        "additionalProperties": false,
+        "commitsEvidenceBeforeContinuation": true
+      }
+    ]
+  },
+  "nativeTranscript": {
+    "enabledByDefault": false,
+    "startupRecoveryEnabledByDefault": false,
+    "schemaVersion": "1.0",
+    "appendOnlyEvents": true,
+    "decisionPendingBeforeExecution": true,
+    "observationAndCheckpointAtomic": true,
+    "orderedToolPairs": true,
+    "exactCoordinates": ["runId", "sessionId", "branchId", "turnId", "taskId", "toolCallId"],
+    "eventTypes": [
+      "RUN_STARTED",
+      "DECISION_PENDING",
+      "OBSERVATION_COMMITTED",
+      "PLANNER_REPAIR_COMMITTED",
+      "PROVIDER_FAILURE_COMMITTED",
+      "RUN_TERMINAL",
+      "RECOVERY_ACTION_REQUIRED"
+    ],
+    "automaticRecoverySafety": ["PURE_READ", "IDEMPOTENT_READ"],
+    "ambiguousSideEffectStatus": "RECOVERY_ACTION_REQUIRED",
+    "payloadBytesMaximum": 65536,
+    "seedBytesMaximum": 131072,
+    "providerUsageBytesMaximum": 8192,
+    "forbiddenPersistedKeys": [
+      "secret", "password", "token", "authorization", "apiKey",
+      "storageUri", "storagePath", "storageKey", "filePath",
+      "owner", "ownerId", "internalAcl", "internalAccess", "internalPermissions"
+    ]
+  },
+  "correlation": {
+    "requiredTurnTraceFields": [
+      "sessionId",
+      "branchId",
+      "turnId",
+      "taskId",
+      "runId"
+    ],
+    "requiredToolEventFields": [
+      "toolCallId"
+    ],
+    "optionalExecutionFields": [
+      "executionId",
+      "workspaceId"
+    ],
+    "lineageFields": [
+      "sourceId",
+      "versionId"
+    ]
+  },
+  "schemas": {
+    "RunEnvelope": {
+      "required": [
+        "runId",
+        "sessionId",
+        "branchId",
+        "turnId",
+        "taskId",
+        "status",
+        "startedAt"
+      ],
+      "fields": {
+        "runId": {"type": "string", "format": "uuid"},
+        "sessionId": {"type": "string", "format": "uuid"},
+        "branchId": {"type": "string", "format": "uuid"},
+        "turnId": {"type": "string", "format": "uuid"},
+        "taskId": {"type": "string", "format": "uuid"},
+        "executionId": {"type": ["string", "null"], "format": "uuid"},
+        "workspaceId": {"type": ["string", "null"], "format": "uuid"},
+        "status": {"type": "string", "ref": "statusContracts.run"},
+        "failureCode": {"type": ["string", "null"]},
+        "startedAt": {"type": "string", "format": "date-time"},
+        "finishedAt": {"type": ["string", "null"], "format": "date-time"}
+      }
+    },
+    "SourceHandle": {
+      "required": [
+        "sourceId",
+        "versionId",
+        "displayName",
+        "aliases",
+        "contentHash",
+        "mimeType",
+        "size",
+        "status",
+        "createdAt"
+      ],
+      "fields": {
+        "sourceId": {"type": "string", "format": "uuid"},
+        "versionId": {"type": "string", "format": "uuid"},
+        "displayName": {"type": "string"},
+        "aliases": {"type": "array", "items": "string"},
+        "contentHash": {"type": "string"},
+        "mimeType": {"type": "string"},
+        "size": {"type": "integer", "format": "int64", "minimum": 0},
+        "status": {"type": "string", "ref": "statusContracts.source"},
+        "failureCode": {"type": ["string", "null"], "ref": "failureCodes.source"},
+        "failureMessage": {"type": ["string", "null"]},
+        "createdAt": {"type": "string", "format": "date-time"},
+        "readyAt": {"type": ["string", "null"], "format": "date-time"}
+      }
+    },
+    "InternalSourceRecord": {
+      "required": [
+        "sourceId",
+        "versionId",
+        "ownerId",
+        "contentHash",
+        "storageUri",
+        "status",
+        "createdAt"
+      ],
+      "fields": {
+        "sourceId": {"type": "string", "format": "uuid"},
+        "versionId": {"type": "string", "format": "uuid"},
+        "ownerId": {"type": "string"},
+        "tenantId": {"type": ["string", "null"]},
+        "projectId": {"type": ["string", "null"], "format": "uuid"},
+        "spaceId": {"type": ["string", "null"]},
+        "contentHash": {"type": "string"},
+        "storageUri": {"type": "string", "format": "uri"},
+        "status": {"type": "string", "ref": "statusContracts.source"},
+        "failureCode": {"type": ["string", "null"], "ref": "failureCodes.source"},
+        "createdAt": {"type": "string", "format": "date-time"}
+      }
+    },
+    "SessionArtifactBinding": {
+      "required": [
+        "sessionId",
+        "branchId",
+        "turnId",
+        "sourceId",
+        "versionId",
+        "bindingType",
+        "aliasAtBindTime",
+        "boundBy",
+        "active",
+        "createdAt"
+      ],
+      "fields": {
+        "sessionId": {"type": "string", "format": "uuid"},
+        "branchId": {"type": "string", "format": "uuid"},
+        "turnId": {"type": "string", "format": "uuid"},
+        "sourceId": {"type": "string", "format": "uuid"},
+        "versionId": {"type": "string", "format": "uuid"},
+        "bindingType": {"type": "string", "values": ["EXPLICIT", "INHERITED", "RESOLVED"]},
+        "aliasAtBindTime": {"type": "string"},
+        "boundBy": {"type": "string", "values": ["USER", "SYSTEM", "TOOL"]},
+        "active": {"type": "boolean"},
+        "createdAt": {"type": "string", "format": "date-time"},
+        "lastUsedAt": {"type": ["string", "null"], "format": "date-time"}
+      }
+    },
+    "EvidenceRecord": {
+      "required": [
+        "evidenceId",
+        "runId",
+        "iteration",
+        "toolCallId",
+        "sourceId",
+        "versionId",
+        "chunkId",
+        "contentHash",
+        "excerpt",
+        "excerptHash",
+        "retrievalMethod",
+        "recordedAt"
+      ],
+      "fields": {
+        "evidenceId": {"type": "string", "format": "uuid"},
+        "runId": {"type": "string", "format": "uuid"},
+        "sessionId": {"type": ["string", "null"], "format": "uuid"},
+        "branchId": {"type": ["string", "null"], "format": "uuid"},
+        "turnId": {"type": ["string", "null"], "format": "uuid"},
+        "iteration": {"type": "integer", "minimum": 0},
+        "toolCallId": {"type": "string", "format": "uuid"},
+        "sourceId": {"type": "string", "format": "uuid"},
+        "versionId": {"type": "string", "format": "uuid"},
+        "chunkId": {"type": "string"},
+        "contentHash": {"type": "string"},
+        "excerpt": {"type": "string"},
+        "excerptHash": {"type": "string"},
+        "retrievalMethod": {"type": "string"},
+        "score": {"type": ["number", "null"]},
+        "metadata": {"type": "object"},
+        "recordedAt": {"type": "string", "format": "date-time"}
+      }
+    },
+    "Citation": {
+      "required": [
+        "citationId",
+        "assistantMessageId",
+        "ordinal",
+        "evidenceId",
+        "sourceId",
+        "versionId",
+        "chunkId",
+        "contentHash"
+      ],
+      "fields": {
+        "citationId": {"type": "string", "format": "uuid"},
+        "assistantMessageId": {"type": "string", "format": "uuid"},
+        "ordinal": {"type": "integer", "minimum": 0},
+        "evidenceId": {"type": "string", "format": "uuid"},
+        "sourceId": {"type": "string", "format": "uuid"},
+        "versionId": {"type": "string", "format": "uuid"},
+        "chunkId": {"type": "string"},
+        "contentHash": {"type": "string"},
+        "excerpt": {"type": ["string", "null"]}
+      }
+    },
+    "ContextPacket": {
+      "required": [
+        "schemaVersion",
+        "packetId",
+        "purpose",
+        "keyId",
+        "issuedAt",
+        "expiresAt",
+        "integritySignature",
+        "sessionId",
+        "branchId",
+        "turnId",
+        "taskId",
+        "parentRunId",
+        "delegationParentId",
+        "parentToolCallId",
+        "delegatedTarget",
+        "requestedDeliverable",
+        "decisionDigest",
+        "allowedSources",
+        "evidence",
+        "aclScope",
+        "capabilityScope",
+        "toolsetScope",
+        "remainingBudget",
+        "allowScopeExpansion"
+      ],
+      "fields": {
+        "schemaVersion": {"type": "string", "values": ["1.0", "2.0"]},
+        "packetId": {"type": "string", "format": "uuid"},
+        "purpose": {"type": "string", "values": ["DELEGATION", "APPROVAL_RESUME"]},
+        "keyId": {"type": "string"},
+        "issuedAt": {"type": "string", "format": "date-time"},
+        "expiresAt": {"type": "string", "format": "date-time"},
+        "integritySignature": {"type": "string"},
+        "sessionId": {"type": "string", "format": "uuid"},
+        "branchId": {"type": "string", "format": "uuid"},
+        "turnId": {"type": "string", "format": "uuid"},
+        "taskId": {"type": "string", "format": "uuid"},
+        "parentRunId": {"type": "string", "format": "uuid"},
+        "parentExecutionId": {"type": ["string", "null"], "format": "uuid"},
+        "delegationParentId": {"type": "string", "format": "uuid"},
+        "parentToolCallId": {"type": "string", "format": "uuid"},
+        "childExecutionId": {"type": ["string", "null"], "format": "uuid"},
+        "workspaceId": {"type": ["string", "null"], "format": "uuid"},
+        "delegatedTarget": {"type": "string"},
+        "requestedDeliverable": {"type": "string"},
+        "requestModelName": {"type": "string"},
+        "decisionDigest": {"type": "string", "format": "sha256"},
+        "allowedSources": {"type": "array", "items": "ContextPacket.SourceGrant"},
+        "evidence": {"type": "array", "items": "ContextPacket.EvidenceGrant"},
+        "aclScope": {"type": "object"},
+        "capabilityScope": {"type": "array", "items": "string"},
+        "toolsetScope": {"type": "array", "items": "string"},
+        "remainingBudget": {"type": "object"},
+        "allowScopeExpansion": {"type": "boolean", "const": false}
+      }
+    }
+  }
+}

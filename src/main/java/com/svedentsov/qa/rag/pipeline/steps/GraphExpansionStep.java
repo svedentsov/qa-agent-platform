@@ -1,7 +1,8 @@
 package com.svedentsov.qa.rag.pipeline.steps;
 
+import com.svedentsov.qa.assistant.contract.AssistantStreamEvent;
+import com.svedentsov.qa.assistant.contract.AssistantTaskEventPort;
 import com.svedentsov.qa.optimization.GraphContextExpanderService;
-import com.svedentsov.qa.orchestration.dto.UniversalResponse;
 import com.svedentsov.qa.rag.pipeline.RagFlowContext;
 import com.svedentsov.qa.rag.pipeline.RagPipelineStep;
 import com.svedentsov.qa.shared.config.properties.AppProperties;
@@ -20,10 +21,17 @@ public class GraphExpansionStep implements RagPipelineStep {
 
     private final GraphContextExpanderService expanderService;
     private final TaskLifecycleService taskLifecycleService;
+    private final AssistantTaskEventPort taskEventPort;
 
-    public GraphExpansionStep(GraphContextExpanderService expanderService, AppProperties appProperties, TaskLifecycleService taskLifecycleService) {
+    public GraphExpansionStep(
+            GraphContextExpanderService expanderService,
+            AppProperties appProperties,
+            TaskLifecycleService taskLifecycleService,
+            AssistantTaskEventPort taskEventPort
+    ) {
         this.expanderService = expanderService;
         this.taskLifecycleService = taskLifecycleService;
+        this.taskEventPort = taskEventPort;
         if (appProperties.expansion().graph().enabled()) {
             log.info("Активирован шаг конвейера: GraphExpansionStep");
         }
@@ -36,11 +44,9 @@ public class GraphExpansionStep implements RagPipelineStep {
         }
         log.info("Шаг [27] Graph Expansion: расширение контекста через Граф Знаний...");
 
-        taskLifecycleService.getActiveTaskForSession(context.sessionId())
-                .doOnNext(task -> taskLifecycleService.emitEvent(task.getId(), new UniversalResponse.StatusUpdate("Ищу связи в графе знаний...")))
-                .subscribe();
-
-        return expanderService.expand(context.rerankedDocuments())
-                .map(context::withRerankedDocuments);
+        return taskLifecycleService.getActiveTaskForSession(context.sessionId())
+                .doOnNext(task -> taskEventPort.emit(task.getId(), new AssistantStreamEvent.StatusUpdate("Ищу связи в графе знаний...")))
+                .then(Mono.defer(() -> expanderService.expand(context.rerankedDocuments())
+                        .map(context::withRerankedDocuments)));
     }
 }

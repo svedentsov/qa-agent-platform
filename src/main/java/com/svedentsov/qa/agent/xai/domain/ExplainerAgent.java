@@ -13,6 +13,7 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
@@ -50,6 +51,7 @@ public class ExplainerAgent implements ToolAgent {
         Map<String, Object> payload = payload(context);
         String question = question(payload);
         Object requestContext = requestContext(payload);
+        String modelName = nullableText(payload.get("modelName"));
         if (requestContext == null) {
             requestContext = Map.of("notice", "Контекст не передан.");
         }
@@ -62,13 +64,18 @@ public class ExplainerAgent implements ToolAgent {
             return promptService.renderAsync("explainerAgentPrompt", Map.of(
                             "question", question,
                             "contextJson", contextAsJson
-                    )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED))
-                    .map(tuple -> new AgentResult(
-                            getName(),
-                            AgentResult.Status.SUCCESS,
-                            "Объяснение успешно сгенерировано.",
-                            Map.of("explanation", tuple.getT1())
-                    ));
+                    )).flatMap(promptString -> {
+                        long startedNanos = System.nanoTime();
+                        return llmClient.callChatWithTokenUsage(
+                                        new Prompt(promptString),
+                                        ModelCapability.BALANCED,
+                                        false,
+                                        false,
+                                        null,
+                                        modelName
+                                )
+                                .map(usage -> result(usage, elapsedMillis(startedNanos)));
+                    });
         } catch (JsonProcessingException e) {
             return Mono.error(new ProcessingException("Ошибка сериализации контекста для ExplainerAgent", e));
         }
@@ -88,6 +95,36 @@ public class ExplainerAgent implements ToolAgent {
 
     private String text(Object value) {
         return value == null ? "" : Objects.toString(value, "").trim();
+    }
+
+    private String nullableText(Object value) {
+        String text = text(value);
+        return text.isBlank() ? null : text;
+    }
+
+    private AgentResult result(LlmClient.TokenUsageResult usage, long durationMs) {
+        Map<String, Object> generation = new LinkedHashMap<>();
+        if (usage.modelName() != null && !usage.modelName().isBlank()) {
+            generation.put("modelName", usage.modelName());
+        }
+        generation.put("promptTokens", usage.promptTokens());
+        generation.put("completionTokens", usage.completionTokens());
+        generation.put("totalTokens", usage.totalTokens());
+        generation.put("durationMs", durationMs);
+
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("explanation", usage.text());
+        details.put("generation", generation);
+        return new AgentResult(
+                getName(),
+                AgentResult.Status.SUCCESS,
+                "Объяснение успешно сгенерировано.",
+                details
+        );
+    }
+
+    private long elapsedMillis(long startedNanos) {
+        return Math.max(0L, (System.nanoTime() - startedNanos) / 1_000_000L);
     }
 
     private boolean hasText(String value) {

@@ -7,7 +7,11 @@ export const SettingsActions = () => {
     const { isDirty, isSaving, saveChanges, cancelChanges } = useSettingsContext();
 
     return (
-        <div className={`${styles.actionBar} ${isDirty ? styles.visible : ''}`}>
+        <div
+            className={`${styles.actionBar} ${isDirty ? styles.visible : ''}`}
+            data-settings-actions
+            data-visible={isDirty ? 'true' : 'false'}
+        >
             <span className={styles.unsavedText}>
                 {isDirty ? 'Есть несохраненные изменения' : ''}
             </span>

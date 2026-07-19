@@ -8,12 +8,12 @@ import java.util.UUID;
  * Хранит компактный набор данных Agent Task Workspace Merge Gate Result, передаваемый внутри контура рабочих областей agent runtime.
  */
 public record AgentTaskWorkspaceMergeGateResult(
-        UUID workspaceId,
-        boolean allowed,
-        AgentTaskWorkspaceStatus nextStatus,
-        List<String> passed,
-        List<String> blockedReasons,
-        Map<String, Object> evidence
+    UUID workspaceId,
+    boolean allowed,
+    AgentTaskWorkspaceStatus nextStatus,
+    List<String> passed,
+    List<String> blockedReasons,
+    Map<String, Object> evidence
 ) {
     public AgentTaskWorkspaceMergeGateResult {
         passed = List.copyOf(passed == null ? List.of() : passed);

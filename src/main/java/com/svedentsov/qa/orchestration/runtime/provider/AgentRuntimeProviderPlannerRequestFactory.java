@@ -39,7 +39,13 @@ public final class AgentRuntimeProviderPlannerRequestFactory {
     }
 
     public boolean usesConfiguredProviderPlanner() {
-        return workflowProperties.getRuntimePlannerProvider() == LlmProvider.OPENAI;
+        return usesConfiguredProviderPlanner(null);
+    }
+
+    public boolean usesConfiguredProviderPlanner(AgentRuntimeState state) {
+        String modelName = plannerModelName(state);
+        return workflowProperties.getRuntimePlannerProvider() == LlmProvider.OPENAI
+                || (modelName != null && !modelName.isBlank());
     }
 
     public LlmRequestOptions requestOptions(AgentRuntimeState state) {
@@ -47,7 +53,7 @@ public final class AgentRuntimeProviderPlannerRequestFactory {
                 && workflowProperties.getRuntimePlannerProvider() == LlmProvider.OPENAI;
         LlmRequestOptions options = new LlmRequestOptions(
                 workflowProperties.getRuntimePlannerProvider(),
-                workflowProperties.getRuntimePlannerModelName(),
+                plannerModelName(state),
                 !useProviderTools,
                 false,
                 null
@@ -56,7 +62,7 @@ public final class AgentRuntimeProviderPlannerRequestFactory {
             return options;
         }
         LlmRequestOptions toolOptions = options.withTools(
-                AgentRuntimeProviderToolSchema.definitions(state == null ? null : state.catalog(), runtimeModeMetrics),
+                AgentRuntimeProviderToolSchema.definitions(state, runtimeModeMetrics),
                 "required"
         );
         if (!workflowProperties.isRuntimePlannerProviderStatefulContinuationEnabled()) {
@@ -69,5 +75,16 @@ public final class AgentRuntimeProviderPlannerRequestFactory {
                         continuation.inputItems()
                 ))
                 .orElse(storedToolOptions);
+    }
+
+    private String plannerModelName(AgentRuntimeState state) {
+        if (state != null && state.request() != null
+                && state.request().modelName() != null && !state.request().modelName().isBlank()) {
+            // An explicit model selection is part of the accepted request contract. Auto-mode
+            // sends no model and therefore still falls back to the server policy below.
+            return state.request().modelName().trim();
+        }
+        String configured = workflowProperties.getRuntimePlannerModelName();
+        return configured == null || configured.isBlank() ? null : configured.trim();
     }
 }

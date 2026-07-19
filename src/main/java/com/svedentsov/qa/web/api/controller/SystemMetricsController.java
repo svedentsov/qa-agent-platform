@@ -1,5 +1,7 @@
 package com.svedentsov.qa.web.api.controller;
 
+import com.svedentsov.qa.iam.domain.IamPermissionCatalog;
+import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import com.svedentsov.qa.shared.SystemMetricsService;
 import com.svedentsov.qa.web.api.dto.SystemMetricsResponse;
 import lombok.RequiredArgsConstructor;
@@ -18,12 +20,15 @@ import reactor.core.scheduler.Schedulers;
 public class SystemMetricsController {
 
     private final SystemMetricsService systemMetricsService;
+    private final PermissionDecisionService permissionDecisionService;
 
     /**
      * Возвращает текущие метрики системы: CPU, Memory, GPU.
      */
     @GetMapping("/metrics")
     public Mono<SystemMetricsResponse> getMetrics() {
-        return Mono.fromCallable(systemMetricsService::getMetrics).subscribeOn(Schedulers.boundedElastic());
+        return permissionDecisionService.requireAdminControlPlane(IamPermissionCatalog.SYSTEM_SETTINGS_VIEW)
+                .then(Mono.fromCallable(systemMetricsService::getMetrics)
+                        .subscribeOn(Schedulers.boundedElastic()));
     }
 }

@@ -42,6 +42,10 @@ public class OpenAiResponsesClient {
     }
 
     public Mono<OpenAiResponse> call(String prompt, OpenAiRequestOptions options) {
+        return callUnaudited(prompt, options);
+    }
+
+    private Mono<OpenAiResponse> callUnaudited(String prompt, OpenAiRequestOptions options) {
         LlmRouterService.LlmProperties.OpenAi properties = openAiProperties();
         if (!properties.isEnabled()) {
             return Mono.error(new ProcessingException(

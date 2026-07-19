@@ -1,0 +1,163 @@
+groups:
+  - name: qa-agent-audit-operations
+    rules:
+      - alert: AuditCriticalAppendFailure
+        expr: increase(audit_event_append_failures_total[5m]) > 0
+        for: 0m
+        labels:
+          severity: critical
+        annotations:
+          summary: Canonical Audit append failed
+          runbook: docs/audit/10-operations-runbook.md
+      - alert: AuditOutboxLagAboveSlo
+        expr: max(audit_outbox_oldest_age_seconds) > 30
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: Canonical Audit outbox freshness is outside the initial SLO
+          runbook: docs/audit/10-operations-runbook.md
+      - alert: AuditQuarantineNotEmpty
+        expr: max(audit_outbox_quarantined) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: Canonical Audit outbox contains quarantined events
+          runbook: docs/audit/10-operations-runbook.md
+      - alert: AuditSourceCoverageBelowGate
+        expr: >-
+          absent(audit_source_contract_coverage_ratio)
+          or absent(audit_source_runtime_completeness_known)
+          or min(audit_source_contract_coverage_ratio) < 1
+          or max(audit_source_runtime_completeness_known) < 1
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: Canonical Audit source coverage is below the approved gate
+          runbook: docs/audit/10-operations-runbook.md
+      - alert: AuditInstrumentedRuntimeCompletenessViolation
+        expr: >-
+          absent(audit_source_runtime_instrumented_probe_available)
+          or absent(audit_source_runtime_instrumented_window_missing)
+          or absent(audit_source_runtime_instrumented_window_duplicates)
+          or absent(audit_source_runtime_instrumented_window_event_type_mismatches)
+          or absent(audit_source_runtime_instrumented_window_integrity_mismatches)
+          or max(audit_source_runtime_instrumented_probe_available) < 1
+          or max(audit_source_runtime_instrumented_window_missing) > 0
+          or max(audit_source_runtime_instrumented_window_duplicates) > 0
+          or max(audit_source_runtime_instrumented_window_event_type_mismatches) > 0
+          or max(audit_source_runtime_instrumented_window_integrity_mismatches) > 0
+        for: 0m
+        labels:
+          severity: critical
+        annotations:
+          summary: An independently instrumented Audit source does not match its canonical event
+          runbook: docs/audit/10-operations-runbook.md
+      - alert: AuditRejectedEvent
+        expr: increase(audit_events_rejected_total[5m]) > 0
+        for: 0m
+        labels:
+          severity: critical
+        annotations:
+          summary: Canonical Audit rejected an event before persistence
+          runbook: docs/audit/10-operations-runbook.md
+      - alert: AuditQueryFailure
+        expr: increase(audit_query_failures_total[15m]) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: Canonical Audit query failed
+          runbook: docs/audit/10-operations-runbook.md
+      - alert: AuditRetentionBacklog
+        expr: max(audit_retention_backlog) > 0
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: Policy-eligible canonical Audit events await bounded retention
+          runbook: docs/audit/10-operations-runbook.md
+      - alert: AuditRetentionFailure
+        expr: increase(audit_retention_failures_total[15m]) > 0
+        for: 0m
+        labels:
+          severity: critical
+        annotations:
+          summary: Bounded canonical Audit retention failed
+          runbook: docs/audit/10-operations-runbook.md
+      - alert: AuditIntegrityMismatch
+        expr: max(audit_reconciliation_integrity_mismatches) > 0
+        for: 0m
+        labels:
+          severity: critical
+        annotations:
+          summary: Canonical Audit integrity reconciliation found a mismatch
+          runbook: docs/audit/10-operations-runbook.md
+      - alert: AuditRetentionReceiptMissingSelfEvent
+        expr: max(audit_retention_receipts_missing) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: An immutable purge receipt lacks its canonical aggregate self-event
+          runbook: docs/audit/10-operations-runbook.md
+      - alert: AuditOperationsMonitorFailure
+        expr: increase(audit_operations_monitor_failures_total[15m]) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: Canonical Audit operations monitor cannot refresh aggregate state
+          runbook: docs/audit/10-operations-runbook.md
+      - alert: AuditExportFailure
+        expr: increase(audit_export_jobs_failed_total[15m]) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: An encrypted Audit export job failed
+          runbook: docs/audit/10-operations-runbook.md
+      - alert: AuditExportBacklog
+        expr: max(audit_export_backlog) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Audit export jobs remain pending or processing
+          runbook: docs/audit/10-operations-runbook.md
+      - alert: AuditExportOverdue
+        expr: max(audit_export_overdue) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: An Audit export job remains active after its configured expiry
+          runbook: docs/audit/10-operations-runbook.md
+      - alert: AuditExportCleanupFailure
+        expr: increase(audit_export_cleanup_failures_total[15m]) > 0
+        for: 0m
+        labels:
+          severity: critical
+        annotations:
+          summary: Audit export artifact cleanup failed
+          runbook: docs/audit/10-operations-runbook.md
+      - alert: AuditExportMonitorFailure
+        expr: increase(audit_export_monitor_failures_total[15m]) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: Audit export backlog monitor failed
+          runbook: docs/audit/10-operations-runbook.md
+      - alert: AuditExpectedSecurityClassMissing
+        expr: >-
+          absent(sum(increase(audit_events_appended_total{category="SECURITY_ACCESS"}[1h])))
+          or sum(increase(audit_events_appended_total{category="SECURITY_ACCESS"}[1h])) == 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: No expected security access Audit class was observed in the active window
+          runbook: docs/audit/10-operations-runbook.md

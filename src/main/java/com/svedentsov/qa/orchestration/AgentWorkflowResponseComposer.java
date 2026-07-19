@@ -2,6 +2,8 @@ package com.svedentsov.qa.orchestration;
 
 import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeStatus;
+import com.svedentsov.qa.orchestration.runtime.source.SourceResolutionException;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -12,6 +14,13 @@ import java.util.Objects;
  * Описывает вложенный компонент Agent Workflow Response Composer, используемый в контуре универсального агентского workflow.
  */
 final class AgentWorkflowResponseComposer {
+
+    static final String WORKFLOW_FAILED_MESSAGE =
+        "Не удалось завершить агентский сценарий. Повторите попытку позже.";
+    static final String WORKFLOW_INCOMPLETE_MESSAGE =
+        "Агентский сценарий приостановлен. Повторите запрос, чтобы продолжить.";
+    static final String WORKFLOW_TIMEOUT_MESSAGE =
+        "Агентский сценарий превысил лимит времени. Повторите запрос с более узким контекстом.";
 
     String summarizeResults(List<AgentResult> results) {
         List<AgentResult> userResults = userVisibleResults(results);
@@ -25,23 +34,26 @@ final class AgentWorkflowResponseComposer {
         StringBuilder summary = new StringBuilder("Агентский сценарий завершен:\n");
         for (AgentResult result : userResults) {
             String agentName = result.agentName() == null || result.agentName().isBlank()
-                    ? "агент"
-                    : result.agentName();
+                ? "агент"
+                : result.agentName();
             summary.append("- ")
-                    .append(agentName)
-                    .append(": ")
-                    .append(summaryOrStatus(result))
-                    .append('\n');
+                .append(agentName)
+                .append(": ")
+                .append(summaryOrStatus(result))
+                .append('\n');
         }
         return summary.toString().trim();
     }
 
-    String errorMessage(Throwable error) {
-        if (error == null) {
-            return "Неизвестная ошибка";
+    String userFacingFailureMessage(Throwable error, AgentRuntimeStatus runtimeStatus) {
+        if (error instanceof SourceResolutionException sourceError) {
+            return sourceError.publicFailure().message();
         }
-        String message = error.getMessage();
-        return message == null || message.isBlank() ? error.getClass().getSimpleName() : message;
+        return switch (runtimeStatus) {
+            case INCOMPLETE -> WORKFLOW_INCOMPLETE_MESSAGE;
+            case TIMEOUT -> WORKFLOW_TIMEOUT_MESSAGE;
+            default -> WORKFLOW_FAILED_MESSAGE;
+        };
     }
 
     private List<AgentResult> userVisibleResults(List<AgentResult> results) {
@@ -49,8 +61,8 @@ final class AgentWorkflowResponseComposer {
             return List.of();
         }
         return results.stream()
-                .filter(result -> !AgentPipelineExecutionService.PIPELINE_TRACE_AGENT.equals(result.agentName()))
-                .toList();
+            .filter(result -> !AgentPipelineExecutionService.PIPELINE_TRACE_AGENT.equals(result.agentName()))
+            .toList();
     }
 
     private String summaryOrStatus(AgentResult result) {

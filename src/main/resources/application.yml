@@ -3,14 +3,25 @@
 # ===================================================================
 server:
   port: 8080
+  # Forwarded headers are ignored unless a deployment explicitly attests that a
+  # trusted boundary proxy removes client-supplied values and injects its own.
+  forward-headers-strategy: ${SERVER_FORWARD_HEADERS_STRATEGY:none}
   error:
-    include-stacktrace: on_param
+    include-stacktrace: ${SERVER_ERROR_INCLUDE_STACKTRACE:never}
+  reactive:
+    session:
+      timeout: ${APP_SECURITY_SESSION_TIMEOUT:30m}
 
 spring:
+  config:
+    # IntelliJ/bootRun may keep developer-only secrets in this ignored file.
+    # Environment variables retain higher precedence, and production images do
+    # not contain the file, so deployment configuration remains fail-closed.
+    import: optional:file:.env.local[.properties]
   application:
     name: qa-agent-platform
   main:
-    allow-bean-definition-overriding: true
+    allow-bean-definition-overriding: ${SPRING_MAIN_ALLOW_BEAN_DEFINITION_OVERRIDING:false}
   lifecycle:
     timeout-per-shutdown-phase: 20s
   task:
@@ -18,6 +29,7 @@ spring:
       pool:
         size: 8
   reactor:
+    context-propagation: auto
     netty:
       resources:
         loop-resources:
@@ -27,9 +39,11 @@ spring:
 
   # --- R2DBC (Reactive Database Connectivity) ---
   r2dbc:
-    url: r2dbc:postgresql://localhost:5432/ragdb
-    username: user
-    password: password
+    # Use explicit IPv4 loopback for local runs: on Windows + WSL, localhost may
+    # resolve to ::1 and hit wslrelay instead of Docker Desktop's published port.
+    url: ${APP_DB_RUNTIME_R2DBC_URL:r2dbc:postgresql://127.0.0.1:5432/ragdb}
+    username: ${APP_DB_RUNTIME_USERNAME:user}
+    password: ${APP_DB_RUNTIME_PASSWORD:}
     pool:
       enabled: true
       initial-size: 5
@@ -38,9 +52,9 @@ spring:
 
   # --- JDBC for non-R2DBC components (Flyway, PgVectorStore) ---
   datasource:
-    url: jdbc:postgresql://localhost:5432/ragdb?sslmode=disable
-    username: user
-    password: password
+    url: ${APP_DB_RUNTIME_JDBC_URL:jdbc:postgresql://127.0.0.1:5432/ragdb?sslmode=disable}
+    username: ${APP_DB_RUNTIME_USERNAME:user}
+    password: ${APP_DB_RUNTIME_PASSWORD:}
     driver-class-name: org.postgresql.Driver
 
   # --- FreeMarker Template Engine Configuration ---
@@ -54,6 +68,9 @@ spring:
 
   flyway:
     enabled: true
+    url: ${APP_DB_MIGRATION_JDBC_URL:${spring.datasource.url}}
+    user: ${APP_DB_MIGRATION_USERNAME:${spring.datasource.username}}
+    password: ${APP_DB_MIGRATION_PASSWORD:${spring.datasource.password}}
     locations: classpath:db/migration
     out-of-order: true
     validate-on-migrate: false
@@ -81,7 +98,7 @@ spring:
           model: gpt-oss:20b
           temperature: 0.7
           num-gpu: -1
-          num-ctx: 4096
+          num-ctx: ${APP_OLLAMA_CHAT_NUM_CTX:8192}
           num-thread: 2
       embedding:
         options:
@@ -98,33 +115,42 @@ spring:
 # Observability (Monitoring & Metrics)
 # ===================================================================
 management:
+  tracing:
+    # Local installations should not continuously call a collector that is not running.
+    # Production environments enable export explicitly together with a real OTLP endpoint.
+    enabled: ${MANAGEMENT_TRACING_ENABLED:false}
+    sampling:
+      probability: ${MANAGEMENT_TRACING_SAMPLING_PROBABILITY:1.0}
+  otlp:
+    tracing:
+      endpoint: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:http://localhost:4318/v1/traces}
   endpoints:
     web:
       exposure:
         include: health, info, metrics, prometheus, rageval, docs
   endpoint:
     health:
-      show-details: always
-  tracing:
-    enabled: false
-    sampling:
-      probability: 0.0
+      show-details: ${MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS:never}
   metrics:
     tags:
       application: ${spring.application.name}
     distribution:
       percentiles-histogram:
         http.server.requests: true
+        audit.query.duration: true
       sla:
         http.server.requests: 50ms, 100ms, 200ms, 500ms, 1s, 2s
+        audit.query.duration: 25ms, 50ms, 100ms, 250ms, 500ms, 1s, 2s, 5s
 
 # ===================================================================
 # API Documentation (OpenAPI / Swagger)
 # ===================================================================
 springdoc:
   api-docs:
+    enabled: ${SPRINGDOC_API_DOCS_ENABLED:true}
     path: /api-docs
   swagger-ui:
+    enabled: ${SPRINGDOC_SWAGGER_UI_ENABLED:true}
     path: /swagger-ui.html
     layout: BaseLayout
   default-consumes-media-type: application/json
@@ -234,10 +260,81 @@ resilience4j:
 # Custom Application Properties (app.*)
 # ===================================================================
 app:
+  audit:
+    # Audit is available to authorized administrators out of the box. Export and
+    # every mutating maintenance command remain independently disabled by default.
+    cursor:
+      hmac-secret: "${APP_AUDIT_CURSOR_HMAC_SECRET:}"
+      ttl: ${APP_AUDIT_CURSOR_TTL:PT15M}
+    query:
+      timeout: ${APP_AUDIT_QUERY_TIMEOUT:PT5S}
+      database:
+        url: "${APP_DB_AUDIT_QUERY_R2DBC_URL:}"
+        username: "${APP_DB_AUDIT_QUERY_USERNAME:}"
+        password: "${APP_DB_AUDIT_QUERY_PASSWORD:}"
+      rate-limit:
+        enabled: ${APP_AUDIT_QUERY_RATE_LIMIT_ENABLED:true}
+        capacity: ${APP_AUDIT_QUERY_RATE_LIMIT_CAPACITY:120}
+        sensitive-capacity: ${APP_AUDIT_SENSITIVE_RATE_LIMIT_CAPACITY:20}
+        window: ${APP_AUDIT_QUERY_RATE_LIMIT_WINDOW:PT1M}
+        max-subjects: ${APP_AUDIT_QUERY_RATE_LIMIT_MAX_SUBJECTS:10000}
+    ui:
+      enabled: ${APP_AUDIT_UI_ENABLED:true}
+    export:
+      enabled: ${APP_AUDIT_EXPORT_ENABLED:false}
+      artifact-root: "${APP_AUDIT_EXPORT_ARTIFACT_ROOT:./data/audit-exports}"
+      encryption-key: "${APP_AUDIT_EXPORT_ENCRYPTION_KEY:}"
+      max-rows: ${APP_AUDIT_EXPORT_MAX_ROWS:50000}
+      max-bytes: ${APP_AUDIT_EXPORT_MAX_BYTES:52428800}
+      page-size: ${APP_AUDIT_EXPORT_PAGE_SIZE:100}
+      artifact-ttl: ${APP_AUDIT_EXPORT_ARTIFACT_TTL:PT15M}
+      worker-lease: ${APP_AUDIT_EXPORT_WORKER_LEASE:PT2M}
+      metadata-retention: ${APP_AUDIT_EXPORT_METADATA_RETENTION:P7D}
+      metadata-purge-batch: ${APP_AUDIT_EXPORT_METADATA_PURGE_BATCH:100}
+    rollout:
+      phase: ${APP_AUDIT_ROLLOUT_PHASE:ADMIN_PREVIEW}
+      read-gate-passed: ${APP_AUDIT_READ_GATE_PASSED:true}
+      export-gate-passed: ${APP_AUDIT_EXPORT_GATE_PASSED:false}
+      change-reference: "${APP_AUDIT_CHANGE_REFERENCE:PRODUCT-DEFAULT-AUDIT-UI}"
+    retention:
+      run-on-startup: ${APP_AUDIT_RETENTION_RUN_ON_STARTUP:false}
+      database:
+        url: "${APP_DB_AUDIT_RETENTION_R2DBC_URL:}"
+        username: "${APP_DB_AUDIT_RETENTION_USERNAME:}"
+        password: "${APP_DB_AUDIT_RETENTION_PASSWORD:}"
+    outbox:
+      projector-enabled: ${APP_AUDIT_OUTBOX_PROJECTOR_ENABLED:true}
+      replay:
+        run-on-startup: ${APP_AUDIT_OUTBOX_REPLAY_RUN_ON_STARTUP:false}
+    repair:
+      run-on-startup: ${APP_AUDIT_REPAIR_RUN_ON_STARTUP:false}
+    iam-backfill:
+      run-on-startup: ${APP_AUDIT_IAM_BACKFILL_RUN_ON_STARTUP:false}
+    reconciliation:
+      run-on-startup: ${APP_AUDIT_RECONCILIATION_RUN_ON_STARTUP:false}
+    agent-runtime:
+      projector-enabled: ${APP_AUDIT_AGENT_RUNTIME_PROJECTOR_ENABLED:true}
+    agentops-legacy:
+      projector-enabled: ${APP_AUDIT_AGENTOPS_LEGACY_PROJECTOR_ENABLED:true}
+    legacy-agent-history:
+      projector-enabled: ${APP_AUDIT_LEGACY_AGENT_HISTORY_PROJECTOR_ENABLED:true}
+    schedule:
+      projector-enabled: ${APP_AUDIT_SCHEDULE_PROJECTOR_ENABLED:true}
+    assistant-turn:
+      projector-enabled: ${APP_AUDIT_ASSISTANT_TURN_PROJECTOR_ENABLED:true}
+    runtime-completeness:
+      window: ${APP_AUDIT_RUNTIME_COMPLETENESS_WINDOW:P1D}
+      grace: ${APP_AUDIT_RUNTIME_COMPLETENESS_GRACE:PT2M}
+  assistant-event-stream:
+    stale-after-seconds: ${APP_ASSISTANT_EVENT_STREAM_STALE_AFTER_SECONDS:600}
+    reconcile-delay-ms: ${APP_ASSISTANT_EVENT_STREAM_RECONCILE_DELAY_MS:60000}
+    retention-days: ${APP_ASSISTANT_EVENT_STREAM_RETENTION_DAYS:30}
+    retention-batch-size: ${APP_ASSISTANT_EVENT_STREAM_RETENTION_BATCH_SIZE:100}
+    retention-cron: "${APP_ASSISTANT_EVENT_STREAM_RETENTION_CRON:0 41 4 * * *}"
   file-storage:
-    upload-dir: "uploads"
+    upload-dir: "${APP_FILE_STORAGE_UPLOAD_DIR:uploads}"
     project-root-dir: "."
-    max-file-size-mb: 10
+    max-file-size-mb: ${APP_FILE_STORAGE_MAX_FILE_SIZE_MB:10}
     allowed-mime-types:
       - "text/plain"
       - "text/csv"
@@ -254,12 +351,12 @@ app:
       - "application/yaml"
 
   llm:
-    fallback-model: "gpt-oss:20b"
+    fallback-model: "${APP_LLM_FALLBACK_MODEL:${APP_LLM_MODEL:${SPRING_AI_OLLAMA_CHAT_OPTIONS_MODEL:gpt-oss:20b}}}"
     models:
-      FASTEST: "gpt-oss:20b"
-      FAST_RELIABLE: "gpt-oss:20b"
-      BALANCED: "gpt-oss:20b"
-      VISION: "gpt-oss:20b"
+      FASTEST: "${APP_LLM_MODEL_FASTEST:${APP_LLM_MODEL:${SPRING_AI_OLLAMA_CHAT_OPTIONS_MODEL:gpt-oss:20b}}}"
+      FAST_RELIABLE: "${APP_LLM_MODEL_FAST_RELIABLE:${APP_LLM_MODEL:${SPRING_AI_OLLAMA_CHAT_OPTIONS_MODEL:gpt-oss:20b}}}"
+      BALANCED: "${APP_LLM_MODEL_BALANCED:${APP_LLM_MODEL:${SPRING_AI_OLLAMA_CHAT_OPTIONS_MODEL:gpt-oss:20b}}}"
+      VISION: "${APP_LLM_MODEL_VISION:${APP_LLM_MODEL:${SPRING_AI_OLLAMA_CHAT_OPTIONS_MODEL:gpt-oss:20b}}}"
     openai:
       enabled: ${OPENAI_ENABLED:false}
       base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1}
@@ -333,6 +430,49 @@ app:
 
   agent-workflow:
     enabled: ${APP_AGENT_WORKFLOW_ENABLED:true}
+    artifact-store:
+      # Local runs use a durable project directory. In multi-replica deployments this path must
+      # be overridden with the same shared durable volume mounted into every replica.
+      path: ${APP_AGENT_WORKFLOW_ARTIFACT_STORE_PATH:./data/runtime-artifacts}
+      retention-days: ${APP_AGENT_WORKFLOW_ARTIFACT_STORE_RETENTION_DAYS:30}
+      cleanup-cron: ${APP_AGENT_WORKFLOW_ARTIFACT_STORE_CLEANUP_CRON:0 23 4 * * *}
+    agent-runtime-v2-enabled: ${APP_AGENT_WORKFLOW_AGENT_RUNTIME_V2_ENABLED:false}
+    source-registry-enabled: ${APP_AGENT_WORKFLOW_SOURCE_REGISTRY_ENABLED:false}
+    grounded-final-gate-enabled: ${APP_AGENT_WORKFLOW_GROUNDED_FINAL_GATE_ENABLED:false}
+    signed-context-packet-enabled: ${APP_AGENT_WORKFLOW_SIGNED_CONTEXT_PACKET_ENABLED:false}
+    native-tool-transcript-enabled: ${APP_AGENT_WORKFLOW_NATIVE_TOOL_TRANSCRIPT_ENABLED:false}
+    native-tool-transcript-startup-recovery-enabled: ${APP_AGENT_WORKFLOW_NATIVE_TOOL_TRANSCRIPT_STARTUP_RECOVERY_ENABLED:false}
+    native-tool-transcript-recovery-batch-size: ${APP_AGENT_WORKFLOW_NATIVE_TOOL_TRANSCRIPT_RECOVERY_BATCH_SIZE:20}
+    native-tool-transcript-recovery-lease-seconds: ${APP_AGENT_WORKFLOW_NATIVE_TOOL_TRANSCRIPT_RECOVERY_LEASE_SECONDS:120}
+    native-tool-transcript-recovery-stale-seconds: ${APP_AGENT_WORKFLOW_NATIVE_TOOL_TRANSCRIPT_RECOVERY_STALE_SECONDS:300}
+    native-tool-transcript-retention-days: ${APP_AGENT_WORKFLOW_NATIVE_TOOL_TRANSCRIPT_RETENTION_DAYS:30}
+    native-tool-transcript-cleanup-batch-size: ${APP_AGENT_WORKFLOW_NATIVE_TOOL_TRANSCRIPT_CLEANUP_BATCH_SIZE:100}
+    signed-context-packet-key-id: ${APP_AGENT_WORKFLOW_SIGNED_CONTEXT_PACKET_KEY_ID:}
+    signed-context-packet-secret: ${APP_AGENT_WORKFLOW_SIGNED_CONTEXT_PACKET_SECRET:}
+    signed-context-packet-verification-keys: {}
+    signed-context-packet-ttl-seconds: ${APP_AGENT_WORKFLOW_SIGNED_CONTEXT_PACKET_TTL_SECONDS:86400}
+    signed-context-packet-recovery-ttl-seconds: ${APP_AGENT_WORKFLOW_SIGNED_CONTEXT_PACKET_RECOVERY_TTL_SECONDS:86400}
+    signed-context-packet-max-evidence: ${APP_AGENT_WORKFLOW_SIGNED_CONTEXT_PACKET_MAX_EVIDENCE:8}
+    signed-context-packet-max-excerpt-chars: ${APP_AGENT_WORKFLOW_SIGNED_CONTEXT_PACKET_MAX_EXCERPT_CHARS:2000}
+    source-ingestion-worker:
+      enabled: ${APP_AGENT_WORKFLOW_SOURCE_INGESTION_WORKER_ENABLED:false}
+      worker-id: ${APP_AGENT_WORKFLOW_SOURCE_INGESTION_WORKER_ID:}
+      poll-delay-ms: ${APP_AGENT_WORKFLOW_SOURCE_INGESTION_WORKER_POLL_DELAY_MS:1000}
+      lease-ttl: ${APP_AGENT_WORKFLOW_SOURCE_INGESTION_WORKER_LEASE_TTL:5m}
+      heartbeat-interval: ${APP_AGENT_WORKFLOW_SOURCE_INGESTION_WORKER_HEARTBEAT_INTERVAL:30s}
+      base-retry-delay: ${APP_AGENT_WORKFLOW_SOURCE_INGESTION_WORKER_BASE_RETRY_DELAY:2s}
+      max-retry-delay: ${APP_AGENT_WORKFLOW_SOURCE_INGESTION_WORKER_MAX_RETRY_DELAY:5m}
+    conversation-projection:
+      enabled: ${APP_AGENT_WORKFLOW_CONVERSATION_PROJECTION_ENABLED:true}
+      poll-delay-ms: ${APP_AGENT_WORKFLOW_CONVERSATION_PROJECTION_POLL_DELAY_MS:500}
+    legacy-source-backfill:
+      startup-enabled: ${APP_AGENT_WORKFLOW_LEGACY_SOURCE_BACKFILL_STARTUP_ENABLED:false}
+      manual-enabled: ${APP_AGENT_WORKFLOW_LEGACY_SOURCE_BACKFILL_MANUAL_ENABLED:false}
+      run-key: ${APP_AGENT_WORKFLOW_LEGACY_SOURCE_BACKFILL_RUN_KEY:legacy-file-source-registry-v1}
+      advisory-lock-key: ${APP_AGENT_WORKFLOW_LEGACY_SOURCE_BACKFILL_ADVISORY_LOCK_KEY:731052219114979438}
+      batch-size: ${APP_AGENT_WORKFLOW_LEGACY_SOURCE_BACKFILL_BATCH_SIZE:100}
+      max-batches-per-invocation: ${APP_AGENT_WORKFLOW_LEGACY_SOURCE_BACKFILL_MAX_BATCHES:20}
+      timeout: ${APP_AGENT_WORKFLOW_LEGACY_SOURCE_BACKFILL_TIMEOUT:10m}
     emit-trace: ${APP_AGENT_WORKFLOW_EMIT_TRACE:true}
     route-agent-mode-first: ${APP_AGENT_WORKFLOW_ROUTE_AGENT_MODE_FIRST:true}
     runtime-loop-enabled: ${APP_AGENT_WORKFLOW_RUNTIME_LOOP_ENABLED:true}
@@ -355,6 +495,8 @@ app:
     runtime-max-iterations: ${APP_AGENT_WORKFLOW_RUNTIME_MAX_ITERATIONS:5}
     runtime-max-agent-calls: ${APP_AGENT_WORKFLOW_RUNTIME_MAX_AGENT_CALLS:5}
     runtime-max-duration-seconds: ${APP_AGENT_WORKFLOW_RUNTIME_MAX_DURATION_SECONDS:120}
+    runtime-planner-call-timeout-seconds: ${APP_AGENT_WORKFLOW_RUNTIME_PLANNER_CALL_TIMEOUT_SECONDS:30}
+    runtime-terminal-persistence-grace-millis: ${APP_AGENT_WORKFLOW_RUNTIME_TERMINAL_PERSISTENCE_GRACE_MILLIS:5000}
     runtime-max-estimated-tokens: ${APP_AGENT_WORKFLOW_RUNTIME_MAX_ESTIMATED_TOKENS:64000}
     runtime-cost-provider: ${APP_AGENT_WORKFLOW_RUNTIME_COST_PROVIDER:runtime-estimate}
     runtime-cost-currency: ${APP_AGENT_WORKFLOW_RUNTIME_COST_CURRENCY:USD}
@@ -362,6 +504,12 @@ app:
     runtime-output-cost-per-1k-tokens: ${APP_AGENT_WORKFLOW_RUNTIME_OUTPUT_COST_PER_1K_TOKENS:0}
     runtime-max-estimated-cost: ${APP_AGENT_WORKFLOW_RUNTIME_MAX_ESTIMATED_COST:0}
     availability-cache-ttl-seconds: ${APP_AGENT_WORKFLOW_AVAILABILITY_CACHE_TTL_SECONDS:30}
+
+  agent-runtime:
+    delegation:
+      enabled: ${APP_AGENT_RUNTIME_DELEGATION_ENABLED:false}
+      # Must be unique per live replica when durable delegation is enabled.
+      worker-id: ${APP_AGENT_RUNTIME_DELEGATION_WORKER_ID:}
 
   agent-skill-curator:
     enabled: ${APP_AGENT_SKILL_CURATOR_ENABLED:true}
@@ -383,6 +531,10 @@ app:
     candidates-enabled: ${APP_AGENT_LEARNING_CANDIDATES_ENABLED:false}
     evaluation-required-for-promotion: ${APP_AGENT_LEARNING_EVALUATION_REQUIRED_FOR_PROMOTION:true}
     canary-enabled: ${APP_AGENT_LEARNING_CANARY_ENABLED:false}
+    canary-rollback-recovery-worker-id: ${APP_AGENT_LEARNING_CANARY_RECOVERY_WORKER_ID:${HOSTNAME:local-canary-recovery}}
+    canary-rollback-recovery-batch-size: ${APP_AGENT_LEARNING_CANARY_RECOVERY_BATCH_SIZE:25}
+    canary-rollback-recovery-lease: ${APP_AGENT_LEARNING_CANARY_RECOVERY_LEASE:PT2M}
+    canary-rollback-recovery-interval: ${APP_AGENT_LEARNING_CANARY_RECOVERY_INTERVAL:PT30S}
     auto-promotion-enabled: ${APP_AGENT_LEARNING_AUTO_PROMOTION_ENABLED:false}
     max-evaluation-trajectories: ${APP_AGENT_LEARNING_MAX_EVALUATION_TRAJECTORIES:50}
     minimum-evidence-trajectories: ${APP_AGENT_LEARNING_MINIMUM_EVIDENCE_TRAJECTORIES:10}
@@ -471,12 +623,17 @@ app:
   expansion:
     graph:
       enabled: true
+      enrichment-timeout: ${APP_EXPANSION_GRAPH_ENRICHMENT_TIMEOUT:30s}
 
   evaluation:
     f1-score-threshold: 0.85
     scheduler:
       enabled: true
       cron: "0 0 3 * * ?"
+      # Scheduled work has no HTTP request identity. Use a dedicated unprivileged actor;
+      # the empty authority list means that the evaluation sees public documents only.
+      actor: "${APP_EVALUATION_SCHEDULER_ACTOR:rag-evaluation-scheduler}"
+      authorities: []
 
   optimization:
     index:
@@ -543,14 +700,107 @@ app:
       api-token: "${APP_INTEGRATIONS_CI_API_TOKEN:}"
       rollback-job-name: "deploy-rollback"
     neo4j:
-      uri: "bolt://localhost:7687"
-      username: "neo4j"
-      password: "password"
+      # Keep local Bolt traffic on Docker Desktop's IPv4 published port; localhost
+      # may resolve to the unrelated WSL IPv6 relay on Windows.
+      uri: "${APP_INTEGRATIONS_NEO4J_URI:bolt://127.0.0.1:7687}"
+      username: "${APP_INTEGRATIONS_NEO4J_USERNAME:neo4j}"
+      password: "${APP_INTEGRATIONS_NEO4J_PASSWORD:}"
 
   security:
+    cors:
+      # Local development may use a separate Vite port. Production overrides this
+      # with a same-origin, deny-by-default policy in the profile document below.
+      allowed-origin-patterns: "${APP_SECURITY_CORS_ALLOWED_ORIGIN_PATTERNS:http://localhost:*,http://127.0.0.1:*}"
     identity:
       fallback-username: "${APP_SECURITY_IDENTITY_FALLBACK_USERNAME:}"
-      fallback-permissions: "${APP_SECURITY_IDENTITY_FALLBACK_PERMISSIONS:AGENTOPS_VIEW,AGENTOPS_SOURCE_HEALTH_VIEW}"
+      fallback-user-id: "${APP_SECURITY_IDENTITY_FALLBACK_USER_ID:}"
+      fixed-principal-enabled: ${APP_SECURITY_IDENTITY_FIXED_PRINCIPAL_ENABLED:false}
+      fallback-roles: "${APP_SECURITY_IDENTITY_FALLBACK_ROLES:}"
+      fallback-permissions: "${APP_SECURITY_IDENTITY_FALLBACK_PERMISSIONS:}"
+      fallback-project-ids: "${APP_SECURITY_IDENTITY_FALLBACK_PROJECT_IDS:}"
+      fallback-tenant-ids: "${APP_SECURITY_IDENTITY_FALLBACK_TENANT_IDS:}"
+      jwt:
+        # Bearer/API mode. The local browser login API below is enabled only when this is false.
+        enabled: ${APP_SECURITY_IDENTITY_JWT_ENABLED:false}
+    auth:
+      # Session and CSRF cookies deliberately use separate HttpOnly policies:
+      # JavaScript must read only the CSRF double-submit cookie, never the session id.
+      session-cookie:
+        name: "${APP_SECURITY_SESSION_COOKIE_NAME:QA_AGENT_SESSION}"
+        path: "${APP_SECURITY_SESSION_COOKIE_PATH:/}"
+        same-site: "${APP_SECURITY_SESSION_COOKIE_SAME_SITE:Lax}"
+        secure: ${APP_SECURITY_SESSION_COOKIE_SECURE:false}
+        http-only: true
+      csrf-cookie:
+        # Fixed browser contract shared by authApi and the global fetch interceptor.
+        name: "XSRF-TOKEN"
+        path: "${APP_SECURITY_CSRF_COOKIE_PATH:/}"
+        same-site: "${APP_SECURITY_CSRF_COOKIE_SAME_SITE:Lax}"
+        secure: ${APP_SECURITY_CSRF_COOKIE_SECURE:false}
+        http-only: false
+      login-throttle:
+        enabled: ${APP_SECURITY_LOGIN_THROTTLE_ENABLED:true}
+        user-ip-capacity: ${APP_SECURITY_LOGIN_USER_IP_CAPACITY:5}
+        user-ip-refill: ${APP_SECURITY_LOGIN_USER_IP_REFILL:15m}
+        username-capacity: ${APP_SECURITY_LOGIN_USERNAME_CAPACITY:20}
+        username-refill: ${APP_SECURITY_LOGIN_USERNAME_REFILL:15m}
+        ip-capacity: ${APP_SECURITY_LOGIN_IP_CAPACITY:30}
+        ip-refill: ${APP_SECURITY_LOGIN_IP_REFILL:15m}
+        max-tracked-keys: ${APP_SECURITY_LOGIN_MAX_TRACKED_KEYS:20000}
+        entry-ttl: ${APP_SECURITY_LOGIN_ENTRY_TTL:1h}
+    iam:
+      temporary-credential-ttl: ${APP_SECURITY_IAM_TEMPORARY_CREDENTIAL_TTL:24h}
+      recent-authentication-window: ${APP_SECURITY_IAM_RECENT_AUTHENTICATION_WINDOW:5m}
+      absolute-session-timeout: ${APP_SECURITY_IAM_ABSOLUTE_SESSION_TIMEOUT:8h}
+      activity-update-interval: ${APP_SECURITY_IAM_ACTIVITY_UPDATE_INTERVAL:5m}
+      authorization-lease: ${APP_SECURITY_IAM_AUTHORIZATION_LEASE:30s}
+      bootstrap:
+        enabled: ${APP_SECURITY_IAM_BOOTSTRAP_ENABLED:false}
+        fail-on-empty: ${APP_SECURITY_IAM_BOOTSTRAP_FAIL_ON_EMPTY:false}
+        username: "${APP_SECURITY_IAM_BOOTSTRAP_USERNAME:}"
+        display-name: "${APP_SECURITY_IAM_BOOTSTRAP_DISPLAY_NAME:}"
+        email: "${APP_SECURITY_IAM_BOOTSTRAP_EMAIL:}"
+        password: "${APP_SECURITY_IAM_BOOTSTRAP_PASSWORD:}"
+      recovery:
+        enabled: ${APP_SECURITY_IAM_RECOVERY_ENABLED:false}
+        username: "${APP_SECURITY_IAM_RECOVERY_USERNAME:}"
+        display-name: "${APP_SECURITY_IAM_RECOVERY_DISPLAY_NAME:}"
+        email: "${APP_SECURITY_IAM_RECOVERY_EMAIL:}"
+        temporary-password: "${APP_SECURITY_IAM_RECOVERY_TEMPORARY_PASSWORD:}"
+        operator: "${APP_SECURITY_IAM_RECOVERY_OPERATOR:}"
+        reason: "${APP_SECURITY_IAM_RECOVERY_REASON:}"
+        change-ticket: "${APP_SECURITY_IAM_RECOVERY_CHANGE_TICKET:}"
+      audit:
+        retention-days: ${APP_SECURITY_IAM_AUDIT_RETENTION_DAYS:365}
+        monitoring-interval: ${APP_SECURITY_IAM_AUDIT_MONITORING_INTERVAL:15m}
+        monitoring-initial-delay: ${APP_SECURITY_IAM_AUDIT_MONITORING_INITIAL_DELAY:1m}
+        retention-owner: "${APP_SECURITY_IAM_AUDIT_RETENTION_OWNER:}"
+        access-owner: "${APP_SECURITY_IAM_AUDIT_ACCESS_OWNER:}"
+        pii-owner: "${APP_SECURITY_IAM_AUDIT_PII_OWNER:}"
+        policy-reference: "${APP_SECURITY_IAM_AUDIT_POLICY_REFERENCE:}"
+    deployment:
+      # WebSession and throttling state are process-local. Production startup is
+      # therefore fail-closed for more than one replica until a shared store exists.
+      expected-replicas: ${APP_SECURITY_DEPLOYMENT_EXPECTED_REPLICAS:1}
+      # This is an operator attestation, not a trust mechanism by itself. Set it
+      # only when the application is unreachable except through a sanitizing proxy.
+      trusted-proxy-forwarded-headers: ${APP_SECURITY_DEPLOYMENT_TRUSTED_PROXY_FORWARDED_HEADERS:false}
+    workflow-acl:
+      grants:
+        local-data-masking:
+          subjects:
+            - "svedentsov@gmail.com"
+            - "1"
+          authorities:
+            - "ROLE_ADMIN"
+          permissions:
+            - "DATA_MASKING_APPROVE"
+            - "AGENT_RUNTIME_APPROVAL_REVIEW"
+          read-scopes:
+            - "database:schema"
+            - "database:sample"
+          write-scopes:
+            - "database:masked-subset"
     pii-redaction:
       enabled: true
       patterns:
@@ -559,7 +809,6 @@ app:
         - "\\b(ghp|sk_live|rk_live)_[a-zA-Z0-9]{20,}\\b"
         - "ey[a-zA-Z0-9_\\-]+\\.[a-zA-Z0-9_\\-]+\\.[a-zA-Z0-9_\\-]+"
         - "\\b(?:[0-9]{1,3}\\.){3}[0-9]{1,3}\\b"
-
   indexing:
     test-files:
       path: "src/test/java"
@@ -1000,3 +1249,63 @@ jira:
   base-url: "${JIRA_BASE_URL:https://your-domain.atlassian.net}"
   api-user: "${JIRA_API_USER:your-email@example.com}"
   api-token: "${JIRA_API_TOKEN:}"
+
+# J2 local CI is absent unless it is explicitly enabled. The pinned values below are
+# part of the trust boundary and must change together with the verified image receipt.
+qa:
+  orchestration:
+    j2:
+      docker-sandbox:
+        enabled: ${QA_ORCHESTRATION_J2_DOCKER_SANDBOX_ENABLED:false}
+        docker-executable: "${QA_ORCHESTRATION_J2_DOCKER_EXECUTABLE:docker}"
+        image: "qa-agent-platform/j2-ci-sandbox@sha256:c05a03dbd9dc0fe0f0b7e8a0d20355eb4dd343538e153e4cff8c189553046d8f"
+        expected-image-id: "sha256:c05a03dbd9dc0fe0f0b7e8a0d20355eb4dd343538e153e4cff8c189553046d8f"
+        expected-gradle-version: "8.14.5"
+        expected-java-version: "21.0.11+10-LTS"
+        read-only-cache-path: "/opt/j2-read-only-cache"
+        read-only-cache-manifest-sha256: "3b75b3e907f028a58022b7056460aa73003775534bdcd017d4613fb00d080309"
+        user: "1000:1000"
+        pids-limit: 256
+        memory-bytes: 4294967296
+        cpus: 2.0
+        tmpfs-bytes: 2147483648
+        control-timeout: 2m
+        execution-timeout: 30m
+        output-drain-timeout: 10s
+
+---
+# Harden browser authentication automatically in real deployments. Explicitly
+# list trusted cross-origin UIs through APP_SECURITY_CORS_ALLOWED_ORIGIN_PATTERNS;
+# an empty value keeps the normal same-origin deployment closed to CORS.
+spring:
+  config:
+    activate:
+      on-profile: "prod | production"
+
+server:
+  error:
+    include-stacktrace: never
+
+management:
+  endpoint:
+    health:
+      show-details: never
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+app:
+  security:
+    cors:
+      allowed-origin-patterns: "${APP_SECURITY_CORS_ALLOWED_ORIGIN_PATTERNS:}"
+    auth:
+      session-cookie:
+        secure: true
+      csrf-cookie:
+        secure: true
+    iam:
+      bootstrap:
+        fail-on-empty: true

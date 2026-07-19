@@ -7,6 +7,6 @@ public enum AgentLearningGateVerdict {
     PASSED,
     FAILED,
     NEEDS_REVIEW,
-    BLOCKED
+    BLOCKED,
+    NOT_EVALUATED
 }
-

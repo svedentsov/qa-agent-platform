@@ -1,10 +1,15 @@
 package com.svedentsov.qa.orchestration.context;
 
 import com.svedentsov.qa.agent.AgentContext;
+import com.svedentsov.qa.agent.orchestration.security.WorkflowAclGrantResolver;
+import com.svedentsov.qa.agent.orchestration.security.WorkflowAclProperties;
 import com.svedentsov.qa.agent.orchestration.security.WorkflowSecurityContextKeys;
+import com.svedentsov.qa.knowledge.domain.KnowledgePage;
 import com.svedentsov.qa.knowledge.service.KnowledgeBaseService;
 import com.svedentsov.qa.orchestration.dto.InteractionMode;
 import com.svedentsov.qa.orchestration.dto.UniversalRequest;
+import com.svedentsov.qa.orchestration.runtime.source.SourceFailureCode;
+import com.svedentsov.qa.orchestration.runtime.source.SourceResolutionException;
 import com.svedentsov.qa.rag.domain.retrieval.DocumentFtsRepository;
 import com.svedentsov.qa.shared.security.RequestIdentity;
 import com.svedentsov.qa.web.application.service.FileContentService;
@@ -21,10 +26,14 @@ import reactor.test.StepVerifier;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.Collections;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -43,7 +52,23 @@ class AgentWorkflowContextEnricherTest {
 
     @BeforeEach
     void setUp() {
-        enricher = new AgentWorkflowContextEnricher(knowledgeBaseService, fileContentService, ftsRepository);
+        WorkflowAclProperties aclProperties = new WorkflowAclProperties();
+        WorkflowAclProperties.GrantRule rule = new WorkflowAclProperties.GrantRule();
+        rule.setSubjects(List.of("qa.lead@example.test", "u-42"));
+        rule.setAuthorities(List.of("ROLE_QA_LEAD"));
+        rule.setPermissions(List.of("DATA_MASKING_APPROVE"));
+        rule.setReadScopes(List.of("database:schema", "database:sample"));
+        rule.setWriteScopes(List.of("database:masked-subset"));
+        aclProperties.setGrants(Map.of("qa-data-masking", rule));
+        enricher = new AgentWorkflowContextEnricher(
+                knowledgeBaseService,
+                fileContentService,
+                ftsRepository,
+                new WorkflowAclGrantResolver(aclProperties)
+        );
+        lenient().when(knowledgeBaseService.authorizeExplicitPages(isNull())).thenReturn(Mono.just(
+                new KnowledgeBaseService.AuthorizedKnowledgePages(null, List.of())
+        ));
     }
 
     @Test
@@ -53,6 +78,7 @@ class AgentWorkflowContextEnricherTest {
         StepVerifier.create(enricher.enrich(request))
                 .assertNext(context -> {
                     assertThat(context.payload()).containsEntry("query", "Build regression tests");
+                    assertThat(context.payload()).containsEntry("mode", "AGENT");
                     assertThat(context.payload()).doesNotContainKey(AgentWorkflowContextEnricher.KNOWLEDGE_CONTEXT_KEY);
                 })
                 .verifyComplete();
@@ -81,12 +107,18 @@ class AgentWorkflowContextEnricherTest {
                     assertThat(requestIdentity.get("username")).isEqualTo("qa.lead@example.test");
                     assertThat(requestIdentity.get("userId")).isEqualTo("u-42");
                     assertThat(requestIdentity.get("roles")).isEqualTo(List.of("ROLE_QA_LEAD"));
-                    assertThat(requestIdentity.get("permissions")).isEqualTo(List.of("AGENT_WORKFLOW_RUN"));
+                    assertThat(requestIdentity.get("permissions")).isEqualTo(List.of(
+                            "AGENT_WORKFLOW_RUN", "DATA_MASKING_APPROVE"
+                    ));
                     assertThat(requestIdentity.get("projectIds")).isEqualTo(List.of("project-a"));
                     assertThat(requestIdentity.get("tenantIds")).isEqualTo(List.of("tenant-1"));
                     assertThat(context.payload())
                             .containsEntry("projectId", "project-a")
                             .containsEntry("tenantId", "tenant-1")
+                            .containsEntry(WorkflowSecurityContextKeys.AUTHORIZED_READ_SCOPES,
+                                    List.of("DATABASE:SCHEMA", "DATABASE:SAMPLE"))
+                            .containsEntry(WorkflowSecurityContextKeys.AUTHORIZED_WRITE_SCOPES,
+                                    List.of("DATABASE:MASKED-SUBSET"))
                             .containsEntry(WorkflowSecurityContextKeys.AUTHORIZED_PROJECT_IDS, List.of("project-a"))
                             .containsEntry(WorkflowSecurityContextKeys.AUTHORIZED_TENANT_IDS, List.of("tenant-1"));
                 })
@@ -119,7 +151,11 @@ class AgentWorkflowContextEnricherTest {
         );
         UniversalRequest request = request(List.of(fileId), List.of(pageId));
 
-        when(ftsRepository.findIndexedByExplicitSources(List.of(pageId), List.of(fileId), 6))
+        when(knowledgeBaseService.authorizeExplicitPages(List.of(pageId)))
+                .thenReturn(Mono.just(globalPages(pageId, pageDocument.getText())));
+        when(fileContentService.authorizeExplicitFiles(List.of(fileId)))
+                .thenReturn(Mono.just(new FileContentService.AuthorizedFiles("qa-owner", List.of(fileId))));
+        when(ftsRepository.findIndexedByExplicitSources(List.of(pageId), List.of(fileId), 6, null, "qa-owner"))
                 .thenReturn(Mono.just(List.of(pageDocument, fileDocument)));
 
         StepVerifier.create(enricher.enrich(request))
@@ -143,18 +179,61 @@ class AgentWorkflowContextEnricherTest {
     }
 
     @Test
-    void omitsKnowledgeContextWhenExplicitDocumentsAreUnavailable() {
+    void reportsMissingExplicitKnowledgePageInsteadOfCompletingWithoutContext() {
         UUID pageId = UUID.randomUUID();
         UniversalRequest request = request(null, List.of(pageId));
 
-        when(ftsRepository.findIndexedByExplicitSources(List.of(pageId), null, 6))
-                .thenReturn(Mono.just(List.of()));
-        when(knowledgeBaseService.getDocuments(List.of(pageId))).thenReturn(Flux.empty());
+        when(knowledgeBaseService.authorizeExplicitPages(List.of(pageId))).thenReturn(Mono.error(
+                new SourceResolutionException(SourceFailureCode.SOURCE_NOT_FOUND, pageId)
+        ));
 
         StepVerifier.create(enricher.enrich(request))
-                .assertNext(context -> assertThat(context.payload())
-                        .doesNotContainKey(AgentWorkflowContextEnricher.KNOWLEDGE_CONTEXT_KEY))
-                .verifyComplete();
+                .expectErrorSatisfies(error -> {
+                    SourceResolutionException sourceError = (SourceResolutionException) error;
+                    assertThat(sourceError.internalCode()).isEqualTo(SourceFailureCode.SOURCE_NOT_FOUND);
+                    assertThat(sourceError.sourceId()).isEqualTo(pageId);
+                })
+                .verify();
+
+        verifyNoInteractions(ftsRepository);
+    }
+
+    @Test
+    void reportsExplicitKnowledgeProviderFailureAsRetryable() {
+        UUID pageId = UUID.randomUUID();
+        UniversalRequest request = request(null, List.of(pageId));
+
+        when(knowledgeBaseService.authorizeExplicitPages(List.of(pageId))).thenReturn(Mono.error(
+                new SourceResolutionException(
+                        SourceFailureCode.SOURCE_NOT_READY,
+                        pageId,
+                        new IllegalStateException("database details")
+                )
+        ));
+
+        StepVerifier.create(enricher.enrich(request))
+                .expectErrorSatisfies(error -> {
+                    SourceResolutionException sourceError = (SourceResolutionException) error;
+                    assertThat(sourceError.internalCode()).isEqualTo(SourceFailureCode.SOURCE_NOT_READY);
+                    assertThat(sourceError.retryable()).isTrue();
+                    assertThat(sourceError.getMessage()).doesNotContain("database details");
+                })
+                .verify();
+    }
+
+    @Test
+    void rejectsNullExplicitKnowledgePageBeforeAnyLookup() {
+        UniversalRequest request = request(null, Collections.singletonList(null));
+
+        StepVerifier.create(enricher.enrich(request))
+                .expectErrorSatisfies(error -> {
+                    SourceResolutionException sourceError = (SourceResolutionException) error;
+                    assertThat(sourceError.internalCode()).isEqualTo(SourceFailureCode.SOURCE_NOT_FOUND);
+                    assertThat(sourceError.sourceId()).isNull();
+                })
+                .verify();
+
+        verifyNoInteractions(knowledgeBaseService, fileContentService, ftsRepository);
     }
 
     @Test
@@ -172,7 +251,9 @@ class AgentWorkflowContextEnricherTest {
                 )
         );
 
-        when(ftsRepository.findIndexedByExplicitSources(null, List.of(fileId), 6))
+        when(fileContentService.authorizeExplicitFiles(List.of(fileId)))
+                .thenReturn(Mono.just(new FileContentService.AuthorizedFiles("qa-owner", List.of(fileId))));
+        when(ftsRepository.findIndexedByExplicitSources(List.of(), List.of(fileId), 6, null, "qa-owner"))
                 .thenReturn(Mono.just(List.of()));
         when(fileContentService.getDocuments(List.of(fileId))).thenReturn(Flux.just(fileDocument));
 
@@ -212,7 +293,9 @@ class AgentWorkflowContextEnricherTest {
                 )
         );
 
-        when(ftsRepository.findIndexedByExplicitSources(null, List.of(fileId), 6))
+        when(fileContentService.authorizeExplicitFiles(List.of(fileId)))
+                .thenReturn(Mono.just(new FileContentService.AuthorizedFiles("qa-owner", List.of(fileId))));
+        when(ftsRepository.findIndexedByExplicitSources(List.of(), List.of(fileId), 6, null, "qa-owner"))
                 .thenReturn(Mono.just(List.of(indexedFileDocument)));
 
         StepVerifier.create(enricher.enrich(request))
@@ -224,17 +307,47 @@ class AgentWorkflowContextEnricherTest {
                 })
                 .verifyComplete();
 
-        verifyNoInteractions(fileContentService);
+        verify(fileContentService, never()).getDocuments(List.of(fileId));
+    }
+
+    @Test
+    void rejectsForbiddenExplicitFileBeforeAnyIndexedOrRawRead() {
+        UUID fileId = UUID.randomUUID();
+        UniversalRequest request = request(List.of(fileId), null);
+        SourceResolutionException forbidden = new SourceResolutionException(
+                SourceFailureCode.SOURCE_FORBIDDEN,
+                fileId
+        );
+
+        when(fileContentService.authorizeExplicitFiles(List.of(fileId))).thenReturn(Mono.error(forbidden));
+
+        StepVerifier.create(enricher.enrich(request))
+                .expectErrorSatisfies(error -> {
+                    assertThat(error).isSameAs(forbidden);
+                    SourceResolutionException sourceError = (SourceResolutionException) error;
+                    assertThat(sourceError.internalCode()).isEqualTo(SourceFailureCode.SOURCE_FORBIDDEN);
+                    assertThat(sourceError.publicFailure().code()).isEqualTo(SourceFailureCode.SOURCE_NOT_FOUND);
+                })
+                .verify();
+
+        verifyNoInteractions(ftsRepository);
+        verify(fileContentService, never()).getDocuments(List.of(fileId));
     }
 
     @Test
     void truncatesLongSnippetsBeforeAddingThemToPlannerContext() {
         UUID pageId = UUID.randomUUID();
         String longText = "A".repeat(2_400);
-        Document document = new Document(longText, Map.of("source", "Long page"));
+        Document document = new Document(longText, Map.of(
+                "source", "Long page",
+                "page_id", pageId.toString(),
+                "chunkId", "kb-" + pageId
+        ));
         UniversalRequest request = request(null, List.of(pageId));
 
-        when(ftsRepository.findIndexedByExplicitSources(List.of(pageId), null, 6))
+        when(knowledgeBaseService.authorizeExplicitPages(List.of(pageId)))
+                .thenReturn(Mono.just(globalPages(pageId, longText)));
+        when(ftsRepository.findIndexedByExplicitSources(List.of(pageId), List.of(), 6))
                 .thenReturn(Mono.just(List.of(document)));
 
         StepVerifier.create(enricher.enrich(request))
@@ -248,6 +361,70 @@ class AgentWorkflowContextEnricherTest {
                     assertThat(firstSnippet.get("truncated")).isEqualTo(true);
                 })
                 .verifyComplete();
+    }
+
+    @Test
+    void rejectsForeignLinkedKnowledgePageBeforeFtsOrFallbackRead() {
+        UUID pageId = UUID.randomUUID();
+        UniversalRequest request = request(null, List.of(pageId));
+        SourceResolutionException forbidden = new SourceResolutionException(
+                SourceFailureCode.SOURCE_FORBIDDEN,
+                pageId
+        );
+        when(knowledgeBaseService.authorizeExplicitPages(List.of(pageId))).thenReturn(Mono.error(forbidden));
+
+        StepVerifier.create(enricher.enrich(request))
+                .expectErrorSatisfies(error -> {
+                    assertThat(error).isSameAs(forbidden);
+                    assertThat(((SourceResolutionException) error).publicFailure().code())
+                            .isEqualTo(SourceFailureCode.SOURCE_NOT_FOUND);
+                })
+                .verify();
+
+        verifyNoInteractions(ftsRepository);
+        verify(knowledgeBaseService, never()).documents(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void linkedKnowledgePageUsesOwnerScopedFtsLookup() {
+        UUID pageId = UUID.randomUUID();
+        UUID fileId = UUID.randomUUID();
+        UniversalRequest request = request(null, List.of(pageId));
+        KnowledgePage page = KnowledgePage.builder()
+                .id(pageId)
+                .title("Owned page")
+                .content("owned page content")
+                .sourceFileId(fileId)
+                .sourceOwnerId("qa-owner")
+                .build();
+        Document indexed = new Document("owned page content", Map.of(
+                "source", "Owned page",
+                "page_id", pageId.toString(),
+                "source_file_id", fileId.toString(),
+                "doc_type", "user_file"
+        ));
+        when(knowledgeBaseService.authorizeExplicitPages(List.of(pageId))).thenReturn(Mono.just(
+                new KnowledgeBaseService.AuthorizedKnowledgePages("qa-owner", List.of(page))
+        ));
+        when(ftsRepository.findIndexedByExplicitSources(
+                List.of(pageId), List.of(), 6, null, "qa-owner"
+        )).thenReturn(Mono.just(List.of(indexed)));
+
+        StepVerifier.create(enricher.enrich(request))
+                .assertNext(context -> assertThat(context.payload())
+                        .containsKey(AgentWorkflowContextEnricher.KNOWLEDGE_CONTEXT_KEY))
+                .verifyComplete();
+    }
+
+    private KnowledgeBaseService.AuthorizedKnowledgePages globalPages(UUID pageId, String content) {
+        return new KnowledgeBaseService.AuthorizedKnowledgePages(null, List.of(
+                KnowledgePage.builder()
+                        .id(pageId)
+                        .title("Global page")
+                        .content(content)
+                        .status("SUCCESS")
+                        .build()
+        ));
     }
 
     private UniversalRequest request(List<UUID> fileIds, List<UUID> knowledgePageIds) {

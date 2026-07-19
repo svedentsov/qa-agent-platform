@@ -21,8 +21,10 @@ public class OllamaManagementService {
 
     private final WebClient webClient;
 
-    public OllamaManagementService(WebClient.Builder builder, @Value("${spring.ai.ollama.base-url}") String baseUrl) {
-        this.webClient = builder.baseUrl(baseUrl).build();
+    public OllamaManagementService(
+            WebClient.Builder builder,
+            @Value("${app.ollama.management-base-url:${spring.ai.ollama.base-url}}") String baseUrl) {
+        this.webClient = builder.clone().baseUrl(baseUrl).build();
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

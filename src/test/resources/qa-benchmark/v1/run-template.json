@@ -1,0 +1,23 @@
+{
+  "state": "NOT_EVALUATED",
+  "reason": "NO_BASELINE_OR_CANDIDATE_EXECUTIONS",
+  "manifestHash": "d9bfe46cbafad7295fcd4d14f3362b45817461767101518509d4454198ceee3a",
+  "baseline": {
+    "product": "UNSET",
+    "releaseCandidate": "UNSET",
+    "model": "UNSET",
+    "modelVersion": "UNSET",
+    "configurationHash": "",
+    "executableHash": ""
+  },
+  "candidate": {
+    "product": "qa-agent-platform",
+    "releaseCandidate": "UNSET",
+    "model": "UNSET",
+    "modelVersion": "UNSET",
+    "configurationHash": "",
+    "executableHash": ""
+  },
+  "comparisons": [],
+  "runHash": ""
+}

@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 class RequestIdentityTest {
 
     @Test
-    void shouldExtractUserRolesAndPermissionsFromHeaders() {
+    void shouldIgnoreClientAssertedRolesAndPermissions() {
         HttpHeaders headers = new HttpHeaders();
         headers.add("X-User-Name", " qa.lead@example.test ");
         headers.add("X-User-Id", "u-42");
@@ -22,20 +22,22 @@ class RequestIdentityTest {
 
         assertEquals("qa.lead@example.test", identity.username());
         assertEquals("u-42", identity.userId());
-        assertEquals(List.of("ROLE_ADMIN", "ROLE_USER"), identity.roles());
-        assertEquals(List.of("AGENTOPS_VIEW", "AGENTOPS_MODEL_EDIT"), identity.permissions());
+        assertEquals(List.of(), identity.roles());
+        assertEquals(List.of(), identity.permissions());
+        assertEquals(RequestIdentity.TrustLevel.CLIENT_ASSERTED, identity.trustLevel());
+        assertEquals(false, identity.trustedForWorkflow());
     }
 
     @Test
-    void shouldExtractProjectAndTenantScopesFromHeaders() {
+    void shouldIgnoreClientAssertedProjectAndTenantScopes() {
         HttpHeaders headers = new HttpHeaders();
         headers.add("X-Project-Ids", "project-a, project-b");
         headers.add("X-Authorized-Tenant-Ids", "tenant-1; tenant-2");
 
         RequestIdentity identity = RequestIdentity.fromHeaders(headers, "fallback-user");
 
-        assertEquals(List.of("project-a", "project-b"), identity.projectIds());
-        assertEquals(List.of("tenant-1", "tenant-2"), identity.tenantIds());
+        assertEquals(List.of(), identity.projectIds());
+        assertEquals(List.of(), identity.tenantIds());
     }
 
     @Test
@@ -59,7 +61,7 @@ class RequestIdentityTest {
     }
 
     @Test
-    void shouldApplyFallbackPermissionsWhenIdentityHeadersAreMissing() {
+    void shouldIgnoreFallbackPermissionsForUnsignedIdentity() {
         RequestIdentity identity = RequestIdentity.fromHeaders(
                 new HttpHeaders(),
                 null,
@@ -67,11 +69,11 @@ class RequestIdentityTest {
         );
 
         assertNull(identity.username());
-        assertEquals(List.of("AGENTOPS_VIEW", "AGENTOPS_SOURCE_HEALTH_VIEW"), identity.permissions());
+        assertEquals(List.of(), identity.permissions());
     }
 
     @Test
-    void shouldApplyFallbackPermissionsToExplicitIdentityWithoutAuthorities() {
+    void shouldIgnoreFallbackPermissionsForExplicitUnsignedIdentity() {
         HttpHeaders headers = new HttpHeaders();
         headers.add("X-User-Name", "qa.viewer@example.test");
 
@@ -82,11 +84,11 @@ class RequestIdentityTest {
         );
 
         assertEquals("qa.viewer@example.test", identity.username());
-        assertEquals(List.of("AGENTOPS_VIEW"), identity.permissions());
+        assertEquals(List.of(), identity.permissions());
     }
 
     @Test
-    void shouldPreferExplicitPermissionsOverFallbackPermissions() {
+    void shouldIgnoreExplicitAndFallbackPermissionsWithoutTrustedAuthentication() {
         HttpHeaders headers = new HttpHeaders();
         headers.add("X-User-Name", "qa.editor@example.test");
         headers.add("X-AgentOps-Permissions", "AGENTOPS_MODEL_EDIT");
@@ -98,6 +100,23 @@ class RequestIdentityTest {
         );
 
         assertEquals("qa.editor@example.test", identity.username());
-        assertEquals(List.of("AGENTOPS_MODEL_EDIT"), identity.permissions());
+        assertEquals(List.of(), identity.permissions());
+    }
+
+    @Test
+    void serverFixedIdentityIsTrustedAndIgnoresBrowserAuthorityProvenance() {
+        RequestIdentity identity = RequestIdentity.serverFixed(
+                "fixed@example.test",
+                "fixed-1",
+                List.of("admin"),
+                List.of("agentops_manage"),
+                List.of("project-a"),
+                List.of("tenant-a")
+        );
+
+        assertEquals(RequestIdentity.TrustLevel.SERVER_FIXED, identity.trustLevel());
+        assertEquals(true, identity.trustedForWorkflow());
+        assertEquals(List.of("ROLE_ADMIN"), identity.roles());
+        assertEquals(List.of("AGENTOPS_MANAGE"), identity.permissions());
     }
 }

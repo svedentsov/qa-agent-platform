@@ -1,13 +1,30 @@
 package com.svedentsov.qa.orchestration.runtime.api;
 
+import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.junit.jupiter.api.Test;
+import reactor.util.context.Context;
 
 import java.time.Duration;
 import java.util.Map;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class AgentTaskBoardWorkerCommandInputTest {
+
+    @Test
+    void trustedWorkerIdentityOverridesClientWorkerId() {
+        AgentTaskBoardWorkerCommandInput input = AgentTaskBoardWorkerCommandInput.from(
+                new AgentTaskBoardApiDtos.WorkerCommand("spoofed-worker", 30L, "", Map.of())
+        );
+        RequestIdentity identity = RequestIdentity.authenticated(
+                "worker-service", "worker-service-id", List.of(), List.of("ORCHESTRATION_WORKER"), List.of(), List.of()
+        );
+
+        assertThat(input.workerId(Context.of(RequestIdentity.CONTEXT_KEY, identity)))
+                .isEqualTo("worker-service-id");
+    }
 
     @Test
     void usesDefaultsWhenCommandIsMissing() {
@@ -66,5 +83,14 @@ class AgentTaskBoardWorkerCommandInputTest {
         assertThat(input.workerId()).isEqualTo("исполнитель-агентского-режима");
         assertThat(input.leaseTtl()).isEqualTo(Duration.ofMinutes(5));
         assertThat(input.reasonOr("Причина по умолчанию")).isEqualTo("Причина по умолчанию");
+    }
+
+    @Test
+    void requiresPositiveFencingTokenForWorkerMutation() {
+        assertThatThrownBy(() -> AgentTaskBoardWorkerCommandInput.from(null).fencingToken())
+                .hasMessageContaining("fencingToken");
+        assertThat(AgentTaskBoardWorkerCommandInput.from(
+                new AgentTaskBoardApiDtos.WorkerCommand("worker", 30L, "", Map.of(), 12L)
+        ).fencingToken()).isEqualTo(12L);
     }
 }

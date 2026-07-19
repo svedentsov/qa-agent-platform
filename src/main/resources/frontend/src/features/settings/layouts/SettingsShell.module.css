@@ -1,111 +1,506 @@
-.container {
+.pageContainer {
     display: flex;
+    width: 100%;
     height: 100%;
-    width: 100%;
     overflow: hidden;
-    background-color: hsl(var(--background));
+    background: hsl(var(--background));
 }
 
-.sidebar {
+.pageSidebar {
+    display: flex;
     width: 260px;
-    background-color: hsl(var(--secondary) / 0.3);
-    border-right: 1px solid hsl(var(--border));
-    padding: var(--density-gap);
-    display: flex;
+    flex: 0 0 260px;
     flex-direction: column;
-    gap: var(--density-gap);
-    flex-shrink: 0;
-    overflow-y: auto;
-    scrollbar-gutter: auto;
-}
-
-.sectionTitle {
-    font-size: 0.75rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    color: hsl(var(--muted-foreground));
-    margin: 1.5rem 0 0.5rem 0.5rem;
-    letter-spacing: 0.05em;
-}
-
-.sectionTitle:first-child {
-    margin-top: 0;
-}
-
-.navItem {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.6rem 0.75rem;
-    border-radius: var(--radius);
-    color: hsl(var(--muted-foreground));
-    font-size: 0.875rem;
-    font-weight: 500;
-    background: transparent;
-    border: 1px solid transparent;
-    cursor: pointer;
-    text-align: left;
-    transition: all 0.2s ease;
-    width: 100%;
+    gap: 4px;
     box-sizing: border-box;
+    padding: var(--density-gap);
+    overflow-y: auto;
+    border-right: 1px solid hsl(var(--border));
+    background: hsl(var(--secondary) / 0.3);
 }
 
-.navItem:hover {
-    background-color: hsl(var(--accent));
+.pageNavItem {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 12px;
+    box-sizing: border-box;
+    padding: 9px 12px;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    background: transparent;
+    color: hsl(var(--muted-foreground));
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+}
+
+.pageNavItem:hover {
+    background: hsl(var(--accent));
     color: hsl(var(--accent-foreground));
 }
 
-.navItem.active {
-    background-color: hsl(var(--background));
-    color: hsl(var(--foreground));
-    box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+.pageNavItemActive {
     border-color: hsl(var(--border));
+    background: hsl(var(--background));
+    color: hsl(var(--foreground));
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
 }
 
-/*
-   ИЗМЕНЕНИЕ:
-   Переносим overflow-y сюда, но убираем padding, чтобы
-   SettingsActions (sticky bottom) прилипал к низу видимой области и тянулся на всю ширину.
-*/
-.contentArea {
-    flex-grow: 1;
+.pageContentArea {
+    position: relative;
     display: flex;
+    min-width: 0;
+    flex: 1;
     flex-direction: column;
     overflow-y: auto;
-    position: relative;
-    padding: 0;
-    scrollbar-gutter: auto;
 }
 
-.contentWrapper {
-    max-width: 900px;
+.pageContentWrapper {
     width: 100%;
-    padding: var(--density-gap);
-    animation: fadeIn 0.2s ease-out;
-    flex-grow: 1; /* Растягиваем, чтобы футер всегда был внизу */
+    max-width: 1400px;
+    flex: 1;
     box-sizing: border-box;
+    padding: var(--density-gap);
+    animation: contentEnter 160ms ease-out;
 }
 
-.pageHeader {
-    margin-bottom: var(--density-gap);
-    padding-bottom: var(--density-gap);
-    border-bottom: 1px solid hsl(var(--border));
+.backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    padding: 24px;
+    background: rgb(229 229 229 / 0.52);
+    backdrop-filter: blur(1px);
+    animation: backdropEnter 140ms ease-out;
 }
 
-.pageTitle {
-    font-size: 1.5rem;
-    font-weight: 600;
+.dialog {
+    position: relative;
+    display: grid;
+    grid-template-columns: 210px minmax(0, 470px);
+    width: min(680px, calc(100vw - 48px));
+    height: min(600px, calc(100dvh - 48px));
+    min-height: 0;
+    box-sizing: border-box;
+    overflow: hidden;
+    border: 0;
+    border-radius: 16px;
+    background: hsl(var(--background));
     color: hsl(var(--foreground));
-    margin: 0 0 0.5rem 0;
+    box-shadow: 0 8px 12px rgb(0 0 0 / 0.08), 0 0 1px rgb(0 0 0 / 0.62);
+    font-family: var(--font-family-sans);
+    animation: dialogEnter 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.pageDesc {
-    color: hsl(var(--muted-foreground));
-    font-size: 0.95rem;
+.dialogSidebar {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    flex-direction: column;
+    overflow: hidden;
+    border-right: 1px solid rgb(0 0 0 / 0.09);
+    background: hsl(var(--background));
+}
+
+.dialogSidebarHeader {
+    display: flex;
+    height: 60px;
+    flex: 0 0 60px;
+    align-items: center;
+    padding: 0 10px;
+}
+
+.closeButton {
+    display: grid;
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    min-height: 36px;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: hsl(var(--foreground));
+    cursor: pointer;
+    transition: background-color 120ms ease;
+}
+
+.closeButton:hover {
+    background: rgb(0 0 0 / 0.05);
+}
+
+.closeButton:focus-visible,
+.dialogTab:focus-visible,
+.dialogContentScroll:focus-visible {
+    outline: 2px solid hsl(var(--ring) / 0.55);
+    outline-offset: -2px;
+}
+
+.dialog:focus {
+    outline: none;
+}
+
+.dialogTabList {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding-bottom: 8px;
+    scrollbar-width: thin;
+}
+
+.dialogTab {
+    display: flex;
+    width: calc(100% - 12px);
+    min-width: 0;
+    height: 36px;
+    min-height: 36px;
+    flex: 0 0 36px;
+    align-items: center;
+    gap: 6px;
+    box-sizing: border-box;
+    margin: 0 6px;
+    padding: 6px 10px;
+    overflow: hidden;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: hsl(var(--foreground));
+    font: inherit;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 20px;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 120ms ease;
+}
+
+.dialogTab span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dialogTab svg {
+    flex: 0 0 auto;
+}
+
+.dialogTab:hover {
+    background: rgb(0 0 0 / 0.035);
+}
+
+.dialogTabActive {
+    background: rgb(0 0 0 / 0.04);
+}
+
+.dialogContentColumn {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    flex-direction: column;
+    background: hsl(var(--background));
+}
+
+.dialogContentHeader {
+    display: flex;
+    min-height: 60px;
+    flex: 0 0 60px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    box-sizing: border-box;
+    margin: 0 16px;
+    border-bottom: 1px solid rgb(0 0 0 / 0.08);
+}
+
+.dialogContentHeader h2 {
     margin: 0;
+    color: hsl(var(--foreground));
+    font-size: 18px;
+    font-weight: 400;
+    line-height: 28px;
 }
 
-@keyframes fadeIn {
-    from { opacity: 0; transform: translateY(5px); }
+.dialogContentHeader p {
+    margin: 0;
+    overflow: hidden;
+    color: hsl(var(--muted-foreground));
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dialogContentScroll {
+    min-width: 0;
+    min-height: 0;
+    flex: 1;
+    overflow-x: hidden;
+    overflow-y: auto;
+    outline: none;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(0 0 0 / 0.18) transparent;
+}
+
+.dialogContentScroll::-webkit-scrollbar,
+.dialogTabList::-webkit-scrollbar {
+    width: 8px;
+}
+
+.dialogContentScroll::-webkit-scrollbar-track,
+.dialogTabList::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.dialogContentScroll::-webkit-scrollbar-thumb,
+.dialogTabList::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background: rgb(0 0 0 / 0.18);
+    background-clip: padding-box;
+}
+
+.dialogContentWrapper {
+    width: 100%;
+    min-height: 100%;
+    box-sizing: border-box;
+    padding: 0 16px 24px;
+    animation: contentEnter 160ms ease-out;
+}
+
+/* Compact the existing settings features into ChatGPT-like divider rows. */
+.dialogContentWrapper [data-settings-row] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(132px, 42%);
+    align-items: center;
+    gap: 16px;
+    padding: 14px 0;
+    border: 0;
+    border-top: 1px solid rgb(0 0 0 / 0.08);
+    border-radius: 0;
+    background: transparent;
+}
+
+.dialogContentWrapper [data-settings-row]:hover {
+    border-top-color: rgb(0 0 0 / 0.08);
+}
+
+.dialogContentWrapper [data-settings-info] {
+    min-width: 0;
+}
+
+.dialogContentWrapper [data-settings-label] {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+}
+
+.dialogContentWrapper [data-settings-description] {
+    margin: 3px 0 0;
+    font-size: 12px;
+    line-height: 17px;
+}
+
+.dialogContentWrapper [data-settings-key] {
+    display: none;
+}
+
+.dialogContentWrapper [data-settings-control] {
+    width: 100%;
+    min-width: 0;
+}
+
+.dialogContentWrapper [data-settings-control] input,
+.dialogContentWrapper [data-settings-control] select {
+    height: 36px;
+    border-radius: 8px;
+    font-size: 13px;
+}
+
+.dialogContentWrapper [data-settings-profile] > div {
+    gap: 0;
+}
+
+.dialogContentWrapper [data-settings-profile] > div > header {
+    display: none;
+}
+
+.dialogContentWrapper [data-settings-profile] > div > section {
+    gap: 14px;
+    padding: 18px 0;
+    border: 0;
+    border-top: 1px solid rgb(0 0 0 / 0.08);
+    border-radius: 0;
+    background: transparent;
+}
+
+.dialogContentWrapper [data-settings-profile] > div > section:first-of-type {
+    border-top: 0;
+}
+
+.dialogContentWrapper [data-settings-profile] section h2 {
+    font-size: 15px;
+    line-height: 21px;
+}
+
+.dialogContentWrapper [data-settings-profile] section input {
+    border-radius: 8px;
+}
+
+.dialogContentWrapper [data-settings-profile] form > button {
+    width: auto;
+    min-width: 0;
+    justify-self: start;
+    padding-inline: 14px;
+    border-radius: 999px;
+}
+
+.dialogContentWrapper [data-settings-profile] dl {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+}
+
+.dialogContentWrapper [data-settings-profile] dl > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 0;
+    border-top: 1px solid rgb(0 0 0 / 0.08);
+    border-radius: 0;
+    background: transparent;
+}
+
+.dialogContentWrapper [data-settings-profile] dl dd {
+    margin: 0;
+    text-align: right;
+}
+
+.dialogContentWrapper [data-settings-actions][data-visible="false"] {
+    height: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+}
+
+.dialogContentWrapper [data-settings-actions][data-visible="true"] {
+    margin: 18px -16px -24px;
+    padding: 12px 16px;
+}
+
+.srOnly {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+:global(:root[data-color-mode="dark"]) .dialog {
+    box-shadow: 0 16px 36px rgb(0 0 0 / 0.42), 0 0 1px rgb(255 255 255 / 0.22);
+}
+
+:global(:root[data-color-mode="dark"]) .backdrop {
+    background: rgb(0 0 0 / 0.48);
+}
+
+:global(:root[data-color-mode="dark"]) .dialogSidebar,
+:global(:root[data-color-mode="dark"]) .dialogContentHeader,
+:global(:root[data-color-mode="dark"]) .dialogContentWrapper [data-settings-row],
+:global(:root[data-color-mode="dark"]) .dialogContentWrapper [data-settings-profile] > div > section {
+    border-color: rgb(255 255 255 / 0.10);
+}
+
+:global(:root[data-color-mode="dark"]) .dialogTab:hover {
+    background: rgb(255 255 255 / 0.055);
+}
+
+:global(:root[data-color-mode="dark"]) .dialogTabActive {
+    background: rgb(255 255 255 / 0.08);
+}
+
+@media (max-width: 720px) {
+    .backdrop {
+        padding: 0;
+    }
+
+    .dialog {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
+        width: 100vw;
+        height: 100dvh;
+        border: 0;
+        border-radius: 0;
+    }
+
+    .dialogSidebar {
+        border-right: 0;
+        border-bottom: 1px solid rgb(0 0 0 / 0.09);
+    }
+
+    .dialogTabList {
+        flex: 0 0 auto;
+        flex-direction: row;
+        gap: 2px;
+        padding: 0 6px 8px;
+        overflow-x: auto;
+        overflow-y: hidden;
+    }
+
+    .dialogTab {
+        width: auto;
+        min-width: max-content;
+        margin: 0;
+    }
+
+    .dialogContentWrapper [data-settings-row] {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
+    }
+
+    .dialogContentWrapper [data-settings-control] {
+        justify-content: stretch;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .backdrop,
+    .dialog,
+    .pageContentWrapper,
+    .dialogContentWrapper {
+        animation: none;
+    }
+}
+
+@keyframes backdropEnter {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes dialogEnter {
+    from { opacity: 0; transform: scale(0.985) translateY(4px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes contentEnter {
+    from { opacity: 0; transform: translateY(3px); }
     to { opacity: 1; transform: translateY(0); }
 }

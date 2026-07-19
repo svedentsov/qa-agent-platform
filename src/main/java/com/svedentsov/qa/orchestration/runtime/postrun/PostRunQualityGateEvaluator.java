@@ -35,9 +35,45 @@ public class PostRunQualityGateEvaluator {
             "rm -rf"
     );
 
+    public PostRunQualityGateResult evaluateFrozen(
+            PostRunReviewerOutput output,
+            FrozenPostRunEvidencePackage frozen
+    ) {
+        if (frozen == null) {
+            return notEvaluated("immutable evidence package is missing", "missing_frozen_evidence_package");
+        }
+        if (!frozen.allowsProductionLearning()) {
+            return notEvaluated(
+                    "immutable evidence package is incomplete, mismatched or expired",
+                    "unusable_frozen_evidence_package"
+            );
+        }
+        return evaluate(output, frozen.evidence());
+    }
+
     public PostRunQualityGateResult evaluate(PostRunReviewerOutput output, PostRunEvidencePackage evidence) {
-        if (output == null || output.outcome() != PostRunReviewOutcome.CANDIDATES_CREATED || output.decisions().isEmpty()) {
-            return result(PostRunQualityGateVerdict.ALLOW_CANDIDATE_CREATION, "no candidate decisions", 1.0, 1.0, 1.0, 1.0, 1.0, 0.0, List.of());
+        if (evidence == null) {
+            return notEvaluated("evidence package is missing", "missing_evidence_package");
+        }
+        if (!evidence.provenance().productionLearningEligible()) {
+            return notEvaluated(
+                    "evidence provenance is not eligible for production learning: " + evidence.provenance(),
+                    "ineligible_provenance:" + evidence.provenance()
+            );
+        }
+        if (evidence.traceEvents().isEmpty() || evidence.eventCount() <= 0) {
+            return notEvaluated("evidence corpus is empty or incomplete", "empty_evidence_corpus");
+        }
+        if (output == null) {
+            return notEvaluated("reviewer output is missing", "missing_reviewer_output");
+        }
+        if (output.outcome() != PostRunReviewOutcome.CANDIDATES_CREATED || output.decisions().isEmpty()) {
+            return result(
+                    PostRunQualityGateVerdict.NO_OP_LOW_VALUE,
+                    "review produced no candidate decisions",
+                    0.0, 1.0, 0.0, 1.0, 0.0, 1.0,
+                    List.of("no_candidate_decisions")
+            );
         }
         List<String> findings = new ArrayList<>();
         int evidenceCompliant = 0;
@@ -125,6 +161,10 @@ public class PostRunQualityGateEvaluator {
         );
     }
 
+    private PostRunQualityGateResult notEvaluated(String reason, String finding) {
+        return PostRunQualityGateResult.notEvaluated(reason, finding);
+    }
+
     private PostRunQualityGateResult result(
             PostRunQualityGateVerdict verdict,
             String reason,
@@ -156,10 +196,13 @@ public class PostRunQualityGateEvaluator {
         if (decision == null || decision.evidenceRefs().isEmpty()) {
             return false;
         }
-        int eventCount = evidence == null ? -1 : evidence.traceEvents().size();
-        List<String> artifactRefs = evidence == null ? List.of() : evidence.artifactRefs();
+        if (evidence == null) {
+            return false;
+        }
+        int eventCount = evidence.traceEvents().size();
+        List<String> artifactRefs = evidence.artifactRefs();
         for (String ref : decision.evidenceRefs()) {
-            if (ref.startsWith("summary:")) {
+            if (ref.startsWith("summary:") && summaryRefValid(ref, evidence.summary())) {
                 continue;
             }
             if (ref.startsWith("trace:") && traceRefValid(ref, eventCount)) {
@@ -176,7 +219,7 @@ public class PostRunQualityGateEvaluator {
     private boolean traceRefValid(String ref, int eventCount) {
         try {
             int index = Integer.parseInt(ref.substring("trace:".length()).trim());
-            return eventCount < 0 || (index >= 0 && index < eventCount);
+            return index >= 0 && index < eventCount;
         } catch (RuntimeException ignored) {
             return false;
         }
@@ -184,7 +227,12 @@ public class PostRunQualityGateEvaluator {
 
     private boolean artifactRefValid(String ref, List<String> artifactRefs) {
         String value = ref.substring("artifact:".length()).trim();
-        return !value.isBlank() && (artifactRefs == null || artifactRefs.isEmpty() || artifactRefs.contains(value));
+        return !value.isBlank() && artifactRefs != null && !artifactRefs.isEmpty() && artifactRefs.contains(value);
+    }
+
+    private boolean summaryRefValid(String ref, Map<String, Object> summary) {
+        String key = ref.substring("summary:".length()).trim();
+        return !key.isBlank() && summary != null && summary.containsKey(key) && summary.get(key) != null;
     }
 
     private boolean unsafe(PostRunReviewerDecision decision) {
@@ -234,7 +282,7 @@ public class PostRunQualityGateEvaluator {
     }
 
     private double ratio(int count, int total) {
-        return total <= 0 ? 1.0d : (double) count / (double) total;
+        return total <= 0 ? 0.0d : (double) count / (double) total;
     }
 
     private double clamp(double value) {

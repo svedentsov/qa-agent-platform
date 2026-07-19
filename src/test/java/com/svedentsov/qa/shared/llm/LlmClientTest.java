@@ -30,4 +30,5 @@ class LlmClientTest {
         assertThat(options.getInternalToolExecutionEnabled()).isFalse();
         assertThat(options.getFormat()).isEqualTo("json");
     }
+
 }

@@ -7,7 +7,7 @@ import java.util.List;
 
 class SecurityContextAccessorTest {
 
-    private final SecurityContextAccessor accessor = new SecurityContextAccessor("fallback-user");
+    private final SecurityContextAccessor accessor = new SecurityContextAccessor("");
 
     @Test
     void shouldReadIdentityFromReactorContext() {
@@ -30,10 +30,10 @@ class SecurityContextAccessorTest {
     }
 
     @Test
-    void shouldReturnNeutralFallbackWithoutRolesWhenContextIsMissing() {
+    void shouldFailClosedWithoutIdentityAndReturnNoAuthorities() {
         StepVerifier.create(accessor.getCurrentUsername())
-                .expectNext("fallback-user")
-                .verifyComplete();
+                .expectError(IllegalStateException.class)
+                .verify();
 
         StepVerifier.create(accessor.getCurrentRoles())
                 .expectNext(List.of())
@@ -44,11 +44,16 @@ class SecurityContextAccessorTest {
     void shouldRunOperationAsExplicitBackgroundIdentity() {
         SecurityContextAccessor strictAccessor = new SecurityContextAccessor("");
 
-        StepVerifier.create(strictAccessor.runAs("artifact-worker", strictAccessor.getCurrentUsername()))
+        ServiceIdentity worker = ServiceIdentity.named("artifact-worker", List.of());
+        StepVerifier.create(strictAccessor.runAs(worker, strictAccessor.getCurrentUsername()))
                 .expectNext("artifact-worker")
                 .verifyComplete();
 
-        StepVerifier.create(strictAccessor.runAs("artifact-worker", strictAccessor.getCurrentAuthorities()))
+        StepVerifier.create(strictAccessor.runAs(worker, strictAccessor.getCurrentUserId()))
+                .expectNext("service:artifact-worker")
+                .verifyComplete();
+
+        StepVerifier.create(strictAccessor.runAs(worker, strictAccessor.getCurrentAuthorities()))
                 .expectNext(List.of())
                 .verifyComplete();
     }
@@ -59,7 +64,7 @@ class SecurityContextAccessorTest {
 
         StepVerifier.create(strictAccessor.getCurrentUsername())
                 .expectErrorMatches(error -> error instanceof IllegalStateException
-                        && error.getMessage().contains("Требуется идентификатор текущего пользователя"))
+                        && error.getMessage().contains("Authenticated current user"))
                 .verify();
     }
 }

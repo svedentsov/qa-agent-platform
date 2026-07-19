@@ -6,12 +6,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
-import java.util.Arrays;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 /**
  * Ищет точные, близкие и тематические дубликаты кандидата среди существующих skills.
@@ -25,8 +20,8 @@ public class AgentSkillDuplicateDetector {
 
     public Mono<SkillDuplicateAssessment> assess(AgentSkillCandidate candidate) {
         return skillService.listSkills("active", null, null, 200, 0)
-                .collectList()
-                .map(skills -> assessAgainst(candidate, skills));
+            .collectList()
+            .map(skills -> assessAgainst(candidate, skills));
     }
 
     SkillDuplicateAssessment assessAgainst(AgentSkillCandidate candidate, List<SkillSummaryResponse> skills) {
@@ -63,12 +58,12 @@ public class AgentSkillDuplicateDetector {
         }
         UUID targetId = best.id();
         return new SkillDuplicateAssessment(
-                level,
-                targetId,
-                best.slug(),
-                bestScore,
-                recommendation,
-                List.of("matched skill '%s' with similarity %.2f".formatted(best.slug(), bestScore))
+            level,
+            targetId,
+            best.slug(),
+            bestScore,
+            recommendation,
+            List.of("matched skill '%s' with similarity %.2f".formatted(best.slug(), bestScore))
         );
     }
 
@@ -78,9 +73,9 @@ public class AgentSkillDuplicateDetector {
 
     private String normalizedText(String... values) {
         return String.join(" ", Arrays.stream(values == null ? new String[0] : values)
-                .filter(value -> value != null && !value.isBlank())
-                .map(value -> value.toLowerCase(Locale.ROOT))
-                .toList());
+            .filter(value -> value != null && !value.isBlank())
+            .map(value -> value.toLowerCase(Locale.ROOT))
+            .toList());
     }
 
     private Set<String> tokens(String value) {

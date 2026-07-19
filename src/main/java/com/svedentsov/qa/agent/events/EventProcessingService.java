@@ -1,20 +1,19 @@
 package com.svedentsov.qa.agent.events;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
+import com.svedentsov.qa.agent.AssistantWorkflowBridge;
 import com.svedentsov.qa.agent.events.dto.GitHubPullRequestPayload;
 import com.svedentsov.qa.agent.events.dto.JiraIssuePayload;
 import com.svedentsov.qa.agent.git.tool.GitHubApiClient;
 import com.svedentsov.qa.agent.jira.domain.JiraFetcherAgent;
 import com.svedentsov.qa.agent.jira.tool.JiraApiClient;
 import com.svedentsov.qa.agent.testanalysis.domain.TestPrioritizerAgent;
-import com.svedentsov.qa.orchestration.runtime.AgentRuntimeWorkflowInvoker;
+import com.svedentsov.qa.assistant.contract.AssistantWorkflowPort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
@@ -31,27 +30,27 @@ public class EventProcessingService {
     private final GitHubApiClient gitHubApiClient;
     private final JiraApiClient jiraApiClient;
     private final AgentPipelineExecutionService agentOrchestratorService;
-    private final AgentRuntimeWorkflowInvoker runtimeWorkflowInvoker;
+    private final AssistantWorkflowPort workflowPort;
 
-    @Async("applicationTaskExecutor")
-    public void processGitHubEvent(String eventType, String payloadRaw) {
-        switch (eventType) {
+    public Mono<Void> processGitHubEvent(String eventType, String payloadRaw) {
+        return switch (eventType) {
             case "pull_request" -> processGitHubPullRequestEvent(payloadRaw);
             case "push" -> processGitHubPushEvent(payloadRaw);
-            default -> log.trace("Пропускаем необрабатываемое событие GitHub: {}", eventType);
-        }
+            default -> Mono.fromRunnable(() ->
+                    log.trace("Пропускаем необрабатываемое событие GitHub: {}", eventType));
+        };
     }
 
-    public void processGitHubPullRequestEvent(String payloadRaw) {
-        try {
-            GitHubPullRequestPayload payload = objectMapper.readValue(payloadRaw, GitHubPullRequestPayload.class);
+    public Mono<Void> processGitHubPullRequestEvent(String payloadRaw) {
+        return Mono.fromCallable(() -> objectMapper.readValue(payloadRaw, GitHubPullRequestPayload.class))
+                .flatMap(payload -> {
             String owner = payload.repository().owner().login();
             String repo = payload.repository().name();
             int prNumber = payload.number();
 
             log.info("Обработка события для PR #{}: action='{}', repo='{}/{}'", prNumber, payload.action(), owner, repo);
 
-            gitHubApiClient.getPullRequestDiff(owner, repo, prNumber)
+            return gitHubApiClient.getPullRequestDiff(owner, repo, prNumber)
                     .flatMap(diff -> {
                         AgentContext context = new AgentContext(Map.of(TestPrioritizerAgent.GIT_DIFF_CONTENT_KEY, diff));
                         return agentOrchestratorService.runPipeline("github-pr-pipeline", context);
@@ -60,25 +59,22 @@ public class EventProcessingService {
                         String comment = formatPipelineResultAsGithubComment(results);
                         return gitHubApiClient.postCommentToPullRequest(owner, repo, prNumber, comment);
                     })
-                    .subscribe(
-                            v -> log.info("Конвейер обработки для PR #{} успешно завершен.", prNumber),
-                            error -> log.error("Ошибка в конвейере обработки события для PR #{}:", prNumber, error)
-                    );
-        } catch (Exception e) {
-            log.error("Не удалось распарсить или обработать GitHub PR webhook payload", e);
-        }
+                    .doOnSuccess(ignored -> log.info("Конвейер обработки для PR #{} успешно завершен.", prNumber));
+                })
+                .doOnError(error -> log.error("Не удалось обработать GitHub PR webhook payload", error))
+                .then();
     }
 
-    public void processGitHubPushEvent(String payloadRaw) {
-        try {
-            JsonNode payload = objectMapper.readTree(payloadRaw);
+    public Mono<Void> processGitHubPushEvent(String payloadRaw) {
+        return Mono.fromCallable(() -> objectMapper.readTree(payloadRaw))
+                .flatMap(payload -> {
             String ref = payload.path("ref").asText();
             String afterCommit = payload.path("after").asText();
             String beforeCommit = payload.path("before").asText();
 
             if (!"refs/heads/main".equals(ref) && !"refs/heads/develop".equals(ref)) {
                 log.info("Push в ветку '{}', не требующую запуска тестов. Пропуск.", ref);
-                return;
+                return Mono.empty();
             }
 
             log.info("Обнаружен push в ветку '{}'. Инициирование планирования тестов...", ref);
@@ -92,58 +88,51 @@ public class EventProcessingService {
                     "jobName", "regression-test-suite"
             );
 
-            runtimeWorkflowInvoker.invoke(taskDescription, new AgentContext(initialContext))
-                    .subscribe(
-                            results -> log.info("Конвейер планирования тестов для push в '{}' успешно завершен.", ref),
-                            error -> log.error("Ошибка в конвейере планирования тестов:", error)
-                    );
-        } catch (Exception e) {
-            log.error("Не удалось обработать GitHub push webhook payload", e);
-        }
+            return AssistantWorkflowBridge.invoke(workflowPort, taskDescription, new AgentContext(initialContext))
+                    .doOnSuccess(results ->
+                            log.info("Конвейер планирования тестов для push в '{}' успешно завершен.", ref))
+                    .then();
+                })
+                .doOnError(error -> log.error("Не удалось обработать GitHub push webhook payload", error));
     }
 
-    @Async("applicationTaskExecutor")
-    public void processJiraEvent(String payloadRaw) {
-        try {
-            JiraIssuePayload payload = objectMapper.readValue(payloadRaw, JiraIssuePayload.class);
+    public Mono<Void> processJiraEvent(String payloadRaw) {
+        return Mono.fromCallable(() -> objectMapper.readValue(payloadRaw, JiraIssuePayload.class))
+                .flatMap(payload -> {
             String eventType = payload.webhookEvent();
             String issueKey = payload.issue().key();
 
             if ("jira:issue_created".equals(eventType) && "Bug".equals(payload.issue().fields().issuetype().name())) {
-                processJiraBugCreation(issueKey, payload);
-            } else if ("jira:issue_updated".equals(eventType)) {
-                processJiraIssueUpdate(issueKey);
-            } else {
-                log.trace("Пропускаем необрабатываемое событие Jira: {} для задачи {}", eventType, issueKey);
+                return processJiraBugCreation(issueKey, payload);
             }
-        } catch (Exception e) {
-            log.error("Не удалось распарсить или обработать Jira webhook payload", e);
-        }
+            if ("jira:issue_updated".equals(eventType)) {
+                return processJiraIssueUpdate(issueKey);
+            }
+            log.trace("Пропускаем необрабатываемое событие Jira: {} для задачи {}", eventType, issueKey);
+            return Mono.empty();
+                })
+                .doOnError(error -> log.error("Не удалось обработать Jira webhook payload", error));
     }
 
-    private void processJiraBugCreation(String issueKey, JiraIssuePayload payload) {
+    private Mono<Void> processJiraBugCreation(String issueKey, JiraIssuePayload payload) {
         log.info("Обработка события создания бага: {}", issueKey);
         String bugText = payload.issue().fields().summary() + "\n" + payload.issue().fields().description();
         AgentContext context = new AgentContext(Map.of("bugReportText", bugText));
 
-        agentOrchestratorService.runPipeline("jira-bug-creation-pipeline", context)
+        return agentOrchestratorService.runPipeline("jira-bug-creation-pipeline", context)
                 .flatMap(results -> postJiraComment(issueKey, results))
-                .subscribe(
-                        v -> logPipelineCompletion("Jira-задачи " + issueKey, null),
-                        ex -> logPipelineCompletion("Jira-задачи " + issueKey, ex)
-                );
+                .doOnSuccess(ignored -> logPipelineCompletion("Jira-задачи " + issueKey, null))
+                .doOnError(ex -> logPipelineCompletion("Jira-задачи " + issueKey, ex));
     }
 
-    private void processJiraIssueUpdate(String issueKey) {
+    private Mono<Void> processJiraIssueUpdate(String issueKey) {
         log.info("Обработка события обновления задачи: {}", issueKey);
         AgentContext context = new AgentContext(Map.of(JiraFetcherAgent.JIRA_ISSUE_KEY, issueKey));
 
-        agentOrchestratorService.runPipeline("jira-update-analysis-pipeline", context)
+        return agentOrchestratorService.runPipeline("jira-update-analysis-pipeline", context)
                 .flatMap(results -> postJiraComment(issueKey, results))
-                .subscribe(
-                        v -> logPipelineCompletion("Jira-задачи " + issueKey, null),
-                        ex -> logPipelineCompletion("Jira-задачи " + issueKey, ex)
-                );
+                .doOnSuccess(ignored -> logPipelineCompletion("Jira-задачи " + issueKey, null))
+                .doOnError(ex -> logPipelineCompletion("Jira-задачи " + issueKey, ex));
     }
 
     private Mono<Void> postJiraComment(String issueKey, List<AgentResult> results) {
@@ -156,7 +145,7 @@ public class EventProcessingService {
 
     private void logPipelineCompletion(String entity, Throwable ex) {
         if (ex != null) {
-            log.error("Ошибка в конвейере обработки для {}:", entity, ex.getCause());
+            log.error("Ошибка в конвейере обработки для {}:", entity, ex);
         } else {
             log.info("Конвейер обработки для {} успешно завершен.", entity);
         }

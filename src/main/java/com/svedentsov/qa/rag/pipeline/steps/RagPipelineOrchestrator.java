@@ -1,8 +1,9 @@
 package com.svedentsov.qa.rag.pipeline.steps;
 
 import com.svedentsov.qa.agentops.application.service.RagAgentOpsRuntimeRecorder;
+import com.svedentsov.qa.assistant.contract.AssistantStreamEvent;
+import com.svedentsov.qa.assistant.contract.AssistantTaskEventPort;
 import com.svedentsov.qa.monitoring.AuditLoggingService.AuditLoggingService;
-import com.svedentsov.qa.orchestration.dto.UniversalResponse;
 import com.svedentsov.qa.rag.api.dto.StreamingResponsePart;
 import com.svedentsov.qa.rag.domain.RagResponseProcessor;
 import com.svedentsov.qa.rag.domain.model.QueryFormationStep;
@@ -22,7 +23,6 @@ import org.springframework.core.annotation.AnnotationAwareOrderComparator;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
-import reactor.core.publisher.SignalType;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -37,6 +37,7 @@ public class RagPipelineOrchestrator {
     private final RagPostProcessingOrchestrator postProcessingOrchestrator;
     private final AuditLoggingService auditLoggingService;
     private final TaskLifecycleService taskLifecycleService;
+    private final AssistantTaskEventPort taskEventPort;
     private final MetricService metricService;
     private final RagResponseProcessor responseProcessor;
     private final RagAgentOpsRuntimeRecorder agentOpsRuntimeRecorder;
@@ -64,6 +65,7 @@ public class RagPipelineOrchestrator {
             RagPostProcessingOrchestrator postProcessingOrchestrator,
             AuditLoggingService auditLoggingService,
             TaskLifecycleService taskLifecycleService,
+            AssistantTaskEventPort taskEventPort,
             MetricService metricService,
             RagResponseProcessor responseProcessor,
             RagAgentOpsRuntimeRecorder agentOpsRuntimeRecorder,
@@ -72,6 +74,7 @@ public class RagPipelineOrchestrator {
         this.postProcessingOrchestrator = postProcessingOrchestrator;
         this.auditLoggingService = auditLoggingService;
         this.taskLifecycleService = taskLifecycleService;
+        this.taskEventPort = taskEventPort;
         this.metricService = metricService;
         this.responseProcessor = responseProcessor;
         this.agentOpsRuntimeRecorder = agentOpsRuntimeRecorder;
@@ -101,13 +104,20 @@ public class RagPipelineOrchestrator {
                     return executePipeline(initialContext, taskId)
                             .flatMap(context -> generationStep.process(context))
                             .map(finalContext -> finalContext.withFinalAnswer(stabilizeAnswer(finalContext)))
-                            .doOnNext(finalContext -> {
+                            .flatMap(finalContext -> {
                                 if (finalContext.finalAnswer() != null) {
-                                    triggerPostProcessing(requestId, taskId, sessionId, finalContext.originalQuery(),
-                                            finalContext.finalAnswer(), finalContext.allDocuments(),
-                                    finalContext.finalPrompt() != null ? finalContext.finalPrompt().getContents() : "");
-                        }
-                    })
+                                    return triggerPostProcessing(
+                                            requestId,
+                                            taskId,
+                                            sessionId,
+                                            finalContext.originalQuery(),
+                                            finalContext.finalAnswer(),
+                                            finalContext.allDocuments(),
+                                            finalContext.finalPrompt() != null ? finalContext.finalPrompt().getContents() : ""
+                                    ).thenReturn(finalContext);
+                                }
+                                return Mono.just(finalContext);
+                            })
                     .map(RagFlowContext::finalAnswer);
         });
     }
@@ -121,8 +131,9 @@ public class RagPipelineOrchestrator {
 
                             // 2. Отправляем событие "Начало шага" (RUNNING)
                             if (verboseTrace) {
-                                taskLifecycleService.emitEvent(taskId,
-                                        new UniversalResponse.ThinkingThought(stepName, UniversalResponse.ThoughtStatus.RUNNING));
+                                taskEventPort.emit(taskId,
+                                        new AssistantStreamEvent.ThinkingThought(
+                                                stepName, AssistantStreamEvent.ThoughtStatus.RUNNING));
                             }
 
                             // 3. Выполняем шаг с замером метрик
@@ -130,8 +141,9 @@ public class RagPipelineOrchestrator {
                                     .doOnSuccess(resultCtx -> {
                                         // 4. Отправляем событие "Конец шага" (COMPLETED)
                                         if (verboseTrace) {
-                                            taskLifecycleService.emitEvent(taskId,
-                                                    new UniversalResponse.ThinkingThought(stepName, UniversalResponse.ThoughtStatus.COMPLETED));
+                                            taskEventPort.emit(taskId,
+                                                    new AssistantStreamEvent.ThinkingThought(
+                                                            stepName, AssistantStreamEvent.ThoughtStatus.COMPLETED));
                                         }
                                     })
                                     .doOnError(e -> {
@@ -149,33 +161,32 @@ public class RagPipelineOrchestrator {
             RagFlowContext initialContext = new RagFlowContext(query, history, topK, similarityThreshold, sessionId, fileIds, knowledgeIds, modelName);
             AtomicReference<ResponseAccumulator> accumulatorRef = new AtomicReference<>(new ResponseAccumulator());
             if (!verboseTrace) {
-                taskLifecycleService.emitEvent(taskId,
-                        new UniversalResponse.ThinkingThought(COMPACT_RETRIEVAL_STEP, UniversalResponse.ThoughtStatus.RUNNING));
+                taskEventPort.emit(taskId,
+                        new AssistantStreamEvent.ThinkingThought(
+                                COMPACT_RETRIEVAL_STEP, AssistantStreamEvent.ThoughtStatus.RUNNING));
             }
             return executePipeline(initialContext, taskId)
                     .flatMapMany(context -> {
                         // Перед генерацией сообщаем, что начинаем отвечать
-                        taskLifecycleService.emitEvent(taskId,
-                                new UniversalResponse.ThinkingThought("Генерация ответа", UniversalResponse.ThoughtStatus.RUNNING));
+                        taskEventPort.emit(taskId,
+                                new AssistantStreamEvent.ThinkingThought(
+                                        "Генерация ответа", AssistantStreamEvent.ThoughtStatus.RUNNING));
 
                         return generationStep.generateStructuredStream(context.finalPrompt(), context.allDocuments(), extractQueryHistory(context), context.modelName())
                                 .doOnNext(part -> accumulatorRef.get().append(part))
-                                .doFinally(signal -> {
-                                    // Завершаем шаг генерации
-                                    taskLifecycleService.emitEvent(taskId, new UniversalResponse.ThinkingThought("Генерация ответа", UniversalResponse.ThoughtStatus.COMPLETED));
-                                    finalizeStream(signal, accumulatorRef.get(), context, query, requestId, taskId, sessionId);
-                                });
+                                .concatWith(Mono.defer(() -> {
+                                    taskEventPort.emit(taskId, new AssistantStreamEvent.ThinkingThought(
+                                            "Генерация ответа", AssistantStreamEvent.ThoughtStatus.COMPLETED));
+                                    return finalizeStream(
+                                            accumulatorRef.get(), context, query, requestId, taskId, sessionId
+                                    ).then(Mono.<StreamingResponsePart>empty());
+                                }));
                     });
         });
     }
 
-    private void finalizeStream(SignalType signal, ResponseAccumulator accumulator, RagFlowContext context,
-                                String query, String requestId, UUID taskId, UUID sessionId) {
-        if (signal != SignalType.ON_COMPLETE) {
-            log.warn("Поток генерации завершился сигналом: {}. Постобработка может быть неполной.", signal);
-            return;
-        }
-
+    private Mono<Void> finalizeStream(ResponseAccumulator accumulator, RagFlowContext context,
+                                      String query, String requestId, UUID taskId, UUID sessionId) {
         String rawAnswer = accumulator.getFullText();
         String cleanAnswer = responseProcessor.extractFinalAnswer(rawAnswer);
         cleanAnswer = responseProcessor.stabilizeFinalAnswerFromSources(cleanAnswer, accumulator.getCitations(), query);
@@ -192,7 +203,8 @@ public class RagPipelineOrchestrator {
                 accumulator.getDurationMs(),
                 accumulator.getModelName()
         );
-        triggerPostProcessing(requestId, taskId, sessionId, query, finalAnswer, context.allDocuments(), finalPrompt);
+        return triggerPostProcessing(
+                requestId, taskId, sessionId, query, finalAnswer, context.allDocuments(), finalPrompt);
     }
 
     private RagAnswer stabilizeAnswer(RagFlowContext context) {
@@ -215,31 +227,57 @@ public class RagPipelineOrchestrator {
         );
     }
 
-    private void triggerPostProcessing(String requestId, UUID taskId, UUID sessionId, String query,
-                                       RagAnswer answer, List<org.springframework.ai.document.Document> documents, String promptContent) {
-        auditLoggingService.logInteraction(requestId, taskId, sessionId, query, answer.sourceCitations(),
-                        promptContent, answer.answer(), answer.queryFormationHistory())
-                .subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic())
-                .subscribe();
+    private Mono<Void> triggerPostProcessing(String requestId, UUID taskId, UUID sessionId, String query,
+                                             RagAnswer answer, List<org.springframework.ai.document.Document> documents,
+                                             String promptContent) {
+        return Mono.defer(() -> {
+            postProcessingOrchestrator.process(new RagProcessingContext(
+                    requestId,
+                    query,
+                    documents,
+                    new org.springframework.ai.chat.prompt.Prompt(promptContent),
+                    answer,
+                    sessionId
+            ));
 
-        postProcessingOrchestrator.process(new RagProcessingContext(requestId, query, documents,
-                new org.springframework.ai.chat.prompt.Prompt(promptContent), answer, sessionId));
+            Mono<Void> auditWrite = auditLoggingService.logInteraction(
+                            requestId,
+                            taskId,
+                            sessionId,
+                            query,
+                            answer.sourceCitations(),
+                            promptContent,
+                            answer.answer(),
+                            answer.queryFormationHistory()
+                    )
+                    .subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic());
 
-        UUID runId = resolveAgentOpsRunId(taskId, sessionId, requestId);
-        agentOpsRuntimeRecorder.recordCompletedRun(RagAgentOpsRuntimeRecorder.RagRuntimeCommand.builder()
-                        .runId(runId)
-                        .agentName("rag")
-                        .modelName(answer.modelName())
-                        .query(query)
-                        .answer(answer)
-                        .retrievedDocuments(documents)
-                        .rerankedDocuments(documents)
-                        .finalPrompt(promptContent)
-                        .completedAt(java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC))
-                        .durationMs(answer.durationMs())
-                        .build())
-                .subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic())
-                .subscribe();
+            UUID runId = resolveAgentOpsRunId(taskId, sessionId, requestId);
+            Mono<Void> agentOpsWrite = agentOpsRuntimeRecorder.recordCompletedRun(
+                            RagAgentOpsRuntimeRecorder.RagRuntimeCommand.builder()
+                                    .runId(runId)
+                                    .agentName("rag")
+                                    .modelName(answer.modelName())
+                                    .query(query)
+                                    .answer(answer)
+                                    .retrievedDocuments(documents)
+                                    .rerankedDocuments(documents)
+                                    .finalPrompt(promptContent)
+                                    .completedAt(java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC))
+                                    .durationMs(answer.durationMs())
+                                    .build()
+                    )
+                    .subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic())
+                    // AgentOps is auxiliary analytics. Its temporary storage failure must not
+                    // turn an already generated and audited assistant answer into a UI error.
+                    .onErrorResume(error -> {
+                        log.warn("AgentOps RAG recording failed for requestId {}; answer remains valid: {}",
+                                requestId, error.getClass().getSimpleName());
+                        return Mono.empty();
+                    });
+
+            return Mono.whenDelayError(auditWrite, agentOpsWrite);
+        });
     }
 
     private UUID resolveAgentOpsRunId(UUID taskId, UUID sessionId, String requestId) {

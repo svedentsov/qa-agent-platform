@@ -10,17 +10,17 @@ import java.util.Map;
  * и {@link AgentSkillProposal}; создание такого spec требует утвержденного proposal.</p>
  */
 public record AgentSkillSpec(
-        String id,
-        String displayName,
-        String description,
-        String domain,
-        String version,
-        SkillBody body,
-        SkillScope scope,
-        SkillSafetyPolicy safety,
-        SkillQualityScore quality,
-        SkillProvenance provenance,
-        Map<String, Object> metadata
+    String id,
+    String displayName,
+    String description,
+    String domain,
+    String version,
+    SkillBody body,
+    SkillScope scope,
+    SkillSafetyPolicy safety,
+    SkillQualityScore quality,
+    SkillProvenance provenance,
+    Map<String, Object> metadata
 ) {
     public AgentSkillSpec {
         id = SkillCuratorCollections.text(id);

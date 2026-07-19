@@ -5,8 +5,8 @@ import com.svedentsov.qa.orchestration.runtime.AgentRuntimeRedactor;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeImmutableMaps;
 
 import com.svedentsov.qa.agent.builder.api.dto.CustomAgentTestResponse;
+import com.svedentsov.qa.assistant.contract.AssistantSkillInvocation;
 import com.svedentsov.qa.orchestration.dto.AgentInvocationDto;
-import com.svedentsov.qa.orchestration.dto.SkillInvocationDto;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -71,7 +71,7 @@ public final record AgentRuntimeCustomAgentResponseDetails(
         return AgentRuntimeImmutableMaps.copyNestedNullableValues(details);
     }
 
-    private static List<Map<String, Object>> skillsUsed(List<SkillInvocationDto> skills) {
+    private static List<Map<String, Object>> skillsUsed(List<AssistantSkillInvocation> skills) {
         if (skills == null || skills.isEmpty()) {
             return List.of();
         }
@@ -113,7 +113,7 @@ public final record AgentRuntimeCustomAgentResponseDetails(
             sourceType = redactNullableText(sourceType);
         }
 
-        static AgentRuntimeCustomAgentSkillDetails from(SkillInvocationDto skill) {
+        static AgentRuntimeCustomAgentSkillDetails from(AssistantSkillInvocation skill) {
             return new AgentRuntimeCustomAgentSkillDetails(
                     skill.id(),
                     skill.name(),

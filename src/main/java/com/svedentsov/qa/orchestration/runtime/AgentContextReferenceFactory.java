@@ -1,19 +1,14 @@
 package com.svedentsov.qa.orchestration.runtime;
 
-import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
-
 import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.orchestration.dto.UniversalRequest;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
 
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
+import java.util.*;
 
 /**
  * Создает нормализованные ссылки на контекст и применяет базовые security-решения.
@@ -27,40 +22,40 @@ final class AgentContextReferenceFactory {
 
     AgentContextReferences references(List<AgentContextReference> references) {
         List<AgentContextReference> distinct = references.stream()
-                .filter(reference -> reference.sourceId() != null && !reference.sourceId().isBlank())
-                .collect(LinkedHashMap<String, AgentContextReference>::new,
-                        (map, reference) -> map.putIfAbsent(referenceKey(reference), reference),
-                        LinkedHashMap::putAll)
-                .values()
-                .stream()
-                .sorted(Comparator.comparing(AgentContextReference::referenceId))
-                .toList();
+            .filter(reference -> reference.sourceId() != null && !reference.sourceId().isBlank())
+            .collect(LinkedHashMap<String, AgentContextReference>::new,
+                (map, reference) -> map.putIfAbsent(referenceKey(reference), reference),
+                LinkedHashMap::putAll)
+            .values()
+            .stream()
+            .sorted(Comparator.comparing(AgentContextReference::referenceId))
+            .toList();
 
         return new AgentContextReferences(distinct, distinct.size(), false, referenceSetHash(distinct));
     }
 
     AgentContextReference reference(
-            AgentContextReferenceType type,
-            String sourceId,
-            String sourceUri,
-            String ownerScope,
-            String retrievalMethod,
-            String securityDecision,
-            Map<String, Object> metadata
+        AgentContextReferenceType type,
+        String sourceId,
+        String sourceUri,
+        String ownerScope,
+        String retrievalMethod,
+        String securityDecision,
+        Map<String, Object> metadata
     ) {
         String material = type.name() + "|" + ownerScope + "|" + sourceId + "|" + sourceUri + "|" + retrievalMethod;
         String contentHash = sha256(material);
         return new AgentContextReference(
-                "ctxref-" + contentHash.substring(0, 16),
-                type,
-                ownerScope,
-                sourceId,
-                sourceUri,
-                contentHash,
-                version(sourceId, sourceUri),
-                retrievalMethod,
-                securityDecision,
-                metadata
+            "ctxref-" + contentHash.substring(0, 16),
+            type,
+            ownerScope,
+            sourceId,
+            sourceUri,
+            contentHash,
+            version(sourceId, sourceUri),
+            retrievalMethod,
+            securityDecision,
+            metadata
         );
     }
 
@@ -72,8 +67,8 @@ final class AgentContextReferenceFactory {
             sessionId = context.sessionId();
         }
         return "tenant:" + fallback(tenantId, "anonymous")
-                + "|project:" + fallback(projectId, "unscoped")
-                + "|session:" + fallback(sessionId == null ? null : sessionId.toString(), "none");
+            + "|project:" + fallback(projectId, "unscoped")
+            + "|session:" + fallback(sessionId == null ? null : sessionId.toString(), "none");
     }
 
     AgentContextReferenceType referenceType(String value) {
@@ -104,8 +99,8 @@ final class AgentContextReferenceFactory {
         }
         if (looksLikeAbsolutePath(sourceUri) || looksLikeAbsolutePath(sourceId)) {
             return isUnderAllowedRoot(sourceUri) || isUnderAllowedRoot(sourceId)
-                    ? SECURITY_ALLOWED_REFERENCE_ONLY
-                    : SECURITY_DENIED_OUTSIDE_ROOT;
+                ? SECURITY_ALLOWED_REFERENCE_ONLY
+                : SECURITY_DENIED_OUTSIDE_ROOT;
         }
         return SECURITY_ALLOWED_EXPLICIT_ID;
     }
@@ -142,10 +137,10 @@ final class AgentContextReferenceFactory {
 
     private String referenceSetHash(List<AgentContextReference> references) {
         return sha256(references.stream()
-                .map(reference -> reference.referenceId() + ":" + reference.contentHash())
-                .sorted()
-                .toList()
-                .toString());
+            .map(reference -> reference.referenceId() + ":" + reference.contentHash())
+            .sorted()
+            .toList()
+            .toString());
     }
 
     private String version(String sourceId, String sourceUri) {

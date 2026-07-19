@@ -37,6 +37,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.when;
+import static com.svedentsov.qa.agentops.application.service.AgentOpsActorTestFixture.ACTOR_ID;
+import static com.svedentsov.qa.agentops.application.service.AgentOpsActorTestFixture.authenticatedActorResolver;
 
 @ExtendWith(MockitoExtension.class)
 class WhatIfSimulationServiceTest {
@@ -98,7 +100,7 @@ class WhatIfSimulationServiceTest {
                 sourceDataCollectionService,
                 jsonService,
                 auditService,
-                new AgentOpsActorResolver(new com.svedentsov.qa.shared.security.SecurityContextAccessor("qa-test")),
+                authenticatedActorResolver(),
                 formulaScoringService()
         );
     }
@@ -189,14 +191,14 @@ class WhatIfSimulationServiceTest {
                 isNull(),
                 isNull(),
                 eq("Coverage gate investigation"),
-                eq("qa-owner")
+                eq(ACTOR_ID)
         )).thenReturn(Mono.empty());
         when(scenarioRepository.save(any())).thenAnswer(invocation -> {
             AgentOpsWhatIfScenario scenario = invocation.getArgument(0);
             scenario.setId(savedScenarioId);
             return Mono.just(scenario);
         });
-        when(auditService.record(isNull(), eq("what_if_scenario"), eq(savedScenarioId), eq("create"), eq("qa-owner"), any()))
+        when(auditService.record(isNull(), eq("what_if_scenario"), eq(savedScenarioId), eq("create"), eq(ACTOR_ID), any()))
                 .thenReturn(Mono.empty());
 
         WhatIfSimulationResponse response = service.simulate(versionId, request).block();

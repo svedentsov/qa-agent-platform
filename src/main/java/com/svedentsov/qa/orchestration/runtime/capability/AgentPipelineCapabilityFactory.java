@@ -28,9 +28,14 @@ final class AgentPipelineCapabilityFactory {
         return pipelineRegistryService.getAllPipelines().stream()
                 .map(pipeline -> {
                     Map<String, Object> metadata = new LinkedHashMap<>();
-                    metadata.put("stageCount", pipeline.stages().size());
-                    metadata.put("stages", pipeline.stages());
+                    metadata.put("stageCount", pipeline.stages() == null ? 0 : pipeline.stages().size());
                     boolean requiresApproval = pipelineRequiresApproval(pipeline);
+                    AgentCapabilityCheckpoint.addPipelineMetadata(
+                            metadata,
+                            pipeline,
+                            requiresApproval,
+                            agentRegistryService::getDefinition
+                    );
                     return new AgentCapability(
                             pipeline.name(),
                             AgentCapabilityType.PIPELINE,

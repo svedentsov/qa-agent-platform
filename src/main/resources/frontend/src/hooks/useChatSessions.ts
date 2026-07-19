@@ -26,7 +26,7 @@ const reorderErrorMessage = (error: unknown): string => {
 
 export function useChatSessions(searchTerm?: string) {
     const queryClient = useQueryClient();
-    const { sessionId: currentSessionId } = useRouter();
+    const { sessionId: currentSessionId, navigate } = useRouter();
     const clearSessionFromStore = useSessionStore(state => state.clearSession);
 
     const queryKey = searchTerm ? [...CHAT_SESSIONS_QUERY_KEY, searchTerm] : CHAT_SESSIONS_QUERY_KEY;
@@ -57,6 +57,9 @@ export function useChatSessions(searchTerm?: string) {
                 oldData?.filter(session => session.sessionId !== sessionIdToDelete) ?? []
             );
             queryClient.invalidateQueries({ queryKey: CHAT_SESSIONS_QUERY_KEY });
+            if (currentSessionId === sessionIdToDelete) {
+                navigate('/chat');
+            }
         },
         onError: (error: Error) => {
             toast.error(`Ошибка при удалении чата: ${error.message}`);
@@ -83,15 +86,11 @@ export function useChatSessions(searchTerm?: string) {
 
     const setActiveBranchMutation = useMutation({
         mutationFn: api.setActiveBranch,
-        onMutate: async ({ sessionId, parentId, childId }) => {
-            await queryClient.cancelQueries({ queryKey: CHAT_SESSIONS_QUERY_KEY });
+        onSuccess: (response, { sessionId }) => {
             queryClient.setQueriesData<ChatSession[]>({ queryKey: CHAT_SESSIONS_QUERY_KEY }, (oldData) =>
-                oldData?.map(session => {
-                    if (session.sessionId === sessionId) {
-                        return { ...session, activeBranches: { ...(session.activeBranches || {}), [parentId]: childId } };
-                    }
-                    return session;
-                }) ?? []
+                oldData?.map(session => session.sessionId === sessionId
+                    ? { ...session, activeBranchId: response.activeBranchId }
+                    : session) ?? []
             );
         },
         onError: (err: Error) => {
@@ -99,6 +98,7 @@ export function useChatSessions(searchTerm?: string) {
             queryClient.invalidateQueries({ queryKey: CHAT_SESSIONS_QUERY_KEY });
         },
         onSettled: (data, error, variables) => {
+            queryClient.invalidateQueries({ queryKey: CHAT_SESSIONS_QUERY_KEY });
             queryClient.invalidateQueries({ queryKey: ['messages', variables.sessionId] });
         },
     });

@@ -3,8 +3,8 @@ package com.svedentsov.qa.orchestration.runtime.api;
 /**
  * DTO HTTP API для ручного возобновления recoverable checkpoint.
  *
- * <p>Запрос хранит только actor/comment метаданные UI; сам checkpoint восстанавливается сервисом
- * из persisted сообщения ассистента, а не передается клиентом повторно.</p>
+ * <p>Запрос хранит только actor/comment метаданные UI; checkpoint и replay-safety читаются из
+ * append-only native transcript, а не из клиентского payload или workflow trace.</p>
  */
 public final class AgentRuntimeCheckpointApiDtos {
 

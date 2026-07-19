@@ -28,6 +28,7 @@ export type {
   AgentRuntimeModeDiagnostics,
   AgentRuntimeProcessEntry,
   AgentRuntimeReplayEvaluation,
+  AgentRuntimeStatus,
   AgentRuntimeStability,
   AgentRuntimeTask,
   AgentRuntimeTaskBoardSnapshot,
@@ -93,6 +94,8 @@ export type {
 
 export type {
   Attachment,
+  AssistantArtifact,
+  AssistantStreamEventMetadata,
   ChatAgentMention,
   ChatInteractionMode,
   ChatSession,

@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Message } from '../../../types';
 import { useChatPreferencesStore } from '../../../state/useChatPreferencesStore';
@@ -291,7 +292,13 @@ describe('ChatMessage', () => {
                         textSnippet: 'Live source snippet',
                         chunkId: 'source-text-1:c0',
                         similarityScore: 0.91,
-                        metadata: {},
+                        metadata: {
+                            citationId: '51bc19a0-663f-4f98-b7d3-544768fdc39d',
+                            evidenceId: '70533bb3-a0dc-4d3b-ab48-5cbafdf84b38',
+                            sourceId: '43a99c98-33c5-4098-83e7-541f349922e3',
+                            versionId: 'fb011c22-1cb2-4738-99e1-dcdce138a211',
+                            contentHash: 'a'.repeat(64),
+                        },
                     },
                 ],
             });
@@ -314,6 +321,14 @@ describe('ChatMessage', () => {
         expect(screen.getByText('Answer is still streaming')).toBeTruthy();
         expect(screen.getByText('source_text_1.txt')).toBeTruthy();
         expect(screen.getByText('Live source snippet')).toBeTruthy();
+        const citation = screen.getByTestId('chat-citation-0');
+        expect(citation.getAttribute('data-citation-id')).toBe('51bc19a0-663f-4f98-b7d3-544768fdc39d');
+        expect(citation.getAttribute('data-evidence-id')).toBe('70533bb3-a0dc-4d3b-ab48-5cbafdf84b38');
+        expect(citation.getAttribute('data-source-id')).toBe('43a99c98-33c5-4098-83e7-541f349922e3');
+        expect(citation.getAttribute('data-version-id')).toBe('fb011c22-1cb2-4738-99e1-dcdce138a211');
+        expect(citation.getAttribute('data-content-hash')).toBe('a'.repeat(64));
+        expect(citation.getAttribute('data-chunk-id')).toBe('source-text-1:c0');
+        expect(screen.getByText(/Версия fb011c22/)).toBeTruthy();
     });
 
     it('hides generation metrics when chat preference is disabled', () => {
@@ -420,14 +435,16 @@ describe('ChatMessage', () => {
 
         expect(screen.queryByText('Ход выполнения')).toBeNull();
         expect(screen.queryByText('События потока')).toBeNull();
-        expect(screen.getByText('Сценарий завершен')).toBeTruthy();
+        expect(screen.getByRole('list', { name: 'Шаги выполнения агентского сценария' })).toBeTruthy();
+        expect(screen.queryByText('Agent workflow trace')).toBeNull();
         expect(screen.queryByText('Выполнено агентами')).toBeNull();
         expect(screen.queryByText('План')).toBeNull();
         expect(screen.queryByText('событие')).toBeNull();
         expect(screen.queryByText('план')).toBeNull();
         expect(screen.queryByText('агент')).toBeNull();
-        expect(screen.getAllByText('test-case-generator').length).toBeGreaterThan(0);
-        expect(screen.getAllByText('Generated regression checklist').length).toBeGreaterThan(0);
+        expect(screen.getByText('test-case-generator')).toBeTruthy();
+        expect(screen.getByText('Успешно')).toBeTruthy();
+        expect(screen.getByText('Generated regression checklist')).toBeTruthy();
     });
 
     it('starts a task workspace from agent route preview in agent chat', async () => {
@@ -521,7 +538,7 @@ describe('ChatMessage', () => {
             .toBe('/agent-runtime/task-workspaces?workspaceId=workspace-1');
     });
 
-    it('renders model-native runtime trace events with readable labels', () => {
+    it('renders model-native runtime trace events from trace payload titles', () => {
         const queryClient = new QueryClient();
         const assistantMessage: Message = {
             id: 'assistant-runtime-trace',
@@ -542,10 +559,11 @@ describe('ChatMessage', () => {
                 },
                 {
                     event: 'agent_runtime_observation',
-                    message: 'Поиск возможностей вернул совпадения.',
+                    message: 'Агентский режим получил наблюдение.',
                     details: {
                         capabilityName: 'CAPABILITY_SEARCH',
                         status: 'SUCCESS',
+                        summary: 'Поиск возможностей вернул совпадения.',
                         artifactBacked: true,
                         artifactId: 'artifact-1',
                         artifactPreview: 'фрагмент результата без хвоста',
@@ -596,10 +614,13 @@ describe('ChatMessage', () => {
 
         expandAgentProcess();
 
-        expect(screen.getByText('Агентский режим запущен')).toBeTruthy();
-        expect(screen.getByText('Решение агентского режима')).toBeTruthy();
-        expect(screen.getByText('Наблюдение агентского режима')).toBeTruthy();
-        expect(screen.getByText('Итоговый ответ агентского режима')).toBeTruthy();
+        expect(screen.getByText('Цикл агентского режима запущен.')).toBeTruthy();
+        expect(screen.getByText('Выбрана возможность CAPABILITY_SEARCH.')).toBeTruthy();
+        expect(screen.getByText('Поиск возможностей вернул совпадения.')).toBeTruthy();
+        expect(screen.getByText('Агентский режим сформировал итоговый ответ.')).toBeTruthy();
+        expect(screen.queryByText('Решение агентского режима')).toBeNull();
+        expect(screen.queryByText('Наблюдение агентского режима')).toBeNull();
+        expect(screen.queryByText('Итоговый ответ агентского режима')).toBeNull();
         expect(screen.getByText('Артефакт')).toBeTruthy();
         expect(screen.getByText('artifact-1')).toBeTruthy();
         expect(screen.getByText('Предпросмотр артефакта')).toBeTruthy();
@@ -617,6 +638,59 @@ describe('ChatMessage', () => {
         expect(screen.getByText('скрыт')).toBeTruthy();
         expect(screen.getByText('TASK_WORKER')).toBeTruthy();
         expect(screen.queryByText('agent_runtime_started')).toBeNull();
+    });
+
+    it('lets keyboard users collapse and expand each runtime trace event', async () => {
+        const user = userEvent.setup();
+        const queryClient = new QueryClient();
+        const assistantMessage: Message = {
+            id: 'assistant-accessible-runtime-trace',
+            type: 'assistant',
+            text: 'Готово.',
+            createdAt: '2026-04-25T10:00:04.000Z',
+            interactionMode: 'AGENT',
+            workflowTrace: [
+                {
+                    event: 'agent_runtime_observation',
+                    title: 'Проверка контракта',
+                    message: 'Контракт проверен без нарушений.',
+                    details: { status: 'SUCCESS' },
+                },
+            ],
+        };
+
+        render(
+            <QueryClientProvider client={queryClient}>
+                <ChatMessage
+                    sessionId="session-1"
+                    message={assistantMessage}
+                    isLastInTurn={true}
+                    isEditing={false}
+                    highlightTerm=""
+                    actions={actions}
+                    isFeedbackSending={false}
+                />
+            </QueryClientProvider>
+        );
+
+        expandAgentProcess();
+
+        const toggle = screen.getByRole('button', { name: 'Свернуть детали события: Проверка контракта' });
+        expect(toggle.getAttribute('aria-expanded')).toBe('true');
+        expect(toggle.getAttribute('aria-controls')).toBeTruthy();
+        expect(screen.getByText('Контракт проверен без нарушений.')).toBeTruthy();
+
+        toggle.focus();
+        expect(document.activeElement).toBe(toggle);
+        await user.keyboard('{Enter}');
+
+        expect(toggle.getAttribute('aria-expanded')).toBe('false');
+        expect(screen.queryByText('Контракт проверен без нарушений.')).toBeNull();
+
+        await user.keyboard(' ');
+
+        expect(toggle.getAttribute('aria-expanded')).toBe('true');
+        expect(screen.getByText('Контракт проверен без нарушений.')).toBeTruthy();
     });
 
     it('renders background delegation acknowledgement details in Russian', () => {
@@ -691,6 +765,8 @@ describe('ChatMessage', () => {
                             approvalRequired: true,
                             approvalId: 'approval-123',
                             target: 'curation-action',
+                            riskLevel: 'HIGH',
+                            approvalGoal: 'Обновить правило курирования безопасным способом',
                             approvalScope: 'workspace',
                             requestedActionId: 'action-123',
                             sourceSurface: 'chat',
@@ -735,9 +811,16 @@ describe('ChatMessage', () => {
 
         expandAgentProcess();
 
-        expect(screen.getByRole('status', { name: 'Требуется подтверждение' })).toBeTruthy();
+        const approvalCard = screen.getByRole('status', { name: 'Требуется подтверждение' });
+        expect(approvalCard).toBeTruthy();
         expect(screen.getAllByText('Требуется подтверждение').length).toBeGreaterThan(0);
-        expect(screen.getByText('curation-action - approval-123')).toBeTruthy();
+        expect(approvalCard.textContent).toContain('Целевая возможность: curation-action');
+        expect(approvalCard.textContent).toContain('Approval ID: approval-123');
+        expect(screen.getByLabelText('Статус подтверждения: Ожидает')).toBeTruthy();
+        expect(screen.getByText('Риск')).toBeTruthy();
+        expect(screen.getByText('HIGH')).toBeTruthy();
+        expect(screen.getByText('Цель')).toBeTruthy();
+        expect(screen.getByText('Обновить правило курирования безопасным способом')).toBeTruthy();
         expect(screen.getAllByText('Область подтверждения').length).toBeGreaterThan(0);
         expect(screen.getAllByText('workspace').length).toBeGreaterThan(0);
         expect(screen.getAllByText('Источник действия').length).toBeGreaterThan(0);
@@ -861,6 +944,7 @@ describe('ChatMessage', () => {
     });
 
     it('approves a persisted runtime approval from the trace card', async () => {
+        const user = userEvent.setup();
         const queryClient = new QueryClient();
         apiMocks.approveAgentRuntimeApproval.mockResolvedValue({
             id: 'approval-123',
@@ -911,14 +995,20 @@ describe('ChatMessage', () => {
             </QueryClientProvider>
         );
 
-        expandAgentProcess();
+        const traceToggle = screen.getByRole('button', { name: 'Показать трассу агентского режима' });
+        traceToggle.focus();
+        await user.keyboard('{Enter}');
+        const approveButton = screen.getByRole('button', { name: 'Подтвердить curation-action' });
+        await user.tab();
+        expect(document.activeElement).toBe(approveButton);
+        await user.keyboard('{Enter}');
 
-        fireEvent.click(screen.getByRole('button', { name: 'Подтвердить curation-action' }));
-
+        expect(apiMocks.approveAgentRuntimeApproval).toHaveBeenCalledTimes(1);
         expect(apiMocks.approveAgentRuntimeApproval).toHaveBeenCalledWith('approval-123', {
             comment: 'Подтверждено из карточки подтверждения в чате.',
         });
         expect(await screen.findByText('Подтверждено')).toBeTruthy();
+        expect(screen.getByRole('status', { name: 'Подтверждение: Подтверждено' })).toBeTruthy();
         expect(screen.getByText('Подтверждение выполнено')).toBeTruthy();
         expect(screen.getByText('Подтвержденное действие выполнено.')).toBeTruthy();
     });
@@ -1031,6 +1121,7 @@ describe('ChatMessage', () => {
             rejectionReason: 'Отклонено из карточки подтверждения в чате.',
         });
         expect(await screen.findByText('Отклонено')).toBeTruthy();
+        expect(screen.getByRole('status', { name: 'Подтверждение: Отклонено' })).toBeTruthy();
         expect(screen.getByText('Подтверждение отклонено')).toBeTruthy();
     });
 
@@ -1160,5 +1251,80 @@ describe('ChatMessage', () => {
         expect(await screen.findByText('Возобновлено')).toBeTruthy();
         expect(screen.getByText('Контрольная точка агентского режима возобновлена')).toBeTruthy();
         expect(screen.getByText('E2E040_RECOVERABLE_RESUMED_FROM_CHECKPOINT')).toBeTruthy();
+    });
+
+    it('renders persisted timeout status as an error even when no detailed trace was saved', () => {
+        const queryClient = new QueryClient();
+        const assistantMessage: Message = {
+            id: 'assistant-timeout-status',
+            type: 'assistant',
+            text: 'Частичный ответ до тайм-аута.',
+            createdAt: '2026-04-25T10:00:10.000Z',
+            interactionMode: 'AGENT',
+            runtimeStatus: 'TIMEOUT',
+        };
+
+        render(
+            <QueryClientProvider client={queryClient}>
+                <ChatMessage
+                    sessionId="session-1"
+                    message={assistantMessage}
+                    isLastInTurn={true}
+                    isEditing={false}
+                    highlightTerm=""
+                    actions={actions}
+                    isFeedbackSending={false}
+                />
+            </QueryClientProvider>
+        );
+
+        const traceToggle = screen.getByRole('button', { name: 'Показать трассу агентского режима' });
+        expect(traceToggle.getAttribute('aria-expanded')).toBe('false');
+        expect(screen.getByTestId('agent-runtime-trace').getAttribute('data-status')).toBe('TIMEOUT');
+        fireEvent.click(traceToggle);
+        expect(traceToggle.getAttribute('aria-expanded')).toBe('true');
+
+        const title = screen.getByText('Итог агентского режима: Тайм-аут');
+        const row = title.closest('[data-state]');
+        expect(row?.getAttribute('data-state')).toBe('error');
+        expect(row?.getAttribute('data-event')).toBe('agent_runtime_terminal');
+        expect(row?.getAttribute('data-status')).toBe('TIMEOUT');
+        expect(row?.getAttribute('data-iteration')).toBe('0');
+        expect(screen.getAllByText('Тайм-аут').length).toBeGreaterThan(0);
+    });
+
+    it('renders an unknown trace event as info instead of success', () => {
+        const queryClient = new QueryClient();
+        const assistantMessage: Message = {
+            id: 'assistant-unknown-event',
+            type: 'assistant',
+            text: 'Ответ с событием новой версии.',
+            createdAt: '2026-04-25T10:00:11.000Z',
+            interactionMode: 'AGENT',
+            workflowTrace: [{
+                event: 'runtime.future_event',
+                title: 'Новое событие среды выполнения',
+                details: { status: 'FUTURE_STATUS' },
+            }],
+        };
+
+        render(
+            <QueryClientProvider client={queryClient}>
+                <ChatMessage
+                    sessionId="session-1"
+                    message={assistantMessage}
+                    isLastInTurn={true}
+                    isEditing={false}
+                    highlightTerm=""
+                    actions={actions}
+                    isFeedbackSending={false}
+                />
+            </QueryClientProvider>
+        );
+
+        expandAgentProcess();
+
+        const title = screen.getByText('Новое событие среды выполнения');
+        expect(title.closest('[data-state]')?.getAttribute('data-state')).toBe('info');
     });
 });

@@ -12,7 +12,6 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.document.Document;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Mono;
@@ -36,10 +35,10 @@ public class TestCaseSearchController {
 
     @PostMapping("/index-manual")
     @Operation(summary = "Проиндексировать один тест-кейс вручную (Indexer)")
-    @ApiResponse(responseCode = "202", description = "Задача на индексацию принята.")
-    public ResponseEntity<Void> indexManually(@Valid @RequestBody ManualIndexRequest request) {
-        Mono.fromRunnable(() -> testCaseService.indexManualTestCase(request)).subscribe();
-        return ResponseEntity.status(HttpStatus.ACCEPTED).build();
+    @ApiResponse(responseCode = "204", description = "Тест-кейс проиндексирован.")
+    public Mono<ResponseEntity<Void>> indexManually(@Valid @RequestBody ManualIndexRequest request) {
+        return Mono.defer(() -> testCaseService.indexManualTestCase(request))
+                .thenReturn(ResponseEntity.noContent().build());
     }
 
     @PostMapping("/find-duplicates")

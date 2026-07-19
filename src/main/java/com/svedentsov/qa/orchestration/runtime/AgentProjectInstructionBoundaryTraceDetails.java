@@ -7,11 +7,11 @@ import java.util.Map;
  * Детали трассы безопасной границы проектных инструкций, примененной к контексту агентской среды.
  */
 final record AgentProjectInstructionBoundaryTraceDetails(
-        String trustedRoot,
-        boolean gitRootFound,
-        int acceptedCount,
-        int rejectedCount,
-        boolean hasBlockedInstructions
+    String trustedRoot,
+    boolean gitRootFound,
+    int acceptedCount,
+    int rejectedCount,
+    boolean hasBlockedInstructions
 ) {
 
     AgentProjectInstructionBoundaryTraceDetails {
@@ -19,14 +19,14 @@ final record AgentProjectInstructionBoundaryTraceDetails(
     }
 
     static AgentProjectInstructionBoundaryTraceDetails from(
-            AgentProjectInstructionBoundaryService.ProjectInstructionBoundary boundary
+        AgentProjectInstructionBoundaryService.ProjectInstructionBoundary boundary
     ) {
         return new AgentProjectInstructionBoundaryTraceDetails(
-                boundary == null ? "" : boundary.trustedRoot(),
-                boundary != null && boundary.gitRootFound(),
-                boundary == null ? 0 : boundary.accepted().size(),
-                boundary == null ? 0 : boundary.rejected().size(),
-                boundary != null && boundary.hasBlockedInstructions()
+            boundary == null ? "" : boundary.trustedRoot(),
+            boundary != null && boundary.gitRootFound(),
+            boundary == null ? 0 : boundary.accepted().size(),
+            boundary == null ? 0 : boundary.rejected().size(),
+            boundary != null && boundary.hasBlockedInstructions()
         );
     }
 

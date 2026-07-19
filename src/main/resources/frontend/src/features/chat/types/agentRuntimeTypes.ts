@@ -1,7 +1,19 @@
 export type AgentRuntimeJsonObject = Record<string, unknown>;
 
+export type AgentRuntimeStatus =
+  | 'COMPLETED'
+  | 'PENDING_APPROVAL'
+  | 'CONTROLLED_STOP'
+  | 'PROVIDER_ERROR'
+  | 'BUDGET_EXHAUSTED'
+  | 'TIMEOUT'
+  | 'CANCELLED'
+  | 'INCOMPLETE'
+  | 'FAILED';
+
 export interface WorkflowTraceEvent {
   event: string;
+  title?: string;
   message?: string;
   details?: AgentRuntimeJsonObject;
 }
@@ -557,7 +569,7 @@ export type AgentTaskWorkspaceStatus =
 
 export type AgentTaskWorkspaceRouteRole = 'ORCHESTRATOR' | 'WORKER' | 'REVIEWER' | 'GATE' | string;
 
-export type AgentTaskWorkspaceRouteStatus = 'RECOMMENDED' | 'FROZEN' | 'RUNNING' | 'COMPLETED' | 'BLOCKED' | 'FAILED' | string;
+export type AgentTaskWorkspaceRouteStatus = 'RECOMMENDED' | 'PLANNING_ONLY' | 'FROZEN' | 'RUNNING' | 'COMPLETED' | 'BLOCKED' | 'FAILED' | string;
 
 export interface AgentTaskWorkspaceRouteStep {
   stepId: string;
@@ -730,7 +742,7 @@ export interface AgentTaskWorkspaceCommand {
 export interface RecordAgentTaskWorkspaceCheckRequest {
   checkType: string;
   command?: string | null;
-  status: 'PASSED' | 'FAILED' | 'SKIPPED' | 'PENDING' | 'RUNNING';
+  status: 'UNKNOWN' | 'PASSED' | 'FAILED' | 'SKIPPED' | 'PENDING' | 'RUNNING';
   exitCode?: number | null;
   summary?: string | null;
   logRef?: string | null;
@@ -763,5 +775,7 @@ export interface RecordAgentTaskWorkspaceRouteArtifactRequest {
 export interface RetestAgentTaskWorkspaceDefectRequest {
   fixSummary: string;
   summary?: string | null;
+  runId?: string | null;
+  executionReceiptId?: string | null;
   evidence?: AgentRuntimeJsonObject;
 }

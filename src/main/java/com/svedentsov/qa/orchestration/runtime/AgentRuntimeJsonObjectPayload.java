@@ -25,7 +25,7 @@ public final class AgentRuntimeJsonObjectPayload {
     }
 
     public static Map<String, Object> parseOrEmpty(String raw, ObjectMapper objectMapper)
-            throws JsonProcessingException {
+        throws JsonProcessingException {
         if (!AgentRuntimeRequestInputValues.hasText(raw)) {
             return Map.of();
         }
@@ -41,9 +41,9 @@ public final class AgentRuntimeJsonObjectPayload {
     private static MismatchedInputException objectRequired(JsonNode root) {
         String nodeType = root == null ? "NULL" : root.getNodeType().name();
         return MismatchedInputException.from(
-                (JsonParser) null,
-                Map.class,
-                "Полезная нагрузка JSON должна быть объектом, получен тип " + nodeType
+            (JsonParser) null,
+            Map.class,
+            "Полезная нагрузка JSON должна быть объектом, получен тип " + nodeType
         );
     }
 }

@@ -4,6 +4,10 @@ type ApiClient = <T>(endpoint: string, options?: RequestInit) => Promise<T>;
 type ApiClientVoid = (endpoint: string, options?: RequestInit) => Promise<void>;
 type HandleApi = <T>(apiCall: () => Promise<T>) => Promise<T>;
 
+export interface ActiveBranchResponse {
+    activeBranchId: string;
+}
+
 interface ChatApiDependencies {
     apiClient: ApiClient;
     apiClientVoid: ApiClientVoid;
@@ -32,7 +36,7 @@ export const createChatApi = ({apiClient, apiClientVoid, handleApi}: ChatApiDepe
         method: 'POST',
         body: JSON.stringify({requestId: params.requestId, isHelpful: params.isHelpful})
     })),
-    setActiveBranch: (params: { sessionId: string; parentId: string; childId: string }) => handleApi(() => apiClientVoid(`/chats/${params.sessionId}/active-branch`, {
+    setActiveBranch: (params: { sessionId: string; parentId?: string; childId: string }) => handleApi(() => apiClient<ActiveBranchResponse>(`/chats/${params.sessionId}/active-branch`, {
         method: 'PUT',
         body: JSON.stringify({parentMessageId: params.parentId, activeChildId: params.childId})
     })),

@@ -1,0 +1,67 @@
+groups:
+  - name: qa-agent-iam-security
+    rules:
+      - alert: IamLoginFailureRatioHigh
+        expr: (sum(rate(iam_authentication_events_total{outcome=~"login_failure|login_throttled"}[10m])) / clamp_min(sum(rate(iam_authentication_events_total{outcome=~"login_success|login_failure|login_throttled"}[10m])), 0.001) > 0.20) and sum(increase(iam_authentication_events_total{outcome=~"login_success|login_failure|login_throttled"}[10m])) > 20
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: IAM login failure ratio is above 20 percent.
+          runbook: docs/user-access-management/09-operations-runbook.md
+      - alert: IamLoginThrottlingSpike
+        expr: sum(increase(iam_authentication_events_total{outcome="login_throttled"}[5m])) > 20
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: IAM login throttling is repeatedly rejecting requests.
+          runbook: docs/user-access-management/09-operations-runbook.md
+      - alert: IamAuthorizationDenyRatioHigh
+        expr: (sum(rate(iam_authorization_decisions_total{decision="denied"}[10m])) / clamp_min(sum(rate(iam_authorization_decisions_total[10m])), 0.001) > 0.25) and sum(increase(iam_authorization_decisions_total[10m])) > 100
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: IAM authorization deny ratio is above 25 percent.
+          runbook: docs/user-access-management/09-operations-runbook.md
+      - alert: IamBackgroundAuthorizationDenied
+        expr: sum(increase(iam_background_authorization_revalidations_total{decision="denied"}[10m])) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: A stale or revoked background authorization was denied.
+          runbook: docs/user-access-management/09-operations-runbook.md
+      - alert: IamAdministrativeMutationFailure
+        expr: sum by (action) (increase(iam_admin_mutations_total{outcome="failure"}[10m])) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: An IAM administrative mutation failed.
+          runbook: docs/user-access-management/09-operations-runbook.md
+      - alert: IamAdministratorLoginMissing
+        expr: absent(iam_authentication_events_total{outcome="login_success",principal_class="admin"}) or sum(increase(iam_authentication_events_total{outcome="login_success",principal_class="admin"}[24h])) == 0
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: No successful administrator login was observed in the rolling operational window.
+          runbook: docs/user-access-management/09-operations-runbook.md
+      - alert: IamAuditRetentionBacklog
+        expr: max(iam_audit_retention_backlog) > 0
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: IAM audit rows older than the approved retention period remain online.
+          runbook: docs/user-access-management/09-operations-runbook.md
+      - alert: IamAuditRetentionMonitoringError
+        expr: increase(iam_audit_retention_monitoring_errors_total[15m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: IAM audit retention backlog monitoring failed.
+          runbook: docs/user-access-management/09-operations-runbook.md

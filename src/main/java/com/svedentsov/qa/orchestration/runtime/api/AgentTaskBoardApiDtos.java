@@ -67,11 +67,22 @@ public final class AgentTaskBoardApiDtos {
             String inputPayload,
             String resultPayload,
             Integer failureCount,
+            Long claimVersion,
             String blockedReason,
             String traceId,
             Instant createdAt,
             Instant updatedAt
     ) {
+        public Task(
+                UUID id, UUID boardId, UUID parentTaskId, AgentTaskStatus status,
+                String assignedAgent, String capabilityProfile, String inputPayload,
+                String resultPayload, Integer failureCount, String blockedReason,
+                String traceId, Instant createdAt, Instant updatedAt
+        ) {
+            this(id, boardId, parentTaskId, status, assignedAgent, capabilityProfile, inputPayload,
+                    resultPayload, failureCount, null, blockedReason, traceId, createdAt, updatedAt);
+        }
+
         public static Task from(AgentTask task) {
             return new Task(
                     task.getId(),
@@ -83,6 +94,7 @@ public final class AgentTaskBoardApiDtos {
                     redact(task.getInputPayload()),
                     redact(task.getResultPayload()),
                     task.getFailureCount(),
+                    task.getClaimVersion(),
                     redact(task.getBlockedReason()),
                     task.getTraceId(),
                     task.getCreatedAt(),
@@ -103,15 +115,21 @@ public final class AgentTaskBoardApiDtos {
             String workerId,
             Instant claimedAt,
             Instant heartbeatAt,
-            Instant expiresAt
+            Instant expiresAt,
+            Long fencingToken
     ) {
+        public Lease(UUID taskId, String workerId, Instant claimedAt, Instant heartbeatAt, Instant expiresAt) {
+            this(taskId, workerId, claimedAt, heartbeatAt, expiresAt, null);
+        }
+
         public static Lease from(AgentTaskLease lease) {
             return new Lease(
                     lease.getTaskId(),
                     AgentRuntimeRedactor.redactText(lease.getWorkerId()),
                     lease.getClaimedAt(),
                     lease.getHeartbeatAt(),
-                    lease.getExpiresAt()
+                    lease.getExpiresAt(),
+                    lease.getFencingToken()
             );
         }
     }
@@ -132,10 +150,15 @@ public final class AgentTaskBoardApiDtos {
             String workerId,
             Long leaseTtlSeconds,
             String reason,
-            Map<String, Object> result
+            Map<String, Object> result,
+            Long fencingToken
     ) {
         public WorkerCommand {
             result = AgentRuntimeImmutableMaps.copyNestedNullableValues(result);
+        }
+
+        public WorkerCommand(String workerId, Long leaseTtlSeconds, String reason, Map<String, Object> result) {
+            this(workerId, leaseTtlSeconds, reason, result, null);
         }
     }
 

@@ -25,6 +25,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static com.svedentsov.qa.agentops.application.service.AgentOpsActorTestFixture.ACTOR_ID;
+import static com.svedentsov.qa.agentops.application.service.AgentOpsActorTestFixture.authenticatedActorResolver;
 
 @ExtendWith(MockitoExtension.class)
 class AgentOpsIncidentServiceTest {
@@ -51,13 +53,15 @@ class AgentOpsIncidentServiceTest {
                 alertRepository,
                 incidentRepository,
                 actionRepository,
-                new AgentOpsJsonService(new ObjectMapper().findAndRegisterModules())
+                new AgentOpsJsonService(new ObjectMapper().findAndRegisterModules()),
+                authenticatedActorResolver()
         );
     }
 
     @Test
     void shouldCreateIncidentFromAlertAndRecordAction() {
         AtomicReference<AgentOpsIncident> savedIncident = new AtomicReference<>();
+        AtomicReference<AgentOpsAlertEventAction> savedAction = new AtomicReference<>();
         when(alertRepository.findById(ALERT_ID)).thenReturn(Mono.just(alert()));
         when(incidentRepository.findByAlertId(ALERT_ID)).thenReturn(Mono.empty());
         when(incidentRepository.maxSequenceForPrefix("INC-20260517-")).thenReturn(Mono.just(0));
@@ -66,7 +70,11 @@ class AgentOpsIncidentServiceTest {
             savedIncident.set(incident);
             return Mono.just(incident);
         });
-        when(actionRepository.save(any(AgentOpsAlertEventAction.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        when(actionRepository.save(any(AgentOpsAlertEventAction.class))).thenAnswer(invocation -> {
+            AgentOpsAlertEventAction action = invocation.getArgument(0);
+            savedAction.set(action);
+            return Mono.just(action);
+        });
 
         StepVerifier.create(service.createFromAlert(ALERT_ID, AgentOpsAlertActionRequest.builder()
                         .actor("qa-owner")
@@ -84,6 +92,7 @@ class AgentOpsIncidentServiceTest {
                 .expectNextMatches(incident -> "qa-lead".equals(incident.getAssignedTo())
                         && "Критичный сбой качества".equals(incident.getSummary()))
                 .verifyComplete();
+        org.junit.jupiter.api.Assertions.assertEquals(ACTOR_ID, savedAction.get().getActor());
     }
 
     @Test

@@ -12,7 +12,10 @@ const mocks = vi.hoisted(() => ({
     requestStreamStatus: vi.fn(),
     requestStreamSteer: vi.fn(),
     requestStreamControl: vi.fn(),
+    resumePersistedStream: vi.fn(),
     uploadFilesAsync: vi.fn(),
+    dismissUpload: vi.fn(),
+    uploads: [] as Array<{ id: string; file: File; status: string; progress: number; error?: string }>,
     toggleSelection: vi.fn(),
     getSelectedIds: vi.fn(),
     uuidCounter: 0,
@@ -32,12 +35,15 @@ vi.mock('./useStreamManager', () => ({
         requestStreamStatus: mocks.requestStreamStatus,
         requestStreamSteer: mocks.requestStreamSteer,
         requestStreamControl: mocks.requestStreamControl,
+        resumePersistedStream: mocks.resumePersistedStream,
     }),
 }));
 
 vi.mock('../features/knowledge/hooks/useFileUpload', () => ({
     useFileUpload: () => ({
+        uploads: mocks.uploads,
         uploadFilesAsync: mocks.uploadFilesAsync,
+        dismissUpload: mocks.dismissUpload,
         isUploading: false,
     }),
 }));
@@ -82,12 +88,61 @@ const renderInteraction = (queryClient: QueryClient, messages: Message[]) => {
 describe('useChatInteraction', () => {
     beforeEach(() => {
         mocks.uuidCounter = 0;
+        mocks.uploads = [];
         vi.clearAllMocks();
         mocks.getSelectedIds.mockReturnValue(new Set());
         useStreamingStore.setState({
             activeStreams: new Map(),
             abortControllers: new Map(),
+            streamDescriptors: new Map(),
         });
+        window.sessionStorage.clear();
+    });
+
+    it('rehydrates a non-terminal descriptor after remount without creating a new client turn', async () => {
+        const queryClient = new QueryClient();
+        queryClient.setQueryData(['messages', 'session-1'], []);
+        useStreamingStore.setState({
+            streamDescriptors: new Map([['assistant-reload', {
+                version: 1 as const,
+                assistantMessageId: 'assistant-reload',
+                sessionId: 'session-1',
+                command: {
+                    query: 'continue after reload',
+                    clientTurnId: 'client-turn-stable',
+                    history: [],
+                    interactionMode: 'AGENT' as const,
+                },
+                lastAppliedEventId: 'dddddddd-dddd-4ddd-8ddd-000000000001',
+                lastAppliedSequence: 0,
+                expectedCorrelationId: 'client-turn-stable',
+                terminal: false,
+                assistantDraft: {
+                    id: 'assistant-reload',
+                    type: 'assistant' as const,
+                    text: 'already applied',
+                    createdAt: '2026-07-11T10:00:00.000Z',
+                    isStreaming: true,
+                },
+                updatedAt: '2026-07-11T10:00:01.000Z',
+            }]]),
+        });
+
+        renderInteraction(queryClient, []);
+
+        await waitFor(() => {
+            expect(mocks.resumePersistedStream).toHaveBeenCalledOnce();
+        });
+        expect(mocks.resumePersistedStream).toHaveBeenCalledWith('assistant-reload');
+        expect(useStreamingStore.getState().streamDescriptors.get('assistant-reload')?.command.clientTurnId)
+            .toBe('client-turn-stable');
+        expect(queryClient.getQueryData<Message[]>(['messages', 'session-1'])).toContainEqual(
+            expect.objectContaining({
+                id: 'assistant-reload',
+                text: 'already applied',
+                isStreaming: true,
+            }),
+        );
     });
 
     it('defaults new messages to agent mode when no interaction mode is passed', () => {
@@ -115,6 +170,7 @@ describe('useChatInteraction', () => {
             'session-1',
             'Use the default agent mode',
             'generated-id-2',
+            'generated-id-1',
             [updatedMessages[0]],
             undefined,
             undefined,
@@ -126,7 +182,24 @@ describe('useChatInteraction', () => {
         );
     });
 
-    it('activates the new streaming branch when regenerating an assistant answer', () => {
+    it('uses the optimistic user id as clientTurnId and allocates a new id for each send', () => {
+        const queryClient = new QueryClient();
+        queryClient.setQueryData(['messages', 'session-1'], []);
+        queryClient.setQueryData(['chatSessions'], []);
+        const { result } = renderInteraction(queryClient, []);
+
+        act(() => {
+            result.current.handleSendMessage('first turn');
+            result.current.handleSendMessage('second turn');
+        });
+
+        expect(mocks.startStream).toHaveBeenCalledTimes(2);
+        expect(mocks.startStream.mock.calls[0][3]).toBe('generated-id-1');
+        expect(mocks.startStream.mock.calls[1][3]).toBe('generated-id-3');
+        expect(mocks.startStream.mock.calls[0][3]).not.toBe(mocks.startStream.mock.calls[1][3]);
+    });
+
+    it('leaves branch authority unchanged in cache while regeneration is accepted by the server', () => {
         const queryClient = new QueryClient();
         const messages = [userMessage, oldAssistantMessage];
         const sessions: ChatSession[] = [{
@@ -157,10 +230,15 @@ describe('useChatInteraction', () => {
             parentId: userMessage.id,
             isStreaming: true,
         });
-        expect(updatedSessions[0].activeBranches?.[userMessage.id]).toBe('generated-id-1');
+        expect(updatedMessages.map(message => message.id)).toEqual([
+            userMessage.id,
+            'generated-id-1',
+        ]);
+        expect(updatedSessions[0].activeBranches?.[userMessage.id]).toBe(oldAssistantMessage.id);
         expect(mocks.startStream).toHaveBeenCalledWith(
             'session-1',
             userMessage.text,
+            'generated-id-1',
             'generated-id-1',
             [userMessage],
             undefined,
@@ -173,11 +251,93 @@ describe('useChatInteraction', () => {
         );
     });
 
+    it('does not resume a disconnected descriptor after retry supersedes the same user turn', async () => {
+        const queryClient = new QueryClient();
+        const messages = [userMessage, oldAssistantMessage];
+        queryClient.setQueryData(['messages', 'session-1'], messages);
+        useStreamingStore.setState({
+            streamDescriptors: new Map([['assistant-disconnected', {
+                version: 1 as const,
+                assistantMessageId: 'assistant-disconnected',
+                sessionId: 'session-1',
+                command: {
+                    query: userMessage.text,
+                    clientTurnId: userMessage.id,
+                    history: [userMessage],
+                    parentMessageId: userMessage.id,
+                    interactionMode: 'AGENT' as const,
+                },
+                lastAppliedEventId: null,
+                lastAppliedSequence: null,
+                expectedCorrelationId: userMessage.id,
+                terminal: false,
+                updatedAt: '2026-07-18T22:41:45.000Z',
+            }]]),
+        });
+
+        const { result } = renderInteraction(queryClient, messages);
+        await waitFor(() => expect(mocks.resumePersistedStream.mock.calls.length).toBeGreaterThan(0));
+        mocks.resumePersistedStream.mockClear();
+
+        act(() => result.current.handleRegenerate(oldAssistantMessage));
+
+        await waitFor(() => {
+            expect(useStreamingStore.getState().streamDescriptors.has('assistant-disconnected'))
+                .toBe(false);
+        });
+        expect(mocks.resumePersistedStream).not.toHaveBeenCalled();
+        expect(mocks.startStream).toHaveBeenCalledOnce();
+    });
+
+    it('keeps the current session busy when an active stream is absent from refetched messages', () => {
+        const queryClient = new QueryClient();
+        useStreamingStore.setState({
+            activeStreams: new Map([['assistant-retry', {
+                taskId: 'task-retry',
+                sessionId: 'session-1',
+                statusText: null,
+                thinkingSteps: [],
+                startTime: Date.now(),
+                text: '',
+                workflowTrace: [],
+            }]]),
+        });
+
+        const { result } = renderInteraction(queryClient, []);
+
+        expect(result.current.isStreaming).toBe(true);
+        act(() => result.current.handleStopGenerating());
+        expect(mocks.stopStream).toHaveBeenCalledWith('assistant-retry');
+    });
+
+    it('ignores active streams owned by another chat session', () => {
+        const queryClient = new QueryClient();
+        useStreamingStore.setState({
+            activeStreams: new Map([['assistant-other-session', {
+                taskId: 'task-other',
+                sessionId: 'session-2',
+                statusText: null,
+                thinkingSteps: [],
+                startTime: Date.now(),
+                text: '',
+                workflowTrace: [],
+            }]]),
+        });
+
+        const { result } = renderInteraction(queryClient, []);
+
+        expect(result.current.isStreaming).toBe(false);
+        act(() => result.current.handleStopGenerating());
+        expect(mocks.stopStream).not.toHaveBeenCalled();
+    });
+
     it('keeps agent mode when regenerating an agent answer', () => {
         const queryClient = new QueryClient();
         const agentUserMessage: Message = {
             ...userMessage,
             interactionMode: 'AGENT',
+            fileIds: ['file-on-parent'],
+            knowledgePageIds: ['page-on-parent'],
         };
         const agentAssistantMessage: Message = {
             ...oldAssistantMessage,
@@ -205,10 +365,47 @@ describe('useChatInteraction', () => {
             'session-1',
             agentUserMessage.text,
             'generated-id-1',
+            'generated-id-1',
             [agentUserMessage],
-            undefined,
-            undefined,
+            ['file-on-parent'],
+            ['page-on-parent'],
             agentUserMessage.id,
+            undefined,
+            undefined,
+            'AGENT',
+            undefined,
+        );
+    });
+
+    it('restores persisted attachment ids when regenerating the same accepted turn', () => {
+        const queryClient = new QueryClient();
+        const persistedUserMessage: Message = {
+            ...userMessage,
+            interactionMode: 'AGENT',
+            attachments: [
+                { id: 'persisted-file', name: 'source.txt', type: 'FILE' },
+                { id: 'persisted-page', name: 'Requirement', type: 'KNOWLEDGE' },
+            ],
+        };
+        const persistedAssistantMessage: Message = {
+            ...oldAssistantMessage,
+            parentId: persistedUserMessage.id,
+        };
+        const messages = [persistedUserMessage, persistedAssistantMessage];
+        queryClient.setQueryData(['messages', 'session-1'], messages);
+
+        const { result } = renderInteraction(queryClient, messages);
+        act(() => result.current.handleRegenerate(persistedAssistantMessage));
+
+        expect(mocks.startStream).toHaveBeenCalledWith(
+            'session-1',
+            persistedUserMessage.text,
+            'generated-id-1',
+            'generated-id-1',
+            [persistedUserMessage],
+            ['persisted-file'],
+            ['persisted-page'],
+            persistedUserMessage.id,
             undefined,
             undefined,
             'AGENT',
@@ -328,7 +525,7 @@ describe('useChatInteraction', () => {
         expect(mocks.requestStreamControl).toHaveBeenCalledWith('assistant-streaming', 'CANCEL');
     });
 
-    it('inherits the last agent source context for a follow-up without new selected sources', () => {
+    it('does not resend cached source ids for a follow-up without an explicit picker selection', () => {
         const queryClient = new QueryClient();
         const agentUserMessage: Message = {
             ...userMessage,
@@ -354,25 +551,26 @@ describe('useChatInteraction', () => {
 
         const updatedMessages = queryClient.getQueryData<Message[]>(['messages', 'session-1']) ?? [];
         expect(updatedMessages.find(message => message.id === 'generated-id-1')).toMatchObject({
-            fileIds: ['file-1'],
-            knowledgePageIds: ['page-1'],
+            fileIds: undefined,
+            knowledgePageIds: undefined,
             interactionMode: 'AGENT',
         });
         expect(mocks.startStream).toHaveBeenCalledWith(
             'session-1',
             'Who owns the same policy?',
             'generated-id-2',
+            'generated-id-1',
             [
                 agentUserMessage,
                 agentAssistantMessage,
                 expect.objectContaining({
                     id: 'generated-id-1',
-                    fileIds: ['file-1'],
-                    knowledgePageIds: ['page-1'],
+                    fileIds: undefined,
+                    knowledgePageIds: undefined,
                 }),
             ],
-            ['file-1'],
-            ['page-1'],
+            undefined,
+            undefined,
             undefined,
             undefined,
             undefined,
@@ -409,6 +607,7 @@ describe('useChatInteraction', () => {
             'session-1',
             'Use the new file.',
             'generated-id-2',
+            'generated-id-1',
             expect.any(Array),
             ['file-2'],
             [],
@@ -420,7 +619,7 @@ describe('useChatInteraction', () => {
         );
     });
 
-    it('inherits agent source context from persisted attachments after history refetch', () => {
+    it('does not reconstruct source ids from persisted attachment display metadata', () => {
         const queryClient = new QueryClient();
         const persistedAgentUserMessage: Message = {
             ...userMessage,
@@ -446,8 +645,9 @@ describe('useChatInteraction', () => {
             'session-1',
             'Ask the same source again.',
             'generated-id-2',
+            'generated-id-1',
             expect.any(Array),
-            ['file-from-attachment'],
+            undefined,
             undefined,
             undefined,
             undefined,
@@ -492,6 +692,7 @@ describe('useChatInteraction', () => {
             'session-1',
             query,
             'generated-id-2',
+            'generated-id-1',
             [
                 persistedAgentUserMessage,
                 agentAssistantMessage,
@@ -511,7 +712,7 @@ describe('useChatInteraction', () => {
         );
     });
 
-    it('inherits agent source context when the follow-up names the same attached file', () => {
+    it('still relies on server inheritance when a follow-up names the same attached file', () => {
         const queryClient = new QueryClient();
         const persistedAgentUserMessage: Message = {
             ...userMessage,
@@ -540,8 +741,9 @@ describe('useChatInteraction', () => {
             'session-1',
             query,
             'generated-id-2',
+            'generated-id-1',
             expect.any(Array),
-            ['source-text-file-id'],
+            undefined,
             undefined,
             undefined,
             undefined,
@@ -577,6 +779,7 @@ describe('useChatInteraction', () => {
             'session-1',
             'Ask without source.',
             'generated-id-2',
+            'generated-id-1',
             expect.any(Array),
             [],
             [],
@@ -603,6 +806,39 @@ describe('useChatInteraction', () => {
 
         await waitFor(() => {
             expect(mocks.toggleSelection).toHaveBeenCalledWith('session-1', 'file-new');
+        });
+    });
+
+    it('exposes persistent upload failures and retries the original file', async () => {
+        const queryClient = new QueryClient();
+        const failedFile = new File(['binary'], 'unsupported.exe', { type: 'application/octet-stream' });
+        mocks.uploads = [{
+            id: 'failed-upload',
+            file: failedFile,
+            status: 'error',
+            progress: 0,
+            error: 'Тип файла не поддерживается',
+        }];
+        mocks.uploadFilesAsync.mockResolvedValue({
+            successful: [{ id: 'file-after-retry' }],
+            failed: [],
+        });
+
+        const { result } = renderInteraction(queryClient, []);
+
+        expect(result.current.uploadFailures).toEqual([{
+            id: 'failed-upload',
+            fileName: 'unsupported.exe',
+            error: 'Тип файла не поддерживается',
+        }]);
+
+        act(() => {
+            result.current.handleRetryUpload('failed-upload');
+        });
+
+        expect(mocks.dismissUpload).toHaveBeenCalledWith('failed-upload');
+        await waitFor(() => {
+            expect(mocks.uploadFilesAsync).toHaveBeenCalledWith([failedFile]);
         });
     });
 

@@ -8,9 +8,10 @@ import com.svedentsov.qa.orchestration.runtime.postrun.PostRunReviewOutcome;
 import com.svedentsov.qa.orchestration.runtime.postrun.PostRunReviewQuery;
 import com.svedentsov.qa.orchestration.runtime.postrun.PostRunReviewRecord;
 import com.svedentsov.qa.orchestration.runtime.postrun.PostRunReviewReplayCommand;
-import com.svedentsov.qa.orchestration.runtime.postrun.PostRunReviewRunner;
 import com.svedentsov.qa.orchestration.runtime.postrun.PostRunReviewService;
 import com.svedentsov.qa.orchestration.runtime.postrun.PostRunReviewStatus;
+import com.svedentsov.qa.orchestration.security.OrchestrationResourceScopeAuthorizer;
+import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -28,6 +29,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -38,20 +40,35 @@ class AgentPostRunReviewControllerTest {
     private PostRunReviewService reviewService;
 
     @Mock
-    private PostRunReviewRunner runner;
-
-    @Mock
     private PostRunReviewDiagnosticsService diagnosticsService;
 
     @Mock
     private PostRunReviewAuditRepository auditRepository;
 
+    @Mock
+    private OrchestrationResourceScopeAuthorizer scopeAuthorizer;
+
     private WebTestClient webTestClient;
 
     @BeforeEach
     void setUp() {
+        org.mockito.Mockito.lenient().when(scopeAuthorizer.verifyStringScopes(
+                org.mockito.ArgumentMatchers.nullable(String.class),
+                org.mockito.ArgumentMatchers.nullable(String.class),
+                org.mockito.ArgumentMatchers.nullable(String.class)
+        )).thenReturn(Mono.empty());
+        org.mockito.Mockito.lenient().when(reviewService.get(any(UUID.class)))
+                .thenAnswer(invocation -> Mono.just(record(invocation.getArgument(0), UUID.randomUUID())));
         webTestClient = WebTestClient
-                .bindToController(new AgentPostRunReviewController(reviewService, runner, diagnosticsService, auditRepository))
+                .bindToController(new AgentPostRunReviewController(
+                        reviewService, diagnosticsService, auditRepository, scopeAuthorizer
+                ))
+                .webFilter((exchange, chain) -> chain.filter(exchange).contextWrite(context -> context.put(
+                        RequestIdentity.CONTEXT_KEY,
+                        RequestIdentity.authenticated(
+                                "qa-admin", "qa-admin", List.of(), List.of("ORCHESTRATION_ADMIN"), List.of(), List.of()
+                        )
+                )))
                 .build();
     }
 
@@ -166,17 +183,14 @@ class AgentPostRunReviewControllerTest {
     }
 
     @Test
-    void retryQueuesAndRunsRetryableReview() {
+    void retryOnlyQueuesDurableReview() {
         UUID reviewId = UUID.randomUUID();
         UUID trajectoryId = UUID.randomUUID();
         PostRunReviewRecord queued = record(reviewId, trajectoryId);
         queued.setStatus(PostRunReviewStatus.QUEUED.name());
         queued.setOutcome(null);
         queued.setRetryCount(1);
-        PostRunReviewRecord completed = record(reviewId, trajectoryId);
-        completed.setRetryCount(1);
         when(reviewService.retry(reviewId)).thenReturn(Mono.just(queued));
-        when(runner.run(any(PostRunReviewRecord.class))).thenReturn(Mono.just(completed));
 
         webTestClient.post()
                 .uri("/api/v1/orchestrator/agent-runtime/post-run-reviews/{reviewId}/retry", reviewId)
@@ -184,11 +198,10 @@ class AgentPostRunReviewControllerTest {
                 .expectStatus().isOk()
                 .expectBody()
                 .jsonPath("$.id").isEqualTo(reviewId.toString())
-                .jsonPath("$.status").isEqualTo("COMPLETED")
+                .jsonPath("$.status").isEqualTo("QUEUED")
                 .jsonPath("$.retryCount").isEqualTo(1);
 
         verify(reviewService).retry(reviewId);
-        verify(runner).run(queued);
     }
 
     @Test
@@ -216,16 +229,13 @@ class AgentPostRunReviewControllerTest {
     }
 
     @Test
-    void replayWithApprovalQueuesAndRunsReview() {
+    void replayWithApprovalOnlyQueuesDurableReview() {
         UUID reviewId = UUID.randomUUID();
         UUID trajectoryId = UUID.randomUUID();
         PostRunReviewRecord queued = record(reviewId, trajectoryId);
         queued.setStatus(PostRunReviewStatus.QUEUED.name());
         queued.setSource("manual_replay");
-        PostRunReviewRecord completed = record(reviewId, trajectoryId);
-        completed.setSource("manual_replay");
         when(reviewService.replay(any(PostRunReviewReplayCommand.class))).thenReturn(Mono.just(queued));
-        when(runner.run(queued)).thenReturn(Mono.just(completed));
 
         webTestClient.post()
                 .uri("/api/v1/orchestrator/agent-runtime/post-run-reviews/replay")
@@ -248,7 +258,54 @@ class AgentPostRunReviewControllerTest {
                 .jsonPath("$.display.sourceLabel").isEqualTo("Ручной replay");
 
         verify(reviewService).replay(any(PostRunReviewReplayCommand.class));
-        verify(runner).run(queued);
+    }
+
+    @Test
+    void cancelChecksScopeAndReturnsPersistedStateWithoutTrustingBodyActor() {
+        UUID reviewId = UUID.randomUUID();
+        PostRunReviewRecord cancelled = record(reviewId, UUID.randomUUID());
+        cancelled.setStatus(PostRunReviewStatus.CANCELLED.name());
+        when(reviewService.cancel(reviewId, "qa-admin", "USER_REQUESTED")).thenReturn(Mono.just(cancelled));
+
+        webTestClient.post()
+                .uri("/api/v1/orchestrator/agent-runtime/post-run-reviews/{reviewId}/cancel", reviewId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("{\"reason\":\"USER_REQUESTED\",\"actor\":\"spoofed-admin\"}")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.status").isEqualTo("CANCELLED");
+
+        verify(reviewService).cancel(reviewId, "qa-admin", "USER_REQUESTED");
+        verify(scopeAuthorizer).verifyStringScopes("tenant-1", "project-1", "session-1");
+    }
+
+    @Test
+    void cancelRejectsOversizedReasonBeforeMutation() {
+        UUID reviewId = UUID.randomUUID();
+
+        webTestClient.post()
+                .uri("/api/v1/orchestrator/agent-runtime/post-run-reviews/{reviewId}/cancel", reviewId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("{\"reason\":\"" + "x".repeat(81) + "\"}")
+                .exchange()
+                .expectStatus().isBadRequest();
+
+        verify(reviewService, never()).cancel(any(), any(), any());
+    }
+
+    @Test
+    void cancelReturnsConflictInsteadOfFalseSuccessForTerminalReview() {
+        UUID reviewId = UUID.randomUUID();
+        when(reviewService.cancel(reviewId, "qa-admin", "USER_REQUESTED"))
+                .thenReturn(Mono.error(new IllegalStateException("not cancellable")));
+
+        webTestClient.post()
+                .uri("/api/v1/orchestrator/agent-runtime/post-run-reviews/{reviewId}/cancel", reviewId)
+                .exchange()
+                .expectStatus().isEqualTo(409);
+
+        verify(reviewService).cancel(reviewId, "qa-admin", "USER_REQUESTED");
     }
 
     @Test

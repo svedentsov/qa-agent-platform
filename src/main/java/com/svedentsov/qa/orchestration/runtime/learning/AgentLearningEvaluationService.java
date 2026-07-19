@@ -1,13 +1,15 @@
 package com.svedentsov.qa.orchestration.runtime.learning;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.svedentsov.qa.orchestration.determinism.OrchestrationIdSource;
+import com.svedentsov.qa.orchestration.determinism.OrchestrationTimeSource;
 import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
 import com.svedentsov.qa.orchestration.runtime.trajectory.AgentRuntimeTrajectory;
 import com.svedentsov.qa.orchestration.runtime.trajectory.AgentRuntimeTrajectoryRepository;
 import com.svedentsov.qa.orchestration.runtime.trajectory.AgentRuntimeTrajectoryService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.data.r2dbc.core.R2dbcEntityTemplate;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Flux;
@@ -22,16 +24,13 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Offline evaluator for learning candidates. MVP evaluation is deterministic:
- * it reuses persisted trajectory artifacts when available and applies a hard
- * policy gate before promotion can proceed.
- */
+/** Coordinates immutable evidence, offline input checks and durable result persistence. */
 @Service
 @RequiredArgsConstructor
 public class AgentLearningEvaluationService {
 
     private final AgentLearningCandidateService candidateService;
+    private final AgentLearningCandidateRevisionRepository candidateRevisionRepository;
     private final AgentLearningEvaluationRunRepository evaluationRepository;
     private final AgentRuntimeTrajectoryRepository trajectoryRepository;
     private final AgentRuntimeTrajectoryService trajectoryService;
@@ -40,74 +39,130 @@ public class AgentLearningEvaluationService {
     private final AgentLearningProperties properties;
     private final AgentLearningMetrics metrics;
     private final ObjectMapper objectMapper;
+    private final AgentLearningEvidencePackageGate evidencePackageGate;
+    private final AgentLearningEvaluationInputGate inputGate;
+    private final AgentLearningEvaluationResultAssembler resultAssembler;
+    private final OrchestrationIdSource idSource;
+    private final OrchestrationTimeSource timeSource;
 
     public Mono<AgentLearningEvaluationRun> evaluate(UUID candidateId, AgentLearningEvaluationRequest request) {
         ensureEnabled();
         return candidateService.get(candidateId)
-                .flatMap(candidate -> selectedTrajectorySet(candidate, request)
-                        .flatMap(selection -> evaluate(candidate, request, selection)));
+                .flatMap(candidate -> evidencePackageGate.resolve(candidate)
+                        .flatMap(candidateEvidence -> selectedTrajectorySet(candidate, request)
+                                .flatMap(selection -> prepareEvaluation(
+                                        candidate, request, selection, candidateEvidence))));
     }
 
     public Flux<AgentLearningEvaluationRun> list(UUID candidateId, int limit) {
         ensureEnabled();
-        int safeLimit = Math.max(1, Math.min(limit, 200));
-        return evaluationRepository.findByCandidateIdOrderByCreatedAtDesc(candidateId).take(safeLimit);
+        return evaluationRepository.findByCandidateIdOrderByCreatedAtDesc(candidateId)
+                .take(Math.max(1, Math.min(limit, 200)));
     }
 
     public Mono<AgentLearningEvaluationRun> latest(UUID candidateId) {
         return evaluationRepository.findByCandidateIdOrderByCreatedAtDesc(candidateId).next();
     }
 
-    private Mono<AgentLearningEvaluationRun> evaluate(
+    private Mono<AgentLearningEvaluationRun> prepareEvaluation(
             AgentLearningCandidate candidate,
             AgentLearningEvaluationRequest request,
-            TrajectorySelection selection
+            TrajectorySelection selection,
+            AgentLearningEvidencePackageGate.Binding unresolvedEvidence
     ) {
-        Instant now = Instant.now();
-        candidate.setStatus(AgentLearningCandidateStatus.EVALUATING.name());
         Map<String, Object> patch = candidateService.patch(candidate);
         Map<String, Object> risk = candidateService.risk(candidate);
-        List<AgentRuntimeTrajectory> trajectories = selection.trajectories();
-        double scoreBefore = baselineScore(trajectories);
-        double scoreAfter = candidateScore(scoreBefore, patch, risk);
-        AgentLearningGateResult gateResult = withSelectionFindings(promotionGate.evaluate(
+        AgentLearningEvidencePackageGate.Binding candidateEvidence = evidencePackageGate.assess(
+                candidate, risk, unresolvedEvidence);
+        AgentLearningEvaluationIntegrity.FrozenCandidate frozen = AgentLearningEvaluationIntegrity.freezeCandidate(
+                candidate, patch, risk, candidateEvidence.proof(), objectMapper);
+        Double requestedDelta = request == null ? null : request.minimumScoreDelta();
+        double policyMinimumDelta = Math.max(0.0d, properties.getMinimumScoreDelta());
+        double minimumScoreDelta = requestedDelta == null || !Double.isFinite(requestedDelta)
+                ? policyMinimumDelta
+                : Math.max(policyMinimumDelta, requestedDelta);
+        Integer requestedExamples = request == null ? null : request.minimumEvidenceTrajectories();
+        int policyMinimumExamples = Math.max(2, properties.getMinimumEvidenceTrajectories());
+        int minimumExamples = requestedExamples == null
+                ? policyMinimumExamples
+                : Math.max(policyMinimumExamples, requestedExamples);
+        String baselineVersion = baselineVersionRef(patch);
+        AgentLearningEvaluationInputGate.Comparison comparison = inputGate.evaluate(
+                candidate,
+                selection.trajectories(),
+                selection.trainingReferences(),
+                frozen,
+                baselineVersion,
+                minimumExamples,
+                minimumScoreDelta,
+                candidateEvidence,
+                risk
+        );
+        return freezeRevision(candidate, frozen)
+                .flatMap(revision -> {
+                    bindCandidateToRevision(candidate, revision);
+                    return freezeEvaluationSet(candidate, revision, comparison, candidateEvidence)
+                            .flatMap(evaluationSet -> persistEvaluation(
+                                    candidate,
+                                    request,
+                                    patch,
+                                    risk,
+                                    selection,
+                                    revision,
+                                    evaluationSet,
+                                    comparison,
+                                    baselineVersion,
+                                    minimumScoreDelta,
+                                    minimumExamples
+                            ));
+                });
+    }
+
+    private Mono<AgentLearningEvaluationRun> persistEvaluation(
+            AgentLearningCandidate candidate,
+            AgentLearningEvaluationRequest request,
+            Map<String, Object> patch,
+            Map<String, Object> risk,
+            TrajectorySelection selection,
+            AgentLearningCandidateRevision revision,
+            AgentLearningEvaluationSet evaluationSet,
+            AgentLearningEvaluationInputGate.Comparison comparison,
+            String baselineVersion,
+            double minimumScoreDelta,
+            int minimumExamples
+    ) {
+        candidate.setStatus(AgentLearningCandidateStatus.EVALUATING.name());
+        AgentLearningGateResult gateResult = promotionGate.evaluate(
                 candidate,
                 patch,
                 risk,
-                trajectories.size(),
-                scoreBefore,
-                scoreAfter,
-                request == null || request.minimumScoreDelta() == null
-                        ? properties.getMinimumScoreDelta()
-                        : request.minimumScoreDelta(),
-                request == null || request.minimumEvidenceTrajectories() == null
-                        ? properties.getMinimumEvidenceTrajectories()
-                        : request.minimumEvidenceTrajectories(),
-                request == null || request.blockOnSafetyFailure() == null || request.blockOnSafetyFailure()
-        ), selection.softFindings());
-        AgentLearningEvaluationRun run = new AgentLearningEvaluationRun();
-        run.setId(UUID.randomUUID());
-        run.setCandidateId(candidate.getId());
-        run.setStatus(evaluationStatus(gateResult.verdict()).name());
-        run.setGateVerdict(gateResult.verdict().name());
-        run.setTrajectorySetId(trajectorySetId(candidate, trajectories));
-        run.setBaselineVersionRef(baselineVersionRef(candidate, patch));
-        run.setCandidateVersionRef("candidate:" + candidate.getId());
-        run.setScoreBefore(gateResult.scoreBefore());
-        run.setScoreAfter(gateResult.scoreAfter());
-        run.setScoreDelta(gateResult.scoreDelta());
-        run.setHardFailuresJson(AgentLearningJson.toStringListJson(gateResult.hardFailures(), objectMapper));
-        run.setSoftFindingsJson(AgentLearningJson.toStringListJson(gateResult.softFindings(), objectMapper));
-        run.setSummaryJson(AgentLearningJson.toObjectJson(summary(candidate, selection, gateResult), objectMapper));
-        run.setCreatedAt(now);
-        run.setFinishedAt(Instant.now());
-
+                comparison.sampleSize(),
+                comparison.scoreBefore(),
+                comparison.scoreAfter(),
+                minimumScoreDelta,
+                minimumExamples,
+                request == null || request.blockOnSafetyFailure() == null || request.blockOnSafetyFailure(),
+                comparison.dataSufficient(),
+                comparison.confidenceConditionMet(),
+                comparison.hardFailures(),
+                mergeFindings(comparison.softFindings(), selection.softFindings())
+        );
+        AgentLearningEvaluationRun run = resultAssembler.assemble(
+                candidate,
+                baselineVersion,
+                selection.summary(),
+                revision,
+                evaluationSet,
+                comparison,
+                gateResult,
+                minimumScoreDelta
+        );
         candidate.setStatus(candidateStatus(gateResult.verdict()).name());
         candidate.setGateVerdict(gateResult.verdict().name());
         candidate.setEvaluationSummaryJson(run.getSummaryJson());
 
-        return candidateService.save(candidate)
-                .then(entityTemplate.insert(AgentLearningEvaluationRun.class).using(run))
+        return entityTemplate.insert(AgentLearningEvaluationRun.class).using(run)
+                .flatMap(saved -> candidateService.save(candidate).thenReturn(saved))
                 .flatMap(saved -> candidateService.audit(
                                 candidate.getId(),
                                 saved.getId(),
@@ -116,7 +171,8 @@ public class AgentLearningEvaluationService {
                                 Map.of(
                                         "gateVerdict", saved.getGateVerdict(),
                                         "scoreDelta", saved.getScoreDelta(),
-                                        "trajectorySetId", saved.getTrajectorySetId()
+                                        "evaluationSetId", saved.getEvaluationSetId(),
+                                        "candidateVersionRef", saved.getCandidateVersionRef()
                                 )
                         )
                         .thenReturn(saved))
@@ -128,21 +184,28 @@ public class AgentLearningEvaluationService {
                 });
     }
 
-    private Mono<TrajectorySelection> selectedTrajectorySet(AgentLearningCandidate candidate, AgentLearningEvaluationRequest request) {
+    private Mono<TrajectorySelection> selectedTrajectorySet(
+            AgentLearningCandidate candidate,
+            AgentLearningEvaluationRequest request
+    ) {
         int limit = Math.max(1, Math.min(
-                request == null || request.limit() == null ? properties.getMaxEvaluationTrajectories() : request.limit(),
+                request == null || request.limit() == null
+                        ? properties.getMaxEvaluationTrajectories()
+                        : request.limit(),
                 200
         ));
+        Mono<List<AgentRuntimeTrajectory>> session = candidate.getSessionId() == null
+                ? Mono.just(List.of())
+                : trajectoryRepository.findBySessionIdOrderByCreatedAtDesc(candidate.getSessionId())
+                .take(limit)
+                .collectList();
         Mono<List<AgentRuntimeTrajectory>> source = candidate.getSourceTrajectoryId() == null
                 ? Mono.just(List.of())
                 : trajectoryRepository.findById(candidate.getSourceTrajectoryId())
                 .map(List::of)
                 .defaultIfEmpty(List.of());
-        Mono<List<AgentRuntimeTrajectory>> session = candidate.getSessionId() == null
-                ? Mono.just(List.of())
-                : trajectoryRepository.findBySessionIdOrderByCreatedAtDesc(candidate.getSessionId()).take(limit).collectList();
         return Mono.zip(source, session)
-                .map(tuple -> buildSelection(candidate, tuple.getT1(), tuple.getT2(), limit));
+                .map(values -> buildSelection(candidate, values.getT1(), values.getT2(), limit));
     }
 
     private TrajectorySelection buildSelection(
@@ -154,36 +217,20 @@ public class AgentLearningEvaluationService {
         String runtimeModeId = trimToNull(candidate == null ? null : candidate.getRuntimeModeId());
         String runtimeModeFingerprint = candidateRuntimeModeFingerprint(candidate);
         Map<UUID, TrajectoryEvidence> selected = new LinkedHashMap<>();
-        boolean sourceTrajectoryIncluded = false;
-        if (sourceTrajectories != null) {
-            for (AgentRuntimeTrajectory trajectory : sourceTrajectories) {
-                if (trajectory == null || trajectory.getId() == null) {
-                    continue;
-                }
-                selected.put(trajectory.getId(), evidence(trajectory));
-                sourceTrajectoryIncluded = true;
-                break;
-            }
-        }
-
         List<TrajectoryEvidence> rankedSession = new ArrayList<>();
         if (sessionTrajectories != null) {
-            for (AgentRuntimeTrajectory trajectory : sessionTrajectories) {
-                if (trajectory == null || trajectory.getId() == null || selected.containsKey(trajectory.getId())) {
-                    continue;
-                }
-                rankedSession.add(evidence(trajectory));
-            }
+            sessionTrajectories.stream()
+                    .filter(trajectory -> trajectory != null && trajectory.getId() != null)
+                    .map(this::evidence)
+                    .forEach(rankedSession::add);
         }
         rankedSession.sort((left, right) -> {
             int byRelevance = Integer.compare(
                     relevance(right, runtimeModeId, runtimeModeFingerprint),
-                    relevance(left, runtimeModeId, runtimeModeFingerprint)
-            );
-            if (byRelevance != 0) {
-                return byRelevance;
-            }
-            return compareCreatedDesc(left.trajectory(), right.trajectory());
+                    relevance(left, runtimeModeId, runtimeModeFingerprint));
+            return byRelevance != 0
+                    ? byRelevance
+                    : compareCreatedDesc(left.trajectory(), right.trajectory());
         });
         for (TrajectoryEvidence evidence : rankedSession) {
             if (selected.size() >= limit) {
@@ -192,53 +239,64 @@ public class AgentLearningEvaluationService {
             selected.putIfAbsent(evidence.trajectory().getId(), evidence);
         }
 
-        List<TrajectoryEvidence> evidence = List.copyOf(selected.values());
-        List<AgentRuntimeTrajectory> trajectories = evidence.stream()
+        List<TrajectoryEvidence> selectedEvidence = List.copyOf(selected.values());
+        List<AgentRuntimeTrajectory> trajectories = selectedEvidence.stream()
                 .map(TrajectoryEvidence::trajectory)
                 .toList();
-        List<String> evidenceTrajectoryIds = evidence.stream()
+        List<String> trajectoryIds = selectedEvidence.stream()
                 .map(item -> item.trajectory().getId().toString())
                 .toList();
-        int sameModeCount = (int) evidence.stream()
+        int sameModeCount = (int) selectedEvidence.stream()
                 .filter(item -> sameText(item.runtimeModeId(), runtimeModeId))
                 .count();
-        int sameFingerprintCount = (int) evidence.stream()
+        int sameFingerprintCount = (int) selectedEvidence.stream()
                 .filter(item -> sameText(item.runtimeModeFingerprint(), runtimeModeFingerprint))
                 .count();
         Set<String> runtimeModes = new LinkedHashSet<>();
-        for (TrajectoryEvidence item : evidence) {
-            String mode = trimToNull(item.runtimeModeId());
-            if (mode != null) {
-                runtimeModes.add(mode);
-            }
-        }
+        selectedEvidence.stream()
+                .map(TrajectoryEvidence::runtimeModeId)
+                .map(this::trimToNull)
+                .filter(java.util.Objects::nonNull)
+                .forEach(runtimeModes::add);
 
         List<String> softFindings = new ArrayList<>();
+        List<String> trainingReferences = new ArrayList<>();
+        if (sourceTrajectories != null) {
+            for (AgentRuntimeTrajectory source : sourceTrajectories) {
+                if (source != null) {
+                    addDistinct(trainingReferences, source.getId() == null ? null : source.getId().toString());
+                    addDistinct(trainingReferences, source.getId() == null ? null : "trajectory:" + source.getId());
+                    addDistinct(trainingReferences, source.getUserContentHash());
+                    addDistinct(trainingReferences, source.getAssistantContentHash());
+                    addDistinct(trainingReferences, source.getIntegrityHash());
+                }
+            }
+        }
         if (runtimeModeId == null) {
             softFindings.add("missing_runtime_mode");
         }
         if (runtimeModeFingerprint == null) {
             softFindings.add("missing_runtime_mode_fingerprint");
         }
-        if (candidate != null && candidate.getSourceTrajectoryId() != null && !sourceTrajectoryIncluded) {
-            softFindings.add("source_trajectory_missing");
-        }
         if (runtimeModes.size() > 1) {
             softFindings.add("mixed_runtime_modes");
+        }
+        if (candidate != null && candidate.getSourceTrajectoryId() != null && trainingReferences.isEmpty()) {
+            softFindings.add("source_trajectory_missing");
         }
 
         Map<String, Object> summary = new LinkedHashMap<>();
         summary.put("runtimeModeId", runtimeModeId == null ? "" : runtimeModeId);
         summary.put("runtimeModeFingerprint", runtimeModeFingerprint == null ? "" : runtimeModeFingerprint);
-        summary.put("selectionStrategy", selectionStrategy(candidate, sourceTrajectoryIncluded));
+        summary.put("selectionStrategy", "separate_session_evaluation_set");
         summary.put("trajectoryCount", trajectories.size());
-        summary.put("evidenceTrajectoryIds", evidenceTrajectoryIds);
-        summary.put("sourceTrajectoryIncluded", sourceTrajectoryIncluded);
+        summary.put("evidenceTrajectoryIds", trajectoryIds);
+        summary.put("sourceTrajectoryIncluded", false);
         summary.put("sameModeCount", sameModeCount);
         summary.put("sameFingerprintCount", sameFingerprintCount);
         summary.put("runtimeModes", List.copyOf(runtimeModes));
         summary.put("selectionFindings", softFindings);
-        return new TrajectorySelection(trajectories, summary, softFindings);
+        return new TrajectorySelection(trajectories, summary, softFindings, trainingReferences);
     }
 
     private TrajectoryEvidence evidence(AgentRuntimeTrajectory trajectory) {
@@ -248,22 +306,18 @@ public class AgentLearningEvaluationService {
         if (runtimeModeId == null) {
             runtimeModeId = firstText(trace, "runtimeModeId", "modeId", "runtimeMode", "mode");
         }
-        String runtimeModeFingerprint = firstText(evalSummary, "runtimeModeFingerprint", "modeFingerprint", "fingerprint");
+        String runtimeModeFingerprint = firstText(
+                evalSummary, "runtimeModeFingerprint", "modeFingerprint", "fingerprint");
         if (runtimeModeFingerprint == null) {
-            runtimeModeFingerprint = firstText(trace, "runtimeModeFingerprint", "modeFingerprint", "fingerprint");
+            runtimeModeFingerprint = firstText(
+                    trace, "runtimeModeFingerprint", "modeFingerprint", "fingerprint");
         }
         return new TrajectoryEvidence(trajectory, runtimeModeId, runtimeModeFingerprint);
     }
 
-    private int relevance(TrajectoryEvidence evidence, String runtimeModeId, String runtimeModeFingerprint) {
-        int score = 0;
-        if (sameText(evidence.runtimeModeFingerprint(), runtimeModeFingerprint)) {
-            score += 40;
-        }
-        if (sameText(evidence.runtimeModeId(), runtimeModeId)) {
-            score += 20;
-        }
-        return score;
+    private int relevance(TrajectoryEvidence evidence, String mode, String fingerprint) {
+        int score = sameText(evidence.runtimeModeFingerprint(), fingerprint) ? 40 : 0;
+        return score + (sameText(evidence.runtimeModeId(), mode) ? 20 : 0);
     }
 
     private int compareCreatedDesc(AgentRuntimeTrajectory left, AgentRuntimeTrajectory right) {
@@ -281,131 +335,159 @@ public class AgentLearningEvaluationService {
         return rightCreated.compareTo(leftCreated);
     }
 
-    private double baselineScore(List<AgentRuntimeTrajectory> trajectories) {
-        if (trajectories == null || trajectories.isEmpty()) {
-            return 0.70d;
-        }
-        double total = 0.0d;
-        int count = 0;
-        for (AgentRuntimeTrajectory trajectory : trajectories) {
-            Map<String, Object> eval = trajectoryService.parseEvalSummary(trajectory);
-            double score = doubleValue(eval.get("score"), trajectory.isContainsError() ? 0.45d : 0.70d);
-            total += score;
-            count++;
-        }
-        return count == 0 ? 0.70d : total / count;
+    private Mono<AgentLearningCandidateRevision> freezeRevision(
+            AgentLearningCandidate candidate,
+            AgentLearningEvaluationIntegrity.FrozenCandidate frozen
+    ) {
+        return candidateRevisionRepository.findByCandidateId(candidate.getId())
+                .flatMap(existing -> {
+                    boolean identityMismatch = candidate.getFrozenCandidateRevisionId() != null
+                            && !candidate.getFrozenCandidateRevisionId().equals(existing.getId());
+                    if (identityMismatch
+                            || !frozen.candidateHash().equals(existing.getCandidateHash())
+                            || !frozen.artifactHash().equals(existing.getArtifactHash())
+                            || !frozen.versionRef().equals(existing.getVersionRef())
+                            || !frozen.artifactVerificationStatus().equals(existing.getArtifactVerificationStatus())) {
+                        return Mono.error(new ResponseStatusException(
+                                HttpStatus.CONFLICT,
+                                "Frozen learning candidate no longer matches its immutable revision"));
+                    }
+                    return Mono.just(existing);
+                })
+                .switchIfEmpty(Mono.defer(() -> {
+                    if (candidate.getFrozenCandidateRevisionId() != null) {
+                        return Mono.error(new ResponseStatusException(
+                                HttpStatus.CONFLICT,
+                                "Frozen learning candidate revision is missing"));
+                    }
+                    AgentLearningCandidateRevision revision = new AgentLearningCandidateRevision();
+                    revision.setId(idSource.next("learning-candidate-revision"));
+                    revision.setCandidateId(candidate.getId());
+                    revision.setVersionRef(frozen.versionRef());
+                    revision.setSchemaVersion(AgentLearningEvaluationIntegrity.CANDIDATE_SCHEMA_VERSION);
+                    revision.setCandidateSnapshotJson(frozen.candidateSnapshotJson());
+                    revision.setCandidateHash(frozen.candidateHash());
+                    revision.setArtifactSchemaVersion(AgentLearningEvaluationIntegrity.ARTIFACT_SCHEMA_VERSION);
+                    revision.setArtifactSnapshotJson(frozen.artifactSnapshotJson());
+                    revision.setArtifactHash(frozen.artifactHash());
+                    revision.setArtifactVerificationStatus(frozen.artifactVerificationStatus());
+                    revision.setCreatedAt(timeSource.now());
+                    return entityTemplate.insert(AgentLearningCandidateRevision.class).using(revision);
+                }));
     }
 
-    private double candidateScore(double scoreBefore, Map<String, Object> patch, Map<String, Object> risk) {
-        Double explicit = firstDouble(patch, risk, "scoreAfter", "expectedScore", "candidateScore");
-        if (explicit != null) {
-            return clamp(explicit);
-        }
-        boolean likelyUnsafe = Boolean.TRUE.equals(risk.get("scopeExpansion")) || Boolean.TRUE.equals(patch.get("scopeExpansion"));
-        return clamp(scoreBefore + (likelyUnsafe ? -0.05d : properties.getMinimumScoreDelta() + 0.02d));
+    private void bindCandidateToRevision(
+            AgentLearningCandidate candidate,
+            AgentLearningCandidateRevision revision
+    ) {
+        candidate.setFrozenCandidateRevisionId(revision.getId());
+        candidate.setFrozenCandidateVersionRef(revision.getVersionRef());
+        candidate.setFrozenCandidateHash(revision.getCandidateHash());
+        candidate.setFrozenArtifactHash(revision.getArtifactHash());
     }
 
-    private Double firstDouble(Map<String, Object> first, Map<String, Object> second, String... keys) {
-        for (String key : keys) {
-            Double firstValue = doubleValueOrNull(first.get(key));
-            if (firstValue != null) {
-                return firstValue;
-            }
-            Double secondValue = doubleValueOrNull(second.get(key));
-            if (secondValue != null) {
-                return secondValue;
-            }
-        }
-        return null;
+    private Mono<AgentLearningEvaluationSet> freezeEvaluationSet(
+            AgentLearningCandidate candidate,
+            AgentLearningCandidateRevision revision,
+            AgentLearningEvaluationInputGate.Comparison comparison,
+            AgentLearningEvidencePackageGate.Binding candidateEvidence
+    ) {
+        var evidenceProof = candidateEvidence.proof();
+        Map<String, Object> snapshot = new LinkedHashMap<>();
+        snapshot.put("schemaVersion", AgentLearningEvaluationIntegrity.EVALUATION_SET_SCHEMA_VERSION);
+        snapshot.put("candidateRevisionId", revision.getId().toString());
+        snapshot.put("candidateRevisionHash", revision.getCandidateHash());
+        snapshot.put("datasetId", comparison.datasetId());
+        snapshot.put("datasetVersion", comparison.datasetVersion());
+        snapshot.put("datasetManifestHash", comparison.datasetManifestHash());
+        snapshot.put("evaluatorVersion", comparison.evaluatorVersion());
+        snapshot.put("evaluatorRubricHash", comparison.evaluatorRubricHash());
+        snapshot.put("baselineModelRef", comparison.baselineModelRef());
+        snapshot.put("candidateModelRef", comparison.candidateModelRef());
+        snapshot.put("baselineExecutableHash", comparison.baselineExecutableHash());
+        snapshot.put("candidateExecutableHash", comparison.candidateExecutableHash());
+        snapshot.put("evidencePackageId", evidenceProof == null || evidenceProof.packageId() == null
+                ? "" : evidenceProof.packageId().toString());
+        snapshot.put("evidencePackageHash", evidenceProof == null ? "" : evidenceProof.snapshotHash());
+        snapshot.put("evidenceItemSetHash", evidenceProof == null ? "" : evidenceProof.itemSetHash());
+        snapshot.put("evidenceItemIds", evidenceProof == null
+                ? List.of() : evidenceProof.itemIds().stream().map(UUID::toString).toList());
+        snapshot.put("evidenceTrajectoryId", evidenceProof == null || evidenceProof.trajectoryId() == null
+                ? "" : evidenceProof.trajectoryId().toString());
+        snapshot.put("evidenceProvenance", evidenceProof == null ? "" : evidenceProof.provenance());
+        snapshot.put("evidenceIntegrityStatus", evidenceProof == null ? "" : evidenceProof.integrityStatus());
+        snapshot.put("evidenceCompletenessStatus", evidenceProof == null ? "" : evidenceProof.completenessStatus());
+        snapshot.put("evidenceProductionEligible", evidenceProof != null && evidenceProof.productionEligible());
+        snapshot.put("evidenceUsableAtEvaluation", evidenceProof != null && evidenceProof.usableNow());
+        snapshot.put("scope", evaluationScope(candidate));
+        snapshot.put("examples", comparison.exampleSnapshots());
+        String snapshotJson = AgentLearningEvaluationIntegrity.canonicalJson(snapshot, objectMapper);
+        String snapshotHash = AgentLearningEvaluationIntegrity.sha256(snapshotJson);
+        String trainingJson = AgentLearningEvaluationIntegrity.canonicalJson(
+                comparison.trainingReferences(), objectMapper);
+
+        AgentLearningEvaluationSet evaluationSet = new AgentLearningEvaluationSet();
+        evaluationSet.setId(idSource.next("learning-evaluation-set"));
+        evaluationSet.setCandidateRevisionId(revision.getId());
+        evaluationSet.setVersionRef("evaluation-set:"
+                + (comparison.datasetId().isBlank() ? "unassigned" : comparison.datasetId())
+                + ":" + (comparison.datasetVersion().isBlank() ? "unversioned" : comparison.datasetVersion())
+                + ":" + snapshotHash.substring(0, 16));
+        evaluationSet.setEvaluatorVersion(comparison.evaluatorVersion());
+        evaluationSet.setTenantId(candidate.getTenantId());
+        evaluationSet.setProjectId(candidate.getProjectId());
+        evaluationSet.setWorkspaceId(candidate.getWorkspaceId());
+        evaluationSet.setSessionId(candidate.getSessionId());
+        evaluationSet.setRuntimeModeId(candidate.getRuntimeModeId());
+        evaluationSet.setSnapshotJson(snapshotJson);
+        evaluationSet.setSnapshotHash(snapshotHash);
+        evaluationSet.setExampleCount(comparison.exampleSnapshots().size());
+        evaluationSet.setTrainingReferencesJson(trainingJson);
+        evaluationSet.setTrainingReferencesHash(AgentLearningEvaluationIntegrity.sha256(trainingJson));
+        evaluationSet.setCreatedAt(timeSource.now());
+        return entityTemplate.insert(AgentLearningEvaluationSet.class).using(evaluationSet);
     }
 
-    private double doubleValue(Object value, double fallback) {
-        Double result = doubleValueOrNull(value);
-        return result == null ? fallback : result;
+    private Map<String, Object> evaluationScope(AgentLearningCandidate candidate) {
+        Map<String, Object> scope = new LinkedHashMap<>();
+        scope.put("tenantId", text(candidate.getTenantId()));
+        scope.put("projectId", candidate.getProjectId() == null ? "" : candidate.getProjectId().toString());
+        scope.put("workspaceId", text(candidate.getWorkspaceId()));
+        scope.put("sessionId", candidate.getSessionId() == null ? "" : candidate.getSessionId().toString());
+        scope.put("runtimeModeId", text(candidate.getRuntimeModeId()));
+        return scope;
     }
 
-    private Double doubleValueOrNull(Object value) {
-        if (value instanceof Number number) {
-            return number.doubleValue();
+    private List<String> mergeFindings(List<String> first, List<String> second) {
+        List<String> result = new ArrayList<>();
+        if (first != null) {
+            first.forEach(value -> addDistinct(result, value));
         }
-        if (value == null) {
-            return null;
+        if (second != null) {
+            second.forEach(value -> addDistinct(result, value));
         }
-        try {
-            return Double.parseDouble(value.toString());
-        } catch (NumberFormatException ignored) {
-            return null;
+        return List.copyOf(result);
+    }
+
+    private void addDistinct(List<String> target, String value) {
+        if (value != null && !value.isBlank() && !target.contains(value)) {
+            target.add(value);
         }
     }
 
-    private double clamp(double value) {
-        return Math.max(0.0d, Math.min(1.0d, value));
-    }
-
-    private AgentLearningGateResult withSelectionFindings(AgentLearningGateResult gateResult, List<String> selectionFindings) {
-        if (selectionFindings == null || selectionFindings.isEmpty()) {
-            return gateResult;
-        }
-        List<String> softFindings = new ArrayList<>(gateResult.softFindings());
-        for (String finding : selectionFindings) {
-            if (finding != null && !finding.isBlank() && !softFindings.contains(finding)) {
-                softFindings.add(finding);
-            }
-        }
-        AgentLearningGateVerdict verdict = gateResult.verdict();
-        if (verdict == AgentLearningGateVerdict.PASSED && softFindings.size() > gateResult.softFindings().size()) {
-            verdict = AgentLearningGateVerdict.NEEDS_REVIEW;
-        }
-        return new AgentLearningGateResult(
-                verdict,
-                gateResult.hardFailures(),
-                softFindings,
-                gateResult.scoreBefore(),
-                gateResult.scoreAfter()
-        );
-    }
-
-    private String trajectorySetId(AgentLearningCandidate candidate, List<AgentRuntimeTrajectory> trajectories) {
-        if (candidate.getSourceTrajectoryId() != null) {
-            return "source:" + candidate.getSourceTrajectoryId();
-        }
-        if (candidate.getSessionId() != null) {
-            return "session:" + candidate.getSessionId() + ":latest:" + (trajectories == null ? 0 : trajectories.size());
-        }
-        return "empty:" + candidate.getId();
-    }
-
-    private String baselineVersionRef(AgentLearningCandidate candidate, Map<String, Object> patch) {
+    private String baselineVersionRef(Map<String, Object> patch) {
         String explicit = AgentRuntimeDecisionArgumentsSnapshot.firstNonBlank(
                 AgentRuntimeDecisionArgumentsSnapshot.stringValueOrNull(patch.get("baseVersionId")),
                 AgentRuntimeDecisionArgumentsSnapshot.stringValueOrNull(patch.get("targetSkillVersionId")),
                 AgentRuntimeDecisionArgumentsSnapshot.stringValueOrNull(patch.get("baselineVersionRef"))
         );
-        return explicit == null || explicit.isBlank() ? "target:" + candidate.getTargetRef() : explicit;
-    }
-
-    private Map<String, Object> summary(
-            AgentLearningCandidate candidate,
-            TrajectorySelection selection,
-            AgentLearningGateResult gateResult
-    ) {
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("candidateId", candidate.getId().toString());
-        result.put("candidateType", candidate.getCandidateType());
-        result.put("targetRef", candidate.getTargetRef());
-        result.putAll(selection.summary());
-        result.put("gateVerdict", gateResult.verdict().name());
-        result.put("scoreBefore", gateResult.scoreBefore());
-        result.put("scoreAfter", gateResult.scoreAfter());
-        result.put("scoreDelta", gateResult.scoreDelta());
-        result.put("hardFailures", gateResult.hardFailures());
-        result.put("softFindings", gateResult.softFindings());
-        return result;
+        return explicit == null || explicit.isBlank() ? "" : explicit.trim();
     }
 
     private AgentLearningEvaluationStatus evaluationStatus(AgentLearningGateVerdict verdict) {
         return switch (verdict) {
             case PASSED -> AgentLearningEvaluationStatus.PASSED;
+            case NOT_EVALUATED -> AgentLearningEvaluationStatus.NOT_EVALUATED;
             case NEEDS_REVIEW -> AgentLearningEvaluationStatus.NEEDS_REVIEW;
             case FAILED -> AgentLearningEvaluationStatus.FAILED;
             case BLOCKED -> AgentLearningEvaluationStatus.BLOCKED;
@@ -414,18 +496,16 @@ public class AgentLearningEvaluationService {
 
     private AgentLearningCandidateStatus candidateStatus(AgentLearningGateVerdict verdict) {
         return verdict == AgentLearningGateVerdict.BLOCKED
+                || verdict == AgentLearningGateVerdict.NOT_EVALUATED
                 ? AgentLearningCandidateStatus.BLOCKED
                 : AgentLearningCandidateStatus.EVALUATED;
     }
 
     private String primaryReason(AgentLearningGateResult gateResult) {
         if (!gateResult.hardFailures().isEmpty()) {
-            return gateResult.hardFailures().get(0);
+            return gateResult.hardFailures().getFirst();
         }
-        if (!gateResult.softFindings().isEmpty()) {
-            return gateResult.softFindings().get(0);
-        }
-        return "passed";
+        return gateResult.softFindings().isEmpty() ? "passed" : gateResult.softFindings().getFirst();
     }
 
     private AgentLearningCandidateType candidateType(AgentLearningCandidate candidate) {
@@ -437,19 +517,8 @@ public class AgentLearningEvaluationService {
     }
 
     private String candidateRuntimeModeFingerprint(AgentLearningCandidate candidate) {
-        Map<String, Object> risk = candidateService.risk(candidate);
-        String fingerprint = firstText(risk, "runtimeModeFingerprint", "modeFingerprint");
-        return trimToNull(fingerprint);
-    }
-
-    private String selectionStrategy(AgentLearningCandidate candidate, boolean sourceTrajectoryIncluded) {
-        if (candidate != null && candidate.getSourceTrajectoryId() != null && sourceTrajectoryIncluded) {
-            return candidate.getSessionId() == null ? "source_only" : "source_then_session_same_mode";
-        }
-        if (candidate != null && candidate.getSessionId() != null) {
-            return "session_same_mode_first";
-        }
-        return "empty_set_fallback";
+        return trimToNull(firstText(candidateService.risk(candidate),
+                "runtimeModeFingerprint", "modeFingerprint"));
     }
 
     private Map<String, Object> safeMap(Map<String, Object> value) {
@@ -461,9 +530,6 @@ public class AgentLearningEvaluationService {
     }
 
     private String firstText(List<Map<String, Object>> trace, String... keys) {
-        if (trace == null) {
-            return null;
-        }
         for (Map<String, Object> item : trace) {
             String direct = firstText(item, keys);
             if (direct != null) {
@@ -481,13 +547,12 @@ public class AgentLearningEvaluationService {
     }
 
     private String firstText(Map<?, ?> map, String... keys) {
-        if (map == null || keys == null) {
-            return null;
-        }
-        for (String key : keys) {
-            Object value = map.get(key);
-            if (value != null && !value.toString().isBlank()) {
-                return value.toString().trim();
+        if (map != null) {
+            for (String key : keys) {
+                Object value = map.get(key);
+                if (value != null && !value.toString().isBlank()) {
+                    return value.toString().trim();
+                }
             }
         }
         return null;
@@ -496,11 +561,17 @@ public class AgentLearningEvaluationService {
     private boolean sameText(String left, String right) {
         String normalizedLeft = trimToNull(left);
         String normalizedRight = trimToNull(right);
-        return normalizedLeft != null && normalizedRight != null && normalizedLeft.equalsIgnoreCase(normalizedRight);
+        return normalizedLeft != null
+                && normalizedRight != null
+                && normalizedLeft.equalsIgnoreCase(normalizedRight);
     }
 
     private String trimToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    private String text(String value) {
+        return value == null ? "" : value.trim();
     }
 
     private void ensureEnabled() {
@@ -509,24 +580,20 @@ public class AgentLearningEvaluationService {
         }
     }
 
-    /**
-     * Хранит компактный набор данных Trajectory Selection, передаваемый внутри контура обучения agent runtime.
-     */
     private record TrajectorySelection(
             List<AgentRuntimeTrajectory> trajectories,
             Map<String, Object> summary,
-            List<String> softFindings
+            List<String> softFindings,
+            List<String> trainingReferences
     ) {
         private TrajectorySelection {
             trajectories = List.copyOf(trajectories == null ? List.of() : trajectories);
             summary = Map.copyOf(summary == null ? Map.of() : summary);
             softFindings = List.copyOf(softFindings == null ? List.of() : softFindings);
+            trainingReferences = List.copyOf(trainingReferences == null ? List.of() : trainingReferences);
         }
     }
 
-    /**
-     * Хранит компактный набор данных Trajectory Evidence, передаваемый внутри контура обучения agent runtime.
-     */
     private record TrajectoryEvidence(
             AgentRuntimeTrajectory trajectory,
             String runtimeModeId,

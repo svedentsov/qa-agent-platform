@@ -8,13 +8,13 @@ import java.util.UUID;
  * Детали события трассы для возврата результата фоновой дочерней задачи в чат.
  */
 record AgentBackgroundChildResultReentryTraceDetails(
-        AgentRuntimeState state,
-        UUID parentExecutionId,
-        UUID childExecutionId,
-        UUID asyncDelegationHandleId,
-        String target,
-        AgentRuntimeObservation observation,
-        AgentBackgroundChildResultReentryPayload payload
+    AgentRuntimeState state,
+    UUID parentExecutionId,
+    UUID childExecutionId,
+    UUID asyncDelegationHandleId,
+    String target,
+    AgentRuntimeObservation observation,
+    AgentBackgroundChildResultReentryPayload payload
 ) {
 
     Map<String, Object> toMap() {
@@ -34,8 +34,8 @@ record AgentBackgroundChildResultReentryTraceDetails(
 
     private String parentTraceId() {
         return state == null || state.context() == null || state.context().traceId() == null
-                ? ""
-                : state.context().traceId();
+            ? ""
+            : state.context().traceId();
     }
 
     private String id(UUID value) {

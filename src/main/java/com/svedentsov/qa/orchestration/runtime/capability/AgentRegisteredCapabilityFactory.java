@@ -62,16 +62,14 @@ final class AgentRegisteredCapabilityFactory {
         Map<String, Object> metadata = new LinkedHashMap<>();
         metadata.put("level", definition.level().name());
         AgentCapabilityMetadataSupport.putIfPresent(metadata, "category", definition.category() == null ? null : definition.category().name());
-        AgentCapabilityMetadataSupport.putIfPresent(metadata, "version", definition.version());
         AgentCapabilityMetadataSupport.putIfPresent(metadata, "owner", definition.owner());
         AgentCapabilityMetadataSupport.putIfPresent(metadata, "riskLevel", definition.policy() == null ? null : definition.policy().riskLevel());
         metadata.put("writeScopeCount", definition.policy() == null ? 0 : size(definition.policy().writeScopes()));
         metadata.put("externalIntegrationCount", definition.policy() == null ? 0 : size(definition.policy().externalIntegrations()));
         metadata.put("permissionCount", definition.policy() == null ? size(definition.permissions()) : size(definition.policy().permissions()));
+        AgentCapabilityCheckpoint.addAgentMetadata(metadata, definition);
         if (toolAgent && toolDescriptor != null && !toolDescriptor.isEmpty()) {
             metadata.put("toolRegistrySource", true);
-            AgentCapabilityMetadataSupport.putIfPresent(metadata, "contract", toolDescriptor.get("contract"));
-            AgentCapabilityMetadataSupport.putIfPresent(metadata, "policy", toolDescriptor.get("policy"));
         }
 
         return new AgentCapability(

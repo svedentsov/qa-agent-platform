@@ -1,9 +1,13 @@
 package com.svedentsov.qa.orchestration.runtime;
 
+import com.svedentsov.qa.orchestration.runtime.admission.SessionTurnLease;
+import com.svedentsov.qa.orchestration.runtime.admission.SessionTurnLeaseReader;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
+import reactor.core.publisher.Mono;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -31,9 +35,25 @@ public class AgentSessionLifecycleService {
 
     private final ConcurrentMap<UUID, AgentSessionLifecycleState> states = new ConcurrentHashMap<>();
     private final AgentSessionLifecycleRepository lifecycleRepository;
+    private final OrchestrationBackgroundProcessSupervisor backgroundSupervisor;
+    private final SessionTurnLeaseReader sessionLeaseStore;
 
-    public AgentSessionLifecycleService(AgentSessionLifecycleRepository lifecycleRepository) {
+    public AgentSessionLifecycleService(
+        AgentSessionLifecycleRepository lifecycleRepository,
+        OrchestrationBackgroundProcessSupervisor backgroundSupervisor
+    ) {
+        this(lifecycleRepository, backgroundSupervisor, null);
+    }
+
+    @Autowired
+    public AgentSessionLifecycleService(
+        AgentSessionLifecycleRepository lifecycleRepository,
+        OrchestrationBackgroundProcessSupervisor backgroundSupervisor,
+        SessionTurnLeaseReader sessionLeaseStore
+    ) {
         this.lifecycleRepository = lifecycleRepository;
+        this.backgroundSupervisor = java.util.Objects.requireNonNull(backgroundSupervisor, "backgroundSupervisor");
+        this.sessionLeaseStore = sessionLeaseStore;
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -41,23 +61,49 @@ public class AgentSessionLifecycleService {
         if (lifecycleRepository == null) {
             return;
         }
-        lifecycleRepository.findRestartCandidates()
-                .doOnNext(record -> {
-                    AgentSessionLifecycleState state = record.toState();
-                    states.put(record.getSessionId(), state);
-                    List<UUID> activeProcesses = restartActiveProcesses(state);
-                    recoverAfterRestart(
-                            state.sessionId(),
-                            activeProcesses,
-                            state.cleanShutdownMarker(),
-                            activeProcesses.isEmpty() && state.activeProcessGuard()
-                    );
-                })
-                .doOnError(error -> log.warn(
-                        "Не удалось восстановить сохраненное состояние жизненного цикла агентской сессии: {}",
-                        AgentRuntimeLogSanitizer.errorSummary(error)
-                ))
-                .subscribe();
+        reactor.core.publisher.Mono<Void> recovery = lifecycleRepository.findRestartCandidates()
+            .concatMap(record -> {
+                AgentSessionLifecycleState state = record.toState();
+                states.put(record.getSessionId(), state);
+                if (sessionLeaseStore == null) {
+                    recoverWithoutLiveLease(state);
+                    return Mono.empty();
+                }
+                return sessionLeaseStore.findActive(state.sessionId())
+                    .doOnNext(lease -> projectLiveAdmissionOwner(state, lease))
+                    .switchIfEmpty(Mono.defer(() -> {
+                        recoverWithoutLiveLease(state);
+                        return Mono.<SessionTurnLease>empty();
+                    }))
+                    .then();
+            })
+            .then();
+        backgroundSupervisor.launch("session-lifecycle-startup-recovery", recovery);
+    }
+
+    private void recoverWithoutLiveLease(AgentSessionLifecycleState state) {
+        List<UUID> activeProcesses = restartActiveProcesses(state);
+        recoverAfterRestart(
+            state.sessionId(),
+            activeProcesses,
+            state.cleanShutdownMarker(),
+            activeProcesses.isEmpty() && state.activeProcessGuard()
+        );
+    }
+
+    private void projectLiveAdmissionOwner(
+        AgentSessionLifecycleState persisted,
+        SessionTurnLease lease
+    ) {
+        AgentSessionLifecycleState live = persisted.withStatus(
+            AgentSessionStatus.RUNNING,
+            lease.workId(),
+            "live-runtime-admission-owner",
+            false,
+            false
+        );
+        states.put(persisted.sessionId(), live);
+        persist(live);
     }
 
     public AgentSessionLifecycleState markRunning(UUID sessionId, UUID taskId) {
@@ -67,11 +113,11 @@ public class AgentSessionLifecycleService {
         AgentSessionLifecycleState updated = states.compute(sessionId, (ignored, current) -> {
             AgentSessionLifecycleState base = current == null ? AgentSessionLifecycleState.initial(sessionId) : current;
             return base.withStatus(
-                    AgentSessionStatus.RUNNING,
-                    taskId,
-                    "runtime-started",
-                    false,
-                    false
+                AgentSessionStatus.RUNNING,
+                taskId,
+                "runtime-started",
+                false,
+                false
             );
         });
         persist(updated);
@@ -90,6 +136,24 @@ public class AgentSessionLifecycleService {
         AgentSessionLifecycleState updated = states.compute(sessionId, (ignored, current) -> {
             AgentSessionLifecycleState base = current == null ? AgentSessionLifecycleState.initial(sessionId) : current;
             return base.withStatus(status, taskId, safeReason(reason, recoverable ? "recoverable-failure" : "runtime-failed"), false, recoverable);
+        });
+        persist(updated);
+        return updated;
+    }
+
+    public AgentSessionLifecycleState markPendingApproval(UUID sessionId, UUID taskId) {
+        if (sessionId == null) {
+            return null;
+        }
+        AgentSessionLifecycleState updated = states.compute(sessionId, (ignored, current) -> {
+            AgentSessionLifecycleState base = current == null ? AgentSessionLifecycleState.initial(sessionId) : current;
+            return base.withStatus(
+                AgentSessionStatus.RESUME_PENDING,
+                taskId,
+                "pending-approval",
+                true,
+                true
+            );
         });
         persist(updated);
         return updated;
@@ -116,10 +180,10 @@ public class AgentSessionLifecycleService {
     }
 
     AgentSessionLifecycleState recoverAfterRestart(
-            UUID sessionId,
-            Collection<UUID> activeProcessIds,
-            boolean cleanShutdownMarker,
-            boolean activeProcessExpired
+        UUID sessionId,
+        Collection<UUID> activeProcessIds,
+        boolean cleanShutdownMarker,
+        boolean activeProcessExpired
     ) {
         if (sessionId == null) {
             return null;
@@ -153,15 +217,15 @@ public class AgentSessionLifecycleService {
                 resumePending = base.resumePending();
             }
             return new AgentSessionLifecycleState(
-                    sessionId,
-                    base.activeTaskId(),
-                    status,
-                    reason,
-                    restartCount,
-                    cleanShutdownMarker,
-                    !active.isEmpty(),
-                    resumePending,
-                    Instant.now()
+                sessionId,
+                base.activeTaskId(),
+                status,
+                reason,
+                restartCount,
+                cleanShutdownMarker,
+                !active.isEmpty(),
+                resumePending,
+                Instant.now()
             );
         });
         persist(updated);
@@ -181,10 +245,10 @@ public class AgentSessionLifecycleService {
     }
 
     private AgentSessionLifecycleState terminal(
-            UUID sessionId,
-            UUID taskId,
-            AgentSessionStatus status,
-            String reason
+        UUID sessionId,
+        UUID taskId,
+        AgentSessionStatus status,
+        String reason
     ) {
         if (sessionId == null) {
             return null;
@@ -220,23 +284,21 @@ public class AgentSessionLifecycleService {
         if (record == null) {
             return;
         }
-        lifecycleRepository.upsert(
-                        record.getSessionId(),
-                        record.getActiveTaskId(),
-                        record.getStatus(),
-                        record.getResumeReason(),
-                        record.getRestartCount(),
-                        record.isCleanShutdownMarker(),
-                        record.isActiveProcessGuard(),
-                        record.isResumePending(),
-                        record.getUpdatedAt()
-                )
-                .doOnError(error -> log.warn(
-                        "Не удалось сохранить состояние жизненного цикла агентской сессии. ID сессии={}, ошибка={}",
-                        state.sessionId(),
-                        AgentRuntimeLogSanitizer.errorSummary(error)
-                ))
-                .subscribe();
+        Mono<Void> persistence = lifecycleRepository.upsert(
+                record.getSessionId(),
+                record.getActiveTaskId(),
+                record.getStatus(),
+                record.getResumeReason(),
+                record.getRestartCount(),
+                record.isCleanShutdownMarker(),
+                record.isActiveProcessGuard(),
+                record.isResumePending(),
+                record.getUpdatedAt()
+            ).then();
+        backgroundSupervisor.launch(
+                "session-lifecycle:" + state.sessionId(),
+                persistence
+        );
     }
 
     /**
@@ -256,61 +318,61 @@ public class AgentSessionLifecycleService {
      * Доменный снимок жизненного цикла сессии без R2DBC-аннотаций и деталей хранения.
      */
     public record AgentSessionLifecycleState(
-            UUID sessionId,
-            UUID activeTaskId,
-            AgentSessionStatus status,
-            String resumeReason,
-            int restartCount,
-            boolean cleanShutdownMarker,
-            boolean activeProcessGuard,
-            boolean resumePending,
-            Instant updatedAt
+        UUID sessionId,
+        UUID activeTaskId,
+        AgentSessionStatus status,
+        String resumeReason,
+        int restartCount,
+        boolean cleanShutdownMarker,
+        boolean activeProcessGuard,
+        boolean resumePending,
+        Instant updatedAt
     ) {
         public static AgentSessionLifecycleState initial(UUID sessionId) {
             return new AgentSessionLifecycleState(
-                    sessionId,
-                    null,
-                    AgentSessionStatus.NEW,
-                    "new-session",
-                    0,
-                    true,
-                    false,
-                    false,
-                    Instant.now()
+                sessionId,
+                null,
+                AgentSessionStatus.NEW,
+                "new-session",
+                0,
+                true,
+                false,
+                false,
+                Instant.now()
             );
         }
 
         public AgentSessionLifecycleState withStatus(
-                AgentSessionStatus status,
-                UUID taskId,
-                String reason,
-                boolean cleanShutdown,
-                boolean resumePending
+            AgentSessionStatus status,
+            UUID taskId,
+            String reason,
+            boolean cleanShutdown,
+            boolean resumePending
         ) {
             return new AgentSessionLifecycleState(
-                    sessionId,
-                    taskId,
-                    status,
-                    reason,
-                    restartCount,
-                    cleanShutdown,
-                    AgentSessionStatus.RUNNING.equals(status),
-                    resumePending,
-                    Instant.now()
+                sessionId,
+                taskId,
+                status,
+                reason,
+                restartCount,
+                cleanShutdown,
+                AgentSessionStatus.RUNNING.equals(status),
+                resumePending,
+                Instant.now()
             );
         }
 
         public AgentSessionLifecycleState withCleanShutdown(boolean cleanShutdown) {
             return new AgentSessionLifecycleState(
-                    sessionId,
-                    activeTaskId,
-                    status,
-                    resumeReason,
-                    restartCount,
-                    cleanShutdown,
-                    activeProcessGuard,
-                    resumePending,
-                    Instant.now()
+                sessionId,
+                activeTaskId,
+                status,
+                resumeReason,
+                restartCount,
+                cleanShutdown,
+                activeProcessGuard,
+                resumePending,
+                Instant.now()
             );
         }
 

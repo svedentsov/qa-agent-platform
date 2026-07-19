@@ -38,7 +38,15 @@
     background-color: hsl(var(--accent));
 }
 
+.button:active:not(.active)::before {
+    background-color: hsl(var(--accent));
+}
+
 .button:hover:not(.active) {
+    color: hsl(var(--accent-foreground));
+}
+
+.button:active:not(.active) {
     color: hsl(var(--accent-foreground));
 }
 

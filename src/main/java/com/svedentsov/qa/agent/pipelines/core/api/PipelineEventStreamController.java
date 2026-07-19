@@ -65,15 +65,9 @@ public class PipelineEventStreamController {
      */
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @Operation(summary = "SSE поток всех событий пайплайнов",
-            description = "Возвращает все события пайплайнов пользователя в реальном времени. EventSource не поддерживает заголовки, используйте query parameter ?userName=xxx")
-    public Flux<PipelineExecutionEvent> streamUserEvents(
-            @Parameter(description = "Имя пользователя (можно передать через query parameter)")
-            @RequestParam(value = "userName", required = false) String userNameParam,
-            @Parameter(hidden = true)
-            @RequestHeader(value = "X-User-Name", required = false) String userNameHeader) {
-
-        // Приоритет: query parameter > header > default
-        return securityContextAccessor.resolveActor(userNameParam != null ? userNameParam : userNameHeader)
+            description = "Возвращает события текущего аутентифицированного пользователя в реальном времени")
+    public Flux<PipelineExecutionEvent> streamUserEvents() {
+        return securityContextAccessor.resolveActor(null)
                 .flatMapMany(userName -> {
                     log.info("User '{}' subscribed to all pipeline events stream", userName);
                     return eventService.getUserEventStream(userName)

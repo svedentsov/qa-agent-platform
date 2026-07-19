@@ -1,5 +1,6 @@
 package com.svedentsov.qa.orchestration.runtime.api;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -46,6 +47,11 @@ public final class AgentPostRunReviewApiDtos {
             String failureType,
             String failureMessage,
             String evidenceSummary,
+            UUID evidencePackageId,
+            String evidencePackageHash,
+            String evidenceGateVerdict,
+            String evidenceGateReason,
+            String evidencePolicyVersion,
             List<Map<String, Object>> candidateRefs,
             Integer retryCount,
             Instant nextRetryAt,
@@ -75,6 +81,11 @@ public final class AgentPostRunReviewApiDtos {
                     safe(record.getFailureType()),
                     safe(record.getFailureMessage()),
                     safe(record.getEvidenceSummary()),
+                    record.getEvidencePackageId(),
+                    safe(record.getEvidencePackageHash()),
+                    safe(record.getEvidenceGateVerdict()),
+                    safe(record.getEvidenceGateReason()),
+                    safe(record.getEvidencePolicyVersion()),
                     parseCandidateRefs(record.getCandidateRefsJson()),
                     record.getRetryCount(),
                     record.getNextRetryAt(),
@@ -159,6 +170,11 @@ public final class AgentPostRunReviewApiDtos {
             String actor,
             String reason
     ) {
+    }
+
+    /** Cancellation accepts only a bounded reason; actor identity always comes from request context. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record CancelRequest(String reason) {
     }
 
     /**
@@ -314,6 +330,7 @@ public final class AgentPostRunReviewApiDtos {
         }
         return switch (outcome) {
             case "NO_OP" -> "Нечего улучшать";
+            case "NOT_EVALUATED" -> "Недостаточно проверяемых доказательств";
             case "CANDIDATES_CREATED" -> "Созданы кандидаты";
             case "BLOCKED_BY_SAFETY" -> "Заблокировано safety gate";
             case "SKIPPED_BY_POLICY" -> "Пропущено политикой";

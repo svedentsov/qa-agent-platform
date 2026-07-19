@@ -10,18 +10,27 @@ import java.util.Locale;
 @Component
 public class SecurityContextAccessor {
 
-    private final String defaultUsername;
-
-    public SecurityContextAccessor(@Value("${app.security.identity.fallback-username:}") String defaultUsername) {
-        this.defaultUsername = hasText(defaultUsername) ? defaultUsername.trim() : null;
+    public SecurityContextAccessor(@Value("${app.security.identity.fallback-username:}") String ignoredFallback) {
+        // The property remains constructor-compatible for one migration release but is never trusted.
     }
 
     public Mono<String> getCurrentUsername() {
         return currentIdentity()
-                .flatMap(identity -> hasText(identity.username())
-                        ? Mono.just(identity.username())
-                        : configuredDefaultUsername())
-                .switchIfEmpty(configuredDefaultUsername());
+                .filter(identity -> hasText(identity.username()))
+                .map(RequestIdentity::username)
+                .switchIfEmpty(Mono.error(new IllegalStateException(
+                        "Authenticated current user is required"
+                )));
+    }
+
+    public Mono<String> getCurrentUserId() {
+        return currentIdentity()
+                .filter(RequestIdentity::trustedForWorkflow)
+                .filter(identity -> hasText(identity.userId()))
+                .map(RequestIdentity::userId)
+                .switchIfEmpty(Mono.error(new IllegalStateException(
+                        "Authenticated current user id is required"
+                )));
     }
 
     public Mono<List<String>> getCurrentRoles() {
@@ -42,39 +51,41 @@ public class SecurityContextAccessor {
                 .defaultIfEmpty(List.of());
     }
 
+    public Mono<List<String>> getCurrentTrustedAuthorities() {
+        return getCurrentTrustedIdentity()
+                .filter(RequestIdentity::trustedForWorkflow)
+                .map(RequestIdentity::authorities)
+                .defaultIfEmpty(List.of());
+    }
+
+    public Mono<RequestIdentity> getCurrentTrustedIdentity() {
+        return currentIdentity().filter(RequestIdentity::trustedForWorkflow);
+    }
+
     public Mono<String> resolveActor(String explicitActor) {
-        if (hasText(explicitActor)) {
-            return Mono.just(explicitActor.trim());
+        return getCurrentUserId();
+    }
+
+    public <T> Mono<T> runAs(ServiceIdentity serviceIdentity, Mono<T> operation) {
+        List<String> normalizedAuthorities = normalizeAuthorities(serviceIdentity.authorities());
+        List<String> roles = normalizedAuthorities.stream()
+                .filter(this::isRoleAuthority)
+                .toList();
+        List<String> permissions = normalizedAuthorities.stream()
+                .filter(authority -> !isRoleAuthority(authority))
+                .toList();
+        RequestIdentity identity = new RequestIdentity(
+                serviceIdentity.name(), serviceIdentity.subjectId(), roles, permissions,
+                List.of(), List.of(), RequestIdentity.TrustLevel.SERVER_INTERNAL
+        );
+        return runAs(identity, operation);
+    }
+
+    public <T> Mono<T> runAs(RequestIdentity trustedIdentity, Mono<T> operation) {
+        if (trustedIdentity == null || !trustedIdentity.trustedForWorkflow()) {
+            return Mono.error(new IllegalArgumentException("A trusted typed identity is required"));
         }
-        return getCurrentUsername();
-    }
-
-    public <T> Mono<T> runAs(String username, Mono<T> operation) {
-        return runAs(username, List.of(), operation);
-    }
-
-    public <T> Mono<T> runAs(String username, List<String> authorities, Mono<T> operation) {
-        return resolveActor(username)
-                .flatMap(actor -> {
-                    List<String> normalizedAuthorities = normalizeAuthorities(authorities);
-                    List<String> roles = normalizedAuthorities.stream()
-                            .filter(this::isRoleAuthority)
-                            .toList();
-                    List<String> permissions = normalizedAuthorities.stream()
-                            .filter(authority -> !isRoleAuthority(authority))
-                            .toList();
-                    return operation.contextWrite(context -> context.put(
-                            RequestIdentity.CONTEXT_KEY,
-                            new RequestIdentity(actor, actor, roles, permissions)
-                    ));
-                });
-    }
-
-    private Mono<String> configuredDefaultUsername() {
-        if (hasText(defaultUsername)) {
-            return Mono.just(defaultUsername);
-        }
-        return Mono.error(new IllegalStateException("Требуется идентификатор текущего пользователя"));
+        return operation.contextWrite(context -> context.put(RequestIdentity.CONTEXT_KEY, trustedIdentity));
     }
 
     private Mono<RequestIdentity> currentIdentity() {

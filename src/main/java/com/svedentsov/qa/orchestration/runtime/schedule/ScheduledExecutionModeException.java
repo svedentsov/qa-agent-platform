@@ -15,4 +15,8 @@ final class ScheduledExecutionModeException extends RuntimeException {
     String failureType() {
         return failureType;
     }
+
+    String safeMessage() {
+        return getMessage();
+    }
 }

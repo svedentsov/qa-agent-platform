@@ -9,17 +9,17 @@ import java.util.Map;
  * а не как источник биллинга: денежные поля являются локальной оценкой для трассы агентской среды.</p>
  */
 public record AgentRuntimeBudget(
-        int maxIterations,
-        int maxCapabilityCalls,
-        int maxDurationSeconds,
-        int maxEstimatedTokens,
-        int estimatedInputTokens,
-        String costProvider,
-        String costModelName,
-        String costCurrency,
-        double inputCostPer1kTokens,
-        double outputCostPer1kTokens,
-        double maxEstimatedCost
+    int maxIterations,
+    int maxCapabilityCalls,
+    int maxDurationSeconds,
+    int maxEstimatedTokens,
+    int estimatedInputTokens,
+    String costProvider,
+    String costModelName,
+    String costCurrency,
+    double inputCostPer1kTokens,
+    double outputCostPer1kTokens,
+    double maxEstimatedCost
 ) {
 
     public AgentRuntimeBudget {
@@ -37,24 +37,24 @@ public record AgentRuntimeBudget(
     }
 
     public AgentRuntimeBudget(
-            int maxIterations,
-            int maxCapabilityCalls,
-            int maxDurationSeconds,
-            int maxEstimatedTokens,
-            int estimatedInputTokens
+        int maxIterations,
+        int maxCapabilityCalls,
+        int maxDurationSeconds,
+        int maxEstimatedTokens,
+        int estimatedInputTokens
     ) {
         this(
-                maxIterations,
-                maxCapabilityCalls,
-                maxDurationSeconds,
-                maxEstimatedTokens,
-                estimatedInputTokens,
-                "runtime-estimate",
-                "runtime-estimate",
-                "USD",
-                0.0,
-                0.0,
-                0.0
+            maxIterations,
+            maxCapabilityCalls,
+            maxDurationSeconds,
+            maxEstimatedTokens,
+            estimatedInputTokens,
+            "runtime-estimate",
+            "runtime-estimate",
+            "USD",
+            0.0,
+            0.0,
+            0.0
         );
     }
 
@@ -71,34 +71,34 @@ public record AgentRuntimeBudget(
     }
 
     public Map<String, Object> usageSummary(
-            int iteration,
-            int capabilityCalls,
-            int estimatedObservationTokens,
-            AgentRuntimeProviderUsage providerUsage
+        int iteration,
+        int capabilityCalls,
+        int estimatedObservationTokens,
+        AgentRuntimeProviderUsage providerUsage
     ) {
         return usageSummary(
-                iteration,
-                capabilityCalls,
-                estimatedObservationTokens,
-                providerUsage,
-                AgentRuntimeProviderUsageLedger.single(providerUsage)
+            iteration,
+            capabilityCalls,
+            estimatedObservationTokens,
+            providerUsage,
+            AgentRuntimeProviderUsageLedger.single(providerUsage)
         );
     }
 
     public Map<String, Object> usageSummary(
-            int iteration,
-            int capabilityCalls,
-            int estimatedObservationTokens,
-            AgentRuntimeProviderUsage providerUsage,
-            AgentRuntimeProviderUsageLedger providerUsageLedger
+        int iteration,
+        int capabilityCalls,
+        int estimatedObservationTokens,
+        AgentRuntimeProviderUsage providerUsage,
+        AgentRuntimeProviderUsageLedger providerUsageLedger
     ) {
         return new AgentRuntimeBudgetTraceDetails(
-                this,
-                iteration,
-                capabilityCalls,
-                estimatedObservationTokens,
-                providerUsage,
-                providerUsageLedger
+            this,
+            iteration,
+            capabilityCalls,
+            estimatedObservationTokens,
+            providerUsage,
+            providerUsageLedger
         ).toMap();
     }
 

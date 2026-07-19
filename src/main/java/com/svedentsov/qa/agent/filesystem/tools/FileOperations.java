@@ -1,7 +1,7 @@
 package com.svedentsov.qa.agent.filesystem.tools;
 
 import com.svedentsov.qa.agent.filesystem.model.FileSystemResult;
-import com.svedentsov.qa.orchestration.runtime.AgentSafePathValidator;
+import com.svedentsov.qa.assistant.contract.AssistantSafePathPolicy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -25,7 +25,7 @@ import java.util.stream.Stream;
 @RequiredArgsConstructor
 public class FileOperations {
 
-    private final AgentSafePathValidator safePathValidator;
+    private final AssistantSafePathPolicy safePathValidator;
 
     @Value("${app.project.base-path:./}")
     private String projectBasePath;
@@ -422,7 +422,7 @@ public class FileOperations {
             return Paths.get(projectBasePath).toAbsolutePath().normalize();
         }
 
-        AgentSafePathValidator.SafePathDecision decision = safePathValidator.resolveUnderRoot(
+        AssistantSafePathPolicy.SafePathDecision decision = safePathValidator.resolveUnderRoot(
                 Paths.get(projectBasePath),
                 path,
                 "fileSystemPath"

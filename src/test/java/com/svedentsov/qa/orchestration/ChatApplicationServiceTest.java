@@ -1,18 +1,29 @@
 package com.svedentsov.qa.orchestration;
 
 import com.svedentsov.qa.chat.api.dto.ChatRequest;
+import com.svedentsov.qa.assistant.contract.AssistantAgentInvocation;
+import com.svedentsov.qa.assistant.contract.AssistantSkillInvocation;
+import com.svedentsov.qa.assistant.contract.AssistantStreamEvent;
 import com.svedentsov.qa.chat.domain.ChatHistoryFormatter;
 import com.svedentsov.qa.chat.domain.ChatHistoryService;
 import com.svedentsov.qa.chat.domain.ChatService;
 import com.svedentsov.qa.chat.domain.model.ChatSession;
-import com.svedentsov.qa.orchestration.dto.AgentInvocationDto;
-import com.svedentsov.qa.orchestration.dto.SkillInvocationDto;
+import com.svedentsov.qa.orchestration.conversation.AcceptTurnCommand;
+import com.svedentsov.qa.orchestration.conversation.AcceptedUserTurn;
+import com.svedentsov.qa.orchestration.conversation.ConversationSessionService;
+import com.svedentsov.qa.orchestration.conversation.SaveTurnCommand;
+import com.svedentsov.qa.orchestration.conversation.TurnAcceptanceService;
+import com.svedentsov.qa.orchestration.conversation.TurnCommitMode;
+import com.svedentsov.qa.orchestration.conversation.TurnWriteResult;
+import com.svedentsov.qa.orchestration.conversation.TurnWriter;
 import com.svedentsov.qa.orchestration.dto.UniversalResponse;
-import com.svedentsov.qa.skills.application.SkillPromptRenderer;
-import com.svedentsov.qa.skills.application.SkillRuntimeService;
+import com.svedentsov.qa.orchestration.runtime.OrchestrationBackgroundProcessSupervisor;
+import com.svedentsov.qa.orchestration.runtime.TurnOutcome;
 import com.svedentsov.qa.shared.llm.LlmRouterService;
 import com.svedentsov.qa.shared.llm.ModelCapability;
 import com.svedentsov.qa.shared.security.RequestIdentity;
+import com.svedentsov.qa.skills.application.SkillPromptRenderer;
+import com.svedentsov.qa.skills.application.SkillRuntimeService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -27,20 +38,18 @@ import reactor.test.StepVerifier;
 
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
 class ChatApplicationServiceTest {
@@ -49,7 +58,13 @@ class ChatApplicationServiceTest {
     private ChatService chatService;
 
     @Mock
-    private DialogManager dialogManager;
+    private ConversationSessionService conversationSessionService;
+
+    @Mock
+    private TurnAcceptanceService turnAcceptanceService;
+
+    @Mock
+    private TurnWriter turnWriter;
 
     @Mock
     private ChatHistoryService chatHistoryService;
@@ -60,27 +75,22 @@ class ChatApplicationServiceTest {
     @Mock
     private SkillRuntimeService skillRuntimeService;
 
+    private final OrchestrationBackgroundProcessSupervisor backgroundSupervisor =
+            new OrchestrationBackgroundProcessSupervisor();
+
     @Test
     void streamingChatSavesTurnBeforeCompletingWithRequestIdentityContext() {
         UUID sessionId = UUID.randomUUID();
         UUID taskId = UUID.randomUUID();
         ChatSession session = ChatSession.builder().sessionId(sessionId).build();
-        ChatRequest request = new ChatRequest("question", sessionId, null, null, null, null, null);
+        ChatRequest request = new ChatRequest(
+                "question", sessionId, null, null, null, null, null, UUID.randomUUID());
         AtomicBoolean saveSubscribed = new AtomicBoolean(false);
-
-        ChatApplicationService service = new ChatApplicationService(
-                chatService,
-                dialogManager,
-                chatHistoryService,
-                new ChatHistoryFormatter(),
-                llmRouterService,
-                skillRuntimeService,
-                new SkillPromptRenderer()
-        );
+        AtomicReference<SaveTurnCommand> savedCommand = new AtomicReference<>();
+        AcceptedUserTurn acceptedTurn = stubAcceptedTurn(session, request);
 
         when(llmRouterService.getModelFor(eq(ModelCapability.BALANCED), isNull()))
                 .thenReturn(Mono.just("test-model"));
-        when(dialogManager.findOrCreateSession(sessionId)).thenReturn(Mono.just(session));
         when(chatHistoryService.getFullLastNMessages(sessionId, 20)).thenReturn(Mono.just(List.of()));
         when(chatService.processChatRequestStreamFullResponse(any(Prompt.class), eq("test-model")))
                 .thenReturn(Flux.just(
@@ -88,61 +98,38 @@ class ChatApplicationServiceTest {
                         responseChunk("Hello world"),
                         responseChunk("Hello world!")
                 ));
-        when(dialogManager.saveTurnWithMetrics(
-                eq(session),
-                eq("question"),
-                eq("Hello world!"),
-                eq(taskId),
-                anyString(),
-                eq("test-model"),
-                anyInt(),
-                anyLong(),
-                isNull(),
-                eq(List.<UUID>of()),
-                eq(List.<UUID>of()),
-                isNull(),
-                isNull()
-        )).thenReturn(Mono.deferContextual(context -> {
-            saveSubscribed.set(true);
-            return context.hasKey(RequestIdentity.CONTEXT_KEY)
-                    ? Mono.empty()
-                    : Mono.error(new IllegalStateException("missing request identity"));
-        }));
+        when(turnWriter.save(any(SaveTurnCommand.class))).thenAnswer(invocation ->
+                Mono.deferContextual(context -> {
+                    SaveTurnCommand command = invocation.getArgument(0);
+                    savedCommand.set(command);
+                    saveSubscribed.set(true);
+                    if (!context.hasKey(RequestIdentity.CONTEXT_KEY)) {
+                        return Mono.error(new IllegalStateException("missing request identity"));
+                    }
+                    return Mono.just(TurnWriteResult.from(command, UUID.randomUUID()));
+                }));
 
-        StepVerifier.create(service.processChatRequestStream(request, taskId)
+        StepVerifier.create(service().streamTurn(request.toAssistantTurnRequest(), taskId)
                         .contextWrite(context -> context.put(
                                 RequestIdentity.CONTEXT_KEY,
                                 new RequestIdentity("igor", "igor", List.of(), List.of())
                         )))
-                .expectNextMatches(event -> event instanceof UniversalResponse.StatusUpdate status
-                        && status.text().equals("Получаю ответ от модели..."))
-                .expectNextMatches(event -> event instanceof UniversalResponse.Content content
+                .expectNextMatches(AssistantStreamEvent.StatusUpdate.class::isInstance)
+                .expectNextMatches(event -> event instanceof AssistantStreamEvent.Content content
                         && content.text().equals("Hello"))
-                .expectNextMatches(event -> event instanceof UniversalResponse.Content content
+                .expectNextMatches(event -> event instanceof AssistantStreamEvent.Content content
                         && content.text().equals(" world"))
-                .expectNextMatches(event -> event instanceof UniversalResponse.Content content
+                .expectNextMatches(event -> event instanceof AssistantStreamEvent.Content content
                         && content.text().equals("!"))
-                .expectNextMatches(event -> event instanceof UniversalResponse.Statistics stats
+                .expectNextMatches(event -> event instanceof AssistantStreamEvent.Statistics stats
                         && stats.model().equals("test-model"))
-                .expectNextMatches(event -> event instanceof UniversalResponse.Sources)
-                .expectNextMatches(event -> event instanceof UniversalResponse.Done)
+                .expectNextMatches(AssistantStreamEvent.Sources.class::isInstance)
+                .expectNextMatches(AssistantStreamEvent.Done.class::isInstance)
                 .verifyComplete();
 
-        assertTrue(saveSubscribed.get());
-        verify(dialogManager).saveTurnWithMetrics(
-                eq(session),
-                eq("question"),
-                eq("Hello world!"),
-                eq(taskId),
-                anyString(),
-                eq("test-model"),
-                anyInt(),
-                anyLong(),
-                isNull(),
-                eq(List.<UUID>of()),
-                eq(List.<UUID>of()),
-                isNull(),
-                isNull()
+        assertThat(saveSubscribed).isTrue();
+        assertConversationSave(
+                savedCommand.get(), acceptedTurn, taskId, "Hello world!", "test-model"
         );
     }
 
@@ -151,67 +138,47 @@ class ChatApplicationServiceTest {
         UUID sessionId = UUID.randomUUID();
         UUID taskId = UUID.randomUUID();
         ChatSession session = ChatSession.builder().sessionId(sessionId).build();
-        ChatRequest request = new ChatRequest("question", sessionId, null, null, null, null, null);
+        ChatRequest request = new ChatRequest(
+                "question", sessionId, null, null, null, null, null, UUID.randomUUID());
         CountDownLatch saveLatch = new CountDownLatch(1);
-
-        ChatApplicationService service = new ChatApplicationService(
-                chatService,
-                dialogManager,
-                chatHistoryService,
-                new ChatHistoryFormatter(),
-                llmRouterService,
-                skillRuntimeService,
-                new SkillPromptRenderer()
-        );
+        AtomicReference<SaveTurnCommand> savedCommand = new AtomicReference<>();
+        AcceptedUserTurn acceptedTurn = stubAcceptedTurn(session, request);
 
         when(llmRouterService.getModelFor(eq(ModelCapability.BALANCED), isNull()))
                 .thenReturn(Mono.just("test-model"));
-        when(dialogManager.findOrCreateSession(sessionId)).thenReturn(Mono.just(session));
         when(chatHistoryService.getFullLastNMessages(sessionId, 20)).thenReturn(Mono.just(List.of()));
         when(chatService.processChatRequestStreamFullResponse(any(Prompt.class), eq("test-model")))
                 .thenReturn(Flux.concat(
                         Flux.just(responseChunk("partial answer")),
                         Flux.never()
                 ));
-        when(dialogManager.saveTurnWithMetrics(
-                eq(session),
-                eq("question"),
-                eq("partial answer"),
-                eq(taskId),
-                anyString(),
-                eq("test-model"),
-                anyInt(),
-                anyLong(),
-                isNull(),
-                eq(List.<UUID>of()),
-                eq(List.<UUID>of()),
-                isNull(),
-                isNull()
-        )).thenReturn(Mono.fromRunnable(saveLatch::countDown));
+        when(turnWriter.save(any(SaveTurnCommand.class))).thenAnswer(invocation ->
+                Mono.fromSupplier(() -> {
+                    SaveTurnCommand command = invocation.getArgument(0);
+                    savedCommand.set(command);
+                    saveLatch.countDown();
+                    return TurnWriteResult.from(command, UUID.randomUUID());
+                }));
 
-        StepVerifier.create(service.processChatRequestStream(request, taskId))
-                .expectNextMatches(event -> event instanceof UniversalResponse.StatusUpdate)
+        StepVerifier.create(service().processChatRequestStream(request, taskId))
+                .expectNextMatches(UniversalResponse.StatusUpdate.class::isInstance)
                 .expectNextMatches(event -> event instanceof UniversalResponse.Content content
                         && content.text().equals("partial answer"))
                 .thenCancel()
                 .verify();
 
-        assertTrue(saveLatch.await(2, TimeUnit.SECONDS));
-        verify(dialogManager).saveTurnWithMetrics(
-                eq(session),
-                eq("question"),
-                eq("partial answer"),
-                eq(taskId),
-                anyString(),
-                eq("test-model"),
-                anyInt(),
-                anyLong(),
-                isNull(),
-                eq(List.<UUID>of()),
-                eq(List.<UUID>of()),
-                isNull(),
-                isNull()
+        assertThat(saveLatch.await(2, TimeUnit.SECONDS)).isTrue();
+        assertConversationSave(
+                savedCommand.get(), acceptedTurn, taskId, "partial answer", "test-model"
         );
+        assertThat(savedCommand.get().outcome()).isEqualTo(TurnOutcome.PARTIAL);
+        assertThat(backgroundSupervisor.snapshot().values())
+                .singleElement()
+                .satisfies(process -> {
+                    assertThat(process.operation()).isEqualTo("chat-partial-response:" + taskId);
+                    assertThat(process.status())
+                            .isEqualTo(OrchestrationBackgroundProcessSupervisor.ProcessStatus.SUCCEEDED);
+                });
     }
 
     @Test
@@ -219,8 +186,8 @@ class ChatApplicationServiceTest {
         UUID sessionId = UUID.randomUUID();
         UUID taskId = UUID.randomUUID();
         ChatSession session = ChatSession.builder().sessionId(sessionId).build();
-        List<AgentInvocationDto> agentMentions = List.of(
-                new AgentInvocationDto(
+        List<AssistantAgentInvocation> agentMentions = List.of(
+                new AssistantAgentInvocation(
                         "alpha",
                         "E2EMultiAlpha",
                         "Alpha description",
@@ -229,7 +196,7 @@ class ChatApplicationServiceTest {
                         null,
                         true
                 ),
-                new AgentInvocationDto(
+                new AssistantAgentInvocation(
                         "beta",
                         "E2EMultiBeta",
                         "Beta description",
@@ -240,66 +207,44 @@ class ChatApplicationServiceTest {
                 )
         );
         ChatRequest request = new ChatRequest(
-                "/E2EMultiAlpha /E2EMultiBeta Run combined review",
+                "/E2EMultiAlpha\u00A0/E2EMultiBeta Run combined review",
                 sessionId,
                 null,
                 null,
                 agentMentions,
                 null,
-                null
+                null,
+                UUID.randomUUID()
         );
+        AcceptedUserTurn acceptedTurn = stubAcceptedTurn(session, request);
+        AtomicReference<SaveTurnCommand> savedCommand = stubWriter();
 
-        ChatApplicationService service = new ChatApplicationService(
-                chatService,
-                dialogManager,
-                chatHistoryService,
-                new ChatHistoryFormatter(),
-                llmRouterService,
-                skillRuntimeService,
-                new SkillPromptRenderer()
-        );
-
-        when(skillRuntimeService.hydrateAgents(eq(agentMentions), eq(taskId))).thenReturn(Mono.just(agentMentions));
+        when(skillRuntimeService.hydrateAgents(eq(agentMentions), eq(taskId)))
+                .thenReturn(Mono.just(agentMentions));
         when(llmRouterService.getModelFor(eq(ModelCapability.BALANCED), eq("alpha-model")))
                 .thenReturn(Mono.just("alpha-model"));
-        when(dialogManager.findOrCreateSession(sessionId)).thenReturn(Mono.just(session));
         when(chatHistoryService.getFullLastNMessages(sessionId, 20)).thenReturn(Mono.just(List.of()));
         when(chatService.processChatRequestStreamFullResponse(any(Prompt.class), eq("alpha-model")))
                 .thenAnswer(invocation -> {
                     Prompt prompt = invocation.getArgument(0);
                     String finalPrompt = prompt.getContents();
 
-                    assertTrue(finalPrompt.contains("### 1. E2EMultiAlpha"));
-                    assertTrue(finalPrompt.contains("Alpha description"));
-                    assertTrue(finalPrompt.contains("Answer from the alpha testing perspective."));
-                    assertTrue(finalPrompt.contains("### 2. E2EMultiBeta"));
-                    assertTrue(finalPrompt.contains("Beta description"));
-                    assertTrue(finalPrompt.contains("Answer from the beta risk perspective."));
-                    assertTrue(finalPrompt.contains("Run combined review"));
-                    assertFalse(finalPrompt.contains("/E2EMultiAlpha"));
-                    assertFalse(finalPrompt.contains("/E2EMultiBeta"));
+                    assertThat(finalPrompt)
+                            .contains("### 1. E2EMultiAlpha")
+                            .contains("Alpha description")
+                            .contains("Answer from the alpha testing perspective.")
+                            .contains("### 2. E2EMultiBeta")
+                            .contains("Beta description")
+                            .contains("Answer from the beta risk perspective.")
+                            .contains("Run combined review")
+                            .doesNotContain("/E2EMultiAlpha")
+                            .doesNotContain("/E2EMultiBeta");
 
                     return Flux.just(responseChunk("combined"), responseChunk("combined answer"));
                 });
-        when(dialogManager.saveTurnWithMetrics(
-                eq(session),
-                eq("/E2EMultiAlpha /E2EMultiBeta Run combined review"),
-                eq("combined answer"),
-                eq(taskId),
-                anyString(),
-                eq("alpha-model"),
-                anyInt(),
-                anyLong(),
-                isNull(),
-                eq(List.<UUID>of()),
-                eq(List.<UUID>of()),
-                isNull(),
-                isNull()
-        )).thenReturn(Mono.empty());
 
-        StepVerifier.create(service.processChatRequestStream(request, taskId))
-                .expectNextMatches(event -> event instanceof UniversalResponse.StatusUpdate status
-                        && status.text().equals("Запускаю выбранных агентов..."))
+        StepVerifier.create(service().processChatRequestStream(request, taskId))
+                .expectNextMatches(UniversalResponse.StatusUpdate.class::isInstance)
                 .expectNextMatches(event -> event instanceof UniversalResponse.Content content
                         && content.text().equals("combined"))
                 .expectNextMatches(event -> event instanceof UniversalResponse.Content content
@@ -309,8 +254,12 @@ class ChatApplicationServiceTest {
                 .expectNextMatches(event -> event instanceof UniversalResponse.Sources sources
                         && sources.finalPrompt().contains("### 1. E2EMultiAlpha")
                         && sources.finalPrompt().contains("### 2. E2EMultiBeta"))
-                .expectNextMatches(event -> event instanceof UniversalResponse.Done)
+                .expectNextMatches(UniversalResponse.Done.class::isInstance)
                 .verifyComplete();
+
+        assertConversationSave(
+                savedCommand.get(), acceptedTurn, taskId, "combined answer", "alpha-model"
+        );
     }
 
     @Test
@@ -318,7 +267,7 @@ class ChatApplicationServiceTest {
         UUID sessionId = UUID.randomUUID();
         UUID taskId = UUID.randomUUID();
         ChatSession session = ChatSession.builder().sessionId(sessionId).build();
-        List<SkillInvocationDto> skills = List.of(new SkillInvocationDto(
+        List<AssistantSkillInvocation> skills = List.of(new AssistantSkillInvocation(
                 "skill-review",
                 "Review Skill",
                 "Use for strict review checklists.",
@@ -334,7 +283,7 @@ class ChatApplicationServiceTest {
                 "https://github.com/example/repo/tree/main/skills/review",
                 "1"
         ));
-        List<AgentInvocationDto> agentMentions = List.of(new AgentInvocationDto(
+        List<AssistantAgentInvocation> agentMentions = List.of(new AssistantAgentInvocation(
                 "alpha",
                 "SkillfulAgent",
                 "Agent with skills",
@@ -350,67 +299,156 @@ class ChatApplicationServiceTest {
                 null,
                 agentMentions,
                 null,
-                null
+                null,
+                UUID.randomUUID()
         );
+        AcceptedUserTurn acceptedTurn = stubAcceptedTurn(session, request);
+        AtomicReference<SaveTurnCommand> savedCommand = stubWriter();
 
-        ChatApplicationService service = new ChatApplicationService(
-                chatService,
-                dialogManager,
-                chatHistoryService,
-                new ChatHistoryFormatter(),
-                llmRouterService,
-                skillRuntimeService,
-                new SkillPromptRenderer()
-        );
-
-        when(skillRuntimeService.hydrateAgents(eq(agentMentions), eq(taskId))).thenReturn(Mono.just(agentMentions));
+        when(skillRuntimeService.hydrateAgents(eq(agentMentions), eq(taskId)))
+                .thenReturn(Mono.just(agentMentions));
         when(llmRouterService.getModelFor(eq(ModelCapability.BALANCED), isNull()))
                 .thenReturn(Mono.just("test-model"));
-        when(dialogManager.findOrCreateSession(sessionId)).thenReturn(Mono.just(session));
         when(chatHistoryService.getFullLastNMessages(sessionId, 20)).thenReturn(Mono.just(List.of()));
         when(chatService.processChatRequestStreamFullResponse(any(Prompt.class), eq("test-model")))
                 .thenAnswer(invocation -> {
                     Prompt prompt = invocation.getArgument(0);
                     String finalPrompt = prompt.getContents();
 
-                    assertTrue(finalPrompt.contains("### 1. SkillfulAgent"));
-                    assertFalse(finalPrompt.contains("You are executing user-created AI agents"));
-                    assertTrue(finalPrompt.contains("#### Review Skill"));
-                    assertTrue(finalPrompt.contains("Use when reviewing generated test cases."));
-                    assertTrue(finalPrompt.contains("Always mention the acceptance-risk matrix."));
-                    assertTrue(finalPrompt.contains("Review this test"));
-                    assertFalse(finalPrompt.contains("/SkillfulAgent"));
+                    assertThat(finalPrompt)
+                            .contains("### 1. SkillfulAgent")
+                            .doesNotContain("You are executing user-created AI agents")
+                            .contains("#### Review Skill")
+                            .contains("Use when reviewing generated test cases.")
+                            .contains("Always mention the acceptance-risk matrix.")
+                            .contains("Review this test")
+                            .doesNotContain("/SkillfulAgent");
 
-                    return Flux.just(responseChunk("skill-aware"), responseChunk("skill-aware answer"));
+                    return Flux.just(
+                            responseChunk("skill-aware"),
+                            responseChunk("skill-aware answer")
+                    );
                 });
-        when(dialogManager.saveTurnWithMetrics(
-                eq(session),
-                eq("/SkillfulAgent Review this test"),
-                eq("skill-aware answer"),
-                eq(taskId),
-                anyString(),
-                eq("test-model"),
-                anyInt(),
-                anyLong(),
-                isNull(),
-                eq(List.<UUID>of()),
-                eq(List.<UUID>of()),
-                isNull(),
-                isNull()
-        )).thenReturn(Mono.empty());
 
-        StepVerifier.create(service.processChatRequestStream(request, taskId))
-                .expectNextMatches(event -> event instanceof UniversalResponse.StatusUpdate)
+        StepVerifier.create(service().processChatRequestStream(request, taskId))
+                .expectNextMatches(UniversalResponse.StatusUpdate.class::isInstance)
                 .expectNextMatches(event -> event instanceof UniversalResponse.Content content
                         && content.text().equals("skill-aware"))
                 .expectNextMatches(event -> event instanceof UniversalResponse.Content content
                         && content.text().equals(" answer"))
-                .expectNextMatches(event -> event instanceof UniversalResponse.Statistics)
+                .expectNextMatches(UniversalResponse.Statistics.class::isInstance)
                 .expectNextMatches(event -> event instanceof UniversalResponse.Sources sources
                         && sources.finalPrompt().contains("#### Review Skill")
                         && sources.finalPrompt().contains("acceptance-risk matrix"))
-                .expectNextMatches(event -> event instanceof UniversalResponse.Done)
+                .expectNextMatches(UniversalResponse.Done.class::isInstance)
                 .verifyComplete();
+
+        assertConversationSave(
+                savedCommand.get(), acceptedTurn, taskId, "skill-aware answer", "test-model"
+        );
+    }
+
+    @Test
+    void emptyModelStreamFailsClosedInsteadOfEmittingSuccessfulDone() {
+        UUID sessionId = UUID.randomUUID();
+        UUID taskId = UUID.randomUUID();
+        ChatSession session = ChatSession.builder().sessionId(sessionId).build();
+        ChatRequest request = new ChatRequest(
+                "question", sessionId, null, null, null, null, null, UUID.randomUUID());
+        stubAcceptedTurn(session, request);
+
+        when(chatHistoryService.getFullLastNMessages(sessionId, 20)).thenReturn(Mono.just(List.of()));
+        when(llmRouterService.getModelFor(eq(ModelCapability.BALANCED), isNull()))
+                .thenReturn(Mono.just("test-model"));
+        when(chatService.processChatRequestStreamFullResponse(any(Prompt.class), eq("test-model")))
+                .thenReturn(Flux.empty());
+
+        StepVerifier.create(service().processChatRequestStream(request, taskId))
+                .expectNextMatches(UniversalResponse.StatusUpdate.class::isInstance)
+                .expectNextMatches(UniversalResponse.Statistics.class::isInstance)
+                .expectNextMatches(UniversalResponse.Sources.class::isInstance)
+                .expectErrorMatches(error -> error instanceof IllegalArgumentException
+                        && error.getMessage().contains("assistant content must not be blank"))
+                .verify();
+
+        verify(turnWriter, never()).save(any());
+    }
+
+    private ChatApplicationService service() {
+        return new ChatApplicationService(
+                backgroundSupervisor,
+                chatService,
+                conversationSessionService,
+                turnAcceptanceService,
+                turnWriter,
+                chatHistoryService,
+                new ChatHistoryFormatter(),
+                llmRouterService,
+                skillRuntimeService,
+                new SkillPromptRenderer()
+        );
+    }
+
+    private AcceptedUserTurn stubAcceptedTurn(ChatSession session, ChatRequest request) {
+        AcceptedUserTurn acceptedTurn = new AcceptedUserTurn(
+                session.getSessionId(),
+                UUID.randomUUID(),
+                request.message(),
+                request.mode()
+        );
+        when(conversationSessionService.findOrCreateSession(session.getSessionId()))
+                .thenReturn(Mono.just(session));
+        when(turnAcceptanceService.accept(any(AcceptTurnCommand.class)))
+                .thenAnswer(invocation -> {
+                    AcceptTurnCommand command = invocation.getArgument(0);
+                    assertThat(command.sessionId()).isEqualTo(session.getSessionId());
+                    assertThat(command.clientTurnId()).isEqualTo(request.clientTurnId());
+                    assertThat(command.parentMessageId()).isEqualTo(request.parentMessageId());
+                    assertThat(command.userContent()).isEqualTo(request.message());
+                    assertThat(command.fileIds()).isEmpty();
+                    assertThat(command.knowledgePageIds()).isEmpty();
+                    assertThat(command.promptUsages())
+                            .isEqualTo(request.promptUsages() == null
+                                    ? List.of()
+                                    : request.promptUsages());
+                    assertThat(command.interactionMode()).isEqualTo(request.mode());
+                    return Mono.just(acceptedTurn);
+                });
+        return acceptedTurn;
+    }
+
+    private AtomicReference<SaveTurnCommand> stubWriter() {
+        AtomicReference<SaveTurnCommand> savedCommand = new AtomicReference<>();
+        when(turnWriter.save(any(SaveTurnCommand.class))).thenAnswer(invocation -> {
+            SaveTurnCommand command = invocation.getArgument(0);
+            savedCommand.set(command);
+            return Mono.just(TurnWriteResult.from(command, UUID.randomUUID()));
+        });
+        return savedCommand;
+    }
+
+    private void assertConversationSave(
+            SaveTurnCommand command,
+            AcceptedUserTurn acceptedTurn,
+            UUID taskId,
+            String expectedContent,
+            String expectedModel
+    ) {
+        assertThat(command).isNotNull();
+        assertThat(command.acceptedTurn()).isSameAs(acceptedTurn);
+        assertThat(command.taskId()).isEqualTo(taskId);
+        assertThat(command.assistant().content()).isEqualTo(expectedContent);
+        assertThat(command.assistant().finalPrompt()).isNotBlank();
+        assertThat(command.assistant().workflowTrace()).isEmpty();
+        assertThat(command.assistant().modelUsage().modelName()).isEqualTo(expectedModel);
+        assertThat(command.assistant().modelUsage().inputTokens()).isNull();
+        assertThat(command.assistant().modelUsage().outputTokens()).isNull();
+        assertThat(command.assistant().modelUsage().totalTokens()).isNotNegative();
+        assertThat(command.assistant().modelUsage().durationMs()).isNotNegative();
+        assertThat(command.commitMode()).isInstanceOf(TurnCommitMode.Conversation.class);
+        TurnCommitMode.Conversation commitMode = (TurnCommitMode.Conversation) command.commitMode();
+        assertThat(commitMode.sourceCitations()).isEmpty();
+        assertThat(command.outcome()).isNotNull();
     }
 
     private static ChatResponse responseChunk(String text) {

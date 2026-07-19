@@ -1,0 +1,189 @@
+import groovy.json.JsonSlurper
+
+def assistantContractSchemaFile = rootProject.file(
+        'src/main/resources/assistant-contract/v1/assistant-contract-v1.schema.json')
+def generatedAssistantContractDir = layout.buildDirectory.dir('generated/assistant-contract')
+
+def generateAssistantContracts = tasks.register('generateAssistantContracts') {
+    group = 'build'
+    description = 'Deterministically generates Java and TypeScript assistant contract shapes from JSON Schema v1.'
+    inputs.file(assistantContractSchemaFile)
+    outputs.dir(generatedAssistantContractDir)
+
+    doLast {
+        def schema = new JsonSlurper().parse(assistantContractSchemaFile)
+        def defs = schema['$defs']
+        def quoteJava = { values -> values.collect { "\"${it}\"" }.join(', ') }
+        def quoteTs = { values -> values.collect { "'${it}'" }.join(' | ') }
+        def rawType = { property ->
+            property.type instanceof List ? property.type.find { it != 'null' } : property.type
+        }
+        def javaType = { property, boolean event = false ->
+            if (property.const instanceof Number) return 'int'
+            if (event && property.type == 'object') return 'Object'
+            if (property.format == 'uuid') return 'UUID'
+            if (property.format == 'date-time') return 'Instant'
+            switch (rawType(property)) {
+                case 'integer': return event ? 'long' : 'int'
+                case 'number': return 'double'
+                case 'array': return 'List<UUID>'
+                case 'object': return 'Map<String, String>'
+                default: return 'String'
+            }
+        }
+        def tsType = { property ->
+            boolean nullable = property.type instanceof List && property.type.contains('null')
+            def value
+            switch (rawType(property)) {
+                case 'integer':
+                case 'number': value = 'number'; break
+                case 'array': value = 'string[]'; break
+                case 'object': value = 'Record<string, string>'; break
+                default: value = 'string'
+            }
+            nullable ? "${value} | null" : value
+        }
+
+        File javaRoot = new File(generatedAssistantContractDir.get().asFile, 'java')
+        File tsRoot = new File(generatedAssistantContractDir.get().asFile, 'typescript')
+        javaRoot.mkdirs()
+        tsRoot.mkdirs()
+
+        int schemaVersion = defs.turnEventEnvelope.properties.schemaVersion.const as int
+        new File(javaRoot, 'AssistantContractSchema.java').setText("""package com.svedentsov.qa.assistant.contract.generated;
+
+import java.util.Set;
+
+/** Generated from assistant-contract-v1.schema.json. Do not edit manually. */
+public final class AssistantContractSchema {
+    public static final int SCHEMA_VERSION = ${schemaVersion};
+    public static final Set<String> TURN_OUTCOMES = Set.of(${quoteJava(defs.turnOutcome.enum)});
+    public static final Set<String> ERROR_CODES = Set.of(${quoteJava(defs.errorCode.enum)});
+    public static final Set<String> EVENT_TYPES = Set.of(${quoteJava(defs.assistantEventType.enum)});
+    public static final String ROUTE_RECOMMENDED = \"${defs.traceEvent.enum[0]}\";
+
+    private AssistantContractSchema() { }
+}
+""", 'UTF-8')
+
+        def trustMethods = defs.trustScoreReport.properties.collect { name, property ->
+            "    ${javaType(property)} ${name}();"
+        }.join('\n')
+        new File(javaRoot, 'AssistantTrustScoreReportContract.java').setText("""package com.svedentsov.qa.assistant.contract.generated;
+
+/** Generated from assistant-contract-v1.schema.json. Do not edit manually. */
+public interface AssistantTrustScoreReportContract {
+${trustMethods}
+}
+""", 'UTF-8')
+
+        def commandMethods = defs.turnCommand.properties.collect { name, property ->
+            "    ${javaType(property)} ${name}();"
+        }.join('\n')
+        new File(javaRoot, 'AssistantTurnCommandContract.java').setText("""package com.svedentsov.qa.assistant.contract.generated;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/** Generated from assistant-contract-v1.schema.json. Do not edit manually. */
+public interface AssistantTurnCommandContract {
+${commandMethods}
+}
+""", 'UTF-8')
+
+        def eventMethods = defs.turnEventEnvelope.properties.collect { name, property ->
+            "    ${javaType(property, true)} ${name}();"
+        }.join('\n')
+        new File(javaRoot, 'AssistantTurnEventContract.java').setText("""package com.svedentsov.qa.assistant.contract.generated;
+
+import java.time.Instant;
+import java.util.UUID;
+
+/** Generated from assistant-contract-v1.schema.json. Do not edit manually. */
+public interface AssistantTurnEventContract {
+${eventMethods}
+}
+""", 'UTF-8')
+
+        def requiredTrust = (defs.trustScoreReport.required ?: []) as Set
+        def requiredCommand = (defs.turnCommand.required ?: []) as Set
+        def requiredEvent = (defs.turnEventEnvelope.required ?: []) as Set
+        def tsTrustFields = defs.trustScoreReport.properties.collect { name, property ->
+            "  ${name}${requiredTrust.contains(name) ? '' : '?'}: ${tsType(property)};"
+        }.join('\n')
+        def tsCommandFields = defs.turnCommand.properties.collect { name, property ->
+            "  ${name}${requiredCommand.contains(name) ? '' : '?'}: ${tsType(property)};"
+        }.join('\n')
+        def tsEventFieldType = { name, property ->
+            if (name == 'schemaVersion') return 'typeof ASSISTANT_SCHEMA_VERSION'
+            if (name == 'eventType') return 'AssistantEventType | `legacy_${string}`'
+            if (name == 'payload') return 'TPayload'
+            tsType(property)
+        }
+        def tsEventFields = defs.turnEventEnvelope.properties.collect { name, property ->
+            "  ${name}${requiredEvent.contains(name) ? '' : '?'}: ${tsEventFieldType(name, property)};"
+        }.join('\n')
+        new File(tsRoot, 'assistantContract.ts').setText("""// Generated from assistant-contract-v1.schema.json. Do not edit manually.
+export const ASSISTANT_SCHEMA_VERSION = ${schemaVersion} as const;
+export type AssistantTurnOutcome = ${quoteTs(defs.turnOutcome.enum)};
+export type AssistantErrorCode = ${quoteTs(defs.errorCode.enum)};
+export type AssistantEventType = ${quoteTs(defs.assistantEventType.enum)};
+export type AssistantTraceEvent = ${quoteTs(defs.traceEvent.enum)};
+
+export interface TrustScoreReport {
+${tsTrustFields}
+}
+
+export interface AssistantTurnCommand {
+${tsCommandFields}
+}
+
+export interface AssistantTurnEventEnvelope<TPayload extends Record<string, unknown> = Record<string, unknown>> {
+${tsEventFields}
+}
+""", 'UTF-8')
+    }
+}
+
+tasks.register('verifyAssistantContractGeneration') {
+    group = 'verification'
+    description = 'Fails when checked-in Java/TypeScript assistant contracts differ from schema generation.'
+    dependsOn(generateAssistantContracts)
+    inputs.file(assistantContractSchemaFile)
+    inputs.files(
+            fileTree('src/main/java/com/svedentsov/qa/assistant/contract/generated') { include '*.java' },
+            file('src/main/resources/frontend/src/generated/assistantContract.ts'))
+    doLast {
+        def mappings = [
+                'java/AssistantContractSchema.java': 'src/main/java/com/svedentsov/qa/assistant/contract/generated/AssistantContractSchema.java',
+                'java/AssistantTrustScoreReportContract.java': 'src/main/java/com/svedentsov/qa/assistant/contract/generated/AssistantTrustScoreReportContract.java',
+                'java/AssistantTurnCommandContract.java': 'src/main/java/com/svedentsov/qa/assistant/contract/generated/AssistantTurnCommandContract.java',
+                'java/AssistantTurnEventContract.java': 'src/main/java/com/svedentsov/qa/assistant/contract/generated/AssistantTurnEventContract.java',
+                'typescript/assistantContract.ts': 'src/main/resources/frontend/src/generated/assistantContract.ts'
+        ]
+        mappings.each { generated, checkedIn ->
+            def actual = new File(generatedAssistantContractDir.get().asFile, generated)
+                    .getText('UTF-8').replace('\r\n', '\n')
+            def expected = file(checkedIn).getText('UTF-8').replace('\r\n', '\n')
+            if (actual != expected) {
+                throw new GradleException("Generated assistant contract is stale: ${checkedIn}")
+            }
+        }
+    }
+}
+
+tasks.register('assistantContractCompatibilityGate', Test) {
+    group = 'verification'
+    description = 'Rejects breaking changes to the versioned assistant contract with one Java policy implementation.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    jvmArgs '-Xshare:off'
+    outputs.upToDateWhen { false }
+    filter {
+        failOnNoMatchingTests = true
+        includeTestsMatching 'com.svedentsov.qa.assistant.contract.AssistantContractCompatibilityPolicyTest'
+        includeTestsMatching 'com.svedentsov.qa.assistant.contract.AssistantGeneratedContractParityTest'
+    }
+}

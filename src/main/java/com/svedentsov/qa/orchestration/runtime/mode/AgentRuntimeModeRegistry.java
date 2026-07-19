@@ -3,7 +3,6 @@ package com.svedentsov.qa.orchestration.runtime.mode;
 import com.svedentsov.qa.orchestration.config.AgentWorkflowProperties;
 import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionType;
 import com.svedentsov.qa.orchestration.runtime.CapabilityProfile;
-import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ResourceLoader;
 import org.springframework.stereotype.Component;
@@ -116,6 +115,10 @@ public class AgentRuntimeModeRegistry {
                 AgentRuntimeDecisionType.FINAL_ANSWER,
                 AgentRuntimeDecisionType.CONTROLLED_STOP,
                 AgentRuntimeDecisionType.SESSION_SEARCH,
+                AgentRuntimeDecisionType.SOURCE_LIST,
+                AgentRuntimeDecisionType.SOURCE_RESOLVE,
+                AgentRuntimeDecisionType.SOURCE_READ,
+                AgentRuntimeDecisionType.SOURCE_SEARCH,
                 AgentRuntimeDecisionType.CALL_RAG
             )),
             ModeCapabilityPolicy.readOnlyCore(),
@@ -164,15 +167,19 @@ public class AgentRuntimeModeRegistry {
                 AgentRuntimeDecisionType.SKILL_UPDATE_PROPOSE,
                 AgentRuntimeDecisionType.CALL_AGENT,
                 AgentRuntimeDecisionType.DELEGATE_TASK,
+                AgentRuntimeDecisionType.SOURCE_LIST,
+                AgentRuntimeDecisionType.SOURCE_RESOLVE,
+                AgentRuntimeDecisionType.SOURCE_READ,
+                AgentRuntimeDecisionType.SOURCE_SEARCH,
                 AgentRuntimeDecisionType.CALL_RAG
             )),
             new ModeCapabilityPolicy(
-                EnumSet.of(
-                    AgentCapabilityType.RUNTIME_ACTION,
-                    AgentCapabilityType.SYSTEM_AGENT,
-                    AgentCapabilityType.TOOL_AGENT,
-                    AgentCapabilityType.SKILL,
-                    AgentCapabilityType.RAG
+                Set.of(
+                    "RUNTIME_ACTION",
+                    "SYSTEM_AGENT",
+                    "TOOL_AGENT",
+                    "SKILL",
+                    "RAG"
                 ),
                 Set.of("L6", "L5", "L4"),
                 Set.of(),
@@ -209,10 +216,14 @@ public class AgentRuntimeModeRegistry {
                 AgentRuntimeDecisionType.CALL_AGENT,
                 AgentRuntimeDecisionType.CALL_PIPELINE,
                 AgentRuntimeDecisionType.DETERMINISTIC_COMMAND,
+                AgentRuntimeDecisionType.SOURCE_LIST,
+                AgentRuntimeDecisionType.SOURCE_RESOLVE,
+                AgentRuntimeDecisionType.SOURCE_READ,
+                AgentRuntimeDecisionType.SOURCE_SEARCH,
                 AgentRuntimeDecisionType.CALL_RAG
             )),
             new ModeCapabilityPolicy(
-                EnumSet.allOf(AgentCapabilityType.class),
+                ModeCapabilityPolicy.allTypes(),
                 Set.of("L4", "L3", "L2"),
                 Set.of("TESTING", "INTEGRATIONS", "XAI"),
                 Set.of(),
@@ -246,14 +257,18 @@ public class AgentRuntimeModeRegistry {
                 AgentRuntimeDecisionType.CAPABILITY_SEARCH,
                 AgentRuntimeDecisionType.CAPABILITY_DESCRIBE,
                 AgentRuntimeDecisionType.CALL_AGENT,
+                AgentRuntimeDecisionType.SOURCE_LIST,
+                AgentRuntimeDecisionType.SOURCE_RESOLVE,
+                AgentRuntimeDecisionType.SOURCE_READ,
+                AgentRuntimeDecisionType.SOURCE_SEARCH,
                 AgentRuntimeDecisionType.CALL_RAG
             )),
             new ModeCapabilityPolicy(
-                EnumSet.of(
-                    AgentCapabilityType.RUNTIME_ACTION,
-                    AgentCapabilityType.SYSTEM_AGENT,
-                    AgentCapabilityType.TOOL_AGENT,
-                    AgentCapabilityType.RAG
+                Set.of(
+                    "RUNTIME_ACTION",
+                    "SYSTEM_AGENT",
+                    "TOOL_AGENT",
+                    "RAG"
                 ),
                 Set.of("L4", "L3", "L2"),
                 Set.of("SECURITY", "COMPLIANCE", "XAI"),
@@ -289,10 +304,14 @@ public class AgentRuntimeModeRegistry {
                 AgentRuntimeDecisionType.CAPABILITY_DESCRIBE,
                 AgentRuntimeDecisionType.CALL_AGENT,
                 AgentRuntimeDecisionType.CALL_PIPELINE,
-                AgentRuntimeDecisionType.DETERMINISTIC_COMMAND
+                AgentRuntimeDecisionType.DETERMINISTIC_COMMAND,
+                AgentRuntimeDecisionType.SOURCE_LIST,
+                AgentRuntimeDecisionType.SOURCE_RESOLVE,
+                AgentRuntimeDecisionType.SOURCE_READ,
+                AgentRuntimeDecisionType.SOURCE_SEARCH
             )),
             new ModeCapabilityPolicy(
-                EnumSet.allOf(AgentCapabilityType.class),
+                ModeCapabilityPolicy.allTypes(),
                 Set.of("L4", "L3", "L2"),
                 Set.of("INTEGRATIONS", "INFRASTRUCTURE", "ANALYTICS"),
                 Set.of(),
@@ -326,6 +345,10 @@ public class AgentRuntimeModeRegistry {
                 AgentRuntimeDecisionType.CAPABILITY_SEARCH,
                 AgentRuntimeDecisionType.CAPABILITY_DESCRIBE,
                 AgentRuntimeDecisionType.SESSION_SEARCH,
+                AgentRuntimeDecisionType.SOURCE_LIST,
+                AgentRuntimeDecisionType.SOURCE_RESOLVE,
+                AgentRuntimeDecisionType.SOURCE_READ,
+                AgentRuntimeDecisionType.SOURCE_SEARCH,
                 AgentRuntimeDecisionType.CALL_RAG
             )),
             ModeCapabilityPolicy.readOnlyCore(),
@@ -369,14 +392,13 @@ public class AgentRuntimeModeRegistry {
             ),
             ModeDecisionPolicy.allow(EnumSet.of(
                 AgentRuntimeDecisionType.FINAL_ANSWER,
-                AgentRuntimeDecisionType.CONTROLLED_STOP,
                 AgentRuntimeDecisionType.MEMORY_PROPOSE,
                 AgentRuntimeDecisionType.SKILL_UPDATE_PROPOSE
             )),
             new ModeCapabilityPolicy(
-                EnumSet.of(
-                    AgentCapabilityType.RUNTIME_ACTION,
-                    AgentCapabilityType.SKILL
+                Set.of(
+                    "RUNTIME_ACTION",
+                    "SKILL"
                 ),
                 Set.of(),
                 Set.of(),

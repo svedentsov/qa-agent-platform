@@ -1,0 +1,270 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+import groovy.util.XmlSlurper
+import org.apache.tools.ant.types.selectors.SelectorUtils
+import org.gradle.testing.jacoco.tasks.JacocoCoverageVerification
+import org.gradle.testing.jacoco.tasks.JacocoReport
+
+jacoco {
+    toolVersion = '0.8.13'
+}
+
+def coveragePolicyFile = rootProject.file('config/quality/coverage-baseline.json')
+def coverageExclusionFile = rootProject.file('config/quality/coverage-exclusions.txt')
+def coverageBaseline = new JsonSlurper().parse(coveragePolicyFile)
+if (coverageBaseline.schemaVersion != 2 || !coverageBaseline.coverageScopes || !coverageBaseline.mutation?.categories) {
+    throw new GradleException(
+            'ORCH-109 quality policy must use schemaVersion 2 and declare coverage/mutation scopes')
+}
+
+def coverageExclusions = coverageExclusionFile.readLines('UTF-8')
+        .collect { it.trim() }
+        .findAll { it && !it.startsWith('#') }
+def orchestrationProductionClassDirectories = files(
+        layout.buildDirectory.dir('classes/java/main'))
+def classTreesFor = { Collection<String> includes ->
+    orchestrationProductionClassDirectories.files.collect { directory ->
+        fileTree(directory) {
+            include(includes)
+            exclude(coverageExclusions)
+        }
+    }
+}
+def allOrchestrationClassTrees = classTreesFor([
+        'com/svedentsov/qa/orchestration/**/*.class',
+        'com/svedentsov/qa/assistant/contract/**/*.class'
+])
+
+def countOuterClasses = { Collection<FileTree> classTrees ->
+    classTrees.collectMany { it.files }
+            .findAll { file -> file.name.endsWith('.class') && !file.name.contains('$') }
+            .collect { it.canonicalPath }
+            .toSet()
+            .size()
+}
+
+def coverageVerificationTasks = []
+coverageBaseline.coverageScopes.each { String scopeName, Map scope ->
+    String taskName = scopeName == 'assistantModule'
+            ? 'jacocoTestCoverageVerification'
+            : "orchestration${scopeName.capitalize()}CoverageVerification"
+    def scopeClassTrees = classTreesFor(scope.includes as Collection<String>)
+    def verificationTask = scopeName == 'assistantModule'
+            ? tasks.named(taskName, JacocoCoverageVerification)
+            : tasks.register(taskName, JacocoCoverageVerification)
+    verificationTask.configure {
+        group = 'verification'
+        description = "Enforces the ${scopeName} JaCoCo line/branch baseline."
+        dependsOn(tasks.named('test'), tasks.named('orchestrationPersistenceGate'))
+        executionData.from(
+                layout.buildDirectory.file('jacoco/test.exec'),
+                layout.buildDirectory.file('jacoco/orchestrationPersistenceGate.exec'))
+        classDirectories.setFrom(scopeClassTrees)
+        violationRules {
+            rule {
+                element = 'BUNDLE'
+                limit {
+                    counter = 'LINE'
+                    value = 'COVEREDRATIO'
+                    minimum = scope.minimum.line as BigDecimal
+                }
+                limit {
+                    counter = 'BRANCH'
+                    value = 'COVEREDRATIO'
+                    minimum = scope.minimum.branch as BigDecimal
+                }
+            }
+        }
+        doFirst {
+            int actualOuterClasses = countOuterClasses(scopeClassTrees)
+            int requiredOuterClasses = scope.minimumOuterClassCount as int
+            if (actualOuterClasses < requiredOuterClasses) {
+                throw new GradleException(
+                        "Coverage scope ${scopeName} contains ${actualOuterClasses} outer classes; " +
+                                "at least ${requiredOuterClasses} are required")
+            }
+        }
+    }
+    coverageVerificationTasks << verificationTask
+}
+
+tasks.named('jacocoTestReport', JacocoReport) {
+    dependsOn(tasks.named('test'), tasks.named('orchestrationPersistenceGate'))
+    executionData.from(
+            layout.buildDirectory.file('jacoco/test.exec'),
+            layout.buildDirectory.file('jacoco/orchestrationPersistenceGate.exec'))
+    classDirectories.setFrom(allOrchestrationClassTrees)
+    sourceDirectories.setFrom(sourceSets.main.allJava.srcDirs)
+    reports {
+        xml.required = true
+        html.required = true
+    }
+}
+
+def coverageTrendJson = layout.buildDirectory.file('reports/quality/orchestration-coverage-trend.json')
+def coverageTrendHtml = layout.buildDirectory.file('reports/quality/orchestration-coverage-dashboard.html')
+def orchestrationCoverageTrend = tasks.register('orchestrationCoverageTrend') {
+    group = 'verification'
+    description = 'Writes deterministic JSON/HTML coverage trend artifacts against the reviewed baseline.'
+    dependsOn(tasks.named('jacocoTestReport'))
+    inputs.file(coveragePolicyFile)
+    // Treat the report task itself as the input producer. Gradle 8.14 no longer
+    // infers task provenance from the nested Report.outputLocation provider.
+    inputs.files(tasks.named('jacocoTestReport', JacocoReport))
+    outputs.files(coverageTrendJson, coverageTrendHtml)
+    doLast {
+        // JaCoCo emits the standard report DOCTYPE. Accept the declaration itself,
+        // but keep external entities and DTD loading disabled so the build never
+        // resolves report.dtd (or any attacker-controlled external resource).
+        def reportParser = new XmlSlurper(false, false)
+        reportParser.setFeature('http://apache.org/xml/features/disallow-doctype-decl', false)
+        reportParser.setFeature('http://xml.org/sax/features/external-general-entities', false)
+        reportParser.setFeature('http://xml.org/sax/features/external-parameter-entities', false)
+        reportParser.setFeature('http://apache.org/xml/features/nonvalidating/load-external-dtd', false)
+        def report = reportParser.parse(
+                tasks.named('jacocoTestReport', JacocoReport).get().reports.xml.outputLocation.get().asFile)
+        def countersByClass = report.package.collectMany { packageNode ->
+            packageNode.class.collect { classNode ->
+                [(classNode.@name.text()): classNode.counter.collectEntries { counter ->
+                    [(counter.@type.text()): [
+                            missed : counter.@missed.text() as long,
+                            covered: counter.@covered.text() as long
+                    ]]
+                }]
+            }
+        }.collectEntries()
+        def scopes = coverageBaseline.coverageScopes.collectEntries { String scopeName, Map scope ->
+            def scopeTrees = classTreesFor(scope.includes as Collection<String>)
+            int outerClasses = countOuterClasses(scopeTrees)
+            def classNames = scopeTrees.collectMany { tree ->
+                tree.files.findAll { it.name.endsWith('.class') }.collect { file ->
+                    def root = tree.dir.toPath()
+                    def relative = root.relativize(file.toPath()).toString().replace('\\', '/')
+                    relative.substring(0, relative.length() - '.class'.length())
+                }
+            }.toSet()
+            def ratioFor = { String counterName ->
+                long missed = classNames.sum { countersByClass[it]?.get(counterName)?.missed ?: 0L } ?: 0L
+                long covered = classNames.sum { countersByClass[it]?.get(counterName)?.covered ?: 0L } ?: 0L
+                long total = missed + covered
+                total == 0L ? 0.0d : covered / (double) total
+            }
+            [(scopeName): [
+                    outerClasses: outerClasses,
+                    minimumOuterClassCount: scope.minimumOuterClassCount,
+                    line: ratioFor('LINE'),
+                    minimumLine: scope.minimum.line,
+                    branch: ratioFor('BRANCH'),
+                    minimumBranch: scope.minimum.branch
+            ]]
+        }
+        def result = [schemaVersion: 1, policySchemaVersion: coverageBaseline.schemaVersion, scopes: scopes]
+        def jsonFile = coverageTrendJson.get().asFile
+        jsonFile.parentFile.mkdirs()
+        jsonFile.setText(JsonOutput.prettyPrint(JsonOutput.toJson(result)) + System.lineSeparator(), 'UTF-8')
+        def rows = scopes.collect { name, values ->
+            "<tr><td>${name}</td><td>${values.outerClasses}</td>" +
+                    "<td>${String.format(Locale.ROOT, '%.4f', values.line)}</td>" +
+                    "<td>${String.format(Locale.ROOT, '%.4f', values.branch)}</td></tr>"
+        }.join(System.lineSeparator())
+        coverageTrendHtml.get().asFile.setText(
+                '<!doctype html><html><head><meta charset="UTF-8"><title>Orchestration coverage</title></head>' +
+                        '<body><table><thead><tr><th>Scope</th><th>Classes</th><th>Line</th><th>Branch</th></tr>' +
+                        '</thead><tbody>' + rows + '</tbody></table></body></html>' + System.lineSeparator(),
+                'UTF-8')
+    }
+}
+
+def mutationPolicy = coverageBaseline.mutation
+def mutationTargetClasses = mutationPolicy.categories.values()
+        .collectMany { it.targetClasses as Collection<String> }.toSet().sort()
+def mutationTargetTests = mutationPolicy.categories.values()
+        .collectMany { it.targetTests as Collection<String> }.toSet().sort()
+def classNameMatches = { String className, String pattern ->
+    SelectorUtils.matchPath(pattern.replace('.', '/'), className.replace('.', '/'), true)
+}
+def orchestrationMutationScopePreflight = tasks.register('orchestrationMutationScopePreflight') {
+    group = 'verification'
+    description = 'Fails when a required ORCH-109 mutation category becomes empty.'
+    inputs.file(coveragePolicyFile)
+    inputs.files(fileTree('src/main/java') { include '**/*.java' })
+    inputs.files(fileTree('src/test/java') { include '**/*.java' })
+    doLast {
+        def productionNames = fileTree('src/main/java').matching { include '**/*.java' }.files.collect { source ->
+            file('src/main/java').toPath().relativize(source.toPath()).toString()
+                    .replace('\\', '.').replace('/', '.').replaceAll(/\.java$/, '')
+        }
+        def testNames = fileTree('src/test/java').matching { include '**/*.java' }.files.collect { source ->
+            file('src/test/java').toPath().relativize(source.toPath()).toString()
+                    .replace('\\', '.').replace('/', '.').replaceAll(/\.java$/, '')
+        }
+        mutationPolicy.categories.each { String categoryName, Map category ->
+            int productionCount = productionNames.count { className ->
+                category.targetClasses.any { pattern -> classNameMatches(className, pattern as String) }
+            }
+            int testCount = testNames.count { className ->
+                category.targetTests.any { pattern -> classNameMatches(className, pattern as String) }
+            }
+            if (productionCount < (category.minimumProductionSourceCount as int) ||
+                    testCount < (category.minimumTestSourceCount as int)) {
+                throw new GradleException(
+                        "Mutation category ${categoryName} is too small: " +
+                                "production=${productionCount}, tests=${testCount}")
+            }
+        }
+    }
+}
+
+pitest {
+    junit5PluginVersion = '1.2.3'
+    targetClasses = mutationTargetClasses
+    targetTests = mutationTargetTests
+    excludedTestClasses = ['*IntegrationTest', '*PostgresTest', '*DbSmokeTest']
+    threads = Math.max(1, Math.min(4, Runtime.runtime.availableProcessors()))
+    outputFormats = ['XML', 'HTML']
+    timestampedReports = false
+    mutationThreshold = mutationPolicy.minimum.scorePercent as int
+    coverageThreshold = mutationPolicy.minimum.coveredCodePercent as int
+    testStrengthThreshold = mutationPolicy.minimum.testStrengthPercent as int
+    failWhenNoMutations = true
+    jvmArgs = ['-Xmx1536m', '-Xshare:off']
+}
+
+gradle.projectsEvaluated {
+    pitest {
+        mainSourceSets = [sourceSets.main]
+    }
+    tasks.named('pitest') {
+        dependsOn(orchestrationMutationScopePreflight)
+        // The PIT plugin models the complete main SourceSet as an input, which
+        // includes the frontend resource directory where npmInstall writes. Keep
+        // the standalone mutation gate frontend-independent, but make their order
+        // explicit when the aggregate CI graph contains both tasks.
+        mustRunAfter(tasks.named('npmInstall'))
+    }
+}
+
+coverageVerificationTasks.each { verificationTask ->
+    verificationTask.configure {
+        dependsOn(tasks.named('orchestrationPersistenceGate'))
+    }
+}
+
+tasks.register('orchestrationCoverageGate') {
+    group = 'verification'
+    description = 'Enforces every non-empty ORCH-109 JaCoCo scope and publishes a per-scope trend artifact.'
+    dependsOn(coverageVerificationTasks)
+    dependsOn(orchestrationCoverageTrend)
+}
+
+tasks.register('orchestrationMutationGate') {
+    group = 'verification'
+    description = 'Enforces PIT across all six critical behavior categories declared by ORCH-109.'
+    dependsOn(orchestrationMutationScopePreflight, tasks.named('pitest'))
+}
+
+tasks.register('orchestrationQualityGate') {
+    group = 'verification'
+    description = 'Aggregate JaCoCo and PIT quality gate.'
+    dependsOn(tasks.named('orchestrationCoverageGate'), tasks.named('orchestrationMutationGate'))
+}

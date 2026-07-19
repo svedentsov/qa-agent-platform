@@ -79,7 +79,8 @@ public class FastRagAnswerService {
             request.fileIds(),
             request.knowledgePageIds(),
             request.promptUsages(),
-            request.modelName()
+            request.modelName(),
+            request.clientTurnId()
         );
     }
 

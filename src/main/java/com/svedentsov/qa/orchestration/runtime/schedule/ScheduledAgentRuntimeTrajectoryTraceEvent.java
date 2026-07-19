@@ -19,6 +19,7 @@ record ScheduledAgentRuntimeTrajectoryTraceEvent(
         UUID runtimeRunId,
         boolean success,
         boolean completed,
+        String runtimeStatus,
         String targetType,
         String triggerType,
         Map<String, Object> reliabilityMetadata
@@ -38,6 +39,7 @@ record ScheduledAgentRuntimeTrajectoryTraceEvent(
                 runId,
                 executionResult != null && executionResult.success(),
                 result != null && result.completed(),
+                result == null || result.status() == null ? null : result.status().name(),
                 job == null || job.getTargetType() == null ? null : job.getTargetType().name(),
                 job == null || job.getTriggerType() == null ? null : job.getTriggerType().name(),
                 reliabilityMetadata
@@ -72,6 +74,7 @@ record ScheduledAgentRuntimeTrajectoryTraceEvent(
                 runtimeRunId,
                 success,
                 completed,
+                runtimeStatus,
                 targetType,
                 triggerType,
                 reliabilityMetadata

@@ -21,6 +21,7 @@ record ScheduledAgentRuntimeResultData(
         Long scheduledJobId,
         UUID runtimeRunId,
         boolean completed,
+        String runtimeStatus,
         int observationCount,
         List<Map<String, Object>> trace,
         Map<String, Object> reliabilityMetadata,
@@ -46,6 +47,7 @@ record ScheduledAgentRuntimeResultData(
                 job == null ? null : job.getId(),
                 runId,
                 result != null && result.completed(),
+                result == null || result.status() == null ? null : result.status().name(),
                 observations == null ? 0 : observations.size(),
                 result == null || result.trace() == null ? List.of() : result.trace(),
                 reliabilityMetadata,
@@ -59,6 +61,7 @@ record ScheduledAgentRuntimeResultData(
         data.put("scheduledJobId", scheduledJobId);
         data.put("runtimeRunId", runtimeRunId == null ? null : runtimeRunId.toString());
         data.put("completed", completed);
+        data.put("runtimeStatus", runtimeStatus);
         data.put("observationCount", observationCount);
         data.put("trace", trace);
         if (observations != null) {

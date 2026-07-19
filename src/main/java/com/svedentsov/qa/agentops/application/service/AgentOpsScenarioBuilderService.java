@@ -34,6 +34,9 @@ import com.svedentsov.qa.agentops.domain.supportquality.entity.AgentOpsPackageSc
 import com.svedentsov.qa.agentops.domain.supportquality.entity.AgentOpsScenarioPackage;
 import com.svedentsov.qa.agentops.domain.supportquality.repository.AgentOpsPackageScenarioRepository;
 import com.svedentsov.qa.agentops.domain.supportquality.repository.AgentOpsScenarioPackageRepository;
+import com.svedentsov.qa.iam.domain.IamPermissionCatalog;
+import com.svedentsov.qa.iam.security.AuthorizationResourceScope;
+import com.svedentsov.qa.iam.security.BackgroundAuthorizationService;
 import com.svedentsov.qa.knowledge.domain.KnowledgePage;
 import com.svedentsov.qa.knowledge.repository.KnowledgePageRepository;
 import com.svedentsov.qa.shared.llm.LlmRouterService;
@@ -83,6 +86,7 @@ public class AgentOpsScenarioBuilderService {
     private final SupportQualityService supportQualityService;
     private final RunInspectorRuntimePersistenceService runtimePersistenceService;
     private final AgentOpsActorResolver actorResolver;
+    private final BackgroundAuthorizationService backgroundAuthorizationService;
     private final AgentOpsScorecardRepository scorecardRepository;
     private final AgentOpsMetricResultRepository metricResultRepository;
     private final AgentOpsMetricDefinitionRepository metricDefinitionRepository;
@@ -139,22 +143,8 @@ public class AgentOpsScenarioBuilderService {
             return Mono.error(new IllegalArgumentException("Не указан идентификатор черновика сценария."));
         }
         ScenarioBuilderDraftRequest safeRequest = request == null ? ScenarioBuilderDraftRequest.builder().build() : request;
-        if (actorResolver != null) {
-            return actorResolver.resolve(safeRequest.createdBy())
-                    .flatMap(actor -> updateDraft(draftId, safeRequest, actor));
-        }
-        ScenarioBuilderDraftResponse.ValidationDto validation = validate(safeRequest, false);
-        return draftRepository.findById(draftId)
-                .switchIfEmpty(Mono.error(new IllegalArgumentException("Черновик сценария не найден: " + draftId)))
-                .flatMap(existing -> {
-                    updateEntity(
-                            existing,
-                            safeRequest,
-                            validation.valid() ? ScenarioBuilderDraftStatus.READY.name() : ScenarioBuilderDraftStatus.DRAFT.name()
-                    );
-                    return draftRepository.save(existing);
-                })
-                .flatMap(saved -> toDraftResponse(saved, validation));
+        return actorResolver.resolve(safeRequest.createdBy())
+                .flatMap(actor -> updateDraft(draftId, safeRequest, actor));
     }
 
     public Mono<ScenarioBuilderDraftResponse> getDraft(UUID draftId) {
@@ -200,43 +190,51 @@ public class AgentOpsScenarioBuilderService {
         }
 
         return actorResolver.resolve(safeRequest.createdBy())
-                .flatMap(actor -> resolveLaunchReadiness(safeRequest)
-                        .flatMap(readiness -> {
-                            Mono<ScenarioBuilderDraftResponse> draftMono = safeRequest.draftId() == null
-                                    ? createDraft(safeRequest, actor)
-                                    : updateDraft(safeRequest.draftId(), safeRequest, actor);
-                            return draftMono.flatMap(draft -> supportQualityService
-                                    .startRun(toSupportQualityRequest(safeRequest, draft.draftId(), readiness.packageCode(), actor))
-                                    .flatMap(run -> {
-                                        boolean compareWithBaseline = Boolean.TRUE.equals(safeRequest.compareWithBaseline());
-                                        return recordBaselineComparisonEvent(run, safeRequest, compareWithBaseline)
-                                                .then(pipelineService.saveCompletedSteps(
-                                                        run.runId(),
-                                                        compareWithBaseline,
-                                                        !"failed".equalsIgnoreCase(run.status()),
-                                                        readiness.pipelineContext()
-                                                ))
-                                                .flatMap(steps -> diagnosticsService.diagnoseRun(run.runId())
-                                                        .map(diagnostics -> ScenarioBuilderLaunchResponse.builder()
-                                                                .draftId(draft.draftId())
-                                                                .runId(run.runId())
-                                                                .status(run.status())
-                                                                .scorecardId(run.scorecardId())
-                                                                .runDetailPath(runInspectorPath(run.runId(), draft.draftId()))
-                                                                .inspectorUrl(runInspectorPath(run.runId(), draft.draftId()))
-                                                                .dashboardUrl("/agentops/support-quality")
-                                                                .steps(steps)
-                                                                .plannedSteps(pipelineService.defaultPipeline(
-                                                                        run.runId(),
-                                                                        compareWithBaseline,
-                                                                        ScenarioBuilderStepStatus.PENDING,
-                                                                        readiness.pipelineContext()
-                                                                ))
-                                                                .qualityGate(diagnostics.qualityGate())
-                                                                .diagnostics(diagnostics)
-                                                                .build()));
-                                    }));
-                        }));
+                .flatMap(actor -> backgroundAuthorizationService.captureLease(
+                                IamPermissionCatalog.AGENTOPS_MODEL_EDIT,
+                                AuthorizationResourceScope.instance("agentops-scenario-builder-launch"))
+                        .flatMap(authorizationSnapshot -> resolveLaunchReadiness(safeRequest)
+                                .flatMap(readiness -> {
+                                    Mono<ScenarioBuilderDraftResponse> draftMono = safeRequest.draftId() == null
+                                            ? createDraft(safeRequest, actor)
+                                            : updateDraft(safeRequest.draftId(), safeRequest, actor);
+                                    return draftMono.flatMap(draft -> backgroundAuthorizationService.authorizeSideEffect(
+                                                    authorizationSnapshot,
+                                                    () -> supportQualityService.startRun(toSupportQualityRequest(
+                                                            safeRequest,
+                                                            draft.draftId(),
+                                                            readiness.packageCode(),
+                                                            actor)))
+                                            .flatMap(run -> {
+                                                boolean compareWithBaseline = Boolean.TRUE.equals(safeRequest.compareWithBaseline());
+                                                return recordBaselineComparisonEvent(run, safeRequest, compareWithBaseline)
+                                                        .then(pipelineService.saveCompletedSteps(
+                                                                run.runId(),
+                                                                compareWithBaseline,
+                                                                !"failed".equalsIgnoreCase(run.status()),
+                                                                readiness.pipelineContext()
+                                                        ))
+                                                        .flatMap(steps -> diagnosticsService.diagnoseRun(run.runId())
+                                                                .map(diagnostics -> ScenarioBuilderLaunchResponse.builder()
+                                                                        .draftId(draft.draftId())
+                                                                        .runId(run.runId())
+                                                                        .status(run.status())
+                                                                        .scorecardId(run.scorecardId())
+                                                                        .runDetailPath(runInspectorPath(run.runId(), draft.draftId()))
+                                                                        .inspectorUrl(runInspectorPath(run.runId(), draft.draftId()))
+                                                                        .dashboardUrl("/agentops/support-quality")
+                                                                        .steps(steps)
+                                                                        .plannedSteps(pipelineService.defaultPipeline(
+                                                                                run.runId(),
+                                                                                compareWithBaseline,
+                                                                                ScenarioBuilderStepStatus.PENDING,
+                                                                                readiness.pipelineContext()
+                                                                        ))
+                                                                        .qualityGate(diagnostics.qualityGate())
+                                                                        .diagnostics(diagnostics)
+                                                                        .build()));
+                                            }));
+                                })));
     }
 
     public Mono<ScenarioBuilderSimulationResponse> simulate(ScenarioBuilderDraftRequest request) {
@@ -514,10 +512,6 @@ public class AgentOpsScenarioBuilderService {
                 .createdAt(now)
                 .updatedAt(now)
                 .build();
-    }
-
-    private void updateEntity(AgentOpsScenarioDraft draft, ScenarioBuilderDraftRequest request, String status) {
-        updateEntity(draft, request, status, blankToNull(request.createdBy()));
     }
 
     private void updateEntity(AgentOpsScenarioDraft draft, ScenarioBuilderDraftRequest request, String status, String actor) {

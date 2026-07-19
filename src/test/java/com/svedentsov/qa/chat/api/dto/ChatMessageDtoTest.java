@@ -12,7 +12,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import com.svedentsov.qa.orchestration.dto.PromptUsageDto;
+import com.svedentsov.qa.assistant.contract.AssistantPromptUsage;
+import com.svedentsov.qa.assistant.contract.AssistantInteractionMode;
+import com.svedentsov.qa.assistant.contract.AssistantRuntimeStatus;
 import com.svedentsov.qa.rag.domain.model.QueryFormationStep;
 import com.svedentsov.qa.rag.domain.model.SourceCitation;
 
@@ -20,6 +22,43 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ChatMessageDtoTest {
+
+    @Test
+    void reloadKeepsStoredFastAgentCitationsWithoutTrustingRuntimeFallbacks() {
+        SourceCitation stored = new SourceCitation(
+                "requirements.txt",
+                "UNIQUE_TOKEN=FAST_AGENT",
+                Map.of("file_id", UUID.randomUUID().toString()),
+                "file-chunk",
+                1.0f
+        );
+        ChatMessage fastAgent = ChatMessage.builder()
+                .id(UUID.randomUUID())
+                .sessionId(UUID.randomUUID())
+                .role(MessageRole.ASSISTANT)
+                .content("UNIQUE_TOKEN=FAST_AGENT")
+                .createdAt(OffsetDateTime.now())
+                .interactionMode(AssistantInteractionMode.AGENT)
+                .sourceCitations(List.of(stored))
+                .build();
+
+        ChatMessageDto fastDto = ChatMessageDto.fromEntityWithResolvedCitations(
+                fastAgent,
+                null,
+                List.of()
+        );
+
+        assertThat(fastDto.sourceCitations()).containsExactly(stored);
+
+        fastAgent.setRuntimeStatus(AssistantRuntimeStatus.COMPLETED);
+        ChatMessageDto runtimeDto = ChatMessageDto.fromEntityWithResolvedCitations(
+                fastAgent,
+                null,
+                List.of()
+        );
+
+        assertThat(runtimeDto.sourceCitations()).isEmpty();
+    }
 
     @Test
     void includesFastRouteModelAndDurationWithoutTokenMetrics() {
@@ -107,6 +146,7 @@ class ChatMessageDtoTest {
 
         assertThat(dto.workflowTrace()).containsExactly(Map.of(
                 "event", "route_decided",
+                "title", "Request routed to AGENT_WORKFLOW",
                 "message", "Request routed to AGENT_WORKFLOW",
                 "details", Map.of("handler", "AGENT_WORKFLOW")
         ));
@@ -118,8 +158,8 @@ class ChatMessageDtoTest {
         Map<String, String> attachment = new LinkedHashMap<>();
         attachment.put("name", "report.md");
         List<Map<String, String>> attachments = new ArrayList<>(List.of(attachment));
-        PromptUsageDto usage = new PromptUsageDto(UUID.randomUUID(), "Helper", Map.of("target", "chat"), "abc123", "insert");
-        List<PromptUsageDto> promptUsages = new ArrayList<>(List.of(usage));
+        AssistantPromptUsage usage = new AssistantPromptUsage(UUID.randomUUID(), "Helper", Map.of("target", "chat"), "abc123", "insert");
+        List<AssistantPromptUsage> promptUsages = new ArrayList<>(List.of(usage));
         Map<String, Object> citationMetadata = new LinkedHashMap<>();
         citationMetadata.put("rank", 1);
         List<SourceCitation> citations = new ArrayList<>(List.of(
@@ -147,6 +187,9 @@ class ChatMessageDtoTest {
                 null,
                 null,
                 null,
+                null,
+                null,
+                null,
                 null
         );
         ChatMessage message = ChatMessage.builder()
@@ -158,15 +201,17 @@ class ChatMessageDtoTest {
                 .attachments(attachments)
                 .promptUsages(promptUsages)
                 .sourceCitations(citations)
+                .runtimeStatus(AssistantRuntimeStatus.TIMEOUT)
                 .workflowTrace(Json.of("""
                         [{"event":"route_decided","details":{"steps":["planner"]}}]
                         """))
                 .build();
 
         ChatMessageDto dto = ChatMessageDto.fromEntity(message);
+        assertThat(dto.runtimeStatus()).isEqualTo(AssistantRuntimeStatus.TIMEOUT);
         attachment.put("late", "mutation");
         attachments.add(Map.of("name", "late.md"));
-        promptUsages.add(new PromptUsageDto(UUID.randomUUID(), "Late", Map.of(), "late", "insert"));
+        promptUsages.add(new AssistantPromptUsage(UUID.randomUUID(), "Late", Map.of(), "late", "insert"));
         citationMetadata.put("late", true);
         citations.add(new SourceCitation("late", "late", Map.of(), "chunk-2", 0.1f));
         ((List<Object>) stepResult.get("terms")).add("late");

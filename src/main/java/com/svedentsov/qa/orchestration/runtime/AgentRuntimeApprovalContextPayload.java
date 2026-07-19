@@ -30,8 +30,8 @@ public record AgentRuntimeApprovalContextPayload(Map<String, Object> values) {
     }
 
     public static AgentRuntimeApprovalContextPayload parse(
-            PendingApproval approval,
-            ObjectMapper objectMapper
+        PendingApproval approval,
+        ObjectMapper objectMapper
     ) throws JsonProcessingException {
         String raw = approval == null ? null : approval.getContext();
         if (raw == null || raw.isBlank()) {
@@ -47,8 +47,8 @@ public record AgentRuntimeApprovalContextPayload(Map<String, Object> values) {
     }
 
     public static AgentRuntimeApprovalContextPayload lenient(
-            PendingApproval approval,
-            ObjectMapper objectMapper
+        PendingApproval approval,
+        ObjectMapper objectMapper
     ) {
         try {
             return parse(approval, objectMapper);

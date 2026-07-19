@@ -1,10 +1,7 @@
 package com.svedentsov.qa.orchestration.runtime.learning;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeRedactor;
-import com.svedentsov.qa.orchestration.runtime.proposal.AgentRuntimeUpdateProposal;
-import com.svedentsov.qa.orchestration.runtime.proposal.AgentRuntimeUpdateProposalType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.data.r2dbc.core.R2dbcEntityTemplate;
@@ -44,7 +41,10 @@ public class AgentLearningCandidateService {
         candidate.setCandidateType(validated.candidateType().name());
         candidate.setStatus(AgentLearningCandidateStatus.DRAFT.name());
         boolean missingRuntimeMode = trimToNull(validated.runtimeModeId()) == null;
-        candidate.setGateVerdict(missingRuntimeMode ? AgentLearningGateVerdict.NEEDS_REVIEW.name() : null);
+        boolean immutableEvidence = validated.evidencePackageId() != null;
+        candidate.setGateVerdict(!immutableEvidence
+                ? AgentLearningGateVerdict.NOT_EVALUATED.name()
+                : missingRuntimeMode ? AgentLearningGateVerdict.NEEDS_REVIEW.name() : null);
         candidate.setTenantId(trimToNull(validated.tenantId()));
         candidate.setProjectId(validated.projectId());
         candidate.setWorkspaceId(trimToNull(validated.workspaceId()));
@@ -60,6 +60,15 @@ public class AgentLearningCandidateService {
         candidate.setPatchJson(AgentLearningJson.toObjectJson(validated.patch(), objectMapper));
         candidate.setRiskJson(AgentLearningJson.toObjectJson(validated.risk(), objectMapper));
         candidate.setEvaluationSummaryJson("{}");
+        candidate.setEvidencePackageId(validated.evidencePackageId());
+        candidate.setEvidencePackageHash(trimToNull(validated.evidencePackageHash()));
+        candidate.setEvidenceItemIdsJson(toJson(validated.evidenceItemIds()));
+        candidate.setCandidateSchemaVersion("learning-candidate-v2");
+        candidate.setIntegrityStatus(immutableEvidence
+                ? "VERIFIED_IMMUTABLE_EVIDENCE"
+                : "EVIDENCE_PACKAGE_MISSING");
+        candidate.setIntegrityReason(immutableEvidence ? null : "IMMUTABLE_EVIDENCE_PACKAGE_REQUIRED");
+        candidate.setExcludedFromLearning(!immutableEvidence);
         candidate.setCreatedAt(now);
         candidate.setUpdatedAt(now);
         return entityTemplate.insert(AgentLearningCandidate.class).using(candidate)
@@ -68,12 +77,15 @@ public class AgentLearningCandidateService {
                 .doOnNext(saved -> metrics.candidateCreated(validated.candidateType(), AgentLearningCandidateStatus.DRAFT));
     }
 
-    public Mono<AgentLearningCandidate> createFromProposal(AgentRuntimeUpdateProposal proposal) {
-        if (proposal == null || !properties.isEnabled() || !properties.isCandidatesEnabled()) {
+    public Mono<AgentLearningCandidate> createFromProposal(AgentLearningCandidateRequest request) {
+        if (request == null
+                || request.sourceProposalId() == null
+                || !properties.isEnabled()
+                || !properties.isCandidatesEnabled()) {
             return Mono.empty();
         }
-        return repository.findBySourceProposalId(proposal.getId())
-                .switchIfEmpty(Mono.defer(() -> create(fromProposal(proposal))));
+        return repository.findBySourceProposalId(request.sourceProposalId())
+                .switchIfEmpty(Mono.defer(() -> create(request)));
     }
 
     public Flux<AgentLearningCandidate> list(AgentLearningCandidateStatus status, int limit) {
@@ -165,6 +177,8 @@ public class AgentLearningCandidateService {
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("candidateType", saved.getCandidateType());
         details.put("sourceProposalId", saved.getSourceProposalId() == null ? "" : saved.getSourceProposalId().toString());
+        details.put("evidencePackageId", saved.getEvidencePackageId() == null ? "" : saved.getEvidencePackageId().toString());
+        details.put("evidencePackageHash", saved.getEvidencePackageHash() == null ? "" : saved.getEvidencePackageHash());
         if (missingRuntimeMode) {
             details.put("requiresReview", true);
             details.put("validationWarning", "missing_runtime_mode");
@@ -186,40 +200,6 @@ public class AgentLearningCandidateService {
         return AgentLearningJson.parseObject(candidate == null ? null : candidate.getRiskJson(), objectMapper);
     }
 
-    private AgentLearningCandidateRequest fromProposal(AgentRuntimeUpdateProposal proposal) {
-        Map<String, Object> payload = AgentLearningJson.parseObject(proposal.getPayloadJson(), objectMapper);
-        Map<String, Object> details = AgentLearningJson.parseObject(proposal.getDetailsJson(), objectMapper);
-        Map<String, Object> risk = new LinkedHashMap<>(details);
-        risk.putIfAbsent("source", "runtime_update_proposal");
-        AgentLearningCandidateType type = candidateType(proposal.getProposalType());
-        UUID sourceTrajectoryId = firstUuid(details, payload, "trajectoryId", "sourceTrajectoryId", "runtimeTrajectoryId");
-        String runtimeModeId = firstText(details, payload, "runtimeModeId", "modeId", "runtimeMode");
-        return new AgentLearningCandidateRequest(
-                type,
-                proposal.getTenantId(),
-                proposal.getProjectId(),
-                proposal.getWorkspaceId(),
-                proposal.getSessionId(),
-                proposal.getId(),
-                sourceTrajectoryId,
-                proposal.getSourceExecutionId(),
-                proposal.getSourceAgent(),
-                proposal.getTargetRef(),
-                runtimeModeId,
-                proposal.getSummary(),
-                proposal.getRationale(),
-                payload,
-                risk
-        );
-    }
-
-    private AgentLearningCandidateType candidateType(String proposalType) {
-        if (AgentRuntimeUpdateProposalType.SKILL_UPDATE.name().equals(proposalType)) {
-            return AgentLearningCandidateType.SKILL_PATCH;
-        }
-        return AgentLearningCandidateType.MEMORY_ENTRY;
-    }
-
     private AgentLearningCandidateRequest validate(AgentLearningCandidateRequest request) {
         if (request == null || request.candidateType() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "candidateType is required");
@@ -230,7 +210,27 @@ public class AgentLearningCandidateService {
         if (request.targetRef() == null || request.targetRef().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "targetRef is required");
         }
+        boolean hasPackageId = request.evidencePackageId() != null;
+        boolean hasPackageHash = request.evidencePackageHash() != null && !request.evidencePackageHash().isBlank();
+        boolean hasItems = request.evidenceItemIds() != null && !request.evidenceItemIds().isEmpty();
+        if (hasPackageId != hasPackageHash || hasPackageId != hasItems) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "evidencePackageId, evidencePackageHash and evidenceItemIds must be provided together"
+            );
+        }
+        if (hasPackageHash && !request.evidencePackageHash().matches("[0-9a-f]{64}")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "evidencePackageHash must be SHA-256");
+        }
         return request;
+    }
+
+    private String toJson(Object value) {
+        try {
+            return objectMapper.writeValueAsString(value == null ? java.util.List.of() : value);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException error) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "evidence item ids are invalid", error);
+        }
     }
 
     private boolean matches(AgentLearningCandidate candidate, AgentLearningCandidateQuery query) {
@@ -268,32 +268,6 @@ public class AgentLearningCandidateService {
         } catch (IllegalArgumentException ignored) {
             return AgentLearningCandidateStatus.DRAFT;
         }
-    }
-
-    private UUID firstUuid(Map<String, Object> first, Map<String, Object> second, String... keys) {
-        String value = firstText(first, second, keys);
-        if (value == null || value.isBlank()) {
-            return null;
-        }
-        try {
-            return UUID.fromString(value.trim());
-        } catch (IllegalArgumentException ignored) {
-            return null;
-        }
-    }
-
-    private String firstText(Map<String, Object> first, Map<String, Object> second, String... keys) {
-        for (String key : keys) {
-            String firstValue = AgentRuntimeDecisionArgumentsSnapshot.stringValueOrNull(first.get(key));
-            if (firstValue != null && !firstValue.isBlank()) {
-                return firstValue.trim();
-            }
-            String secondValue = AgentRuntimeDecisionArgumentsSnapshot.stringValueOrNull(second.get(key));
-            if (secondValue != null && !secondValue.isBlank()) {
-                return secondValue.trim();
-            }
-        }
-        return null;
     }
 
     private void ensureEnabled() {

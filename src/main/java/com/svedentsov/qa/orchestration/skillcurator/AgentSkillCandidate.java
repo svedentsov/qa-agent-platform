@@ -11,30 +11,34 @@ import java.util.UUID;
  * Перед записью он должен пройти safety/duplicate/quality checks и стать {@link AgentSkillProposal}.</p>
  */
 public record AgentSkillCandidate(
-        UUID candidateId,
-        String title,
-        String summary,
-        String proposedBody,
-        CandidateSource source,
-        CandidateStatus status,
-        SkillScope proposedScope,
-        SkillEvidence evidence,
-        SkillSafetyAssessment safety,
-        SkillDuplicateAssessment duplicates,
-        SkillQualityScore initialScore,
-        Map<String, Object> metadata,
-        Instant createdAt,
-        Instant updatedAt
+    UUID candidateId,
+    String title,
+    String summary,
+    String proposedBody,
+    CandidateSource source,
+    CandidateStatus status,
+    SkillScope proposedScope,
+    SkillEvidence evidence,
+    SkillSafetyAssessment safety,
+    SkillDuplicateAssessment duplicates,
+    SkillQualityScore initialScore,
+    Map<String, Object> metadata,
+    Instant createdAt,
+    Instant updatedAt
 ) {
     public AgentSkillCandidate {
-        candidateId = candidateId == null ? UUID.randomUUID() : candidateId;
+        if (candidateId == null) {
+            throw new IllegalArgumentException("Идентификатор кандидата обязателен");
+        }
         title = SkillCuratorCollections.text(title);
         summary = SkillCuratorCollections.text(summary);
         proposedBody = SkillCuratorCollections.text(proposedBody);
         source = source == null ? CandidateSource.RUNTIME_TRAJECTORY : source;
         status = status == null ? CandidateStatus.EXTRACTED : status;
         metadata = SkillCuratorCollections.metadata(metadata);
-        createdAt = createdAt == null ? Instant.now() : createdAt;
+        if (createdAt == null) {
+            throw new IllegalArgumentException("Время создания кандидата обязательно");
+        }
         updatedAt = updatedAt == null ? createdAt : updatedAt;
         if (title.isBlank()) {
             throw new IllegalArgumentException("Название кандидата обязательно");
@@ -54,27 +58,27 @@ public record AgentSkillCandidate(
     }
 
     public AgentSkillCandidate withAssessments(
-            CandidateStatus nextStatus,
-            SkillSafetyAssessment nextSafety,
-            SkillDuplicateAssessment nextDuplicates,
-            SkillQualityScore nextScore,
-            Instant updatedAt
+        CandidateStatus nextStatus,
+        SkillSafetyAssessment nextSafety,
+        SkillDuplicateAssessment nextDuplicates,
+        SkillQualityScore nextScore,
+        Instant updatedAt
     ) {
         return new AgentSkillCandidate(
-                candidateId,
-                title,
-                summary,
-                proposedBody,
-                source,
-                nextStatus,
-                proposedScope,
-                evidence,
-                nextSafety,
-                nextDuplicates,
-                nextScore,
-                metadata,
-                createdAt,
-                updatedAt
+            candidateId,
+            title,
+            summary,
+            proposedBody,
+            source,
+            nextStatus,
+            proposedScope,
+            evidence,
+            nextSafety,
+            nextDuplicates,
+            nextScore,
+            metadata,
+            createdAt,
+            updatedAt
         );
     }
 }

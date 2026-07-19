@@ -2,6 +2,8 @@ package com.svedentsov.qa.agent;
 
 import reactor.core.publisher.Mono;
 
+import java.util.Map;
+
 public interface QaAgent {
     /**
      * Возвращает имя агента.
@@ -22,6 +24,18 @@ public interface QaAgent {
     }
 
     String getDescription();
+
+    /**
+     * Declares the payload accepted by this agent as a JSON Schema object.
+     *
+     * <p>The contract lives next to the implementation so runtime discovery,
+     * preflight validation and {@link #canHandle(AgentContext)} cannot silently
+     * drift apart. Agents that have not migrated yet keep using the central
+     * compatibility catalog.</p>
+     */
+    default Map<String, Object> getInputSchema() {
+        return Map.of();
+    }
 
     boolean canHandle(AgentContext context);
 

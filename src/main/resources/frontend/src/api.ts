@@ -1,7 +1,10 @@
 import type {
     UniversalStreamResponse,
 } from './features/chat/types/chatTypes';
-import { useUserStore } from './state/useUserStore';
+import {
+    AssistantStreamProtocolError,
+    parseAssistantSSEEvent,
+} from './features/chat/api/assistantStreamProtocol';
 import { createAgentCognitiveMonitorApi } from './features/agents/api/agentCognitiveMonitorApi';
 import { createAgentExecutionHistoryApi } from './features/agents/api/agentExecutionHistoryApi';
 import { createAgentRegistryApi } from './features/agents/api/agentRegistryApi';
@@ -61,11 +64,6 @@ export type { SystemSettingsMap } from './features/settings/settingsApiTypes';
 export type { IntegrationDto } from './features/integrations/integrationApiTypes';
 
 const API_BASE_URL = '/api/v1';
-const AGENTOPS_PERMISSIONS_STORAGE_KEY = 'agentops.permissions';
-const USER_PERMISSIONS_STORAGE_KEY = 'user.permissions';
-const USER_ROLES_STORAGE_KEY = 'user.roles';
-const PROJECT_SCOPE_STORAGE_KEY = 'identity.projectIds';
-const TENANT_SCOPE_STORAGE_KEY = 'identity.tenantIds';
 
 type ApiRequestOptions = {
     params?: object;
@@ -101,67 +99,12 @@ function apiErrorMessage(responseBody: unknown, fallback: string): string {
     return fallback;
 }
 
-function splitIdentityValues(value?: string | string[] | null): string[] {
-    if (Array.isArray(value)) {
-        return value.flatMap((item) => splitIdentityValues(item));
-    }
-    if (!value) {
-        return [];
-    }
-    return value
-        .split(/[,;\s]+/)
-        .map((item) => item.trim())
-        .filter(Boolean);
-}
-
-function readStoredList(key: string): string[] {
-    if (typeof window === 'undefined') {
-        return [];
-    }
-    return splitIdentityValues(window.localStorage.getItem(key));
-}
-
 export function buildIdentityHeaders(endpoint: string): Record<string, string> {
-    const user = useUserStore.getState().user;
-    const headers: Record<string, string> = {};
-    if (user) {
-        headers['X-User-Id'] = user.id;
-        headers['X-User-Name'] = user.email || user.name || user.id;
-    }
-
-    const roles = splitIdentityValues(user?.roles).concat(readStoredList(USER_ROLES_STORAGE_KEY));
-    if (roles.length > 0) {
-        headers['X-User-Roles'] = Array.from(new Set(roles)).join(',');
-    }
-
-    const permissions = splitIdentityValues(user?.permissions).concat(readStoredList(USER_PERMISSIONS_STORAGE_KEY));
-    if (permissions.length > 0) {
-        headers['X-User-Permissions'] = Array.from(new Set(permissions)).join(',');
-    }
-
-    const agentOpsPermissions = endpoint.startsWith('/agentops')
-        || endpoint.startsWith('/agent-skill-curator')
-        || endpoint.startsWith('/agent-doctor')
-        || endpoint.startsWith('/agent-experience-memory')
-        || endpoint.startsWith('/orchestrator/agent-runtime/learning')
-        || endpoint.startsWith('/orchestrator/agent-runtime/post-run-reviews')
-        ? readStoredList(AGENTOPS_PERMISSIONS_STORAGE_KEY)
-        : [];
-    if (agentOpsPermissions.length > 0) {
-        headers['X-AgentOps-Permissions'] = Array.from(new Set(agentOpsPermissions)).join(',');
-    }
-
-    const projectIds = readStoredList(PROJECT_SCOPE_STORAGE_KEY);
-    if (projectIds.length > 0) {
-        headers['X-Project-Ids'] = Array.from(new Set(projectIds)).join(',');
-    }
-
-    const tenantIds = readStoredList(TENANT_SCOPE_STORAGE_KEY);
-    if (tenantIds.length > 0) {
-        headers['X-Tenant-Ids'] = Array.from(new Set(tenantIds)).join(',');
-    }
-
-    return headers;
+    // Authentication, roles and permissions come from the HttpOnly-backed server
+    // session. Keep this compatibility hook claim-free: project and tenant access
+    // are server-derived too, never reconstructed from mutable browser storage.
+    void endpoint;
+    return {};
 }
 
 async function baseApiClient(endpoint: string, options?: RequestInit): Promise<Response> {
@@ -224,8 +167,18 @@ async function apiClientMultipart<T>(endpoint: string, formData: FormData): Prom
         body: formData,
     });
     if (!response.ok) {
-        const errorBody = await response.json() as unknown;
-        throw new ApiError(response.status, errorBody, `Ошибка HTTP при запросе ${endpoint}`);
+        const errorBody = await response.text();
+        let errorJson: unknown;
+        try {
+            errorJson = JSON.parse(errorBody);
+        } catch {
+            errorJson = {message: errorBody};
+        }
+        throw new ApiError(
+            response.status,
+            errorJson,
+            apiErrorMessage(errorJson, `Ошибка HTTP при запросе ${endpoint}`)
+        );
     }
     return response.json();
 }
@@ -245,33 +198,13 @@ async function handleApi<T>(apiCall: () => Promise<T>): Promise<T> {
 }
 
 export function parseSSEEvent(eventText: string): UniversalStreamResponse | null {
-    const dataLines: string[] = [];
-
-    for (const line of eventText.split(/\r?\n/)) {
-        if (!line || line.startsWith(':')) continue;
-
-        const separatorIndex = line.indexOf(':');
-        const field = separatorIndex === -1 ? line : line.slice(0, separatorIndex);
-        let value = separatorIndex === -1 ? '' : line.slice(separatorIndex + 1);
-        if (value.startsWith(' ')) {
-            value = value.slice(1);
-        }
-
-        if (field === 'data') {
-            dataLines.push(value);
-        }
-    }
-
-    if (dataLines.length === 0) return null;
-
-    const jsonData = dataLines.join('\n').trim();
-    if (!jsonData || jsonData === '[DONE]') return null;
-
-    return JSON.parse(jsonData) as UniversalStreamResponse;
+    return parseAssistantSSEEvent(eventText);
 }
 
 // Надежный парсер для SSE (Server-Sent Events)
-async function* processSSEResponse(response: Response): AsyncGenerator<UniversalStreamResponse, void, undefined> {
+async function* processSSEResponse(
+    response: Response,
+): AsyncGenerator<UniversalStreamResponse, void, undefined> {
     if (!response.ok) {
         const errorBody = await response.text();
         let errorJson: unknown;
@@ -311,12 +244,8 @@ async function* processSSEResponse(response: Response): AsyncGenerator<Universal
             buffer = events.pop() || '';
 
             for (const eventText of events) {
-                try {
-                    const event = parseSSEEvent(eventText);
-                    if (event) yield event;
-                } catch (e) {
-                    console.error('Не удалось разобрать событие потока:', eventText, e);
-                }
+                const event = parseSSEEvent(eventText);
+                if (event) yield event;
             }
         }
 
@@ -325,12 +254,8 @@ async function* processSSEResponse(response: Response): AsyncGenerator<Universal
             buffer += trailingText;
         }
         if (buffer.trim()) {
-            try {
-                const event = parseSSEEvent(buffer);
-                if (event) yield event;
-            } catch (e) {
-                console.error('Не удалось разобрать финальное событие потока:', buffer, e);
-            }
+            const event = parseSSEEvent(buffer);
+            if (event) yield event;
         }
     } finally {
         reader.releaseLock();
@@ -342,6 +267,9 @@ export const streamChatResponse = createChatStreamResponse({
     buildIdentityHeaders,
     processSSEResponse,
 });
+
+export { AssistantStreamCursorExpiredError } from './features/chat/api/chatStreamApi';
+export { AssistantStreamProtocolError };
 
 export const api = {
     // Generic HTTP methods for use by other modules

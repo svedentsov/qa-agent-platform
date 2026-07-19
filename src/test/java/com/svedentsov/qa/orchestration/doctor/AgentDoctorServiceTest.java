@@ -1,9 +1,9 @@
 package com.svedentsov.qa.orchestration.doctor;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.svedentsov.qa.orchestration.runtime.trajectory.AgentRuntimeTrajectory;
-import com.svedentsov.qa.orchestration.runtime.trajectory.AgentRuntimeTrajectoryRepository;
-import com.svedentsov.qa.orchestration.runtime.trajectory.AgentRuntimeTrajectoryService;
+import com.svedentsov.qa.orchestration.determinism.OrchestrationIdSource;
+import com.svedentsov.qa.orchestration.improvement.contract.CompletedRunEvidence;
+import com.svedentsov.qa.orchestration.improvement.contract.CompletedRunEvidenceQueryPort;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -17,11 +17,13 @@ import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
 import java.time.Instant;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -42,9 +44,7 @@ class AgentDoctorServiceTest {
     @Mock
     private AgentDoctorAuditEventRepository auditRepository;
     @Mock
-    private AgentRuntimeTrajectoryRepository trajectoryRepository;
-    @Mock
-    private AgentRuntimeTrajectoryService trajectoryService;
+    private CompletedRunEvidenceQueryPort completedRunQuery;
     @Mock(answer = Answers.RETURNS_DEEP_STUBS)
     private R2dbcEntityTemplate entityTemplate;
 
@@ -57,17 +57,21 @@ class AgentDoctorServiceTest {
         properties.setEnabled(true);
         properties.setRepairProposalsEnabled(true);
         properties.setLoopSignalThreshold(4);
+        AtomicInteger idSequence = new AtomicInteger();
+        OrchestrationIdSource idSource = namespace -> UUID.nameUUIDFromBytes(
+                (namespace + ":" + idSequence.incrementAndGet()).getBytes(StandardCharsets.UTF_8));
         service = new AgentDoctorService(
                 scanRepository,
                 signalRepository,
                 diagnosisRepository,
                 repairRepository,
                 auditRepository,
-                trajectoryRepository,
-                trajectoryService,
+                completedRunQuery,
                 properties,
                 new ObjectMapper(),
-                entityTemplate
+                entityTemplate,
+                () -> Instant.parse("2026-07-03T12:00:00Z"),
+                idSource
         );
         lenient().when(entityTemplate.insert(AgentDoctorAuditEvent.class).using(any(AgentDoctorAuditEvent.class)))
                 .thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
@@ -83,15 +87,14 @@ class AgentDoctorServiceTest {
 
     @Test
     void runScanCreatesSignalsDiagnosesAndRepairProposalsFromRuntimeTrajectory() {
-        AgentRuntimeTrajectory trajectory = trajectory(true, 36);
-        when(trajectoryRepository.findAll()).thenReturn(Flux.just(trajectory));
-        when(trajectoryService.parseTrace(trajectory)).thenReturn(List.of(
+        CompletedRunEvidence trajectory = trajectory(true, 36, Instant.parse("2026-07-03T08:00:00Z"), List.of(
                 Map.of("capabilityName", "CALL_RAG", "event", "tool_failure", "message", "schema error"),
                 Map.of("capabilityName", "CALL_RAG", "event", "tool_failure", "message", "schema error"),
                 Map.of("capabilityName", "CALL_RAG", "event", "tool_failure", "message", "schema error"),
                 Map.of("capabilityName", "CALL_RAG", "event", "tool_failure", "message", "schema error"),
                 Map.of("event", "prompt_boundary", "message", "blocked by policy")
         ));
+        when(completedRunQuery.search(any())).thenReturn(Flux.just(trajectory));
         AtomicReference<List<AgentHealthSignal>> savedSignals = new AtomicReference<>(List.of());
         AtomicReference<List<AgentDiagnosis>> savedDiagnoses = new AtomicReference<>(List.of());
         AtomicReference<List<AgentRepairProposal>> savedRepairs = new AtomicReference<>(List.of());
@@ -122,6 +125,9 @@ class AgentDoctorServiceTest {
 
         StepVerifier.create(service.runScan(request))
                 .assertNext(scan -> {
+                    assertThat(scan.getId()).isEqualTo(UUID.nameUUIDFromBytes(
+                            "doctor-scan:1".getBytes(StandardCharsets.UTF_8)));
+                    assertThat(scan.getCreatedAt()).isEqualTo(Instant.parse("2026-07-03T12:00:00Z"));
                     assertThat(scan.getSignalCount()).isGreaterThanOrEqualTo(4);
                     assertThat(scan.getDiagnosisCount()).isGreaterThanOrEqualTo(3);
                     assertThat(scan.getScoreJson()).contains("overall");
@@ -182,16 +188,14 @@ class AgentDoctorServiceTest {
         diagnosis.setSeverity(HealthSignalSeverity.ERROR.name());
         diagnosis.setCreatedAt(Instant.parse("2026-07-03T09:05:00Z"));
         diagnosis.setUpdatedAt(Instant.parse("2026-07-03T09:05:00Z"));
-        AgentRuntimeTrajectory cleanTrajectory = trajectory(false, 3);
-        cleanTrajectory.setCreatedAt(Instant.now());
+        CompletedRunEvidence cleanTrajectory = trajectory(false, 3, Instant.now(), List.of(
+                Map.of("event", "evidence", "source", "post-repair verification")
+        ));
 
         when(diagnosisRepository.findById(diagnosisId)).thenReturn(Mono.just(diagnosis));
         when(scanRepository.findById(baselineScanId)).thenReturn(Mono.just(baselineScan));
         when(diagnosisRepository.save(any(AgentDiagnosis.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
-        when(trajectoryRepository.findAll()).thenReturn(Flux.just(cleanTrajectory));
-        when(trajectoryService.parseTrace(cleanTrajectory)).thenReturn(List.of(
-                Map.of("event", "evidence", "source", "post-repair verification")
-        ));
+        when(completedRunQuery.search(any())).thenReturn(Flux.just(cleanTrajectory));
 
         StepVerifier.create(service.verifyDiagnosis(diagnosisId, "reviewer", "verify after repair"))
                 .assertNext(response -> {
@@ -226,19 +230,17 @@ class AgentDoctorServiceTest {
         diagnosis.setSeverity(HealthSignalSeverity.ERROR.name());
         diagnosis.setCreatedAt(Instant.parse("2026-07-03T09:05:00Z"));
         diagnosis.setUpdatedAt(Instant.parse("2026-07-03T09:05:00Z"));
-        AgentRuntimeTrajectory failedTrajectory = trajectory(true, 42);
-        failedTrajectory.setCreatedAt(Instant.now());
-
-        when(diagnosisRepository.findById(diagnosisId)).thenReturn(Mono.just(diagnosis));
-        when(scanRepository.findById(baselineScanId)).thenReturn(Mono.just(baselineScan));
-        when(diagnosisRepository.save(any(AgentDiagnosis.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
-        when(trajectoryRepository.findAll()).thenReturn(Flux.just(failedTrajectory));
-        when(trajectoryService.parseTrace(failedTrajectory)).thenReturn(List.of(
+        CompletedRunEvidence failedTrajectory = trajectory(true, 42, Instant.now(), List.of(
                 Map.of("capabilityName", "CALL_RAG", "event", "tool_failure", "message", "schema error"),
                 Map.of("capabilityName", "CALL_RAG", "event", "tool_failure", "message", "schema error"),
                 Map.of("capabilityName", "CALL_RAG", "event", "tool_failure", "message", "schema error"),
                 Map.of("capabilityName", "CALL_RAG", "event", "tool_failure", "message", "schema error")
         ));
+
+        when(diagnosisRepository.findById(diagnosisId)).thenReturn(Mono.just(diagnosis));
+        when(scanRepository.findById(baselineScanId)).thenReturn(Mono.just(baselineScan));
+        when(diagnosisRepository.save(any(AgentDiagnosis.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        when(completedRunQuery.search(any())).thenReturn(Flux.just(failedTrajectory));
 
         StepVerifier.create(service.verifyDiagnosis(diagnosisId, "reviewer", "verify after repair"))
                 .assertNext(response -> {
@@ -253,15 +255,34 @@ class AgentDoctorServiceTest {
                 .verifyComplete();
     }
 
-    private AgentRuntimeTrajectory trajectory(boolean containsError, int eventCount) {
-        AgentRuntimeTrajectory trajectory = new AgentRuntimeTrajectory();
-        trajectory.setId(UUID.randomUUID());
-        trajectory.setInteractionMode("AGENT");
-        trajectory.setStatus(containsError ? "FAILED" : "SUCCESS");
-        trajectory.setContainsError(containsError);
-        trajectory.setEventCount(eventCount);
-        trajectory.setCreatedAt(Instant.parse("2026-07-03T08:00:00Z"));
-        return trajectory;
+    private CompletedRunEvidence trajectory(
+            boolean containsError,
+            int eventCount,
+            Instant createdAt,
+            List<Map<String, Object>> trace
+    ) {
+        return new CompletedRunEvidence(
+                UUID.randomUUID(),
+                null,
+                null,
+                "AGENT",
+                containsError ? "FAILED" : "SUCCESS",
+                eventCount,
+                "",
+                containsError,
+                "",
+                "",
+                createdAt,
+                trace,
+                "REAL",
+                "VERIFIED",
+                "a".repeat(64),
+                false,
+                true,
+                null,
+                null,
+                Map.of()
+        );
     }
 
     private AgentHealthScan scan(

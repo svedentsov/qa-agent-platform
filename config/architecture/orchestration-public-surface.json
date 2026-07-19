@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 2,
+  "capturedOn": "2026-07-14",
+  "sourceRoot": "src/main/java",
+  "moduleOwnershipManifest": "config/architecture/orchestration-module-ownership.json",
+  "hashAlgorithm": "SHA-256 of sorted binary-qualified names of all effectively public top-level and nested types joined by LF",
+  "reviewedContext": {
+    "previousPublicTypeLimit": 744,
+    "currentOrchestrationPublicTypes": 1988,
+    "reviewedOn": "2026-07-19",
+    "changeSummary": "Exact JavaParser inventory reviewed after adding the process-local assistant authorization lease registry and the assistant stream cancellation endpoint contract: assistant-contract=76, qa-workspace=50, root-runtime=1510 and root-application=295; each changed group is pinned by its SHA-256 fingerprint.",
+    "reason": "Схема v2 учитывает не только верхнеуровневые типы, но и доступные извне вложенные записи, перечисления, интерфейсы, классы и аннотации. Это включает публичные договоры J1 и устраняет слепую зону прежнего подсчёта.",
+    "changeRule": "Добавление, удаление, переименование, изменение вложенности или смена владельца любого доступного извне типа требует отдельного проверенного изменения манифеста."
+  },
+  "exportedApiOwners": {
+    "assistant-contract": {
+      "projectPath": ":",
+      "teamOwner": "assistant-contract-owner",
+      "reviewReason": "Устойчивые договоры, используемые за пределами реализации оркестрации.",
+      "packages": [
+        "com.svedentsov.qa.assistant.contract",
+        "com.svedentsov.qa.assistant.contract.generated"
+      ],
+      "publicTypeCount": 76,
+      "publicTypeSha256": "ec30c33f5d1085b3aeb9131fd8dc2d91d07d9050a39419cec82dd42a638ad416"
+    },
+    "runtime-kernel": {
+      "projectPath": ":",
+      "teamOwner": "runtime-kernel-owner",
+      "reviewReason": "Детерминированный автомат состояний и договоры времени, идентификаторов и повторов.",
+      "packages": [
+        "com.svedentsov.qa.orchestration.determinism",
+        "com.svedentsov.qa.orchestration.runtime.state"
+      ],
+      "publicTypeCount": 14,
+      "publicTypeSha256": "8bf16e5deb1d1a1e6b2ca2894f3f4b319e57b4caadb33150a9fc77ff8c767a0e"
+    },
+    "capability-spi": {
+      "projectPath": ":",
+      "teamOwner": "capability-contract-owner",
+      "reviewReason": "Типизированные договоры возможностей и совместимые типы для адаптеров среды выполнения.",
+      "packages": [
+        "com.svedentsov.qa.orchestration.capability.spi",
+        "com.svedentsov.qa.orchestration.runtime.capability",
+        "com.svedentsov.qa.orchestration.runtime.capability.spi"
+      ],
+      "publicTypeCount": 12,
+      "publicTypeSha256": "7e4c5bb03dfba1d52ebd6b4de186491f30a36f5d78c06e66ebede83450ff6c51"
+    },
+    "governance": {
+      "projectPath": ":",
+      "teamOwner": "governance-security-owner",
+      "reviewReason": "Договоры пробного включения, подтверждения, аварийной остановки и отката.",
+      "packages": [
+        "com.svedentsov.qa.orchestration.runtime.improvement.canary"
+      ],
+      "publicTypeCount": 55,
+      "publicTypeSha256": "06333486481962cd993122a09809f69c412d69804ffae2333aae5cd5c2b7d788"
+    },
+    "durable-execution": {
+      "projectPath": ":",
+      "teamOwner": "durable-execution-owner",
+      "reviewReason": "Договоры очередей, аренды, повторов, сверки и защиты от повторного действия.",
+      "packages": [
+        "com.svedentsov.qa.orchestration.durability"
+      ],
+      "publicTypeCount": 23,
+      "publicTypeSha256": "42ad699c3b8586209cea5c6b99c72c788c4c49ded5f9c4951783acba75b70bd3"
+    },
+    "grounding": {
+      "projectPath": ":",
+      "teamOwner": "grounding-evidence-owner",
+      "reviewReason": "Договоры утверждений, цитат и оценки доверия, свежести и противоречий.",
+      "packages": [
+        "com.svedentsov.qa.orchestration.runtime.grounding"
+      ],
+      "publicTypeCount": 16,
+      "publicTypeSha256": "ef8f647511b4350ea262474724674da82aa71cf84128e7f46dc338aeee6c32e6"
+    },
+    "qa-workspace": {
+      "projectPath": ":",
+      "teamOwner": "qa-journey-owner",
+      "reviewReason": "Единые сценарии помощника тестировщика, границы и проверки J1-J8.",
+      "packages": [
+        "com.svedentsov.qa.orchestration.runtime.workspace.journey.qaassistant"
+      ],
+      "publicTypeCount": 50,
+      "publicTypeSha256": "fcc882f24d130a5ba6f4408f0051b374198d33e21094d19d06c51b3fbe33fd1b"
+    },
+    "assistant-improvement": {
+      "projectPath": ":",
+      "teamOwner": "learning-governance-owner",
+      "reviewReason": "Проверяемые входы улучшения, свидетельства и договоры обмена данными.",
+      "packages": [
+        "com.svedentsov.qa.orchestration.improvement.codec",
+        "com.svedentsov.qa.orchestration.improvement.contract"
+      ],
+      "publicTypeCount": 13,
+      "publicTypeSha256": "be22c4d8034c173c103a9a335976666bb8ee3f95a137462b741da9cf5babe686"
+    }
+  },
+  "internalPublicSurface": {
+    "root-runtime": {
+      "projectPath": ":",
+      "teamOwner": "runtime-implementation-owner",
+      "packagePrefix": "com.svedentsov.qa.orchestration.runtime",
+      "publicTypeCount": 1510,
+      "maxPublicTypes": 1510,
+      "publicTypeSha256": "220e4bbb80d4f3e2b8a9d77de3a60be967018f4ed0234fa800fce380fa5f6cc0"
+    },
+    "root-application": {
+      "projectPath": ":",
+      "teamOwner": "qa-platform-application-owner",
+      "packagePrefix": "com.svedentsov.qa.orchestration",
+      "excludedPackagePrefix": "com.svedentsov.qa.orchestration.runtime",
+      "publicTypeCount": 295,
+      "maxPublicTypes": 295,
+      "publicTypeSha256": "6cca6447709463b376c8436e2ad1379e484cf2d1349e289337e9995397e81bfe"
+    }
+  }
+}

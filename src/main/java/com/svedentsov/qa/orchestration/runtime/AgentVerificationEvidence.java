@@ -11,17 +11,17 @@ import java.util.Map;
  * пометить ответ как свежий, устаревший или еще не проверенный без повторной передачи сырого контента.</p>
  */
 public record AgentVerificationEvidence(
-        String evidenceId,
-        AgentVerificationEvidenceStatus status,
-        String subjectType,
-        String subjectId,
-        String subjectVersion,
-        String referenceSetHash,
-        String verificationHash,
-        String staleReason,
-        List<String> relatedReferenceIds,
-        Instant createdAt,
-        Instant updatedAt
+    String evidenceId,
+    AgentVerificationEvidenceStatus status,
+    String subjectType,
+    String subjectId,
+    String subjectVersion,
+    String referenceSetHash,
+    String verificationHash,
+    String staleReason,
+    List<String> relatedReferenceIds,
+    Instant createdAt,
+    Instant updatedAt
 ) {
 
     public AgentVerificationEvidence {

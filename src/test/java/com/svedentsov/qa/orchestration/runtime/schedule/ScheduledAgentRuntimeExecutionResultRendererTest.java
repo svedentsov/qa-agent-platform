@@ -29,7 +29,9 @@ class ScheduledAgentRuntimeExecutionResultRendererTest {
                         "Готово",
                         false,
                         List.of(new AgentRuntimeObservation("CALL_RAG", AgentRuntimeObservation.Status.SUCCESS, "OK", Map.of())),
-                        List.of(Map.of("event", "agent_runtime_started"))
+                        List.of(Map.of("event", "agent_runtime_started")),
+                        null,
+                        java.util.List.of()
                 ),
                 Map.of("scheduledCatchupPolicy", "skip_late_duplicate_tick")
         );
@@ -44,6 +46,7 @@ class ScheduledAgentRuntimeExecutionResultRendererTest {
                 .containsEntry("scheduledJobId", 42L)
                 .containsEntry("runtimeRunId", runId.toString())
                 .containsEntry("completed", true)
+                .containsEntry("runtimeStatus", "COMPLETED")
                 .containsEntry("observationCount", 1)
                 .containsEntry("scheduledCatchupPolicy", "skip_late_duplicate_tick");
     }
@@ -54,22 +57,26 @@ class ScheduledAgentRuntimeExecutionResultRendererTest {
                 startedAt(),
                 job(43L),
                 UUID.randomUUID(),
-                new AgentRuntimeResult("", false, List.of(), List.of()),
+                new AgentRuntimeResult("", false, List.of(), List.of(),
+                null,
+                java.util.List.of()),
                 Map.of()
         );
         JobExecutionResult incomplete = ScheduledAgentRuntimeExecutionResultRenderer.fromRuntimeResult(
                 startedAt(),
                 job(44L),
                 UUID.randomUUID(),
-                new AgentRuntimeResult("Резервный ответ", true, List.of(), List.of()),
+                new AgentRuntimeResult("Резервный ответ", true, List.of(), List.of(),
+                null,
+                java.util.List.of()),
                 Map.of()
         );
 
         assertThat(emptyAnswer.success()).isFalse();
-        assertThat(emptyAnswer.failureType()).isEqualTo("INCOMPLETE_RUNTIME_RESULT");
+        assertThat(emptyAnswer.failureType()).isEqualTo("AGENT_RUNTIME_INCOMPLETE");
         assertThat(emptyAnswer.message()).isEqualTo("Агентский режим завершился без полного планового результата.");
         assertThat(incomplete.success()).isFalse();
-        assertThat(incomplete.failureType()).isEqualTo("INCOMPLETE_RUNTIME_RESULT");
+        assertThat(incomplete.failureType()).isEqualTo("AGENT_RUNTIME_INCOMPLETE");
     }
 
     @Test
@@ -154,7 +161,9 @@ class ScheduledAgentRuntimeExecutionResultRendererTest {
                                         "content", "raw token=" + secret,
                                         "token", secret
                                 )
-                        ))
+                        )),
+                        null,
+                        java.util.List.of()
                 ),
                 Map.of("scheduledSecret", secret)
         );

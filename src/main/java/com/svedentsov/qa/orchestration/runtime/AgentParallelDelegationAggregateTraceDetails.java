@@ -11,20 +11,20 @@ import java.util.UUID;
  * Типизированная модель трассы для агрегированного наблюдения параллельной делегации.
  */
 record AgentParallelDelegationAggregateTraceDetails(
-        UUID parentExecutionId,
-        List<String> targets,
-        List<AgentRuntimeObservation> observations,
-        boolean approvalSatisfied,
-        @Nullable String approvalId,
-        int subtaskLength
+    UUID parentExecutionId,
+    List<String> targets,
+    List<AgentRuntimeObservation> observations,
+    boolean approvalSatisfied,
+    @Nullable String approvalId,
+    int subtaskLength
 ) {
 
     AgentParallelDelegationAggregateTraceDetails {
         targets = targets == null
-                ? List.of()
-                : targets.stream()
-                        .map(AgentRuntimeTraceTarget::safe)
-                        .toList();
+            ? List.of()
+            : targets.stream()
+            .map(AgentRuntimeTraceTarget::safe)
+            .toList();
         observations = List.copyOf(observations == null ? List.of() : observations);
         approvalId = approvalId == null ? null : AgentRuntimeRedactor.redactText(approvalId);
         subtaskLength = Math.max(0, subtaskLength);
@@ -48,8 +48,8 @@ record AgentParallelDelegationAggregateTraceDetails(
         details.put("parentExecutionId", id(parentExecutionId));
         details.put("approvalSatisfied", approvalSatisfied);
         details.put("childResults", observations.stream()
-                .map(observation -> new AgentParallelDelegationChildTraceDetails(observation).toMap())
-                .toList());
+            .map(observation -> new AgentParallelDelegationChildTraceDetails(observation).toMap())
+            .toList());
         details.put("subtaskLength", subtaskLength);
         details.putAll(new AgentDelegationParentTraceDetails(false, true).toMap());
         if (approvalId != null && !approvalId.isBlank()) {
@@ -60,20 +60,20 @@ record AgentParallelDelegationAggregateTraceDetails(
 
     private long successCount() {
         return observations.stream()
-                .filter(observation -> observation.status() == AgentRuntimeObservation.Status.SUCCESS)
-                .count();
+            .filter(observation -> observation.status() == AgentRuntimeObservation.Status.SUCCESS)
+            .count();
     }
 
     private long pendingCount() {
         return observations.stream()
-                .filter(observation -> observation.status() == AgentRuntimeObservation.Status.PENDING_APPROVAL)
-                .count();
+            .filter(observation -> observation.status() == AgentRuntimeObservation.Status.PENDING_APPROVAL)
+            .count();
     }
 
     private long failureCount() {
         return observations.stream()
-                .filter(observation -> observation.status() == AgentRuntimeObservation.Status.FAILURE)
-                .count();
+            .filter(observation -> observation.status() == AgentRuntimeObservation.Status.FAILURE)
+            .count();
     }
 
     private String id(UUID value) {

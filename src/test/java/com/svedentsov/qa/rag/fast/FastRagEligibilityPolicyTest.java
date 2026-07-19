@@ -159,6 +159,18 @@ class FastRagEligibilityPolicyTest {
     }
 
     @Test
+    void explicitSourceCannotBeRejectedByIntentLexicon() {
+        RagQueryRequest request = request("Дай информацию по ранее загруженному файлу");
+
+        assertThat(policy.decideExplicitSource(request))
+                .isEqualTo(new FastRagEligibilityPolicy.Decision(
+                        true,
+                        FastRagEligibilityPolicy.Route.EXPLICIT_SOURCE,
+                        FastRagEligibilityPolicy.Reason.ELIGIBLE_EXPLICIT_SOURCE
+                ));
+    }
+
+    @Test
     void stillRejectsLongUnscopedIndexedLookupAtGeneralLimit() {
         String query = "What owner is configured for the indexed payment refund policy? ".repeat(8);
 

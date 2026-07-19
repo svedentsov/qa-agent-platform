@@ -5,7 +5,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.orchestration.model.ComputableGraph;
-import com.svedentsov.qa.orchestration.dto.PromptUsageDto;
+import com.svedentsov.qa.assistant.contract.AssistantPromptUsage;
 import com.svedentsov.qa.rag.domain.model.QueryFormationStep;
 import com.svedentsov.qa.rag.domain.model.SourceCitation;
 import io.r2dbc.postgresql.codec.Json;
@@ -37,32 +37,7 @@ import java.util.Optional;
 
 @Slf4j
 @Configuration
-@EnableR2dbcRepositories(basePackages = {
-        "com.svedentsov.qa.chat.domain",
-        "com.svedentsov.qa.ingestion.domain",
-        "com.svedentsov.qa.monitoring.domain",
-        "com.svedentsov.qa.agent.metrics.domain",
-        "com.svedentsov.qa.agent.dynamic",
-        "com.svedentsov.qa.agent.finops.domain",
-        "com.svedentsov.qa.agent.history",
-        "com.svedentsov.qa.agent.orchestration.repository",
-        "com.svedentsov.qa.agent.pipelines.core.repository",
-        "com.svedentsov.qa.orchestration.runtime",
-        "com.svedentsov.qa.evaluation.domain",
-        "com.svedentsov.qa.shared.task",
-        "com.svedentsov.qa.web",
-        "com.svedentsov.qa.consciousness",
-        "com.svedentsov.qa.indexing",
-        "com.svedentsov.qa.shared.prompts.domain",
-        "com.svedentsov.qa.rag.cache",
-        "com.svedentsov.qa.shared.config.domain",
-        "com.svedentsov.qa.integrations.domain",
-        "com.svedentsov.qa.knowledge.domain",
-        "com.svedentsov.qa.knowledge.repository",
-        "com.svedentsov.qa.knowledge.traceability",
-        "com.svedentsov.qa.tms.domain",
-        "com.svedentsov.qa.tms.agent.domain.repository",
-        "com.svedentsov.qa.prompt.domain.repository"})
+@EnableR2dbcRepositories(basePackages = "com.svedentsov.qa")
 @EnableR2dbcAuditing(dateTimeProviderRef = "offsetDateTimeProvider")
 @EnableTransactionManagement
 @RequiredArgsConstructor
@@ -177,11 +152,11 @@ public class R2dbcPersistenceConfig {
 
     @WritingConverter
     @RequiredArgsConstructor
-    private static class ListPromptUsageToJsonConverter implements Converter<List<PromptUsageDto>, Json> {
+    private static class ListPromptUsageToJsonConverter implements Converter<List<AssistantPromptUsage>, Json> {
         private final ObjectMapper objectMapper;
 
         @Override
-        public Json convert(@NonNull List<PromptUsageDto> source) {
+        public Json convert(@NonNull List<AssistantPromptUsage> source) {
             try {
                 return Json.of(objectMapper.writeValueAsBytes(source));
             } catch (JsonProcessingException e) {
@@ -192,11 +167,11 @@ public class R2dbcPersistenceConfig {
 
     @ReadingConverter
     @RequiredArgsConstructor
-    private static class JsonToListPromptUsageConverter implements Converter<Json, List<PromptUsageDto>> {
+    private static class JsonToListPromptUsageConverter implements Converter<Json, List<AssistantPromptUsage>> {
         private final ObjectMapper objectMapper;
 
         @Override
-        public List<PromptUsageDto> convert(@NonNull Json source) {
+        public List<AssistantPromptUsage> convert(@NonNull Json source) {
             try {
                 String jsonString = source.asString();
                 if (jsonString == null || jsonString.isBlank()

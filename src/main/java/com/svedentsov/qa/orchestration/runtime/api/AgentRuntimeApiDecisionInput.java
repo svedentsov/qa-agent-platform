@@ -68,6 +68,10 @@ final class AgentRuntimeApiDecisionInput {
         return AgentRuntimeApiSupport.actor(actorUserId, actor, contextView);
     }
 
+    String authenticatedActor(ContextView contextView) {
+        return AgentRuntimeApiSupport.authenticatedActor(contextView);
+    }
+
     String comment() {
         return AgentRuntimeRequestInputValues.firstNonBlankOrNull(comment);
     }

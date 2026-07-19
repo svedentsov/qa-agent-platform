@@ -7,8 +7,11 @@ public enum AgentTaskStatus {
     QUEUED,
     CLAIMED,
     RUNNING,
+    WAITING_APPROVAL,
     SUCCEEDED,
     FAILED,
     BLOCKED,
-    CANCELLED
+    CANCELLED,
+    TIMED_OUT,
+    SKIPPED
 }

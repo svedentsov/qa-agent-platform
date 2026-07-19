@@ -6,14 +6,14 @@ import java.util.List;
  * Объяснимая оценка пригодности кандидата или навыка.
  */
 public record SkillQualityScore(
-        double usefulness,
-        double safety,
-        double freshness,
-        double reusePotential,
-        double duplicateRisk,
-        double evidenceStrength,
-        double overall,
-        List<String> reasons
+    double usefulness,
+    double safety,
+    double freshness,
+    double reusePotential,
+    double duplicateRisk,
+    double evidenceStrength,
+    double overall,
+    List<String> reasons
 ) {
     public SkillQualityScore {
         usefulness = SkillCuratorCollections.score(usefulness);

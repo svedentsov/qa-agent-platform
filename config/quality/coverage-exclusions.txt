@@ -1,0 +1,8 @@
+# ORCH-109, review 2026-07-12. Only transport DTOs and generated code may be excluded.
+# DTO-001: dedicated transport-only DTO package; no service, policy or state-machine code is allowed here.
+com/svedentsov/qa/orchestration/**/dto/**
+# DTO-002: API transport declarations whose type name explicitly contains Dto (including nested classes).
+com/svedentsov/qa/orchestration/**/api/*Dto*.class
+# GEN-001: machine-generated sources; hand-written adapters and mappings remain measured.
+com/svedentsov/qa/orchestration/**/generated/**
+com/svedentsov/qa/assistant/contract/generated/**

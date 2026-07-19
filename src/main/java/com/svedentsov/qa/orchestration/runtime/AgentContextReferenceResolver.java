@@ -1,20 +1,13 @@
 package com.svedentsov.qa.orchestration.runtime;
 
-import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
-
 import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.agent.openapi.api.dto.OpenApiSourceRequest;
 import com.svedentsov.qa.orchestration.context.AgentWorkflowContextEnricher;
 import com.svedentsov.qa.orchestration.dto.UniversalRequest;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
 import org.springframework.stereotype.Component;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -30,18 +23,18 @@ import java.util.regex.Pattern;
 public class AgentContextReferenceResolver {
 
     private static final String UUID_REGEX =
-            "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
+        "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
     private static final Pattern URL_PATTERN = Pattern.compile("https?://[^\\s<>)\\]\"']+");
     private static final Pattern TMS_TEST_CASE_PATH = Pattern.compile(
-            "(?i)(?:https?://[^\\s<>)\\]\"']+)?(?:/api/v1/tms/test-cases|/tms)/(" + UUID_REGEX + ")(?:/(?:edit|view))?"
+        "(?i)(?:https?://[^\\s<>)\\]\"']+)?(?:/api/v1/tms/test-cases|/tms)/(" + UUID_REGEX + ")(?:/(?:edit|view))?"
     );
 
     private final AgentContextReferenceFactory referenceFactory = new AgentContextReferenceFactory();
 
     public AgentContextReferences resolve(
-            UniversalRequest request,
-            AgentContext context,
-            AgentRuntimeIsolationEnvelope envelope
+        UniversalRequest request,
+        AgentContext context,
+        AgentRuntimeIsolationEnvelope envelope
     ) {
         if (request == null && context == null) {
             return AgentContextReferences.empty();
@@ -63,9 +56,9 @@ public class AgentContextReferenceResolver {
     }
 
     public AgentContextReferences resolveRuntimePayload(
-            UUID sessionId,
-            Map<String, Object> payload,
-            String retrievalMethod
+        UUID sessionId,
+        Map<String, Object> payload,
+        String retrievalMethod
     ) {
         Map<String, Object> safePayload = payload == null ? Map.of() : new LinkedHashMap<>(payload);
         AgentContext context = new AgentContext(sessionId, "", safePayload);
@@ -78,11 +71,11 @@ public class AgentContextReferenceResolver {
     }
 
     public AgentContextReferences resolveTaskBoardResult(
-            UUID sessionId,
-            UUID boardId,
-            UUID taskId,
-            String workerId,
-            Map<String, Object> resultPayload
+        UUID sessionId,
+        UUID boardId,
+        UUID taskId,
+        String workerId,
+        Map<String, Object> resultPayload
     ) {
         Map<String, Object> payload = new LinkedHashMap<>();
         if (boardId != null) {
@@ -103,9 +96,9 @@ public class AgentContextReferenceResolver {
     }
 
     public AgentContextReferences resolveTraceReferences(
-            UUID sessionId,
-            UUID taskId,
-            List<Map<String, Object>> trace
+        UUID sessionId,
+        UUID taskId,
+        List<Map<String, Object>> trace
     ) {
         Map<String, Object> seedPayload = new LinkedHashMap<>();
         if (taskId != null) {
@@ -129,10 +122,10 @@ public class AgentContextReferenceResolver {
     }
 
     private void addContextPayloadReferences(
-            List<AgentContextReference> references,
-            AgentContext context,
-            String ownerScope,
-            String retrievalMethod
+        List<AgentContextReference> references,
+        AgentContext context,
+        String ownerScope,
+        String retrievalMethod
     ) {
         if (context == null || context.payload() == null) {
             return;
@@ -141,10 +134,10 @@ public class AgentContextReferenceResolver {
     }
 
     private void addMapPayloadReferences(
-            List<AgentContextReference> references,
-            Map<String, Object> payload,
-            String ownerScope,
-            String retrievalMethod
+        List<AgentContextReference> references,
+        Map<String, Object> payload,
+        String ownerScope,
+        String retrievalMethod
     ) {
         if (payload == null || payload.isEmpty()) {
             return;
@@ -155,10 +148,10 @@ public class AgentContextReferenceResolver {
     }
 
     private void addSessionReference(
-            List<AgentContextReference> references,
-            UniversalRequest request,
-            AgentContext context,
-            String ownerScope
+        List<AgentContextReference> references,
+        UniversalRequest request,
+        AgentContext context,
+        String ownerScope
     ) {
         UUID sessionId = request == null ? null : request.sessionId();
         if (sessionId == null && context != null) {
@@ -168,43 +161,43 @@ public class AgentContextReferenceResolver {
             return;
         }
         references.add(referenceFactory.reference(
-                AgentContextReferenceType.SESSION,
-                sessionId.toString(),
-                "session:" + sessionId,
-                ownerScope,
-                "request-session",
-                AgentContextReferenceFactory.SECURITY_ALLOWED_REFERENCE_ONLY,
-                AgentContextReferenceMetadata.sessionScoped().toMap()
+            AgentContextReferenceType.SESSION,
+            sessionId.toString(),
+            "session:" + sessionId,
+            ownerScope,
+            "request-session",
+            AgentContextReferenceFactory.SECURITY_ALLOWED_REFERENCE_ONLY,
+            AgentContextReferenceMetadata.sessionScoped().toMap()
         ));
     }
 
     private void addUuidReferences(
-            List<AgentContextReference> references,
-            AgentContextReferenceType type,
-            List<UUID> ids,
-            String ownerScope
+        List<AgentContextReference> references,
+        AgentContextReferenceType type,
+        List<UUID> ids,
+        String ownerScope
     ) {
         if (ids == null || ids.isEmpty()) {
             return;
         }
         ids.stream()
-                .filter(id -> id != null)
-                .distinct()
-                .forEach(id -> references.add(referenceFactory.reference(
-                        type,
-                        id.toString(),
-                        referenceFactory.sourceUri(type, id.toString()),
-                        ownerScope,
-                        "explicit-request-id",
-                        AgentContextReferenceFactory.SECURITY_ALLOWED_EXPLICIT_ID,
-                        AgentContextReferenceMetadata.explicitRequestId().toMap()
-                )));
+            .filter(id -> id != null)
+            .distinct()
+            .forEach(id -> references.add(referenceFactory.reference(
+                type,
+                id.toString(),
+                referenceFactory.sourceUri(type, id.toString()),
+                ownerScope,
+                "explicit-request-id",
+                AgentContextReferenceFactory.SECURITY_ALLOWED_EXPLICIT_ID,
+                AgentContextReferenceMetadata.explicitRequestId().toMap()
+            )));
     }
 
     private void addOpenApiReference(
-            List<AgentContextReference> references,
-            UniversalRequest request,
-            String ownerScope
+        List<AgentContextReference> references,
+        UniversalRequest request,
+        String ownerScope
     ) {
         if (request == null || request.openApiSource() == null) {
             return;
@@ -213,13 +206,13 @@ public class AgentContextReferenceResolver {
             String value = referenceFactory.safeText(byUrl.value());
             if (!value.isBlank()) {
                 references.add(referenceFactory.reference(
-                        AgentContextReferenceType.URL,
-                        referenceFactory.sha256("url:" + value).substring(0, 16),
-                        value,
-                        ownerScope,
-                        "openapi-url",
-                        AgentContextReferenceFactory.SECURITY_ALLOWED_REFERENCE_ONLY,
-                        AgentContextReferenceMetadata.openApiSource().toMap()
+                    AgentContextReferenceType.URL,
+                    referenceFactory.sha256("url:" + value).substring(0, 16),
+                    value,
+                    ownerScope,
+                    "openapi-url",
+                    AgentContextReferenceFactory.SECURITY_ALLOWED_REFERENCE_ONLY,
+                    AgentContextReferenceMetadata.openApiSource().toMap()
                 ));
             }
             return;
@@ -228,42 +221,42 @@ public class AgentContextReferenceResolver {
             String value = referenceFactory.safeText(byContent.value());
             if (!value.isBlank()) {
                 references.add(referenceFactory.reference(
-                        AgentContextReferenceType.INLINE_CONTEXT,
-                        referenceFactory.sha256("openapi-content:" + value).substring(0, 16),
-                        "inline:openapi-content",
-                        ownerScope,
-                        "openapi-inline-content",
-                        AgentContextReferenceFactory.SECURITY_ALLOWED_INLINE_HASH_ONLY,
-                        AgentContextReferenceMetadata.openApiInlineContent().toMap()
+                    AgentContextReferenceType.INLINE_CONTEXT,
+                    referenceFactory.sha256("openapi-content:" + value).substring(0, 16),
+                    "inline:openapi-content",
+                    ownerScope,
+                    "openapi-inline-content",
+                    AgentContextReferenceFactory.SECURITY_ALLOWED_INLINE_HASH_ONLY,
+                    AgentContextReferenceMetadata.openApiInlineContent().toMap()
                 ));
             }
         }
     }
 
     private void addInlineContextReference(
-            List<AgentContextReference> references,
-            UniversalRequest request,
-            String ownerScope
+        List<AgentContextReference> references,
+        UniversalRequest request,
+        String ownerScope
     ) {
         if (request == null || request.context() == null || request.context().isBlank()) {
             return;
         }
         String context = referenceFactory.safeText(request.context());
         references.add(referenceFactory.reference(
-                AgentContextReferenceType.INLINE_CONTEXT,
-                referenceFactory.sha256("inline-context:" + context).substring(0, 16),
-                "inline:user-context",
-                ownerScope,
-                "explicit-inline-context",
-                AgentContextReferenceFactory.SECURITY_ALLOWED_INLINE_HASH_ONLY,
-                AgentContextReferenceMetadata.inlineContext(context.length()).toMap()
+            AgentContextReferenceType.INLINE_CONTEXT,
+            referenceFactory.sha256("inline-context:" + context).substring(0, 16),
+            "inline:user-context",
+            ownerScope,
+            "explicit-inline-context",
+            AgentContextReferenceFactory.SECURITY_ALLOWED_INLINE_HASH_ONLY,
+            AgentContextReferenceMetadata.inlineContext(context.length()).toMap()
         ));
     }
 
     private void addRequestTextLinkReferences(
-            List<AgentContextReference> references,
-            UniversalRequest request,
-            String ownerScope
+        List<AgentContextReference> references,
+        UniversalRequest request,
+        String ownerScope
     ) {
         if (request == null) {
             return;
@@ -273,10 +266,10 @@ public class AgentContextReferenceResolver {
     }
 
     private void addRequestTextLinkReferences(
-            List<AgentContextReference> references,
-            String value,
-            String ownerScope,
-            String sourceField
+        List<AgentContextReference> references,
+        String value,
+        String ownerScope,
+        String sourceField
     ) {
         if (value == null || value.isBlank()) {
             return;
@@ -292,34 +285,34 @@ public class AgentContextReferenceResolver {
                 continue;
             }
             references.add(referenceFactory.reference(
-                    AgentContextReferenceType.URL,
-                    url,
-                    url,
-                    ownerScope,
-                    "request-text-link",
-                    AgentContextReferenceFactory.SECURITY_ALLOWED_REFERENCE_ONLY,
-                    AgentContextReferenceMetadata.requestTextLink(sourceField, "url").toMap()
+                AgentContextReferenceType.URL,
+                url,
+                url,
+                ownerScope,
+                "request-text-link",
+                AgentContextReferenceFactory.SECURITY_ALLOWED_REFERENCE_ONLY,
+                AgentContextReferenceMetadata.requestTextLink(sourceField, "url").toMap()
             ));
         }
     }
 
     private void addTmsTestCaseReference(
-            List<AgentContextReference> references,
-            String testCaseId,
-            String ownerScope,
-            String sourceField
+        List<AgentContextReference> references,
+        String testCaseId,
+        String ownerScope,
+        String sourceField
     ) {
         if (testCaseId == null || testCaseId.isBlank()) {
             return;
         }
         references.add(referenceFactory.reference(
-                AgentContextReferenceType.TMS_TEST_CASE,
-                testCaseId,
-                referenceFactory.sourceUri(AgentContextReferenceType.TMS_TEST_CASE, testCaseId),
-                ownerScope,
-                "request-text-link",
-                AgentContextReferenceFactory.SECURITY_ALLOWED_REFERENCE_ONLY,
-                AgentContextReferenceMetadata.requestTextLink(sourceField, "tms_test_case").toMap()
+            AgentContextReferenceType.TMS_TEST_CASE,
+            testCaseId,
+            referenceFactory.sourceUri(AgentContextReferenceType.TMS_TEST_CASE, testCaseId),
+            ownerScope,
+            "request-text-link",
+            AgentContextReferenceFactory.SECURITY_ALLOWED_REFERENCE_ONLY,
+            AgentContextReferenceMetadata.requestTextLink(sourceField, "tms_test_case").toMap()
         ));
     }
 
@@ -339,13 +332,13 @@ public class AgentContextReferenceResolver {
     }
 
     private void addKnowledgeContextReferences(
-            List<AgentContextReference> references,
-            AgentContext context,
-            String ownerScope
+        List<AgentContextReference> references,
+        AgentContext context,
+        String ownerScope
     ) {
         Object knowledgeContext = context == null || context.payload() == null
-                ? null
-                : context.payload().get(AgentWorkflowContextEnricher.KNOWLEDGE_CONTEXT_KEY);
+            ? null
+            : context.payload().get(AgentWorkflowContextEnricher.KNOWLEDGE_CONTEXT_KEY);
         if (!(knowledgeContext instanceof Map<?, ?> knowledgeMap)) {
             return;
         }
@@ -366,27 +359,27 @@ public class AgentContextReferenceResolver {
             String sourceUri = referenceFactory.sourceUri(type, sourceId);
             String securityDecision = referenceFactory.securityDecision(type, sourceUri, sourceId);
             references.add(referenceFactory.reference(
-                    type,
-                    sourceId,
-                    sourceUri,
-                    ownerScope,
-                    "explicit-context-enricher",
-                    securityDecision,
-                    AgentContextReferenceMetadata.knowledgeSource(
-                            source.value("ordinal"),
-                            source.value("docType"),
-                            source.value("chunkId")
-                    ).toMap()
+                type,
+                sourceId,
+                sourceUri,
+                ownerScope,
+                "explicit-context-enricher",
+                securityDecision,
+                AgentContextReferenceMetadata.knowledgeSource(
+                    source.value("ordinal"),
+                    source.value("docType"),
+                    source.value("chunkId")
+                ).toMap()
             ));
         }
     }
 
     private void addPayloadReference(
-            List<AgentContextReference> references,
-            AgentContext context,
-            String payloadKey,
-            AgentContextReferenceType type,
-            String ownerScope
+        List<AgentContextReference> references,
+        AgentContext context,
+        String payloadKey,
+        AgentContextReferenceType type,
+        String ownerScope
     ) {
         if (context == null || context.payload() == null) {
             return;
@@ -395,29 +388,29 @@ public class AgentContextReferenceResolver {
     }
 
     private void addPayloadReference(
-            List<AgentContextReference> references,
-            Map<String, Object> payload,
-            AgentContextPayloadReferenceKey payloadKey,
-            String ownerScope,
-            String retrievalMethod
+        List<AgentContextReference> references,
+        Map<String, Object> payload,
+        AgentContextPayloadReferenceKey payloadKey,
+        String ownerScope,
+        String retrievalMethod
     ) {
         addPayloadReference(
-                references,
-                payload,
-                payloadKey.payloadKey(),
-                payloadKey.referenceType(),
-                ownerScope,
-                retrievalMethod
+            references,
+            payload,
+            payloadKey.payloadKey(),
+            payloadKey.referenceType(),
+            ownerScope,
+            retrievalMethod
         );
     }
 
     private void addPayloadReference(
-            List<AgentContextReference> references,
-            Map<String, Object> payload,
-            String payloadKey,
-            AgentContextReferenceType type,
-            String ownerScope,
-            String retrievalMethod
+        List<AgentContextReference> references,
+        Map<String, Object> payload,
+        String payloadKey,
+        AgentContextReferenceType type,
+        String ownerScope,
+        String retrievalMethod
     ) {
         if (payload == null) {
             return;
@@ -429,20 +422,20 @@ public class AgentContextReferenceResolver {
         }
         sourceId = sourceId.trim();
         references.add(referenceFactory.reference(
-                type,
-                sourceId,
-                referenceFactory.sourceUri(type, sourceId),
-                ownerScope,
-                retrievalMethod,
-                AgentContextReferenceFactory.SECURITY_ALLOWED_REFERENCE_ONLY,
-                AgentContextReferenceMetadata.payloadKey(payloadKey).toMap()
+            type,
+            sourceId,
+            referenceFactory.sourceUri(type, sourceId),
+            ownerScope,
+            retrievalMethod,
+            AgentContextReferenceFactory.SECURITY_ALLOWED_REFERENCE_ONLY,
+            AgentContextReferenceMetadata.payloadKey(payloadKey).toMap()
         ));
     }
 
     private void addExistingTraceReferences(
-            List<AgentContextReference> references,
-            Object value,
-            String ownerScope
+        List<AgentContextReference> references,
+        Object value,
+        String ownerScope
     ) {
         AgentContextReferencePayloadView referenceSet = AgentContextReferencePayloadView.from(value);
         Object rawReferences = referenceSet.value("references");
@@ -460,23 +453,23 @@ public class AgentContextReferenceResolver {
             }
             AgentContextReferenceType type = referenceFactory.referenceType(referenceFactory.stringValue(raw.value("type")));
             String referenceId = referenceFactory.fallback(referenceFactory.stringValue(raw.value("referenceId")),
-                    "ctxref-" + referenceFactory.sha256("trace-reference:" + sourceId).substring(0, 16));
+                "ctxref-" + referenceFactory.sha256("trace-reference:" + sourceId).substring(0, 16));
             String sourceUri = referenceFactory.fallback(referenceFactory.stringValue(raw.value("sourceUri")), referenceFactory.sourceUri(type, sourceId));
             String contentHash = referenceFactory.fallback(referenceFactory.stringValue(raw.value("contentHash")), referenceFactory.sha256(type.name() + "|" + sourceId + "|" + sourceUri));
             String version = referenceFactory.fallback(referenceFactory.stringValue(raw.value("version")), "sha256:" + referenceFactory.sha256(sourceId + "|" + sourceUri).substring(0, 16));
             String retrievalMethod = referenceFactory.fallback(referenceFactory.stringValue(raw.value("retrievalMethod")), "trajectory-trace-reference");
             String securityDecision = referenceFactory.fallback(referenceFactory.stringValue(raw.value("securityDecision")), AgentContextReferenceFactory.SECURITY_ALLOWED_REFERENCE_ONLY);
             references.add(new AgentContextReference(
-                    referenceId,
-                    type,
-                    referenceFactory.fallback(referenceFactory.stringValue(raw.value("ownerScope")), ownerScope),
-                    sourceId,
-                    sourceUri,
-                    contentHash,
-                    version,
-                    retrievalMethod,
-                    securityDecision,
-                    raw.mapValue("metadata")
+                referenceId,
+                type,
+                referenceFactory.fallback(referenceFactory.stringValue(raw.value("ownerScope")), ownerScope),
+                sourceId,
+                sourceUri,
+                contentHash,
+                version,
+                retrievalMethod,
+                securityDecision,
+                raw.mapValue("metadata")
             ));
         }
     }

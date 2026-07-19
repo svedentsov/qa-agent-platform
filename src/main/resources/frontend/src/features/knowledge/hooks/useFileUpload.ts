@@ -74,7 +74,8 @@ export function useFileUpload() {
             await queryClient.invalidateQueries({ queryKey: ['space-files', spaceId] });
         }
 
-        setTimeout(() => setUploads(prev => prev.filter(u => u.status !== 'success' && u.status !== 'error')), 5000);
+        // Successful rows are transient. Failed rows stay until the user dismisses or retries them.
+        setTimeout(() => setUploads(prev => prev.filter(u => u.status !== 'success')), 5000);
 
         return { successful, failed };
     };
@@ -82,6 +83,9 @@ export function useFileUpload() {
     return {
         uploads,
         uploadFilesAsync,
+        dismissUpload: (uploadId: string) => {
+            setUploads(prev => prev.filter(upload => upload.id !== uploadId));
+        },
         isUploading: singleUploadMutation.isPending || uploads.some(u => ['pending', 'uploading'].includes(u.status)),
     };
 }

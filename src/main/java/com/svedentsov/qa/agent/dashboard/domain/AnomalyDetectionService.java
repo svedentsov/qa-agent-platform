@@ -36,7 +36,10 @@ public class AnomalyDetectionService {
      * Запись метрики и проверка на аномалию
      */
     public Mono<AnomalyResult> checkForAnomaly(String agentId, String metricName, double value) {
-        return Mono.fromCallable(() -> {
+        return Mono.fromCallable(() -> detectAnomaly(agentId, metricName, value));
+    }
+
+    private AnomalyResult detectAnomaly(String agentId, String metricName, double value) {
             String key = agentId + ":" + metricName;
 
             // Добавляем значение в недавние метрики
@@ -82,7 +85,6 @@ public class AnomalyDetectionService {
                     .metricName(metricName)
                     .currentValue(value)
                     .build();
-        });
     }
 
     /**
@@ -121,7 +123,7 @@ public class AnomalyDetectionService {
                 .average();
 
         if (avgLatency.isPresent()) {
-            AnomalyResult result = checkForAnomaly(agentId, "latency", avgLatency.getAsDouble()).block();
+            AnomalyResult result = detectAnomaly(agentId, "latency", avgLatency.getAsDouble());
             if (result != null && result.isAnomaly()) {
                 anomalies.add(result);
             }
@@ -140,7 +142,7 @@ public class AnomalyDetectionService {
 
         double errorRate = (double) failed / events.size() * 100;
 
-        AnomalyResult result = checkForAnomaly(agentId, "error_rate", errorRate).block();
+        AnomalyResult result = detectAnomaly(agentId, "error_rate", errorRate);
         if (result != null && result.isAnomaly()) {
             anomalies.add(result);
         }
@@ -156,7 +158,7 @@ public class AnomalyDetectionService {
                 .average();
 
         if (avgTokens.isPresent()) {
-            AnomalyResult result = checkForAnomaly(agentId, "token_usage", avgTokens.getAsDouble()).block();
+            AnomalyResult result = detectAnomaly(agentId, "token_usage", avgTokens.getAsDouble());
             if (result != null && result.isAnomaly()) {
                 anomalies.add(result);
             }
@@ -173,7 +175,7 @@ public class AnomalyDetectionService {
                 .average();
 
         if (avgCost.isPresent()) {
-            AnomalyResult result = checkForAnomaly(agentId, "cost", avgCost.getAsDouble()).block();
+            AnomalyResult result = detectAnomaly(agentId, "cost", avgCost.getAsDouble());
             if (result != null && result.isAnomaly()) {
                 anomalies.add(result);
             }

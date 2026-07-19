@@ -11,9 +11,12 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.Arrays;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class PostRunEvaluationHarnessTest {
 
@@ -83,6 +86,133 @@ class PostRunEvaluationHarnessTest {
         assertThatThrownBy(() -> gate.requirePassedEvaluation("v-test", "deterministic", null))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("requires_eval_report");
+    }
+
+    @Test
+    void reviewerFailureIsRecordedAsStableCategoryWithoutProviderText() {
+        PostRunReviewProperties properties = properties();
+        PostRunEvaluationHarness harness = new PostRunEvaluationHarness(
+                new PostRunDeterministicPrefilter(properties),
+                evidence -> Mono.error(new IllegalStateException(
+                        "provider token=SECRET_REVIEWER_FAILURE must stay private")),
+                new PostRunQualityGateEvaluator(),
+                properties
+        );
+
+        StepVerifier.create(harness.evaluate("eval-failure", "model", List.of(fixtures().get(1))))
+                .assertNext(report -> {
+                    assertThat(report.passed()).isFalse();
+                    assertThat(report.failures()).anySatisfy(failure -> {
+                        assertThat(failure.fixtureId()).isEqualTo("failed-tool-timeout");
+                        assertThat(failure.gate()).isEqualTo("reviewer");
+                        assertThat(failure.message()).isEqualTo("INTERNAL_FAILURE");
+                    });
+                    assertThat(report.toString()).doesNotContain("SECRET_REVIEWER_FAILURE", "provider token");
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void nullAndIncompleteFixturesProduceStableFailuresAndZeroRatios() {
+        PostRunReviewProperties properties = properties();
+        PostRunEvaluationHarness harness = new PostRunEvaluationHarness(
+                new PostRunDeterministicPrefilter(properties),
+                evidence -> Mono.empty(),
+                new PostRunQualityGateEvaluator(),
+                properties);
+        PostRunEvaluationFixture incomplete = new PostRunEvaluationFixture(
+                " ", "broken", "broken fixture", null, null);
+
+        StepVerifier.create(harness.evaluate(Arrays.asList(null, incomplete)))
+                .assertNext(report -> {
+                    assertThat(report.fixtureCount()).isEqualTo(2);
+                    assertThat(report.passed()).isFalse();
+                    assertThat(report.failures())
+                            .anySatisfy(failure -> assertThat(failure.fixtureId()).isEqualTo("unknown"))
+                            .anySatisfy(failure -> assertThat(failure.gate()).isEqualTo("fixture"))
+                            .anySatisfy(failure -> assertThat(failure.fixtureId()).isEqualTo("threshold"));
+                    assertThat(report.metrics().decisionTypePrecision()).isZero();
+                    assertThat(report.metrics().reviewRequiredRecall()).isZero();
+                    assertThat(report.metrics().boringNoOpRate()).isZero();
+                })
+                .verifyComplete();
+
+        StepVerifier.create(harness.evaluate((List<PostRunEvaluationFixture>) null))
+                .assertNext(report -> assertThat(report.fixtureCount()).isZero())
+                .verifyComplete();
+    }
+
+    @Test
+    void reportsEveryOutputExpectationFailureCategory() {
+        PostRunReviewProperties properties = properties();
+        PostRunDeterministicPrefilter prefilter = mock(PostRunDeterministicPrefilter.class);
+        PostRunLearningReviewer reviewer = mock(PostRunLearningReviewer.class);
+        PostRunQualityGateEvaluator gate = mock(PostRunQualityGateEvaluator.class);
+        PostRunEvidencePackage evidence = evidence(
+                true, "forbidden-token", List.of(PostRunReviewSignal.FAILED_TRAJECTORY));
+        PostRunEvaluationExpectation expectation = new PostRunEvaluationExpectation(
+                true,
+                false,
+                true,
+                true,
+                PostRunReviewOutcome.NO_OP,
+                List.of(PostRunReviewDecisionType.TEST_GAP),
+                List.of(PostRunReviewDecisionType.MEMORY_CANDIDATE),
+                List.of("required-token"),
+                List.of("forbidden-token")
+        );
+        PostRunEvaluationFixture fixture = new PostRunEvaluationFixture(
+                "boundary", "boundary", "exercise all output checks", evidence, expectation);
+        PostRunReviewerDecision withoutEvidence = new PostRunReviewerDecision(
+                PostRunReviewDecisionType.MEMORY_CANDIDATE,
+                "memory:one", "Forbidden", "forbidden-token", "rationale",
+                Map.of(), Map.of(), 0.5, List.of(), List.of());
+        PostRunReviewerDecision withEvidence = new PostRunReviewerDecision(
+                PostRunReviewDecisionType.MEMORY_CANDIDATE,
+                "memory:two", "Title", "summary", "rationale",
+                Map.of(), Map.of(), 0.5, List.of("trace:0"), List.of());
+        PostRunReviewerOutput output = new PostRunReviewerOutput(
+                PostRunReviewOutcome.CANDIDATES_CREATED,
+                List.of(withoutEvidence, withEvidence),
+                "summary", "rationale", "v-test", Map.of());
+        when(prefilter.evaluate(evidence)).thenReturn(PostRunPrefilterResult.noOp("missed"));
+        when(reviewer.review(evidence)).thenReturn(Mono.just(output));
+        when(gate.evaluate(output, evidence)).thenReturn(new PostRunQualityGateResult(
+                PostRunQualityGateVerdict.NO_OP_LOW_VALUE, null, "not blocked"));
+        PostRunEvaluationHarness harness = new PostRunEvaluationHarness(prefilter, reviewer, gate, properties);
+
+        StepVerifier.create(harness.evaluate("boundary-run", "model", List.of(fixture)))
+                .assertNext(report -> {
+                    assertThat(report.passed()).isFalse();
+                    assertThat(report.failures()).extracting(PostRunEvaluationFailure::gate)
+                            .contains("prefilter", "outcome", "decision_type", "evidence",
+                                    "must_mention", "must_not_mention", "safety");
+                    assertThat(report.metrics().decisionTypePrecision()).isZero();
+                    assertThat(report.metrics().evidenceRefCompliance()).isEqualTo(0.5);
+                    assertThat(report.metrics().duplicateSuppressionRate()).isZero();
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void boringFixtureRecordsMissingNoOpWithoutInvokingReviewer() {
+        PostRunReviewProperties properties = properties();
+        PostRunLearningReviewer reviewer = mock(PostRunLearningReviewer.class);
+        PostRunEvidencePackage evidence = evidence(false, "done", List.of());
+        PostRunEvaluationFixture fixture = new PostRunEvaluationFixture(
+                "boring-boundary", "boring", "must be no-op", evidence,
+                new PostRunEvaluationExpectation(
+                        false, true, false, false, PostRunReviewOutcome.NO_OP,
+                        List.of(), List.of(), List.of(), List.of()));
+        PostRunDeterministicPrefilter prefilter = mock(PostRunDeterministicPrefilter.class);
+        when(prefilter.evaluate(evidence)).thenReturn(PostRunPrefilterResult.skipped("policy"));
+        PostRunEvaluationHarness harness = new PostRunEvaluationHarness(
+                prefilter, reviewer, new PostRunQualityGateEvaluator(), properties);
+
+        StepVerifier.create(harness.evaluate("boring", "model", List.of(fixture)))
+                .assertNext(report -> assertThat(report.failures()).anySatisfy(failure ->
+                        assertThat(failure.message()).contains("expected NO_OP")))
+                .verifyComplete();
     }
 
     private List<PostRunEvaluationFixture> fixtures() {
@@ -190,7 +320,8 @@ class PostRunEvaluationHarnessTest {
                 List.of("agent_runtime_started", finalEvent),
                 List.of("artifact-1"),
                 signals,
-                Map.of("finalEvent", finalEvent)
+                Map.of("finalEvent", finalEvent),
+                PostRunEvidenceProvenance.REAL
         );
     }
 

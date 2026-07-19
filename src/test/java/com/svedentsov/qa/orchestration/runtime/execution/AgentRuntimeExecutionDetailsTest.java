@@ -206,8 +206,10 @@ class AgentRuntimeExecutionDetailsTest {
                 .containsEntry("rawResponsePreview", "{}")
                 .doesNotContainKey("repairCode");
         assertThat(invalidJson)
-                .containsEntry("error", "IllegalArgumentException: bad")
                 .containsEntry("rawResponsePreview", "raw");
+        assertThat(invalidJson.get("error").toString())
+                .contains("IllegalArgumentException", "diagnostic=runtime-error-")
+                .doesNotContain("bad");
         assertThatThrownBy(() -> contentPolicyBlock.put("later", "mutation"))
                 .isInstanceOf(UnsupportedOperationException.class);
         assertThatThrownBy(() -> invalidDecisionObject.put("later", "mutation"))

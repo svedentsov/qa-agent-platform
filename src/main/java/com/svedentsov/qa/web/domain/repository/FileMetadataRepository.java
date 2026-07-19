@@ -15,7 +15,7 @@ import java.util.UUID;
 @Repository
 public interface FileMetadataRepository extends ReactiveCrudRepository<FileMetadata, UUID> {
 
-    Mono<FileMetadata> findByUserNameAndFileName(String userName, String fileName);
+    Mono<FileMetadata> findFirstByUserNameAndFileNameOrderByCreatedAtDesc(String userName, String fileName);
 
     @Query("SELECT COUNT(*) FROM file_metadata WHERE user_name = :userName AND file_name ILIKE :query")
     Mono<Long> countByUserNameWithFilter(String userName, String query);

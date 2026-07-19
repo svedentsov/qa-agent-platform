@@ -1,4 +1,11 @@
-import type { AgentRuntimeJsonObject, WorkflowTraceEvent } from './agentRuntimeTypes';
+import type { AgentRuntimeJsonObject, AgentRuntimeStatus, WorkflowTraceEvent } from './agentRuntimeTypes';
+import type {
+  AssistantErrorCode,
+  AssistantEventType,
+  AssistantTurnOutcome,
+  TrustScoreReport,
+} from '../../../generated/assistantContract';
+export type { TrustScoreReport } from '../../../generated/assistantContract';
 
 export interface Attachment {
     id: string;
@@ -47,14 +54,6 @@ export interface ChatSkillFileMention {
   sha256?: string;
 }
 
-export interface TrustScoreReport {
-  finalScore: number;
-  confidenceScore: number;
-  recencyScore: number;
-  authorityScore: number;
-  justification: string;
-}
-
 export interface ValidationReport {
     isValid: boolean;
     findings: Array<{ type: string; description: string }>;
@@ -91,6 +90,8 @@ export interface GenerationStats {
 export interface ServerMessageDto {
   id: string;
   parentId: string | null;
+  branchId?: string;
+  turnId?: string;
   role: 'USER' | 'ASSISTANT';
   content: string;
   createdAt: string;
@@ -105,6 +106,7 @@ export interface ServerMessageDto {
   attachments?: Attachment[];
   promptUsages?: PromptUsage[];
   workflowTrace?: WorkflowTraceEvent[];
+  runtimeStatus?: AgentRuntimeStatus;
   agentMentions?: ChatAgentMention[];
   interactionMode?: ChatInteractionMode;
 }
@@ -113,6 +115,8 @@ export type ChatInteractionMode = 'CHAT' | 'AGENT';
 
 export interface Message {
   id: string;
+  branchId?: string;
+  turnId?: string;
   taskId?: string;
   requestId?: string;
   type: 'user' | 'assistant';
@@ -129,6 +133,11 @@ export interface Message {
   attachments?: Attachment[];
   promptUsages?: PromptUsage[];
   workflowTrace?: WorkflowTraceEvent[];
+  runtimeStatus?: AgentRuntimeStatus;
+  assistantOutcome?: AssistantTurnOutcome;
+  errorCode?: AssistantErrorCode;
+  errorDiagnosticReference?: string;
+  artifacts?: AssistantArtifact[];
   agentMentions?: ChatAgentMention[];
   error?: string;
   isStreaming?: boolean;
@@ -138,18 +147,40 @@ export interface Message {
   interactionMode?: ChatInteractionMode;
 }
 
+export interface AssistantArtifact {
+  artifactId: string;
+  kind: string;
+  mediaType: string;
+  checksum: string;
+  length: number;
+  verificationStatus: string;
+  sessionId?: string | null;
+}
+
+export interface AssistantStreamEventMetadata {
+  eventId: string;
+  sequence: number;
+  runId?: string | null;
+  sessionId?: string | null;
+  correlationId: string;
+  eventType: AssistantEventType | `legacy_${string}`;
+  occurredAt: string;
+  terminal: boolean;
+}
+
 export type UniversalStreamResponse =
   | { type: 'task_started'; taskId: string }
   | { type: 'status_update'; text: string }
   | { type: 'thinking_thought'; stepName: string; status: 'RUNNING' | 'COMPLETED' }
   | { type: 'content'; text: string }
   | { type: 'sources'; sources: SourceCitation[], queryFormationHistory?: QueryFormationStep[], finalPrompt?: string, trustScoreReport?: TrustScoreReport, validationReport?: ValidationReport }
-  | { type: 'workflow_trace'; event: string, message?: string, details?: AgentRuntimeJsonObject }
+  | { type: 'workflow_trace'; event: string, title?: string, message?: string, details?: AgentRuntimeJsonObject }
   | { type: 'code', generatedCode: string, language: string, finalPrompt?: string }
+  | { type: 'artifact'; artifact: AssistantArtifact }
   | { type: 'bugAnalysis', analysis: unknown }
   | { type: 'stats', model?: string | null, totalTokens?: number | null, durationMs?: number | null, tokensPerSecond?: number | null, tokenMetricsApplicable?: boolean | null }
-  | { type: 'done'; message: string }
-  | { type: 'error'; message: string };
+  | { type: 'done'; message: string; runtimeStatus?: AgentRuntimeStatus; outcome?: AssistantTurnOutcome }
+  | { type: 'error'; message: string; outcome?: AssistantTurnOutcome; errorCode?: AssistantErrorCode; diagnosticReference?: string };
 
 export interface ChatSession {
   sessionId: string;
@@ -157,5 +188,6 @@ export interface ChatSession {
   lastMessageContent?: string;
   lastMessageTimestamp?: string;
   pinned?: boolean;
+  activeBranchId?: string;
   activeBranches?: Record<string, string>;
 }

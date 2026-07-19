@@ -41,6 +41,8 @@ public class WebUIController {
 
     @GetMapping({
             "/",
+            "/login",
+            "/login/**",
             "/welcome",
             "/chat/**",
             "/files/**",
@@ -58,7 +60,10 @@ public class WebUIController {
             "/models/**",
             "/prompts/**",
             "/docs/**",
-            "/settings/**",
+            "/users",
+            "/users/**",
+            "/access",
+            "/access/**",
             "/integrations/**",
             "/knowledge/**",
             "/skills",
@@ -67,6 +72,8 @@ public class WebUIController {
             "/pipelines/**",
             "/data-tools/**",
             "/agentops/**",
+            "/audit",
+            "/audit/**",
             "/issues/**",
             "/schedule/**"})
     public Mono<String> serveSpaShell(Model model) {

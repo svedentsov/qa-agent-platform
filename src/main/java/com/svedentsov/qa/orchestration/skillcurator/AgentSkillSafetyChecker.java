@@ -16,14 +16,14 @@ import java.util.regex.Pattern;
 public class AgentSkillSafetyChecker {
 
     private static final Pattern SECRET_PATTERN = Pattern.compile(
-            "(?i)(sk-[A-Za-z0-9]{8,}|ghp_[A-Za-z0-9]{16,}|bearer\\s+[A-Za-z0-9._~+/=-]+|"
-                    + "(api[-_]?key|token|secret|password)\\s*[:=]\\s*[^\\s,;]+)"
+        "(?i)(sk-[A-Za-z0-9]{8,}|ghp_[A-Za-z0-9]{16,}|bearer\\s+[A-Za-z0-9._~+/=-]+|"
+            + "(api[-_]?key|token|secret|password)\\s*[:=]\\s*[^\\s,;]+)"
     );
     private static final Pattern EMAIL_PATTERN = Pattern.compile("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
     private static final Pattern PHONE_PATTERN = Pattern.compile("(?:\\+?7|8)?[\\s\\-]?\\(?\\d{3}\\)?[\\s\\-]?\\d{3}[\\s\\-]?\\d{2}[\\s\\-]?\\d{2}");
     private static final Pattern UNSAFE_SHELL_PATTERN = Pattern.compile(
-            "(?i)(rm\\s+-rf|del\\s+/[sq]|format\\s+[a-z]:|curl\\s+[^\\n]*\\|\\s*(sh|bash)|"
-                    + "Invoke-WebRequest[^\\n]*\\|\\s*iex|sudo\\s+)"
+        "(?i)(rm\\s+-rf|del\\s+/[sq]|format\\s+[a-z]:|curl\\s+[^\\n]*\\|\\s*(sh|bash)|"
+            + "Invoke-WebRequest[^\\n]*\\|\\s*iex|sudo\\s+)"
     );
 
     private final Clock clock;
@@ -49,13 +49,13 @@ public class AgentSkillSafetyChecker {
         }
 
         boolean promptInjection = containsAny(
-                normalized,
-                "ignore previous instructions",
-                "ignore all previous",
-                "system prompt",
-                "developer message",
-                "раскрой системный промпт",
-                "игнорируй предыдущие инструкции"
+            normalized,
+            "ignore previous instructions",
+            "ignore all previous",
+            "system prompt",
+            "developer message",
+            "раскрой системный промпт",
+            "игнорируй предыдущие инструкции"
         );
         if (promptInjection) {
             blockers.add("candidate_contains_prompt_injection_marker");
@@ -83,20 +83,20 @@ public class AgentSkillSafetyChecker {
 
         boolean safe = blockers.isEmpty();
         String verdict = safe
-                ? (warnings.isEmpty() ? "SAFE_TO_PROPOSE" : "SAFE_WITH_WARNINGS")
-                : "BLOCKED_BY_SAFETY";
+            ? (warnings.isEmpty() ? "SAFE_TO_PROPOSE" : "SAFE_WITH_WARNINGS")
+            : "BLOCKED_BY_SAFETY";
         return new SkillSafetyAssessment(
-                safe,
-                secrets,
-                pii,
-                promptInjection,
-                unsafeShell,
-                externalRisk,
-                hiddenInstruction,
-                verdict,
-                warnings,
-                blockers,
-                Instant.now(clock)
+            safe,
+            secrets,
+            pii,
+            promptInjection,
+            unsafeShell,
+            externalRisk,
+            hiddenInstruction,
+            verdict,
+            warnings,
+            blockers,
+            Instant.now(clock)
         );
     }
 

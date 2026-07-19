@@ -2,19 +2,40 @@ import { useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { Message, ThinkingStep, ChatSession, PromptUsage, ChatAgentMention, ChatInteractionMode, WorkflowTraceEvent, AgentRuntimeControlCommandType } from '../types';
-import { api, streamChatResponse } from '../api';
+import {
+  api,
+  AssistantStreamCursorExpiredError,
+  AssistantStreamProtocolError,
+  streamChatResponse,
+} from '../api';
 import { useNotificationStore } from '../state/notificationStore';
 import { useSessionStore } from '../state/sessionStore';
-import { useStreamingStore } from '../state/streamingStore';
+import {
+  PersistedAssistantStreamDescriptor,
+  useStreamingStore,
+} from '../state/streamingStore';
 import { cleanLlmResponse } from '../utils/formatters';
 import { normalizeGenerationStats } from '../features/chat/utils/generationStats';
 import { sortChatSessionsByActivity } from '../features/chat/utils/chatSessionSorting';
 
 const STREAM_TEXT_FLUSH_INTERVAL_MS = 33;
 const CANCELLED_GENERATION_TEXT = 'Генерация остановлена пользователем.';
+const STREAM_DISCONNECTED_TEXT = 'Соединение с сервером прервано. После восстановления сервиса обновите страницу или повторите запрос.';
+const STREAM_FAILURE_TEXT = 'Произошла ошибка в потоке.';
 const AGENT_STREAM_STARTED_STEP = 'Поток событий агентского режима открыт';
 const RUNTIME_INTERRUPTED_EVENT = 'runtime.interrupted';
 const RUNTIME_STATUS_EVENT = 'runtime.status';
+
+const visibleStreamError = (error: unknown): string => {
+  const message = error instanceof Error ? error.message.trim() : '';
+  if (
+    error instanceof TypeError
+    || /failed to fetch|networkerror|load failed/i.test(message)
+  ) {
+    return STREAM_DISCONNECTED_TEXT;
+  }
+  return message || STREAM_FAILURE_TEXT;
+};
 
 const runtimeStatusLabel = (status: string | null | undefined): string => {
   switch ((status || '').toUpperCase()) {
@@ -29,6 +50,16 @@ const runtimeStatusLabel = (status: string | null | undefined): string => {
     case 'FAILED':
     case 'FAILURE':
       return 'ошибка';
+    case 'PROVIDER_ERROR':
+      return 'ошибка провайдера';
+    case 'TIMEOUT':
+      return 'тайм-аут';
+    case 'CONTROLLED_STOP':
+      return 'остановлено контролируемо';
+    case 'BUDGET_EXHAUSTED':
+      return 'бюджет исчерпан';
+    case 'INCOMPLETE':
+      return 'неполный результат';
     case 'CANCELLED':
       return 'отменено';
     case 'REJECTED':
@@ -125,15 +156,51 @@ const workflowTraceStatusText = (traceEvent: WorkflowTraceEvent): string | null 
   }
 };
 
+const durableWorkflowTraceSnapshot = (traceEvent: WorkflowTraceEvent): WorkflowTraceEvent[] | null => {
+  if (traceEvent.event !== 'turn_committed' || !Array.isArray(traceEvent.details?.events)) {
+    return null;
+  }
+
+  const snapshot = traceEvent.details.events.flatMap((value): WorkflowTraceEvent[] => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      return [];
+    }
+    const record = value as Record<string, unknown>;
+    if (typeof record.event !== 'string' || !record.event.trim()) {
+      return [];
+    }
+    return [{
+      event: record.event,
+      title: typeof record.title === 'string' ? record.title : undefined,
+      message: typeof record.message === 'string' ? record.message : undefined,
+      details: record.details && typeof record.details === 'object' && !Array.isArray(record.details)
+        ? record.details as Record<string, unknown>
+        : undefined,
+    }];
+  });
+
+  return snapshot.length > 0 ? snapshot : null;
+};
+
 export function useStreamManager() {
   const queryClient = useQueryClient();
   const { addNotification } = useNotificationStore();
-  const { startStream: startStreamInStore, stopStream: stopStreamInStore, updateStreamState, getAbortController, removeAbortController } = useStreamingStore();
+  const {
+    startStream: startStreamInStore,
+    stopStream: stopStreamInStore,
+    updateStreamState,
+    getAbortController,
+    removeAbortController,
+    markEventApplied,
+    markRecoveryRequired,
+    removeStreamDescriptor,
+  } = useStreamingStore();
 
   const startStream = useCallback(async (
     sessionId: string,
     query: string,
     assistantMessageId: string,
+    clientTurnId: string,
     historyForContext: Message[],
     fileIds?: string[],
     knowledgePageIds?: string[],
@@ -141,18 +208,50 @@ export function useStreamManager() {
     promptUsages?: PromptUsage[],
     modelName?: string,
     interactionMode?: ChatInteractionMode,
-    agentMentions?: ChatAgentMention[]
+    agentMentions?: ChatAgentMention[],
+    persistedDescriptor?: PersistedAssistantStreamDescriptor,
   ) => {
-    const abortController = startStreamInStore(assistantMessageId, sessionId);
+    const descriptor: PersistedAssistantStreamDescriptor = persistedDescriptor ?? {
+      version: 1,
+      assistantMessageId,
+      sessionId,
+      command: {
+        query,
+        clientTurnId,
+        // The transport serializes history as role/content only. Persist that minimal equivalent
+        // plus stable UI identity instead of retaining citations, prompts or attachments twice.
+        history: historyForContext.map(message => ({
+          id: message.id,
+          type: message.type,
+          text: message.text,
+          createdAt: message.createdAt,
+        })),
+        fileIds,
+        knowledgePageIds,
+        parentMessageId,
+        promptUsages,
+        modelName,
+        interactionMode,
+        agentMentions,
+      },
+      lastAppliedEventId: null,
+      lastAppliedSequence: null,
+      expectedCorrelationId: clientTurnId,
+      terminal: false,
+      updatedAt: new Date().toISOString(),
+    };
+    const abortController = startStreamInStore(assistantMessageId, sessionId, descriptor);
     let collectedThinkingSteps: ThinkingStep[] = [];
     let pendingContent = '';
     let contentFlushTimer: ReturnType<typeof setTimeout> | null = null;
     let wasAborted = false;
+    let recoveryRequired = false;
     const finalMessage: Message = {
+      ...(descriptor.assistantDraft ?? {}),
       id: assistantMessageId,
       type: 'assistant',
-      text: '',
-      createdAt: new Date().toISOString(),
+      text: descriptor.assistantDraft?.text ?? '',
+      createdAt: descriptor.assistantDraft?.createdAt ?? new Date().toISOString(),
       isStreaming: false,
       parentId: parentMessageId ? parentMessageId : (historyForContext.length > 0 ? historyForContext[historyForContext.length - 1].id : undefined),
       interactionMode,
@@ -187,7 +286,26 @@ export function useStreamManager() {
     };
 
     try {
-      for await (const event of streamChatResponse(query, sessionId, abortController.signal, historyForContext, fileIds, knowledgePageIds, parentMessageId, promptUsages, modelName, interactionMode, agentMentions)) {
+      for await (const event of streamChatResponse(
+        query,
+        sessionId,
+        clientTurnId,
+        abortController.signal,
+        historyForContext,
+        fileIds,
+        knowledgePageIds,
+        parentMessageId,
+        promptUsages,
+        modelName,
+        interactionMode,
+        agentMentions,
+        {
+          lastAppliedEventId: descriptor.lastAppliedEventId,
+          lastAppliedSequence: descriptor.lastAppliedSequence,
+          expectedCorrelationId: descriptor.expectedCorrelationId,
+          onEventApplied: metadata => markEventApplied(assistantMessageId, metadata, finalMessage),
+        },
+      )) {
         switch (event.type) {
             case 'task_started':
                 finalMessage.taskId = event.taskId;
@@ -249,14 +367,20 @@ export function useStreamManager() {
                 {
                     const traceEvent = {
                         event: event.event,
+                        title: event.title,
                         message: event.message,
                         details: event.details,
                     };
-                    const statusText = workflowTraceStatusText(traceEvent);
-                    finalMessage.workflowTrace = [...(finalMessage.workflowTrace || []), traceEvent];
+                    const durableSnapshot = durableWorkflowTraceSnapshot(traceEvent);
+                    const nextTrace = durableSnapshot ?? [...(finalMessage.workflowTrace || []), traceEvent];
+                    const statusText = [...nextTrace]
+                        .reverse()
+                        .map(workflowTraceStatusText)
+                        .find((value): value is string => Boolean(value)) ?? null;
+                    finalMessage.workflowTrace = nextTrace;
                     updateStreamState(assistantMessageId, (prevState) => ({
                         ...prevState,
-                        workflowTrace: [...prevState.workflowTrace, traceEvent],
+                        workflowTrace: durableSnapshot ?? [...prevState.workflowTrace, traceEvent],
                         statusText: statusText ?? prevState.statusText,
                         thinkingSteps: statusText
                             ? appendProcessStep(prevState.thinkingSteps, statusText, 'COMPLETED')
@@ -271,6 +395,14 @@ export function useStreamManager() {
                 flushPendingContent();
                 finalMessage.text = event.generatedCode;
                 finalMessage.finalPrompt = event.finalPrompt;
+                break;
+            case 'artifact':
+                flushPendingContent();
+                finalMessage.artifacts = [...(finalMessage.artifacts ?? []), event.artifact];
+                updateStreamState(assistantMessageId, (prevState) => ({
+                  ...prevState,
+                  artifacts: [...(prevState.artifacts ?? []), event.artifact],
+                }));
                 break;
             case 'stats':
                 finalMessage.generationStats = normalizeGenerationStats({
@@ -288,28 +420,49 @@ export function useStreamManager() {
                   } : msg)
                 );
                 break;
+            case 'done':
+                flushPendingContent();
+                finalMessage.runtimeStatus = event.runtimeStatus;
+                finalMessage.assistantOutcome = event.outcome;
+                updateStreamState(assistantMessageId, {
+                    statusText: event.message || runtimeStatusText(event.runtimeStatus),
+                });
+                break;
             case 'error':
                 flushPendingContent();
                 finalMessage.error = event.message;
+                finalMessage.assistantOutcome = event.outcome;
+                finalMessage.errorCode = event.errorCode;
+                finalMessage.errorDiagnosticReference = event.diagnosticReference;
                 break;
         }
       }
     } catch (error) {
-        const err = error as Error;
+        const err = error instanceof Error ? error : new Error(STREAM_FAILURE_TEXT);
         wasAborted = err.name === 'AbortError';
         if (!wasAborted) {
-            toast.error(err.message || 'Произошла ошибка в потоке.');
-            finalMessage.error = err.message;
+            if (err instanceof AssistantStreamCursorExpiredError) {
+              recoveryRequired = true;
+              markRecoveryRequired(assistantMessageId, 'CURSOR_EXPIRED');
+            } else if (err instanceof AssistantStreamProtocolError) {
+              recoveryRequired = true;
+              markRecoveryRequired(assistantMessageId, 'PROTOCOL_RESYNC_REQUIRED');
+            }
+            const visibleError = visibleStreamError(err);
+            toast.error(visibleError);
+            finalMessage.error = visibleError;
         } else {
             if (!finalMessage.text.trim()) {
                 finalMessage.text = CANCELLED_GENERATION_TEXT;
             }
             collectedThinkingSteps = appendProcessStep(collectedThinkingSteps, CANCELLED_GENERATION_TEXT, 'COMPLETED');
             if (interactionMode === 'AGENT') {
+                finalMessage.runtimeStatus = 'CANCELLED';
                 finalMessage.workflowTrace = [
                   ...(finalMessage.workflowTrace || []),
                   {
                     event: RUNTIME_INTERRUPTED_EVENT,
+                    title: CANCELLED_GENERATION_TEXT,
                     message: CANCELLED_GENERATION_TEXT,
                     details: {
                       status: 'CANCELLED',
@@ -326,6 +479,15 @@ export function useStreamManager() {
         contentFlushTimer = null;
       }
       flushPendingContent();
+      stopStreamInStore(assistantMessageId);
+      removeAbortController(assistantMessageId);
+      if (recoveryRequired) {
+        // The optimistic draft may be incomplete. Let the canonical conversation projection
+        // replace it; never synthesize a new turn or overwrite the refetched state here.
+        void queryClient.invalidateQueries({ queryKey: ['messages', sessionId] });
+        void queryClient.invalidateQueries({ queryKey: ['chatSessions'] });
+        return;
+      }
       const finalizedSteps = collectedThinkingSteps.map(step => ({
           ...step,
           status: 'COMPLETED' as const
@@ -334,8 +496,6 @@ export function useStreamManager() {
       queryClient.setQueryData<Message[]>(['messages', sessionId], (oldData = []) =>
         oldData.map(msg => msg.id === assistantMessageId ? finalMessage : msg)
       );
-      stopStreamInStore(assistantMessageId);
-      removeAbortController(assistantMessageId);
       queryClient.setQueriesData<ChatSession[]>({ queryKey: ['chatSessions'] }, (oldSessions) => {
           if (!oldSessions) return [];
           const updatedSessions = oldSessions.map(session => {
@@ -362,35 +522,81 @@ export function useStreamManager() {
         }, 500);
       }
     }
-  }, [queryClient, updateStreamState, addNotification, startStreamInStore, stopStreamInStore, removeAbortController]);
+  }, [
+    queryClient,
+    updateStreamState,
+    addNotification,
+    startStreamInStore,
+    stopStreamInStore,
+    removeAbortController,
+    markEventApplied,
+    markRecoveryRequired,
+  ]);
+
+  const resumePersistedStream = useCallback((assistantMessageId: string): Promise<void> | undefined => {
+    const state = useStreamingStore.getState();
+    const descriptor = state.streamDescriptors.get(assistantMessageId);
+    if (!descriptor || descriptor.terminal || descriptor.recoveryReason || state.abortControllers.has(assistantMessageId)) {
+      return undefined;
+    }
+    const command = descriptor.command;
+    return startStream(
+      descriptor.sessionId,
+      command.query,
+      descriptor.assistantMessageId,
+      command.clientTurnId,
+      command.history,
+      command.fileIds,
+      command.knowledgePageIds,
+      command.parentMessageId,
+      command.promptUsages,
+      command.modelName,
+      command.interactionMode,
+      command.agentMentions,
+      descriptor,
+    );
+  }, [startStream]);
 
   const stopStream = useCallback((assistantMessageId: string) => {
+    const currentState = useStreamingStore.getState();
     const controller = getAbortController(assistantMessageId);
-    const streamState = useStreamingStore.getState().activeStreams.get(assistantMessageId);
+    const streamDescriptor = currentState.streamDescriptors.get(assistantMessageId);
     const abortStream = () => {
       if (controller) {
+        // A deliberate user stop is terminal for this client attempt. The versioned SSE
+        // connection is only a durable-journal projection, so aborting it must not leave
+        // a recovery descriptor that would immediately attach another projection.
+        removeStreamDescriptor(assistantMessageId);
         controller.abort();
         stopStreamInStore(assistantMessageId);
         removeAbortController(assistantMessageId);
       }
     };
 
-    if (streamState?.taskId) {
-      void api.sendAgentRuntimeControlCommand({
-        type: 'INTERRUPT',
-        taskId: streamState.taskId,
-        sessionId: streamState.sessionId,
-        message: 'Пользователь остановил генерацию из чата.',
-        requestedAt: new Date().toISOString(),
-      })
-        .catch(error => {
-          console.warn('Не удалось отправить команду остановки агентского режима:', error);
-        })
-        .finally(abortStream);
-      return;
-    }
+    // Release the long-lived SSE request before opening the cancellation request. Browsers may
+    // otherwise queue the second same-origin request behind the still-open response body, which
+    // lets the detached run reach a successful terminal state before cancellation is delivered.
     abortStream();
-  }, [getAbortController, stopStreamInStore, removeAbortController]);
+
+    if (streamDescriptor) {
+      void api.cancelAssistantStream({
+        clientTurnId: streamDescriptor.command.clientTurnId,
+        sessionId: streamDescriptor.sessionId,
+      })
+        .then(() => {
+          // The server owns the terminal outcome. Reconcile even when cancellation lost a race
+          // with an already-committed result instead of leaving an optimistic local state behind.
+          void queryClient.invalidateQueries({ queryKey: ['messages', streamDescriptor.sessionId] });
+          void queryClient.invalidateQueries({ queryKey: ['chatSessions'] });
+        })
+        .catch(error => {
+          console.warn('Не удалось подтвердить остановку серверного выполнения:', error);
+          toast.error('Не удалось подтвердить остановку на сервере. Состояние чата будет обновлено.');
+          void queryClient.invalidateQueries({ queryKey: ['messages', streamDescriptor.sessionId] });
+          void queryClient.invalidateQueries({ queryKey: ['chatSessions'] });
+        });
+    }
+  }, [getAbortController, stopStreamInStore, removeAbortController, removeStreamDescriptor, queryClient]);
 
   const requestStreamStatus = useCallback(async (assistantMessageId: string) => {
     const streamState = useStreamingStore.getState().activeStreams.get(assistantMessageId);
@@ -487,5 +693,12 @@ export function useStreamManager() {
     }
   }, [updateStreamState]);
 
-  return { startStream, stopStream, requestStreamStatus, requestStreamSteer, requestStreamControl };
+  return {
+    startStream,
+    resumePersistedStream,
+    stopStream,
+    requestStreamStatus,
+    requestStreamSteer,
+    requestStreamControl,
+  };
 }

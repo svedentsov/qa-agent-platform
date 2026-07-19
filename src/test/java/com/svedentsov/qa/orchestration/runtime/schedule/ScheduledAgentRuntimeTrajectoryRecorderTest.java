@@ -10,6 +10,7 @@ import com.svedentsov.qa.schedule.entity.ScheduledJob;
 import com.svedentsov.qa.schedule.model.JobExecutionResult;
 import com.svedentsov.qa.schedule.model.JobTriggerType;
 import com.svedentsov.qa.schedule.model.ScheduleTargetType;
+import com.svedentsov.qa.shared.reactive.BackgroundTaskSupervisor;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -39,12 +40,16 @@ class ScheduledAgentRuntimeTrajectoryRecorderTest {
     @Mock
     private AgentRuntimeTrajectoryService trajectoryService;
 
+    private final BackgroundTaskSupervisor backgroundTaskSupervisor =
+            new ImmediateBackgroundTaskSupervisor();
+
     @Test
     void recordsScheduledTrajectoryWithRuntimeTraceAndReliabilityMetadata() {
         ScheduledAgentRuntimeLeaseRegistry leaseRegistry = new ScheduledAgentRuntimeLeaseRegistry();
         ScheduledAgentRuntimeTrajectoryRecorder recorder = new ScheduledAgentRuntimeTrajectoryRecorder(
                 trajectoryService,
-                leaseRegistry
+                leaseRegistry,
+                backgroundTaskSupervisor
         );
         UUID runId = UUID.randomUUID();
         UUID sessionId = UUID.randomUUID();
@@ -62,7 +67,9 @@ class ScheduledAgentRuntimeTrajectoryRecorderTest {
                             "Готово",
                             false,
                             List.of(),
-                            List.of(Map.of("event", "agent_runtime_started"))
+                            List.of(Map.of("event", "agent_runtime_started")),
+                            null,
+                            java.util.List.of()
                     ),
                     new JobExecutionResult(true, "Готово", Map.of(), 10L, 20L, false, null)
             );
@@ -102,7 +109,8 @@ class ScheduledAgentRuntimeTrajectoryRecorderTest {
     void redactsSecretsBeforeRecordingScheduledTrajectory() {
         ScheduledAgentRuntimeTrajectoryRecorder recorder = new ScheduledAgentRuntimeTrajectoryRecorder(
                 trajectoryService,
-                new ScheduledAgentRuntimeLeaseRegistry()
+                new ScheduledAgentRuntimeLeaseRegistry(),
+                backgroundTaskSupervisor
         );
         String secret = "TOKEN_SECRET_SCHEDULED_TRAJECTORY_20260630";
         UUID runId = UUID.randomUUID();
@@ -124,7 +132,9 @@ class ScheduledAgentRuntimeTrajectoryRecorderTest {
                                         "content", "raw token=" + secret,
                                         "token", secret
                                 )
-                        ))
+                        )),
+                        null,
+                        java.util.List.of()
                 ),
                 new JobExecutionResult(true, "Job message token=" + secret, Map.of(), 10L, 20L, false, null)
         );
@@ -149,7 +159,8 @@ class ScheduledAgentRuntimeTrajectoryRecorderTest {
     void skipsRecordWhenRequiredRuntimeDataIsMissing() {
         ScheduledAgentRuntimeTrajectoryRecorder recorder = new ScheduledAgentRuntimeTrajectoryRecorder(
                 trajectoryService,
-                new ScheduledAgentRuntimeLeaseRegistry()
+                new ScheduledAgentRuntimeLeaseRegistry(),
+                backgroundTaskSupervisor
         );
 
         recorder.record(
@@ -176,7 +187,8 @@ class ScheduledAgentRuntimeTrajectoryRecorderTest {
     void doesNotBreakScheduledRunWhenTrajectoryPersistenceFails() {
         ScheduledAgentRuntimeTrajectoryRecorder recorder = new ScheduledAgentRuntimeTrajectoryRecorder(
                 trajectoryService,
-                new ScheduledAgentRuntimeLeaseRegistry()
+                new ScheduledAgentRuntimeLeaseRegistry(),
+                backgroundTaskSupervisor
         );
         when(trajectoryService.recordTurnBestEffort(any(), any(), any(), any(), any(), any(), any(), anyList()))
                 .thenReturn(Mono.error(new IllegalStateException("storage unavailable")));
@@ -185,7 +197,9 @@ class ScheduledAgentRuntimeTrajectoryRecorderTest {
                 scheduledJob(5_503L),
                 request(UUID.randomUUID(), "Analyze scheduled failures"),
                 UUID.randomUUID(),
-                new AgentRuntimeResult("Готово", false, List.of(), List.of()),
+                new AgentRuntimeResult("Готово", false, List.of(), List.of(),
+                null,
+                java.util.List.of()),
                 new JobExecutionResult(true, "Готово", Map.of(), 10L, 20L, false, null)
         )).doesNotThrowAnyException();
     }
@@ -215,5 +229,19 @@ class ScheduledAgentRuntimeTrajectoryRecorderTest {
                 "qa-model",
                 InteractionMode.AGENT
         );
+    }
+
+    private static final class ImmediateBackgroundTaskSupervisor
+            implements BackgroundTaskSupervisor {
+
+        @Override
+        public UUID launch(String operation, Mono<Void> work) {
+            throw new AssertionError("Trajectory recorder must await persistence, not launch it");
+        }
+
+        @Override
+        public <T> T await(String operation, Mono<T> work, Duration timeout) {
+            return work.toFuture().join();
+        }
     }
 }

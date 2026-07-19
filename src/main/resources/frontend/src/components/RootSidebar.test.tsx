@@ -1,8 +1,9 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RouterProvider } from '../hooks/useRouter';
 import { useSidebarStore } from '../state/useSidebarStore';
+import { useUserStore } from '../state/useUserStore';
 import { RootSidebar } from './RootSidebar';
 
 vi.mock('./SystemMetricsWidget', () => ({
@@ -27,6 +28,19 @@ describe('Клавиатурная навигация RootSidebar', () => {
   beforeEach(() => {
     window.localStorage.clear();
     useSidebarStore.setState({ isCollapsed: false, openGroupIds: [] });
+    useUserStore.setState({
+      user: {
+        id: 'qa-lead',
+        username: 'qa.lead@example.test',
+        name: 'QA Lead',
+        email: 'qa.lead@example.test',
+        initials: 'QL',
+        roles: ['QA_LEAD'],
+      },
+      status: 'authenticated',
+      authIssue: null,
+      isAuthenticated: true,
+    });
     window.history.pushState({}, '', '/chat');
   });
 
@@ -62,15 +76,115 @@ describe('Клавиатурная навигация RootSidebar', () => {
     expect(document.activeElement).toBe(navButtons[0]);
   });
 
-  it('показывает локальный профиль пользователя по умолчанию в нижней части бокового меню', () => {
+  it('показывает серверный профиль пользователя в нижней части бокового меню', () => {
     render(
       <RouterProvider>
         <RootSidebar />
       </RouterProvider>
     );
 
-    expect(screen.queryByText('Игорь Сведенцов')).not.toBeNull();
-    expect(screen.queryByText('svedentsov@gmail.com')).not.toBeNull();
+    expect(screen.queryByText('QA Lead')).not.toBeNull();
+    expect(screen.queryByText('qa.lead@example.test')).not.toBeNull();
+  });
+
+  it('не показывает удалённый раздел QA-помощника', () => {
+    render(
+      <RouterProvider>
+        <RootSidebar />
+      </RouterProvider>
+    );
+
+    expect(screen.queryByRole('button', { name: 'QA-помощник' })).toBeNull();
+  });
+
+  it('открывает группу основного меню уже на pointerdown', () => {
+    vi.useFakeTimers();
+
+    try {
+      render(
+        <RouterProvider>
+          <RootSidebar />
+        </RouterProvider>
+      );
+
+      const metricsButton = screen.getByRole('button', { name: 'Метрики' });
+
+      fireEvent.pointerDown(metricsButton, { pointerType: 'mouse', button: 0 });
+
+      expect(document.getElementById('metrics-items')).not.toBeNull();
+
+      vi.advanceTimersByTime(1500);
+      fireEvent.pointerUp(metricsButton, { pointerType: 'mouse', button: 0 });
+      fireEvent.click(metricsButton);
+
+      expect(document.getElementById('metrics-items')).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('не сворачивает панель обратно после долгого зажатия кнопки логотипа', () => {
+    vi.useFakeTimers();
+
+    try {
+      render(
+        <RouterProvider>
+          <RootSidebar />
+        </RouterProvider>
+      );
+
+      const collapseButton = screen.getByRole('button', { name: 'Свернуть панель' });
+
+      fireEvent.pointerDown(collapseButton, { pointerType: 'mouse', button: 0 });
+
+      expect(useSidebarStore.getState().isCollapsed).toBe(true);
+
+      vi.advanceTimersByTime(1500);
+      fireEvent.pointerUp(collapseButton, { pointerType: 'mouse', button: 0 });
+      fireEvent.click(collapseButton);
+
+      expect(useSidebarStore.getState().isCollapsed).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('переходит по пункту меню один раз после долгого зажатия', () => {
+    vi.useFakeTimers();
+
+    try {
+      render(
+        <RouterProvider>
+          <RootSidebar />
+        </RouterProvider>
+      );
+
+      const issuesButton = screen.getByRole('button', { name: 'Задачи' });
+
+      fireEvent.pointerDown(issuesButton, { pointerType: 'mouse', button: 0 });
+
+      expect(window.location.pathname).toBe('/issues');
+
+      vi.advanceTimersByTime(1500);
+      fireEvent.pointerUp(issuesButton, { pointerType: 'mouse', button: 0 });
+      fireEvent.click(issuesButton);
+
+      expect(window.location.pathname).toBe('/issues');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('не показывает настройки отдельным пунктом основного меню', () => {
+    render(
+      <RouterProvider>
+        <RootSidebar />
+      </RouterProvider>
+    );
+
+    const nav = screen.getByRole('navigation');
+
+    expect(within(nav).queryByRole('button', { name: 'Настройки' })).toBeNull();
   });
 
   it('оставляет страницы тестирования ИИ-агентов в отдельной группе бокового меню', async () => {
@@ -83,7 +197,7 @@ describe('Клавиатурная навигация RootSidebar', () => {
     );
 
     await user.click(screen.getByRole('button', { name: /Метрики/i }));
-    await user.click(screen.getByRole('button', { name: /Тестирование ИИ-агентов/i }));
+    await user.click(screen.getByRole('button', { name: /Тестирование агентов/i }));
 
     const metricsItems = document.getElementById('metrics-items');
     const aiTestingItems = document.getElementById('ai-agent-testing-items');

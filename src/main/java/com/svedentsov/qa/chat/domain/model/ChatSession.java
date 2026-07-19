@@ -52,4 +52,8 @@ public class ChatSession {
 
     @Transient
     private ChatMessage lastMessage;
+
+    /** Server-authoritative active branch; populated when projecting session API responses. */
+    @Transient
+    private UUID activeBranchId;
 }

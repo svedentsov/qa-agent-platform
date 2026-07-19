@@ -1,16 +1,10 @@
 package com.svedentsov.qa.orchestration.runtime;
 
-import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
-
 import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
-
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
 import org.springframework.stereotype.Component;
 
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 /**
  * Политика делегирования между родительской агентской средой и дочерними агентами.
@@ -35,35 +29,35 @@ public class AgentDelegationPolicy {
     public static final String ROLE_ORCHESTRATOR = "orchestrator";
 
     private static final List<String> LEAF_RESTRICTED_ACTIONS = List.of(
-            "delegate",
-            "clarify",
-            "memory_write",
-            "skill_write",
-            "parent_control"
+        "delegate",
+        "clarify",
+        "memory_write",
+        "skill_write",
+        "parent_control"
     );
 
     public Optional<AgentRuntimeObservation> denyIfBlocked(
-            AgentRuntimeDecision decision,
-            AgentRuntimeState state,
-            UUID parentExecutionId,
-            boolean background,
-            boolean parallel
+        AgentRuntimeDecision decision,
+        AgentRuntimeState state,
+        UUID parentExecutionId,
+        boolean background,
+        boolean parallel
     ) {
         if (!ROLE_LEAF.equals(role(state))) {
             return Optional.empty();
         }
         Map<String, Object> details = AgentDelegationPolicyBlockedTraceDetails.from(
-                decision,
-                parentExecutionId,
-                background,
-                parallel,
-                LEAF_RESTRICTED_ACTIONS
+            decision,
+            parentExecutionId,
+            background,
+            parallel,
+            LEAF_RESTRICTED_ACTIONS
         ).toMap();
         return Optional.of(new AgentRuntimeObservation(
-                "DELEGATE_TASK",
-                AgentRuntimeObservation.Status.FAILURE,
-                "Делегирование заблокировано политикой: дочерний агент с ролью leaf не может запускать новые подзадачи.",
-                details
+            "DELEGATE_TASK",
+            AgentRuntimeObservation.Status.FAILURE,
+            "Делегирование заблокировано политикой: дочерний агент с ролью leaf не может запускать новые подзадачи.",
+            details
         ));
     }
 

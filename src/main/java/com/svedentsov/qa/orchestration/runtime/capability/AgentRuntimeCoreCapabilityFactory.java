@@ -1,9 +1,12 @@
 package com.svedentsov.qa.orchestration.runtime.capability;
 
 import com.svedentsov.qa.orchestration.runtime.CapabilityProfile;
+import com.svedentsov.qa.orchestration.runtime.source.tool.SourceToolDefinitions;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Описывает встроенные действия среды выполнения агентского режима.
@@ -23,6 +26,9 @@ final class AgentRuntimeCoreCapabilityFactory {
                 runtimeAction("SKILL_UPDATE_PROPOSE", "Создает ожидающее предложение по обновлению навыка без изменения самого навыка.", profile),
                 runtimeAction("CALL_RAG", "Извлекает контекст проекта, файлов, TMS test-case ссылок и базы знаний как доказательства.", profile)
         ));
+        SourceToolDefinitions.all().stream()
+                .map(definition -> sourceToolAction(definition, profile))
+                .forEach(capabilities::add);
         if (profile == CapabilityProfile.TASK_WORKER) {
             capabilities.add(runtimeWorkerAction("TASK_BOARD_HEARTBEAT", "Обновляет пульс аренды текущей задачи исполнителя.", profile));
             capabilities.add(runtimeWorkerAction("TASK_BOARD_COMPLETE", "Завершает текущую задачу исполнителя и сохраняет неизменяемый результат.", profile));
@@ -59,6 +65,29 @@ final class AgentRuntimeCoreCapabilityFactory {
                 CapabilityAvailability.available(),
                 AgentCapabilityRuntimeActionMetadata.taskBoardWorker().toMap(),
                 List.of("core", "task-board-worker", "worker-only")
+        );
+    }
+
+    private AgentCapability sourceToolAction(
+            SourceToolDefinitions.Definition definition,
+            CapabilityProfile profile
+    ) {
+        Map<String, Object> metadata = new LinkedHashMap<>(
+                AgentCapabilityRuntimeActionMetadata.runtimeCore().toMap()
+        );
+        metadata.put("providerName", definition.providerName());
+        metadata.put("contract", Map.of("inputSchema", definition.inputSchema()));
+        return new AgentCapability(
+                definition.runtimeDecisionType(),
+                AgentCapabilityType.RUNTIME_ACTION,
+                definition.description(),
+                profile,
+                true,
+                false,
+                false,
+                CapabilityAvailability.available(),
+                metadata,
+                definition.tags()
         );
     }
 }

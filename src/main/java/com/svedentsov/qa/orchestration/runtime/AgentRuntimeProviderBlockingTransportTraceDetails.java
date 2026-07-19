@@ -7,14 +7,14 @@ import java.util.Map;
  * Trace details для стресс-проверки блокирующего транспорта провайдера.
  */
 record AgentRuntimeProviderBlockingTransportTraceDetails(
-        String type,
-        String marker,
-        boolean blockingTransport,
-        int holdMs,
-        String scheduler,
-        Boolean cancelled,
-        Integer answerLength,
-        boolean payloadRedacted
+    String type,
+    String marker,
+    boolean blockingTransport,
+    int holdMs,
+    String scheduler,
+    Boolean cancelled,
+    Integer answerLength,
+    boolean payloadRedacted
 ) {
 
     AgentRuntimeProviderBlockingTransportTraceDetails {
@@ -25,40 +25,40 @@ record AgentRuntimeProviderBlockingTransportTraceDetails(
 
     static AgentRuntimeProviderBlockingTransportTraceDetails decision(String marker, int holdMs) {
         return new AgentRuntimeProviderBlockingTransportTraceDetails(
-                "PROVIDER_BLOCKING_TRANSPORT_STRESS",
-                marker,
-                true,
-                holdMs,
-                "boundedElastic",
-                null,
-                null,
-                true
+            "PROVIDER_BLOCKING_TRANSPORT_STRESS",
+            marker,
+            true,
+            holdMs,
+            "boundedElastic",
+            null,
+            null,
+            true
         );
     }
 
     static AgentRuntimeProviderBlockingTransportTraceDetails cancelled(String marker, int holdMs) {
         return new AgentRuntimeProviderBlockingTransportTraceDetails(
-                null,
-                marker,
-                true,
-                holdMs,
-                null,
-                true,
-                null,
-                true
+            null,
+            marker,
+            true,
+            holdMs,
+            null,
+            true,
+            null,
+            true
         );
     }
 
     static AgentRuntimeProviderBlockingTransportTraceDetails completed(String answer, String marker, int holdMs) {
         return new AgentRuntimeProviderBlockingTransportTraceDetails(
-                null,
-                marker,
-                true,
-                holdMs,
-                null,
-                null,
-                answer == null ? 0 : answer.length(),
-                true
+            null,
+            marker,
+            true,
+            holdMs,
+            null,
+            null,
+            answer == null ? 0 : answer.length(),
+            true
         );
     }
 

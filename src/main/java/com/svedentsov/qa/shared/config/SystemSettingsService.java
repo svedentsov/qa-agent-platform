@@ -1,5 +1,7 @@
 package com.svedentsov.qa.shared.config;
 
+import com.svedentsov.qa.shared.audit.spi.AuditRuntimeSourceReceipt;
+import com.svedentsov.qa.shared.audit.spi.AuditRuntimeSourceReceiptWriter;
 import com.svedentsov.qa.agent.config.CiProperties;
 import com.svedentsov.qa.agent.config.GitProperties;
 import com.svedentsov.qa.agent.config.JiraProperties;
@@ -13,14 +15,17 @@ import com.svedentsov.qa.shared.llm.LlmRouterService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.ollama.api.OllamaApi;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.r2dbc.R2dbcProperties;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 
 @Slf4j
 @Service
@@ -40,6 +45,25 @@ public class SystemSettingsService {
     private final AccessibilityScannerProperties accessibilityProperties;
 
     private final OllamaApi ollamaApi;
+    private SystemSettingsCanonicalAuditProducer canonicalAuditProducer =
+            SystemSettingsCanonicalAuditProducer.noop();
+    private AuditRuntimeSourceReceiptWriter runtimeReceipts =
+            AuditRuntimeSourceReceiptWriter.failClosedUnconfigured();
+
+    @Autowired(required = false)
+    void configureCanonicalAuditProducer(SystemSettingsCanonicalAuditProducer canonicalAuditProducer) {
+        this.canonicalAuditProducer = canonicalAuditProducer == null
+                ? SystemSettingsCanonicalAuditProducer.noop()
+                : canonicalAuditProducer;
+    }
+
+    @Autowired(required = false)
+    void configureRuntimeSourceReceipts(AuditRuntimeSourceReceiptWriter runtimeReceipts) {
+        this.runtimeReceipts = runtimeReceipts == null
+                ? AuditRuntimeSourceReceiptWriter.failClosedUnconfigured()
+                : runtimeReceipts;
+    }
+
     public Mono<Map<String, String>> getAllSettings() {
         return settingsRepository.findAll()
                 .collectMap(SystemSetting::getKey, SystemSetting::getValue)
@@ -88,19 +112,32 @@ public class SystemSettingsService {
         return settingsRepository.findById(key)
                 .flatMap(existing -> {
                     existing.setValue(value);
-                    return settingsRepository.save(existing);
+                    return settingsRepository.save(existing).thenReturn(true);
                 })
                 .switchIfEmpty(Mono.defer(() -> {
                     SystemSetting newSetting = SystemSetting.builder().key(key).value(value).isNew(true).build();
-                    return settingsRepository.save(newSetting);
+                    return settingsRepository.save(newSetting).thenReturn(false);
                 }))
+                .flatMap(existedBefore -> {
+                    UUID mutationId = UUID.randomUUID();
+                    Instant occurredAt = Instant.now();
+                    return settingsReceipt(mutationId, occurredAt)
+                            .then(canonicalAuditProducer.settingUpdated(
+                                    mutationId, occurredAt, key, existedBefore
+                            ));
+                })
                 .then();
     }
 
     @Transactional
     public Mono<Void> factoryReset() {
         log.warn("Performing factory reset of system settings (reverting to YAML defaults).");
-        return settingsRepository.deleteAll();
+        return settingsRepository.deleteAll().then(Mono.defer(() -> {
+            UUID mutationId = UUID.randomUUID();
+            Instant occurredAt = Instant.now();
+            return settingsReceipt(mutationId, occurredAt)
+                    .then(canonicalAuditProducer.settingsReset(mutationId, occurredAt));
+        }));
     }
 
     public Mono<Void> checkLlmConnectivity() {
@@ -113,5 +150,17 @@ public class SystemSettingsService {
     private boolean isSensitiveKey(String key) {
         String lowerKey = key.toLowerCase();
         return lowerKey.contains("password") || lowerKey.contains("secret") || lowerKey.contains("token");
+    }
+
+    private Mono<Void> settingsReceipt(UUID mutationId, Instant occurredAt) {
+        return runtimeReceipts.register(new AuditRuntimeSourceReceipt(
+                "system-settings-boundary",
+                "system.settings.updated",
+                occurredAt,
+                "settings",
+                "system_settings_mutation",
+                mutationId.toString(),
+                0
+        ));
     }
 }

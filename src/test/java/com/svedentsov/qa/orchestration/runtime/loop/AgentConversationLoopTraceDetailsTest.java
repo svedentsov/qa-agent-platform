@@ -13,13 +13,13 @@ class AgentConversationLoopTraceDetailsTest {
     @Test
     void exportsControlledStopDetails() {
         Map<String, Object> details = AgentConversationLoopTraceDetails
-                .controlledStop("Ответ", "не выбран инструмент")
+                .controlledStop("Ответ")
                 .toMap();
 
         assertThat(details)
                 .containsEntry("answerLength", "Ответ".length())
                 .containsEntry("controlledStop", true)
-                .containsEntry("rationale", "не выбран инструмент");
+                .doesNotContainKey("rationale");
         assertThatThrownBy(() -> details.put("later", "mutation"))
                 .isInstanceOf(UnsupportedOperationException.class);
     }
@@ -68,7 +68,7 @@ class AgentConversationLoopTraceDetailsTest {
         String exported = String.join(
                 "\n",
                 AgentConversationLoopTraceDetails
-                        .controlledStop("answer token=" + secret, "rationale token=" + secret)
+                        .controlledStop("answer token=" + secret)
                         .toMap()
                         .toString(),
                 AgentConversationLoopTraceDetails

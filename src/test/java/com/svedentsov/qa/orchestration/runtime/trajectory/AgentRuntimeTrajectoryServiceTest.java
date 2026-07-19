@@ -3,10 +3,14 @@ package com.svedentsov.qa.orchestration.runtime.trajectory;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.orchestration.dto.InteractionMode;
+import com.svedentsov.qa.orchestration.runtime.AgentContextReferenceResolver;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.data.r2dbc.core.R2dbcEntityTemplate;
 import org.springframework.data.r2dbc.core.ReactiveInsertOperation;
+import org.springframework.transaction.ReactiveTransaction;
+import org.springframework.transaction.ReactiveTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
@@ -19,7 +23,9 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class AgentRuntimeTrajectoryServiceTest {
@@ -298,6 +304,52 @@ class AgentRuntimeTrajectoryServiceTest {
                             .containsEntry("fixtureType", "failed-turn");
                 })
                 .verifyComplete();
+    }
+
+    @Test
+    void bestEffortWriteRollsBackNestedSavepointBeforeSuppressingFailure() {
+        AgentRuntimeTrajectoryRepository repository = mock(AgentRuntimeTrajectoryRepository.class);
+        R2dbcEntityTemplate entityTemplate = mock(R2dbcEntityTemplate.class);
+        ReactiveInsertOperation.ReactiveInsert<AgentRuntimeTrajectory> insert = mock(ReactiveInsertOperation.ReactiveInsert.class);
+        ReactiveTransactionManager transactionManager = mock(ReactiveTransactionManager.class);
+        ReactiveTransaction transaction = mock(ReactiveTransaction.class);
+        ArgumentCaptor<TransactionDefinition> definition = ArgumentCaptor.forClass(TransactionDefinition.class);
+        when(entityTemplate.insert(AgentRuntimeTrajectory.class)).thenReturn(insert);
+        when(insert.using(any(AgentRuntimeTrajectory.class)))
+                .thenReturn(Mono.error(new IllegalStateException("trajectory constraint rejected status")));
+        when(transactionManager.getReactiveTransaction(any())).thenReturn(Mono.just(transaction));
+        when(transactionManager.rollback(transaction)).thenReturn(Mono.empty());
+        when(transactionManager.commit(transaction)).thenReturn(Mono.empty());
+
+        AgentRuntimeTrajectoryService service = new AgentRuntimeTrajectoryService(
+                repository,
+                entityTemplate,
+                objectMapper,
+                new AgentContextReferenceResolver(),
+                null,
+                transactionManager
+        );
+
+        StepVerifier.create(service.recordTurnBestEffort(
+                        UUID.randomUUID(),
+                        UUID.randomUUID(),
+                        UUID.randomUUID(),
+                        UUID.randomUUID(),
+                        InteractionMode.AGENT,
+                        "user content",
+                        "assistant content",
+                        List.of(Map.of(
+                                "event", "agent_runtime_final_answer",
+                                "details", Map.of("runtimeStatus", "TIMEOUT")
+                        ))
+                ))
+                .verifyComplete();
+
+        verify(transactionManager).getReactiveTransaction(definition.capture());
+        assertThat(definition.getValue().getPropagationBehavior())
+                .isEqualTo(TransactionDefinition.PROPAGATION_NESTED);
+        verify(transactionManager).rollback(transaction);
+        verify(transactionManager, never()).commit(transaction);
     }
 
     @Test

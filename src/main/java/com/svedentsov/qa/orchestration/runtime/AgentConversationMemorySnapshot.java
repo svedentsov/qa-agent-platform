@@ -9,11 +9,11 @@ import java.util.List;
  * но не является долговременной памятью и не должен записываться обратно без отдельного предложения изменения.</p>
  */
 public record AgentConversationMemorySnapshot(
-        String summary,
-        int messageCount,
-        boolean truncated,
-        List<AgentRuntimeMessageSummary> recentMessages,
-        List<String> openGoals
+    String summary,
+    int messageCount,
+    boolean truncated,
+    List<AgentRuntimeMessageSummary> recentMessages,
+    List<String> openGoals
 ) {
 
     public AgentConversationMemorySnapshot {

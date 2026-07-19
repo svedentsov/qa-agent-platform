@@ -27,8 +27,8 @@ public class AgentTaskWorkspaceRouteSnapshotMapper {
     @Autowired
     public AgentTaskWorkspaceRouteSnapshotMapper(ObjectMapper objectMapper) {
         this.objectMapper = objectMapper == null
-                ? new ObjectMapper().findAndRegisterModules()
-                : objectMapper.copy().findAndRegisterModules();
+            ? new ObjectMapper().findAndRegisterModules()
+            : objectMapper.copy().findAndRegisterModules();
     }
 
     public AgentTaskWorkspaceRoute fromJson(String value) {

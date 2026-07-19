@@ -10,12 +10,12 @@ import java.util.UUID;
  * Типизированные метаданные для устойчивого дескриптора фоновой дочерней задачи.
  */
 record AgentBackgroundDelegationMetadataDetails(
-        int delegationDepth,
-        boolean approvalSatisfied,
-        int inputRefCount,
-        int subtaskLength,
-        @Nullable UUID sessionId,
-        @Nullable String approvalId
+    int delegationDepth,
+    boolean approvalSatisfied,
+    int inputRefCount,
+    int subtaskLength,
+    @Nullable UUID sessionId,
+    @Nullable String approvalId
 ) {
 
     AgentBackgroundDelegationMetadataDetails {

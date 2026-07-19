@@ -6,6 +6,7 @@ import com.svedentsov.qa.orchestration.runtime.AgentRuntimeIsolationEnvelope;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeRedactor;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeRequestInputValues;
 import com.svedentsov.qa.shared.security.RequestIdentity;
+import com.svedentsov.qa.shared.exception.AccessDeniedException;
 import reactor.core.publisher.Mono;
 import reactor.util.context.ContextView;
 
@@ -55,6 +56,21 @@ final class AgentRuntimeApiSupport {
                 actor,
                 "agent-runtime-user"
         );
+    }
+
+    static String authenticatedActor(ContextView contextView) {
+        if (contextView == null || !contextView.hasKey(RequestIdentity.CONTEXT_KEY)) {
+            throw new AccessDeniedException("Authenticated agent-runtime reviewer is required.");
+        }
+        RequestIdentity identity = contextView.get(RequestIdentity.CONTEXT_KEY);
+        String actor = AgentRuntimeRequestInputValues.firstNonBlank(
+                identity.userId(),
+                identity.username()
+        );
+        if (actor == null || actor.isBlank()) {
+            throw new AccessDeniedException("Authenticated agent-runtime reviewer is required.");
+        }
+        return actor;
     }
 
     static String humanReadableRuntimePreview(String value) {

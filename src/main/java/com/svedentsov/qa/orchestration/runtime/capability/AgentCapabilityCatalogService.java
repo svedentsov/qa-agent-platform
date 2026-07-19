@@ -6,6 +6,7 @@ import com.svedentsov.qa.agent.registry.ToolRegistryService;
 import com.svedentsov.qa.orchestration.config.AgentWorkflowProperties;
 import com.svedentsov.qa.orchestration.dto.AgentInvocationDto;
 import com.svedentsov.qa.orchestration.runtime.CapabilityProfile;
+import com.svedentsov.qa.orchestration.runtime.capability.spi.AgentRuntimeCapabilityBinding;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -13,6 +14,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -33,6 +35,7 @@ public class AgentCapabilityCatalogService {
     private final AgentPipelineCapabilityFactory pipelineCapabilityFactory;
     private final AgentCapabilityModeFilter modeFilter;
     private final AgentWorkflowProperties workflowProperties;
+    private final List<AgentRuntimeCapabilityBinding> runtimeCapabilityBindings;
     private final AtomicLong generation = new AtomicLong();
 
     @Autowired
@@ -41,7 +44,8 @@ public class AgentCapabilityCatalogService {
             PipelineRegistryService pipelineRegistryService,
             List<CapabilityAvailabilityCheck> availabilityChecks,
             AgentWorkflowProperties workflowProperties,
-            ToolRegistryService toolRegistryService
+            ToolRegistryService toolRegistryService,
+            List<AgentRuntimeCapabilityBinding> runtimeCapabilityBindings
     ) {
         this.availabilityResolver = new AgentCapabilityAvailabilityResolver(availabilityChecks, workflowProperties);
         this.runtimeCoreCapabilityFactory = new AgentRuntimeCoreCapabilityFactory();
@@ -50,6 +54,20 @@ public class AgentCapabilityCatalogService {
         this.pipelineCapabilityFactory = new AgentPipelineCapabilityFactory(agentRegistryService, pipelineRegistryService);
         this.modeFilter = new AgentCapabilityModeFilter();
         this.workflowProperties = workflowProperties == null ? new AgentWorkflowProperties() : workflowProperties;
+        this.runtimeCapabilityBindings = List.copyOf(
+                Objects.requireNonNull(runtimeCapabilityBindings, "runtimeCapabilityBindings")
+        );
+    }
+
+    public AgentCapabilityCatalogService(
+            AgentRegistryService agentRegistryService,
+            PipelineRegistryService pipelineRegistryService,
+            List<CapabilityAvailabilityCheck> availabilityChecks,
+            AgentWorkflowProperties workflowProperties,
+            ToolRegistryService toolRegistryService
+    ) {
+        this(agentRegistryService, pipelineRegistryService, availabilityChecks, workflowProperties,
+                toolRegistryService, List.of());
     }
 
     public AgentCapabilityCatalogService(
@@ -87,6 +105,7 @@ public class AgentCapabilityCatalogService {
         capabilities.addAll(customCapabilityFactory.buildCustomAgents(agentMentions, profile));
         capabilities.addAll(customCapabilityFactory.buildSkills(agentMentions, profile));
         capabilities.addAll(pipelineCapabilityFactory.build(profile));
+        addNamedRuntimeBindings(capabilities, profile);
         capabilities = new ArrayList<>(modeFilter.apply(capabilities, effectiveRequest == null ? null : effectiveRequest.runtimeMode()));
 
         long currentGeneration = generation.get();
@@ -119,6 +138,29 @@ public class AgentCapabilityCatalogService {
                 ),
                 effectiveRequest == null ? null : effectiveRequest.runtimeMode()
         );
+    }
+
+    private void addNamedRuntimeBindings(
+            List<AgentCapability> capabilities,
+            CapabilityProfile profile
+    ) {
+        for (AgentRuntimeCapabilityBinding binding : runtimeCapabilityBindings) {
+            if (binding.decisionTypeFallback()) {
+                continue;
+            }
+            AgentCapability capability = binding.definition().capability();
+            if (capability.profile() != profile) {
+                continue;
+            }
+            boolean duplicate = capabilities.stream()
+                    .anyMatch(existing -> existing.name().equalsIgnoreCase(capability.name()));
+            if (duplicate) {
+                throw new IllegalStateException(
+                        "Duplicate catalog capability from runtime binding: " + capability.name()
+                );
+            }
+            capabilities.add(capability);
+        }
     }
 
     private AgentCapabilityCatalogRequest effectiveRequest(AgentCapabilityCatalogRequest request) {

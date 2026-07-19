@@ -27,6 +27,7 @@ public class AgentTask {
     private String inputPayload;
     private String resultPayload;
     private Integer failureCount;
+    private Long claimVersion;
     private String blockedReason;
     private String traceId;
     private Instant createdAt;
@@ -102,6 +103,14 @@ public class AgentTask {
 
     public void setFailureCount(Integer failureCount) {
         this.failureCount = failureCount;
+    }
+
+    public Long getClaimVersion() {
+        return claimVersion;
+    }
+
+    public void setClaimVersion(Long claimVersion) {
+        this.claimVersion = claimVersion;
     }
 
     public String getBlockedReason() {

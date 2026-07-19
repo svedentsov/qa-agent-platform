@@ -36,6 +36,9 @@ public record AgentTaskInputPayload(Map<String, Object> values) {
     private static final String TASK_WORKSPACE_PATH_KEY = "taskWorkspacePath";
     private static final String TASK_WORKSPACE_RUNTIME_MODE_ID_KEY = "taskWorkspaceRuntimeModeId";
     private static final String TASK_WORKSPACE_RUNTIME_MODE_FINGERPRINT_KEY = "taskWorkspaceRuntimeModeFingerprint";
+    private static final String WORKSPACE_CAPABILITY_ID_KEY = "workspaceCapabilityId";
+    private static final String WORKSPACE_CAPABILITY_VERSION_KEY = "workspaceCapabilityVersion";
+    private static final String WORKSPACE_CAPABILITY_TYPE_KEY = "workspaceCapabilityType";
 
     public AgentTaskInputPayload {
         values = AgentRuntimeImmutableMaps.copyNestedStringKeys(values);
@@ -50,7 +53,22 @@ public record AgentTaskInputPayload(Map<String, Object> values) {
         if (!AgentRuntimeRequestInputValues.hasText(raw)) {
             return new AgentTaskInputPayload(Map.of());
         }
-        return new AgentTaskInputPayload(AgentRuntimeJsonObjectPayload.parseOrEmpty(raw, objectMapper));
+        Map<String, Object> parsed = AgentRuntimeJsonObjectPayload.parseOrEmpty(raw, objectMapper);
+        if ("workspace-step-task-v1".equals(parsed.get("schemaVersion"))) {
+            Object nested = parsed.get("input");
+            if (!(nested instanceof Map<?, ?> values)) {
+                throw new IllegalArgumentException("Workspace step input must be a JSON object");
+            }
+            Map<String, Object> unwrapped = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : values.entrySet()) {
+                if (!(entry.getKey() instanceof String key)) {
+                    throw new IllegalArgumentException("Workspace step input keys must be strings");
+                }
+                unwrapped.put(key, entry.getValue());
+            }
+            return new AgentTaskInputPayload(unwrapped);
+        }
+        return new AgentTaskInputPayload(parsed);
     }
 
     public AgentTaskInputPayload withScopedSessionId(UUID scopedSessionId) {
@@ -125,6 +143,18 @@ public record AgentTaskInputPayload(Map<String, Object> values) {
 
     String taskWorkspaceRuntimeModeFingerprint() {
         return stringValue(TASK_WORKSPACE_RUNTIME_MODE_FINGERPRINT_KEY);
+    }
+
+    String workspaceCapabilityId() {
+        return stringValue(WORKSPACE_CAPABILITY_ID_KEY);
+    }
+
+    String workspaceCapabilityVersion() {
+        return stringValue(WORKSPACE_CAPABILITY_VERSION_KEY);
+    }
+
+    String workspaceCapabilityType() {
+        return stringValue(WORKSPACE_CAPABILITY_TYPE_KEY);
     }
 
     private UUID sessionIdValue(boolean strict) {

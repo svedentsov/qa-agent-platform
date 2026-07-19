@@ -21,7 +21,10 @@ final record AgentTaskRuntimeContextMetadata(
         String taskWorkspaceId,
         String taskWorkspacePath,
         String taskWorkspaceRuntimeModeId,
-        String taskWorkspaceRuntimeModeFingerprint
+        String taskWorkspaceRuntimeModeFingerprint,
+        String workspaceCapabilityId,
+        String workspaceCapabilityVersion,
+        String workspaceCapabilityType
 ) {
 
     private static final String REQUEST_SOURCE = "agent_task_board";
@@ -37,6 +40,9 @@ final record AgentTaskRuntimeContextMetadata(
         taskWorkspacePath = safe(taskWorkspacePath);
         taskWorkspaceRuntimeModeId = safe(taskWorkspaceRuntimeModeId);
         taskWorkspaceRuntimeModeFingerprint = safe(taskWorkspaceRuntimeModeFingerprint);
+        workspaceCapabilityId = safe(workspaceCapabilityId);
+        workspaceCapabilityVersion = safe(workspaceCapabilityVersion);
+        workspaceCapabilityType = safe(workspaceCapabilityType);
     }
 
     static AgentTaskRuntimeContextMetadata from(AgentTask task, String workerId, AgentTaskInputPayload inputPayload) {
@@ -51,7 +57,10 @@ final record AgentTaskRuntimeContextMetadata(
                 input.taskWorkspaceId(),
                 input.taskWorkspacePath(),
                 input.taskWorkspaceRuntimeModeId(),
-                input.taskWorkspaceRuntimeModeFingerprint()
+                input.taskWorkspaceRuntimeModeFingerprint(),
+                input.workspaceCapabilityId(),
+                input.workspaceCapabilityVersion(),
+                input.workspaceCapabilityType()
         );
     }
 
@@ -73,6 +82,9 @@ final record AgentTaskRuntimeContextMetadata(
         metadata.put("taskWorkspaceWorkingDirectory", taskWorkspacePath);
         metadata.put("taskWorkspaceRuntimeModeId", taskWorkspaceRuntimeModeId);
         metadata.put("taskWorkspaceRuntimeModeFingerprint", taskWorkspaceRuntimeModeFingerprint);
+        metadata.put("workspaceCapabilityId", workspaceCapabilityId);
+        metadata.put("workspaceCapabilityVersion", workspaceCapabilityVersion);
+        metadata.put("workspaceCapabilityType", workspaceCapabilityType);
         metadata.put(AgentTurnContextBuilder.CAPABILITY_PROFILE_KEY, CapabilityProfile.TASK_WORKER.name());
         metadata.put("workerOnlyTaskToolsVisible", true);
         metadata.put("agentTaskResultImmutable", true);

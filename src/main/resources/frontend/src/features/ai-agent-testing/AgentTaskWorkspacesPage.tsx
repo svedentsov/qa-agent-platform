@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Bot, CheckCircle2, GitBranch, GitCompare, Network, Play, RotateCcw, ShieldCheck, Trash2, Wrench } from 'lucide-react';
+import { AlertTriangle, Bot, CheckCircle2, GitBranch, GitCompare, Network, Play, RotateCcw, Trash2, Wrench } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api } from '../../api';
 import { Tooltip } from '../../components/Tooltip';
@@ -28,8 +28,8 @@ const STATUS_OPTIONS: Array<{ value: '' | AgentTaskWorkspaceStatus; label: strin
   { value: 'CHECKING', label: 'Проверяется' },
   { value: 'DEFECT_FOUND', label: 'Есть дефект' },
   { value: 'READY_FOR_REVIEW', label: 'Готово к ревью' },
-  { value: 'MERGE_BLOCKED', label: 'Merge заблокирован' },
-  { value: 'ABANDONED', label: 'Закрыто без merge' },
+  { value: 'MERGE_BLOCKED', label: 'Объединение заблокировано' },
+  { value: 'ABANDONED', label: 'Закрыто без объединения' },
   { value: 'CLEANED', label: 'Очищено' },
   { value: 'FAILED', label: 'Ошибка' },
 ];
@@ -52,10 +52,10 @@ const statusLabels: Record<string, string> = {
   CHECKING: 'Проверяется',
   DEFECT_FOUND: 'Есть дефект',
   READY_FOR_REVIEW: 'Готово к ревью',
-  MERGE_BLOCKED: 'Merge заблокирован',
-  MERGING: 'Merge выполняется',
-  MERGED: 'Merge выполнен',
-  ABANDONED: 'Закрыто без merge',
+  MERGE_BLOCKED: 'Объединение заблокировано',
+  MERGING: 'Объединение выполняется',
+  MERGED: 'Изменения объединены',
+  ABANDONED: 'Закрыто без объединения',
   CLEANED: 'Очищено',
   FAILED: 'Ошибка',
 };
@@ -64,7 +64,7 @@ const help = {
   worktree: 'Отдельная рабочая директория Git для этой задачи. Изменения не попадают в основную директорию до merge.',
   profile: 'Снимок режима выполнения на момент старта задачи. Нужен, чтобы политика не менялась незаметно.',
   fingerprint: 'Короткий отпечаток политики режима. Если политика изменилась, merge требует повторной проверки.',
-  mergeGate: 'Проверка готовности: тесты, UI evidence, дефекты, режим и audit.',
+  mergeGate: 'Проверка готовности: выполненные шаги, доказательства, дефекты, состояние исходного кода и проверки интерфейса.',
   cleanup: 'Удаляет только управляемый worktree после merge или отказа. История и evidence остаются.',
   uiEvidence: 'Результат реального сценария через встроенный браузер Codex.',
   route: 'Система сама строит короткий маршрут из подходящих агентов. Пользователь формулирует задачу, а не выбирает агента из каталога.',
@@ -81,6 +81,7 @@ const roleLabels: Record<string, string> = {
 
 const routeStatusLabels: Record<string, string> = {
   RECOMMENDED: 'Рекомендован',
+  PLANNING_ONLY: 'Только планирование',
   FROZEN: 'Зафиксирован',
   RUNNING: 'Выполняется',
   COMPLETED: 'Завершён',
@@ -238,33 +239,19 @@ export const AgentTaskWorkspacesPage: React.FC = () => {
   });
 
   const retestMutation = useMutation({
-    mutationFn: (request: { defectId: string; fixSummary: string }) => api.retestAgentTaskWorkspaceDefect(effectiveSelectedId, request.defectId, {
+    mutationFn: (request: { defectId: string; fixSummary: string; runId: string; executionReceiptId: string }) => api.retestAgentTaskWorkspaceDefect(effectiveSelectedId, request.defectId, {
       fixSummary: request.fixSummary,
-      summary: 'Ретест пройден через интерфейс',
-      evidence: { source: 'ui', status: 'RETEST_PASSED' },
+      summary: 'Результат повторного прогона получен из проверяемой квитанции',
+      runId: request.runId,
+      executionReceiptId: request.executionReceiptId,
+      evidence: { source: 'ui' },
     }),
     onSuccess: async () => {
       setModal(null);
-      toast.success('Ретест пройден');
+      toast.success('Результат повторного прогона обработан');
       await invalidate();
     },
     onError: (error) => toast.error(apiError(error)),
-  });
-
-  const ownershipProbeMutation = useMutation({
-    mutationFn: (workspace: AgentTaskWorkspace) => api.recordAgentTaskWorkspaceRouteArtifact(workspace.id, {
-      routeStepId: 'foreign-route-step',
-      assignedAgentId: 'foreign-agent',
-      runId: workspace.lastRunId ?? undefined,
-      artifactType: 'OWNERSHIP_PROBE',
-      summary: 'Проверка блокировки записи в чужой route step',
-      evidence: { source: 'ui', expected: 'blocked' },
-    }),
-    onSuccess: () => toast.error('Ownership gate не заблокировал чужой шаг'),
-    onError: async () => {
-      toast.success('Ownership gate заблокировал чужой шаг');
-      await invalidate();
-    },
   });
 
   return (
@@ -355,8 +342,6 @@ export const AgentTaskWorkspacesPage: React.FC = () => {
                   setMergeGate(null);
                   setModal(kind);
                 }}
-                onOwnershipProbe={() => ownershipProbeMutation.mutate(selected)}
-                isOwnershipProbePending={ownershipProbeMutation.isPending}
               />
             )}
           </section>
@@ -389,7 +374,7 @@ export const AgentTaskWorkspacesPage: React.FC = () => {
           defect={openDefect}
           isPending={retestMutation.isPending}
           onClose={() => setModal(null)}
-          onSubmit={(fixSummary) => retestMutation.mutate({ defectId: openDefect.id, fixSummary })}
+          onSubmit={(request) => retestMutation.mutate({ defectId: openDefect.id, ...request })}
         />
       )}
       {modal && ['run', 'merge', 'abandon', 'cleanup'].includes(modal) && selected && (
@@ -415,8 +400,6 @@ const WorkspaceDetail = ({
   unifiedDiff,
   openDefect,
   onAction,
-  onOwnershipProbe,
-  isOwnershipProbePending,
 }: {
   workspace: AgentTaskWorkspace;
   detail?: AgentTaskWorkspaceDetail;
@@ -426,8 +409,6 @@ const WorkspaceDetail = ({
   unifiedDiff: string;
   openDefect: AgentTaskWorkspaceDefect | null;
   onAction: (kind: Exclude<ModalKind, 'create' | null>) => void;
-  onOwnershipProbe: () => void;
-  isOwnershipProbePending: boolean;
 }) => {
   const route = asRoute(workspace.agentRoute);
   return (
@@ -442,11 +423,11 @@ const WorkspaceDetail = ({
         </div>
       </div>
       <div className={styles.actions}>
-        <button type="button" className={styles.secondaryButton} onClick={() => onAction('run')}><Play size={15} /> Запуск</button>
+        <button type="button" className={styles.secondaryButton} onClick={() => onAction('run')} title="Создаёт настоящий долговечный запуск и задачи его шагов"><Play size={15} /> Запустить</button>
         <button type="button" className={styles.secondaryButton} onClick={() => onAction('check')}><CheckCircle2 size={15} /> Проверка</button>
         <button type="button" className={styles.secondaryButton} onClick={() => onAction('defect')}><AlertTriangle size={15} /> Дефект</button>
-        <button type="button" className={styles.secondaryButton} disabled={!openDefect} onClick={() => onAction('retest')}><RotateCcw size={15} /> Ретест</button>
-        <button type="button" className={styles.secondaryButton} onClick={() => onAction('merge')}><GitCompare size={15} /> Merge gate</button>
+        <button type="button" className={styles.secondaryButton} disabled={!openDefect} onClick={() => onAction('retest')} title="Нужны отдельный запуск и его проверяемая квитанция"><RotateCcw size={15} /> Повторный прогон</button>
+        <button type="button" className={styles.secondaryButton} onClick={() => onAction('merge')}><GitCompare size={15} /> Готовность</button>
         <button type="button" className={styles.secondaryButton} onClick={() => onAction('abandon')}><Wrench size={15} /> Отказ</button>
         <button type="button" className={styles.secondaryButton} onClick={() => onAction('cleanup')}><Trash2 size={15} /> Очистка</button>
       </div>
@@ -472,8 +453,6 @@ const WorkspaceDetail = ({
     <RoutePanel
       route={route}
       lifecycle={workspace.worktreeLifecycle ?? {}}
-      onOwnershipProbe={onOwnershipProbe}
-      isOwnershipProbePending={isOwnershipProbePending}
     />
 
     <div className={styles.columns}>
@@ -539,13 +518,9 @@ const WorkspaceDetail = ({
 const RoutePanel = ({
   route,
   lifecycle,
-  onOwnershipProbe,
-  isOwnershipProbePending,
 }: {
   route: AgentTaskWorkspaceRoute | null;
   lifecycle: Record<string, unknown>;
-  onOwnershipProbe: () => void;
-  isOwnershipProbePending: boolean;
 }) => {
   const baseSync = lifecycle?.baseSync && typeof lifecycle.baseSync === 'object'
     ? lifecycle.baseSync as Record<string, unknown>
@@ -564,9 +539,6 @@ const RoutePanel = ({
         </div>
         <div className={styles.routeActions}>
           <span className={styles.routeStatus}>{route ? routeStatusLabels[route.status] || route.status : 'нет маршрута'}</span>
-          <button type="button" className={styles.secondaryButton} onClick={onOwnershipProbe} disabled={!route || isOwnershipProbePending}>
-            <ShieldCheck size={15} /> {isOwnershipProbePending ? 'Проверяется...' : 'Проверить gate'}
-          </button>
         </div>
       </div>
 
@@ -723,25 +695,33 @@ const CheckModal = ({ isPending, onClose, onSubmit }: {
   onSubmit: (request: RecordAgentTaskWorkspaceCheckRequest) => void;
 }) => {
   const [checkType, setCheckType] = useState('UI_CODEX_BROWSER');
-  const [command, setCommand] = useState('Codex In-app Browser: UI-WT-001..UI-WT-013');
-  const [summary, setSummary] = useState('UI-проверка через встроенный браузер Codex пройдена');
-  const [status, setStatus] = useState<'PASSED' | 'FAILED' | 'SKIPPED'>('PASSED');
+  const [command, setCommand] = useState('Ручное наблюдение тестировщика');
+  const [summary, setSummary] = useState('');
   const [error, setError] = useState('');
   const submit = () => {
     if (!summary.trim()) return setError('Укажите результат проверки');
     setError('');
-    onSubmit({ checkType, command, status, exitCode: status === 'PASSED' ? 0 : 1, summary, evidence: { source: 'ui', browser: 'Codex In-app Browser' } });
+    onSubmit({
+      checkType,
+      command,
+      status: 'UNKNOWN',
+      summary,
+      evidence: { source: 'ui', manualObservation: true },
+    });
   };
   return (
-    <Dialog title="Зафиксировать проверку" onClose={onClose}>
+    <Dialog title="Добавить ручное наблюдение" onClose={onClose}>
+      <div className={styles.referenceBox}>
+        Ручная запись сохраняется со статусом «не подтверждено». Успех появляется только из квитанции настоящего запуска.
+      </div>
       <div className={styles.formGrid}>
         <label><span>Тип</span><select value={checkType} onChange={(event) => setCheckType(event.target.value)}><option value="UI_CODEX_BROWSER">UI_CODEX_BROWSER</option><option value="BACKEND_TEST">BACKEND_TEST</option><option value="FRONTEND_TEST">FRONTEND_TEST</option><option value="BUILD">BUILD</option></select></label>
-        <label><span>Статус</span><select value={status} onChange={(event) => setStatus(event.target.value as 'PASSED' | 'FAILED' | 'SKIPPED')}><option value="PASSED">PASSED</option><option value="FAILED">FAILED</option><option value="SKIPPED">SKIPPED</option></select></label>
-        <label className={styles.fullWidth}><span>Команда/evidence</span><input value={command} onChange={(event) => setCommand(event.target.value)} /></label>
+        <label><span>Статус</span><input value="UNKNOWN — не подтверждено" readOnly /></label>
+        <label className={styles.fullWidth}><span>Источник наблюдения</span><input value={command} onChange={(event) => setCommand(event.target.value)} /></label>
         <label className={styles.fullWidth}><span>Итог</span><textarea value={summary} onChange={(event) => setSummary(event.target.value)} /></label>
       </div>
       {error && <div className={styles.validation}>{error}</div>}
-      <ModalActions onClose={onClose} onSubmit={submit} submitLabel="Сохранить проверку" isPending={isPending} />
+      <ModalActions onClose={onClose} onSubmit={submit} submitLabel="Сохранить наблюдение" isPending={isPending} />
     </Dialog>
   );
 };
@@ -753,20 +733,26 @@ const DefectModal = ({ isPending, onClose, onSubmit }: {
 }) => {
   const [scenarioId, setScenarioId] = useState('UI-WT-001');
   const [severity, setSeverity] = useState('S2');
+  const [confirmedFindingId, setConfirmedFindingId] = useState('');
   const [observed, setObserved] = useState('');
   const [expected, setExpected] = useState('');
   const [error, setError] = useState('');
   const submit = () => {
     if (!observed.trim()) return setError('Укажите фактическое поведение');
     if (!expected.trim()) return setError('Укажите ожидаемое поведение');
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(confirmedFindingId.trim())) {
+      return setError('Укажите UUID подтверждённой находки');
+    }
     setError('');
-    onSubmit({ scenarioId, severity, observed, expected, evidence: { source: 'ui' } });
+    onSubmit({ scenarioId, severity, observed, expected, evidence: { source: 'ui', confirmedFindingId: confirmedFindingId.trim() } });
   };
   return (
     <Dialog title="Зафиксировать дефект" onClose={onClose}>
+      <div className={styles.referenceBox}>Дефект создаётся только из находки, подтверждённой проверяемой квитанцией.</div>
       <div className={styles.formGrid}>
         <label><span>Сценарий</span><input value={scenarioId} onChange={(event) => setScenarioId(event.target.value)} /></label>
         <label><span>Severity</span><select value={severity} onChange={(event) => setSeverity(event.target.value)}><option>S1</option><option>S2</option><option>S3</option></select></label>
+        <label className={styles.fullWidth}><span>UUID подтверждённой находки</span><input value={confirmedFindingId} onChange={(event) => setConfirmedFindingId(event.target.value)} /></label>
         <label className={styles.fullWidth}><span>Фактически</span><textarea value={observed} onChange={(event) => setObserved(event.target.value)} /></label>
         <label className={styles.fullWidth}><span>Ожидалось</span><textarea value={expected} onChange={(event) => setExpected(event.target.value)} /></label>
       </div>
@@ -780,21 +766,28 @@ const RetestModal = ({ defect, isPending, onClose, onSubmit }: {
   defect: AgentTaskWorkspaceDefect;
   isPending: boolean;
   onClose: () => void;
-  onSubmit: (fixSummary: string) => void;
+  onSubmit: (request: { fixSummary: string; runId: string; executionReceiptId: string }) => void;
 }) => {
-  const [fixSummary, setFixSummary] = useState('Исправлено и повторно проверено через UI');
+  const [fixSummary, setFixSummary] = useState('');
+  const [runId, setRunId] = useState('');
+  const [executionReceiptId, setExecutionReceiptId] = useState('');
   const [error, setError] = useState('');
   const submit = () => {
     if (!fixSummary.trim()) return setError('Укажите что было исправлено');
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (!uuid.test(runId.trim())) return setError('Укажите UUID отдельного повторного запуска');
+    if (!uuid.test(executionReceiptId.trim())) return setError('Укажите UUID квитанции повторного запуска');
     setError('');
-    onSubmit(fixSummary);
+    onSubmit({ fixSummary: fixSummary.trim(), runId: runId.trim(), executionReceiptId: executionReceiptId.trim() });
   };
   return (
-    <Dialog title="Зафиксировать ретест" onClose={onClose}>
+    <Dialog title="Обработать повторный прогон" onClose={onClose}>
       <div className={styles.referenceBox}>Дефект: {defect.scenarioId} · {defect.observed}</div>
       <label className={styles.singleField}><span>Исправление</span><textarea value={fixSummary} onChange={(event) => setFixSummary(event.target.value)} /></label>
+      <label className={styles.singleField}><span>UUID отдельного запуска</span><input value={runId} onChange={(event) => setRunId(event.target.value)} /></label>
+      <label className={styles.singleField}><span>UUID квитанции запуска</span><input value={executionReceiptId} onChange={(event) => setExecutionReceiptId(event.target.value)} /></label>
       {error && <div className={styles.validation}>{error}</div>}
-      <ModalActions onClose={onClose} onSubmit={submit} submitLabel="Ретест пройден" isPending={isPending} />
+      <ModalActions onClose={onClose} onSubmit={submit} submitLabel="Проверить квитанцию" isPending={isPending} />
     </Dialog>
   );
 };
@@ -809,11 +802,11 @@ const CommandModal = ({ kind, workspace, mergeGate, isPending, onClose, onSubmit
 }) => {
   const labels = {
     run: ['Запустить задачу', 'Укажите причину запуска'],
-    merge: ['Проверить merge gate', 'Укажите причину проверки готовности'],
-    abandon: ['Закрыть без merge', 'Укажите причину отказа от окружения'],
+    merge: ['Проверить готовность', 'Укажите причину проверки готовности'],
+    abandon: ['Закрыть без объединения', 'Укажите причину отказа от окружения'],
     cleanup: ['Очистить окружение', 'Укажите причину очистки'],
   } as const;
-  const [reason, setReason] = useState(labels[kind][1]);
+  const [reason, setReason] = useState<string>(labels[kind][1]);
   const [error, setError] = useState('');
   const submit = () => {
     if (!reason.trim()) return setError(kind === 'cleanup' ? 'Укажите причину очистки' : 'Укажите причину действия');
@@ -825,12 +818,12 @@ const CommandModal = ({ kind, workspace, mergeGate, isPending, onClose, onSubmit
       <div className={styles.referenceBox}>
         {workspace.taskTitle} · {workspace.branchName || workspace.id}
         {kind === 'cleanup' && <div><HelpLabel content={help.cleanup}>Cleanup</HelpLabel>: {workspace.worktreePath}</div>}
-        {kind === 'merge' && <div><HelpLabel content={help.mergeGate}>Merge gate</HelpLabel>: проверки, дефекты, UI evidence и fingerprint</div>}
+        {kind === 'merge' && <div><HelpLabel content={help.mergeGate}>Готовность</HelpLabel>: шаги, доказательства, дефекты и состояние исходного кода</div>}
       </div>
       <label className={styles.singleField}><span>Причина</span><textarea value={reason} onChange={(event) => setReason(event.target.value)} /></label>
       {mergeGate && (
         <div className={mergeGate.allowed ? styles.successBox : styles.warningBox}>
-          <strong>{mergeGate.allowed ? 'Merge разрешен' : 'Merge заблокирован'}</strong>
+          <strong>{mergeGate.allowed ? 'Готово к ручному объединению' : 'Объединение заблокировано'}</strong>
           {mergeGate.blockedReasons.map((item) => <span key={item}>{item}</span>)}
           {mergeGate.passed.map((item) => <span key={item}>{item}</span>)}
         </div>

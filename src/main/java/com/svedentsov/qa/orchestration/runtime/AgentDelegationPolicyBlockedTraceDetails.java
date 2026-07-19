@@ -1,8 +1,7 @@
 package com.svedentsov.qa.orchestration.runtime;
 
-import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
-
 import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -13,11 +12,11 @@ import java.util.UUID;
  * Типизированная модель трассы для запрета делегирования дочерним листовым агентом.
  */
 record AgentDelegationPolicyBlockedTraceDetails(
-        AgentRuntimeDecision decision,
-        UUID parentExecutionId,
-        boolean background,
-        boolean parallel,
-        List<String> restrictedActions
+    AgentRuntimeDecision decision,
+    UUID parentExecutionId,
+    boolean background,
+    boolean parallel,
+    List<String> restrictedActions
 ) {
 
     AgentDelegationPolicyBlockedTraceDetails {
@@ -25,18 +24,18 @@ record AgentDelegationPolicyBlockedTraceDetails(
     }
 
     static AgentDelegationPolicyBlockedTraceDetails from(
-            AgentRuntimeDecision decision,
-            UUID parentExecutionId,
-            boolean background,
-            boolean parallel,
-            List<String> restrictedActions
+        AgentRuntimeDecision decision,
+        UUID parentExecutionId,
+        boolean background,
+        boolean parallel,
+        List<String> restrictedActions
     ) {
         return new AgentDelegationPolicyBlockedTraceDetails(
-                decision,
-                parentExecutionId,
-                background,
-                parallel,
-                restrictedActions
+            decision,
+            parentExecutionId,
+            background,
+            parallel,
+            restrictedActions
         );
     }
 
@@ -44,8 +43,8 @@ record AgentDelegationPolicyBlockedTraceDetails(
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("delegationPolicyBlocked", true);
         details.put("blockedAction", decision == null || decision.type() == null
-                ? "DELEGATE_TASK"
-                : decision.type().name());
+            ? "DELEGATE_TASK"
+            : decision.type().name());
         details.put("currentRole", AgentDelegationPolicy.ROLE_LEAF);
         details.put(AgentRuntimeContextKeys.TARGET, safeTarget());
         details.put(AgentRuntimeContextKeys.PARENT_EXECUTION_ID, parentExecutionId == null ? "" : parentExecutionId.toString());

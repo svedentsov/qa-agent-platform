@@ -1,7 +1,7 @@
 package com.svedentsov.qa.orchestration.skillcurator;
 
-import com.svedentsov.qa.orchestration.runtime.trajectory.AgentRuntimeTrajectory;
-import com.svedentsov.qa.orchestration.runtime.trajectory.AgentRuntimeTrajectoryRepository;
+import com.svedentsov.qa.orchestration.improvement.contract.CompletedRunEvidence;
+import com.svedentsov.qa.orchestration.improvement.contract.CompletedRunEvidenceQueryPort;
 import com.svedentsov.qa.skills.application.SkillService;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.mockito.ArgumentCaptor;
@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Mono;
+import reactor.core.publisher.Flux;
 import reactor.test.StepVerifier;
 
 import java.time.Clock;
@@ -33,7 +34,7 @@ import static org.mockito.Mockito.when;
 
 class AgentSkillCuratorServiceTest {
 
-    private final AgentRuntimeTrajectoryRepository trajectoryRepository = mock(AgentRuntimeTrajectoryRepository.class);
+    private final CompletedRunEvidenceQueryPort completedRunQuery = mock(CompletedRunEvidenceQueryPort.class);
     private final AgentSkillCandidateFactory candidateFactory = mock(AgentSkillCandidateFactory.class);
     private final AgentSkillSafetyChecker safetyChecker = mock(AgentSkillSafetyChecker.class);
     private final AgentSkillDuplicateDetector duplicateDetector = mock(AgentSkillDuplicateDetector.class);
@@ -45,7 +46,7 @@ class AgentSkillCuratorServiceTest {
     private final SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
     private final Clock clock = Clock.fixed(Instant.parse("2026-07-03T00:00:00Z"), ZoneOffset.UTC);
     private final AgentSkillCuratorService service = new AgentSkillCuratorService(
-            trajectoryRepository,
+            completedRunQuery,
             candidateFactory,
             safetyChecker,
             duplicateDetector,
@@ -55,16 +56,17 @@ class AgentSkillCuratorServiceTest {
             new AgentSkillCuratorMetrics(meterRegistry),
             properties,
             skillService,
-            clock
+            clock,
+            namespace -> UUID.fromString("00000000-0000-0000-0000-000000000504")
     );
 
     @Test
     void failedTraceDoesNotAutoCreateProposal() {
         UUID trajectoryId = UUID.randomUUID();
-        AgentRuntimeTrajectory trajectory = failedTrajectory(trajectoryId);
+        CompletedRunEvidence trajectory = failedTrajectory(trajectoryId);
         AgentSkillCandidate rawCandidate = candidate(trajectoryId);
 
-        when(trajectoryRepository.findById(trajectoryId)).thenReturn(Mono.just(trajectory));
+        when(completedRunQuery.findById(trajectoryId)).thenReturn(Mono.just(trajectory));
         when(candidateFactory.fromTrajectory(trajectory)).thenReturn(rawCandidate);
         when(store.saveCandidate(any(AgentSkillCandidate.class)))
                 .thenAnswer(invocation -> Mono.just(invocation.getArgument(0, AgentSkillCandidate.class)));
@@ -149,19 +151,198 @@ class AgentSkillCuratorServiceTest {
         verify(writer, never()).apply(any(), anyBoolean());
     }
 
-    private AgentRuntimeTrajectory failedTrajectory(UUID trajectoryId) {
-        AgentRuntimeTrajectory trajectory = new AgentRuntimeTrajectory();
-        trajectory.setId(trajectoryId);
-        trajectory.setSessionId(UUID.randomUUID());
-        trajectory.setTaskId(UUID.randomUUID());
-        trajectory.setAssistantMessageId(UUID.randomUUID());
-        trajectory.setInteractionMode("AGENT");
-        trajectory.setStatus("FAILED");
-        trajectory.setEventCount(2);
-        trajectory.setFinalEvent("tool_error");
-        trajectory.setContainsError(true);
-        trajectory.setCreatedAt(Instant.parse("2026-07-03T00:00:00Z"));
-        return trajectory;
+    @Test
+    void successfulSafeTrajectoryIsPromotedToProposal() {
+        UUID trajectoryId = UUID.randomUUID();
+        CompletedRunEvidence trajectory = successfulTrajectory(trajectoryId);
+        AgentSkillCandidate raw = candidate(trajectoryId);
+        SkillSafetyAssessment safety = safeAssessment();
+        SkillDuplicateAssessment duplicates = new SkillDuplicateAssessment(
+                DuplicateRiskLevel.NONE, null, "", 0, "create_allowed", List.of());
+        SkillQualityScore score = readyScore();
+        when(candidateFactory.fromTrajectory(trajectory)).thenReturn(raw);
+        when(safetyChecker.assess(raw.proposedBody(), raw.evidence())).thenReturn(safety);
+        when(duplicateDetector.assess(raw)).thenReturn(Mono.just(duplicates));
+        when(qualityScorer.score(raw, safety, duplicates)).thenReturn(score);
+        when(store.saveCandidate(any())).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        when(store.saveProposal(any())).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        when(store.audit(anyString(), nullable(UUID.class), nullable(UUID.class), anyString(), anyMap()))
+                .thenReturn(Mono.empty());
+
+        StepVerifier.create(service.extractFromCompletedRun(trajectory))
+                .assertNext(result -> {
+                    assertThat(result.decision()).isEqualTo("proposal_created");
+                    assertThat(result.candidate().status()).isEqualTo(CandidateStatus.PROMOTED);
+                    assertThat(result.proposal()).isNotNull();
+                    assertThat(result.proposal().action()).isEqualTo(ProposalAction.CREATE);
+                    assertThat(result.proposal().diff()).startsWith("CREATE new SKILL.md");
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void unsafeSuccessfulTrajectoryIsBlockedBeforeDuplicateCheck() {
+        UUID trajectoryId = UUID.randomUUID();
+        CompletedRunEvidence trajectory = successfulTrajectory(trajectoryId);
+        AgentSkillCandidate raw = candidate(trajectoryId);
+        SkillSafetyAssessment unsafe = new SkillSafetyAssessment(false, true, false, false,
+                false, false, false, "BLOCKED", List.of(), List.of("secret"),
+                Instant.now(clock));
+        when(candidateFactory.fromTrajectory(trajectory)).thenReturn(raw);
+        when(safetyChecker.assess(raw.proposedBody(), raw.evidence())).thenReturn(unsafe);
+        when(store.saveCandidate(any())).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        when(store.audit(anyString(), nullable(UUID.class), nullable(UUID.class), anyString(), anyMap()))
+                .thenReturn(Mono.empty());
+
+        StepVerifier.create(service.extractFromCompletedRun(trajectory))
+                .assertNext(result -> {
+                    assertThat(result.candidate().status()).isEqualTo(CandidateStatus.BLOCKED_BY_SAFETY);
+                    assertThat(result.decision()).isEqualTo("blocked");
+                })
+                .verifyComplete();
+        verify(duplicateDetector, never()).assess(any());
+    }
+
+    @Test
+    void lowEvidenceCandidateRemainsDraftAndDuplicateMetricIsRecorded() {
+        UUID trajectoryId = UUID.randomUUID();
+        CompletedRunEvidence trajectory = successfulTrajectory(trajectoryId);
+        AgentSkillCandidate raw = candidate(trajectoryId);
+        SkillSafetyAssessment safety = safeAssessment();
+        SkillDuplicateAssessment duplicate = new SkillDuplicateAssessment(
+                DuplicateRiskLevel.THEMATIC, UUID.randomUUID(), "similar", 0.4,
+                "thematic", List.of());
+        SkillQualityScore low = new SkillQualityScore(1, 0.1, 1, 1, 0, 1, 0.5, List.of());
+        when(candidateFactory.fromTrajectory(trajectory)).thenReturn(raw);
+        when(safetyChecker.assess(raw.proposedBody(), raw.evidence())).thenReturn(safety);
+        when(duplicateDetector.assess(raw)).thenReturn(Mono.just(duplicate));
+        when(qualityScorer.score(raw, safety, duplicate)).thenReturn(low);
+        when(store.saveCandidate(any())).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        when(store.audit(anyString(), nullable(UUID.class), nullable(UUID.class), anyString(), anyMap()))
+                .thenReturn(Mono.empty());
+
+        StepVerifier.create(service.extractFromCompletedRun(trajectory))
+                .assertNext(result -> {
+                    assertThat(result.candidate().status()).isEqualTo(CandidateStatus.DRAFT);
+                    assertThat(result.proposal()).isNull();
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void reviewDecisionsRejectAppliedProposalAndPersistRejectAndChanges() {
+        AgentSkillProposal ready = proposal();
+        when(store.getProposal(ready.proposalId())).thenReturn(Mono.just(ready));
+        when(store.saveProposal(any())).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        when(store.audit(anyString(), nullable(UUID.class), nullable(UUID.class), anyString(), anyMap()))
+                .thenReturn(Mono.empty());
+
+        StepVerifier.create(service.reject(ready.proposalId(), "reviewer", null))
+                .assertNext(result -> assertThat(result.status()).isEqualTo(ProposalStatus.REJECTED))
+                .verifyComplete();
+        StepVerifier.create(service.requestChanges(ready.proposalId(), "reviewer", "add evidence"))
+                .assertNext(result -> assertThat(result.status())
+                        .isEqualTo(ProposalStatus.CHANGES_REQUESTED))
+                .verifyComplete();
+
+        AgentSkillProposal applied = proposalWithStatus(ready, ProposalStatus.APPLIED);
+        when(store.getProposal(applied.proposalId())).thenReturn(Mono.just(applied));
+        StepVerifier.create(service.reject(applied.proposalId(), "reviewer", "late"))
+                .expectErrorSatisfies(error -> assertThat(((ResponseStatusException) error)
+                        .getStatusCode()).isEqualTo(HttpStatus.CONFLICT))
+                .verify();
+    }
+
+    @Test
+    void applySupportsDryRunAndPersistsRealWriteResult() {
+        AgentSkillProposal approved = proposalWithStatus(proposal(), ProposalStatus.APPROVED);
+        when(store.getProposal(approved.proposalId())).thenReturn(Mono.just(approved));
+        when(store.audit(anyString(), nullable(UUID.class), nullable(UUID.class), anyString(), anyMap()))
+                .thenReturn(Mono.empty());
+        when(store.saveProposal(any())).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+        when(writer.apply(approved, true)).thenReturn(Mono.just(
+                new AgentSkillLibraryWriter.SkillWriteResult(null, null, true, "dry_run_ok", Map.of())));
+        UUID skillId = UUID.randomUUID();
+        UUID versionId = UUID.randomUUID();
+        when(writer.apply(approved, false)).thenReturn(Mono.just(
+                new AgentSkillLibraryWriter.SkillWriteResult(
+                        skillId, versionId, false, "created", Map.of())));
+
+        StepVerifier.create(service.apply(approved.proposalId(), "reviewer", true))
+                .expectNext(approved).verifyComplete();
+        StepVerifier.create(service.apply(approved.proposalId(), "reviewer", false))
+                .assertNext(result -> {
+                    assertThat(result.status()).isEqualTo(ProposalStatus.APPLIED);
+                    assertThat(result.finalSkillId()).isEqualTo(skillId);
+                    assertThat(result.finalSkillVersionId()).isEqualTo(versionId);
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void diagnosticsAndDisabledBackgroundExposeExactState() {
+        when(store.candidateCountsByStatus()).thenReturn(Mono.just(Map.of(
+                CandidateStatus.BLOCKED_BY_SAFETY.name(), 2L)));
+        when(store.proposalCountsByStatus()).thenReturn(Mono.just(Map.of(
+                ProposalStatus.APPLIED.name(), 3L)));
+        when(store.duplicateRiskProposalCount()).thenReturn(Mono.just(4L));
+
+        StepVerifier.create(service.diagnostics())
+                .assertNext(value -> {
+                    assertThat(value.safetyBlockedTotal()).isEqualTo(2);
+                    assertThat(value.duplicateRiskTotal()).isEqualTo(4);
+                    assertThat(value.appliedTotal()).isEqualTo(3);
+                })
+                .verifyComplete();
+        StepVerifier.create(service.runBackgroundCurator())
+                .assertNext(value -> {
+                    assertThat(value.scanned()).isZero();
+                    assertThat(value.notes()).containsExactly("background_disabled");
+                })
+                .verifyComplete();
+    }
+
+    private CompletedRunEvidence failedTrajectory(UUID trajectoryId) {
+        return new CompletedRunEvidence(
+                trajectoryId,
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                "AGENT",
+                "FAILED",
+                2,
+                "tool_error",
+                true,
+                "",
+                "",
+                Instant.parse("2026-07-03T00:00:00Z"),
+                List.of(),
+                "REAL",
+                "VERIFIED",
+                "a".repeat(64),
+                false,
+                true,
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                Map.of()
+        );
+    }
+
+    private CompletedRunEvidence successfulTrajectory(UUID trajectoryId) {
+        return new CompletedRunEvidence(
+                trajectoryId, UUID.randomUUID(), UUID.randomUUID(), "AGENT", "COMPLETED", 3,
+                "completed", false, "", "", Instant.now(clock),
+                List.of(Map.of("artifactId", "artifact:1")),
+                "REAL", "VERIFIED", "a".repeat(64), false, false,
+                UUID.randomUUID(), UUID.randomUUID(), Map.of());
+    }
+
+    private SkillSafetyAssessment safeAssessment() {
+        return new SkillSafetyAssessment(true, false, false, false, false, false, false,
+                "SAFE_TO_PROPOSE", List.of(), List.of(), Instant.now(clock));
+    }
+
+    private SkillQualityScore readyScore() {
+        return new SkillQualityScore(1, 1, 1, 1, 0, 1, 0.95, List.of());
     }
 
     private AgentSkillCandidate candidate(UUID trajectoryId) {
@@ -299,5 +480,15 @@ class AgentSkillCuratorServiceTest {
                 base.updatedAt(),
                 base.appliedAt()
         );
+    }
+
+    private AgentSkillProposal proposalWithStatus(AgentSkillProposal base, ProposalStatus status) {
+        return new AgentSkillProposal(
+                base.proposalId(), base.candidateId(), base.action(), base.targetSkillId(),
+                base.targetSkillVersionId(), base.targetSkillSlug(), base.title(), base.summary(),
+                base.proposedSkillMd(), base.diff(), status, base.score(), base.review(),
+                base.provenance(), base.safety(), base.duplicates(), base.finalSkillId(),
+                base.finalSkillVersionId(), base.metadata(), base.createdAt(), base.updatedAt(),
+                status == ProposalStatus.APPLIED ? Instant.now(clock) : base.appliedAt());
     }
 }

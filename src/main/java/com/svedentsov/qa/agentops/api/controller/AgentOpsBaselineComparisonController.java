@@ -1,5 +1,7 @@
 package com.svedentsov.qa.agentops.api.controller;
 
+import com.svedentsov.qa.tms.infrastructure.security.CurrentUser;
+
 import com.svedentsov.qa.agentops.api.dto.response.AgentOpsBaselineComparisonResponse;
 import com.svedentsov.qa.agentops.api.dto.response.AgentOpsBaselineComparisonResponse.PromotionResultDto;
 import com.svedentsov.qa.agentops.application.service.AgentOpsBaselineComparisonService;
@@ -45,7 +47,7 @@ public class AgentOpsBaselineComparisonController {
     @Operation(summary = "Сделать запуск-кандидат новым эталоном")
     public Mono<ResponseEntity<PromotionResultDto>> promoteCandidate(
             @PathVariable UUID candidateRunId,
-            @RequestHeader(value = "X-User-Id", required = true) String userId
+            @CurrentUser String userId
     ) {
         return comparisonService.promoteCandidate(candidateRunId, userId)
                 .map(ResponseEntity::ok)

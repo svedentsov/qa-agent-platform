@@ -1,30 +1,55 @@
 package com.svedentsov.qa.orchestration.runtime.execution;
 
-import com.svedentsov.qa.orchestration.runtime.AgentRuntimeRedactor;
-
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeImmutableMaps;
-
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeRedactor;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapability;
+import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityDiscovery;
 
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Детали результата поиска в каталоге возможностей.
- */
+/** Typed, redacted details for a deterministic capability-search result. */
 public record AgentRuntimeCapabilitySearchDetails(
         String query,
         String type,
         String tag,
-        List<AgentCapability> matches
+        String domain,
+        String scope,
+        List<AgentCapabilityDiscovery.RankedMatch> rankedMatches,
+        Map<String, Object> ranking,
+        int requestedLimit
 ) {
 
     public AgentRuntimeCapabilitySearchDetails {
         query = normalizeAndRedact(query);
         type = normalizeAndRedact(type);
         tag = normalizeAndRedact(tag);
-        matches = List.copyOf(matches == null ? List.of() : matches);
+        domain = normalizeAndRedact(domain);
+        scope = normalizeAndRedact(scope);
+        rankedMatches = List.copyOf(rankedMatches == null ? List.of() : rankedMatches);
+        ranking = AgentRuntimeImmutableMaps.copyNestedNullableValues(ranking);
+        requestedLimit = Math.max(1, Math.min(requestedLimit <= 0 ? 10 : requestedLimit, 10));
+    }
+
+    public AgentRuntimeCapabilitySearchDetails(
+            String query,
+            String type,
+            String tag,
+            List<AgentCapability> matches
+    ) {
+        this(
+                query,
+                type,
+                tag,
+                null,
+                null,
+                (matches == null ? List.<AgentCapability>of() : matches).stream()
+                        .map(capability -> new AgentCapabilityDiscovery.RankedMatch(capability, 0, List.of()))
+                        .toList(),
+                Map.of(),
+                10
+        );
     }
 
     public Map<String, Object> toMap() {
@@ -32,12 +57,28 @@ public record AgentRuntimeCapabilitySearchDetails(
         putIfPresent(details, "query", query);
         putIfPresent(details, "type", type);
         putIfPresent(details, "tag", tag);
-        details.put("count", matches.size());
-        details.put("matches", matches.stream()
-                .map(AgentRuntimeCapabilityDetails::searchMatch)
-                .map(AgentRuntimeCapabilityDetails::toMap)
+        putIfPresent(details, "domain", domain);
+        putIfPresent(details, "scope", scope);
+        details.put("count", rankedMatches.size());
+        details.put("limit", requestedLimit);
+        details.put("matches", rankedMatches.stream()
+                .map(this::searchMatch)
                 .toList());
+        if (!ranking.isEmpty()) {
+            details.put("ranking", ranking);
+        }
         return AgentRuntimeImmutableMaps.copyNestedNullableValues(details);
+    }
+
+    private Map<String, Object> searchMatch(AgentCapabilityDiscovery.RankedMatch match) {
+        Map<String, Object> result = new LinkedHashMap<>(
+                AgentRuntimeCapabilityDetails.searchMatch(match.capability()).toMap()
+        );
+        result.put("score", match.score());
+        result.put("rankingSignals", match.signals());
+        result.put("schemaLoaded", false);
+        result.put("describeRequiredBeforeExecute", true);
+        return AgentRuntimeImmutableMaps.copyNestedNullableValues(result);
     }
 
     private static String normalize(String value) {

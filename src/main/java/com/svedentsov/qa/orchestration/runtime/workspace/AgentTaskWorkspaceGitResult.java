@@ -8,12 +8,12 @@ import java.util.Map;
  * Хранит компактный набор данных Agent Task Workspace Git Result, передаваемый внутри контура рабочих областей agent runtime.
  */
 public record AgentTaskWorkspaceGitResult(
-        Path repoRoot,
-        Path worktreePath,
-        String branchName,
-        String baseRef,
-        List<String> warnings,
-        Map<String, Object> lifecycle
+    Path repoRoot,
+    Path worktreePath,
+    String branchName,
+    String baseRef,
+    List<String> warnings,
+    Map<String, Object> lifecycle
 ) {
     public AgentTaskWorkspaceGitResult {
         warnings = List.copyOf(warnings == null ? List.of() : warnings);

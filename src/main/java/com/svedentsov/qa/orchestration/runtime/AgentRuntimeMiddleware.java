@@ -21,10 +21,10 @@ public interface AgentRuntimeMiddleware {
     }
 
     default Mono<AgentRuntimeObservation> aroundCapabilityCall(
-            AgentRuntimeDecision decision,
-            AgentRuntimeState state,
-            UUID taskId,
-            RuntimeCapabilityExecution next
+        AgentRuntimeDecision decision,
+        AgentRuntimeState state,
+        UUID taskId,
+        RuntimeCapabilityExecution next
     ) {
         return next.execute();
     }

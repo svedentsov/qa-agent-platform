@@ -18,6 +18,26 @@ import java.util.UUID;
 @Repository
 public interface PendingApprovalRepository extends R2dbcRepository<PendingApproval, String> {
 
+    @Query("""
+            INSERT INTO pending_approvals(
+                id, action_to_approve, approver, context, status, created_at, expires_at, comment
+            ) VALUES (
+                CAST(:id AS uuid), :actionToApprove, :approver, :context, :status,
+                :createdAt, :expiresAt, :comment
+            )
+            RETURNING *
+            """)
+    Mono<PendingApproval> insertRuntimeApproval(
+            String id,
+            String actionToApprove,
+            String approver,
+            String context,
+            String status,
+            Instant createdAt,
+            Instant expiresAt,
+            String comment
+    );
+
     @Query("SELECT * FROM pending_approvals WHERE id = CAST(:id AS uuid)")
     Mono<PendingApproval> findByIdAsUuid(String id);
 
@@ -25,9 +45,12 @@ public interface PendingApprovalRepository extends R2dbcRepository<PendingApprov
             UPDATE pending_approvals
             SET status = :status,
                 approved_by = :approvedBy,
-                approved_at = :approvedAt,
+                approved_at = CURRENT_TIMESTAMP,
                 comment = :comment
             WHERE id = CAST(:id AS uuid)
+              AND status = 'PENDING'
+              AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)
+              AND :approvedAt IS NOT NULL
             RETURNING *
             """)
     Mono<PendingApproval> approveByUuid(
@@ -41,10 +64,35 @@ public interface PendingApprovalRepository extends R2dbcRepository<PendingApprov
     @Query("""
             UPDATE pending_approvals
             SET status = :status,
+                approved_by = :approvedBy,
+                approved_at = CURRENT_TIMESTAMP,
+                comment = :comment
+            WHERE id = CAST(:id AS uuid)
+              AND status = 'PENDING'
+              AND context = :expectedContext
+              AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)
+              AND :approvedAt IS NOT NULL
+            RETURNING *
+            """)
+    Mono<PendingApproval> approveRuntimeByUuidAndContext(
+            String id,
+            String status,
+            String approvedBy,
+            Instant approvedAt,
+            String comment,
+            String expectedContext
+    );
+
+    @Query("""
+            UPDATE pending_approvals
+            SET status = :status,
                 rejected_by = :rejectedBy,
-                rejected_at = :rejectedAt,
+                rejected_at = CURRENT_TIMESTAMP,
                 rejection_reason = :rejectionReason
             WHERE id = CAST(:id AS uuid)
+              AND status = 'PENDING'
+              AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)
+              AND :rejectedAt IS NOT NULL
             RETURNING *
             """)
     Mono<PendingApproval> rejectByUuid(
@@ -57,11 +105,14 @@ public interface PendingApprovalRepository extends R2dbcRepository<PendingApprov
 
     @Query("""
             UPDATE pending_approvals
-            SET status = :status
+            SET status = 'EXPIRED'
             WHERE id = CAST(:id AS uuid)
+              AND status = 'PENDING'
+              AND expires_at IS NOT NULL
+              AND expires_at <= CURRENT_TIMESTAMP
             RETURNING *
             """)
-    Mono<PendingApproval> updateStatusByUuid(String id, String status);
+    Mono<PendingApproval> expirePendingByUuid(String id);
 
     /**
      * Находит все запросы по статусу.

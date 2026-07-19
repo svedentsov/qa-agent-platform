@@ -17,6 +17,8 @@ import java.util.List;
 @Setter
 public class FileManagerProperties {
 
+    private static final long BYTES_PER_MEBIBYTE = 1024L * 1024L;
+
     @NotBlank
     private String uploadDir;
 
@@ -29,4 +31,8 @@ public class FileManagerProperties {
 
     @NotEmpty
     private List<String> allowedMimeTypes;
+
+    public long getMaxFileSizeBytes() {
+        return Math.multiplyExact(maxFileSizeMb, BYTES_PER_MEBIBYTE);
+    }
 }

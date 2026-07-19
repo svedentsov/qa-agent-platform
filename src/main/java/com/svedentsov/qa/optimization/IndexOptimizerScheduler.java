@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import reactor.core.publisher.Mono;
 
 @Slf4j
 @Component
@@ -15,8 +16,8 @@ public class IndexOptimizerScheduler {
     private final IndexOptimizerService indexOptimizerService;
 
     @Scheduled(cron = "${app.optimization.index.cron}")
-    public void runScheduledIndexOptimization() {
+    public Mono<Void> runScheduledIndexOptimization() {
         log.info("Планировщик запускает фоновую задачу оптимизации индекса...");
-        indexOptimizerService.runOptimizationAsync();
+        return indexOptimizerService.runOptimizationAsync();
     }
 }

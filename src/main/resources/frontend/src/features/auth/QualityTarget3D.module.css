@@ -1,0 +1,115 @@
+.stage {
+  position: absolute;
+  inset: 0;
+  contain: layout paint;
+  overflow: hidden;
+  isolation: isolate;
+  background: transparent;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  display: block;
+  background: transparent;
+  cursor: crosshair;
+  outline: none;
+  touch-action: pan-y;
+}
+
+.fallback {
+  position: absolute;
+  top: 50%;
+  left: calc(28% + 108px);
+  z-index: 0;
+  display: none;
+  width: min(41vw, 390px);
+  aspect-ratio: 1;
+  border: 15px dashed rgb(154 112 89 / 0.82);
+  border-radius: 50%;
+  box-sizing: border-box;
+  background: radial-gradient(circle, rgb(255 77 0 / 0.09), transparent 66%);
+  box-shadow:
+    inset 0 0 25px rgb(255 77 0 / 0.09),
+    0 0 80px rgb(255 77 0 / 0.13);
+  transform: translate(-50%, -50%) rotate(-4deg);
+}
+
+.stage[data-webgl-failed='true'] .fallback {
+  display: block;
+}
+
+.fallbackInner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 48%;
+  aspect-ratio: 1;
+  border: 13px solid rgb(154 112 89 / 0.82);
+  border-radius: 50%;
+  box-sizing: border-box;
+  transform: translate(-50%, -50%);
+}
+
+.fallbackAxis {
+  position: absolute;
+  inset: -24%;
+  background:
+    linear-gradient(#ff4d00, #ff4d00) center top / 3px 15% no-repeat,
+    linear-gradient(#ff4d00, #ff4d00) center bottom / 3px 15% no-repeat,
+    linear-gradient(90deg, #ff4d00, #ff4d00) left center / 15% 3px no-repeat,
+    linear-gradient(90deg, #ff4d00, #ff4d00) right center / 15% 3px no-repeat;
+  filter: drop-shadow(0 0 9px rgb(255 77 0 / 0.72));
+}
+
+.fallbackDot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 10%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #ff4d00;
+  box-shadow: 0 0 24px rgb(255 77 0 / 0.72);
+  transform: translate(-50%, -50%);
+}
+
+.stage[data-color-mode='light'],
+.stage[data-color-mode='light'] .canvas {
+  background: transparent;
+}
+
+.stage[data-color-mode='light'] .fallback {
+  border-color: rgb(110 121 145 / 0.76);
+  background: radial-gradient(circle, rgb(255 255 255 / 0.86), transparent 66%);
+  box-shadow:
+    inset 0 0 25px rgb(126 153 202 / 0.06),
+    0 0 62px rgb(126 153 202 / 0.12);
+}
+
+.stage[data-color-mode='light'] .fallbackInner {
+  border-color: rgb(110 121 145 / 0.76);
+}
+
+.stage[data-color-mode='light'] .fallbackAxis {
+  background:
+    linear-gradient(#7e899f, #7e899f) center top / 3px 15% no-repeat,
+    linear-gradient(#7e899f, #7e899f) center bottom / 3px 15% no-repeat,
+    linear-gradient(90deg, #7e899f, #7e899f) left center / 15% 3px no-repeat,
+    linear-gradient(90deg, #7e899f, #7e899f) right center / 15% 3px no-repeat;
+  filter: none;
+}
+
+.stage[data-color-mode='light'] .fallbackDot {
+  background: #7e899f;
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas {
+    cursor: default;
+  }
+}

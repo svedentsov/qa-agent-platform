@@ -1,0 +1,101 @@
+groups:
+  - name: qa-agent-orchestration
+    rules:
+      - alert: OrchestrationLifecycleFailureRateHigh
+        expr: sum(rate(orchestration_lifecycle_total{outcome="failed"}[5m])) / clamp_min(sum(rate(orchestration_lifecycle_total[5m])), 1) > 0.05
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          runbook: docs/orchestration-refactoring/10-observability-runbook.md
+      - alert: OrchestrationTelemetryMissing
+        expr: absent(orchestration_lifecycle_total) == 1
+        for: 15m
+        labels:
+          severity: critical
+        annotations:
+          runbook: docs/orchestration-refactoring/10-observability-runbook.md
+      - alert: OrchestrationStreamTerminalizationStalled
+        expr: sum(rate(orchestration_lifecycle_total{operation="stream_execution",outcome="succeeded"}[15m])) == 0 and sum(rate(orchestration_lifecycle_total{operation="inbound_turn"}[15m])) > 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          runbook: docs/orchestration-refactoring/10-observability-runbook.md
+      - alert: OrchestrationTurnTraceCoverageBelowSlo
+        expr: (sum(rate(orchestration_trace_coverage_total{scope="turn",state="present"}[10m])) / clamp_min(sum(rate(orchestration_trace_coverage_total{scope="turn"}[10m])), 1) < 0.99) and sum(rate(orchestration_trace_coverage_total{scope="turn"}[10m])) > 0
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          runbook: docs/orchestration-refactoring/10-observability-runbook.md
+      - alert: OrchestrationSideEffectTraceCoverageBelowSlo
+        expr: (sum(rate(orchestration_trace_coverage_total{scope="side_effect",state="present"}[10m])) / clamp_min(sum(rate(orchestration_trace_coverage_total{scope="side_effect"}[10m])), 1) < 1) and sum(rate(orchestration_trace_coverage_total{scope="side_effect"}[10m])) > 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          runbook: docs/orchestration-refactoring/10-observability-runbook.md
+      - alert: OrchestrationDurableQueueOldestReadyHigh
+        expr: (orchestration_durable_queue_oldest_age_seconds{queue=~"conversation_projection|source_ingestion",state="ready"} > 180) or (orchestration_durable_queue_oldest_age_seconds{queue=~"taskboard|transcript_recovery",state="ready"} > 900)
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          runbook: docs/orchestration-refactoring/25-durable-queue-primitives.md
+      - alert: OrchestrationDurableQueueOldestReadyCritical
+        expr: (orchestration_durable_queue_oldest_age_seconds{queue=~"conversation_projection|source_ingestion",state="ready"} > 600) or (orchestration_durable_queue_oldest_age_seconds{queue=~"taskboard|transcript_recovery",state="ready"} > 3600)
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          runbook: docs/orchestration-refactoring/25-durable-queue-primitives.md
+      - alert: OrchestrationDurableQueueExpiredLease
+        expr: orchestration_durable_queue_expired_leases > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          runbook: docs/orchestration-refactoring/25-durable-queue-primitives.md
+      - alert: OrchestrationDurableQueueIsolatedItem
+        expr: increase(orchestration_durable_queue_isolated_total[15m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          runbook: docs/orchestration-refactoring/25-durable-queue-primitives.md
+      - alert: OrchestrationDurableQueueWorkerUnavailable
+        expr: (sum by (queue) (orchestration_durable_queue_depth{queue=~"conversation_projection|source_ingestion",state="ready"}) > 0) unless on (queue) (sum by (queue) (rate(orchestration_durable_queue_operations_total{queue=~"conversation_projection|source_ingestion",operation="claim",outcome="succeeded"}[10m])) > 0)
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          runbook: docs/orchestration-refactoring/25-durable-queue-primitives.md
+      - alert: OrchestrationDurableQueueReconciliationMismatch
+        expr: sum by (queue) (increase(orchestration_durable_queue_reconciliation_total{result!="consistent"}[15m])) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          runbook: docs/orchestration-refactoring/25-durable-queue-primitives.md
+      - alert: OrchestrationCanaryRollbackFailed
+        expr: increase(orchestration_canary_operations_total{operation="rollback",outcome="failed"}[10m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          runbook: docs/orchestration-refactoring/10-observability-runbook.md
+      - alert: OrchestrationCanaryEmergencyStopTriggered
+        expr: increase(orchestration_canary_operations_total{operation="emergency_stop",outcome="succeeded"}[10m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          runbook: docs/orchestration-refactoring/10-observability-runbook.md
+      - alert: OrchestrationCanaryMonitoringFailed
+        expr: increase(orchestration_canary_operations_total{operation="monitor",outcome="failed"}[10m]) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          runbook: docs/orchestration-refactoring/10-observability-runbook.md

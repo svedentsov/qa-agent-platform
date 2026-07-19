@@ -1,5 +1,7 @@
 package com.svedentsov.qa.tms.api.controller;
 
+import com.svedentsov.qa.tms.infrastructure.security.CurrentUser;
+
 import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.tms.agent.api.controller.AbstractAgentController;
@@ -52,7 +54,7 @@ public class AIChatController extends AbstractAgentController {
             description = "Диалоговый AI для работы с тест-кейсами на естественном языке")
     public Mono<ResponseEntity<AgentResult>> chatWithTests(
             @Valid @RequestBody ChatRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
+            @CurrentUser String userName) {
 
         log.info("Chat request from user {}: {}", userName, request.message());
 
@@ -75,7 +77,7 @@ public class AIChatController extends AbstractAgentController {
     public Mono<ResponseEntity<AgentResult>> chatInProjectContext(
             @PathVariable UUID projectId,
             @Valid @RequestBody ChatRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
+            @CurrentUser String userName) {
 
         AgentContext context = contextBuilder.forChat(
                 AgentContextBuilder.ChatParams.builder()
@@ -98,7 +100,7 @@ public class AIChatController extends AbstractAgentController {
             description = "Интеллектуальный помощник для навигации и ответов на вопросы о системе")
     public Mono<ResponseEntity<AgentResult>> askAssistant(
             @Valid @RequestBody AssistantRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
+            @CurrentUser String userName) {
 
         log.info("Assistant question from user {}: {}", userName, request.question());
 
@@ -135,7 +137,7 @@ public class AIChatController extends AbstractAgentController {
     @Operation(summary = "Быстрая сводка по проекту")
     public Mono<ResponseEntity<AgentResult>> getQuickSummary(
             @RequestParam UUID projectId,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
+            @CurrentUser String userName) {
 
         AgentContext context = contextBuilder.forChat(
                 AgentContextBuilder.ChatParams.builder()
@@ -153,7 +155,7 @@ public class AIChatController extends AbstractAgentController {
     @Operation(summary = "Быстрая проверка покрытия")
     public Mono<ResponseEntity<AgentResult>> getQuickCoverage(
             @RequestParam UUID projectId,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
+            @CurrentUser String userName) {
 
         AgentContext context = contextBuilder.forChat(
                 AgentContextBuilder.ChatParams.builder()
@@ -171,7 +173,7 @@ public class AIChatController extends AbstractAgentController {
     @Operation(summary = "Быстрый поиск дубликатов")
     public Mono<ResponseEntity<AgentResult>> findQuickDuplicates(
             @RequestParam UUID projectId,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
+            @CurrentUser String userName) {
 
         AgentContext context = contextBuilder.forChat(
                 AgentContextBuilder.ChatParams.builder()
@@ -191,14 +193,14 @@ public class AIChatController extends AbstractAgentController {
     @Operation(summary = "Получить сохранённые промпты пользователя",
             description = "Возвращает список всех сохранённых промптов пользователя")
     public Flux<UserPromptResponse> getUserPrompts(
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
+            @CurrentUser String userName) {
         return userPromptService.getAllPrompts(userName);
     }
 
     @GetMapping("/prompts/popular")
     @Operation(summary = "Получить популярные промпты пользователя")
     public Flux<UserPromptResponse> getPopularPrompts(
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
+            @CurrentUser String userName) {
         return userPromptService.getPopularPrompts(userName);
     }
 
@@ -208,7 +210,7 @@ public class AIChatController extends AbstractAgentController {
     public Mono<ResponseEntity<AgentResult>> chatWithPrompt(
             @PathVariable UUID promptId,
             @Valid @RequestBody PromptChatRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
+            @CurrentUser String userName) {
 
         log.info("Chat with prompt {} from user {}", promptId, userName);
 
@@ -226,7 +228,8 @@ public class AIChatController extends AbstractAgentController {
                     );
                     return executeWithContext(CHAT_AGENT, context);
                 })
-                .doOnSuccess(result -> userPromptService.incrementUsage(promptId, userName).subscribe());
+                .flatMap(result -> userPromptService.incrementUsage(promptId, userName)
+                        .thenReturn(result));
     }
 
     // ==================== DTO Records ====================

@@ -3,6 +3,8 @@ package com.svedentsov.qa.orchestration.runtime.approval;
 import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
 import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeImmutableMaps;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeCorrelationIds;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeCorrelationSnapshot;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeState;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapability;
 
@@ -56,6 +58,7 @@ record AgentRuntimeApprovalResumePayload(
         }
         if (state != null && state.request() != null) {
             resume.put("query", AgentRuntimeApprovalContextValues.stringValueOrEmpty(state.request().query()));
+            resume.put("modelName", AgentRuntimeApprovalContextValues.stringValueOrEmpty(state.request().modelName()));
             if (state.request().sessionId() != null) {
                 resume.put("sessionId", state.request().sessionId().toString());
             }
@@ -65,6 +68,15 @@ record AgentRuntimeApprovalResumePayload(
         }
         if (state != null && state.context() != null && state.context().traceId() != null) {
             resume.put("traceId", state.context().traceId());
+        }
+        AgentRuntimeCorrelationIds correlationIds = state == null
+                ? null
+                : AgentRuntimeCorrelationIds.from(state.context());
+        if (correlationIds != null) {
+            resume.put(
+                    "runtimeCorrelation",
+                    AgentRuntimeCorrelationSnapshot.from(correlationIds).toMap()
+            );
         }
         AgentRuntimeApprovalRuntimeContext runtimeContext = AgentRuntimeApprovalRuntimeContext.from(state);
         if (!runtimeContext.isEmpty()) {

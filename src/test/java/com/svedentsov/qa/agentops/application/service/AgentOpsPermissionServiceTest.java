@@ -46,7 +46,37 @@ class AgentOpsPermissionServiceTest {
                 .verifyComplete();
     }
 
+    @Test
+    void shouldDenyClientAssertedPermissionEvenWhenAuthorityIsPresent() {
+        RequestIdentity identity = new RequestIdentity(
+                "attacker@example.test",
+                "attacker",
+                List.of("ROLE_ADMIN"),
+                List.of("AGENTOPS_MANAGE"),
+                List.of("all-projects"),
+                List.of("all-tenants"),
+                RequestIdentity.TrustLevel.CLIENT_ASSERTED
+        );
+
+        StepVerifier.create(service.require("AGENTOPS_VIEW")
+                        .contextWrite(context -> context.put(RequestIdentity.CONTEXT_KEY, identity)))
+                .expectError(AccessDeniedException.class)
+                .verify();
+    }
+
+    @Test
+    void humanOrchestrationAdminMustNotImplyServiceWorkerCapability() {
+        RequestIdentity identity = identity(List.of(), List.of("ORCHESTRATION_ADMIN"));
+
+        StepVerifier.create(service.require("ORCHESTRATION_WORKER")
+                        .contextWrite(context -> context.put(RequestIdentity.CONTEXT_KEY, identity)))
+                .expectError(AccessDeniedException.class)
+                .verify();
+    }
+
     private RequestIdentity identity(List<String> roles, List<String> permissions) {
-        return new RequestIdentity("qa.lead@example.test", "u-42", roles, permissions);
+        return RequestIdentity.authenticated(
+                "qa.lead@example.test", "u-42", roles, permissions, List.of(), List.of()
+        );
     }
 }

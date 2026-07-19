@@ -71,6 +71,9 @@ public class ToolRegistryService {
 
         Map<String, Object> compact = new LinkedHashMap<>();
         compact.put("contractId", contract.contractId());
+        // Runtime preflight and provider-native tool schemas need the exact
+        // contract, not only a display-oriented list of field names.
+        compact.put("inputSchema", contract.inputSchema());
         Object rawRequired = contract.inputSchema().get("required");
         compact.put("requiredFields", rawRequired instanceof List<?> required ? required : List.of());
 

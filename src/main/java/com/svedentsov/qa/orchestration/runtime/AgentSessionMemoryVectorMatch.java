@@ -7,10 +7,10 @@ package com.svedentsov.qa.orchestration.runtime;
  * достаточные для объяснимой трассы поиска без раскрытия лишней истории.</p>
  */
 public record AgentSessionMemoryVectorMatch(
-        String messageId,
-        String documentId,
-        String role,
-        String content,
-        double score
+    String messageId,
+    String documentId,
+    String role,
+    String content,
+    double score
 ) {
 }

@@ -11,5 +11,6 @@ import java.util.UUID;
  */
 public interface AgentRepairProposalRepository extends ReactiveCrudRepository<AgentRepairProposal, UUID> {
     Flux<AgentRepairProposal> findByDiagnosisIdOrderByCreatedAtDesc(UUID diagnosisId);
+
     Mono<Long> countByStatus(String status);
 }

@@ -6,10 +6,19 @@ import com.svedentsov.qa.orchestration.runtime.AgentRuntimeIsolationEnvelope;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeRedactor;
 import com.svedentsov.qa.orchestration.runtime.CapabilityProfile;
 import com.svedentsov.qa.shared.exception.AccessDeniedException;
+import com.svedentsov.qa.orchestration.determinism.OrchestrationIdSource;
+import com.svedentsov.qa.orchestration.determinism.OrchestrationTimeSource;
+import com.svedentsov.qa.orchestration.durability.metrics.DurableQueueMetrics;
+import com.svedentsov.qa.orchestration.durability.metrics.DurableQueueName;
+import com.svedentsov.qa.orchestration.durability.metrics.DurableQueueOperation;
+import com.svedentsov.qa.orchestration.durability.metrics.DurableQueueOutcome;
+import com.svedentsov.qa.orchestration.observability.OrchestrationTelemetry;
+import org.springframework.beans.factory.annotation.Autowired;
 import lombok.RequiredArgsConstructor;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.data.r2dbc.core.R2dbcEntityTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -30,6 +39,19 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class AgentTaskBoardService {
 
+    private OrchestrationTelemetry telemetry = OrchestrationTelemetry.noop();
+    private DurableQueueMetrics durableQueueMetrics;
+
+    @Autowired(required = false)
+    void configureTelemetry(OrchestrationTelemetry telemetry) {
+        this.telemetry = telemetry == null ? OrchestrationTelemetry.noop() : telemetry;
+    }
+
+    @Autowired(required = false)
+    void configureDurableQueueMetrics(DurableQueueMetrics durableQueueMetrics) {
+        this.durableQueueMetrics = durableQueueMetrics;
+    }
+
     private static final int FAILURE_LIMIT = 3;
 
     private final AgentTaskBoardRepository boardRepository;
@@ -38,11 +60,13 @@ public class AgentTaskBoardService {
     private final DatabaseClient databaseClient;
     private final R2dbcEntityTemplate entityTemplate;
     private final ObjectMapper objectMapper;
+    private final OrchestrationTimeSource timeSource;
+    private final OrchestrationIdSource idSource;
 
     public Mono<AgentTaskBoard> createBoard(AgentTaskBoardRequest request) {
-        Instant now = Instant.now();
+        Instant now = timeSource.now();
         AgentTaskBoard board = new AgentTaskBoard();
-        board.setId(UUID.randomUUID());
+        board.setId(idSource.next("task-board"));
         board.setName(AgentTaskBoardDefaults.boardName(request));
         board.setTenantId(request == null ? null : request.tenantId());
         board.setProjectId(request == null ? null : request.projectId());
@@ -96,9 +120,9 @@ public class AgentTaskBoardService {
         if (request == null || request.boardId() == null) {
             return Mono.error(new IllegalArgumentException("Нужно указать ID доски"));
         }
-        Instant now = Instant.now();
+        Instant now = timeSource.now();
         AgentTask task = new AgentTask();
-        task.setId(UUID.randomUUID());
+        task.setId(idSource.next("task"));
         task.setBoardId(request.boardId());
         task.setParentTaskId(request.parentTaskId());
         task.setStatus(AgentTaskStatus.QUEUED);
@@ -113,7 +137,24 @@ public class AgentTaskBoardService {
         return entityTemplate.insert(AgentTask.class).using(task);
     }
 
+    @Transactional
     public Mono<AgentTaskClaim> claimNext(UUID boardId, String workerId, Duration leaseTtl) {
+        long startedNanos = System.nanoTime();
+        Mono<AgentTaskClaim> claim = claimNextInternal(boardId, workerId, leaseTtl)
+                .doOnNext(ignored -> recordClaim(DurableQueueOutcome.SUCCEEDED, startedNanos))
+                .doOnError(ignored -> recordClaim(DurableQueueOutcome.FAILED, startedNanos))
+                .switchIfEmpty(Mono.defer(() -> {
+                    recordClaim(DurableQueueOutcome.EMPTY, startedNanos);
+                    return Mono.empty();
+                }));
+        return telemetry.observeMono(
+                OrchestrationTelemetry.Operation.TASK_CLAIM,
+                boardId == null ? null : boardId.toString(),
+                claim
+        );
+    }
+
+    private Mono<AgentTaskClaim> claimNextInternal(UUID boardId, String workerId, Duration leaseTtl) {
         if (boardId == null) {
             return Mono.error(new IllegalArgumentException("Нужно указать ID доски"));
         }
@@ -121,6 +162,7 @@ public class AgentTaskBoardService {
                 .flatMap(task -> claimTask(task, workerId, leaseTtl));
     }
 
+    @Transactional
     public Mono<AgentTaskClaim> claimNext(
             UUID boardId,
             String workerId,
@@ -145,117 +187,136 @@ public class AgentTaskBoardService {
                         : Mono.error(new AccessDeniedException("Доска задач находится вне текущего изоляционного контура агентского режима.")));
     }
 
+    @Transactional
     public Mono<AgentTaskClaim> claimTask(AgentTask task, String workerId, Duration leaseTtl) {
         if (task == null || task.getId() == null) {
             return Mono.empty();
         }
         String effectiveWorkerId = AgentTaskBoardDefaults.workerId(workerId);
-        Instant now = Instant.now();
+        Instant now = timeSource.now();
         Duration effectiveTtl = leaseTtl == null || leaseTtl.isNegative() || leaseTtl.isZero()
                 ? Duration.ofMinutes(5)
                 : leaseTtl;
-        return updateStatus(task.getId(), AgentTaskStatus.QUEUED, AgentTaskStatus.CLAIMED, now)
-                .filter(updated -> updated)
-                .flatMap(ignored -> {
+        return claimStatus(task.getId(), now)
+                .flatMap(claimed -> {
                     AgentTaskLease lease = new AgentTaskLease();
                     lease.setTaskId(task.getId());
                     lease.setWorkerId(effectiveWorkerId);
                     lease.setClaimedAt(now);
                     lease.setHeartbeatAt(now);
                     lease.setExpiresAt(now.plus(effectiveTtl));
-                    task.setStatus(AgentTaskStatus.CLAIMED);
-                    task.setUpdatedAt(now);
+                    lease.setFencingToken(claimed.getClaimVersion());
                     return entityTemplate.insert(AgentTaskLease.class)
                             .using(lease)
-                            .map(savedLease -> new AgentTaskClaim(task, savedLease));
+                            .map(savedLease -> new AgentTaskClaim(claimed, savedLease));
                 });
     }
 
-    public Mono<AgentTaskLease> heartbeat(UUID taskId, String workerId, Duration leaseTtl) {
-        Instant now = Instant.now();
+    Mono<AgentTaskLease> heartbeat(UUID taskId, String workerId, Duration leaseTtl) {
+        return heartbeat(taskId, workerId, null, leaseTtl);
+    }
+
+    public Mono<AgentTaskLease> heartbeat(UUID taskId, String workerId, Long fencingToken, Duration leaseTtl) {
+        Instant now = timeSource.now();
         Duration effectiveTtl = leaseTtl == null || leaseTtl.isNegative() || leaseTtl.isZero()
                 ? Duration.ofMinutes(5)
                 : leaseTtl;
-        return leaseForWorker(taskId, workerId)
-                .flatMap(lease -> {
-                    lease.setHeartbeatAt(now);
-                    lease.setExpiresAt(now.plus(effectiveTtl));
-                    return leaseRepository.save(lease);
-                });
+        return leaseForWorker(taskId, workerId, fencingToken, now)
+                .flatMap(lease -> databaseClient.sql("""
+                                UPDATE agent_runtime_task_leases
+                                SET heartbeat_at = :heartbeatAt, expires_at = :expiresAt
+                                WHERE task_id = :taskId AND worker_id = :workerId
+                                  AND fencing_token = :fencingToken AND expires_at > :now
+                                  AND EXISTS (
+                                    SELECT 1 FROM agent_runtime_tasks task
+                                    WHERE task.id = :taskId AND task.claim_version = :fencingToken
+                                      AND task.status IN ('CLAIMED', 'RUNNING')
+                                  )
+                                """)
+                        .bind("heartbeatAt", now)
+                        .bind("expiresAt", now.plus(effectiveTtl))
+                        .bind("taskId", taskId)
+                        .bind("workerId", lease.getWorkerId())
+                        .bind("fencingToken", lease.getFencingToken())
+                        .bind("now", now)
+                        .fetch().rowsUpdated()
+                        .filter(rows -> rows == 1)
+                        .switchIfEmpty(staleLease())
+                        .then(leaseRepository.findById(taskId)));
     }
 
-    public Mono<AgentTask> markRunning(UUID taskId, String workerId) {
-        return leaseForWorker(taskId, workerId)
-                .then(taskRepository.findById(taskId))
-                .flatMap(task -> {
-                    task.setStatus(AgentTaskStatus.RUNNING);
-                    task.setUpdatedAt(Instant.now());
-                    return taskRepository.save(task);
-                });
+    Mono<AgentTask> markRunning(UUID taskId, String workerId) {
+        return markRunning(taskId, workerId, null);
     }
 
-    public Mono<AgentTask> complete(UUID taskId, String workerId, Map<String, Object> result) {
-        return leaseForWorker(taskId, workerId)
-                .then(taskRepository.findById(taskId))
-                .flatMap(task -> {
-                    task.setStatus(AgentTaskStatus.SUCCEEDED);
-                    task.setResultPayload(toRedactedJson(result));
-                    task.setUpdatedAt(Instant.now());
-                    return taskRepository.save(task);
-                })
+    public Mono<AgentTask> markRunning(UUID taskId, String workerId, Long fencingToken) {
+        Instant now = timeSource.now();
+        return leaseForWorker(taskId, workerId, fencingToken, now)
+                .flatMap(lease -> fencedStatusUpdate(taskId, lease, now, AgentTaskStatus.RUNNING));
+    }
+
+    Mono<AgentTask> complete(UUID taskId, String workerId, Map<String, Object> result) {
+        return complete(taskId, workerId, null, result);
+    }
+
+    @Transactional
+    public Mono<AgentTask> complete(UUID taskId, String workerId, Long fencingToken, Map<String, Object> result) {
+        Instant now = timeSource.now();
+        return leaseForWorker(taskId, workerId, fencingToken, now)
+                .flatMap(lease -> fencedComplete(taskId, lease, now, toRedactedJson(result)))
                 .delayUntil(saved -> leaseRepository.deleteById(taskId));
     }
 
-    public Mono<AgentTask> fail(UUID taskId, String workerId, String reason, Map<String, Object> result) {
-        return leaseForWorker(taskId, workerId)
-                .then(taskRepository.findById(taskId))
-                .flatMap(task -> {
-                    int failures = task.getFailureCount() == null ? 1 : task.getFailureCount() + 1;
-                    boolean blocked = failures >= FAILURE_LIMIT;
-                    task.setFailureCount(failures);
-                    task.setStatus(blocked ? AgentTaskStatus.BLOCKED : AgentTaskStatus.QUEUED);
-                    task.setBlockedReason(blocked ? AgentRuntimeRedactor.redactText(AgentTaskBoardDefaults.blockedReason(reason)) : null);
-                    task.setResultPayload(toRedactedJson(AgentTaskBoardDefaults.failureResult(result, reason)));
-                    task.setUpdatedAt(Instant.now());
-                    return taskRepository.save(task);
-                })
+    Mono<AgentTask> fail(UUID taskId, String workerId, String reason, Map<String, Object> result) {
+        return fail(taskId, workerId, null, reason, result);
+    }
+
+    @Transactional
+    public Mono<AgentTask> fail(UUID taskId, String workerId, Long fencingToken, String reason, Map<String, Object> result) {
+        Instant now = timeSource.now();
+        String safeReason = AgentRuntimeRedactor.redactText(AgentTaskBoardDefaults.blockedReason(reason));
+        String payload = toRedactedJson(AgentTaskBoardDefaults.failureResult(result, reason));
+        return leaseForWorker(taskId, workerId, fencingToken, now)
+                .flatMap(lease -> fencedFailure(taskId, lease, now, safeReason, payload))
                 .delayUntil(saved -> leaseRepository.deleteById(taskId));
     }
 
+    @Transactional
     public Flux<AgentTask> reclaimStaleLeases(Instant now) {
-        Instant effectiveNow = now == null ? Instant.now() : now;
+        Instant effectiveNow = now == null ? timeSource.now() : now;
         return leaseRepository.findByExpiresAtBefore(effectiveNow)
-                .flatMap(lease -> taskRepository.findById(lease.getTaskId())
-                        .flatMap(task -> {
-                            task.setStatus(AgentTaskStatus.QUEUED);
-                            task.setUpdatedAt(effectiveNow);
-                            return taskRepository.save(task);
-                        })
-                        .delayUntil(task -> leaseRepository.deleteById(lease.getTaskId())));
+                .concatMap(lease -> reclaimLease(lease, effectiveNow));
     }
 
-    private Mono<Boolean> updateStatus(UUID taskId, AgentTaskStatus expected, AgentTaskStatus next, Instant now) {
+    private Mono<AgentTask> claimStatus(UUID taskId, Instant now) {
         return databaseClient.sql("""
                         UPDATE agent_runtime_tasks
-                        SET status = :nextStatus, updated_at = :updatedAt
-                        WHERE id = :taskId AND status = :expectedStatus
+                        SET status = 'CLAIMED', claim_version = claim_version + 1, updated_at = :updatedAt
+                        WHERE id = :taskId AND status = 'QUEUED'
                         """)
-                .bind("nextStatus", next.name())
                 .bind("updatedAt", now)
                 .bind("taskId", taskId)
-                .bind("expectedStatus", expected.name())
                 .fetch()
                 .rowsUpdated()
-                .map(rows -> rows > 0);
+                .flatMap(rows -> rows == 1 ? taskRepository.findById(taskId) : Mono.empty());
     }
 
     private boolean hasBoardAccess(AgentTaskBoard board, AgentRuntimeIsolationEnvelope isolationEnvelope) {
         if (board == null || isolationEnvelope == null) {
             return false;
         }
+        if (!hasText(board.getTenantId()) && board.getProjectId() == null && board.getSessionId() == null) {
+            return hasGlobalBoardAuthority(isolationEnvelope);
+        }
         return tenantAllowed(board, isolationEnvelope)
                 && projectAllowed(board, isolationEnvelope)
                 && sessionAllowed(board, isolationEnvelope);
+    }
+
+    private boolean hasGlobalBoardAuthority(AgentRuntimeIsolationEnvelope isolationEnvelope) {
+        return isolationEnvelope.permissions().stream().anyMatch("ORCHESTRATION_ADMIN"::equalsIgnoreCase)
+                || isolationEnvelope.roles().stream().anyMatch(role ->
+                "ROLE_ADMIN".equalsIgnoreCase(role) || "ROLE_AGENTOPS_ADMIN".equalsIgnoreCase(role));
     }
 
     private boolean tenantAllowed(AgentTaskBoard board, AgentRuntimeIsolationEnvelope isolationEnvelope) {
@@ -281,16 +342,118 @@ public class AgentTaskBoardService {
                 || board.getSessionId().equals(isolationEnvelope.sessionId());
     }
 
-    private Mono<AgentTaskLease> leaseForWorker(UUID taskId, String workerId) {
+    private Mono<AgentTask> fencedStatusUpdate(
+            UUID taskId, AgentTaskLease lease, Instant now, AgentTaskStatus next
+    ) {
+        return databaseClient.sql("""
+                        UPDATE agent_runtime_tasks task
+                        SET status = :nextStatus, updated_at = :updatedAt
+                        WHERE task.id = :taskId AND task.status = 'CLAIMED'
+                          AND task.claim_version = :fencingToken
+                          AND EXISTS (
+                            SELECT 1 FROM agent_runtime_task_leases lease
+                            WHERE lease.task_id = task.id AND lease.worker_id = :workerId
+                              AND lease.fencing_token = :fencingToken AND lease.expires_at > :now
+                          )
+                        """)
+                .bind("nextStatus", next.name()).bind("updatedAt", now).bind("taskId", taskId)
+                .bind("workerId", lease.getWorkerId()).bind("fencingToken", lease.getFencingToken()).bind("now", now)
+                .fetch().rowsUpdated().filter(rows -> rows == 1).switchIfEmpty(staleLease())
+                .then(taskRepository.findById(taskId));
+    }
+
+    private Mono<AgentTask> fencedComplete(
+            UUID taskId, AgentTaskLease lease, Instant now, String resultPayload
+    ) {
+        return databaseClient.sql("""
+                        UPDATE agent_runtime_tasks task
+                        SET status = 'SUCCEEDED', result_payload = :resultPayload, updated_at = :updatedAt
+                        WHERE task.id = :taskId AND task.status IN ('CLAIMED', 'RUNNING')
+                          AND task.claim_version = :fencingToken
+                          AND EXISTS (
+                            SELECT 1 FROM agent_runtime_task_leases lease
+                            WHERE lease.task_id = task.id AND lease.worker_id = :workerId
+                              AND lease.fencing_token = :fencingToken AND lease.expires_at > :now
+                          )
+                        """)
+                .bind("resultPayload", resultPayload).bind("updatedAt", now).bind("taskId", taskId)
+                .bind("workerId", lease.getWorkerId()).bind("fencingToken", lease.getFencingToken()).bind("now", now)
+                .fetch().rowsUpdated().filter(rows -> rows == 1).switchIfEmpty(staleLease())
+                .then(taskRepository.findById(taskId));
+    }
+
+    private Mono<AgentTask> fencedFailure(
+            UUID taskId, AgentTaskLease lease, Instant now, String blockedReason, String resultPayload
+    ) {
+        return databaseClient.sql("""
+                        UPDATE agent_runtime_tasks task
+                        SET failure_count = failure_count + 1,
+                            status = CASE WHEN failure_count + 1 >= :failureLimit THEN 'BLOCKED' ELSE 'QUEUED' END,
+                            blocked_reason = CASE WHEN failure_count + 1 >= :failureLimit THEN :blockedReason ELSE NULL END,
+                            result_payload = :resultPayload, updated_at = :updatedAt
+                        WHERE task.id = :taskId AND task.status IN ('CLAIMED', 'RUNNING')
+                          AND task.claim_version = :fencingToken
+                          AND EXISTS (
+                            SELECT 1 FROM agent_runtime_task_leases lease
+                            WHERE lease.task_id = task.id AND lease.worker_id = :workerId
+                              AND lease.fencing_token = :fencingToken AND lease.expires_at > :now
+                          )
+                        """)
+                .bind("failureLimit", FAILURE_LIMIT).bind("blockedReason", blockedReason)
+                .bind("resultPayload", resultPayload).bind("updatedAt", now).bind("taskId", taskId)
+                .bind("workerId", lease.getWorkerId()).bind("fencingToken", lease.getFencingToken()).bind("now", now)
+                .fetch().rowsUpdated().filter(rows -> rows == 1).switchIfEmpty(staleLease())
+                .then(taskRepository.findById(taskId));
+    }
+
+    private Mono<AgentTask> reclaimLease(AgentTaskLease lease, Instant now) {
+        if (lease == null || lease.getTaskId() == null || lease.getFencingToken() == null) {
+            return Mono.empty();
+        }
+        return databaseClient.sql("""
+                        UPDATE agent_runtime_tasks
+                        SET status = 'QUEUED', updated_at = :updatedAt
+                        WHERE id = :taskId AND status IN ('CLAIMED', 'RUNNING')
+                          AND claim_version = :fencingToken
+                        """)
+                .bind("updatedAt", now).bind("taskId", lease.getTaskId())
+                .bind("fencingToken", lease.getFencingToken()).fetch().rowsUpdated()
+                .flatMap(rows -> leaseRepository.deleteById(lease.getTaskId())
+                        .then(rows == 1 ? taskRepository.findById(lease.getTaskId()) : Mono.empty()));
+    }
+
+    private Mono<AgentTaskLease> leaseForWorker(UUID taskId, String workerId, Long fencingToken, Instant now) {
         if (taskId == null) {
             return Mono.error(new IllegalArgumentException("Нужно указать ID задачи"));
         }
         String effectiveWorkerId = AgentTaskBoardDefaults.workerId(workerId);
         return leaseRepository.findById(taskId)
                 .switchIfEmpty(Mono.error(new IllegalStateException("Аренда задачи отсутствует.")))
-                .flatMap(lease -> effectiveWorkerId.equals(lease.getWorkerId())
-                        ? Mono.just(lease)
-                        : Mono.error(new IllegalStateException("Аренда задачи принадлежит другому воркеру.")));
+                .flatMap(lease -> {
+                    if (!effectiveWorkerId.equals(lease.getWorkerId())) {
+                        return Mono.error(new IllegalStateException("Аренда задачи принадлежит другому воркеру."));
+                    }
+                    if (lease.getFencingToken() == null
+                            || fencingToken != null && !fencingToken.equals(lease.getFencingToken())
+                            || lease.getExpiresAt() == null || !lease.getExpiresAt().isAfter(now)) {
+                        return staleLease();
+                    }
+                    return Mono.just(lease);
+                });
+    }
+
+    private <T> Mono<T> staleLease() {
+        return Mono.error(new IllegalStateException("Аренда задачи просрочена или fencing token устарел."));
+    }
+
+    private void recordClaim(DurableQueueOutcome outcome, long startedNanos) {
+        if (durableQueueMetrics != null) {
+            durableQueueMetrics.recordOperation(
+                    DurableQueueName.TASKBOARD,
+                    DurableQueueOperation.CLAIM,
+                    outcome,
+                    Duration.ofNanos(Math.max(0L, System.nanoTime() - startedNanos)));
+        }
     }
 
     private String toJson(Map<String, Object> value) {

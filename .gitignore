@@ -90,7 +90,9 @@ replay_pid*
 /node_modules/
 src/main/resources/frontend/node_modules/
 src/main/resources/frontend/playwright-report/
+src/main/resources/frontend/playwright-report-real/
 src/main/resources/frontend/test-results/
+src/main/resources/frontend/test-results-real/
 src/main/resources/static/assets/
 uploads/
 .codex/

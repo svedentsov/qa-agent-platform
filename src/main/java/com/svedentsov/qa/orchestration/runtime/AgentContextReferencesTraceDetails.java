@@ -8,10 +8,10 @@ import java.util.Map;
  * Типизированная модель агрегированных деталей трассы для набора контекстных ссылок.
  */
 record AgentContextReferencesTraceDetails(
-        List<AgentContextReferenceTraceDetails> references,
-        int referenceCount,
-        boolean rawContentIncluded,
-        String referenceSetHash
+    List<AgentContextReferenceTraceDetails> references,
+    int referenceCount,
+    boolean rawContentIncluded,
+    String referenceSetHash
 ) {
 
     AgentContextReferencesTraceDetails {
@@ -23,12 +23,12 @@ record AgentContextReferencesTraceDetails(
 
     static AgentContextReferencesTraceDetails from(AgentContextReferences references) {
         return new AgentContextReferencesTraceDetails(
-                references.references().stream()
-                        .map(AgentContextReferenceTraceDetails::from)
-                        .toList(),
-                references.referenceCount(),
-                references.rawContentIncluded(),
-                references.referenceSetHash()
+            references.references().stream()
+                .map(AgentContextReferenceTraceDetails::from)
+                .toList(),
+            references.referenceCount(),
+            references.rawContentIncluded(),
+            references.referenceSetHash()
         );
     }
 
@@ -38,8 +38,8 @@ record AgentContextReferencesTraceDetails(
         details.put("rawContentIncluded", false);
         details.put("referenceSetHash", referenceSetHash);
         details.put("references", references.stream()
-                .map(AgentContextReferenceTraceDetails::toMap)
-                .toList());
+            .map(AgentContextReferenceTraceDetails::toMap)
+            .toList());
         return AgentRuntimeImmutableMaps.copyNestedNullableValues(details);
     }
 }

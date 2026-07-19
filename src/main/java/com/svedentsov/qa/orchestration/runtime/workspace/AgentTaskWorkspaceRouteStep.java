@@ -9,21 +9,21 @@ import java.util.Map;
  * Хранит компактный набор данных Agent Task Workspace Route Step, передаваемый внутри контура рабочих областей agent runtime.
  */
 public record AgentTaskWorkspaceRouteStep(
-        String stepId,
-        String parentStepId,
-        String agentId,
-        AgentTaskWorkspaceRouteRole role,
-        AgentTaskWorkspaceRouteStepStatus status,
-        String displayName,
-        String reason,
-        String workingDirectory,
-        String runtimeModeId,
-        String runtimeModeFingerprint,
-        Map<String, Object> capabilitySnapshot,
-        Map<String, Object> workerScope,
-        List<String> expectedArtifacts,
-        List<String> requiredChecks,
-        Map<String, Object> evidence
+    String stepId,
+    String parentStepId,
+    String agentId,
+    AgentTaskWorkspaceRouteRole role,
+    AgentTaskWorkspaceRouteStepStatus status,
+    String displayName,
+    String reason,
+    String workingDirectory,
+    String runtimeModeId,
+    String runtimeModeFingerprint,
+    Map<String, Object> capabilitySnapshot,
+    Map<String, Object> workerScope,
+    List<String> expectedArtifacts,
+    List<String> requiredChecks,
+    Map<String, Object> evidence
 ) {
     public AgentTaskWorkspaceRouteStep {
         capabilitySnapshot = AgentRuntimeImmutableMaps.copyNestedNullableValues(capabilitySnapshot);
@@ -34,25 +34,25 @@ public record AgentTaskWorkspaceRouteStep(
     }
 
     public AgentTaskWorkspaceRouteStep withStatus(
-            AgentTaskWorkspaceRouteStepStatus next,
-            Map<String, Object> nextEvidence
+        AgentTaskWorkspaceRouteStepStatus next,
+        Map<String, Object> nextEvidence
     ) {
         return new AgentTaskWorkspaceRouteStep(
-                stepId,
-                parentStepId,
-                agentId,
-                role,
-                next,
-                displayName,
-                reason,
-                workingDirectory,
-                runtimeModeId,
-                runtimeModeFingerprint,
-                capabilitySnapshot,
-                workerScope,
-                expectedArtifacts,
-                requiredChecks,
-                nextEvidence
+            stepId,
+            parentStepId,
+            agentId,
+            role,
+            next,
+            displayName,
+            reason,
+            workingDirectory,
+            runtimeModeId,
+            runtimeModeFingerprint,
+            capabilitySnapshot,
+            workerScope,
+            expectedArtifacts,
+            requiredChecks,
+            nextEvidence
         );
     }
 }

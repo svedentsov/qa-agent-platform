@@ -20,6 +20,7 @@ import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.agent.builder.api.dto.CustomAgentTestMessage;
 import com.svedentsov.qa.agent.builder.api.dto.CustomAgentTestRequest;
 import com.svedentsov.qa.agent.builder.api.dto.CustomAgentTestResponse;
+import com.svedentsov.qa.orchestration.compatibility.UniversalAssistantContractMapper;
 import com.svedentsov.qa.agent.builder.application.CustomAgentRuntimeService;
 import com.svedentsov.qa.orchestration.dto.AgentInvocationDto;
 import com.svedentsov.qa.orchestration.dto.MessageDto;
@@ -28,8 +29,10 @@ import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityType;
 import reactor.core.publisher.Mono;
 
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.Optional;
 
 /**
  * Исполняет возможность {@code CALL_AGENT}.
@@ -45,6 +48,7 @@ final class AgentRuntimeAgentCallExecutor {
     private final ApprovalRequiredHandler approvalRequiredHandler;
     private final RuntimeContextFactory runtimeContextFactory;
     private final ApprovalExecutionDecorator approvalExecutionDecorator;
+    private final AuthorizationHandler authorizationHandler;
 
     AgentRuntimeAgentCallExecutor(
             AgentPipelineExecutionService orchestratorService,
@@ -53,11 +57,30 @@ final class AgentRuntimeAgentCallExecutor {
             RuntimeContextFactory runtimeContextFactory,
             ApprovalExecutionDecorator approvalExecutionDecorator
     ) {
+        this(
+                orchestratorService,
+                customAgentRuntimeService,
+                approvalRequiredHandler,
+                runtimeContextFactory,
+                approvalExecutionDecorator,
+                (agentName, context, capability, approvalSatisfied) -> Optional.empty()
+        );
+    }
+
+    AgentRuntimeAgentCallExecutor(
+            AgentPipelineExecutionService orchestratorService,
+            CustomAgentRuntimeService customAgentRuntimeService,
+            ApprovalRequiredHandler approvalRequiredHandler,
+            RuntimeContextFactory runtimeContextFactory,
+            ApprovalExecutionDecorator approvalExecutionDecorator,
+            AuthorizationHandler authorizationHandler
+    ) {
         this.orchestratorService = orchestratorService;
         this.customAgentRuntimeService = customAgentRuntimeService;
         this.approvalRequiredHandler = approvalRequiredHandler;
         this.runtimeContextFactory = runtimeContextFactory;
         this.approvalExecutionDecorator = approvalExecutionDecorator;
+        this.authorizationHandler = authorizationHandler;
     }
 
     Mono<AgentRuntimeObservation> execute(AgentRuntimeDecision decision, AgentRuntimeState state, UUID taskId) {
@@ -79,19 +102,56 @@ final class AgentRuntimeAgentCallExecutor {
                     AgentRuntimeAgentCallFailureDetails.missingTarget().toMap()
             ));
         }
-        AgentCapability capability = AgentRuntimeExecutableCapabilityResolver.agent(state == null ? null : state.catalog(), target);
-        if (capability == null) {
+        AgentRuntimeExecutableCapabilityResolver.Resolution resolution =
+                AgentRuntimeExecutableCapabilityResolver.agentResolution(
+                        state == null ? null : state.catalog(),
+                        target
+                );
+        if (!resolution.executable()) {
+            Map<String, Object> details = new LinkedHashMap<>(
+                    AgentRuntimeAgentCallFailureDetails.targetUnavailable(target).toMap()
+            );
+            details.putAll(resolution.failureDetails());
             return Mono.just(failure(
                     target,
                     "Целевой агент недоступен для выполнения в среде выполнения.",
-                    AgentRuntimeAgentCallFailureDetails.targetUnavailable(target).toMap()
+                    details
             ));
         }
+        AgentCapability capability = resolution.capability();
+        AgentContext context;
+        try {
+            context = runtimeContextFactory.create(state == null ? null : state.context(), decision, taskId);
+        } catch (RuntimeException error) {
+            return Mono.just(failure(
+                    target,
+                    errorMessage(error),
+                    AgentRuntimeAgentCallFailureDetails.executionError(error).toMap()
+            )).map(resolution::withSchemaTrace);
+        }
         boolean effectiveApprovalSatisfied = approvalSatisfied || delegatedApprovalSatisfied(state, target);
+        Optional<String> authorizationDenied = authorizationHandler.denyReason(
+                target,
+                context,
+                capability,
+                effectiveApprovalSatisfied
+        );
+        if (authorizationDenied.isPresent()) {
+            return Mono.just(failure(
+                    target,
+                    authorizationDenied.get(),
+                    Map.of(
+                            "failureCode", "AGENT_AUTHORIZATION_DENIED",
+                            "authorizationCheckedBeforeApproval", true,
+                            "target", target
+                    )
+            )).map(resolution::withSchemaTrace);
+        }
         String effectiveApprovalId = hasText(approvalId) ? approvalId : delegatedApprovalId(state);
         boolean safeDryRun = AgentRuntimeDecisionArgumentsSnapshot.from(decision).booleanValue("dryRun");
         if (capability.requiresApproval() && !effectiveApprovalSatisfied && !safeDryRun) {
-            return approvalRequiredHandler.create(capability, decision, state, taskId);
+            return approvalRequiredHandler.create(capability, decision, state, taskId)
+                    .map(resolution::withSchemaTrace);
         }
         if (capability.type() == AgentCapabilityType.CUSTOM_AGENT) {
             return executeCustomAgent(decision, state, target)
@@ -100,10 +160,13 @@ final class AgentRuntimeAgentCallExecutor {
                             effectiveApprovalSatisfied,
                             effectiveApprovalId,
                             state
-                    ));
+                    ))
+                    .map(resolution::withSchemaTrace);
         }
-        AgentContext context = runtimeContextFactory.create(state == null ? null : state.context(), decision, taskId);
-        return orchestratorService.runSingleAgent(target, context)
+        Mono<AgentResult> execution = effectiveApprovalSatisfied
+                ? orchestratorService.runSingleAgentApproved(target, context, effectiveApprovalId)
+                : orchestratorService.runSingleAgent(target, context);
+        return execution
                 .map(result -> fromAgentResult(result, decision))
                 .map(observation -> approvalExecutionDecorator.decorate(
                         observation,
@@ -111,12 +174,13 @@ final class AgentRuntimeAgentCallExecutor {
                         effectiveApprovalId,
                         state
                 ))
+                .map(resolution::withSchemaTrace)
                 .onErrorResume(error -> Mono.just(approvalExecutionDecorator.decorate(
                         failure(target, errorMessage(error), AgentRuntimeAgentCallFailureDetails.executionError(error).toMap()),
                         effectiveApprovalSatisfied,
                         effectiveApprovalId,
                         state
-                )));
+                )).map(resolution::withSchemaTrace));
     }
 
     private boolean delegatedApprovalSatisfied(AgentRuntimeState state, String target) {
@@ -235,7 +299,7 @@ final class AgentRuntimeAgentCallExecutor {
                 null,
                 customAgentTask(state, decision),
                 customAgentHistory(state),
-                mention.skills(),
+                UniversalAssistantContractMapper.toAssistantSkillInvocations(mention.skills()),
                 mention.skillIds(),
                 customAgentModelName(mention, state)
         );
@@ -337,6 +401,16 @@ final class AgentRuntimeAgentCallExecutor {
                 boolean approvalSatisfied,
                 String approvalId,
                 AgentRuntimeState state
+        );
+    }
+
+    @FunctionalInterface
+    interface AuthorizationHandler {
+        Optional<String> denyReason(
+                String agentName,
+                AgentContext context,
+                AgentCapability checkpointCapability,
+                boolean approvalSatisfied
         );
     }
 }

@@ -113,12 +113,20 @@ public class AgentRegistryService {
                 ? metadata.contractId().trim()
                 : agent.getName() + "@" + version;
 
+        Map<String, Object> declaredInputSchema = agent.getInputSchema();
+        boolean ownsInputContract = declaredInputSchema != null && !declaredInputSchema.isEmpty();
         AgentContract baseContract = new AgentContract(
                 contractId,
                 "https://json-schema.org/draft/2020-12/schema",
-                AgentContract.defaultFor(agent.getName()).inputSchema(),
+                ownsInputContract
+                        ? Map.copyOf(declaredInputSchema)
+                        : AgentContract.defaultFor(agent.getName()).inputSchema(),
                 AgentContract.defaultFor(agent.getName()).outputSchema()
         );
+
+        AgentContract resolvedContract = ownsInputContract
+                ? baseContract
+                : AgentContractCatalog.enrich(agent.getName(), baseContract);
 
         return new AgentDefinition(
                 agent.getName(),
@@ -131,7 +139,7 @@ public class AgentRegistryService {
                 version,
                 owner,
                 metadata != null ? metadata.lifecycleStatus() : com.svedentsov.qa.agent.registry.model.AgentLifecycleStatus.ACTIVE,
-                AgentContractCatalog.enrich(agent.getName(), baseContract),
+                resolvedContract,
                 policy,
                 tools,
                 permissions,

@@ -10,9 +10,9 @@ import java.util.UUID;
  * Хранит компактный набор данных Agent Async Delegation Metadata, передаваемый внутри контура agent runtime.
  */
 record AgentAsyncDelegationMetadata(
-        UUID sessionId,
-        boolean rawPromptIncluded,
-        boolean durableStorage
+    UUID sessionId,
+    boolean rawPromptIncluded,
+    boolean durableStorage
 ) {
     static final String SESSION_ID = "sessionId";
     static final String RAW_PROMPT_INCLUDED = "rawPromptIncluded";

@@ -49,6 +49,8 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static com.svedentsov.qa.agentops.application.service.AgentOpsActorTestFixture.ACTOR_ID;
+import static com.svedentsov.qa.agentops.application.service.AgentOpsActorTestFixture.authenticatedActorResolver;
 
 @ExtendWith(MockitoExtension.class)
 class RawSignalRegistryServiceTest {
@@ -92,7 +94,7 @@ class RawSignalRegistryServiceTest {
                 metricGroupRepository,
                 runReadModelRepository,
                 auditService,
-                new AgentOpsActorResolver(new com.svedentsov.qa.shared.security.SecurityContextAccessor("qa-test")),
+                authenticatedActorResolver(),
                 jsonService
         );
     }
@@ -487,7 +489,7 @@ class RawSignalRegistryServiceTest {
         });
         when(rawSignalRepository.findById(any(UUID.class))).thenAnswer(invocation -> Mono.just(savedSignal.get()));
         stubEmptyDetailDependencies(telemetry);
-        when(auditService.record(isNull(), eq("raw_signal"), any(UUID.class), eq("create"), eq("qa"), anyMap()))
+        when(auditService.record(isNull(), eq("raw_signal"), any(UUID.class), eq("create"), eq(ACTOR_ID), anyMap()))
                 .thenReturn(Mono.empty());
 
         StepVerifier.create(service.createSignal(request))
@@ -498,7 +500,7 @@ class RawSignalRegistryServiceTest {
                 })
                 .verifyComplete();
 
-        verify(auditService).record(isNull(), eq("raw_signal"), eq(savedSignal.get().getId()), eq("create"), eq("qa"), anyMap());
+        verify(auditService).record(isNull(), eq("raw_signal"), eq(savedSignal.get().getId()), eq("create"), eq(ACTOR_ID), anyMap());
     }
 
     @Test
@@ -555,7 +557,7 @@ class RawSignalRegistryServiceTest {
             return Mono.just(updated);
         });
         stubEmptyDetailDependencies(telemetry);
-        when(auditService.record(isNull(), eq("raw_signal"), eq(signal.getId()), eq("update"), eq("qa"), anyMap()))
+        when(auditService.record(isNull(), eq("raw_signal"), eq(signal.getId()), eq("update"), eq(ACTOR_ID), anyMap()))
                 .thenReturn(Mono.empty());
 
         StepVerifier.create(service.updateSignal(signal.getId(), request))
@@ -575,7 +577,7 @@ class RawSignalRegistryServiceTest {
                 })
                 .verifyComplete();
 
-        verify(auditService).record(isNull(), eq("raw_signal"), eq(signal.getId()), eq("update"), eq("qa"), anyMap());
+        verify(auditService).record(isNull(), eq("raw_signal"), eq(signal.getId()), eq("update"), eq(ACTOR_ID), anyMap());
     }
 
     @Test
@@ -600,17 +602,17 @@ class RawSignalRegistryServiceTest {
             return Mono.just(updated);
         });
         stubEmptyDetailDependencies(telemetry);
-        when(auditService.record(isNull(), eq("raw_signal"), eq(signal.getId()), eq("status_update"), eq("qa"), anyMap()))
+        when(auditService.record(isNull(), eq("raw_signal"), eq(signal.getId()), eq("status_update"), eq(ACTOR_ID), anyMap()))
                 .thenReturn(Mono.empty());
 
         StepVerifier.create(service.updateSignalStatus(signal.getId(), new SignalStatusUpdateRequest("archived", "qa")))
                 .assertNext(response -> {
                     assertEquals("archived", response.signal().status());
-                    assertEquals("qa", response.signal().changedBy());
+                    assertEquals(ACTOR_ID, response.signal().changedBy());
                 })
                 .verifyComplete();
 
-        verify(auditService).record(isNull(), eq("raw_signal"), eq(signal.getId()), eq("status_update"), eq("qa"), anyMap());
+        verify(auditService).record(isNull(), eq("raw_signal"), eq(signal.getId()), eq("status_update"), eq(ACTOR_ID), anyMap());
     }
 
     @Test
@@ -638,7 +640,7 @@ class RawSignalRegistryServiceTest {
             return Mono.just(link);
         });
         stubEmptyDetailDependencies(tools);
-        when(auditService.record(isNull(), eq("raw_signal"), eq(signal.getId()), eq("metric_links_update"), eq("qa"), anyMap()))
+        when(auditService.record(isNull(), eq("raw_signal"), eq(signal.getId()), eq("metric_links_update"), eq(ACTOR_ID), anyMap()))
                 .thenReturn(Mono.empty());
 
         SignalMetricLinksUpdateRequest request = new SignalMetricLinksUpdateRequest(
@@ -659,7 +661,7 @@ class RawSignalRegistryServiceTest {
         assertEquals("supporting", savedLink.get().getRole());
         assertEquals(BigDecimal.valueOf(0.88), savedLink.get().getConfidence());
         verify(rawSignalMetricLinkRepository).deleteBySignalId(signal.getId());
-        verify(auditService).record(isNull(), eq("raw_signal"), eq(signal.getId()), eq("metric_links_update"), eq("qa"), anyMap());
+        verify(auditService).record(isNull(), eq("raw_signal"), eq(signal.getId()), eq("metric_links_update"), eq(ACTOR_ID), anyMap());
     }
 
     private RawSignalRegistryResponse.RawSignalSummaryDto summary(RawSignalRegistryResponse response, String code) {

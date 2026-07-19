@@ -63,14 +63,12 @@ public class KnowledgeVersioningService {
                     // Сохраняем снапшот и обновлённую страницу
                     return knowledgePageRepository.save(previousVersion)
                             .then(knowledgePageRepository.save(currentPage))
-                            .doOnSuccess(updated -> {
-                                // Анализируем влияние изменений на тесты
-                                changeDetector.analyzeChangeImpact(pageId, newContent)
-                                        .subscribe(impact -> log.info(
-                                                "Влияние изменений: {} устаревших тестов",
-                                                impact.getOutdatedTestsCount()
-                                        ));
-                            });
+                            .flatMap(updated -> changeDetector.analyzeChangeImpact(pageId, newContent)
+                                    .doOnNext(impact -> log.info(
+                                            "Влияние изменений: {} устаревших тестов",
+                                            impact.getOutdatedTestsCount()
+                                    ))
+                                    .thenReturn(updated));
                 });
     }
 

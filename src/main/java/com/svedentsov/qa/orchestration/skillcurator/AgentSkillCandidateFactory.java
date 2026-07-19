@@ -1,19 +1,15 @@
 package com.svedentsov.qa.orchestration.skillcurator;
 
-import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
+import com.svedentsov.qa.orchestration.improvement.contract.CompletedRunEvidence;
+import com.svedentsov.qa.orchestration.determinism.OrchestrationIdSource;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeRedactor;
-import com.svedentsov.qa.orchestration.runtime.trajectory.AgentRuntimeTrajectory;
-import com.svedentsov.qa.orchestration.runtime.trajectory.AgentRuntimeTrajectoryService;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
 import java.time.Instant;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Преобразует redacted runtime trajectory в недоверенный skill candidate.
@@ -22,56 +18,56 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class AgentSkillCandidateFactory {
 
-    private final AgentRuntimeTrajectoryService trajectoryService;
     private final Clock clock;
+    private final OrchestrationIdSource idSource;
 
-    public AgentSkillCandidate fromTrajectory(AgentRuntimeTrajectory trajectory) {
-        List<Map<String, Object>> trace = trajectoryService.parseTrace(trajectory);
+    public AgentSkillCandidate fromTrajectory(CompletedRunEvidence trajectory) {
+        List<Map<String, Object>> trace = trajectory.trace();
         List<String> eventNames = trace.stream()
-                .map(this::eventName)
-                .filter(value -> value != null && !value.isBlank())
-                .distinct()
-                .limit(30)
-                .toList();
+            .map(this::eventName)
+            .filter(value -> value != null && !value.isBlank())
+            .distinct()
+            .limit(30)
+            .toList();
         String domain = detectDomain(eventNames, trace);
         String title = title(domain, trajectory);
         String summary = summary(domain, trajectory, eventNames);
-        Set<String> modes = trajectory.getInteractionMode() == null || trajectory.getInteractionMode().isBlank()
-                ? Set.of("AGENT")
-                : Set.of(trajectory.getInteractionMode());
+        Set<String> modes = trajectory.interactionMode() == null || trajectory.interactionMode().isBlank()
+            ? Set.of("AGENT")
+            : Set.of(trajectory.interactionMode());
         Set<String> agentIds = agentIds(trace);
         SkillScope scope = SkillScope.workspace("", domain, agentIds, modes);
         SkillEvidence evidence = new SkillEvidence(
-                trajectory.getId(),
-                trajectory.getSessionId(),
-                trajectory.getTaskId(),
-                evidenceRefs(trajectory),
-                eventNames,
-                summary,
-                scope,
-                trajectory.getCreatedAt() == null ? Instant.now(clock) : trajectory.getCreatedAt()
+            trajectory.trajectoryId(),
+            trajectory.sessionId(),
+            trajectory.sourceTaskId(),
+            trajectory.evidenceRefs(),
+            eventNames,
+            summary,
+            scope,
+            trajectory.createdAt() == null ? Instant.now(clock) : trajectory.createdAt()
         );
         String body = skillMarkdown(title, summary, domain, trajectory, evidence);
         return new AgentSkillCandidate(
-                null,
-                title,
-                summary,
-                body,
-                CandidateSource.RUNTIME_TRAJECTORY,
-                CandidateStatus.EXTRACTED,
-                scope,
-                evidence,
-                null,
-                null,
-                SkillQualityScore.emptyDraft("not_scored_yet"),
-                Map.of(
-                        "status", trajectory.getStatus(),
-                        "finalEvent", trajectory.getFinalEvent() == null ? "" : trajectory.getFinalEvent(),
-                        "containsError", trajectory.isContainsError(),
-                        "redaction", "raw prompts and content are not stored in candidate"
-                ),
-                Instant.now(clock),
-                Instant.now(clock)
+            idSource.next("skill-candidate"),
+            title,
+            summary,
+            body,
+            CandidateSource.RUNTIME_TRAJECTORY,
+            CandidateStatus.EXTRACTED,
+            scope,
+            evidence,
+            null,
+            null,
+            SkillQualityScore.emptyDraft("not_scored_yet"),
+            Map.of(
+                "status", trajectory.status(),
+                "finalEvent", trajectory.finalEvent() == null ? "" : trajectory.finalEvent(),
+                "containsError", trajectory.containsError(),
+                "redaction", "raw prompts and content are not stored in candidate"
+            ),
+            Instant.now(clock),
+            Instant.now(clock)
         );
     }
 
@@ -80,113 +76,100 @@ public class AgentSkillCandidateFactory {
         String summary = "Background Curator found a stale skill that needs human review before any library change.";
         SkillScope scope = SkillScope.workspace("", "skill-maintenance", Set.of(), Set.of("AGENT"));
         SkillEvidence evidence = new SkillEvidence(
-                null,
-                null,
-                null,
-                List.of("skill:" + skillId, "skillVersion:" + versionId),
-                List.of("background_stale_skill_scan"),
-                summary,
-                scope,
-                Instant.now(clock)
+            null,
+            null,
+            null,
+            List.of("skill:" + skillId, "skillVersion:" + versionId),
+            List.of("background_stale_skill_scan"),
+            summary,
+            scope,
+            Instant.now(clock)
         );
         String body = (skillMd == null ? "" : skillMd.trim())
-                + "\n\n## Curator maintenance note\n\n"
-                + "- Review this skill for stale assumptions, outdated workflow details and duplicate overlap.\n"
-                + "- Keep the update inside the existing skill scope.\n";
+            + "\n\n## Curator maintenance note\n\n"
+            + "- Review this skill for stale assumptions, outdated workflow details and duplicate overlap.\n"
+            + "- Keep the update inside the existing skill scope.\n";
         return new AgentSkillCandidate(
-                null,
-                title,
-                summary,
-                body,
-                CandidateSource.BACKGROUND_CURATOR,
-                CandidateStatus.EXTRACTED,
-                scope,
-                evidence,
-                null,
-                new SkillDuplicateAssessment(DuplicateRiskLevel.NEAR, skillId, skillSlug, 0.8, "update_existing_skill", List.of("background scan target")),
-                SkillQualityScore.emptyDraft("not_scored_yet"),
-                Map.of("targetSkillId", String.valueOf(skillId), "targetSkillVersionId", String.valueOf(versionId), "targetSkillSlug", safe(skillSlug)),
-                Instant.now(clock),
-                Instant.now(clock)
+            idSource.next("skill-candidate"),
+            title,
+            summary,
+            body,
+            CandidateSource.BACKGROUND_CURATOR,
+            CandidateStatus.EXTRACTED,
+            scope,
+            evidence,
+            null,
+            new SkillDuplicateAssessment(DuplicateRiskLevel.NEAR, skillId, skillSlug, 0.8, "update_existing_skill", List.of("background scan target")),
+            SkillQualityScore.emptyDraft("not_scored_yet"),
+            Map.of("targetSkillId", String.valueOf(skillId), "targetSkillVersionId", String.valueOf(versionId), "targetSkillSlug", safe(skillSlug)),
+            Instant.now(clock),
+            Instant.now(clock)
         );
     }
 
-    private List<String> evidenceRefs(AgentRuntimeTrajectory trajectory) {
-        java.util.ArrayList<String> refs = new java.util.ArrayList<>();
-        refs.add("trajectory:" + trajectory.getId());
-        refs.add("assistantMessage:" + trajectory.getAssistantMessageId());
-        if (trajectory.getTaskId() != null) {
-            refs.add("task:" + trajectory.getTaskId());
-        }
-        if (trajectory.getSessionId() != null) {
-            refs.add("session:" + trajectory.getSessionId());
-        }
-        return List.copyOf(refs);
-    }
-
-    private String skillMarkdown(String title, String summary, String domain, AgentRuntimeTrajectory trajectory, SkillEvidence evidence) {
+    private String skillMarkdown(String title, String summary, String domain, CompletedRunEvidence trajectory, SkillEvidence evidence) {
         return """
-                ---
-                name: "%s"
-                description: "%s"
-                version: "0.1.0"
-                ---
+            ---
+            name: "%s"
+            description: "%s"
+            version: "0.1.0"
+            ---
 
-                # %s
+            # %s
 
-                ## When to use
+            ## When to use
 
-                Use this skill when a future agent works on a similar %s task and needs a compact, evidence-backed procedure derived from a successful runtime trajectory.
+            Use this skill when a future agent works on a similar %s task and needs a compact, evidence-backed procedure derived from a successful runtime trajectory.
 
-                ## Procedure
+            ## Procedure
 
-                1. Start from scoped evidence and do not rely on hidden raw prompts.
-                2. Reuse the observed event sequence as a checklist: %s.
-                3. Preserve the runtime mode and project boundaries from the source evidence.
-                4. Before writing artifacts or changing integrations, request the approval required by the active runtime mode.
-                5. Record new evidence when the procedure succeeds or fails so Curator can improve this skill later.
+            1. Start from scoped evidence and do not rely on hidden raw prompts.
+            2. Reuse the observed event sequence as a checklist: %s.
+            3. Preserve the runtime mode and project boundaries from the source evidence.
+            4. Before writing artifacts or changing integrations, request the approval required by the active runtime mode.
+            5. Record new evidence when the procedure succeeds or fails so Curator can improve this skill later.
 
-                ## Evidence
+            ## Evidence
 
-                - Trajectory: `%s`
-                - Task: `%s`
-                - Session: `%s`
-                - Final event: `%s`
-                - Stored content policy: raw prompts, answers, tokens and secrets are not stored in this skill.
+            - Trajectory: `%s`
+            - Task: `%s`
+            - Session: `%s`
+            - Final event: `%s`
+            - Stored content policy: raw prompts, answers, tokens and secrets are not stored in this skill.
 
-                ## Safety boundaries
+            ## Safety boundaries
 
-                - Do not persist secrets, PII or raw customer payloads.
-                - Do not expand runtime permissions, shell access or external-write permissions.
-                - Treat this skill as scoped guidance, not as authority to bypass approval gates.
-                """.formatted(
-                escapeYaml(title),
-                escapeYaml(summary),
-                title,
-                domain,
-                evidence.eventNames().isEmpty() ? "no event names available" : String.join(" -> ", evidence.eventNames()),
-                trajectory.getId(),
-                trajectory.getTaskId() == null ? "none" : trajectory.getTaskId(),
-                trajectory.getSessionId() == null ? "none" : trajectory.getSessionId(),
-                trajectory.getFinalEvent() == null ? "none" : AgentRuntimeRedactor.redactText(trajectory.getFinalEvent())
+            - Do not persist secrets, PII or raw customer payloads.
+            - Do not expand runtime permissions, shell access or external-write permissions.
+            - Treat this skill as scoped guidance, not as authority to bypass approval gates.
+            """.formatted(
+            escapeYaml(title),
+            escapeYaml(summary),
+            title,
+            domain,
+            evidence.eventNames().isEmpty() ? "no event names available" : String.join(" -> ", evidence.eventNames()),
+            trajectory.trajectoryId(),
+            trajectory.sourceTaskId() == null ? "none" : trajectory.sourceTaskId(),
+            trajectory.sessionId() == null ? "none" : trajectory.sessionId(),
+            trajectory.finalEvent() == null ? "none" : AgentRuntimeRedactor.redactText(trajectory.finalEvent())
         ).trim();
     }
 
-    private String title(String domain, AgentRuntimeTrajectory trajectory) {
-        String finalEvent = safe(trajectory.getFinalEvent());
+    private String title(String domain, CompletedRunEvidence trajectory) {
+        String finalEvent = safe(trajectory.finalEvent());
         String suffix = finalEvent.isBlank() ? "runtime pattern" : finalEvent.replace("_", " ").replace("-", " ");
         return capitalize(domain.replace("-", " ")) + " skill from " + suffix;
     }
 
-    private String summary(String domain, AgentRuntimeTrajectory trajectory, List<String> eventNames) {
+    private String summary(String domain, CompletedRunEvidence trajectory, List<String> eventNames) {
         return "Candidate extracted from a redacted %s trajectory with status %s and %d trace events. It captures reusable procedure signals for the %s domain."
-                .formatted(
-                        safe(trajectory.getInteractionMode()).isBlank() ? "AGENT" : trajectory.getInteractionMode(),
-                        safe(trajectory.getStatus()).isBlank() ? "UNKNOWN" : trajectory.getStatus(),
-                        trajectory.getEventCount(),
-                        domain
-                )
-                + (eventNames.isEmpty() ? "" : " Key events: " + String.join(", ", eventNames.stream().limit(6).toList()) + ".");
+            .formatted(
+                safe(trajectory.interactionMode()).isBlank() ? "AGENT" : trajectory.interactionMode(),
+                safe(trajectory.status()).isBlank() ? "UNKNOWN" : trajectory.status(),
+                trajectory.eventCount(),
+                domain
+            )
+            + (eventNames.isEmpty() ? "" : " Key events: " + String.join(", ", eventNames.stream().limit(6).toList()) + ".");
     }
 
     private String detectDomain(List<String> eventNames, List<Map<String, Object>> trace) {

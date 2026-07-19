@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { MoreVertical } from 'lucide-react';
 import { api } from '../api';
 import type { SystemMetricsResponse } from '../features/settings/settingsApiTypes';
@@ -7,18 +7,33 @@ import styles from './SystemMetricsWidget.module.css';
 const REFRESH_INTERVAL_MS = 1000;
 const STORAGE_KEY = 'systemMetricsWidget_collapsed';
 
+const isPrimaryMousePointer = (event: React.PointerEvent<HTMLElement>) => (
+    (!event.pointerType || event.pointerType === 'mouse') && (event.button === 0 || event.button === undefined)
+);
+
 interface SystemMetricsWidgetProps {
     inline?: boolean;
     footerAction?: boolean;
+    collapsed?: boolean;
+    floatingPanelPosition?: { top: number; left: number } | null;
+    onCollapsedChange?: (isCollapsed: boolean) => void;
 }
 
-const SystemMetricsWidgetComponent: React.FC<SystemMetricsWidgetProps> = ({ inline = false, footerAction = false }) => {
+const SystemMetricsWidgetComponent: React.FC<SystemMetricsWidgetProps> = ({
+    inline = false,
+    footerAction = false,
+    collapsed,
+    floatingPanelPosition = null,
+    onCollapsedChange,
+}) => {
     const [metrics, setMetrics] = useState<SystemMetricsResponse | null>(null);
     const [error, setError] = useState<boolean>(false);
-    const [isCollapsed, setIsCollapsed] = useState<boolean>(() => {
+    const [internalIsCollapsed, setInternalIsCollapsed] = useState<boolean>(() => {
         const saved = localStorage.getItem(STORAGE_KEY);
         return saved === null ? true : saved === 'true';
     });
+    const isCollapsed = collapsed ?? internalIsCollapsed;
+    const suppressNextCollapseClickRef = useRef(false);
 
     const fetchMetrics = useCallback(async () => {
         try {
@@ -34,11 +49,15 @@ const SystemMetricsWidgetComponent: React.FC<SystemMetricsWidgetProps> = ({ inli
         if (isCollapsed) {
             return;
         }
-        
-        fetchMetrics();
+
+        void fetchMetrics();
         const interval = setInterval(fetchMetrics, REFRESH_INTERVAL_MS);
         return () => clearInterval(interval);
     }, [fetchMetrics, isCollapsed]);
+
+    useEffect(() => {
+        onCollapsedChange?.(isCollapsed);
+    }, [isCollapsed, onCollapsedChange]);
 
     const getUsageClass = (percent: number): string => {
         if (percent < 60) return styles.low;
@@ -55,20 +74,56 @@ const SystemMetricsWidgetComponent: React.FC<SystemMetricsWidgetProps> = ({ inli
 
 
     const toggleCollapse = useCallback(() => {
-        setIsCollapsed(prev => {
-            const newValue = !prev;
-            localStorage.setItem(STORAGE_KEY, String(newValue));
-            return newValue;
-        });
-    }, []);
+        const newValue = !isCollapsed;
+
+        if (collapsed === undefined) {
+            setInternalIsCollapsed(newValue);
+        }
+
+        localStorage.setItem(STORAGE_KEY, String(newValue));
+        onCollapsedChange?.(newValue);
+    }, [collapsed, isCollapsed, onCollapsedChange]);
 
     const stopFooterClickPropagation = useCallback((event: React.MouseEvent<HTMLElement>) => {
         event.stopPropagation();
     }, []);
 
+    const stopFooterPointerDownPropagation = useCallback((event: React.PointerEvent<HTMLElement>) => {
+        event.stopPropagation();
+    }, []);
+
+    const handleCollapseButtonPointerDown = useCallback((event: React.PointerEvent<HTMLButtonElement>) => {
+        if (footerAction) {
+            event.stopPropagation();
+        }
+
+        if (!isPrimaryMousePointer(event)) {
+            return;
+        }
+
+        suppressNextCollapseClickRef.current = true;
+        toggleCollapse();
+    }, [footerAction, toggleCollapse]);
+
+    const clearSuppressedCollapseClick = useCallback((event: React.PointerEvent<HTMLButtonElement>) => {
+        if (footerAction) {
+            event.stopPropagation();
+        }
+
+        window.setTimeout(() => {
+            suppressNextCollapseClickRef.current = false;
+        }, 0);
+    }, [footerAction]);
+
     const handleCollapseButtonClick = useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
         if (footerAction) {
             event.stopPropagation();
+        }
+
+        if (suppressNextCollapseClickRef.current) {
+            event.preventDefault();
+            suppressNextCollapseClickRef.current = false;
+            return;
         }
 
         toggleCollapse();
@@ -80,6 +135,9 @@ const SystemMetricsWidgetComponent: React.FC<SystemMetricsWidgetProps> = ({ inli
                 className={`${styles.collapseButton} ${hasError ? styles.connectionError : ''}`}
                 data-button-height="auto"
                 data-sidebar-footer-action="metrics-toggle"
+                onPointerDown={handleCollapseButtonPointerDown}
+                onPointerUp={clearSuppressedCollapseClick}
+                onPointerCancel={clearSuppressedCollapseClick}
                 onClick={handleCollapseButtonClick}
                 title={hasError ? "Нет связи с сервером" : isCollapsed ? "Развернуть" : "Свернуть"}
                 aria-controls="system-metrics-panel"
@@ -91,14 +149,22 @@ const SystemMetricsWidgetComponent: React.FC<SystemMetricsWidgetProps> = ({ inli
     );
 
     const rootClassName = `${styles.metricsWidgetRoot} ${inline ? styles.inlineRoot : ''} ${footerAction ? styles.footerActionRoot : ''}`;
+    const widgetClassName = `${styles.widget} ${isCollapsed ? styles.widgetHidden : ''} ${inline && footerAction ? styles.floatingWidget : ''}`;
+    const widgetStyle = floatingPanelPosition ? {
+        top: floatingPanelPosition.top,
+        left: floatingPanelPosition.left,
+    } : undefined;
 
     if (error && !metrics) {
         return (
             <div className={rootClassName}>
                 <div
                     id="system-metrics-panel"
-                    className={`${styles.widget} ${isCollapsed ? styles.widgetHidden : ''}`}
+                    className={widgetClassName}
+                    data-system-metrics-panel="true"
+                    style={widgetStyle}
                     aria-hidden={isCollapsed}
+                    onPointerDown={footerAction ? stopFooterPointerDownPropagation : undefined}
                     onClick={footerAction ? stopFooterClickPropagation : undefined}
                 >
                     <div className={styles.error}>Нет данных</div>
@@ -113,8 +179,11 @@ const SystemMetricsWidgetComponent: React.FC<SystemMetricsWidgetProps> = ({ inli
             <div className={rootClassName}>
                 <div
                     id="system-metrics-panel"
-                    className={`${styles.widget} ${isCollapsed ? styles.widgetHidden : ''}`}
-                    aria-hidden={isCollapsed}
+                    className={`${widgetClassName} ${styles.widgetHidden}`}
+                    data-system-metrics-panel="true"
+                    style={widgetStyle}
+                    aria-hidden="true"
+                    onPointerDown={footerAction ? stopFooterPointerDownPropagation : undefined}
                     onClick={footerAction ? stopFooterClickPropagation : undefined}
                 >
                     <div className={styles.loading}>Загрузка...</div>
@@ -128,8 +197,11 @@ const SystemMetricsWidgetComponent: React.FC<SystemMetricsWidgetProps> = ({ inli
         <div className={rootClassName}>
             <div
                 id="system-metrics-panel"
-                className={`${styles.widget} ${isCollapsed ? styles.widgetHidden : ''}`}
+                className={widgetClassName}
+                data-system-metrics-panel="true"
+                style={widgetStyle}
                 aria-hidden={isCollapsed}
+                onPointerDown={footerAction ? stopFooterPointerDownPropagation : undefined}
                 onClick={footerAction ? stopFooterClickPropagation : undefined}
             >
                 <div className={styles.metricRow}>

@@ -1,5 +1,5 @@
 import { Dispatch, FC, KeyboardEvent, MouseEvent, RefObject, SetStateAction, useEffect, useRef } from 'react';
-import { Activity, Ban, Check, CornerDownLeft, MoreHorizontal, Play, X } from 'lucide-react';
+import { Activity, Ban, CornerDownLeft, MoreHorizontal, Play } from 'lucide-react';
 import { Tooltip } from '../../../components/Tooltip';
 import { SelectionPopover, selectionPopoverStyles } from '@/components/shared/molecules';
 import styles from './ChatInput.module.css';
@@ -134,34 +134,6 @@ export const ChatInputRuntimeControls: FC<ChatInputRuntimeControlsProps> = ({
                 {isRuntimeControlMenuOpen && (
                     <SelectionPopover align="end" size="md" role="menu" aria-label="Действия агентского режима">
                         <div className={selectionPopoverStyles.list}>
-                            <button
-                                type="button"
-                                className={selectionPopoverStyles.item}
-                                role="menuitem"
-                                onMouseDown={(event) => handleMenuItemMouseDown(event, onApproveRuntime)}
-                                onKeyDown={(event) => handleMenuItemKeyDown(event, onApproveRuntime)}
-                                onClick={(event) => handleMenuItemClick(event, onApproveRuntime)}
-                            >
-                                <span className={selectionPopoverStyles.itemContent}>
-                                    <span className={selectionPopoverStyles.itemTitle}>Подтвердить действие</span>
-                                    <span className={selectionPopoverStyles.itemDescription}>Продолжить ожидающий путь после подтверждения</span>
-                                </span>
-                                <Check size={16} className={selectionPopoverStyles.itemCheck} />
-                            </button>
-                            <button
-                                type="button"
-                                className={selectionPopoverStyles.item}
-                                role="menuitem"
-                                onMouseDown={(event) => handleMenuItemMouseDown(event, onRejectRuntime)}
-                                onKeyDown={(event) => handleMenuItemKeyDown(event, onRejectRuntime)}
-                                onClick={(event) => handleMenuItemClick(event, onRejectRuntime)}
-                            >
-                                <span className={selectionPopoverStyles.itemContent}>
-                                    <span className={selectionPopoverStyles.itemTitle}>Отклонить действие</span>
-                                    <span className={selectionPopoverStyles.itemDescription}>Остановить ожидающее действие с побочным эффектом</span>
-                                </span>
-                                <X size={16} className={selectionPopoverStyles.itemCheck} />
-                            </button>
                             <button
                                 type="button"
                                 className={selectionPopoverStyles.item}

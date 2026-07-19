@@ -28,6 +28,13 @@ final class AgentRuntimeTrajectoryWriter {
 
     Mono<AgentRuntimeTrajectory> write(WriteRequest request) {
         AgentRuntimeTrajectoryArtifactFactory.AgentRuntimeTrajectoryArtifacts artifacts = request.artifacts();
+        Json traceJson = toTraceJson(request.redactedTrace());
+        Json replayJson = toReplayFixtureJson(artifacts.replayFixture());
+        Json evaluationJson = toEvalSummaryJson(artifacts.evalSummary());
+        Instant createdAt = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        AgentRuntimeTrajectoryProvenance provenance = request.provenance() == null
+                ? AgentRuntimeTrajectoryProvenance.INCOMPLETE
+                : request.provenance();
         AgentRuntimeTrajectory trajectory = new AgentRuntimeTrajectory();
         trajectory.setId(UUID.randomUUID());
         trajectory.setSessionId(request.sessionId());
@@ -41,10 +48,14 @@ final class AgentRuntimeTrajectoryWriter {
         trajectory.setContainsError(artifacts.containsError());
         trajectory.setUserContentHash(artifacts.userContentHash());
         trajectory.setAssistantContentHash(artifacts.assistantContentHash());
-        trajectory.setTraceJson(toTraceJson(request.redactedTrace()));
-        trajectory.setReplayFixtureJson(toReplayFixtureJson(artifacts.replayFixture()));
-        trajectory.setEvalSummaryJson(toEvalSummaryJson(artifacts.evalSummary()));
-        trajectory.setCreatedAt(Instant.now());
+        trajectory.setTraceJson(traceJson);
+        trajectory.setReplayFixtureJson(replayJson);
+        trajectory.setEvalSummaryJson(evaluationJson);
+        trajectory.setExecutionProvenance(provenance.name());
+        trajectory.setIntegrityStatus(provenance.productionLearningEligible() ? "VERIFIED" : "VERIFIED_NON_PRODUCTION");
+        trajectory.setExcludedFromLearning(!provenance.productionLearningEligible());
+        trajectory.setCreatedAt(createdAt);
+        trajectory.setIntegrityHash(AgentRuntimeTrajectoryIntegrity.hash(trajectory, objectMapper));
         return entityTemplate.insert(AgentRuntimeTrajectory.class).using(trajectory);
     }
 
@@ -82,7 +93,8 @@ final class AgentRuntimeTrajectoryWriter {
             UUID taskId,
             InteractionMode interactionMode,
             List<Map<String, Object>> redactedTrace,
-            AgentRuntimeTrajectoryArtifactFactory.AgentRuntimeTrajectoryArtifacts artifacts
+            AgentRuntimeTrajectoryArtifactFactory.AgentRuntimeTrajectoryArtifacts artifacts,
+            AgentRuntimeTrajectoryProvenance provenance
     ) {
     }
 }

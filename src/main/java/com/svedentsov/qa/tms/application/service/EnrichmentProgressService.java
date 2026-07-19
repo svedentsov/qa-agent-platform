@@ -1,5 +1,6 @@
 package com.svedentsov.qa.tms.application.service;
 
+import com.svedentsov.qa.shared.reactive.BackgroundTaskSupervisor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -28,6 +29,7 @@ public class EnrichmentProgressService {
 
     // Хранилище активных сессий обогащения
     private final Map<String, EnrichmentSession> activeSessions = new ConcurrentHashMap<>();
+    private final BackgroundTaskSupervisor backgroundTaskSupervisor;
 
     /**
      * Начинает сессию обогащения для группы тест-кейсов.
@@ -154,8 +156,12 @@ public class EnrichmentProgressService {
         ));
 
         // Удаляем сессию через задержку (чтобы клиенты успели получить финальное событие)
-        Mono.delay(java.time.Duration.ofSeconds(5))
-                .subscribe(ignored -> activeSessions.remove(sessionId));
+        backgroundTaskSupervisor.launch(
+                "enrichment-session-cleanup:" + sessionId,
+                Mono.delay(java.time.Duration.ofSeconds(5))
+                        .doOnNext(ignored -> activeSessions.remove(sessionId))
+                        .then()
+        );
 
         log.info("Завершена сессия обогащения {}: {} успешно, {} ошибок", sessionId, completed, failed);
     }

@@ -36,5 +36,12 @@ public class PostRunReviewProperties {
     private int maxQueuedReviews = 500;
     private int maxFailedRetryableReviews = 100;
     private boolean circuitBreakerEnabled = true;
+    private String workerId = "";
+    private Duration leaseTtl = Duration.ofMinutes(2);
+    private Duration heartbeatInterval = Duration.ofSeconds(20);
+    private long pollDelayMs = 1000L;
+    private Duration reconciliationLookback = Duration.ofDays(30);
+    private Duration evidenceMaxAge = Duration.ofDays(30);
+    private int reconciliationBatchSize = 100;
     private List<String> skipReviewerRuntimeModes = new ArrayList<>(List.of("POST_RUN_REVIEWER"));
 }

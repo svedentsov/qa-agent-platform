@@ -124,7 +124,15 @@
     background-color: hsl(var(--accent));
 }
 
+.groupButton:active:not(.groupButtonActive)::before {
+    background-color: hsl(var(--accent));
+}
+
 .groupButton:hover:not(.groupButtonActive) {
+    color: hsl(var(--accent-foreground));
+}
+
+.groupButton:active:not(.groupButtonActive) {
     color: hsl(var(--accent-foreground));
 }
 

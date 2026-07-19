@@ -1,5 +1,7 @@
 package com.svedentsov.qa.tms.api.controller;
 
+import com.svedentsov.qa.tms.infrastructure.security.CurrentUser;
+
 import com.svedentsov.qa.tms.api.dto.TestCaseTemplateRequest;
 import com.svedentsov.qa.tms.api.dto.TestCaseTemplateResponse;
 import com.svedentsov.qa.tms.application.service.TestCaseTemplateService;
@@ -35,7 +37,7 @@ public class TestCaseTemplateController {
     @Operation(summary = "Создать новый шаблон")
     public Mono<ResponseEntity<TestCaseTemplateResponse>> createTemplate(
             @Valid @RequestBody TestCaseTemplateRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
+            @CurrentUser String userName) {
         return templateService.createTemplate(request, userName)
                 .map(response -> ResponseEntity.status(HttpStatus.CREATED).body(response));
     }

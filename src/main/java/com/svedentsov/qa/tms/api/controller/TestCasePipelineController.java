@@ -1,5 +1,7 @@
 package com.svedentsov.qa.tms.api.controller;
 
+import com.svedentsov.qa.tms.infrastructure.security.CurrentUser;
+
 import com.svedentsov.qa.agent.pipelines.core.domain.PipelineExecution;
 import com.svedentsov.qa.agent.pipelines.core.service.PipelineExecutionService;
 import com.svedentsov.qa.tms.api.dto.PipelineDtos;
@@ -35,7 +37,7 @@ public class TestCasePipelineController {
     public Mono<ResponseEntity<PipelineExecution>> runGenerationPipeline(
             @PathVariable UUID projectId,
             @Valid @RequestBody PipelineDtos.PipelineGenerationRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
+            @CurrentUser String userName) {
 
         Map<String, Object> inputArgs = new HashMap<>();
         inputArgs.put("projectId", projectId);
@@ -52,7 +54,7 @@ public class TestCasePipelineController {
     public Mono<ResponseEntity<PipelineExecution>> runEnhancedPipeline(
             @PathVariable UUID projectId,
             @Valid @RequestBody PipelineDtos.EnhancedPipelineRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
+            @CurrentUser String userName) {
 
         Map<String, Object> inputArgs = new HashMap<>();
         inputArgs.put("projectId", projectId);

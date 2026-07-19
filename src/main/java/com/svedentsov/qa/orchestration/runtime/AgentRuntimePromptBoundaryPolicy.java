@@ -12,16 +12,16 @@ import java.util.Map;
  * только безопасную форму запроса.</p>
  */
 public record AgentRuntimePromptBoundaryPolicy(
-        String boundaryId,
-        String scope,
-        boolean sessionScoped,
-        boolean promptCacheAllowed,
-        Map<String, Object> requestShape,
-        List<String> immutablePayloadKeys,
-        List<String> immutableRuntimeSurfaces,
-        List<String> mutableTurnSurfaces,
-        List<String> reviewOnlyMutationActions,
-        String rule
+    String boundaryId,
+    String scope,
+    boolean sessionScoped,
+    boolean promptCacheAllowed,
+    Map<String, Object> requestShape,
+    List<String> immutablePayloadKeys,
+    List<String> immutableRuntimeSurfaces,
+    List<String> mutableTurnSurfaces,
+    List<String> reviewOnlyMutationActions,
+    String rule
 ) {
 
     public AgentRuntimePromptBoundaryPolicy {
@@ -33,8 +33,8 @@ public record AgentRuntimePromptBoundaryPolicy(
         mutableTurnSurfaces = List.copyOf(mutableTurnSurfaces == null ? List.of() : mutableTurnSurfaces);
         reviewOnlyMutationActions = List.copyOf(reviewOnlyMutationActions == null ? List.of() : reviewOnlyMutationActions);
         rule = hasText(rule)
-                ? rule.trim()
-                : "Прошлый контекст, память, навыки, системный промпт и каталог инструментов заморожены внутри хода.";
+            ? rule.trim()
+            : "Прошлый контекст, память, навыки, системный промпт и каталог инструментов заморожены внутри хода.";
     }
 
     public Map<String, Object> traceSummary() {
@@ -51,16 +51,16 @@ public record AgentRuntimePromptBoundaryPolicy(
 
     public static AgentRuntimePromptBoundaryPolicy empty() {
         return new AgentRuntimePromptBoundaryPolicy(
-                "turn:stateless",
-                "turn",
-                false,
-                true,
-                Map.of(),
-                List.of(),
-                List.of(),
-                List.of(),
-                List.of(),
-                "Прошлый контекст, память, навыки, системный промпт и каталог инструментов заморожены внутри хода."
+            "turn:stateless",
+            "turn",
+            false,
+            true,
+            Map.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            "Прошлый контекст, память, навыки, системный промпт и каталог инструментов заморожены внутри хода."
         );
     }
 

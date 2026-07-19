@@ -1,5 +1,10 @@
 package com.svedentsov.qa.tms.application.service;
 
+import com.svedentsov.qa.shared.reactive.BackgroundTaskSupervisor;
+import com.svedentsov.qa.iam.domain.IamPermissionCatalog;
+import com.svedentsov.qa.iam.security.AuthorizationResourceScope;
+import com.svedentsov.qa.iam.security.BackgroundAuthorizationService;
+import com.svedentsov.qa.iam.security.BackgroundAuthorizationLease;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -60,6 +65,8 @@ public class DraftGenerationRunService {
     private final DraftGenerationQualityService qualityService;
     private final DraftGenerationProgressService progressService;
     private final ObjectMapper objectMapper;
+    private final BackgroundTaskSupervisor backgroundTaskSupervisor;
+    private final BackgroundAuthorizationService backgroundAuthorizationService;
 
     public Mono<DraftGenerationRunResponse> createRun(DraftGenerationRunRequest request, String createdBy) {
         if (request.projectId() == null) {
@@ -138,26 +145,57 @@ public class DraftGenerationRunService {
                 });
     }
 
-    public void executeRunAsync(UUID runId) {
-        executeRun(runId)
-                .subscribeOn(Schedulers.boundedElastic())
-                .subscribe(
-                        ignored -> log.info("Прогон генерации черновиков {} завершен", runId),
-                        error -> log.error("Прогон генерации черновиков {} завершился ошибкой: {}", runId, error.getMessage(), error)
-                );
+    public Mono<Void> executeRunAsync(UUID runId) {
+        if (runId == null) {
+            return Mono.error(new IllegalArgumentException("runId is required"));
+        }
+        return backgroundAuthorizationService.captureLease(
+                        IamPermissionCatalog.PLATFORM_USE,
+                        AuthorizationResourceScope.instance("draft-generation-run:" + runId))
+                .doOnNext(authorizationSnapshot -> backgroundTaskSupervisor.launch(
+                        "draft-generation-run:" + runId,
+                        backgroundAuthorizationService.authorizeStreamingSideEffect(
+                                        authorizationSnapshot,
+                                        () -> executeRun(runId, authorizationSnapshot)
+                                                .subscribeOn(Schedulers.boundedElastic()))
+                                .doOnComplete(() -> log.info(
+                                        "Прогон генерации черновиков {} завершен", runId))
+                                .doOnError(error -> log.error(
+                                        "Прогон генерации черновиков {} завершился ошибкой: {}",
+                                        runId,
+                                        error.getMessage(),
+                                        error
+                                ))
+                                .then()
+                ))
+                .then();
     }
 
     public Mono<DraftGenerationRunResponse> executeRun(UUID runId) {
+        return executeRun(runId, null);
+    }
+
+    private Mono<DraftGenerationRunResponse> executeRun(
+            UUID runId,
+            BackgroundAuthorizationLease authorizationSnapshot
+    ) {
         return runRepository.findById(runId)
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Прогон генерации черновиков не найден: " + runId)))
                 .flatMap(run -> updateStage(run, RunStatus.RUNNING, "LOAD_REQUIREMENTS", 8, "Загружаем выбранные требования")
                         .then(loadRequirements(run))
-                        .flatMap(requirements -> executeWithRequirements(run, requirements))
+                        .flatMap(requirements -> executeWithRequirements(
+                                run,
+                                requirements,
+                                authorizationSnapshot))
                 )
                 .onErrorResume(error -> failRun(runId, error));
     }
 
-    private Mono<DraftGenerationRunResponse> executeWithRequirements(DraftGenerationRun run, List<Requirement> requirements) {
+    private Mono<DraftGenerationRunResponse> executeWithRequirements(
+            DraftGenerationRun run,
+            List<Requirement> requirements,
+            BackgroundAuthorizationLease authorizationSnapshot
+    ) {
         if (requirements.isEmpty()) {
             return Mono.error(new IllegalArgumentException("Не найдены требования для генерации черновиков"));
         }
@@ -173,15 +211,25 @@ public class DraftGenerationRunService {
                 request.additionalContext()
         );
 
+        Mono<com.svedentsov.qa.tms.api.dto.GeneratedTestCasesResponse> generation = authorizationSnapshot == null
+                ? requirementService.generateDraftsFromRequirements(
+                        run.getProjectId(),
+                        requirements.stream().map(Requirement::getId).toList(),
+                        generateRequest,
+                        run.getCreatedBy())
+                : backgroundAuthorizationService.authorizeSideEffect(
+                        authorizationSnapshot,
+                        () -> requirementService.generateDraftsFromRequirements(
+                                run.getProjectId(),
+                                requirements.stream().map(Requirement::getId).toList(),
+                                generateRequest,
+                                run.getCreatedBy()));
+
         return updateCompiledSource(run, compiledSource)
                 .flatMap(updated -> updateStage(updated, RunStatus.RUNNING, "COMPILE_CONTEXT", 15, "Собираем источник требований")
                         .then(updateStage(updated, RunStatus.RUNNING, "BUILD_PROMPT", 22, "Готовим настройки генерации"))
                         .then(updateStage(updated, RunStatus.RUNNING, "CALL_LLM", 35, "Генерируем черновики тест-кейсов"))
-                        .then(requirementService.generateDraftsFromRequirements(
-                                updated.getProjectId(),
-                                requirements.stream().map(Requirement::getId).toList(),
-                                generateRequest,
-                                updated.getCreatedBy()))
+                        .then(generation)
                         .flatMap(response -> updateStage(updated, RunStatus.RUNNING, "PARSE_JSON", 58, "Извлекаем структурированный результат")
                                 .then(loadGeneratedTestCases(response.testCaseIds()))
                                 .flatMap(testCases -> updateStage(updated, RunStatus.RUNNING, "QUALITY_CHECKS", 70, "Выполняем проверки качества")

@@ -26,7 +26,7 @@ public class AgentRuntimeCheckpointController {
     private final AgentRuntimeCheckpointResumeService checkpointResumeService;
 
     @PostMapping("/checkpoints/{taskId}/resume")
-    @Operation(summary = "Возобновить неудачный ход агентского режима из сохраненной восстанавливаемой контрольной точки")
+    @Operation(summary = "Возобновить exact durable run через fenced native-transcript recovery")
     public Mono<AgentRuntimeCheckpointResumeResponse> resumeRuntimeCheckpoint(
             @PathVariable UUID taskId,
             @RequestBody(required = false) AgentRuntimeCheckpointApiDtos.ResumeRequest request

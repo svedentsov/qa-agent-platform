@@ -103,7 +103,8 @@ public class EvaluationProfileEditorService {
                 ? EvaluationProfileDraftSaveRequest.builder().build()
                 : request;
         String presetCode = normalizePresetCode(safeRequest.presetCode());
-        return presetService.resolvePreset(presetCode)
+        return actorResolver.resolve(safeRequest.updatedBy())
+                .flatMap(actor -> presetService.resolvePreset(presetCode)
                 .flatMap(preset -> commandService.createModel(EvaluationModelRequest.builder()
                                 .projectId(safeRequest.projectId())
                                 .name(defaultString(safeRequest.name(), preset.getName() + " (черновик)"))
@@ -113,16 +114,16 @@ public class EvaluationProfileEditorService {
                                 .profileKind("profile")
                                 .profileCode(uniqueProfileCode(preset.getCode()))
                                 .domainCode(defaultString(safeRequest.domainCode(), preset.getDomainCode()))
-                                .createdBy(safeRequest.updatedBy())
+                                .createdBy(actor)
                                 .build())
                         .flatMap(model -> {
                             UUID draftVersionId = model.draftVersionId();
                             if (draftVersionId == null) {
                                 return Mono.error(new IllegalStateException("Созданная модель не содержит черновой версии"));
                             }
-                            return applyPreset(draftVersionId, preset.getCode(), safeRequest.updatedBy())
+                            return applyPreset(draftVersionId, preset.getCode(), actor)
                                     .then(saveDraft(draftVersionId, safeRequest));
-                        }));
+                        })));
     }
 
     public Mono<EvaluationProfileEditorWorkspaceResponse> saveDraft(
@@ -132,7 +133,8 @@ public class EvaluationProfileEditorService {
         EvaluationProfileDraftSaveRequest safeRequest = request == null
                 ? EvaluationProfileDraftSaveRequest.builder().build()
                 : request;
-        return versionRepository.findById(modelVersionId)
+        return actorResolver.resolve(safeRequest.updatedBy())
+                .flatMap(actor -> versionRepository.findById(modelVersionId)
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Версия профиля оценки не найдена: " + modelVersionId)))
                 .flatMap(version -> {
                     if ("published".equalsIgnoreCase(version.getStatus())) {
@@ -142,10 +144,10 @@ public class EvaluationProfileEditorService {
                     Mono<AgentOpsEvaluationModelVersion> versionUpdate = updateVersion(version, safeRequest);
                     return Mono.zip(modelUpdate, versionUpdate)
                             .then(updateRules(modelVersionId, safeRequest))
-                            .then(updateScenarioPackages(modelVersionId, safeRequest.scenarioPackageIds(), safeRequest.updatedBy()))
-                            .then(recordAudit(version.getModelId(), modelVersionId, "save_draft", safeRequest.updatedBy()))
+                            .then(updateScenarioPackages(modelVersionId, safeRequest.scenarioPackageIds(), actor))
+                            .then(recordAudit(version.getModelId(), modelVersionId, "save_draft", actor))
                             .then(getWorkspace(safeRequest.projectId(), modelVersionId, safeRequest.presetCode()));
-                });
+                }));
     }
 
     public Mono<EvaluationProfileEditorWorkspaceResponse> applyPreset(
@@ -153,7 +155,8 @@ public class EvaluationProfileEditorService {
             String presetCode,
             String requestedBy
     ) {
-        return versionRepository.findById(modelVersionId)
+        return actorResolver.resolve(requestedBy)
+                .flatMap(actor -> versionRepository.findById(modelVersionId)
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Версия профиля оценки не найдена: " + modelVersionId)))
                 .flatMap(version -> {
                     if ("published".equalsIgnoreCase(version.getStatus())) {
@@ -171,24 +174,25 @@ public class EvaluationProfileEditorService {
                                                 .groupRules(defaultGroupRules(preset, metrics, metricRules))
                                         .scenarioPackageIds(null)
                                         .policySettings(policySettingsRequest(preset))
-                                        .updatedBy(requestedBy)
+                                        .updatedBy(actor)
                                         .build();
                                     })
                                     .flatMap(presetRequest -> {
                                 return updateModel(version.getModelId(), presetRequest)
                                         .then(updateVersion(version, presetRequest))
                                         .then(updateRules(modelVersionId, presetRequest))
-                                        .then(updateScenarioPackagesByCodes(modelVersionId, presetService.scenarioPackageCodes(preset), requestedBy))
-                                        .then(recordAudit(version.getModelId(), modelVersionId, "apply_preset", requestedBy))
+                                        .then(updateScenarioPackagesByCodes(modelVersionId, presetService.scenarioPackageCodes(preset), actor))
+                                        .then(recordAudit(version.getModelId(), modelVersionId, "apply_preset", actor))
                                         .then(getWorkspace(null, modelVersionId, preset.getCode()));
                                     }));
-                });
+                }));
     }
 
     public Mono<EvaluationProfileEditorWorkspaceResponse> publish(UUID modelVersionId, String requestedBy) {
-        return commandService.publish(modelVersionId, requestedBy)
-                .flatMap(version -> recordAudit(version.modelId(), version.id(), "publish_profile", requestedBy)
-                        .then(getWorkspace(null, version.id(), null)));
+        return actorResolver.resolve(requestedBy)
+                .flatMap(actor -> commandService.publish(modelVersionId, actor)
+                        .flatMap(version -> recordAudit(version.modelId(), version.id(), "publish_profile", actor)
+                                .then(getWorkspace(null, version.id(), null))));
     }
 
     private Mono<EvaluationProfileEditorWorkspaceResponse> buildTransientWorkspace(

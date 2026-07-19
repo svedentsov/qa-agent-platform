@@ -1,5 +1,6 @@
 package com.svedentsov.qa.orchestration.runtime.taskboard;
 
+import com.svedentsov.qa.assistant.contract.AssistantInteractionMode;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.chat.domain.ChatMessageRepository;
@@ -7,6 +8,7 @@ import com.svedentsov.qa.chat.domain.ChatSessionRepository;
 import com.svedentsov.qa.chat.domain.model.ChatMessage;
 import com.svedentsov.qa.chat.domain.model.MessageRole;
 import com.svedentsov.qa.orchestration.dto.InteractionMode;
+import com.svedentsov.qa.orchestration.determinism.OrchestrationTimeSource;
 import com.svedentsov.qa.orchestration.runtime.AgentContextReferenceResolver;
 import com.svedentsov.qa.orchestration.runtime.AgentContextReferences;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeJsonTracePayload;
@@ -23,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Mono;
 
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -46,6 +49,7 @@ public class AgentTaskResultReentryService {
     private final AgentContextReferenceResolver contextReferenceResolver;
     @Nullable
     private final AgentRuntimeTrajectoryService trajectoryService;
+    private final OrchestrationTimeSource timeSource;
 
     @Transactional
     public Mono<Void> publish(
@@ -74,24 +78,17 @@ public class AgentTaskResultReentryService {
                                     .taskId(task.getId())
                                     .role(MessageRole.ASSISTANT)
                                     .content(safeAnswer)
-                                    .interactionMode(InteractionMode.AGENT)
+                                    .interactionMode(AssistantInteractionMode.AGENT)
                                     .workflowTrace(toJson(trace))
-                                    .createdAt(OffsetDateTime.now())
+                                    .createdAt(now())
                                     .build();
                             return chatMessageRepository.save(message)
                                     .flatMap(saved -> {
-                                        session.setUpdatedAt(OffsetDateTime.now());
+                                        session.setUpdatedAt(now());
                                         return chatSessionRepository.save(session)
                                                 .then(recordRuntimeTrajectory(sessionId, saved, task, safeAnswer, trace));
                                     });
                                 })))
-                .doOnError(error -> log.warn(
-                        "Не удалось добавить результат доски задач агентского режима в чат. ID задачи={}, ID сессии={}, ошибка={}",
-                        task.getId(),
-                        sessionId,
-                        AgentRuntimeLogSanitizer.errorSummary(error)
-                ))
-                .onErrorResume(error -> Mono.empty())
                 .then();
     }
 
@@ -126,7 +123,9 @@ public class AgentTaskResultReentryService {
         if (trajectoryService == null || saved == null || !hasText(assistantContent) || trace == null || trace.isEmpty()) {
             return Mono.empty();
         }
-        UUID assistantMessageId = saved.getId() == null ? UUID.randomUUID() : saved.getId();
+        UUID assistantMessageId = saved.getId() == null
+                ? UUID.nameUUIDFromBytes(("task-reentry:" + task.getId()).getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                : saved.getId();
         return trajectoryService.recordTurnBestEffort(
                 sessionId,
                 null,
@@ -189,5 +188,9 @@ public class AgentTaskResultReentryService {
 
     private boolean hasText(String value) {
         return value != null && !value.isBlank();
+    }
+
+    private OffsetDateTime now() {
+        return OffsetDateTime.ofInstant(timeSource.now(), ZoneOffset.UTC);
     }
 }

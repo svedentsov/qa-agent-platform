@@ -1,5 +1,7 @@
 package com.svedentsov.qa.tms.api.controller;
 
+import com.svedentsov.qa.tms.infrastructure.security.CurrentUser;
+
 import com.svedentsov.qa.tms.api.dto.TestCaseCommentDto;
 import com.svedentsov.qa.tms.api.dto.TestCaseCommentMapper;
 import com.svedentsov.qa.tms.application.service.TestCaseCommentService;
@@ -37,7 +39,7 @@ public class TestCaseCommentController {
     public Mono<ResponseEntity<TestCaseCommentDto>> createComment(
             @PathVariable UUID testCaseId,
             @Valid @RequestBody CreateCommentRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
+            @CurrentUser String userName) {
 
         TestCaseComment comment = TestCaseComment.builder()
                 .testCaseId(testCaseId)
@@ -85,7 +87,7 @@ public class TestCaseCommentController {
     public Mono<ResponseEntity<TestCaseCommentDto>> updateComment(
             @PathVariable UUID id,
             @Valid @RequestBody UpdateCommentRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
+            @CurrentUser String userName) {
         return commentService.updateComment(id, request.content(), userName)
                 .map(comment -> ResponseEntity.ok(TestCaseCommentMapper.toDto(comment)));
     }
@@ -95,7 +97,7 @@ public class TestCaseCommentController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public Mono<Void> deleteComment(
             @PathVariable UUID id,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
+            @CurrentUser String userName) {
         return commentService.deleteComment(id, userName);
     }
 
@@ -105,7 +107,7 @@ public class TestCaseCommentController {
     @Operation(summary = "Разрешить вопрос")
     public Mono<ResponseEntity<TestCaseCommentDto>> resolveComment(
             @PathVariable UUID id,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
+            @CurrentUser String userName) {
         return commentService.resolveComment(id, userName)
                 .map(comment -> ResponseEntity.ok(TestCaseCommentMapper.toDto(comment)));
     }
@@ -133,7 +135,7 @@ public class TestCaseCommentController {
     public Mono<ResponseEntity<TestCaseCommentDto>> addReaction(
             @PathVariable UUID commentId,
             @RequestBody AddReactionRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
+            @CurrentUser String userName) {
         return commentService.addReaction(commentId, request.reaction(), userName)
                 .map(comment -> ResponseEntity.ok(TestCaseCommentMapper.toDto(comment)));
     }
@@ -143,7 +145,7 @@ public class TestCaseCommentController {
     public Mono<ResponseEntity<TestCaseCommentDto>> removeReaction(
             @PathVariable UUID commentId,
             @RequestParam String reaction,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
+            @CurrentUser String userName) {
         return commentService.removeReaction(commentId, reaction, userName)
                 .map(comment -> ResponseEntity.ok(TestCaseCommentMapper.toDto(comment)));
     }

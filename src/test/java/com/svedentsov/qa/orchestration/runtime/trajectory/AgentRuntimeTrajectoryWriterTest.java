@@ -62,7 +62,8 @@ class AgentRuntimeTrajectoryWriterTest {
                         taskId,
                         InteractionMode.AGENT,
                         redactedTrace,
-                        artifacts
+                        artifacts,
+                        AgentRuntimeTrajectoryProvenance.REAL
                 )))
                 .assertNext(saved -> assertThat(saved.getAssistantMessageId()).isEqualTo(assistantMessageId))
                 .verifyComplete();
@@ -75,6 +76,10 @@ class AgentRuntimeTrajectoryWriterTest {
         assertThat(trajectory.getInteractionMode()).isEqualTo("AGENT");
         assertThat(trajectory.getStatus()).isEqualTo("COMPLETED");
         assertThat(trajectory.getEventCount()).isEqualTo(2);
+        assertThat(trajectory.getExecutionProvenance()).isEqualTo("REAL");
+        assertThat(trajectory.getIntegrityStatus()).isEqualTo("VERIFIED");
+        assertThat(trajectory.getExcludedFromLearning()).isFalse();
+        assertThat(AgentRuntimeTrajectoryIntegrity.verified(trajectory, objectMapper)).isTrue();
         assertThat(trajectory.getTraceJson().asString()).doesNotContain("TOKEN_SECRET_TRACE_WRITER_20260630");
         assertThat(trajectory.getReplayFixtureJson().asString())
                 .doesNotContain("TOKEN_SECRET_USER_WRITER_20260630", "TOKEN_SECRET_ASSISTANT_WRITER_20260630");

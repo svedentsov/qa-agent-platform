@@ -17,6 +17,14 @@ class WebUIControllerTest {
                 .getAnnotation(GetMapping.class);
 
         assertThat(mapping.value()).contains(
+                "/login",
+                "/login/**",
+                "/audit",
+                "/audit/**",
+                "/users",
+                "/users/**",
+                "/access",
+                "/access/**",
                 "/agent-skill-curator",
                 "/agent-skill-curator/**",
                 "/agent-doctor-health",
@@ -24,6 +32,15 @@ class WebUIControllerTest {
                 "/agent-experience-memory",
                 "/agent-experience-memory/**",
                 "/agent-learning/**");
+    }
+
+    @Test
+    void doesNotMapRemovedSettingsPageRoute() throws NoSuchMethodException {
+        GetMapping mapping = WebUIController.class
+                .getMethod("serveSpaShell", Model.class)
+                .getAnnotation(GetMapping.class);
+
+        assertThat(mapping.value()).doesNotContain("/settings", "/settings/**");
     }
 
     @Test

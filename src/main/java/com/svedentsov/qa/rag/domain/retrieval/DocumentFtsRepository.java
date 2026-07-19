@@ -3,9 +3,11 @@ package com.svedentsov.qa.rag.domain.retrieval;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import lombok.RequiredArgsConstructor;
+import com.svedentsov.qa.assistant.contract.AssistantSourceFailureCode;
+import com.svedentsov.qa.assistant.contract.AssistantSourceFailureFactory;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.document.Document;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Repository;
 import reactor.core.publisher.Mono;
@@ -23,17 +25,33 @@ import java.util.stream.Collectors;
 
 @Repository
 @Slf4j
-@RequiredArgsConstructor
 public class DocumentFtsRepository {
 
     private final DatabaseClient databaseClient;
     private final ObjectMapper objectMapper;
+    private final AssistantSourceFailureFactory sourceFailures;
     private static final Pattern NON_SEARCH_TOKEN_CHARS = Pattern.compile("[^\\p{L}\\p{N}_]+");
     private static final Pattern IDENTIFIER_TOKEN = Pattern.compile("\\b[A-Za-z][A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)+\\b");
     private static final Pattern SAFE_DOC_TYPE = Pattern.compile("[A-Za-z0-9_.-]+");
     private static final Set<String> QUERY_STOP_WORDS = Set.of(
             "a", "an", "and", "answer", "configured", "does", "for", "from", "has", "have", "in", "is", "of", "on", "only", "source", "the", "this", "to", "what", "which", "who"
     );
+
+    @Autowired
+    public DocumentFtsRepository(
+            DatabaseClient databaseClient,
+            ObjectMapper objectMapper,
+            AssistantSourceFailureFactory sourceFailures
+    ) {
+        this.databaseClient = databaseClient;
+        this.objectMapper = objectMapper;
+        this.sourceFailures = sourceFailures;
+    }
+
+    /** Compatibility constructor for focused repository tests. */
+    public DocumentFtsRepository(DatabaseClient databaseClient, ObjectMapper objectMapper) {
+        this(databaseClient, objectMapper, AssistantSourceFailureFactory.standalone());
+    }
 
     public Mono<List<Document>> searchByKeywords(String keywords, int limit) {
         return searchByKeywords(keywords, limit, List.of());
@@ -131,10 +149,26 @@ public class DocumentFtsRepository {
     }
 
     public Mono<List<Document>> findIndexedByExplicitSources(List<UUID> knowledgePageIds, List<UUID> fileIds, int limit, String keywords) {
-        List<String> documentIds = normalizeDocumentIds(knowledgePageIds);
+        return findIndexedByExplicitSources(knowledgePageIds, fileIds, limit, keywords, null);
+    }
+
+    public Mono<List<Document>> findIndexedByExplicitSources(
+            List<UUID> knowledgePageIds,
+            List<UUID> fileIds,
+            int limit,
+            String keywords,
+            String explicitSourceOwner
+    ) {
+        List<String> pageIds = normalizeUuidStrings(knowledgePageIds);
         List<String> sourceFileIds = normalizeUuidStrings(fileIds);
-        if (documentIds.isEmpty() && sourceFileIds.isEmpty()) {
+        if (pageIds.isEmpty() && sourceFileIds.isEmpty()) {
             return Mono.just(List.of());
+        }
+        String safeSourceOwner = explicitSourceOwner == null || explicitSourceOwner.isBlank()
+                ? null
+                : explicitSourceOwner.trim();
+        if (!sourceFileIds.isEmpty() && safeSourceOwner == null) {
+            return Mono.error(sourceFailures.failure(AssistantSourceFailureCode.SOURCE_FORBIDDEN, null));
         }
         boolean ranked = keywords != null && !keywords.isBlank();
 
@@ -152,12 +186,15 @@ public class DocumentFtsRepository {
                 """);
 
         List<String> filters = new ArrayList<>();
-        List<String> documentParams = new ArrayList<>();
-        for (int i = 0; i < documentIds.size(); i++) {
-            documentParams.add(":documentId" + i);
+        List<String> pageParams = new ArrayList<>();
+        for (int i = 0; i < pageIds.size(); i++) {
+            pageParams.add(":knowledgePageId" + i);
         }
-        if (!documentParams.isEmpty()) {
-            filters.add("metadata ->> 'documentId' IN (" + String.join(", ", documentParams) + ")");
+        if (!pageParams.isEmpty()) {
+            filters.add(DocumentFtsAccessFilter.sqlForExplicitKnowledgePages(
+                    pageParams,
+                    safeSourceOwner
+            ));
         }
 
         List<String> fileParams = new ArrayList<>();
@@ -165,7 +202,15 @@ public class DocumentFtsRepository {
             fileParams.add(":sourceFileId" + i);
         }
         if (!fileParams.isEmpty()) {
-            filters.add("metadata ->> 'source_file_id' IN (" + String.join(", ", fileParams) + ")");
+            filters.add("""
+                    (metadata ->> 'source_file_id' IN (%s)
+                     AND EXISTS (
+                         SELECT 1
+                          FROM file_metadata explicit_file
+                         WHERE explicit_file.id::text = metadata ->> 'source_file_id'
+                            AND explicit_file.user_name = :explicitSourceOwner
+                     ))
+                    """.formatted(String.join(", ", fileParams)).trim());
         }
 
         sql.append(String.join("\n                   OR ", filters));
@@ -189,11 +234,14 @@ public class DocumentFtsRepository {
         if (ranked) {
             spec = spec.bind("query", keywords);
         }
-        for (int i = 0; i < documentIds.size(); i++) {
-            spec = spec.bind("documentId" + i, documentIds.get(i));
+        for (int i = 0; i < pageIds.size(); i++) {
+            spec = spec.bind("knowledgePageId" + i, pageIds.get(i));
         }
         for (int i = 0; i < sourceFileIds.size(); i++) {
             spec = spec.bind("sourceFileId" + i, sourceFileIds.get(i));
+        }
+        if (!sourceFileIds.isEmpty() || !pageIds.isEmpty() && safeSourceOwner != null) {
+            spec = spec.bind("explicitSourceOwner", safeSourceOwner);
         }
 
         return spec.map((row, metadata) -> toDocument(row.get("id", UUID.class), row.get("content", String.class), row.get("metadata", String.class), row.get("rank")))
@@ -221,17 +269,6 @@ public class DocumentFtsRepository {
                 .map(sourceName -> sourceName == null ? "" : sourceName.trim())
                 .filter(sourceName -> !sourceName.isBlank())
                 .filter(sourceName -> sourceName.length() <= 160)
-                .distinct()
-                .toList();
-    }
-
-    private List<String> normalizeDocumentIds(List<UUID> knowledgePageIds) {
-        if (knowledgePageIds == null || knowledgePageIds.isEmpty()) {
-            return List.of();
-        }
-        return knowledgePageIds.stream()
-                .map(UUID::toString)
-                .map(id -> "kb::" + id)
                 .distinct()
                 .toList();
     }

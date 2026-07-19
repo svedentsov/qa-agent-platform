@@ -1,5 +1,7 @@
 package com.svedentsov.qa.orchestration.runtime;
 
+import com.svedentsov.qa.orchestration.runtime.admission.SessionTurnLease;
+import com.svedentsov.qa.orchestration.runtime.admission.SessionTurnLeaseReader;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -22,7 +24,49 @@ import static org.mockito.Mockito.when;
 
 class AgentSessionLifecycleServiceTest {
 
-    private final AgentSessionLifecycleService service = new AgentSessionLifecycleService(null);
+    @Test
+    void liveAdmissionLeaseRemainsRunningAndIsNotAutoRecoveredOnStartup() {
+        AgentSessionLifecycleRepository repository = mock(AgentSessionLifecycleRepository.class);
+        SessionTurnLeaseReader leases = mock(SessionTurnLeaseReader.class);
+        AgentSessionLifecycleService durableService = new AgentSessionLifecycleService(
+                repository,
+                new OrchestrationBackgroundProcessSupervisor(),
+                leases);
+        UUID sessionId = UUID.randomUUID();
+        UUID staleProjectedTask = UUID.randomUUID();
+        UUID liveTask = UUID.randomUUID();
+        AgentSessionLifecycleRecord record = AgentSessionLifecycleRecord.builder()
+                .sessionId(sessionId)
+                .activeTaskId(staleProjectedTask)
+                .status(AgentSessionLifecycleService.AgentSessionStatus.RUNNING.name())
+                .resumeReason("runtime-started")
+                .restartCount(0)
+                .cleanShutdownMarker(false)
+                .activeProcessGuard(true)
+                .resumePending(false)
+                .updatedAt(OffsetDateTime.now())
+                .build();
+        SessionTurnLease liveLease = mock(SessionTurnLease.class);
+        when(liveLease.workId()).thenReturn(liveTask);
+        when(repository.findRestartCandidates()).thenReturn(Flux.just(record));
+        when(leases.findActive(sessionId)).thenReturn(Mono.just(liveLease));
+        stubUpsert(repository);
+
+        durableService.recoverDurableSessionsOnStartup();
+
+        AgentSessionLifecycleService.AgentSessionLifecycleState state = durableService.snapshot(sessionId);
+        assertThat(state.status()).isEqualTo(AgentSessionLifecycleService.AgentSessionStatus.RUNNING);
+        assertThat(state.activeTaskId()).isEqualTo(liveTask);
+        assertThat(state.resumeReason()).isEqualTo("live-runtime-admission-owner");
+        assertThat(state.restartCount()).isZero();
+        assertThat(state.resumePending()).isFalse();
+        verify(leases).findActive(sessionId);
+    }
+
+    private final AgentSessionLifecycleService service = new AgentSessionLifecycleService(
+            null,
+            new OrchestrationBackgroundProcessSupervisor()
+    );
 
     @Test
     void marksRunningAndCompletedSessionLifecycle() {
@@ -127,7 +171,10 @@ class AgentSessionLifecycleServiceTest {
     @Test
     void persistsLifecycleTransitionsToDurableRepository() {
         AgentSessionLifecycleRepository repository = mock(AgentSessionLifecycleRepository.class);
-        AgentSessionLifecycleService durableService = new AgentSessionLifecycleService(repository);
+        AgentSessionLifecycleService durableService = new AgentSessionLifecycleService(
+                repository,
+                new OrchestrationBackgroundProcessSupervisor()
+        );
         stubUpsert(repository);
         UUID sessionId = UUID.randomUUID();
         UUID taskId = UUID.randomUUID();
@@ -152,7 +199,10 @@ class AgentSessionLifecycleServiceTest {
     @Test
     void recoversFreshDurableActiveProcessAsResumePending() {
         AgentSessionLifecycleRepository repository = mock(AgentSessionLifecycleRepository.class);
-        AgentSessionLifecycleService durableService = new AgentSessionLifecycleService(repository);
+        AgentSessionLifecycleService durableService = new AgentSessionLifecycleService(
+                repository,
+                new OrchestrationBackgroundProcessSupervisor()
+        );
         UUID sessionId = UUID.randomUUID();
         UUID taskId = UUID.randomUUID();
         AgentSessionLifecycleRecord record = AgentSessionLifecycleRecord.builder()
@@ -180,7 +230,10 @@ class AgentSessionLifecycleServiceTest {
     @Test
     void suspendsExpiredDurableActiveProcessAfterRestart() {
         AgentSessionLifecycleRepository repository = mock(AgentSessionLifecycleRepository.class);
-        AgentSessionLifecycleService durableService = new AgentSessionLifecycleService(repository);
+        AgentSessionLifecycleService durableService = new AgentSessionLifecycleService(
+                repository,
+                new OrchestrationBackgroundProcessSupervisor()
+        );
         UUID sessionId = UUID.randomUUID();
         UUID taskId = UUID.randomUUID();
         AgentSessionLifecycleRecord record = AgentSessionLifecycleRecord.builder()

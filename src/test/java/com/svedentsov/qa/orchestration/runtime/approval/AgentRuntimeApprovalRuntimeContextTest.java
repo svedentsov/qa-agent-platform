@@ -12,7 +12,10 @@ import com.svedentsov.qa.orchestration.runtime.CapabilityProfile;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapability;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityType;
 import com.svedentsov.qa.orchestration.runtime.capability.CapabilityAvailability;
+import com.svedentsov.qa.orchestration.runtime.contextpacket.AgentContextPacket;
+import com.svedentsov.qa.orchestration.runtime.contextpacket.AgentContextPacketService;
 import org.junit.jupiter.api.Test;
+import reactor.core.publisher.Mono;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -21,6 +24,10 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class AgentRuntimeApprovalRuntimeContextTest {
 
@@ -117,12 +124,18 @@ class AgentRuntimeApprovalRuntimeContextTest {
                 0
         );
 
-        String json = new AgentRuntimeApprovalContextFactory(new ObjectMapper()).contextJson(
+        AgentContextPacketService packetService = mock(AgentContextPacketService.class);
+        when(packetService.enabled()).thenReturn(true);
+        when(packetService.approvalCheckpointDigest(any())).thenReturn("a".repeat(64));
+        when(packetService.issueForApproval(any(), any(), any(), any(), anyString()))
+                .thenReturn(Mono.just(mock(AgentContextPacket.class)));
+
+        String json = new AgentRuntimeApprovalContextFactory(new ObjectMapper(), packetService).contextJson(
                 capability(),
                 AgentRuntimeDecision.callAgent("read-only-checklist", Map.of("query", "check release"), "approval"),
                 state,
                 UUID.randomUUID()
-        );
+        ).block();
 
         Map<String, Object> context = new ObjectMapper().readValue(json, MAP_TYPE);
         Map<String, Object> resume = map(context.get("resume"));

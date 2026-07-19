@@ -15,6 +15,7 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import reactor.core.publisher.Mono;
 
 import java.util.Map;
 
@@ -31,7 +32,7 @@ public class ConceptRelationAgent {
     private final PromptService promptService;
 
     @Scheduled(cron = "${app.cognitive.relation-agent.cron}")
-    public void findAndCreateRelations() {
+    public Mono<Void> findAndCreateRelations() {
         log.info("ConceptRelationAgent: Запуск планового поиска мета-связей...");
         String cypher = """
                 MATCH (c1:Concept), (c2:Concept)
@@ -40,7 +41,7 @@ public class ConceptRelationAgent {
                 ORDER BY rand()
                 LIMIT 1
                 """;
-        graphQueryService.executeQuery(cypher, Map.of())
+        return graphQueryService.executeQuery(cypher, Map.of())
                 .next()
                 .flatMap(row -> {
                     Object name1 = row.get("name1");
@@ -63,6 +64,7 @@ public class ConceptRelationAgent {
                                         .doOnSuccess(v -> log.info("Создана новая мета-связь между '{}' и '{}'", conceptA, conceptB));
                             });
                 })
-                .subscribe(null, error -> log.error("Ошибка в процессе поиска мета-связей.", error));
+                .doOnError(error -> log.error("Ошибка в процессе поиска мета-связей.", error))
+                .then();
     }
 }

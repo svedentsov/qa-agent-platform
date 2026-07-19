@@ -37,6 +37,8 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static com.svedentsov.qa.agentops.application.service.AgentOpsActorTestFixture.ACTOR_ID;
+import static com.svedentsov.qa.agentops.application.service.AgentOpsActorTestFixture.authenticatedActorResolver;
 
 @ExtendWith(MockitoExtension.class)
 class SignalCoverageMatrixServiceTest {
@@ -75,7 +77,7 @@ class SignalCoverageMatrixServiceTest {
                 sourceHealthService,
                 jsonService,
                 agentRegistryService,
-                new AgentOpsActorResolver(new com.svedentsov.qa.shared.security.SecurityContextAccessor("qa-test"))
+                authenticatedActorResolver()
         );
     }
 
@@ -327,7 +329,7 @@ class SignalCoverageMatrixServiceTest {
                             .qualityStatus(command.qualityStatus())
                             .build());
                 });
-        when(auditService.record(eq(projectId), eq("run"), eq(runId), eq("reviewer_input_recorded"), eq("qa-reviewer"), any()))
+        when(auditService.record(eq(projectId), eq("run"), eq(runId), eq("reviewer_input_recorded"), eq(ACTOR_ID), any()))
                 .thenReturn(Mono.empty());
         when(sourceDataCollectionService.refreshFromRunReadModel()).thenReturn(Mono.just(1));
         when(sourceHealthService.recalculateSnapshots()).thenReturn(Mono.just(1));
@@ -346,7 +348,7 @@ class SignalCoverageMatrixServiceTest {
                     assertEquals(runId, response.runId());
                     assertEquals("accepted", response.decision());
                     assertEquals(new BigDecimal("0.97"), response.score());
-                    assertEquals("qa-reviewer", response.reviewerId());
+                    assertEquals(ACTOR_ID, response.reviewerId());
                     assertEquals(List.of("reviewer_decision", "reviewer_comment", "reviewer_score"), response.recordedSignals());
                 })
                 .verifyComplete();

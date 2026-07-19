@@ -1,5 +1,6 @@
 package com.svedentsov.qa.agenttesting.application.service;
 
+import com.svedentsov.qa.shared.reactive.BackgroundTaskSupervisor;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -18,6 +19,9 @@ import com.svedentsov.qa.agenttesting.api.dto.AgentTestbenchDtos.ScenarioPackage
 import com.svedentsov.qa.agenttesting.api.dto.AgentTestbenchDtos.ScenarioVersionDto;
 import com.svedentsov.qa.agenttesting.api.dto.AgentTestbenchDtos.TestbenchRunDto;
 import com.svedentsov.qa.agenttesting.api.dto.AgentTestbenchDtos.TraceEventDto;
+import com.svedentsov.qa.iam.domain.IamPermissionCatalog;
+import com.svedentsov.qa.iam.security.AuthorizationResourceScope;
+import com.svedentsov.qa.iam.security.BackgroundAuthorizationService;
 import io.r2dbc.postgresql.codec.Json;
 import io.r2dbc.spi.Row;
 import lombok.RequiredArgsConstructor;
@@ -53,6 +57,8 @@ public class AgentTestbenchService {
     private final DatabaseClient databaseClient;
     private final ObjectMapper objectMapper;
     private final AgentTestbenchProgressService progressService;
+    private final BackgroundTaskSupervisor backgroundTaskSupervisor;
+    private final BackgroundAuthorizationService backgroundAuthorizationService;
 
     public List<AgentCatalogGroupDto> getCatalog(String activeAgentName) {
         return List.of(
@@ -176,7 +182,9 @@ public class AgentTestbenchService {
                         request.modelConfig()
                 ), createdBy, runSetId))
                 .collectList()
-                .doOnNext(runs -> runs.forEach(run -> executeRunAsync(run.runId())))
+                .flatMap(runs -> Flux.fromIterable(runs)
+                        .concatMap(run -> executeRunAsync(run.runId()))
+                        .then(Mono.just(runs)))
                 .map(runs -> new RunSetResponse(runSetId, runs.size(), runs));
     }
 
@@ -319,13 +327,25 @@ public class AgentTestbenchService {
                 });
     }
 
-    public void executeRunAsync(UUID runId) {
-        executeRun(runId)
-                .subscribeOn(Schedulers.boundedElastic())
-                .subscribe(
-                        ignored -> log.info("Agent testbench run {} completed", runId),
-                        error -> log.error("Agent testbench run {} failed: {}", runId, error.getMessage(), error)
-                );
+    public Mono<Void> executeRunAsync(UUID runId) {
+        if (runId == null) {
+            return Mono.error(new IllegalArgumentException("runId is required"));
+        }
+        return backgroundAuthorizationService.captureLease(
+                        IamPermissionCatalog.PLATFORM_USE,
+                        AuthorizationResourceScope.instance("agent-testbench-run:" + runId))
+                .doOnNext(authorizationSnapshot -> backgroundTaskSupervisor.launch(
+                        "agent-testbench-run:" + runId,
+                        backgroundAuthorizationService.authorizeStreamingSideEffect(
+                                        authorizationSnapshot,
+                                        () -> executeRun(runId)
+                                                .subscribeOn(Schedulers.boundedElastic()))
+                                .doOnComplete(() -> log.info("Agent testbench run {} completed", runId))
+                                .doOnError(error -> log.error(
+                                        "Agent testbench run {} failed: {}", runId, error.getMessage(), error))
+                                .then()
+                ))
+                .then();
     }
 
     private Mono<TestbenchRunDto> createRunInternal(RunCreateRequest request, String createdBy, UUID runSetId) {

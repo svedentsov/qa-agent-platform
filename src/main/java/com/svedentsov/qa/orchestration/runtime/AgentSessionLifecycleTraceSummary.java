@@ -9,28 +9,28 @@ import java.util.UUID;
  * Типизированная сводка трассы жизненного цикла агентской сессии.
  */
 record AgentSessionLifecycleTraceSummary(
-        UUID sessionId,
-        UUID activeTaskId,
-        String status,
-        String resumeReason,
-        int restartCount,
-        boolean cleanShutdownMarker,
-        boolean activeProcessGuard,
-        boolean resumePending,
-        Instant updatedAt
+    UUID sessionId,
+    UUID activeTaskId,
+    String status,
+    String resumeReason,
+    int restartCount,
+    boolean cleanShutdownMarker,
+    boolean activeProcessGuard,
+    boolean resumePending,
+    Instant updatedAt
 ) {
 
     static AgentSessionLifecycleTraceSummary from(AgentSessionLifecycleService.AgentSessionLifecycleState state) {
         return new AgentSessionLifecycleTraceSummary(
-                state.sessionId(),
-                state.activeTaskId(),
-                state.status().name(),
-                state.resumeReason(),
-                state.restartCount(),
-                state.cleanShutdownMarker(),
-                state.activeProcessGuard(),
-                state.resumePending(),
-                state.updatedAt()
+            state.sessionId(),
+            state.activeTaskId(),
+            state.status().name(),
+            state.resumeReason(),
+            state.restartCount(),
+            state.cleanShutdownMarker(),
+            state.activeProcessGuard(),
+            state.resumePending(),
+            state.updatedAt()
         );
     }
 

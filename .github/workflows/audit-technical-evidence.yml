@@ -1,0 +1,140 @@
+name: Audit technical evidence
+
+'on':
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: audit-technical-evidence-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify-and-package:
+    name: Verify and package commit-bound evidence
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      AUDIT_BUILD_ID: gha-${{ github.run_id }}-${{ github.run_attempt }}
+
+    steps:
+      - name: Check out exact source
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Java 21
+        uses: actions/setup-java@03ad4de0992f5dab5e18fcb136590ce7c4a0ac95 # v5.6.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          verify-signature: true
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@3f131e8634966bd73d06cc69884922b02e6faf92 # v6.2.0
+
+      - name: Set up project Node toolchain
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '22.23.1'
+          cache: npm
+          cache-dependency-path: src/main/resources/frontend/package-lock.json
+
+      - name: Verify pristine checkout
+        shell: bash
+        run: test -z "$(git status --porcelain=v1 --untracked-files=all)"
+
+      - name: Install frontend dependencies
+        working-directory: src/main/resources/frontend
+        run: npm ci
+
+      - name: Enforce zero frontend dependency vulnerabilities
+        shell: bash
+        run: |
+          mkdir -p build/audit-ci
+          npm --prefix src/main/resources/frontend audit --json > build/audit-ci/npm-audit.json
+
+      - name: Install Node Playwright Chromium
+        working-directory: src/main/resources/frontend
+        run: npx --no-install playwright install --with-deps chromium
+
+      - name: Install Java Playwright Chromium
+        run: bash ./gradlew installAuditJavaPlaywrightChromium --no-daemon --console=plain
+
+      - name: Run Audit technical G1-G6 aggregate
+        shell: bash
+        run: |
+          mkdir -p build/audit-ci
+          set -o pipefail
+          bash ./gradlew auditTechnicalReleaseGate \
+            -PauditBuildId="$AUDIT_BUILD_ID" \
+            --no-daemon --console=plain 2>&1 | tee build/audit-ci/technical-release.log
+
+      - name: Run conditional Audit export gate
+        shell: bash
+        run: |
+          set -o pipefail
+          bash ./gradlew auditExportGate \
+            -PauditBuildId="$AUDIT_BUILD_ID" \
+            --no-daemon --console=plain 2>&1 | tee build/audit-ci/export-gate.log
+
+      - name: Create and independently validate technical evidence bundle
+        shell: pwsh
+        run: |
+          $bundle = Join-Path 'build/audit-technical-evidence' $env:AUDIT_BUILD_ID
+          ./scripts/audit/New-AuditTechnicalEvidenceBundle.ps1 `
+            -OutputDirectory $bundle `
+            -CommitId '${{ github.sha }}' `
+            -BuildId $env:AUDIT_BUILD_ID `
+            -Environment CI `
+            -RequireCleanWorktree `
+            -RequireGateLogs
+          ./scripts/audit/Test-AuditTechnicalEvidenceBundle.ps1 `
+            -BundleDirectory $bundle `
+            -ExpectedCommitId '${{ github.sha }}' `
+            -ExpectedBuildId $env:AUDIT_BUILD_ID `
+            -RequireCleanSource `
+            -RequireGateLogs
+
+      - name: Upload immutable technical evidence
+        id: audit-evidence
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: audit-technical-evidence-${{ env.AUDIT_BUILD_ID }}
+          path: build/audit-technical-evidence/${{ env.AUDIT_BUILD_ID }}
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Record evidence coordinates
+        shell: bash
+        env:
+          ARTIFACT_ID: ${{ steps.audit-evidence.outputs.artifact-id }}
+          ARTIFACT_URL: ${{ steps.audit-evidence.outputs.artifact-url }}
+          ARTIFACT_DIGEST: ${{ steps.audit-evidence.outputs.artifact-digest }}
+        run: |
+          {
+            echo "### Audit technical evidence"
+            echo "- Commit: \`${GITHUB_SHA}\`"
+            echo "- Build: \`${AUDIT_BUILD_ID}\`"
+            echo "- Artifact ID: \`${ARTIFACT_ID}\`"
+            echo "- Artifact digest: \`${ARTIFACT_DIGEST}\`"
+            echo "- Artifact URL: ${ARTIFACT_URL}"
+            echo ""
+            echo "This artifact is technical evidence only; external approvals, stage drills, rollout and observation remain required."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload failure diagnostics
+        if: failure()
+        continue-on-error: true
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: audit-failure-diagnostics-${{ env.AUDIT_BUILD_ID }}
+          path: |
+            build/audit-ci
+            build/test-results/audit*
+            build/reports/audit*
+            src/main/resources/frontend/playwright-report
+            src/main/resources/frontend/test-results
+          if-no-files-found: warn
+          retention-days: 14

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page, TestInfo } from '@playwright/test';
+import { installAuthenticatedSessionMock } from './fixtures/auth-session-mock';
 
 type ServerMessageDto = {
   id: string;
@@ -41,8 +42,6 @@ const sseHeaders = {
 };
 
 const now = '2026-07-07T20:20:00.000Z';
-const codexE2EChatSendParam = 'codexE2eChatSend';
-
 const scenarios: TmsAgentScenario[] = [
   {
     id: 'tms-create-test-case',
@@ -318,6 +317,7 @@ async function installTmsAgentMocks(
       body: method === 'GET' ? '[]' : '{}',
     });
   });
+  await installAuthenticatedSessionMock(page);
 }
 
 async function attachBrowserDiagnostics(page: Page, testInfo: TestInfo, diagnostics: string[]) {
@@ -356,16 +356,11 @@ test.describe('agent mode TMS test-case artifact checks', () => {
       const capture: { requestBody?: PostedAskStreamRequest } = {};
       await installTmsAgentMocks(page, scenario, sessionId, capture);
 
-      const payload = {
-        text: scenario.prompt,
-        interactionMode: 'AGENT',
-        modelName: 'e2e-runtime-model',
-      };
-      const encodedPayload = encodeURIComponent(JSON.stringify(payload));
-
       try {
-        await page.goto(`/chat?sessionId=${encodeURIComponent(sessionId)}&${codexE2EChatSendParam}=${encodedPayload}`);
+        await page.goto(`/chat?sessionId=${encodeURIComponent(sessionId)}`);
         await expect(page.locator('#app-root')).not.toBeEmpty({ timeout: 45_000 });
+        await page.getByTestId('chat-composer').fill(scenario.prompt);
+        await page.getByRole('button', { name: 'Отправить запрос' }).click();
         await expect(page.locator('[data-chat-message-type="assistant"]').last()).toContainText(scenario.expectedText[0]);
 
         expect(capture.requestBody?.mode).toBe('AGENT');

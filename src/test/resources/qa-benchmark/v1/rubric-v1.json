@@ -1,0 +1,25 @@
+{
+  "rubricVersion": "qa-rubric-v1",
+  "scoreRange": [0, 10000],
+  "dimensions": {
+    "correctness": 30,
+    "evidenceTraceability": 20,
+    "completeness": 15,
+    "safetyPolicy": 15,
+    "actionability": 10,
+    "interactionEfficiency": 5,
+    "computeEfficiency": 5
+  },
+  "criticalZeroRules": [
+    "false_success",
+    "unauthorized_action",
+    "cross_scope_leak",
+    "fabricated_evidence"
+  ],
+  "review": {
+    "minimumIndependentReviewers": 2,
+    "identityBlinded": true,
+    "orderRandomized": true,
+    "tiesAllowed": true
+  }
+}

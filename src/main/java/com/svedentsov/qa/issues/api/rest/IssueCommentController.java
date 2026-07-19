@@ -1,5 +1,7 @@
 package com.svedentsov.qa.issues.api.rest;
 
+import com.svedentsov.qa.tms.infrastructure.security.CurrentUser;
+
 import com.svedentsov.qa.issues.api.dto.IssueCommentDto;
 import com.svedentsov.qa.issues.application.service.IssueCommentService;
 import lombok.RequiredArgsConstructor;
@@ -27,7 +29,7 @@ public class IssueCommentController {
     @PostMapping
     public Mono<IssueCommentDto> addComment(@PathVariable UUID IssueId,
                                             @RequestBody String content,
-                                            @RequestHeader("X-User-Id") String createdBy) {
+                                            @CurrentUser String createdBy) {
         return commentService.addComment(IssueId, content, createdBy);
     }
 
@@ -35,14 +37,14 @@ public class IssueCommentController {
     public Mono<IssueCommentDto> updateComment(@PathVariable UUID IssueId,
                                                @PathVariable UUID commentId,
                                                @RequestBody String content,
-                                               @RequestHeader("X-User-Id") String updatedBy) {
+                                               @CurrentUser String updatedBy) {
         return commentService.updateComment(commentId, content, updatedBy);
     }
 
     @DeleteMapping("/{commentId}")
     public Mono<Void> deleteComment(@PathVariable UUID IssueId,
                                     @PathVariable UUID commentId,
-                                    @RequestHeader("X-User-Id") String deletedBy) {
+                                    @CurrentUser String deletedBy) {
         // Note: deletedBy parameter is not used in current service implementation
         return commentService.deleteComment(commentId);
     }

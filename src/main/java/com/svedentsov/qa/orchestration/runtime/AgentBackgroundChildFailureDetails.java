@@ -8,11 +8,11 @@ import java.util.UUID;
  * Детали ошибки фоновой дочерней агентской среды, привязанные к долговременному дескриптору.
  */
 final record AgentBackgroundChildFailureDetails(
-        String target,
-        UUID parentExecutionId,
-        UUID childExecutionId,
-        UUID asyncDelegationHandleId,
-        Throwable error
+    String target,
+    UUID parentExecutionId,
+    UUID childExecutionId,
+    UUID asyncDelegationHandleId,
+    Throwable error
 ) {
 
     Map<String, Object> toMap() {

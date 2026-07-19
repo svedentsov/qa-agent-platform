@@ -1,0 +1,100 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { EMPTY_AUDIT_URL_STATE } from '../utils/auditFilterQuery';
+import { AuditFiltersBar } from './AuditFiltersBar';
+
+describe('AuditFiltersBar', () => {
+  afterEach(cleanup);
+
+  it('применяет основные select-фильтры сразу после выбора значения', async () => {
+    const user = userEvent.setup();
+    const onApply = vi.fn();
+    render(
+      <AuditFiltersBar
+        value={{ ...EMPTY_AUDIT_URL_STATE, view: 'security' }}
+        eventTypes={[{
+          eventType: 'auth.login.succeeded',
+          schemaVersion: 1,
+          category: 'SECURITY_ACCESS',
+          severity: 'INFO',
+          summaryCode: 'audit.auth.login.succeeded',
+          dataClassification: 'INTERNAL',
+          retentionClass: 'SECURITY',
+        }]}
+        maxRangeDays={31}
+        onApply={onApply}
+      />,
+    );
+
+    await user.selectOptions(screen.getByLabelText('Категория'), 'SECURITY_ACCESS');
+    expect(onApply).toHaveBeenLastCalledWith(expect.objectContaining({
+      view: 'all',
+      categories: ['SECURITY_ACCESS'],
+      eventId: undefined,
+    }));
+
+    await user.selectOptions(screen.getByLabelText('Тип события'), 'auth.login.succeeded');
+    expect(onApply).toHaveBeenLastCalledWith(expect.objectContaining({
+      eventTypes: ['auth.login.succeeded'],
+      eventId: undefined,
+    }));
+
+    await user.selectOptions(screen.getByLabelText('Результат'), 'SUCCESS');
+    expect(onApply).toHaveBeenLastCalledWith(expect.objectContaining({
+      outcomes: ['SUCCESS'],
+      eventId: undefined,
+    }));
+
+    await user.selectOptions(screen.getByLabelText('Важность'), 'INFO');
+    expect(onApply).toHaveBeenLastCalledWith(expect.objectContaining({
+      severities: ['INFO'],
+      eventId: undefined,
+    }));
+    expect(onApply).toHaveBeenCalledTimes(4);
+  });
+
+  it('очищает локальный невалидный черновик, даже если применённое состояние уже пустое', async () => {
+    const user = userEvent.setup();
+    const onApply = vi.fn();
+    render(
+      <AuditFiltersBar
+        value={{ ...EMPTY_AUDIT_URL_STATE }}
+        eventTypes={[]}
+        maxRangeDays={31}
+        onApply={onApply}
+      />,
+    );
+
+    await user.type(screen.getByLabelText('ID проекта'), 'not-a-uuid');
+    await user.click(screen.getByRole('button', { name: 'Применить фильтры' }));
+    expect(screen.getByRole('alert').textContent).toContain('ID проекта должен быть UUID');
+
+    await user.click(screen.getByRole('button', { name: 'Сбросить' }));
+    expect((screen.getByLabelText('ID проекта') as HTMLInputElement).value).toBe('');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(onApply).toHaveBeenLastCalledWith(EMPTY_AUDIT_URL_STATE);
+
+    await user.type(screen.getByLabelText('Trace ID'), 'xyz');
+    await user.click(screen.getByRole('button', { name: 'Применить фильтры' }));
+    expect(screen.getByRole('alert').textContent).toContain('Trace ID должен содержать 32');
+  });
+
+  it('проверяет положительность локального периода после сброса черновика', async () => {
+    const user = userEvent.setup();
+    render(
+      <AuditFiltersBar
+        value={{ ...EMPTY_AUDIT_URL_STATE }}
+        eventTypes={[]}
+        maxRangeDays={31}
+        onApply={vi.fn()}
+      />,
+    );
+
+    fireEvent.input(screen.getByLabelText('От (локальное время)'), { target: { value: '2026-07-17T12:00' } });
+    fireEvent.input(screen.getByLabelText('До (локальное время)'), { target: { value: '2026-07-17T11:00' } });
+    await user.click(screen.getByRole('button', { name: 'Применить фильтры' }));
+
+    expect(screen.getByRole('alert').textContent).toContain('Период должен быть положительным');
+  });
+});

@@ -1,5 +1,7 @@
 package com.svedentsov.qa.issues.api.rest;
 
+import com.svedentsov.qa.tms.infrastructure.security.CurrentUser;
+
 import com.svedentsov.qa.issues.api.dto.IssueAssignmentDto;
 import com.svedentsov.qa.issues.application.service.IssueAssignmentService;
 import com.svedentsov.qa.issues.domain.entity.IssueAssignment;
@@ -28,7 +30,7 @@ public class IssueAssignmentController {
     @PostMapping
     public Mono<IssueAssignmentDto> assignIssue(@PathVariable UUID IssueId,
                                                 @RequestBody IssueAssignmentDto assignmentDto,
-                                                @RequestHeader("X-User-Id") String assignedBy) {
+                                                @CurrentUser String assignedBy) {
         // Extract fields from record - record uses accessor methods without "get" prefix
         return assignmentService.assignIssue(
                 IssueId,
@@ -52,7 +54,7 @@ public class IssueAssignmentController {
     @DeleteMapping("/{assignmentId}")
     public Mono<Void> unassignIssue(@PathVariable UUID IssueId,
                                     @PathVariable UUID assignmentId,
-                                    @RequestHeader("X-User-Id") String removedBy) {
+                                    @CurrentUser String removedBy) {
         return assignmentService.removeAssignment(assignmentId);
     }
 }

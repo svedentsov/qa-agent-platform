@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.svedentsov.qa.shared.config.properties.AppProperties;
 import com.svedentsov.qa.shared.config.properties.ExecutorProperties;
+import com.svedentsov.qa.assistant.contract.AssistantSafePathPolicy;
 import io.netty.channel.ChannelOption;
 import io.netty.handler.timeout.ReadTimeoutHandler;
 import io.netty.handler.timeout.WriteTimeoutHandler;
@@ -118,6 +119,11 @@ public class AppConfig {
     @Bean
     public Clock clock() {
         return Clock.systemUTC();
+    }
+
+    @Bean
+    public AssistantSafePathPolicy assistantSafePathPolicy() {
+        return new AssistantSafePathPolicy();
     }
 
     @Bean

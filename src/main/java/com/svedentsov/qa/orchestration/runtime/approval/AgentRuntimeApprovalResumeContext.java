@@ -49,6 +49,23 @@ final record AgentRuntimeApprovalResumeContext(
         return resumeEnumValue(InteractionMode.class, "mode", InteractionMode.AGENT);
     }
 
+    InteractionMode strictAgentMode() {
+        String value = resumeValue("mode");
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException("Approval resume is missing its persisted interaction mode.");
+        }
+        InteractionMode mode;
+        try {
+            mode = InteractionMode.valueOf(value.trim());
+        } catch (IllegalArgumentException error) {
+            throw new IllegalArgumentException("Approval resume contains an invalid interaction mode.", error);
+        }
+        if (mode != InteractionMode.AGENT) {
+            throw new IllegalArgumentException("Only AGENT-mode actions can be resumed through runtime approval.");
+        }
+        return mode;
+    }
+
     AgentCapabilityType capabilityTypeOr(AgentCapabilityType defaultValue) {
         return enumValue(AgentCapabilityType.class, value("capabilityType"), defaultValue);
     }

@@ -22,7 +22,6 @@ vi.mock('../../api', () => ({
     startAgentTaskWorkspaceRun: vi.fn(),
     recordAgentTaskWorkspaceCheck: vi.fn(),
     recordAgentTaskWorkspaceDefect: vi.fn(),
-    recordAgentTaskWorkspaceRouteArtifact: vi.fn(),
     retestAgentTaskWorkspaceDefect: vi.fn(),
     runAgentTaskWorkspaceMergeGate: vi.fn(),
     abandonAgentTaskWorkspace: vi.fn(),
@@ -178,14 +177,13 @@ describe('AgentTaskWorkspacesPage', () => {
     vi.mocked(api.getAgentTaskWorkspaceDiff).mockResolvedValue(diff);
     vi.mocked(api.createAgentTaskWorkspace).mockResolvedValue(workspace);
     vi.mocked(api.recordAgentTaskWorkspaceCheck).mockResolvedValue(detail.checks[0]);
-    vi.mocked(api.recordAgentTaskWorkspaceRouteArtifact).mockRejectedValue(new Error('blocked by ownership gate'));
     vi.mocked(api.runAgentTaskWorkspaceMergeGate).mockResolvedValue({
       workspaceId: workspace.id,
-      allowed: true,
-      nextStatus: 'READY_FOR_REVIEW',
+      allowed: false,
+      nextStatus: 'MERGE_BLOCKED',
       passed: ['UI evidence через Codex Browser есть.'],
       blockedReasons: ['Автоматический merge отключен feature flag; доступна только подготовка к ревью.'],
-      evidence: { uiEvidence: true },
+      evidence: { uiEvidence: true, evaluationStatus: 'NOT_EVALUATED', verifiedExecution: false },
     });
   });
 
@@ -210,6 +208,27 @@ describe('AgentTaskWorkspacesPage', () => {
     expect(await screen.findByText('LOCKED_WITH_REASON')).toBeTruthy();
     expect(await screen.findByText(/\+\+\+ new/)).toBeTruthy();
     expect(screen.getByText('UI_CODEX_BROWSER')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /QA-помощник/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /QA-помощник/i })).toBeNull();
+  });
+
+  it('does not guess assistant readiness from board and task identifiers', async () => {
+    const linkedWorkspace: AgentTaskWorkspace = {
+      ...workspace,
+      taskBoardId: 'board-1',
+      taskId: 'task-1',
+    };
+    vi.mocked(api.listAgentTaskWorkspaces).mockResolvedValue([linkedWorkspace]);
+    vi.mocked(api.getAgentTaskWorkspaceDetail).mockResolvedValue({
+      ...detail,
+      workspace: linkedWorkspace,
+    });
+
+    renderPage();
+
+    await screen.findByText('LOCKED_WITH_REASON');
+    expect(screen.queryByRole('link', { name: /QA-помощник/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /QA-помощник/i })).toBeNull();
   });
 
   it('validates create modal and sends Russian workspace creation request', async () => {
@@ -234,35 +253,46 @@ describe('AgentTaskWorkspacesPage', () => {
     expect(toast.success).toHaveBeenCalledWith('Окружение создано');
   });
 
-  it('records Codex Browser check evidence and shows merge gate result', async () => {
+  it('records manual observation as unknown and shows merge gate result', async () => {
     renderPage();
 
     fireEvent.click(await screen.findByRole('button', { name: /Проверка/i }));
-    expect((await screen.findByRole('dialog', { name: 'Зафиксировать проверку' })).getAttribute('aria-modal')).toBe('true');
-    fireEvent.click(screen.getByRole('button', { name: 'Сохранить проверку' }));
+    expect((await screen.findByRole('dialog', { name: 'Добавить ручное наблюдение' })).getAttribute('aria-modal')).toBe('true');
+    fireEvent.change(screen.getByLabelText('Итог'), { target: { value: 'Проверено вручную, нужна квитанция запуска' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить наблюдение' }));
 
     await waitFor(() => expect(api.recordAgentTaskWorkspaceCheck).toHaveBeenCalledWith(workspace.id, expect.objectContaining({
       checkType: 'UI_CODEX_BROWSER',
-      evidence: expect.objectContaining({ browser: 'Codex In-app Browser' }),
+      status: 'UNKNOWN',
+      evidence: expect.objectContaining({ manualObservation: true }),
     })));
 
-    fireEvent.click(await screen.findByRole('button', { name: /Merge gate/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Готовность/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Проверить' }));
 
-    expect(await screen.findByText('Merge разрешен')).toBeTruthy();
+    expect(await screen.findByText('Объединение заблокировано')).toBeTruthy();
     expect(screen.getByText('UI evidence через Codex Browser есть.')).toBeTruthy();
   });
 
-  it('runs ownership gate probe through route artifact API and expects blocked write', async () => {
+  it('does not create a defect without a confirmed finding id', async () => {
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: /Проверить gate/i }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Дефект' }));
+    expect((await screen.findByRole('dialog', { name: 'Зафиксировать дефект' })).getAttribute('aria-modal')).toBe('true');
+    fireEvent.change(screen.getByLabelText('Фактически'), { target: { value: 'Кнопка не отвечает' } });
+    fireEvent.change(screen.getByLabelText('Ожидалось'), { target: { value: 'Форма отправляется' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить дефект' }));
 
-    await waitFor(() => expect(api.recordAgentTaskWorkspaceRouteArtifact).toHaveBeenCalledWith(workspace.id, expect.objectContaining({
-      routeStepId: 'foreign-route-step',
-      assignedAgentId: 'foreign-agent',
-      artifactType: 'OWNERSHIP_PROBE',
-    })));
-    expect(toast.success).toHaveBeenCalledWith('Ownership gate заблокировал чужой шаг');
+    expect(screen.getByText('Укажите UUID подтверждённой находки')).toBeTruthy();
+    expect(api.recordAgentTaskWorkspaceDefect).not.toHaveBeenCalled();
+
+    const findingId = '11111111-1111-4111-8111-111111111111';
+    fireEvent.change(screen.getByLabelText('UUID подтверждённой находки'), { target: { value: findingId } });
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить дефект' }));
+
+    await waitFor(() => expect(api.recordAgentTaskWorkspaceDefect).toHaveBeenCalledWith(
+      workspace.id,
+      expect.objectContaining({ evidence: expect.objectContaining({ confirmedFindingId: findingId }) }),
+    ));
   });
 });

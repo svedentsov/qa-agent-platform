@@ -50,6 +50,21 @@ class AgentRuntimeRedactorTest {
     }
 
     @Test
+    void keepsOnlyBooleanAuthorizationOrderingEvidenceAndStillRedactsRawAuthorization() {
+        Map<String, Object> redacted = AgentRuntimeRedactor.redactMap(Map.of(
+                "authorizationCheckedBeforeApproval", true,
+                "authorization", "Bearer visible-token",
+                "authorizationCheckedBeforeApprovalText", "true"
+        ));
+
+        assertThat(redacted)
+                .containsEntry("authorizationCheckedBeforeApproval", true)
+                .containsEntry("authorization", AgentRuntimeRedactor.REDACTED)
+                .containsEntry("authorizationCheckedBeforeApprovalText", AgentRuntimeRedactor.REDACTED);
+        assertThat(redacted.toString()).doesNotContain("visible-token");
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void nullableMapRedactionPreservesNullValuesAndRedactsSecrets() {
         Map<String, Object> nested = new LinkedHashMap<>();

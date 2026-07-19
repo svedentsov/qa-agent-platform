@@ -7,16 +7,17 @@ import java.util.List;
  * Отчет ручного или фонового запуска Curator.
  */
 public record AgentSkillCuratorRunReport(
-        int scanned,
-        int candidatesCreated,
-        int proposalsCreated,
-        List<String> notes,
-        Instant startedAt,
-        Instant finishedAt
+    int scanned,
+    int candidatesCreated,
+    int proposalsCreated,
+    List<String> notes,
+    Instant startedAt,
+    Instant finishedAt
 ) {
     public AgentSkillCuratorRunReport {
         notes = SkillCuratorCollections.strings(notes);
-        startedAt = startedAt == null ? Instant.now() : startedAt;
-        finishedAt = finishedAt == null ? Instant.now() : finishedAt;
+        if (startedAt == null || finishedAt == null) {
+            throw new IllegalArgumentException("Время начала и завершения отчёта обязательно");
+        }
     }
 }

@@ -1,13 +1,14 @@
 package com.svedentsov.qa.orchestration.doctor;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.svedentsov.qa.orchestration.determinism.OrchestrationIdSource;
+import com.svedentsov.qa.orchestration.determinism.OrchestrationTimeSource;
+import com.svedentsov.qa.orchestration.improvement.contract.CompletedRunEvidence;
+import com.svedentsov.qa.orchestration.improvement.contract.CompletedRunEvidenceQueryPort;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeRedactor;
-import com.svedentsov.qa.orchestration.runtime.trajectory.AgentRuntimeTrajectory;
-import com.svedentsov.qa.orchestration.runtime.trajectory.AgentRuntimeTrajectoryRepository;
-import com.svedentsov.qa.orchestration.runtime.trajectory.AgentRuntimeTrajectoryService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.data.r2dbc.core.R2dbcEntityTemplate;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Flux;
@@ -15,14 +16,7 @@ import reactor.core.publisher.Mono;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -38,51 +32,52 @@ public class AgentDoctorService {
     private final AgentDiagnosisRepository diagnosisRepository;
     private final AgentRepairProposalRepository repairRepository;
     private final AgentDoctorAuditEventRepository auditRepository;
-    private final AgentRuntimeTrajectoryRepository trajectoryRepository;
-    private final AgentRuntimeTrajectoryService trajectoryService;
+    private final CompletedRunEvidenceQueryPort completedRunQuery;
     private final AgentDoctorProperties properties;
     private final ObjectMapper objectMapper;
     private final R2dbcEntityTemplate entityTemplate;
+    private final OrchestrationTimeSource timeSource;
+    private final OrchestrationIdSource idSource;
 
     public Mono<AgentDoctorApiDtos.AgentDoctorDiagnostics> diagnostics() {
         Mono<Map<String, Long>> byStatus = Flux.fromArray(DiagnosisStatus.values())
-                .flatMap(status -> diagnosisRepository.countByStatus(status.name()).defaultIfEmpty(0L)
-                        .map(count -> Map.entry(status.name(), count)))
-                .collectMap(Map.Entry::getKey, Map.Entry::getValue);
+            .flatMap(status -> diagnosisRepository.countByStatus(status.name()).defaultIfEmpty(0L)
+                .map(count -> Map.entry(status.name(), count)))
+            .collectMap(Map.Entry::getKey, Map.Entry::getValue);
         Mono<Map<String, Long>> bySeverity = Flux.fromArray(HealthSignalSeverity.values())
-                .flatMap(severity -> diagnosisRepository.countBySeverity(severity.name()).defaultIfEmpty(0L)
-                        .map(count -> Map.entry(severity.name(), count)))
-                .collectMap(Map.Entry::getKey, Map.Entry::getValue);
+            .flatMap(severity -> diagnosisRepository.countBySeverity(severity.name()).defaultIfEmpty(0L)
+                .map(count -> Map.entry(severity.name(), count)))
+            .collectMap(Map.Entry::getKey, Map.Entry::getValue);
         Mono<Map<String, Long>> repairsByStatus = Flux.fromArray(RepairStatus.values())
-                .flatMap(status -> repairRepository.countByStatus(status.name()).defaultIfEmpty(0L)
-                        .map(count -> Map.entry(status.name(), count)))
-                .collectMap(Map.Entry::getKey, Map.Entry::getValue);
+            .flatMap(status -> repairRepository.countByStatus(status.name()).defaultIfEmpty(0L)
+                .map(count -> Map.entry(status.name(), count)))
+            .collectMap(Map.Entry::getKey, Map.Entry::getValue);
         Mono<Optional<AgentDoctorApiDtos.ScanResponse>> lastScan = scanRepository.findAllByOrderByCreatedAtDesc()
-                .next()
-                .map(AgentDoctorApiDtos.ScanResponse::from)
-                .map(Optional::of)
-                .defaultIfEmpty(Optional.empty());
+            .next()
+            .map(AgentDoctorApiDtos.ScanResponse::from)
+            .map(Optional::of)
+            .defaultIfEmpty(Optional.empty());
         return Mono.zip(
-                        scanRepository.count().defaultIfEmpty(0L),
-                        diagnosisRepository.count().defaultIfEmpty(0L),
-                        byStatus,
-                        bySeverity,
-                        repairsByStatus,
-                        lastScan
-                )
-                .map(tuple -> new AgentDoctorApiDtos.AgentDoctorDiagnostics(
-                        properties.isEnabled(),
-                        properties.isScheduledScansEnabled(),
-                        properties.isRepairProposalsEnabled(),
-                        properties.isAutoVerifyEnabled(),
-                        tuple.getT1(),
-                        tuple.getT2(),
-                        tuple.getT3(),
-                        tuple.getT4(),
-                        tuple.getT5(),
-                        tuple.getT6().orElse(null),
-                        Instant.now()
-                ));
+                scanRepository.count().defaultIfEmpty(0L),
+                diagnosisRepository.count().defaultIfEmpty(0L),
+                byStatus,
+                bySeverity,
+                repairsByStatus,
+                lastScan
+            )
+            .map(tuple -> new AgentDoctorApiDtos.AgentDoctorDiagnostics(
+                properties.isEnabled(),
+                properties.isScheduledScansEnabled(),
+                properties.isRepairProposalsEnabled(),
+                properties.isAutoVerifyEnabled(),
+                tuple.getT1(),
+                tuple.getT2(),
+                tuple.getT3(),
+                tuple.getT4(),
+                tuple.getT5(),
+                tuple.getT6().orElse(null),
+                timeSource.now()
+            ));
     }
 
     public Flux<AgentHealthScan> listScans(String agentId, String projectId, int limit) {
@@ -102,26 +97,26 @@ public class AgentDoctorService {
     public Mono<AgentDoctorApiDtos.ScanDetailResponse> scanDetail(UUID scanId) {
         ensureEnabled();
         return getScan(scanId).flatMap(scan -> Mono.zip(
-                        signalRepository.findByScanIdOrderByObservedAtDesc(scanId)
-                                .map(AgentDoctorApiDtos.SignalResponse::from)
-                                .collectList(),
-                        diagnosisRepository.findByScanIdOrderByCreatedAtDesc(scanId)
-                                .flatMap(this::diagnosisResponse)
-                                .collectList()
-                )
-                .map(tuple -> new AgentDoctorApiDtos.ScanDetailResponse(
-                        AgentDoctorApiDtos.ScanResponse.from(scan),
-                        tuple.getT1(),
-                        tuple.getT2()
-                )));
+                signalRepository.findByScanIdOrderByObservedAtDesc(scanId)
+                    .map(AgentDoctorApiDtos.SignalResponse::from)
+                    .collectList(),
+                diagnosisRepository.findByScanIdOrderByCreatedAtDesc(scanId)
+                    .flatMap(this::diagnosisResponse)
+                    .collectList()
+            )
+            .map(tuple -> new AgentDoctorApiDtos.ScanDetailResponse(
+                AgentDoctorApiDtos.ScanResponse.from(scan),
+                tuple.getT1(),
+                tuple.getT2()
+            )));
     }
 
     public Flux<AgentDoctorApiDtos.DiagnosisResponse> diagnoses(DiagnosisStatus status, int limit) {
         ensureEnabled();
         int safeLimit = Math.max(1, Math.min(limit, 200));
         Flux<AgentDiagnosis> source = status == null
-                ? diagnosisRepository.findAllByOrderByUpdatedAtDesc()
-                : diagnosisRepository.findByStatusOrderByUpdatedAtDesc(status.name());
+            ? diagnosisRepository.findAllByOrderByUpdatedAtDesc()
+            : diagnosisRepository.findByStatusOrderByUpdatedAtDesc(status.name());
         return source.take(safeLimit).flatMap(this::diagnosisResponse);
     }
 
@@ -133,38 +128,38 @@ public class AgentDoctorService {
     public Mono<AgentHealthScan> runScan(AgentDoctorApiDtos.RunHealthScanRequest request) {
         ensureEnabled();
         AgentDoctorApiDtos.RunHealthScanRequest safe = normalize(request);
-        return trajectoryRepository.findAll()
-                .filter(trajectory -> matchesWindow(trajectory, safe.windowStart(), safe.windowEnd()))
-                .filter(trajectory -> !hasText(safe.runtimeMode())
-                        || safe.runtimeMode().equalsIgnoreCase(nullToValue(trajectory.getInteractionMode(), "")))
-                .sort(Comparator.comparing(AgentRuntimeTrajectory::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
-                .take(Math.max(1, properties.getMaxTrajectoriesPerScan()))
-                .collectList()
-                .flatMap(trajectories -> persistScan(safe, trajectories));
+        return completedRunQuery.search(new CompletedRunEvidenceQueryPort.Search(
+                safe.windowStart(),
+                safe.windowEnd(),
+                safe.runtimeMode(),
+                Math.max(1, properties.getMaxTrajectoriesPerScan())
+            ))
+            .collectList()
+            .flatMap(trajectories -> persistScan(safe, trajectories));
     }
 
     public Mono<AgentDoctorApiDtos.DiagnosisResponse> dismissDiagnosis(
-            UUID diagnosisId,
-            AgentDoctorApiDtos.DismissDiagnosisRequest request
+        UUID diagnosisId,
+        AgentDoctorApiDtos.DismissDiagnosisRequest request
     ) {
         ensureEnabled();
         AgentDoctorApiDtos.DismissDiagnosisRequest safe = request == null
-                ? new AgentDoctorApiDtos.DismissDiagnosisRequest("ui-reviewer", "")
-                : request;
+            ? new AgentDoctorApiDtos.DismissDiagnosisRequest("ui-reviewer", "")
+            : request;
         requireReason(safe.reason(), "dismiss reason is required");
         return getDiagnosis(diagnosisId).flatMap(diagnosis -> {
             diagnosis.setStatus(DiagnosisStatus.DISMISSED.name());
-            diagnosis.setUpdatedAt(Instant.now());
+            diagnosis.setUpdatedAt(timeSource.now());
             return diagnosisRepository.save(diagnosis)
-                    .flatMap(saved -> audit(null, saved.getId(), null, "diagnosis_dismissed", safe.reviewer(), safe.reason(), Map.of())
-                            .thenReturn(saved))
-                    .flatMap(this::diagnosisResponse);
+                .flatMap(saved -> audit(null, saved.getId(), null, "diagnosis_dismissed", safe.reviewer(), safe.reason(), Map.of())
+                    .thenReturn(saved))
+                .flatMap(this::diagnosisResponse);
         });
     }
 
     public Mono<AgentDoctorApiDtos.RepairProposalResponse> reviewRepair(
-            UUID repairId,
-            AgentDoctorApiDtos.ReviewRepairRequest request
+        UUID repairId,
+        AgentDoctorApiDtos.ReviewRepairRequest request
     ) {
         ensureEnabled();
         if (request == null || request.decision() == null) {
@@ -176,19 +171,19 @@ public class AgentDoctorService {
                 return Mono.error(new ResponseStatusException(HttpStatus.CONFLICT, "repair is already applied"));
             }
             RepairStatus status = request.decision() == RepairReviewDecision.APPROVE
-                    ? RepairStatus.APPROVED
-                    : RepairStatus.REJECTED;
+                ? RepairStatus.APPROVED
+                : RepairStatus.REJECTED;
             repair.setStatus(status.name());
             repair.setReviewedBy(redact(request.reviewer()));
             repair.setReviewReason(redact(request.reason()));
-            repair.setReviewedAt(Instant.now());
+            repair.setReviewedAt(timeSource.now());
             return repairRepository.save(repair)
-                    .flatMap(saved -> updateDiagnosisAfterRepairReview(saved)
-                            .then(audit(null, saved.getDiagnosisId(), saved.getId(), "repair_" + status.name().toLowerCase(Locale.ROOT), request.reviewer(), request.reason(), Map.of(
-                                    "decision", request.decision().name()
-                            )))
-                            .thenReturn(saved))
-                    .map(AgentDoctorApiDtos.RepairProposalResponse::from);
+                .flatMap(saved -> updateDiagnosisAfterRepairReview(saved)
+                    .then(audit(null, saved.getDiagnosisId(), saved.getId(), "repair_" + status.name().toLowerCase(Locale.ROOT), request.reviewer(), request.reason(), Map.of(
+                        "decision", request.decision().name()
+                    )))
+                    .thenReturn(saved))
+                .map(AgentDoctorApiDtos.RepairProposalResponse::from);
         });
     }
 
@@ -206,20 +201,20 @@ public class AgentDoctorService {
                 return Mono.error(new ResponseStatusException(HttpStatus.CONFLICT, "repair is already applied"));
             }
             repair.setStatus(RepairStatus.APPLIED.name());
-            repair.setAppliedAt(Instant.now());
+            repair.setAppliedAt(timeSource.now());
             return repairRepository.save(repair)
-                    .flatMap(saved -> getDiagnosis(saved.getDiagnosisId())
-                            .flatMap(diagnosis -> {
-                                diagnosis.setStatus(DiagnosisStatus.REPAIR_APPLIED.name());
-                                diagnosis.setUpdatedAt(Instant.now());
-                                return diagnosisRepository.save(diagnosis);
-                            })
-                            .then(audit(null, saved.getDiagnosisId(), saved.getId(), "repair_applied", actor, reason, Map.of(
-                                    "actionType", saved.getActionType(),
-                                    "safeBoundary", true
-                            )))
-                            .thenReturn(saved))
-                    .map(AgentDoctorApiDtos.RepairProposalResponse::from);
+                .flatMap(saved -> getDiagnosis(saved.getDiagnosisId())
+                    .flatMap(diagnosis -> {
+                        diagnosis.setStatus(DiagnosisStatus.REPAIR_APPLIED.name());
+                        diagnosis.setUpdatedAt(timeSource.now());
+                        return diagnosisRepository.save(diagnosis);
+                    })
+                    .then(audit(null, saved.getDiagnosisId(), saved.getId(), "repair_applied", actor, reason, Map.of(
+                        "actionType", saved.getActionType(),
+                        "safeBoundary", true
+                    )))
+                    .thenReturn(saved))
+                .map(AgentDoctorApiDtos.RepairProposalResponse::from);
         });
     }
 
@@ -227,68 +222,68 @@ public class AgentDoctorService {
         ensureEnabled();
         requireReason(reason, "verify reason is required");
         return getDiagnosis(diagnosisId)
-                .zipWhen(diagnosis -> getScan(diagnosis.getScanId()))
-                .flatMap(tuple -> {
-                    AgentDiagnosis diagnosis = tuple.getT1();
-                    AgentHealthScan baselineScan = tuple.getT2();
-                    diagnosis.setStatus(DiagnosisStatus.VERIFYING.name());
-                    diagnosis.setUpdatedAt(Instant.now());
-                    return diagnosisRepository.save(diagnosis)
-                            .then(runVerificationScan(baselineScan))
-                            .flatMap(verificationScan -> {
-                                double baselineScore = scoreOverall(baselineScan);
-                                double verificationScore = scoreOverall(verificationScan);
-                                DiagnosisStatus status = verificationStatus(baselineScan, verificationScan, baselineScore, verificationScore);
-                                diagnosis.setStatus(status.name());
-                                diagnosis.setUpdatedAt(Instant.now());
-                                return diagnosisRepository.save(diagnosis)
-                                        .flatMap(saved -> audit(verificationScan.getId(), saved.getId(), null, "diagnosis_verified", actor, reason, Map.of(
-                                                "baselineScanId", baselineScan.getId().toString(),
-                                                "verificationScanId", verificationScan.getId().toString(),
-                                                "baselineScoreOverall", baselineScore,
-                                                "verificationScoreOverall", verificationScore,
-                                                "baselineSymptomCount", baselineScan.getSymptomCount(),
-                                                "verificationSymptomCount", verificationScan.getSymptomCount(),
-                                                "status", status.name()
-                                        )).thenReturn(new AgentDoctorApiDtos.VerificationResponse(
-                                                saved.getId(),
-                                                saved.getStatus(),
-                                                verificationScore,
-                                                baselineScan.getId(),
-                                                verificationScan.getId(),
-                                                baselineScore,
-                                                verificationScore,
-                                                baselineScan.getSymptomCount(),
-                                                verificationScan.getSymptomCount(),
-                                                saved.getUpdatedAt()
-                                        )));
-                            });
-                });
+            .zipWhen(diagnosis -> getScan(diagnosis.getScanId()))
+            .flatMap(tuple -> {
+                AgentDiagnosis diagnosis = tuple.getT1();
+                AgentHealthScan baselineScan = tuple.getT2();
+                diagnosis.setStatus(DiagnosisStatus.VERIFYING.name());
+                diagnosis.setUpdatedAt(timeSource.now());
+                return diagnosisRepository.save(diagnosis)
+                    .then(runVerificationScan(baselineScan))
+                    .flatMap(verificationScan -> {
+                        double baselineScore = scoreOverall(baselineScan);
+                        double verificationScore = scoreOverall(verificationScan);
+                        DiagnosisStatus status = verificationStatus(baselineScan, verificationScan, baselineScore, verificationScore);
+                        diagnosis.setStatus(status.name());
+                        diagnosis.setUpdatedAt(timeSource.now());
+                        return diagnosisRepository.save(diagnosis)
+                            .flatMap(saved -> audit(verificationScan.getId(), saved.getId(), null, "diagnosis_verified", actor, reason, Map.of(
+                                "baselineScanId", baselineScan.getId().toString(),
+                                "verificationScanId", verificationScan.getId().toString(),
+                                "baselineScoreOverall", baselineScore,
+                                "verificationScoreOverall", verificationScore,
+                                "baselineSymptomCount", baselineScan.getSymptomCount(),
+                                "verificationSymptomCount", verificationScan.getSymptomCount(),
+                                "status", status.name()
+                            )).thenReturn(new AgentDoctorApiDtos.VerificationResponse(
+                                saved.getId(),
+                                saved.getStatus(),
+                                verificationScore,
+                                baselineScan.getId(),
+                                verificationScan.getId(),
+                                baselineScore,
+                                verificationScore,
+                                baselineScan.getSymptomCount(),
+                                verificationScan.getSymptomCount(),
+                                saved.getUpdatedAt()
+                            )));
+                    });
+            });
     }
 
     private Mono<AgentHealthScan> runVerificationScan(AgentHealthScan baselineScan) {
         Instant baselineStart = baselineScan.getWindowStart();
         Instant baselineEnd = baselineScan.getWindowEnd();
         long lookbackSeconds = baselineStart == null || baselineEnd == null || !baselineStart.isBefore(baselineEnd)
-                ? properties.getDefaultLookbackHours() * 3_600L
-                : Math.max(3_600L, baselineEnd.getEpochSecond() - baselineStart.getEpochSecond());
-        Instant end = Instant.now();
+            ? properties.getDefaultLookbackHours() * 3_600L
+            : Math.max(3_600L, baselineEnd.getEpochSecond() - baselineStart.getEpochSecond());
+        Instant end = timeSource.now();
         Instant start = end.minusSeconds(lookbackSeconds);
         return runScan(new AgentDoctorApiDtos.RunHealthScanRequest(
-                baselineScan.getAgentId(),
-                baselineScan.getRuntimeMode(),
-                baselineScan.getProjectId(),
-                start,
-                end,
-                false
+            baselineScan.getAgentId(),
+            baselineScan.getRuntimeMode(),
+            baselineScan.getProjectId(),
+            start,
+            end,
+            false
         ));
     }
 
     private DiagnosisStatus verificationStatus(
-            AgentHealthScan baselineScan,
-            AgentHealthScan verificationScan,
-            double baselineScore,
-            double verificationScore
+        AgentHealthScan baselineScan,
+        AgentHealthScan verificationScan,
+        double baselineScore,
+        double verificationScore
     ) {
         double scoreDelta = verificationScore - baselineScore;
         int symptomDelta = baselineScan.getSymptomCount() - verificationScan.getSymptomCount();
@@ -303,7 +298,7 @@ public class AgentDoctorService {
 
     private double scoreOverall(AgentHealthScan scan) {
         return AgentDoctorApiDtos.HealthScoreResponse.from(
-                AgentDoctorJson.parseObject(scan.getScoreJson(), objectMapper)
+            AgentDoctorJson.parseObject(scan.getScoreJson(), objectMapper)
         ).overall();
     }
 
@@ -312,45 +307,45 @@ public class AgentDoctorService {
             return Mono.empty();
         }
         return getDiagnosis(repair.getDiagnosisId())
-                .flatMap(diagnosis -> {
-                    diagnosis.setStatus(DiagnosisStatus.REPAIR_APPROVED.name());
-                    diagnosis.setUpdatedAt(Instant.now());
-                    return diagnosisRepository.save(diagnosis).then();
-                });
+            .flatMap(diagnosis -> {
+                diagnosis.setStatus(DiagnosisStatus.REPAIR_APPROVED.name());
+                diagnosis.setUpdatedAt(timeSource.now());
+                return diagnosisRepository.save(diagnosis).then();
+            });
     }
 
     private Mono<AgentDoctorApiDtos.DiagnosisResponse> diagnosisResponse(AgentDiagnosis diagnosis) {
         Mono<List<AgentRepairProposal>> repairs = repairRepository.findByDiagnosisIdOrderByCreatedAtDesc(diagnosis.getId())
-                .collectList();
+            .collectList();
         Mono<Optional<AgentDoctorApiDtos.VerificationResponse>> latestVerification = auditRepository
-                .findByDiagnosisIdOrderByCreatedAtDesc(diagnosis.getId())
-                .filter(event -> "diagnosis_verified".equals(event.getEventType()))
-                .next()
-                .map(event -> AgentDoctorApiDtos.verificationFrom(diagnosis, event))
-                .map(Optional::of)
-                .defaultIfEmpty(Optional.empty());
+            .findByDiagnosisIdOrderByCreatedAtDesc(diagnosis.getId())
+            .filter(event -> "diagnosis_verified".equals(event.getEventType()))
+            .next()
+            .map(event -> AgentDoctorApiDtos.verificationFrom(diagnosis, event))
+            .map(Optional::of)
+            .defaultIfEmpty(Optional.empty());
         return Mono.zip(repairs, latestVerification)
-                .map(tuple -> AgentDoctorApiDtos.DiagnosisResponse.from(
-                        diagnosis,
-                        tuple.getT1(),
-                        tuple.getT2().orElse(null)
-                ));
+            .map(tuple -> AgentDoctorApiDtos.DiagnosisResponse.from(
+                diagnosis,
+                tuple.getT1(),
+                tuple.getT2().orElse(null)
+            ));
     }
 
     private Mono<AgentHealthScan> persistScan(
-            AgentDoctorApiDtos.RunHealthScanRequest request,
-            List<AgentRuntimeTrajectory> trajectories
+        AgentDoctorApiDtos.RunHealthScanRequest request,
+        List<CompletedRunEvidence> trajectories
     ) {
-        UUID scanId = UUID.randomUUID();
+        UUID scanId = idSource.next("doctor-scan");
         List<AgentHealthSignal> signals = trajectories.stream()
-                .flatMap(trajectory -> signalsFromTrajectory(scanId, request, trajectory).stream())
-                .toList();
+            .flatMap(trajectory -> signalsFromTrajectory(scanId, request, trajectory).stream())
+            .toList();
         List<SymptomDraft> symptoms = symptoms(signals);
         HealthScore score = score(signals, symptoms, trajectories.size());
         List<AgentDiagnosis> diagnoses = diagnoses(scanId, symptoms, signals, Boolean.TRUE.equals(request.includeRepairProposals()));
         List<AgentRepairProposal> repairs = diagnoses.stream()
-                .flatMap(diagnosis -> repairProposals(diagnosis, Boolean.TRUE.equals(request.includeRepairProposals())).stream())
-                .toList();
+            .flatMap(diagnosis -> repairProposals(diagnosis, Boolean.TRUE.equals(request.includeRepairProposals())).stream())
+            .toList();
 
         AgentHealthScan scan = new AgentHealthScan();
         scan.setId(scanId);
@@ -364,96 +359,96 @@ public class AgentDoctorService {
         scan.setSymptomCount(symptoms.size());
         scan.setDiagnosisCount(diagnoses.size());
         scan.setCriticalCount((int) diagnoses.stream().filter(d -> HealthSignalSeverity.CRITICAL.name().equals(d.getSeverity())).count());
-        scan.setCreatedAt(Instant.now());
+        scan.setCreatedAt(timeSource.now());
 
         return entityTemplate.insert(AgentHealthScan.class).using(scan)
-                .thenMany(Flux.fromIterable(signals)
-                        .concatMap(signal -> entityTemplate.insert(AgentHealthSignal.class).using(signal)))
-                .thenMany(Flux.fromIterable(diagnoses)
-                        .concatMap(diagnosis -> entityTemplate.insert(AgentDiagnosis.class).using(diagnosis)))
-                .thenMany(Flux.fromIterable(repairs)
-                        .concatMap(repair -> entityTemplate.insert(AgentRepairProposal.class).using(repair)))
-                .then(audit(scan.getId(), null, null, "scan_completed", "agent-doctor", "", Map.of(
-                        "signals", signals.size(),
-                        "diagnoses", diagnoses.size(),
-                        "repairs", repairs.size()
-                )))
-                .thenReturn(scan);
+            .thenMany(Flux.fromIterable(signals)
+                .concatMap(signal -> entityTemplate.insert(AgentHealthSignal.class).using(signal)))
+            .thenMany(Flux.fromIterable(diagnoses)
+                .concatMap(diagnosis -> entityTemplate.insert(AgentDiagnosis.class).using(diagnosis)))
+            .thenMany(Flux.fromIterable(repairs)
+                .concatMap(repair -> entityTemplate.insert(AgentRepairProposal.class).using(repair)))
+            .then(audit(scan.getId(), null, null, "scan_completed", "agent-doctor", "", Map.of(
+                "signals", signals.size(),
+                "diagnoses", diagnoses.size(),
+                "repairs", repairs.size()
+            )))
+            .thenReturn(scan);
     }
 
     private List<AgentHealthSignal> signalsFromTrajectory(
-            UUID scanId,
-            AgentDoctorApiDtos.RunHealthScanRequest request,
-            AgentRuntimeTrajectory trajectory
+        UUID scanId,
+        AgentDoctorApiDtos.RunHealthScanRequest request,
+        CompletedRunEvidence trajectory
     ) {
         List<AgentHealthSignal> signals = new ArrayList<>();
-        List<Map<String, Object>> trace = trajectoryService.parseTrace(trajectory);
+        List<Map<String, Object>> trace = trajectory.trace();
         String traceText = normalize(trace.toString());
         Map<String, Object> measurements = Map.of(
-                "trajectoryId", trajectory.getId() == null ? "" : trajectory.getId().toString(),
-                "eventCount", trajectory.getEventCount(),
-                "containsError", trajectory.isContainsError(),
-                "status", nullToValue(trajectory.getStatus(), "")
+            "trajectoryId", trajectory.trajectoryId().toString(),
+            "eventCount", trajectory.eventCount(),
+            "containsError", trajectory.containsError(),
+            "status", nullToValue(trajectory.status(), "")
         );
         List<Map<String, Object>> evidence = List.of(evidence(
-                "RUNTIME_TRAJECTORY",
-                "trajectory:" + trajectory.getId(),
-                "Runtime trajectory " + shortId(trajectory.getId()) + " status=" + nullToValue(trajectory.getStatus(), "unknown")
+            "RUNTIME_TRAJECTORY",
+            "trajectory:" + trajectory.trajectoryId(),
+            "Runtime trajectory " + shortId(trajectory.trajectoryId()) + " status=" + nullToValue(trajectory.status(), "unknown")
         ));
-        if (trajectory.isContainsError() || containsAny(traceText, "error", "failed", "exception", "rollback")) {
+        if (trajectory.containsError() || containsAny(traceText, "error", "failed", "exception", "rollback")) {
             signals.add(signal(scanId, request, HealthSignalType.TASK_FAILURE, HealthSignalSeverity.ERROR,
-                    "Runtime trajectory ended with failure evidence",
-                    "The trajectory contains error/failure markers and should be triaged before reuse.",
-                    measurements, evidence, trajectory.getCreatedAt()));
+                "Runtime trajectory ended with failure evidence",
+                "The trajectory contains error/failure markers and should be triaged before reuse.",
+                measurements, evidence, trajectory.createdAt()));
         }
         if (containsAny(traceText, "tool_failure", "unsupported", "timeout", "schema", "malformed", "repaircode")) {
             signals.add(signal(scanId, request, HealthSignalType.TOOL_FAILURE, HealthSignalSeverity.WARNING,
-                    "Tool or planner repair signal detected",
-                    "Trace contains tool failure, schema mismatch or planner repair markers.",
-                    measurements, evidence, trajectory.getCreatedAt()));
+                "Tool or planner repair signal detected",
+                "Trace contains tool failure, schema mismatch or planner repair markers.",
+                measurements, evidence, trajectory.createdAt()));
         }
-        if (trajectory.getEventCount() >= properties.getTokenBloatEventThreshold()) {
+        if (trajectory.eventCount() >= properties.getTokenBloatEventThreshold()) {
             signals.add(signal(scanId, request, HealthSignalType.TOKEN_BLOAT, HealthSignalSeverity.WARNING,
-                    "Runtime trace is above event-count baseline",
-                    "High event count can indicate bloated context, repeated retries or expensive planning.",
-                    measurements, evidence, trajectory.getCreatedAt()));
+                "Runtime trace is above event-count baseline",
+                "High event count can indicate bloated context, repeated retries or expensive planning.",
+                measurements, evidence, trajectory.createdAt()));
         }
         if (maxRepeatedEvent(trace) >= properties.getLoopSignalThreshold()) {
             signals.add(signal(scanId, request, HealthSignalType.TOOL_LOOP, HealthSignalSeverity.ERROR,
-                    "Repeated runtime event pattern detected",
-                    "The same runtime event/capability repeats above the configured loop threshold.",
-                    measurements, evidence, trajectory.getCreatedAt()));
+                "Repeated runtime event pattern detected",
+                "The same runtime event/capability repeats above the configured loop threshold.",
+                measurements, evidence, trajectory.createdAt()));
         }
         if (!containsAny(traceText, "evidence", "reference", "citation", "source")) {
             signals.add(signal(scanId, request, HealthSignalType.LOW_EVIDENCE, HealthSignalSeverity.WARNING,
-                    "Trace has weak evidence markers",
-                    "Doctor did not find evidence/reference/citation markers in the trace summary.",
-                    measurements, evidence, trajectory.getCreatedAt()));
+                "Trace has weak evidence markers",
+                "Doctor did not find evidence/reference/citation markers in the trace summary.",
+                measurements, evidence, trajectory.createdAt()));
         }
         if (containsAny(traceText, "policy_violation", "prompt_boundary", "approval denied", "blocked by policy")) {
             signals.add(signal(scanId, request, HealthSignalType.POLICY_VIOLATION, HealthSignalSeverity.ERROR,
-                    "Policy or prompt-boundary issue detected",
-                    "Trace contains policy, approval or prompt-boundary violation markers.",
-                    measurements, evidence, trajectory.getCreatedAt()));
+                "Policy or prompt-boundary issue detected",
+                "Trace contains policy, approval or prompt-boundary violation markers.",
+                measurements, evidence, trajectory.createdAt()));
         }
         if (containsAny(traceText, "stale memory", "memory_stale", "retrieval_error", "contradicted memory")) {
             signals.add(signal(scanId, request, HealthSignalType.MEMORY_STALE, HealthSignalSeverity.WARNING,
-                    "Experience memory quality issue detected",
-                    "Trace contains stale, contradicted or failed memory retrieval markers.",
-                    measurements, evidence, trajectory.getCreatedAt()));
+                "Experience memory quality issue detected",
+                "Trace contains stale, contradicted or failed memory retrieval markers.",
+                measurements, evidence, trajectory.createdAt()));
         }
         if (containsAny(traceText, "model_provider_error", "provider unavailable", "content_policy_block")) {
             signals.add(signal(scanId, request, HealthSignalType.MODEL_PROVIDER_ERROR, HealthSignalSeverity.ERROR,
-                    "Model provider degradation detected",
-                    "Trace contains provider error or deterministic content-policy block markers.",
-                    measurements, evidence, trajectory.getCreatedAt()));
+                "Model provider degradation detected",
+                "Trace contains provider error or deterministic content-policy block markers.",
+                measurements, evidence, trajectory.createdAt()));
         }
         return signals;
     }
 
     private List<SymptomDraft> symptoms(List<AgentHealthSignal> signals) {
         Map<String, List<AgentHealthSignal>> byType = signals.stream()
-                .collect(Collectors.groupingBy(AgentHealthSignal::getType, LinkedHashMap::new, Collectors.toList()));
+            .collect(Collectors.groupingBy(AgentHealthSignal::getType, LinkedHashMap::new, Collectors.toList()));
         List<SymptomDraft> result = new ArrayList<>();
         byType.forEach((type, grouped) -> {
             HealthSignalType signalType = safeSignalType(type);
@@ -461,13 +456,13 @@ public class AgentDoctorService {
             HealthSignalSeverity severity = highestSeverity(grouped.stream().map(signal -> safeSeverity(signal.getSeverity())).toList());
             double confidence = Math.min(0.95d, 0.58d + grouped.size() * 0.08d);
             result.add(new SymptomDraft(
-                    UUID.randomUUID(),
-                    symptomType,
-                    severity,
-                    description(signalType, grouped.size()),
-                    grouped.stream().map(AgentHealthSignal::getId).toList(),
-                    confidence,
-                    List.of("signals:" + grouped.size(), "type:" + signalType.name())
+                idSource.next("doctor-symptom"),
+                symptomType,
+                severity,
+                description(signalType, grouped.size()),
+                grouped.stream().map(AgentHealthSignal::getId).toList(),
+                confidence,
+                List.of("signals:" + grouped.size(), "type:" + signalType.name())
             ));
         });
         return result;
@@ -490,7 +485,7 @@ public class AgentDoctorService {
         double skillQuality = 1.0d;
         double recoveryAbility = signals.isEmpty() ? 1.0d : clamp(0.85d - Math.max(0, symptoms.size() - 1) * 0.06d);
         double overall = (reliability + efficiency + policyCompliance + toolEffectiveness + memoryQuality
-                + skillQuality + evidenceQuality + recoveryAbility) / 8.0d;
+            + skillQuality + evidenceQuality + recoveryAbility) / 8.0d;
         List<String> reasons = new ArrayList<>();
         if (signals.isEmpty()) {
             reasons.add("no_health_signals_detected");
@@ -499,27 +494,27 @@ public class AgentDoctorService {
             symptoms.stream().map(symptom -> symptom.type().name().toLowerCase(Locale.ROOT)).forEach(reasons::add);
         }
         return new HealthScore(reliability, efficiency, policyCompliance, toolEffectiveness, memoryQuality,
-                skillQuality, evidenceQuality, recoveryAbility, overall, reasons);
+            skillQuality, evidenceQuality, recoveryAbility, overall, reasons);
     }
 
     private List<AgentDiagnosis> diagnoses(
-            UUID scanId,
-            List<SymptomDraft> symptoms,
-            List<AgentHealthSignal> signals,
-            boolean includeRepairProposals
+        UUID scanId,
+        List<SymptomDraft> symptoms,
+        List<AgentHealthSignal> signals,
+        boolean includeRepairProposals
     ) {
         Map<DiagnosisCategory, List<SymptomDraft>> byCategory = symptoms.stream()
-                .collect(Collectors.groupingBy(symptom -> category(symptom.type()), LinkedHashMap::new, Collectors.toList()));
+            .collect(Collectors.groupingBy(symptom -> category(symptom.type()), LinkedHashMap::new, Collectors.toList()));
         List<Map<String, Object>> allEvidence = signals.stream()
-                .flatMap(signal -> AgentDoctorJson.parseMapList(signal.getEvidenceJson(), objectMapper).stream())
-                .distinct()
-                .toList();
-        Instant now = Instant.now();
+            .flatMap(signal -> AgentDoctorJson.parseMapList(signal.getEvidenceJson(), objectMapper).stream())
+            .distinct()
+            .toList();
+        Instant now = timeSource.now();
         List<AgentDiagnosis> result = new ArrayList<>();
         byCategory.forEach((category, grouped) -> {
             HealthSignalSeverity severity = highestSeverity(grouped.stream().map(SymptomDraft::severity).toList());
             AgentDiagnosis diagnosis = new AgentDiagnosis();
-            diagnosis.setId(UUID.randomUUID());
+            diagnosis.setId(idSource.next("doctor-diagnosis"));
             diagnosis.setScanId(scanId);
             diagnosis.setStatus(severity == HealthSignalSeverity.CRITICAL ? DiagnosisStatus.REVIEW_REQUIRED.name() : DiagnosisStatus.OPEN.name());
             diagnosis.setCategory(category.name());
@@ -530,7 +525,7 @@ public class AgentDoctorService {
             diagnosis.setProbableCausesJson(AgentDoctorJson.toJson(probableCauses(category), objectMapper));
             diagnosis.setEvidenceJson(AgentDoctorJson.toJson(allEvidence, objectMapper));
             diagnosis.setConfidence(Math.min(0.95d, grouped.stream().mapToDouble(SymptomDraft::confidence).average().orElse(0.6d)
-                    + (includeRepairProposals ? 0.02d : 0.0d)));
+                + (includeRepairProposals ? 0.02d : 0.0d)));
             diagnosis.setCreatedAt(now);
             diagnosis.setUpdatedAt(now);
             result.add(diagnosis);
@@ -557,7 +552,7 @@ public class AgentDoctorService {
             default -> RepairRiskLevel.LOW;
         };
         AgentRepairProposal repair = new AgentRepairProposal();
-        repair.setId(UUID.randomUUID());
+        repair.setId(idSource.next("doctor-repair"));
         repair.setDiagnosisId(diagnosis.getId());
         repair.setStatus(RepairStatus.PROPOSED.name());
         repair.setActionType(actionType.name());
@@ -565,35 +560,35 @@ public class AgentDoctorService {
         repair.setTitle(repairTitle(actionType));
         repair.setDescription("Route remediation through the existing safe workflow; Doctor records audit state only.");
         repair.setParametersJson(AgentDoctorJson.toJson(Map.of(
-                "category", category.name(),
-                "diagnosisId", diagnosis.getId().toString()
+            "category", category.name(),
+            "diagnosisId", diagnosis.getId().toString()
         ), objectMapper));
         repair.setExpectedEffectsJson(AgentDoctorJson.toJson(List.of(
-                "Reduce repeated health signals",
-                "Improve evidence-backed runtime behavior"
+            "Reduce repeated health signals",
+            "Improve evidence-backed runtime behavior"
         ), objectMapper));
         repair.setVerificationStepsJson(AgentDoctorJson.toJson(List.of(
-                "Run Doctor scan again",
-                "Compare health score and symptom count"
+            "Run Doctor scan again",
+            "Compare health score and symptom count"
         ), objectMapper));
         repair.setRequiresApproval(true);
-        repair.setCreatedAt(Instant.now());
+        repair.setCreatedAt(timeSource.now());
         return List.of(repair);
     }
 
     private AgentHealthSignal signal(
-            UUID scanId,
-            AgentDoctorApiDtos.RunHealthScanRequest request,
-            HealthSignalType type,
-            HealthSignalSeverity severity,
-            String title,
-            String summary,
-            Map<String, Object> measurements,
-            List<Map<String, Object>> evidence,
-            Instant observedAt
+        UUID scanId,
+        AgentDoctorApiDtos.RunHealthScanRequest request,
+        HealthSignalType type,
+        HealthSignalSeverity severity,
+        String title,
+        String summary,
+        Map<String, Object> measurements,
+        List<Map<String, Object>> evidence,
+        Instant observedAt
     ) {
         AgentHealthSignal signal = new AgentHealthSignal();
-        signal.setId(UUID.randomUUID());
+        signal.setId(idSource.next("doctor-signal"));
         signal.setScanId(scanId);
         signal.setAgentId(request.agentId());
         signal.setRuntimeMode(request.runtimeMode());
@@ -603,25 +598,25 @@ public class AgentDoctorService {
         signal.setSummary(redact(summary));
         signal.setMeasurementsJson(AgentDoctorJson.toJson(measurements, objectMapper));
         signal.setEvidenceJson(AgentDoctorJson.toJson(evidence, objectMapper));
-        signal.setObservedAt(observedAt == null ? Instant.now() : observedAt);
+        signal.setObservedAt(observedAt == null ? timeSource.now() : observedAt);
         return signal;
     }
 
     private AgentDoctorApiDtos.RunHealthScanRequest normalize(AgentDoctorApiDtos.RunHealthScanRequest request) {
-        Instant end = request == null || request.windowEnd() == null ? Instant.now() : request.windowEnd();
+        Instant end = request == null || request.windowEnd() == null ? timeSource.now() : request.windowEnd();
         Instant start = request == null || request.windowStart() == null
-                ? end.minus(properties.getDefaultLookbackHours(), ChronoUnit.HOURS)
-                : request.windowStart();
+            ? end.minus(properties.getDefaultLookbackHours(), ChronoUnit.HOURS)
+            : request.windowStart();
         if (!start.isBefore(end)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "windowStart must be before windowEnd");
         }
         return new AgentDoctorApiDtos.RunHealthScanRequest(
-                firstNonBlank(request == null ? null : request.agentId(), "all-agents"),
-                trimToNull(request == null ? null : request.runtimeMode()),
-                firstNonBlank(request == null ? null : request.projectId(), "qa-agent-platform"),
-                start,
-                end,
-                request == null || request.includeRepairProposals() == null || request.includeRepairProposals()
+            firstNonBlank(request == null ? null : request.agentId(), "all-agents"),
+            trimToNull(request == null ? null : request.runtimeMode()),
+            firstNonBlank(request == null ? null : request.projectId(), "qa-agent-platform"),
+            start,
+            end,
+            request == null || request.includeRepairProposals() == null || request.includeRepairProposals()
         );
     }
 
@@ -630,7 +625,7 @@ public class AgentDoctorService {
             return Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST, "scanId is required"));
         }
         return scanRepository.findById(scanId)
-                .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND, "Health scan not found: " + scanId)));
+            .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND, "Health scan not found: " + scanId)));
     }
 
     private Mono<AgentDiagnosis> getDiagnosis(UUID diagnosisId) {
@@ -638,7 +633,7 @@ public class AgentDoctorService {
             return Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST, "diagnosisId is required"));
         }
         return diagnosisRepository.findById(diagnosisId)
-                .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND, "Diagnosis not found: " + diagnosisId)));
+            .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND, "Diagnosis not found: " + diagnosisId)));
     }
 
     private Mono<AgentRepairProposal> getRepair(UUID repairId) {
@@ -646,20 +641,24 @@ public class AgentDoctorService {
             return Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST, "repairId is required"));
         }
         return repairRepository.findById(repairId)
-                .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND, "Repair proposal not found: " + repairId)));
+            .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND, "Repair proposal not found: " + repairId)));
+    }
+
+    public Mono<AgentRepairProposal> getRepairForAuthorization(UUID repairId) {
+        return getRepair(repairId);
     }
 
     private Mono<AgentDoctorAuditEvent> audit(
-            UUID scanId,
-            UUID diagnosisId,
-            UUID repairId,
-            String eventType,
-            String actor,
-            String reason,
-            Map<String, Object> details
+        UUID scanId,
+        UUID diagnosisId,
+        UUID repairId,
+        String eventType,
+        String actor,
+        String reason,
+        Map<String, Object> details
     ) {
         AgentDoctorAuditEvent event = new AgentDoctorAuditEvent();
-        event.setId(UUID.randomUUID());
+        event.setId(idSource.next("doctor-audit"));
         event.setScanId(scanId);
         event.setDiagnosisId(diagnosisId);
         event.setRepairId(repairId);
@@ -667,13 +666,8 @@ public class AgentDoctorService {
         event.setActor(redact(actor));
         event.setReason(redact(reason));
         event.setDetailsJson(AgentDoctorJson.toJson(details, objectMapper));
-        event.setCreatedAt(Instant.now());
+        event.setCreatedAt(timeSource.now());
         return entityTemplate.insert(AgentDoctorAuditEvent.class).using(event);
-    }
-
-    private boolean matchesWindow(AgentRuntimeTrajectory trajectory, Instant start, Instant end) {
-        Instant createdAt = trajectory.getCreatedAt();
-        return createdAt != null && !createdAt.isBefore(start) && !createdAt.isAfter(end);
     }
 
     private int maxRepeatedEvent(List<Map<String, Object>> trace) {
@@ -681,22 +675,22 @@ public class AgentDoctorService {
             return 0;
         }
         return trace.stream()
-                .map(this::eventKey)
-                .filter(this::hasText)
-                .collect(Collectors.groupingBy(Function.identity(), Collectors.counting()))
-                .values()
-                .stream()
-                .mapToInt(Long::intValue)
-                .max()
-                .orElse(0);
+            .map(this::eventKey)
+            .filter(this::hasText)
+            .collect(Collectors.groupingBy(Function.identity(), Collectors.counting()))
+            .values()
+            .stream()
+            .mapToInt(Long::intValue)
+            .max()
+            .orElse(0);
     }
 
     private String eventKey(Map<String, Object> item) {
         return firstNonBlank(
-                stringValue(item.get("capabilityName")),
-                stringValue(item.get("event")),
-                stringValue(item.get("name")),
-                stringValue(item.get("type"))
+            stringValue(item.get("capabilityName")),
+            stringValue(item.get("event")),
+            stringValue(item.get("name")),
+            stringValue(item.get("type"))
         );
     }
 
@@ -757,16 +751,19 @@ public class AgentDoctorService {
 
     private String explanation(DiagnosisCategory category, List<SymptomDraft> symptoms) {
         return title(category) + ". Symptoms: " + symptoms.stream()
-                .map(SymptomDraft::description)
-                .collect(Collectors.joining(" "));
+            .map(SymptomDraft::description)
+            .collect(Collectors.joining(" "));
     }
 
     private List<String> probableCauses(DiagnosisCategory category) {
         return switch (category) {
-            case TOOLING -> List.of("tool schema mismatch", "capability unavailable", "planner retries without progress");
+            case TOOLING ->
+                List.of("tool schema mismatch", "capability unavailable", "planner retries without progress");
             case MEMORY -> List.of("stale experience record", "memory scope too broad", "contradicted context");
-            case POLICY_APPROVAL -> List.of("runtime mode policy mismatch", "approval friction", "prompt boundary violation");
-            case EVIDENCE_GATHERING -> List.of("missing citations", "context references not used", "workflow does not force verification");
+            case POLICY_APPROVAL ->
+                List.of("runtime mode policy mismatch", "approval friction", "prompt boundary violation");
+            case EVIDENCE_GATHERING ->
+                List.of("missing citations", "context references not used", "workflow does not force verification");
             case MODEL_PROVIDER -> List.of("provider unavailable", "model refusal", "provider transcript repair");
             default -> List.of("workflow design issue", "task decomposition too broad", "insufficient recovery path");
         };
@@ -786,8 +783,8 @@ public class AgentDoctorService {
 
     private HealthSignalSeverity highestSeverity(List<HealthSignalSeverity> severities) {
         return severities.stream()
-                .max(Comparator.comparingInt(this::severityRank))
-                .orElse(HealthSignalSeverity.INFO);
+            .max(Comparator.comparingInt(this::severityRank))
+            .orElse(HealthSignalSeverity.INFO);
     }
 
     private int severityRank(HealthSignalSeverity severity) {
@@ -895,23 +892,23 @@ public class AgentDoctorService {
      * Хранит компактный набор данных Symptom Draft, передаваемый внутри контура диагностики Agent Doctor.
      */
     private record SymptomDraft(
-            UUID id,
-            SymptomType type,
-            HealthSignalSeverity severity,
-            String description,
-            List<UUID> signalIds,
-            double confidence,
-            List<String> reasons
+        UUID id,
+        SymptomType type,
+        HealthSignalSeverity severity,
+        String description,
+        List<UUID> signalIds,
+        double confidence,
+        List<String> reasons
     ) {
         Map<String, Object> toMap() {
             return Map.of(
-                    "id", id.toString(),
-                    "type", type.name(),
-                    "severity", severity.name(),
-                    "description", description,
-                    "signalIds", signalIds.stream().map(UUID::toString).toList(),
-                    "confidence", confidence,
-                    "reasons", reasons
+                "id", id.toString(),
+                "type", type.name(),
+                "severity", severity.name(),
+                "description", description,
+                "signalIds", signalIds.stream().map(UUID::toString).toList(),
+                "confidence", confidence,
+                "reasons", reasons
             );
         }
     }
@@ -920,29 +917,29 @@ public class AgentDoctorService {
      * Хранит компактный набор данных Health Score, передаваемый внутри контура диагностики Agent Doctor.
      */
     private record HealthScore(
-            double reliability,
-            double efficiency,
-            double policyCompliance,
-            double toolEffectiveness,
-            double memoryQuality,
-            double skillQuality,
-            double evidenceQuality,
-            double recoveryAbility,
-            double overall,
-            List<String> reasons
+        double reliability,
+        double efficiency,
+        double policyCompliance,
+        double toolEffectiveness,
+        double memoryQuality,
+        double skillQuality,
+        double evidenceQuality,
+        double recoveryAbility,
+        double overall,
+        List<String> reasons
     ) {
         Map<String, Object> toMap() {
             return Map.of(
-                    "reliability", reliability,
-                    "efficiency", efficiency,
-                    "policyCompliance", policyCompliance,
-                    "toolEffectiveness", toolEffectiveness,
-                    "memoryQuality", memoryQuality,
-                    "skillQuality", skillQuality,
-                    "evidenceQuality", evidenceQuality,
-                    "recoveryAbility", recoveryAbility,
-                    "overall", overall,
-                    "reasons", reasons
+                "reliability", reliability,
+                "efficiency", efficiency,
+                "policyCompliance", policyCompliance,
+                "toolEffectiveness", toolEffectiveness,
+                "memoryQuality", memoryQuality,
+                "skillQuality", skillQuality,
+                "evidenceQuality", evidenceQuality,
+                "recoveryAbility", recoveryAbility,
+                "overall", overall,
+                "reasons", reasons
             );
         }
     }

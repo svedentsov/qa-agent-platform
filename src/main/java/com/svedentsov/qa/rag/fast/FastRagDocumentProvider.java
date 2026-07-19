@@ -1,14 +1,14 @@
 package com.svedentsov.qa.rag.fast;
 
 import com.svedentsov.qa.knowledge.service.KnowledgeBaseService;
+import com.svedentsov.qa.assistant.contract.AssistantSourceFailureCode;
+import com.svedentsov.qa.assistant.contract.AssistantSourceFailureFactory;
 import com.svedentsov.qa.rag.api.dto.RagQueryRequest;
 import com.svedentsov.qa.rag.domain.retrieval.DocumentFtsRepository;
 import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import com.svedentsov.qa.web.application.service.FileContentService;
-import com.svedentsov.qa.web.domain.model.FileMetadata;
-import com.svedentsov.qa.web.domain.repository.FileMetadataRepository;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.document.Document;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
@@ -20,7 +20,6 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Service
-@Slf4j
 public class FastRagDocumentProvider {
 
     private static final String USER_FILE_DOC_TYPE = "user_file";
@@ -31,8 +30,8 @@ public class FastRagDocumentProvider {
     private final KnowledgeBaseService knowledgeBaseService;
     private final FileContentService fileContentService;
     private final DocumentFtsRepository ftsRepository;
-    private final FileMetadataRepository fileMetadataRepository;
     private final SecurityContextAccessor securityContextAccessor;
+    private final AssistantSourceFailureFactory sourceFailures;
     private final boolean indexedSearchEnabled;
     private final int maxIndexedDocuments;
     private final List<String> indexedDocTypes;
@@ -42,8 +41,32 @@ public class FastRagDocumentProvider {
         KnowledgeBaseService knowledgeBaseService,
         FileContentService fileContentService,
         DocumentFtsRepository ftsRepository,
-        FileMetadataRepository fileMetadataRepository,
         SecurityContextAccessor securityContextAccessor,
+        @Value("${app.rag.fast-path.indexed-search.enabled:true}") boolean indexedSearchEnabled,
+        @Value("${app.rag.fast-path.indexed-search.max-documents:4}") int maxIndexedDocuments,
+        @Value("${app.rag.fast-path.indexed-search.allowed-doc-types:knowledge_page,confluence_page,external_research}") String indexedDocTypes
+    ) {
+        this(
+                eligibilityPolicy,
+                knowledgeBaseService,
+                fileContentService,
+                ftsRepository,
+                securityContextAccessor,
+                AssistantSourceFailureFactory.standalone(),
+                indexedSearchEnabled,
+                maxIndexedDocuments,
+                indexedDocTypes
+        );
+    }
+
+    @Autowired
+    public FastRagDocumentProvider(
+        FastRagEligibilityPolicy eligibilityPolicy,
+        KnowledgeBaseService knowledgeBaseService,
+        FileContentService fileContentService,
+        DocumentFtsRepository ftsRepository,
+        SecurityContextAccessor securityContextAccessor,
+        AssistantSourceFailureFactory sourceFailures,
         @Value("${app.rag.fast-path.indexed-search.enabled:true}") boolean indexedSearchEnabled,
         @Value("${app.rag.fast-path.indexed-search.max-documents:4}") int maxIndexedDocuments,
         @Value("${app.rag.fast-path.indexed-search.allowed-doc-types:knowledge_page,confluence_page,external_research}") String indexedDocTypes
@@ -52,8 +75,8 @@ public class FastRagDocumentProvider {
         this.knowledgeBaseService = knowledgeBaseService;
         this.fileContentService = fileContentService;
         this.ftsRepository = ftsRepository;
-        this.fileMetadataRepository = fileMetadataRepository;
         this.securityContextAccessor = securityContextAccessor;
+        this.sourceFailures = sourceFailures;
         this.indexedSearchEnabled = indexedSearchEnabled;
         this.maxIndexedDocuments = maxIndexedDocuments;
         this.indexedDocTypes = parseDocTypes(indexedDocTypes);
@@ -62,18 +85,44 @@ public class FastRagDocumentProvider {
     public Mono<FastRagDocumentSet> resolve(RagQueryRequest request) {
         if (eligibilityPolicy.isExplicitSourceEligible(request)) {
             List<UUID> knowledgePageIds = safeIds(request.knowledgePageIds());
-            return authorizedFileIds(request.fileIds())
-                .flatMap(fileIds -> {
+            if (knowledgePageIds.stream().anyMatch(Objects::isNull)) {
+                return Mono.error(sourceFailures.failure(AssistantSourceFailureCode.SOURCE_NOT_FOUND, null));
+            }
+            List<UUID> requestedFileIds = safeIds(request.fileIds());
+            Mono<KnowledgeBaseService.AuthorizedKnowledgePages> authorizedPages =
+                knowledgeBaseService.authorizeExplicitPages(knowledgePageIds);
+            Mono<FileContentService.AuthorizedFiles> authorizedFiles = requestedFileIds.isEmpty()
+                ? Mono.just(new FileContentService.AuthorizedFiles(null, List.of()))
+                : fileContentService.authorizeExplicitFiles(requestedFileIds);
+            return Mono.zip(authorizedPages, authorizedFiles)
+                .flatMap(tuple -> mergeAuthorizedSources(tuple.getT1(), tuple.getT2()))
+                .flatMap(selection -> {
+                    List<UUID> authorizedPageIds = selection.pages().pageIds();
+                    List<UUID> fileIds = selection.files().fileIds();
                     if (knowledgePageIds.isEmpty() && fileIds.isEmpty()) {
                         return Mono.just(new FastRagDocumentSet(List.of(), FastRagDocumentSet.Mode.EXPLICIT_INDEXED));
                     }
-                    int explicitLimit = Math.max(maxIndexedDocuments, maxIndexedDocuments * Math.max(1, knowledgePageIds.size() + fileIds.size()));
-                    return ftsRepository.findIndexedByExplicitSources(knowledgePageIds, fileIds, explicitLimit, request.query())
-                        .map(documents -> filterBySourceScope(request.query(), documents))
-                        .map(this::markIndexedDocuments)
-                        .flatMap(documents -> explicitDocumentsWithFallback(knowledgePageIds, fileIds, documents, explicitLimit))
+                    int explicitLimit = Math.max(maxIndexedDocuments, maxIndexedDocuments * Math.max(1, authorizedPageIds.size() + fileIds.size()));
+                    Mono<List<Document>> indexedDocuments = selection.owner() == null
+                        ? ftsRepository.findIndexedByExplicitSources(
+                            authorizedPageIds, fileIds, explicitLimit, request.query()
+                        )
+                        : ftsRepository.findIndexedByExplicitSources(
+                            authorizedPageIds,
+                            fileIds,
+                            explicitLimit,
+                            request.query(),
+                            selection.owner()
+                        );
+                    Mono<List<Document>> authorizedKnowledgeDocuments = authorizedPageIds.isEmpty()
+                        ? Mono.just(List.of())
+                        : knowledgeBaseService.getDocuments(authorizedPageIds).collectList();
+                    return Mono.zip(indexedDocuments.map(this::markIndexedDocuments), authorizedKnowledgeDocuments)
+                        .flatMap(tuple -> explicitDocumentsWithFallback(
+                            authorizedPageIds, fileIds, tuple.getT1(), tuple.getT2(), explicitLimit
+                        ))
                         .map(result -> new FastRagDocumentSet(
-                            result.documents(),
+                            filterBySourceScope(request.query(), result.documents()),
                             result.indexedOnly() ? FastRagDocumentSet.Mode.EXPLICIT_INDEXED : FastRagDocumentSet.Mode.EXPLICIT
                         ));
                 });
@@ -131,18 +180,6 @@ public class FastRagDocumentProvider {
         return docTypes;
     }
 
-    private Mono<List<UUID>> authorizedFileIds(List<UUID> fileIds) {
-        List<UUID> requestedIds = safeIds(fileIds);
-        if (requestedIds.isEmpty()) {
-            return Mono.just(List.of());
-        }
-        return securityContextAccessor.getCurrentUsername()
-            .flatMapMany(username -> fileMetadataRepository.findAllById(requestedIds)
-                .filter(metadata -> username.equals(metadata.getUserName()))
-                .map(FileMetadata::getId))
-            .collectList();
-    }
-
     private List<UUID> safeIds(List<UUID> ids) {
         if (ids == null || ids.isEmpty()) {
             return List.of();
@@ -150,49 +187,92 @@ public class FastRagDocumentProvider {
         return ids;
     }
 
+    private Mono<AuthorizedExplicitSources> mergeAuthorizedSources(
+        KnowledgeBaseService.AuthorizedKnowledgePages pages,
+        FileContentService.AuthorizedFiles files
+    ) {
+        String pageOwner = normalizeOwner(pages.owner());
+        String fileOwner = normalizeOwner(files.owner());
+        if (pageOwner != null && fileOwner != null && !pageOwner.equals(fileOwner)) {
+            UUID sourceId = !pages.pageIds().isEmpty()
+                ? pages.pageIds().getFirst()
+                : files.fileIds().isEmpty() ? null : files.fileIds().getFirst();
+            return Mono.error(sourceFailures.failure(AssistantSourceFailureCode.SOURCE_FORBIDDEN, sourceId));
+        }
+        return Mono.just(new AuthorizedExplicitSources(
+            pages,
+            files,
+            pageOwner != null ? pageOwner : fileOwner
+        ));
+    }
+
+    private String normalizeOwner(String owner) {
+        return owner == null || owner.isBlank() ? null : owner.trim();
+    }
+
     private Mono<ExplicitDocuments> explicitDocumentsWithFallback(
         List<UUID> knowledgePageIds,
         List<UUID> fileIds,
         List<Document> indexedDocuments,
+        List<Document> authorizedKnowledgeDocuments,
         int limit
     ) {
         List<Document> indexed = indexedDocuments == null ? List.of() : indexedDocuments;
-        return fallbackKnowledgeDocuments(knowledgePageIds)
+        List<Document> currentKnowledgeDocuments = authorizedKnowledgeDocuments == null
+            ? List.of()
+            : authorizedKnowledgeDocuments;
+        List<UUID> unresolvedKnowledgePageIds = missingIds(
+            knowledgePageIds, currentKnowledgeDocuments, true
+        );
+        if (!unresolvedKnowledgePageIds.isEmpty()) {
+            return Mono.error(sourceFailures.failure(
+                AssistantSourceFailureCode.SOURCE_NOT_FOUND,
+                unresolvedKnowledgePageIds.getFirst()
+            ));
+        }
+
+        List<UUID> stalePageIds = staleKnowledgePageIds(currentKnowledgeDocuments);
+        List<Document> freshIndexed = indexed.stream()
+            .filter(document -> stalePageIds.stream()
+                .noneMatch(pageId -> documentMatchesId(document, pageId.toString(), "kb::" + pageId, true)))
+            .toList();
+        List<UUID> missingPageIds = missingIds(knowledgePageIds, freshIndexed, true);
+        List<UUID> fallbackPageIds = mergeIds(missingPageIds, stalePageIds);
+        List<UUID> missingFileIds = missingIds(fileIds, freshIndexed, false);
+        if (fallbackPageIds.isEmpty() && missingFileIds.isEmpty()) {
+            return Mono.just(new ExplicitDocuments(freshIndexed, true));
+        }
+
+        List<Document> pageFallbackDocuments = currentKnowledgeDocuments.stream()
+            .filter(document -> fallbackPageIds.stream()
+                .anyMatch(pageId -> documentMatchesId(document, pageId.toString(), "kb::" + pageId, true)))
+            .map(this::markFallbackDocument)
+            .toList();
+
+        return fallbackFileDocuments(missingFileIds)
+            .map(this::markFallbackDocument)
             .collectList()
-            .flatMap(currentKnowledgeDocuments -> {
-                List<UUID> stalePageIds = staleKnowledgePageIds(currentKnowledgeDocuments);
-                List<Document> freshIndexed = indexed.stream()
-                    .filter(document -> stalePageIds.stream()
-                        .noneMatch(pageId -> documentMatchesId(document, pageId.toString(), "kb::" + pageId, true)))
-                    .toList();
-                List<UUID> missingPageIds = missingIds(knowledgePageIds, freshIndexed, true);
-                List<UUID> fallbackPageIds = mergeIds(missingPageIds, stalePageIds);
-                List<UUID> missingFileIds = missingIds(fileIds, freshIndexed, false);
-                if (fallbackPageIds.isEmpty() && missingFileIds.isEmpty()) {
-                    return Mono.just(new ExplicitDocuments(freshIndexed, true));
+            .map(fileFallbackDocuments -> {
+                List<UUID> unresolvedFileIds = missingIds(missingFileIds, fileFallbackDocuments, false);
+                if (!unresolvedFileIds.isEmpty()) {
+                    throw sourceFailures.failure(
+                        AssistantSourceFailureCode.SOURCE_NOT_FOUND,
+                        unresolvedFileIds.getFirst()
+                    );
                 }
-
-                List<Document> pageFallbackDocuments = currentKnowledgeDocuments.stream()
-                    .filter(document -> fallbackPageIds.stream()
-                        .anyMatch(pageId -> documentMatchesId(document, pageId.toString(), "kb::" + pageId, true)))
-                    .map(this::markFallbackDocument)
-                    .toList();
-
-                return fallbackFileDocuments(missingFileIds)
-                    .map(this::markFallbackDocument)
-                    .collectList()
-                    .map(fileFallbackDocuments -> {
-                        List<Document> combined = new ArrayList<>(freshIndexed.size()
-                            + pageFallbackDocuments.size()
-                            + fileFallbackDocuments.size());
-                        combined.addAll(freshIndexed);
-                        combined.addAll(pageFallbackDocuments);
-                        combined.addAll(fileFallbackDocuments);
-                        if (combined.size() > limit) {
-                            combined = combined.subList(0, limit);
-                        }
-                        return new ExplicitDocuments(combined, pageFallbackDocuments.isEmpty() && fileFallbackDocuments.isEmpty());
-                    });
+                List<Document> combined = new ArrayList<>(freshIndexed.size()
+                    + pageFallbackDocuments.size()
+                    + fileFallbackDocuments.size());
+                combined.addAll(freshIndexed);
+                combined.addAll(pageFallbackDocuments);
+                combined.addAll(fileFallbackDocuments);
+                if (combined.size() > limit) {
+                    combined = combined.subList(0, limit);
+                }
+                return new ExplicitDocuments(
+                    combined,
+                    pageFallbackDocuments.isEmpty() && fileFallbackDocuments.isEmpty()
+                );
             });
     }
 
@@ -232,34 +312,20 @@ public class FastRagDocumentProvider {
         return new ArrayList<>(ids);
     }
 
-    private Flux<Document> fallbackKnowledgeDocuments(List<UUID> pageIds) {
-        if (pageIds == null || pageIds.isEmpty()) {
-            return Flux.empty();
-        }
-        return Flux.defer(() -> {
-                Flux<Document> documents = knowledgeBaseService.getDocuments(pageIds);
-                return documents == null ? Flux.empty() : documents;
-            })
-            .onErrorResume(error -> {
-                log.warn("Failed to load fallback fast-RAG knowledge context for {} selected pages: {}",
-                    pageIds.size(), error.getMessage());
-                return Flux.empty();
-            });
-    }
-
     private Flux<Document> fallbackFileDocuments(List<UUID> fileIds) {
         if (fileIds == null || fileIds.isEmpty()) {
             return Flux.empty();
         }
         return Flux.defer(() -> {
                 Flux<Document> documents = fileContentService.getDocuments(fileIds);
-                return documents == null ? Flux.empty() : documents;
+                return documents == null
+                    ? Flux.error(sourceFailures.failure(AssistantSourceFailureCode.EXTRACTION_FAILED, fileIds.getFirst()))
+                    : documents;
             })
-            .onErrorResume(error -> {
-                log.warn("Failed to load fallback fast-RAG file context for {} selected files: {}",
-                    fileIds.size(), error.getMessage());
-                return Flux.empty();
-            });
+            .switchIfEmpty(Flux.error(sourceFailures.failure(
+                AssistantSourceFailureCode.SOURCE_NOT_FOUND,
+                fileIds.getFirst()
+            )));
     }
 
     private List<UUID> missingIds(List<UUID> requestedIds, List<Document> documents, boolean knowledgePage) {
@@ -490,4 +556,12 @@ public class FastRagDocumentProvider {
 
     private record ExplicitDocuments(List<Document> documents, boolean indexedOnly) {
     }
+
+    private record AuthorizedExplicitSources(
+        KnowledgeBaseService.AuthorizedKnowledgePages pages,
+        FileContentService.AuthorizedFiles files,
+        String owner
+    ) {
+    }
+
 }

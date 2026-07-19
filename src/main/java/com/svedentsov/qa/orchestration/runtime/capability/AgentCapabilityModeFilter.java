@@ -34,7 +34,7 @@ final class AgentCapabilityModeFilter {
         if (!allowsRuntimeAction(mode, capability)) {
             return false;
         }
-        if (!policy.allowedTypes().isEmpty() && !policy.allowedTypes().contains(capability.type())) {
+        if (!policy.allowedTypes().isEmpty() && !policy.allowedTypes().contains(capability.type().name())) {
             return false;
         }
         if (capability.type() == AgentCapabilityType.CUSTOM_AGENT && !policy.allowCustomAgents()) {

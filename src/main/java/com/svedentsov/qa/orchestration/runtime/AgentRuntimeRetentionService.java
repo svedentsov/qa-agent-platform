@@ -28,18 +28,18 @@ public class AgentRuntimeRetentionService {
     private final AgentAsyncDelegationRepository asyncDelegationRepository;
 
     public Mono<AgentRuntimeRetentionResult> prune(
-            Duration trajectoryTtl,
-            Duration lifecycleTtl,
-            Instant now
+        Duration trajectoryTtl,
+        Duration lifecycleTtl,
+        Instant now
     ) {
         return prune(trajectoryTtl, lifecycleTtl, lifecycleTtl, now);
     }
 
     public Mono<AgentRuntimeRetentionResult> prune(
-            Duration trajectoryTtl,
-            Duration lifecycleTtl,
-            Duration asyncDelegationTtl,
-            Instant now
+        Duration trajectoryTtl,
+        Duration lifecycleTtl,
+        Duration asyncDelegationTtl,
+        Instant now
     ) {
         return Mono.defer(() -> {
             Instant effectiveNow = now == null ? Instant.now() : now;
@@ -49,8 +49,8 @@ public class AgentRuntimeRetentionService {
             Instant trajectoryCutoff = effectiveNow.minus(effectiveTrajectoryTtl);
             OffsetDateTime lifecycleCutoff = OffsetDateTime.ofInstant(effectiveNow.minus(effectiveLifecycleTtl), ZoneOffset.UTC);
             OffsetDateTime asyncDelegationCutoff = OffsetDateTime.ofInstant(
-                    effectiveNow.minus(effectiveAsyncDelegationTtl),
-                    ZoneOffset.UTC
+                effectiveNow.minus(effectiveAsyncDelegationTtl),
+                ZoneOffset.UTC
             );
 
             Mono<Integer> reclaimedLeases = taskBoardService.reclaimStaleLeases(effectiveNow).count().map(Long::intValue);
@@ -59,16 +59,16 @@ public class AgentRuntimeRetentionService {
             Mono<Integer> deletedAsyncDelegationRecords = asyncDelegationRepository.deleteTerminalBefore(asyncDelegationCutoff);
 
             return Mono.zip(reclaimedLeases, deletedTrajectories, deletedLifecycleRecords, deletedAsyncDelegationRecords)
-                    .map(tuple -> new AgentRuntimeRetentionResult(
-                            tuple.getT1(),
-                            tuple.getT2(),
-                            tuple.getT3(),
-                            tuple.getT4(),
-                            trajectoryCutoff,
-                            lifecycleCutoff.toInstant(),
-                            asyncDelegationCutoff.toInstant(),
-                            effectiveNow
-                    ));
+                .map(tuple -> new AgentRuntimeRetentionResult(
+                    tuple.getT1(),
+                    tuple.getT2(),
+                    tuple.getT3(),
+                    tuple.getT4(),
+                    trajectoryCutoff,
+                    lifecycleCutoff.toInstant(),
+                    asyncDelegationCutoff.toInstant(),
+                    effectiveNow
+                ));
         });
     }
 
@@ -83,14 +83,14 @@ public class AgentRuntimeRetentionService {
      * Хранит компактный набор данных Agent Runtime Retention Result, передаваемый внутри контура agent runtime.
      */
     public record AgentRuntimeRetentionResult(
-            int reclaimedTaskLeases,
-            int deletedTrajectories,
-            int deletedLifecycleRecords,
-            int deletedAsyncDelegationRecords,
-            Instant trajectoryCutoff,
-            Instant lifecycleCutoff,
-            Instant asyncDelegationCutoff,
-            Instant prunedAt
+        int reclaimedTaskLeases,
+        int deletedTrajectories,
+        int deletedLifecycleRecords,
+        int deletedAsyncDelegationRecords,
+        Instant trajectoryCutoff,
+        Instant lifecycleCutoff,
+        Instant asyncDelegationCutoff,
+        Instant prunedAt
     ) {
     }
 }

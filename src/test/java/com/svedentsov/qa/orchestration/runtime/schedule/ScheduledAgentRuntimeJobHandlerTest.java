@@ -151,7 +151,9 @@ class ScheduledAgentRuntimeJobHandlerTest {
         when(contextBuilder.build(any(UniversalRequest.class)))
                 .thenReturn(Mono.just(new AgentContext(UUID.randomUUID(), UUID.randomUUID().toString(), Map.of())));
         when(runtimeService.run(any(UniversalRequest.class), any(AgentContext.class), any(UUID.class)))
-                .thenReturn(Mono.just(new AgentRuntimeResult("first-class wake", false, List.of(), List.of())));
+                .thenReturn(Mono.just(new AgentRuntimeResult("first-class wake", false, List.of(), List.of(),
+                null,
+                java.util.List.of())));
 
         JobExecutionResult result = handler.executeWithResult(job);
 
@@ -184,7 +186,9 @@ class ScheduledAgentRuntimeJobHandlerTest {
         when(contextBuilder.build(any(UniversalRequest.class)))
                 .thenReturn(Mono.just(new AgentContext(UUID.randomUUID(), UUID.randomUUID().toString(), Map.of())));
         when(runtimeService.run(any(UniversalRequest.class), any(AgentContext.class), any(UUID.class)))
-                .thenReturn(Mono.just(new AgentRuntimeResult("woken answer", false, List.of(), List.of())));
+                .thenReturn(Mono.just(new AgentRuntimeResult("woken answer", false, List.of(), List.of(),
+                null,
+                java.util.List.of())));
 
         JobExecutionResult result = handler.executeWithResult(job);
 
@@ -263,7 +267,9 @@ class ScheduledAgentRuntimeJobHandlerTest {
                         "Scheduled answer",
                         false,
                         List.of(new AgentRuntimeObservation("CALL_RAG", AgentRuntimeObservation.Status.SUCCESS, "Evidence", Map.of())),
-                        List.of(Map.of("event", "agent_runtime_started"))
+                        List.of(Map.of("event", "agent_runtime_started")),
+                        null,
+                        java.util.List.of()
                 )));
         when(trajectoryService.recordTurnBestEffort(any(), any(), any(), any(), any(), any(), any(), anyList()))
                 .thenReturn(Mono.empty());

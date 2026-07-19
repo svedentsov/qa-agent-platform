@@ -1,11 +1,12 @@
 package com.svedentsov.qa.chat.api.dto;
 
-import com.svedentsov.qa.orchestration.dto.AgentInvocationDto;
-import com.svedentsov.qa.orchestration.dto.UniversalRequest;
-import com.svedentsov.qa.orchestration.dto.InteractionMode;
-import com.svedentsov.qa.orchestration.dto.PromptUsageDto;
+import com.svedentsov.qa.assistant.contract.AssistantAgentInvocation;
+import com.svedentsov.qa.assistant.contract.AssistantInteractionMode;
+import com.svedentsov.qa.assistant.contract.AssistantPromptUsage;
+import com.svedentsov.qa.assistant.contract.AssistantTurnRequest;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.util.ArrayList;
@@ -27,25 +28,45 @@ public record ChatRequest(
         UUID parentMessageId,
 
         @Schema(description = "Промпты, примененные к сообщению пользователя")
-        List<PromptUsageDto> promptUsages,
+        List<AssistantPromptUsage> promptUsages,
 
         @Schema(description = "Агенты, явно выбранные в поле ввода чата")
-        List<AgentInvocationDto> agentMentions,
+        List<AssistantAgentInvocation> agentMentions,
 
         @Schema(description = "Опциональное имя LLM-модели для выполнения запроса")
         @Size(max = 128)
         String modelName,
 
         @Schema(description = "Режим обработки сообщения. CHAT - обычный чат, AGENT - агентский рабочий процесс")
-        InteractionMode mode
+        AssistantInteractionMode mode,
+
+        @Schema(
+                description = "Стабильный идентификатор пользовательского хода для безопасного повтора",
+                requiredMode = Schema.RequiredMode.REQUIRED
+        )
+        @NotNull(message = "Идентификатор пользовательского хода обязателен")
+        UUID clientTurnId
 ) {
     public ChatRequest {
         promptUsages = immutableList(promptUsages);
         agentMentions = immutableList(agentMentions);
     }
 
-    public UniversalRequest toUniversalRequest() {
-        return new UniversalRequest(
+    /** Временный конструктор только для исходной совместимости внутренних вычислений. */
+    public ChatRequest(
+            String message,
+            UUID sessionId,
+            UUID parentMessageId,
+            List<AssistantPromptUsage> promptUsages,
+            List<AssistantAgentInvocation> agentMentions,
+            String modelName,
+            AssistantInteractionMode mode
+    ) {
+        this(message, sessionId, parentMessageId, promptUsages, agentMentions, modelName, mode, null);
+    }
+
+    public AssistantTurnRequest toAssistantTurnRequest() {
+        return new AssistantTurnRequest(
                 this.message,
                 this.sessionId,
                 this.parentMessageId,
@@ -58,7 +79,8 @@ public record ChatRequest(
                 this.promptUsages,
                 this.agentMentions,
                 this.modelName,
-                this.mode
+                this.mode,
+                this.clientTurnId
         );
     }
 

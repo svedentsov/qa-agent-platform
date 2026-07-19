@@ -7,9 +7,9 @@ public enum AgentLearningEvaluationStatus {
     QUEUED,
     RUNNING,
     PASSED,
+    NOT_EVALUATED,
     NEEDS_REVIEW,
     FAILED,
     BLOCKED,
     ERROR
 }
-

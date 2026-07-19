@@ -11,11 +11,24 @@ import java.util.UUID;
  */
 public interface PostRunReviewRepository extends ReactiveCrudRepository<PostRunReviewRecord, UUID> {
 
-    Mono<PostRunReviewRecord> findByTrajectoryIdAndReviewerVersionAndRuntimeModeFingerprint(
+    Mono<PostRunReviewRecord> findFirstByTrajectoryIdAndReviewerVersionAndRuntimeModeFingerprintOrderByGenerationDescCreatedAtDesc(
             UUID trajectoryId,
             String reviewerVersion,
             String runtimeModeFingerprint
     );
+
+    /** Compatibility alias; generations require deterministic latest-first lookup. */
+    default Mono<PostRunReviewRecord> findByTrajectoryIdAndReviewerVersionAndRuntimeModeFingerprint(
+            UUID trajectoryId,
+            String reviewerVersion,
+            String runtimeModeFingerprint
+    ) {
+        return findFirstByTrajectoryIdAndReviewerVersionAndRuntimeModeFingerprintOrderByGenerationDescCreatedAtDesc(
+                trajectoryId,
+                reviewerVersion,
+                runtimeModeFingerprint
+        );
+    }
 
     Flux<PostRunReviewRecord> findAllByOrderByCreatedAtDesc();
 

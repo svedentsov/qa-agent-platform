@@ -14,16 +14,23 @@ import com.svedentsov.qa.orchestration.runtime.AgentRuntimeService;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeTraceEvent;
 import com.svedentsov.qa.orchestration.runtime.AgentTurnContextBuilder;
 import com.svedentsov.qa.orchestration.runtime.trajectory.AgentRuntimeTrajectoryService;
+import com.svedentsov.qa.orchestration.determinism.OrchestrationIdSource;
+import com.svedentsov.qa.orchestration.determinism.OrchestrationTimeSource;
+import com.svedentsov.qa.orchestration.determinism.SystemOrchestrationIdSource;
+import com.svedentsov.qa.orchestration.determinism.SystemOrchestrationTimeSource;
+import com.svedentsov.qa.orchestration.observability.OrchestrationTelemetry;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
+import reactor.core.publisher.Flux;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -42,6 +49,16 @@ public class AgentTaskDispatcher {
     private final ObjectMapper objectMapper;
     @Nullable
     private final AgentRuntimeTrajectoryService trajectoryService;
+    private final OrchestrationTimeSource timeSource;
+    private final OrchestrationIdSource idSource;
+    private final List<AgentTaskExecutionHandler> executionHandlers;
+    private final List<AgentTaskExecutionResultHandler> resultHandlers;
+    private OrchestrationTelemetry telemetry = OrchestrationTelemetry.noop();
+
+    @Autowired(required = false)
+    void configureTelemetry(OrchestrationTelemetry telemetry) {
+        this.telemetry = telemetry == null ? OrchestrationTelemetry.noop() : telemetry;
+    }
 
     @Autowired
     public AgentTaskDispatcher(
@@ -50,7 +67,11 @@ public class AgentTaskDispatcher {
             AgentTurnContextBuilder contextBuilder,
             AgentTaskResultReentryService resultReentryService,
             ObjectMapper objectMapper,
-            @Nullable AgentRuntimeTrajectoryService trajectoryService
+            @Nullable AgentRuntimeTrajectoryService trajectoryService,
+            OrchestrationTimeSource timeSource,
+            OrchestrationIdSource idSource,
+            List<AgentTaskExecutionHandler> executionHandlers,
+            List<AgentTaskExecutionResultHandler> resultHandlers
     ) {
         this.boardService = boardService;
         this.runtimeService = runtimeService;
@@ -58,6 +79,39 @@ public class AgentTaskDispatcher {
         this.resultReentryService = resultReentryService;
         this.objectMapper = objectMapper;
         this.trajectoryService = trajectoryService;
+        this.timeSource = timeSource;
+        this.idSource = idSource;
+        this.executionHandlers = List.copyOf(executionHandlers == null ? List.of() : executionHandlers);
+        this.resultHandlers = List.copyOf(resultHandlers == null ? List.of() : resultHandlers);
+    }
+
+    public AgentTaskDispatcher(
+            AgentTaskBoardService boardService,
+            AgentRuntimeService runtimeService,
+            AgentTurnContextBuilder contextBuilder,
+            AgentTaskResultReentryService resultReentryService,
+            ObjectMapper objectMapper,
+            @Nullable AgentRuntimeTrajectoryService trajectoryService,
+            OrchestrationTimeSource timeSource,
+            OrchestrationIdSource idSource,
+            List<AgentTaskExecutionResultHandler> resultHandlers
+    ) {
+        this(boardService, runtimeService, contextBuilder, resultReentryService, objectMapper,
+                trajectoryService, timeSource, idSource, List.of(), resultHandlers);
+    }
+
+    public AgentTaskDispatcher(
+            AgentTaskBoardService boardService,
+            AgentRuntimeService runtimeService,
+            AgentTurnContextBuilder contextBuilder,
+            AgentTaskResultReentryService resultReentryService,
+            ObjectMapper objectMapper,
+            @Nullable AgentRuntimeTrajectoryService trajectoryService,
+            OrchestrationTimeSource timeSource,
+            OrchestrationIdSource idSource
+    ) {
+        this(boardService, runtimeService, contextBuilder, resultReentryService, objectMapper,
+                trajectoryService, timeSource, idSource, List.of(), List.of());
     }
 
     public AgentTaskDispatcher(
@@ -67,11 +121,24 @@ public class AgentTaskDispatcher {
             AgentTaskResultReentryService resultReentryService,
             ObjectMapper objectMapper
     ) {
-        this(boardService, runtimeService, contextBuilder, resultReentryService, objectMapper, null);
+        this(boardService, runtimeService, contextBuilder, resultReentryService, objectMapper, null,
+                new SystemOrchestrationTimeSource(), new SystemOrchestrationIdSource());
+    }
+
+    public AgentTaskDispatcher(
+            AgentTaskBoardService boardService,
+            AgentRuntimeService runtimeService,
+            AgentTurnContextBuilder contextBuilder,
+            AgentTaskResultReentryService resultReentryService,
+            ObjectMapper objectMapper,
+            @Nullable AgentRuntimeTrajectoryService trajectoryService
+    ) {
+        this(boardService, runtimeService, contextBuilder, resultReentryService, objectMapper, trajectoryService,
+                new SystemOrchestrationTimeSource(), new SystemOrchestrationIdSource());
     }
 
     public Mono<AgentTask> runNext(UUID boardId, String workerId, Duration leaseTtl) {
-        return boardService.reclaimStaleLeases(Instant.now())
+        return boardService.reclaimStaleLeases(timeSource.now())
                 .then(boardService.claimNext(boardId, workerId, leaseTtl)
                         .flatMap(claim -> runClaim(claim, leaseTtl)));
     }
@@ -82,7 +149,7 @@ public class AgentTaskDispatcher {
             Duration leaseTtl,
             AgentRuntimeIsolationEnvelope isolationEnvelope
     ) {
-        return boardService.reclaimStaleLeases(Instant.now())
+        return boardService.reclaimStaleLeases(timeSource.now())
                 .then(boardService.claimNext(boardId, workerId, leaseTtl, isolationEnvelope)
                         .flatMap(claim -> runClaim(claim, leaseTtl)));
     }
@@ -93,40 +160,116 @@ public class AgentTaskDispatcher {
         }
         UUID taskId = claim.task().getId();
         String workerId = AgentTaskBoardDefaults.workerId(claim.lease().getWorkerId());
+        Long fencingToken = claim.lease().getFencingToken();
         Duration effectiveLeaseTtl = leaseTtl == null || leaseTtl.isZero() || leaseTtl.isNegative()
                 ? Duration.ofMinutes(5)
                 : leaseTtl;
-        return boardService.heartbeat(taskId, workerId, effectiveLeaseTtl)
-                .then(boardService.markRunning(taskId, workerId))
-                .flatMap(task -> runTask(task, workerId))
+        Mono<AgentTaskLease> heartbeat = fencingToken == null
+                ? boardService.heartbeat(taskId, workerId, effectiveLeaseTtl)
+                : boardService.heartbeat(taskId, workerId, fencingToken, effectiveLeaseTtl);
+        Mono<AgentTask> running = fencingToken == null
+                ? boardService.markRunning(taskId, workerId)
+                : boardService.markRunning(taskId, workerId, fencingToken);
+        Mono<AgentTask> execution = heartbeat
+                .then(running)
+                .flatMap(task -> runTask(task, workerId, fencingToken, effectiveLeaseTtl))
                 .onErrorResume(error -> {
+                    if (error instanceof AgentTaskResultPersistenceException) {
+                        return Mono.error(error);
+                    }
                     String reason = errorMessage(error);
                     Map<String, Object> payload = failurePayload(claim.task(), workerId, error);
-                    return boardService.fail(taskId, workerId, reason, payload)
+                    Mono<AgentTask> failure = resultHandler(claim.task())
+                            .map(handler -> handler.persistFailure(
+                                    claim.task(), workerId, fencingToken, error, payload))
+                            .orElseGet(() -> fencingToken == null
+                                    ? boardService.fail(taskId, workerId, reason, payload)
+                                    : boardService.fail(taskId, workerId, fencingToken, reason, payload));
+                    return failure
                             .flatMap(failed -> recordTerminalFailureTrajectory(failed, claim.task(), workerId, payload, reason)
                                     .thenReturn(failed));
                 });
+        return telemetry.observeMono(OrchestrationTelemetry.Operation.TASK_RUN, taskId.toString(), execution);
     }
 
-    private Mono<AgentTask> runTask(AgentTask task, String workerId) {
+    private Mono<AgentTask> runTask(
+            AgentTask task,
+            String workerId,
+            Long fencingToken,
+            Duration leaseTtl
+    ) {
+        Mono<AgentRuntimeResult> runtimeResult = executionHandler(task)
+                .map(handler -> handler.execute(task, workerId))
+                .orElseGet(() -> genericExecution(task, workerId));
+        Mono<AgentTask> execution = runtimeResult
+                .flatMap(result -> persistResult(task, workerId, fencingToken, result));
+        return runWithLeaseHeartbeat(task, workerId, fencingToken, leaseTtl, execution);
+    }
+
+    private Mono<AgentRuntimeResult> genericExecution(AgentTask task, String workerId) {
         UniversalRequest request = request(task);
         AgentTaskInputPayload inputPayload = inputPayload(task);
         return contextBuilder.build(request)
                 .map(context -> withTaskMetadata(context, task, workerId, inputPayload))
-                .flatMap(context -> runtimeService.run(request, context, task.getId()))
-                .flatMap(result -> persistResult(task, workerId, result));
+                .flatMap(context -> runtimeService.run(request, context, task.getId()));
     }
 
-    private Mono<AgentTask> persistResult(AgentTask task, String workerId, AgentRuntimeResult result) {
+    private Optional<AgentTaskExecutionHandler> executionHandler(AgentTask task) {
+        List<AgentTaskExecutionHandler> matches = executionHandlers.stream()
+                .filter(handler -> handler.supports(task))
+                .toList();
+        if (matches.size() > 1) {
+            throw new IllegalStateException("Multiple typed task execution handlers matched one task");
+        }
+        return matches.stream().findFirst();
+    }
+
+    private <T> Mono<T> runWithLeaseHeartbeat(
+            AgentTask task,
+            String workerId,
+            Long fencingToken,
+            Duration leaseTtl,
+            Mono<T> execution
+    ) {
+        Duration effectiveTtl = leaseTtl == null || leaseTtl.isZero() || leaseTtl.isNegative()
+                ? Duration.ofMinutes(5)
+                : leaseTtl;
+        Duration interval = effectiveTtl.dividedBy(3);
+        if (interval.compareTo(Duration.ofSeconds(1)) < 0) {
+            interval = Duration.ofSeconds(1);
+        }
+        Flux<T> leaseGuard = Flux.interval(interval, interval)
+                .concatMap(ignored -> fencingToken == null
+                        ? boardService.heartbeat(task.getId(), workerId, effectiveTtl)
+                        : boardService.heartbeat(task.getId(), workerId, fencingToken, effectiveTtl))
+                .thenMany(Flux.never());
+        return Flux.merge(execution.flux(), leaseGuard).next()
+                .switchIfEmpty(Mono.error(new IllegalStateException(
+                        "Agent runtime completed without a durable task result")));
+    }
+
+    private Mono<AgentTask> persistResult(AgentTask task, String workerId, Long fencingToken, AgentRuntimeResult result) {
         AgentTaskExecutionResultPayload payload = resultPayload(task, workerId, result);
         Map<String, Object> payloadMap = payload.toMap();
+        Optional<AgentTaskExecutionResultHandler> specialized = resultHandler(task);
+        if (specialized.isPresent()) {
+            return specialized.get().persistResult(task, workerId, fencingToken, result, payloadMap)
+                    .flatMap(saved -> result != null && result.completed()
+                            ? resultReentryService.publish(task, workerId, result, payload).thenReturn(saved)
+                            : recordTerminalFailureTrajectory(
+                                    saved, task, workerId, payloadMap,
+                                    "Agent runtime did not produce a verified workspace result.")
+                            .thenReturn(saved));
+        }
         if (result == null || !result.completed()) {
-            return boardService.fail(
-                    task.getId(),
-                    workerId,
-                    "Агентский режим не сформировал сохраняемый результат для доски задач.",
-                    payloadMap
-            ).flatMap(failed -> recordTerminalFailureTrajectory(
+            Mono<AgentTask> failure = fencingToken == null
+                    ? boardService.fail(
+                            task.getId(), workerId,
+                            "Агентский режим не сформировал сохраняемый результат для доски задач.", payloadMap)
+                    : boardService.fail(
+                            task.getId(), workerId, fencingToken,
+                            "Агентский режим не сформировал сохраняемый результат для доски задач.", payloadMap);
+            return failure.flatMap(failed -> recordTerminalFailureTrajectory(
                     failed,
                     task,
                     workerId,
@@ -134,8 +277,15 @@ public class AgentTaskDispatcher {
                     "Agent runtime did not produce a persisted task board result."
             ).thenReturn(failed));
         }
-        return boardService.complete(task.getId(), workerId, payloadMap)
+        Mono<AgentTask> completion = fencingToken == null
+                ? boardService.complete(task.getId(), workerId, payloadMap)
+                : boardService.complete(task.getId(), workerId, fencingToken, payloadMap);
+        return completion
                 .flatMap(completed -> resultReentryService.publish(task, workerId, result, payload).thenReturn(completed));
+    }
+
+    private Optional<AgentTaskExecutionResultHandler> resultHandler(AgentTask task) {
+        return resultHandlers.stream().filter(handler -> handler.supports(task)).findFirst();
     }
 
     private Mono<Void> recordTerminalFailureTrajectory(
@@ -156,7 +306,7 @@ public class AgentTaskDispatcher {
         return trajectoryService.recordTurnBestEffort(
                 sessionId,
                 null,
-                UUID.randomUUID(),
+                idSource.next("task-dispatcher-trace"),
                 savedTask.getId(),
                 InteractionMode.AGENT,
                 AgentRuntimeRedactor.redactText(inputQuery(originalTask)),
@@ -184,7 +334,7 @@ public class AgentTaskDispatcher {
         Map<String, Object> event = new LinkedHashMap<>();
         event.put("event", AgentRuntimeTraceEvent.AGENT_TASK_BOARD_RESULT_REENTERED);
         event.put("message", "Task board terminal failure recorded for post-run review.");
-        event.put("timestamp", Instant.now().toString());
+        event.put("timestamp", timeSource.now().toString());
         event.put("details", details);
         return event;
     }
@@ -203,11 +353,29 @@ public class AgentTaskDispatcher {
     }
 
     private AgentTaskExecutionResultPayload resultPayload(AgentTask task, String workerId, AgentRuntimeResult result) {
-        return AgentTaskExecutionResultPayload.fromResult(task, workerId, result);
+        return AgentTaskExecutionResultPayload.fromResult(task, workerId, result, timeSource.now());
     }
 
     private Map<String, Object> failurePayload(AgentTask task, String workerId, Throwable error) {
-        return AgentTaskExecutionResultPayload.fromFailure(task, workerId, error, errorMessage(error)).toMap();
+        Map<String, Object> payload = new LinkedHashMap<>(AgentTaskExecutionResultPayload
+                .fromFailure(task, workerId, error, errorMessage(error), timeSource.now())
+                .toMap());
+        codedFailure(error).ifPresent(failure -> {
+            payload.put("failureCode", failure.failureCode());
+            payload.put("evaluationDisposition", failure.disposition().name());
+        });
+        return Map.copyOf(payload);
+    }
+
+    private Optional<AgentTaskExecutionHandler.Failure> codedFailure(Throwable error) {
+        Throwable current = error;
+        while (current != null) {
+            if (current instanceof AgentTaskExecutionHandler.Failure failure) {
+                return Optional.of(failure);
+            }
+            current = current.getCause();
+        }
+        return Optional.empty();
     }
 
     private UUID explicitSessionId(AgentTask task) {

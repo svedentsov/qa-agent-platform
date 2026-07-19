@@ -2,9 +2,13 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { api, SystemSettingsMap } from '../../../api';
+import { useAuthStore } from '../../../state/useUserStore';
+import { canUseAdminControlPlane, PERMISSIONS } from '../../iam/permissions/permissionSelectors';
 
 export function useSettingsLogic() {
     const queryClient = useQueryClient();
+    const currentUser = useAuthStore((state) => state.user);
+    const mayReadSystemSettings = canUseAdminControlPlane(currentUser, PERMISSIONS.SYSTEM_SETTINGS_VIEW);
     const [draftSettings, setDraftSettings] = useState<SystemSettingsMap>({});
     const [isDirty, setIsDirty] = useState(false);
 
@@ -12,6 +16,7 @@ export function useSettingsLogic() {
         queryKey: ['systemSettings'],
         queryFn: api.getSystemSettings,
         staleTime: 0,
+        enabled: mayReadSystemSettings,
     });
 
     useEffect(() => {
@@ -38,7 +43,7 @@ export function useSettingsLogic() {
     });
 
     const updateLocalSetting = useCallback((key: string, value: string) => {
-        if (!serverSettings) return;
+        if (!serverSettings || !mayReadSystemSettings) return;
 
         setDraftSettings(prev => {
             const newState = { ...prev, [key]: value };
@@ -48,10 +53,10 @@ export function useSettingsLogic() {
             setIsDirty(hasChanges);
             return newState;
         });
-    }, [serverSettings]);
+    }, [mayReadSystemSettings, serverSettings]);
 
     const saveChanges = useCallback(() => {
-        if (!serverSettings) return;
+        if (!serverSettings || !mayReadSystemSettings) return;
 
         const changes: SystemSettingsMap = {};
         Object.keys(draftSettings).forEach(key => {
@@ -65,7 +70,7 @@ export function useSettingsLogic() {
         } else {
             setIsDirty(false);
         }
-    }, [draftSettings, serverSettings, saveMutation]);
+    }, [draftSettings, mayReadSystemSettings, serverSettings, saveMutation]);
 
     const cancelChanges = useCallback(() => {
         if (serverSettings) {

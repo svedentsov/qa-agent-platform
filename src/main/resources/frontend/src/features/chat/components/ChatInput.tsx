@@ -8,6 +8,7 @@ import { api } from '@/api';
 import { ScrollOverlay } from '@/components/scroll';
 import { useClickOutside } from '@/hooks/useClickOutside';
 import { ChatAgentMention, ChatInteractionMode, PromptUsage } from '@/types';
+import type { FileDto } from '@/features/knowledge/types/fileApiTypes';
 import { PromptVariableDialog } from './PromptVariableDialog';
 import { PromptPickerMenu } from './PromptPickerMenu';
 import { ChatInputContextPills } from './ChatInputContextPills';
@@ -38,6 +39,9 @@ interface ChatInputProps {
     onCancelRuntime: () => boolean | Promise<boolean>;
     onResumeRuntime: () => boolean | Promise<boolean>;
     onUpload: (file: File) => void;
+    uploadFailures: Array<{ id: string; fileName: string; error: string }>;
+    onRetryUpload: (uploadId: string) => void;
+    onDismissUpload: (uploadId: string) => void;
     onToggleFileSelection: (fileId: string) => void;
     isLoading: boolean;
     isUploading: boolean;
@@ -47,37 +51,63 @@ interface ChatInputProps {
 }
 
 const CHAT_INPUT_PLACEHOLDER = 'Спросите что угодно или введите @, чтобы добавить контекст';
-const STOP_AFTER_SUBMIT_GUARD_MS = 750;
+const FILE_PICKER_PAGE_SIZE = 20;
 
 export const ChatInput: FC<ChatInputProps> = (props) => {
     const {
         onSendMessage, onStopGenerating, onRequestRuntimeStatus, onSteerRuntime, onApproveRuntime, onRejectRuntime,
         onCancelRuntime, onResumeRuntime, onUpload, onToggleFileSelection, isLoading, isUploading,
-        selectedFileIds, onClearSelection, layoutMode
+        uploadFailures, onRetryUpload, onDismissUpload, selectedFileIds, onClearSelection, layoutMode
     } = props;
 
     const modelSelectorRef = useRef<HTMLDivElement>(null);
     const fileSelectorRef = useRef<HTMLDivElement>(null);
     const toolbarRowRef = useRef<HTMLDivElement>(null);
     const runtimeControlMenuRef = useRef<HTMLDivElement>(null);
-    const lastSubmitClickAtRef = useRef<number>(0);
     const [selectedModelName, setSelectedModelName] = useState(readStoredModelName);
     const [isModelMenuOpen, setIsModelMenuOpen] = useState(false);
     const [isFileMenuOpen, setIsFileMenuOpen] = useState(false);
     const [isRuntimeControlMenuOpen, setIsRuntimeControlMenuOpen] = useState(false);
+    const [fileSearchQuery, setFileSearchQuery] = useState('');
+    const [filePage, setFilePage] = useState(0);
+    const [knownFiles, setKnownFiles] = useState<FileDto[]>([]);
     const { data: models = [], isLoading: isModelsLoading, isError: isModelsError } = useQuery({
         queryKey: ['models'],
         queryFn: api.getModels,
         staleTime: 30_000,
     });
-    const filesQueryKey = useMemo(() => ['files', 0, 20, { id: 'createdAt', desc: true }, ''] as const, []);
+    const filesQueryKey = useMemo(
+        () => ['files', filePage, FILE_PICKER_PAGE_SIZE, { id: 'createdAt', desc: true }, fileSearchQuery] as const,
+        [filePage, fileSearchQuery],
+    );
     const { data: filesData } = useQuery({
         queryKey: filesQueryKey,
-        queryFn: () => api.getFiles({ page: 0, size: 20, sort: 'createdAt', direction: 'DESC', query: '' }),
+        queryFn: () => api.getFiles({
+            page: filePage,
+            size: FILE_PICKER_PAGE_SIZE,
+            sort: 'createdAt',
+            direction: 'DESC',
+            query: fileSearchQuery,
+        }),
         staleTime: 30_000,
+        refetchInterval: (query) => query.state.data?.content.some(file =>
+            file.source && !['READY', 'FAILED', 'QUARANTINED', 'DELETED'].includes(file.source.status)
+        ) ? 1_000 : false,
     });
     const recentFiles = filesData?.content || [];
-    const attachedFiles = recentFiles.filter(f => selectedFileIds.has(f.id));
+    useEffect(() => {
+        if (recentFiles.length === 0) return;
+        setKnownFiles(current => {
+            const merged = new Map(current.map(file => [file.id, file]));
+            recentFiles.forEach(file => merged.set(file.id, file));
+            return [...merged.values()];
+        });
+    }, [filesData]);
+    const attachedFiles = useMemo(() => {
+        const merged = new Map(knownFiles.map(file => [file.id, file]));
+        recentFiles.forEach(file => merged.set(file.id, file));
+        return [...merged.values()].filter(file => selectedFileIds.has(file.id));
+    }, [knownFiles, recentFiles, selectedFileIds]);
     const chatModels = useMemo(() => models.filter(isChatCapableModel), [models]);
     const modelOptions = useMemo<ModelOption[]>(() => [
         AUTO_MODEL_OPTION,
@@ -220,14 +250,9 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
     }, [editorRef]);
 
     const handlePrimaryActionClick = useCallback(() => {
-        const now = Date.now();
         if (isStreaming) {
-            if (now - lastSubmitClickAtRef.current < STOP_AFTER_SUBMIT_GUARD_MS) {
-                return;
-            }
             onStopGenerating();
         } else {
-            lastSubmitClickAtRef.current = now;
             submitMessage();
         }
         syncResizableInputStateSoon();
@@ -391,6 +416,7 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
                                 <div
                                     ref={editorRef}
                                     className={editableAreaClassName}
+                                    data-testid="chat-composer"
                                     contentEditable={true}
                                     onInput={handleEditorInput}
                                     onPaste={handleEditorPaste}
@@ -419,6 +445,14 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
                                 setIsFileMenuOpen={setIsFileMenuOpen}
                                 isLoading={isLoading}
                                 recentFiles={recentFiles}
+                                searchQuery={fileSearchQuery}
+                                onSearchQueryChange={(query) => {
+                                    setFileSearchQuery(query);
+                                    setFilePage(0);
+                                }}
+                                page={filesData?.number ?? filePage}
+                                totalPages={filesData?.totalPages ?? 1}
+                                onPageChange={setFilePage}
                                 selectedFileIds={selectedFileIds}
                                 onToggleFileSelection={onToggleFileSelection}
                             />
@@ -428,7 +462,7 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
                                     agentMentionCount={agentMentionCount}
                                     knowledgeMentionCount={knowledgeMentionCount}
                                     promptUsageCount={promptUsageCount}
-                                    onClearSelection={onClearSelection}
+                                    onRemoveFile={onToggleFileSelection}
                                 />
                             )}
                             <div className={styles.toolbarSpacer} />
@@ -483,6 +517,35 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
                         </div>
                     </div>
                 </div>
+
+                {uploadFailures.length > 0 && (
+                    <div className={styles.uploadFailureList} aria-label="Ошибки загрузки файлов">
+                        {uploadFailures.map(failure => (
+                            <div key={failure.id} className={styles.uploadFailureItem} role="alert">
+                                <div className={styles.uploadFailureText}>
+                                    <strong>{failure.fileName}</strong>
+                                    <span>{failure.error}</span>
+                                </div>
+                                <div className={styles.uploadFailureActions}>
+                                    <button
+                                        type="button"
+                                        onClick={() => onRetryUpload(failure.id)}
+                                        aria-label={`Повторить загрузку файла ${failure.fileName}`}
+                                    >
+                                        Повторить
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => onDismissUpload(failure.id)}
+                                        aria-label={`Убрать ошибку загрузки файла ${failure.fileName}`}
+                                    >
+                                        Убрать
+                                    </button>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                )}
 
                 {mentionState.isOpen && (
                     <div className={styles.mentionMenu} role="menu">
@@ -556,7 +619,7 @@ export const ChatInput: FC<ChatInputProps> = (props) => {
                 onApply={renderPendingPrompt}
             />
 
-            <input type="file" ref={fileInputRef} onChange={(e) => {
+            <input type="file" ref={fileInputRef} data-testid="chat-upload-input" aria-label="Выбрать файл для загрузки" onChange={(e) => {
                 const file = e.target.files?.[0];
                 if (file) onUpload(file);
                 e.target.value = '';

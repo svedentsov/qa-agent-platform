@@ -140,9 +140,9 @@ public class HumanInTheLoopGateAgent implements ToolAgent {
         log.debug("HumanInTheLoopGate: проверка статуса запроса {}", approvalId);
 
         return approvalRepository.findByIdAsUuid(approvalId)
-                .map(approval -> {
+                .flatMap(approval -> {
                     if (approval.getStatus() == ApprovalStatus.APPROVED) {
-                        return new AgentResult(
+                        return Mono.just(new AgentResult(
                                 getName(),
                                 AgentResult.Status.SUCCESS,
                                 "Действие утверждено: " + approval.getActionToApprove(),
@@ -152,9 +152,9 @@ public class HumanInTheLoopGateAgent implements ToolAgent {
                                         "approvedBy", approval.getApprovedBy() != null ? approval.getApprovedBy() : "",
                                         "approvedAt", approval.getApprovedAt() != null ? approval.getApprovedAt().toString() : ""
                                 )
-                        );
+                        ));
                     } else if (approval.getStatus() == ApprovalStatus.REJECTED) {
-                        return new AgentResult(
+                        return Mono.just(new AgentResult(
                                 getName(),
                                 AgentResult.Status.FAILURE,
                                 "Действие отклонено: " + approval.getActionToApprove(),
@@ -164,13 +164,10 @@ public class HumanInTheLoopGateAgent implements ToolAgent {
                                         "rejectedBy", approval.getRejectedBy() != null ? approval.getRejectedBy() : "",
                                         "rejectionReason", approval.getRejectionReason() != null ? approval.getRejectionReason() : ""
                                 )
-                        );
+                        ));
                     } else if (approval.getStatus() == ApprovalStatus.EXPIRED ||
                             Instant.now().isAfter(approval.getExpiresAt())) {
-                        // Обновляем статус на EXPIRED
-                        approvalRepository.updateStatusByUuid(approval.getId(), ApprovalStatus.EXPIRED.name()).subscribe();
-
-                        return new AgentResult(
+                        AgentResult expired = new AgentResult(
                                 getName(),
                                 AgentResult.Status.FAILURE,
                                 "Время ожидания утверждения истекло",
@@ -179,8 +176,10 @@ public class HumanInTheLoopGateAgent implements ToolAgent {
                                         "status", ApprovalStatus.EXPIRED.name()
                                 )
                         );
+                        return approvalRepository.expirePendingByUuid(approval.getId())
+                                .thenReturn(expired);
                     } else {
-                        return new AgentResult(
+                        return Mono.just(new AgentResult(
                                 getName(),
                                 AgentResult.Status.PENDING,
                                 "Ожидание утверждения...",
@@ -189,7 +188,7 @@ public class HumanInTheLoopGateAgent implements ToolAgent {
                                         "status", ApprovalStatus.PENDING.name(),
                                         "expiresAt", approval.getExpiresAt().toString()
                                 )
-                        );
+                        ));
                     }
                 })
                 .switchIfEmpty(Mono.just(new AgentResult(

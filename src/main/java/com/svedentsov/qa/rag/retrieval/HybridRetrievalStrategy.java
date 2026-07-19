@@ -39,8 +39,8 @@ public class HybridRetrievalStrategy {
         @Nullable Filter.Expression businessFilter) {
 
         if (processedQueries == null || processedQueries.primaryQuery().isBlank()) {
-            knowledgeGapService.recordGap(originalQuery).subscribe();
-            return Mono.just(List.of());
+            return Mono.defer(() -> knowledgeGapService.recordGap(originalQuery)
+                    .thenReturn(List.<Document>of()));
         }
 
         return rbacFilterBuilder.buildSecureFilter(businessFilter)
@@ -65,22 +65,23 @@ public class HybridRetrievalStrategy {
                     });
             })
             .collectList()
-            .map(listOfLists -> {
+            .flatMap(listOfLists -> {
                 int totalRaw = listOfLists.stream().mapToInt(List::size).sum();
                 metricService.recordRetrievedDocumentsCount(totalRaw);
 
                 if (totalRaw == 0) {
                     log.warn("Гибридный поиск не вернул результатов ни из одного источника.");
-                    knowledgeGapService.recordGap(originalQuery).subscribe();
-                    return List.<Document>of();
+                    return knowledgeGapService.recordGap(originalQuery)
+                            .thenReturn(List.<Document>of());
                 }
 
                 List<Document> fusedDocs = fusionService.reciprocalRankFusion(listOfLists);
 
                 if (fusedDocs.isEmpty()) {
-                    knowledgeGapService.recordGap(originalQuery).subscribe();
+                    return knowledgeGapService.recordGap(originalQuery)
+                            .thenReturn(fusedDocs);
                 }
-                return fusedDocs;
+                return Mono.just(fusedDocs);
             });
     }
 }

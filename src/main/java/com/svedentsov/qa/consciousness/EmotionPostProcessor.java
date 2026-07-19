@@ -22,9 +22,9 @@ public class EmotionPostProcessor implements RagPostProcessor {
 
     @Override
     public CompletableFuture<Void> process(RagProcessingContext context) {
-        if (context.documents() == null || context.documents().isEmpty()) {
-            emotionStateService.recordEvent(CoreEmotionStateService.EmotionEvent.KNOWLEDGE_GAP).subscribe();
-        }
+        Mono<Void> knowledgeGap = context.documents() == null || context.documents().isEmpty()
+                ? emotionStateService.recordEvent(CoreEmotionStateService.EmotionEvent.KNOWLEDGE_GAP)
+                : Mono.empty();
 
         Mono<Void> feedbackMono = feedbackLogRepository.findByRequestId(context.requestId())
                 .flatMap(feedback -> {
@@ -35,7 +35,6 @@ public class EmotionPostProcessor implements RagPostProcessor {
                     return emotionStateService.recordEvent(event);
                 });
 
-        return feedbackMono.toFuture().thenAccept(v -> {
-        });
+        return knowledgeGap.then(feedbackMono).toFuture();
     }
 }

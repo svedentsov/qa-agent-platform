@@ -5,13 +5,20 @@ import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.orchestration.config.AgentWorkflowProperties;
 import com.svedentsov.qa.orchestration.dto.UniversalResponse;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeFailedException;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeDeadlineExceededException;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeCorrelationIds;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeResult;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeStatus;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeTraceEvent;
+import com.svedentsov.qa.orchestration.runtime.source.SourceFailureCode;
+import com.svedentsov.qa.orchestration.runtime.source.SourceResolutionException;
 import com.svedentsov.qa.shared.task.TaskLifecycleService;
 import org.junit.jupiter.api.Test;
 import reactor.test.StepVerifier;
 import reactor.util.context.Context;
 
 import java.util.ArrayList;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -214,6 +221,54 @@ class AgentWorkflowTraceSupportTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void deadlineExceptionTraceIsTypedAndSecretFree() {
+        AgentWorkflowTraceSupport support = support();
+        Instant deadline = Instant.parse("2026-07-10T10:00:30Z");
+
+        List<Map<String, Object>> trace = support.runtimeExceptionTrace(
+                new AgentRuntimeDeadlineExceededException(deadline, "assistant-persistence")
+        );
+
+        assertThat(trace).singleElement().satisfies(event -> {
+            assertThat(event).containsEntry("event", AgentRuntimeTraceEvent.AGENT_RUNTIME_FINAL_ANSWER);
+            Map<String, Object> details = (Map<String, Object>) event.get("details");
+            assertThat(details)
+                    .containsEntry("runtimeStatus", AgentRuntimeStatus.TIMEOUT.name())
+                    .containsEntry("failureCode", "AGENT_RUNTIME_DEADLINE_EXCEEDED")
+                    .containsEntry("absoluteDeadline", true)
+                    .containsEntry("deadlineAt", deadline.toString())
+                    .containsEntry("remainingDurationMs", 0L)
+                    .containsEntry("timeoutStage", "assistant-persistence");
+        });
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void sourceFailureTraceExposesOpaquePublicCodeWithoutAuditIdentity() {
+        AgentWorkflowTraceSupport support = support();
+        UUID foreignFileId = UUID.randomUUID();
+        SourceResolutionException error = new SourceResolutionException(
+                SourceFailureCode.SOURCE_FORBIDDEN,
+                foreignFileId
+        );
+
+        List<Map<String, Object>> trace = support.runtimeExceptionTrace(error);
+
+        assertThat(trace).singleElement().satisfies(event -> {
+            assertThat(event)
+                    .containsEntry("event", "agent_source_resolution_failed")
+                    .containsEntry("message", SourceFailureCode.SOURCE_NOT_FOUND.publicMessage());
+            Map<String, Object> details = (Map<String, Object>) event.get("details");
+            assertThat(details)
+                    .containsEntry("failureCode", "SOURCE_NOT_FOUND")
+                    .containsEntry("retryable", false)
+                    .doesNotContainKeys("internalCode", "sourceId", "storageUri", "filePath");
+            assertThat(event.toString()).doesNotContain(foreignFileId.toString());
+        });
+    }
+
+    @Test
     void cancellationTraceIsNotDuplicatedAfterTerminalRuntimeControlEvent() {
         AgentWorkflowTraceSupport support = support();
         List<Map<String, Object>> taskTrace = List.of(Map.of(
@@ -240,9 +295,92 @@ class AgentWorkflowTraceSupportTest {
 
         assertThat(trace).containsExactly(Map.of(
                 "event", "runtime.cancelled",
+                "title", "stopped",
                 "message", "stopped",
                 "details", Map.of("status", "CANCELLED")
         ));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void terminalStatusEnvelopeSurvivesWhenDetailedTraceIsDisabled() {
+        AgentWorkflowProperties properties = new AgentWorkflowProperties();
+        properties.setEmitTrace(false);
+        properties.setTrajectoryEnabled(false);
+        AgentWorkflowTraceSupport support = new AgentWorkflowTraceSupport(properties, null);
+        AgentRuntimeResult result = new AgentRuntimeResult(
+                "Частичный ответ",
+                true,
+                List.of(),
+                List.of(),
+                AgentRuntimeStatus.TIMEOUT,
+                java.util.List.of()
+        );
+
+        List<Map<String, Object>> runtimeTrace = support.runtimeTracePayload(result);
+        List<Map<String, Object>> merged = support.mergeTrace(
+                List.of(Map.of("event", "route_decided")),
+                runtimeTrace
+        );
+
+        assertThat(runtimeTrace).hasSize(1);
+        assertThat(merged).hasSize(1);
+        Map<String, Object> details = (Map<String, Object>) merged.getFirst().get("details");
+        assertThat(details)
+                .containsEntry("runtimeStatus", "TIMEOUT")
+                .containsEntry("runtimeSuccessful", false)
+                .containsEntry("runtimeTerminal", true);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void finalAndStatusEventsKeepRunCorrelationWithoutErasingPairedToolCall() {
+        AgentWorkflowTraceSupport support = support();
+        UUID sessionId = UUID.randomUUID();
+        UUID branchId = UUID.randomUUID();
+        UUID turnId = UUID.randomUUID();
+        AgentRuntimeCorrelationIds base = AgentRuntimeCorrelationIds.forAcceptedTurn(
+                new AgentRuntimeCorrelationIds.AcceptedTurnCoordinates(
+                        new AgentRuntimeCorrelationIds.SessionId(sessionId),
+                        new AgentRuntimeCorrelationIds.BranchId(branchId),
+                        new AgentRuntimeCorrelationIds.TurnId(turnId)
+                ),
+                new AgentRuntimeCorrelationIds.TaskId(UUID.randomUUID()),
+                new AgentRuntimeCorrelationIds.RunId(UUID.randomUUID()),
+                null,
+                null
+        );
+        AgentRuntimeCorrelationIds call = base.withNewToolCallId();
+        List<Map<String, Object>> trace = List.of(
+                Map.of(
+                        "event", AgentRuntimeTraceEvent.AGENT_RUNTIME_DECISION,
+                        "details", call.enrichTraceDetails(Map.of("type", "CALL_RAG"))
+                ),
+                Map.of(
+                        "event", AgentRuntimeTraceEvent.AGENT_RUNTIME_FINAL_ANSWER,
+                        "details", Map.of("status", "FAILED")
+                )
+        );
+
+        List<Map<String, Object>> correlated = support.ensureRuntimeStatusTrace(
+                trace,
+                AgentRuntimeStatus.FAILED,
+                "failed",
+                base
+        );
+
+        assertThat(correlated).allSatisfy(event -> {
+            Map<String, Object> details = (Map<String, Object>) event.get("details");
+            assertThat(details).containsAllEntriesOf(base.toTraceMap());
+        });
+        Map<String, Object> decisionDetails = (Map<String, Object>) correlated.getFirst().get("details");
+        assertThat(decisionDetails).containsEntry("toolCallId", call.toolCallId().toString());
+        Map<String, Object> finalDetails = (Map<String, Object>) correlated.get(1).get("details");
+        assertThat(finalDetails).doesNotContainKey("toolCallId");
+        Map<String, Object> terminalDetails = (Map<String, Object>) correlated.getLast().get("details");
+        assertThat(terminalDetails)
+                .containsEntry("runtimeStatus", "FAILED")
+                .doesNotContainKey("toolCallId");
     }
 
     private AgentWorkflowTraceSupport support() {

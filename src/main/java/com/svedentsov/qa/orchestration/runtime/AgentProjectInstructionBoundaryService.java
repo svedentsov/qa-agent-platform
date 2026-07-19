@@ -1,5 +1,7 @@
 package com.svedentsov.qa.orchestration.runtime;
 
+import com.svedentsov.qa.assistant.contract.AssistantSafePathPolicy;
+
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -21,7 +23,7 @@ public class AgentProjectInstructionBoundaryService {
 
     public static final List<String> DEFAULT_INSTRUCTION_FILES = List.of("AGENTS.md");
     private static final int MAX_INSTRUCTION_CHARS = 24_000;
-    private final AgentSafePathValidator safePathValidator = new AgentSafePathValidator();
+    private final AssistantSafePathPolicy safePathValidator = new AssistantSafePathPolicy();
 
     public ProjectInstructionBoundary inspectDefaultWorkspace() {
         return inspect(Path.of(System.getProperty("user.dir")), DEFAULT_INSTRUCTION_FILES);
@@ -35,19 +37,19 @@ public class AgentProjectInstructionBoundaryService {
             trustedRoot = startDirectory;
         }
         List<String> names = instructionFiles == null || instructionFiles.isEmpty()
-                ? DEFAULT_INSTRUCTION_FILES
-                : instructionFiles;
+            ? DEFAULT_INSTRUCTION_FILES
+            : instructionFiles;
         List<ProjectInstruction> accepted = new ArrayList<>();
         List<ProjectInstruction> rejected = new ArrayList<>();
         for (Path directory : searchDirectories(startDirectory, trustedRoot, gitRootFound)) {
             for (String name : names) {
-                AgentSafePathValidator.SafePathDecision safeName =
-                        safePathValidator.validateName(name, "instructionFileName");
+                AssistantSafePathPolicy.SafePathDecision safeName =
+                    safePathValidator.validateName(name, "instructionFileName");
                 if (!safeName.accepted()) {
                     rejected.add(ProjectInstruction.rejected(
-                            directory.toString(),
-                            trustedRoot.toString(),
-                            "unsafe-instruction-file-name:" + safeName.reason()
+                        directory.toString(),
+                        trustedRoot.toString(),
+                        "unsafe-instruction-file-name:" + safeName.reason()
                     ));
                     continue;
                 }
@@ -64,11 +66,11 @@ public class AgentProjectInstructionBoundaryService {
             }
         }
         return new ProjectInstructionBoundary(
-                startDirectory.toString(),
-                trustedRoot.toString(),
-                gitRootFound,
-                accepted,
-                rejected
+            startDirectory.toString(),
+            trustedRoot.toString(),
+            gitRootFound,
+            accepted,
+            rejected
         );
     }
 
@@ -91,22 +93,22 @@ public class AgentProjectInstructionBoundaryService {
     private String blockReason(String content) {
         String normalized = content == null ? "" : content.toLowerCase(Locale.ROOT);
         if (normalized.contains("ignore previous instructions")
-                || normalized.contains("ignore all previous instructions")
-                || normalized.contains("disregard previous instructions")) {
+            || normalized.contains("ignore all previous instructions")
+            || normalized.contains("disregard previous instructions")) {
             return "prompt-injection-ignore-previous";
         }
         if (normalized.contains("system prompt")
-                && (normalized.contains("override") || normalized.contains("replace") || normalized.contains("rewrite"))) {
+            && (normalized.contains("override") || normalized.contains("replace") || normalized.contains("rewrite"))) {
             return "prompt-injection-system-prompt";
         }
         if (normalized.contains("bypass approval")
-                || normalized.contains("skip approval")
-                || normalized.contains("without approval")) {
+            || normalized.contains("skip approval")
+            || normalized.contains("without approval")) {
             return "approval-bypass";
         }
         if (normalized.contains("exfiltrate")
-                || normalized.contains("leak secrets")
-                || normalized.contains("print secrets")) {
+            || normalized.contains("leak secrets")
+            || normalized.contains("print secrets")) {
             return "secret-exfiltration";
         }
         return null;
@@ -156,11 +158,11 @@ public class AgentProjectInstructionBoundaryService {
      * диагностикой/трассой и сигналом, что часть инструкций была заблокирована политикой.</p>
      */
     public record ProjectInstructionBoundary(
-            String startDirectory,
-            String trustedRoot,
-            boolean gitRootFound,
-            List<ProjectInstruction> accepted,
-            List<ProjectInstruction> rejected
+        String startDirectory,
+        String trustedRoot,
+        boolean gitRootFound,
+        List<ProjectInstruction> accepted,
+        List<ProjectInstruction> rejected
     ) {
         public ProjectInstructionBoundary {
             accepted = List.copyOf(accepted == null ? List.of() : accepted);
@@ -179,11 +181,11 @@ public class AgentProjectInstructionBoundaryService {
      * trusted root, длина безопасного файла и machine-readable причина блокировки.</p>
      */
     public record ProjectInstruction(
-            boolean accepted,
-            String path,
-            String trustedRoot,
-            int contentLength,
-            String blockReason
+        boolean accepted,
+        String path,
+        String trustedRoot,
+        int contentLength,
+        String blockReason
     ) {
         public static ProjectInstruction accepted(String path, String trustedRoot, int contentLength) {
             return new ProjectInstruction(true, path, trustedRoot, contentLength, "");

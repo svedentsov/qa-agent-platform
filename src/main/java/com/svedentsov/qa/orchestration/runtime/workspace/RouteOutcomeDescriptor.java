@@ -6,9 +6,9 @@ import java.util.List;
  * Хранит компактный набор данных Route Outcome Descriptor, передаваемый внутри контура рабочих областей agent runtime.
  */
 public record RouteOutcomeDescriptor(
-        List<String> resultItems,
-        String safetyNotice,
-        List<String> evidenceRequirements
+    List<String> resultItems,
+    String safetyNotice,
+    List<String> evidenceRequirements
 ) {
     public RouteOutcomeDescriptor {
         resultItems = List.copyOf(resultItems == null ? List.of() : resultItems);

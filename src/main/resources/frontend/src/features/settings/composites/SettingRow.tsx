@@ -11,17 +11,17 @@ interface SettingRowProps {
 
 export const SettingRow: FC<SettingRowProps> = ({ label, description, settingKey, children }) => {
     return (
-        <div className={styles.container}>
-            <div className={styles.info}>
-                <label className={primitiveStyles.label}>{label}</label>
-                {description && <p className={primitiveStyles.description}>{description}</p>}
+        <div className={styles.container} data-settings-row>
+            <div className={styles.info} data-settings-info>
+                <label className={primitiveStyles.label} data-settings-label>{label}</label>
+                {description && <p className={primitiveStyles.description} data-settings-description>{description}</p>}
                 {settingKey && (
-                    <div title={settingKey}>
+                    <div title={settingKey} data-settings-key>
                         <code className={primitiveStyles.codeKey}>{settingKey}</code>
                     </div>
                 )}
             </div>
-            <div className={styles.control}>
+            <div className={styles.control} data-settings-control>
                 {children}
             </div>
         </div>

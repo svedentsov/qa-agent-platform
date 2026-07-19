@@ -16,7 +16,7 @@ import com.svedentsov.qa.orchestration.runtime.control.AgentRuntimeControlInbox;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalog;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalogRequest;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalogService;
-import com.svedentsov.qa.orchestration.runtime.loop.AgentConversationLoop;
+import com.svedentsov.qa.orchestration.runtime.loop.AgentRuntimeLoopEngine;
 import com.svedentsov.qa.orchestration.runtime.mode.AgentRuntimeModeRegistry;
 import com.svedentsov.qa.orchestration.runtime.planning.AgentRuntimePlanner;
 import com.svedentsov.qa.orchestration.runtime.planning.AgentRuntimePlannerRepairException;
@@ -63,6 +63,21 @@ class AgentRuntimeServiceTest {
         properties.setRuntimeLoopEnabled(true);
         AgentRuntimeService service = service(properties);
         UniversalRequest request = request();
+        UUID taskId = UUID.randomUUID();
+        UUID acceptedUserMessageId = UUID.randomUUID();
+        AgentRuntimeCorrelationIds correlationIds = AgentRuntimeCorrelationIds.forAcceptedTurn(
+                new AgentRuntimeCorrelationIds.AcceptedTurnCoordinates(
+                        new AgentRuntimeCorrelationIds.SessionId(request.sessionId()),
+                        new AgentRuntimeCorrelationIds.BranchId(
+                                AgentRuntimeCorrelationIds.defaultBranchIdForSession(request.sessionId())
+                        ),
+                        new AgentRuntimeCorrelationIds.TurnId(acceptedUserMessageId)
+                ),
+                new AgentRuntimeCorrelationIds.TaskId(taskId),
+                new AgentRuntimeCorrelationIds.RunId(UUID.randomUUID()),
+                null,
+                null
+        );
         AgentContextReferences contextReferences = new AgentContextReferences(
                 List.of(new AgentContextReference(
                         "ctxref-test",
@@ -93,15 +108,15 @@ class AgentRuntimeServiceTest {
                 Instant.now(),
                 Instant.now()
         );
-        AgentContext context = new AgentContext(Map.of(
+        AgentContext context = new AgentContext(request.sessionId(), null, Map.of(
                 "query", request.query(),
                 AgentTurnContextBuilder.CAPABILITY_PROFILE_KEY, "AGENT",
                 AgentTurnContextBuilder.PROMPT_BOUNDARY_POLICY_KEY, new AgentRuntimePromptBoundaryPolicyService()
                         .build(request, AgentRuntimeIsolationEnvelope.from(request, null)),
                 AgentTurnContextBuilder.CONTEXT_REFERENCES_KEY, contextReferences,
-                AgentTurnContextBuilder.VERIFICATION_EVIDENCE_KEY, verificationEvidence
+                AgentTurnContextBuilder.VERIFICATION_EVIDENCE_KEY, verificationEvidence,
+                AgentRuntimeCorrelationIds.CONTEXT_KEY, correlationIds
         ));
-        UUID taskId = UUID.randomUUID();
         AgentCapabilityCatalog catalog = catalog();
         AgentRuntimeDecision decision = AgentRuntimeDecision.callAgent("root-cause-analyzer", Map.of("query", request.query()), "explicit");
         AgentRuntimeObservation observation = new AgentRuntimeObservation(
@@ -117,6 +132,7 @@ class AgentRuntimeServiceTest {
             AgentRuntimeBudget budget = (AgentRuntimeBudget) state.context().payload()
                     .get(AgentTurnContextBuilder.RUNTIME_BUDGET_KEY);
             assertThat(budget).isNotNull();
+            assertThat(AgentRuntimeDeadline.from(state)).isPresent();
             assertThat(budget.maxEstimatedTokens()).isEqualTo(properties.getRuntimeMaxEstimatedTokens());
             assertThat(budget.estimatedInputTokens()).isPositive();
             if (state.observations().isEmpty()) {
@@ -125,11 +141,16 @@ class AgentRuntimeServiceTest {
             return Mono.just(AgentRuntimeDecision.finalAnswer(state.observations().getLast().summary()));
         });
         when(executionEngine.execute(any(AgentRuntimeDecision.class), any(AgentRuntimeState.class), any(UUID.class)))
-                .thenReturn(Mono.just(observation));
+                .thenAnswer(invocation -> {
+                    AgentRuntimeState executionState = invocation.getArgument(1);
+                    assertThat(AgentRuntimeDeadline.from(executionState)).isPresent();
+                    return Mono.just(observation);
+                });
 
         StepVerifier.create(service.run(request, context, taskId))
                 .assertNext(result -> {
                     assertThat(result.completed()).isTrue();
+                    assertThat(result.status()).isEqualTo(AgentRuntimeStatus.COMPLETED);
                     assertThat(result.finalAnswer()).isEqualTo("Runtime done");
                     assertThat(result.observations()).containsExactly(observation);
                     assertThat(result.observations().getFirst().messageLike())
@@ -144,10 +165,23 @@ class AgentRuntimeServiceTest {
                                     "agent_runtime_decision",
                                     "agent_runtime_final_answer"
                             );
+                    assertThat(result.trace()).allSatisfy(event -> {
+                        @SuppressWarnings("unchecked")
+                        Map<String, Object> details = (Map<String, Object>) event.get("details");
+                        assertThat(details).containsAllEntriesOf(correlationIds.toTraceMap());
+                    });
+                    assertThat(traceDetails(result.trace().getFirst())).doesNotContainKey("toolCallId");
+                    assertThat(traceDetails(result.trace().get(1)).get("toolCallId"))
+                            .isEqualTo(traceDetails(result.trace().get(2)).get("toolCallId"));
+                    assertThat(traceDetails(result.trace().get(1)).get("toolCallId")).isNotNull();
+                    assertThat(traceDetails(result.trace().get(3))).doesNotContainKey("toolCallId");
+                    assertThat(traceDetails(result.trace().getLast())).doesNotContainKey("toolCallId");
                     assertThat(result.trace().getFirst().get("details").toString())
                             .contains("promptBoundaryPolicy")
-                            .contains("runtimeBudget")
-                            .contains("estimatedInputTokens")
+                             .contains("runtimeBudget")
+                             .contains("absoluteDeadline=true")
+                             .contains("deadlineAt")
+                             .contains("estimatedInputTokens")
                             .contains("runtimeObservations")
                             .contains("agentContextReferences")
                             .contains("referenceCount=1")
@@ -157,6 +191,34 @@ class AgentRuntimeServiceTest {
                             .contains("rawEvidenceIncluded=false")
                             .doesNotContain(request.query());
                 })
+                .verifyComplete();
+    }
+
+    @Test
+    void delegatedRuntimeBudgetNarrowsTheInheritedAbsoluteDeadline() {
+        AgentWorkflowProperties properties = new AgentWorkflowProperties();
+        properties.setRuntimeMaxDurationSeconds(120);
+        AgentRuntimeService service = service(properties);
+        UniversalRequest request = request();
+        AgentContext context = new AgentContext(request.sessionId(), null, Map.of(
+                "query", request.query(),
+                "subagentBudget", Map.of("maxDurationMs", 4_500)
+        ));
+
+        when(catalogService.build(any(AgentCapabilityCatalogRequest.class))).thenReturn(catalog());
+        when(planner.decide(any(AgentRuntimeState.class))).thenAnswer(invocation -> {
+            AgentRuntimeState state = invocation.getArgument(0);
+            AgentRuntimeBudget budget = (AgentRuntimeBudget) state.context().payload()
+                    .get(AgentTurnContextBuilder.RUNTIME_BUDGET_KEY);
+            AgentRuntimeDeadline deadline = AgentRuntimeDeadline.from(state).orElseThrow();
+            assertThat(budget.maxDurationSeconds()).isEqualTo(5);
+            assertThat(deadline.remainingMillis(Instant.now())).isBetween(1L, 5_000L);
+            return Mono.just(AgentRuntimeDecision.finalAnswer("delegated deadline respected"));
+        });
+
+        StepVerifier.create(service.run(request, context, UUID.randomUUID()))
+                .assertNext(result -> assertThat(result.finalAnswer())
+                        .isEqualTo("delegated deadline respected"))
                 .verifyComplete();
     }
 
@@ -197,6 +259,7 @@ class AgentRuntimeServiceTest {
         StepVerifier.create(service.run(request, context, UUID.randomUUID()))
                 .assertNext(result -> {
                     assertThat(result.completed()).isTrue();
+                    assertThat(result.status()).isEqualTo(AgentRuntimeStatus.COMPLETED);
                     assertThat(result.finalAnswer()).isEqualTo("memory aware answer");
                     assertThat(result.trace()).extracting(event -> event.get("event"))
                             .containsExactly(
@@ -239,7 +302,8 @@ class AgentRuntimeServiceTest {
 
         StepVerifier.create(service.run(request, context, UUID.randomUUID()))
                 .assertNext(result -> {
-                    assertThat(result.completed()).isTrue();
+                    assertThat(result.completed()).isFalse();
+                    assertThat(result.status()).isEqualTo(AgentRuntimeStatus.BUDGET_EXHAUSTED);
                     assertThat(result.finalAnswer())
                             .contains("Оценочный токен-бюджет агентского режима превышен")
                             .contains("Сократите запрос");
@@ -287,7 +351,8 @@ class AgentRuntimeServiceTest {
 
         StepVerifier.create(service.run(request, context, UUID.randomUUID()))
                 .assertNext(result -> {
-                    assertThat(result.completed()).isTrue();
+                    assertThat(result.completed()).isFalse();
+                    assertThat(result.status()).isEqualTo(AgentRuntimeStatus.BUDGET_EXHAUSTED);
                     assertThat(result.finalAnswer()).contains("выбранный контекст");
                     assertThat(result.trace()).extracting(event -> event.get("event"))
                             .containsExactly("agent_runtime_started", "agent_runtime_final_answer");
@@ -397,7 +462,8 @@ class AgentRuntimeServiceTest {
 
         StepVerifier.create(service.run(request, context, UUID.randomUUID()))
                 .assertNext(result -> {
-                    assertThat(result.completed()).isTrue();
+                    assertThat(result.completed()).isFalse();
+                    assertThat(result.status()).isEqualTo(AgentRuntimeStatus.CONTROLLED_STOP);
                     assertThat(result.finalAnswer()).contains("Агентский режим активен");
                     assertThat(result.trace()).extracting(event -> event.get("event"))
                             .contains("agent_runtime_final_answer");
@@ -422,7 +488,8 @@ class AgentRuntimeServiceTest {
 
         StepVerifier.create(service.run(request, context, UUID.randomUUID()))
                 .assertNext(result -> {
-                    assertThat(result.completed()).isTrue();
+                    assertThat(result.completed()).isFalse();
+                    assertThat(result.status()).isEqualTo(AgentRuntimeStatus.CONTROLLED_STOP);
                     assertThat(result.finalAnswer()).contains("Агентский режим активен");
                     assertThat(result.trace()).extracting(event -> event.get("event"))
                             .contains("agent_runtime_final_answer");
@@ -477,7 +544,8 @@ class AgentRuntimeServiceTest {
 
         StepVerifier.create(service.run(request, context, UUID.randomUUID()))
                 .assertNext(result -> {
-                    assertThat(result.completed()).isTrue();
+                    assertThat(result.completed()).isFalse();
+                    assertThat(result.status()).isEqualTo(AgentRuntimeStatus.BUDGET_EXHAUSTED);
                     assertThat(result.finalAnswer()).contains("Лимит вызовов возможностей");
                     assertThat(result.trace()).extracting(event -> event.get("event"))
                             .contains("agent_runtime_final_answer");
@@ -648,7 +716,8 @@ class AgentRuntimeServiceTest {
 
         StepVerifier.create(service.run(request, context, taskId))
                 .assertNext(result -> {
-                    assertThat(result.completed()).isTrue();
+                    assertThat(result.completed()).isFalse();
+                    assertThat(result.status()).isEqualTo(AgentRuntimeStatus.CANCELLED);
                     assertThat(result.finalAnswer()).contains("прерван");
                     assertThat(result.observations()).hasSize(1);
                     assertThat(result.trace()).extracting(event -> event.get("event"))
@@ -661,6 +730,12 @@ class AgentRuntimeServiceTest {
                 .verifyComplete();
 
         verifyNoInteractions(planner, executionEngine);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> traceDetails(Map<String, Object> event) {
+        Object details = event.get("details");
+        return details instanceof Map<?, ?> map ? (Map<String, Object>) map : Map.of();
     }
 
     private UniversalRequest request() {
@@ -690,7 +765,9 @@ class AgentRuntimeServiceTest {
     }
 
     private AgentRuntimeService service(AgentWorkflowProperties properties) {
-        AgentConversationLoop conversationLoop = new AgentConversationLoop(planner, executionEngine, llmClient, properties, controlInbox);
-        return new AgentRuntimeService(catalogService, conversationLoop, properties);
+        AgentRuntimeLoopEngine conversationLoop = new AgentRuntimeLoopEngine(
+                planner, executionEngine, llmClient, properties, controlInbox);
+        return new AgentRuntimeService(catalogService, conversationLoop, properties, AgentRuntimeTurnMetrics.noop(),
+                com.svedentsov.qa.orchestration.observability.OrchestrationTelemetry.noop());
     }
 }

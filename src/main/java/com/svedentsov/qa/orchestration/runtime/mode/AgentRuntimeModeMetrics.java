@@ -1,12 +1,12 @@
 package com.svedentsov.qa.orchestration.runtime.mode;
 
 import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionType;
-import com.svedentsov.qa.orchestration.runtime.capability.AgentCapability;
-import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalog;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+
+import java.util.Set;
 
 /**
  * Публикует низкокардинальные метрики выбора и применения runtime modes.
@@ -22,6 +22,22 @@ public class AgentRuntimeModeMetrics {
 
     private static final AgentRuntimeModeMetrics NOOP = new AgentRuntimeModeMetrics(null);
     private static final String UNKNOWN = "unknown";
+    private static final Set<String> BUILT_IN_MODES = Set.of(
+            AgentRuntimeModeRegistry.CHAT_READONLY,
+            AgentRuntimeModeRegistry.AGENT_DEFAULT,
+            AgentRuntimeModeRegistry.ARCHITECT_PLAN,
+            AgentRuntimeModeRegistry.TMS_WORKER,
+            AgentRuntimeModeRegistry.SECURITY_REVIEW,
+            AgentRuntimeModeRegistry.CI_CD_SAFE,
+            AgentRuntimeModeRegistry.WEBHOOK_SAFE,
+            AgentRuntimeModeRegistry.TASK_WORKER,
+            AgentRuntimeModeRegistry.POST_RUN_REVIEWER
+    );
+    private static final Set<String> DENIAL_REASONS = Set.of(
+            "DECISION_TYPE_NOT_ALLOWED", "DELEGATION_DISABLED", "PIPELINE_NOT_ALLOWED",
+            "MEMORY_PROPOSAL_NOT_ALLOWED", "SKILL_PROPOSAL_NOT_ALLOWED",
+            "TARGET_NOT_AVAILABLE_IN_MODE_CATALOG"
+    );
     private final MeterRegistry meterRegistry;
 
     public static AgentRuntimeModeMetrics noop() {
@@ -44,11 +60,11 @@ public class AgentRuntimeModeMetrics {
         AgentRuntimeModeSpec mode = resolution.effectiveMode();
         counter(
             "agent_runtime_mode_selected_total",
-            "mode", mode.id(),
+            "mode", boundedMode(mode.id()),
             "source", resolution.selectedBy().name(),
             "profile", mode.compatibilityProfile().name(),
             "strict", Boolean.toString(resolution.strictEnforcement()),
-            "fallback", blankToNone(resolution.fallbackReason())
+            "fallback", resolution.fallbackReason().isBlank() ? "no" : "yes"
         ).increment();
     }
 
@@ -64,13 +80,13 @@ public class AgentRuntimeModeMetrics {
             "agent_runtime_mode_denied_total",
             "mode", modeId(mode),
             "decision", decision(decisionType),
-            "reason", blankToNone(reason)
+            "reason", boundedReason(reason)
         ).increment();
     }
 
     public void recordApprovalRequired(
-        AgentCapabilityCatalog catalog,
-        AgentCapability capability,
+        AgentRuntimeModeSpec mode,
+        String capabilityType,
         AgentRuntimeDecisionType decisionType
     ) {
         if (meterRegistry == null) {
@@ -78,14 +94,14 @@ public class AgentRuntimeModeMetrics {
         }
         counter(
             "agent_runtime_mode_approval_required_total",
-            "mode", modeId(catalog == null ? null : catalog.runtimeMode()),
+            "mode", modeId(mode),
             "decision", decision(decisionType),
-            "capabilityType", capability == null || capability.type() == null ? UNKNOWN : capability.type().name()
+            "capabilityType", boundedCapabilityType(capabilityType)
         ).increment();
     }
 
     public void recordSchemaTarget(
-        AgentCapabilityCatalog catalog,
+        AgentRuntimeModeSpec mode,
         AgentRuntimeDecisionType decisionType,
         boolean exposed
     ) {
@@ -94,7 +110,7 @@ public class AgentRuntimeModeMetrics {
         }
         counter(
             "agent_runtime_mode_schema_targets",
-            "mode", modeId(catalog == null ? null : catalog.runtimeMode()),
+            "mode", modeId(mode),
             "decision", decision(decisionType),
             "status", exposed ? "exposed" : "hidden"
         ).increment();
@@ -105,14 +121,30 @@ public class AgentRuntimeModeMetrics {
     }
 
     private String modeId(AgentRuntimeModeSpec mode) {
-        return mode == null ? "none" : mode.id();
+        return mode == null ? "none" : boundedMode(mode.id());
     }
 
     private String decision(AgentRuntimeDecisionType decisionType) {
         return decisionType == null ? UNKNOWN : decisionType.name();
     }
 
-    private String blankToNone(String value) {
-        return value == null || value.isBlank() ? "none" : value.trim();
+    private String boundedCapabilityType(String value) {
+        if (value == null || value.isBlank()) {
+            return UNKNOWN;
+        }
+        String normalized = value.trim().toUpperCase(java.util.Locale.ROOT);
+        return ModeCapabilityPolicy.allTypes().contains(normalized) ? normalized : UNKNOWN;
+    }
+
+    private String boundedMode(String value) {
+        if (value == null || value.isBlank()) return "none";
+        String normalized = value.trim().toUpperCase(java.util.Locale.ROOT);
+        return BUILT_IN_MODES.contains(normalized) ? normalized : "custom";
+    }
+
+    private String boundedReason(String value) {
+        if (value == null || value.isBlank()) return "none";
+        String normalized = value.trim().toUpperCase(java.util.Locale.ROOT);
+        return DENIAL_REASONS.contains(normalized) ? normalized : "other";
     }
 }

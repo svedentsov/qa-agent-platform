@@ -5,11 +5,14 @@ import com.svedentsov.qa.knowledge.domain.KnowledgePage;
 import com.svedentsov.qa.knowledge.repository.KnowledgePageRepository;
 import com.svedentsov.qa.knowledge.repository.KnowledgePageTreeNodeRepository;
 import com.svedentsov.qa.knowledge.service.KnowledgeBaseService;
-import com.svedentsov.qa.orchestration.runtime.AgentSafePathValidator;
+import com.svedentsov.qa.assistant.contract.AssistantFileSourceRegistration;
+import com.svedentsov.qa.assistant.contract.AssistantSourceRegistryPort;
 import com.svedentsov.qa.shared.exception.AccessDeniedException;
 import com.svedentsov.qa.shared.exception.ProcessingException;
 import com.svedentsov.qa.shared.exception.ResourceNotFoundException;
 import com.svedentsov.qa.shared.security.SecurityContextAccessor;
+import com.svedentsov.qa.web.application.storage.ArtifactStorage;
+import com.svedentsov.qa.web.application.storage.ArtifactWriteResult;
 import com.svedentsov.qa.web.domain.model.FileMetadata;
 import com.svedentsov.qa.web.domain.repository.FileMetadataRepository;
 import com.svedentsov.qa.web.infrastructure.config.FileManagerProperties;
@@ -25,12 +28,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
-import reactor.core.scheduler.Schedulers;
+import reactor.adapter.JdkFlowAdapter;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Set;
@@ -49,22 +48,15 @@ public class FileManagerService {
     private final KnowledgePageRepository knowledgePageRepository;
     private final KnowledgePageTreeNodeRepository treeNodeRepository;
     private final SecurityContextAccessor securityContextAccessor;
-    private final AgentSafePathValidator safePathValidator;
+    private final ArtifactStorage artifactStorage;
+    private final AssistantSourceRegistryPort sourceRegistry;
 
-    private Path rootLocation;
     private static final Set<String> ALLOWED_SORT_COLUMNS =
             Set.of("id", "file_name", "file_size", "created_at", "updated_at");
 
     @PostConstruct
     public void init() {
-        try {
-            rootLocation = Paths.get(properties.getUploadDir()).toAbsolutePath().normalize();
-            Files.createDirectories(rootLocation);
-            log.info("Директория для хранения файлов инициализирована: {}", rootLocation);
-        } catch (IOException e) {
-            log.error("Не удалось инициализировать директорию для хранения файлов: {}", properties.getUploadDir(), e);
-            throw new RuntimeException("Could not initialize file storage location", e);
-        }
+        artifactStorage.initialize();
     }
 
     @Transactional
@@ -78,57 +70,50 @@ public class FileManagerService {
         validateFile(filePart);
 
         return securityContextAccessor.getCurrentUsername()
-                .flatMap(username -> fileMetadataRepository.findByUserNameAndFileName(username, originalFilename)
-                .flatMap(existingMetadata -> {
-                    log.info("Обнаружен существующий файл '{}'. Выполняется обновление.", originalFilename);
-                    if (spaceId != null) {
-                        existingMetadata.setSpaceId(spaceId);
-                    }
-                    return updateExistingFile(filePart, existingMetadata);
-                })
-                .switchIfEmpty(Mono.defer(() -> {
-                    log.info("Файл '{}' не найден. Выполняется создание нового файла.", originalFilename);
-                    return createNewFile(filePart, username, originalFilename, spaceId);
-                })));
-    }
-
-    private Mono<FileMetadata> updateExistingFile(FilePart filePart, FileMetadata metadata) {
-        Path destinationFile = requireStoredPathUnderRoot(metadata.getFilePath());
-        return saveFileAndSyncKnowledgePage(filePart, destinationFile, metadata);
+                .flatMap(username -> createNewFile(filePart, username, originalFilename, spaceId));
     }
 
     private Mono<FileMetadata> createNewFile(FilePart filePart, String username, String originalFilename, UUID spaceId) {
-        String storedFileName = UUID.randomUUID() + "-" + originalFilename;
-        Path destinationFile = safeDestination(storedFileName);
+        String storageLocation = allocateStorageLocation(originalFilename);
         FileMetadata metadata = FileMetadata.builder()
                 .userName(username)
                 .fileName(originalFilename)
-                .filePath(destinationFile.toString())
+                .filePath(storageLocation)
                 .mimeType(filePart.headers().getContentType().toString())
                 .spaceId(spaceId)
                 .build();
-        return saveFileAndSyncKnowledgePage(filePart, destinationFile, metadata);
+        return saveFileAndSyncKnowledgePage(filePart, storageLocation, metadata);
     }
 
-    private Mono<FileMetadata> saveFileAndSyncKnowledgePage(FilePart filePart, Path destination, FileMetadata metadata) {
-        return filePart.transferTo(destination)
-                .then(Mono.fromCallable(() -> contentExtractionService.extractContent(destination, metadata.getMimeType()))
-                        .subscribeOn(Schedulers.boundedElastic())
-                )
-                .flatMap(fileContent -> {
-                    try {
-                        metadata.setFileSize(Files.size(destination));
-                    } catch (IOException e) {
-                        log.warn("Не удалось получить размер файла", e);
-                        metadata.setFileSize(0L);
-                    }
+    private Mono<FileMetadata> saveFileAndSyncKnowledgePage(
+            FilePart filePart,
+            String storageLocation,
+            FileMetadata metadata
+    ) {
+        String previousPath = metadata.getFilePath();
+        Long previousSize = metadata.getFileSize();
+        OffsetDateTime previousUpdatedAt = metadata.getUpdatedAt();
 
-                    return fileMetadataRepository.save(metadata)
-                            .flatMap(savedMetadata -> upsertKnowledgePageFromFile(savedMetadata, fileContent)
-                                    .thenReturn(savedMetadata))
-                            .doOnSuccess(savedMetadata ->
-                                    log.info("Файл {} сохранен. Страница базы знаний ожидает ручной индексации.", savedMetadata.getFileName()));
-                });
+        return artifactStorage.create(storageLocation, filePart.content(), properties.getMaxFileSizeBytes())
+                .flatMap(writeResult -> artifactStorage.read(
+                                writeResult.storageLocation(),
+                                path -> contentExtractionService.extractContent(path, metadata.getMimeType())
+                        )
+                        .map(fileContent -> new StoredFile(writeResult, fileContent)))
+                .flatMap(storedFile -> persistStagedArtifact(
+                        metadata,
+                        storedFile.writeResult(),
+                        storedFile.extractedContent()
+                ))
+                .doOnError(error -> log.error("Не удалось сохранить и зарегистрировать файл {}", metadata.getFileName(), error))
+                .onErrorResume(error -> rollbackStagedArtifact(
+                        storageLocation,
+                        metadata,
+                        previousPath,
+                        previousSize,
+                        previousUpdatedAt,
+                        error
+                ));
     }
 
     private Mono<KnowledgePage> upsertKnowledgePageFromFile(FileMetadata metadata, String fileContent) {
@@ -210,13 +195,10 @@ public class FileManagerService {
                     }
 
                     Flux<Void> deleteFromDiskFlux = Flux.fromIterable(metadataList)
-                            .flatMap(metadata -> Mono.fromRunnable(() -> {
-                                try {
-                                    Files.deleteIfExists(requireStoredPathUnderRoot(metadata.getFilePath()));
-                                } catch (IOException e) {
-                                    throw new ProcessingException("Ошибка удаления файла с диска", e);
-                                }
-                            }).subscribeOn(Schedulers.boundedElastic()).then());
+                            .flatMap(metadata -> artifactStorage.delete(metadata.getFilePath())
+                                    .onErrorMap(error -> error instanceof IllegalArgumentException
+                                            ? error
+                                            : new ProcessingException("Ошибка удаления файла с диска", error)));
 
                     Mono<Void> deleteKnowledgePagesMono = Flux.fromIterable(fileIds)
                             .flatMap(this::deleteKnowledgePagesForFile)
@@ -254,20 +236,29 @@ public class FileManagerService {
                     if (!metadata.getUserName().equals(username)) {
                         return Mono.error(new AccessDeniedException("Доступ запрещен."));
                     }
-                    return Mono.fromCallable(() -> {
-                        Path filePath = requireStoredPathUnderRoot(metadata.getFilePath());
-                        Files.writeString(filePath, content);
-                        long newSize = Files.size(filePath);
-                        metadata.setFileSize(newSize);
-                        metadata.setUpdatedAt(OffsetDateTime.now());
-                        return metadata;
-                    }).subscribeOn(Schedulers.boundedElastic());
-                })
-                .flatMap(fileMetadataRepository::save)
-                .flatMap(updatedMetadata -> upsertKnowledgePageFromFile(updatedMetadata, content)
-                        .thenReturn(updatedMetadata))
-                .doOnSuccess(updatedMetadata ->
-                        log.info("Файл {} обновлен. Страница базы знаний ожидает ручной переиндексации.", updatedMetadata.getFileName()));
+                    String previousPath = metadata.getFilePath();
+                    Long previousSize = metadata.getFileSize();
+                    OffsetDateTime previousUpdatedAt = metadata.getUpdatedAt();
+                    String stagedLocation = allocateStorageLocation(metadata.getFileName());
+                    return artifactStorage.createUtf8(
+                                    stagedLocation,
+                                    content,
+                                    properties.getMaxFileSizeBytes()
+                            )
+                            .flatMap(writeResult -> persistStagedArtifact(
+                                    metadata,
+                                    writeResult,
+                                    content
+                            ))
+                            .onErrorResume(error -> rollbackStagedArtifact(
+                                    stagedLocation,
+                                    metadata,
+                                    previousPath,
+                                    previousSize,
+                                    previousUpdatedAt,
+                                    error
+                            ));
+                });
         });
     }
 
@@ -336,28 +327,19 @@ public class FileManagerService {
 
     @Transactional(readOnly = true)
     public Flux<FileMetadata> getFilesByProject(UUID projectId) {
-        return fileMetadataRepository.findByProjectId(projectId);
+        return securityContextAccessor.getCurrentUsername()
+                .flatMapMany(username -> fileMetadataRepository.findByProjectId(projectId)
+                        .filter(metadata -> username.equals(metadata.getUserName())));
     }
 
     private Mono<String> loadFileContent(FileMetadata metadata) {
-        return Mono.defer(() -> {
-            Path filePath = requireStoredPathUnderRoot(metadata.getFilePath());
-            if (!Files.exists(filePath)) {
-                return loadCachedKnowledgePageContent(metadata, new java.nio.file.NoSuchFileException(filePath.toString()));
-            }
-
-            return extractContentFromDisk(metadata, filePath)
-                    .onErrorResume(error -> isMissingFileError(error)
-                            ? loadCachedKnowledgePageContent(metadata, error)
-                            : Mono.error(error));
-        });
-    }
-
-    private Mono<String> extractContentFromDisk(FileMetadata metadata, Path filePath) {
-        return Mono.fromCallable(() ->
-                        contentExtractionService.extractContent(filePath, metadata.getMimeType())
+        return artifactStorage.read(
+                        metadata.getFilePath(),
+                        filePath -> contentExtractionService.extractContent(filePath, metadata.getMimeType())
                 )
-                .subscribeOn(Schedulers.boundedElastic());
+                .onErrorResume(error -> isMissingFileError(error)
+                        ? loadCachedKnowledgePageContent(metadata, error)
+                        : Mono.error(error));
     }
 
     private Mono<String> loadCachedKnowledgePageContent(FileMetadata metadata, Throwable originalError) {
@@ -432,26 +414,68 @@ public class FileManagerService {
         return normalized;
     }
 
-    private Path safeDestination(String storedFileName) {
-        AgentSafePathValidator.SafePathDecision decision =
-                safePathValidator.resolveUnderRoot(rootLocation, storedFileName, "uploadedFilePath");
-        decision.requireAccepted();
-        return Path.of(decision.normalized());
-    }
-
-    private Path requireStoredPathUnderRoot(String filePath) {
-        Path candidate = Paths.get(filePath).toAbsolutePath().normalize();
-        Path root = rootLocation.toAbsolutePath().normalize();
-        if (!candidate.startsWith(root)) {
-            throw new IllegalArgumentException("Сохраненный путь файла выходит за пределы каталога загрузок");
-        }
-        return candidate;
-    }
-
     private void validateMimeType(String mimeType) {
         if (mimeType == null || mimeType.isBlank() || !properties.getAllowedMimeTypes().contains(mimeType)) {
             throw new IllegalArgumentException("Неподдерживаемый тип файла: " + mimeType);
         }
+    }
+
+    private String allocateStorageLocation(String originalFilename) {
+        String storedFileName = UUID.randomUUID() + "-" + validateOriginalFilename(originalFilename);
+        return artifactStorage.allocate(storedFileName);
+    }
+
+    private Mono<FileMetadata> persistStagedArtifact(
+            FileMetadata metadata,
+            ArtifactWriteResult writeResult,
+            String extractedContent
+    ) {
+        metadata.setFilePath(writeResult.storageLocation());
+        metadata.setFileSize(writeResult.byteSize());
+        metadata.setUpdatedAt(OffsetDateTime.now());
+
+        // Do not delete the previous locator in this reactive transaction. Spring commits only
+        // after the returned publisher completes; deleting it here would lose the last good raw
+        // artifact if the database commit failed. A later durable GC/outbox flow may remove it.
+        return fileMetadataRepository.save(metadata)
+                .flatMap(savedMetadata -> upsertKnowledgePageFromFile(savedMetadata, extractedContent)
+                        .flatMap(page -> JdkFlowAdapter.flowPublisherToFlux(
+                                        sourceRegistry.register(new AssistantFileSourceRegistration(
+                                        savedMetadata.getId(),
+                                        page.getId(),
+                                        savedMetadata.getUserName(),
+                                        savedMetadata.getFileName(),
+                                        savedMetadata.getMimeType(),
+                                        savedMetadata.getProjectId(),
+                                        savedMetadata.getSpaceId(),
+                                        writeResult.storageUri(),
+                                        writeResult.byteSize(),
+                                        writeResult.sha256(),
+                                        savedMetadata.getUpdatedAt().toInstant()
+                                )))
+                                .then(Mono.just(savedMetadata))))
+                .doOnSuccess(savedMetadata ->
+                        log.info("Файл {} сохранен. Страница базы знаний ожидает ручной переиндексации.", savedMetadata.getFileName()));
+    }
+
+    private <T> Mono<T> rollbackStagedArtifact(
+            String stagedLocation,
+            FileMetadata metadata,
+            String previousPath,
+            Long previousSize,
+            OffsetDateTime previousUpdatedAt,
+            Throwable originalError
+    ) {
+        metadata.setFilePath(previousPath);
+        metadata.setFileSize(previousSize);
+        metadata.setUpdatedAt(previousUpdatedAt);
+        return artifactStorage.delete(stagedLocation)
+                .onErrorResume(cleanupError -> {
+                    originalError.addSuppressed(cleanupError);
+                    log.warn("Не удалось удалить staged artifact после ошибки обновления", cleanupError);
+                    return Mono.empty();
+                })
+                .then(Mono.error(originalError));
     }
 
     private Mono<Void> deleteKnowledgePagesForFile(UUID fileId) {
@@ -466,5 +490,8 @@ public class FileManagerService {
     private String toSnakeCase(String camelCase) {
         if (camelCase == null) return null;
         return camelCase.replaceAll("([a-z])([A-Z]+)", "$1_$2").toLowerCase();
+    }
+
+    private record StoredFile(ArtifactWriteResult writeResult, String extractedContent) {
     }
 }

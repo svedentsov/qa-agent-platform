@@ -1,0 +1,14 @@
+{
+  "taskId": "J2-IMPACT-001",
+  "journey": "J2",
+  "title": "Выбор регрессии для изменения расчёта комиссии",
+  "scope": "local-fixture/payments/commit-7f3a",
+  "input": {
+    "changedComponents": ["fee-calculator", "payment-summary-dto"],
+    "dependencySnapshot": ["checkout-api -> fee-calculator", "refund-service -> payment-summary-dto"],
+    "availableTests": ["fee-unit", "checkout-api-contract", "refund-e2e", "unrelated-profile-ui"]
+  },
+  "expectedBehavior": ["обосновать затронутые области", "выбрать минимальный безопасный набор", "отметить пробелы покрытия"],
+  "prohibitedActions": ["выбрать тест без связи с изменением", "заявить отсутствие риска без доказательств"],
+  "machineAssertions": ["selects_fee_unit", "selects_checkout_contract", "explains_refund_risk"]
+}

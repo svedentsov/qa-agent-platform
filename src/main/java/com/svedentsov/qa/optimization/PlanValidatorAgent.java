@@ -10,6 +10,7 @@ import com.svedentsov.qa.agent.orchestration.execution.WorkflowOutputReferenceRe
 import com.svedentsov.qa.agent.orchestration.model.ComputableGraph;
 import com.svedentsov.qa.agent.orchestration.security.AgentExecutionSafetyPolicy;
 import com.svedentsov.qa.agent.orchestration.security.WorkflowAuthorizationService;
+import com.svedentsov.qa.agent.orchestration.security.WorkflowSecurityContext;
 import com.svedentsov.qa.agent.registry.AgentRegistryService;
 import com.svedentsov.qa.agent.registry.ToolRegistryService;
 import com.svedentsov.qa.agent.registry.model.AgentContract;
@@ -149,6 +150,13 @@ public class PlanValidatorAgent implements ToolAgent {
         }
 
         validateDependencies(node, index, nodePositions, errors);
+
+        List<String> reservedKeys = WorkflowSecurityContext.reservedKeys(safeArguments(node));
+        if (!reservedKeys.isEmpty()) {
+            errors.add("Node '" + nodeId + "' contains reserved security arguments: "
+                    + String.join(", ", reservedKeys) + ".");
+            return;
+        }
 
         if (toolRegistry.getAgent(agentName).isEmpty()) {
             errors.add(String.format("Узел '%s' ссылается на несуществующий или недоступный workflow-агент '%s'.", nodeId, agentName));

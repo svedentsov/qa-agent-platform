@@ -8,13 +8,13 @@ import java.util.UUID;
  * Детали контролируемых отказов синхронного делегирования подагенту.
  */
 final record AgentSubtaskFailureDetails(
-        String decisionType,
-        String target,
-        UUID parentExecutionId,
-        UUID childExecutionId,
-        Integer delegationDepth,
-        Integer maxDelegationDepth,
-        String errorType
+    String decisionType,
+    String target,
+    UUID parentExecutionId,
+    UUID childExecutionId,
+    Integer delegationDepth,
+    Integer maxDelegationDepth,
+    String errorType
 ) {
 
     static AgentSubtaskFailureDetails missingTarget() {
@@ -22,36 +22,36 @@ final record AgentSubtaskFailureDetails(
     }
 
     static AgentSubtaskFailureDetails maxDepth(
-            String target,
-            UUID parentExecutionId,
-            int delegationDepth,
-            int maxDelegationDepth
+        String target,
+        UUID parentExecutionId,
+        int delegationDepth,
+        int maxDelegationDepth
     ) {
         return new AgentSubtaskFailureDetails(
-                null,
-                target,
-                parentExecutionId,
-                null,
-                delegationDepth,
-                maxDelegationDepth,
-                null
+            null,
+            target,
+            parentExecutionId,
+            null,
+            delegationDepth,
+            maxDelegationDepth,
+            null
         );
     }
 
     static AgentSubtaskFailureDetails childExecutionError(
-            String target,
-            UUID parentExecutionId,
-            UUID childExecutionId,
-            Throwable error
+        String target,
+        UUID parentExecutionId,
+        UUID childExecutionId,
+        Throwable error
     ) {
         return new AgentSubtaskFailureDetails(
-                null,
-                target,
-                parentExecutionId,
-                childExecutionId,
-                null,
-                null,
-                error == null ? null : error.getClass().getSimpleName()
+            null,
+            target,
+            parentExecutionId,
+            childExecutionId,
+            null,
+            null,
+            error == null ? null : error.getClass().getSimpleName()
         );
     }
 

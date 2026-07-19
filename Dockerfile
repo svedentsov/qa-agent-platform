@@ -7,12 +7,24 @@ FROM gradle:8.8-jdk21 AS builder
 # Устанавливаем рабочую директорию внутри контейнера.
 WORKDIR /app
 
+# A clean container otherwise uses Gradle's small default daemon heap and all
+# reported CPUs. This project compiles a large Java graph and a Vite bundle, so
+# bound parallelism and give the single-use daemon enough heap to avoid GC
+# thrashing while still staying well below normal CI/Docker memory limits.
+ARG GRADLE_MAX_WORKERS=4
+ENV GRADLE_DOCKER_JVM_ARGS="-Xms256m -Xmx2048m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8"
+
 # --- ШАГ 1: Копирование файлов сборки и скриптов ---
 # Этот слой будет пересобираться ТОЛЬКО при изменении зависимостей или настроек Gradle.
 # Это самый редко изменяемый слой, что максимизирует использование кэша Docker.
-COPY build.gradle settings.gradle ./
+COPY build.gradle settings.gradle gradle.properties gradle.lockfile ./
 COPY gradlew .
 COPY gradle ./gradle
+# Gradle evaluates architecture/contract/coverage policies while configuring
+# even non-verification tasks such as `dependencies`. Keep those immutable
+# build inputs in the dependency-cache layer so a clean Docker build is both
+# reproducible and independent from files that happen to exist on the host.
+COPY config ./config
 
 # --- ШАГ 2: Установка прав и нормализация окончаний строк ---
 # 1. chmod +x: Гарантируем, что скрипт является исполняемым внутри Linux.
@@ -24,7 +36,8 @@ RUN chmod +x gradlew && sed -i 's/\r$//' gradlew
 # Запускаем задачу `dependencies`, чтобы Gradle скачал все зависимости проекта.
 # Этот шаг является самым долгим и будет закеширован. Он будет повторно выполнен,
 # только если файлы из предыдущих шагов изменились.
-RUN ./gradlew dependencies --no-daemon --stacktrace --info
+RUN ./gradlew dependencies --no-daemon --max-workers=${GRADLE_MAX_WORKERS} \
+    -Dorg.gradle.jvmargs="${GRADLE_DOCKER_JVM_ARGS}" --stacktrace --info
 
 # --- ШАГ 4: Копирование исходного кода ---
 # Копируем исходный код приложения. Этот слой будет пересобираться при каждом
@@ -34,7 +47,8 @@ COPY src ./src
 # --- ШАГ 5: Сборка приложения ---
 # Собираем финальный JAR-файл. Пропускаем тесты (`-x test`), так как их
 # следует запускать в отдельном шаге CI/CD конвейера.
-RUN ./gradlew bootJar -x test --no-daemon --stacktrace
+RUN ./gradlew bootJar -x test --no-daemon --max-workers=${GRADLE_MAX_WORKERS} \
+    -Dorg.gradle.jvmargs="${GRADLE_DOCKER_JVM_ARGS}" --stacktrace
 
 # =======================================================================================
 # ЭТАП 2: Финальный, легковесный и безопасный образ для production
@@ -49,7 +63,10 @@ WORKDIR /app
 # --- Повышение безопасности: создаем пользователя с ограниченными правами ---
 # Запуск приложения от имени non-root пользователя является критически важной
 # мерой безопасности для минимизации ущерба в случае компрометации приложения.
-RUN groupadd --system --gid 1000 appgroup && useradd --system --uid 1000 --gid appgroup appuser
+RUN groupadd --system --gid 1000 appgroup \
+    && useradd --system --uid 1000 --gid appgroup appuser \
+    && mkdir -p /app/uploads /app/runtime-artifacts /app/logs \
+    && chown -R appuser:appgroup /app/uploads /app/runtime-artifacts /app/logs
 
 # Копируем собранный JAR-файл бэкенда из этапа сборки. Используем явное имя файла.
 COPY --from=builder /app/build/libs/app.jar app.jar

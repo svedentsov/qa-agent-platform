@@ -8,14 +8,14 @@ import java.util.UUID;
  * Детали трассы для тестового восстанавливаемого сбоя агентской среды.
  */
 record AgentRuntimeRecoverableCheckpointDetails(
-        String type,
-        UUID taskId,
-        UUID sessionId,
-        String checkpointId,
-        boolean recoverable,
-        String marker,
-        String resumeAnswer,
-        Boolean payloadRedacted
+    String type,
+    UUID taskId,
+    UUID sessionId,
+    String checkpointId,
+    boolean recoverable,
+    String marker,
+    String resumeAnswer,
+    Boolean payloadRedacted
 ) {
 
     AgentRuntimeRecoverableCheckpointDetails {
@@ -27,27 +27,27 @@ record AgentRuntimeRecoverableCheckpointDetails(
 
     static AgentRuntimeRecoverableCheckpointDetails decision(String marker) {
         return new AgentRuntimeRecoverableCheckpointDetails(
-                "RECOVERABLE_CHECKPOINT_TEST",
-                null,
-                null,
-                null,
-                true,
-                marker,
-                null,
-                null
+            "RECOVERABLE_CHECKPOINT_TEST",
+            null,
+            null,
+            null,
+            true,
+            marker,
+            null,
+            null
         );
     }
 
     static AgentRuntimeRecoverableCheckpointDetails checkpoint(UUID taskId, UUID sessionId, String marker) {
         return new AgentRuntimeRecoverableCheckpointDetails(
-                null,
-                taskId,
-                sessionId,
-                "checkpoint:" + (taskId == null ? "unknown" : taskId),
-                true,
-                marker,
-                marker + "_RESUMED_FROM_CHECKPOINT",
-                true
+            null,
+            taskId,
+            sessionId,
+            "checkpoint:" + (taskId == null ? "unknown" : taskId),
+            true,
+            marker,
+            marker + "_RESUMED_FROM_CHECKPOINT",
+            true
         );
     }
 

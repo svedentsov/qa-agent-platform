@@ -1,6 +1,7 @@
 package com.svedentsov.qa.rag.pipeline.steps;
 
-import com.svedentsov.qa.orchestration.dto.UniversalResponse;
+import com.svedentsov.qa.assistant.contract.AssistantStreamEvent;
+import com.svedentsov.qa.assistant.contract.AssistantTaskEventPort;
 import com.svedentsov.qa.rag.pipeline.RagFlowContext;
 import com.svedentsov.qa.rag.pipeline.RagPipelineStep;
 import com.svedentsov.qa.shared.task.TaskLifecycleService;
@@ -23,6 +24,7 @@ import java.util.stream.Collectors;
 public class ContextExpansionStep implements RagPipelineStep {
 
     private final TaskLifecycleService taskLifecycleService;
+    private final AssistantTaskEventPort taskEventPort;
 
     @Override
     public Mono<RagFlowContext> process(RagFlowContext context) {
@@ -31,23 +33,24 @@ public class ContextExpansionStep implements RagPipelineStep {
         if (rerankedChildDocs.isEmpty()) {
             return Mono.just(context);
         }
-        taskLifecycleService.getActiveTaskForSession(context.sessionId())
-                .doOnNext(task -> taskLifecycleService.emitEvent(task.getId(), new UniversalResponse.StatusUpdate("Расширяю контекст...")))
-                .subscribe();
-        Map<String, Document> parentDocsMap = rerankedChildDocs.stream()
-                .filter(doc -> doc.getMetadata().containsKey("parentChunkId") && doc.getMetadata().containsKey("parentChunkText"))
-                .collect(Collectors.toMap(
-                        doc -> (String) doc.getMetadata().get("parentChunkId"),
-                        this::createParentDocumentFromChild,
-                        (existing, replacement) -> existing
-                ));
-        if (parentDocsMap.isEmpty()) {
-            log.warn("Не найдено ни одного чанка с метаданными родителя. Пропускаем шаг расширения контекста.");
-            return Mono.just(context);
-        }
-        List<Document> parentDocs = List.copyOf(parentDocsMap.values());
-        log.info("Заменено {} дочерних чанков на {} уникальных родительских.", rerankedChildDocs.size(), parentDocs.size());
-        return Mono.just(context.withRerankedDocuments(parentDocs));
+        return taskLifecycleService.getActiveTaskForSession(context.sessionId())
+                .doOnNext(task -> taskEventPort.emit(task.getId(), new AssistantStreamEvent.StatusUpdate("Расширяю контекст...")))
+                .then(Mono.fromSupplier(() -> {
+                    Map<String, Document> parentDocsMap = rerankedChildDocs.stream()
+                            .filter(doc -> doc.getMetadata().containsKey("parentChunkId") && doc.getMetadata().containsKey("parentChunkText"))
+                            .collect(Collectors.toMap(
+                                    doc -> (String) doc.getMetadata().get("parentChunkId"),
+                                    this::createParentDocumentFromChild,
+                                    (existing, replacement) -> existing
+                            ));
+                    if (parentDocsMap.isEmpty()) {
+                        log.warn("Не найдено ни одного чанка с метаданными родителя. Пропускаем шаг расширения контекста.");
+                        return context;
+                    }
+                    List<Document> parentDocs = List.copyOf(parentDocsMap.values());
+                    log.info("Заменено {} дочерних чанков на {} уникальных родительских.", rerankedChildDocs.size(), parentDocs.size());
+                    return context.withRerankedDocuments(parentDocs);
+                }));
     }
 
     private Document createParentDocumentFromChild(Document childDoc) {

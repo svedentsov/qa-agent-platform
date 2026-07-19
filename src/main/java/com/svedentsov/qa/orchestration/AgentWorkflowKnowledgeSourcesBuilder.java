@@ -8,11 +8,7 @@ import com.svedentsov.qa.rag.domain.model.QueryFormationStep;
 import com.svedentsov.qa.rag.domain.model.SourceCitation;
 import reactor.core.publisher.Flux;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 
 /**
  * Собирает служебное состояние Agent Workflow Knowledge Sources Builder для контура универсального агентского workflow.
@@ -26,9 +22,9 @@ final class AgentWorkflowKnowledgeSourcesBuilder {
             return Flux.empty();
         }
         return Flux.just(
-                new UniversalResponse.StatusUpdate("Контекст агентского сценария загружен: "
-                        + sourceCountLabel(sources.sources().size())),
-                sources
+            new UniversalResponse.StatusUpdate("Контекст агентского сценария загружен: "
+                + sourceCountLabel(sources.sources().size())),
+            sources
         );
     }
 
@@ -54,9 +50,9 @@ final class AgentWorkflowKnowledgeSourcesBuilder {
         trace.put("sources", sourceDescriptors(knowledgeContext));
 
         List<QueryFormationStep> history = List.of(new QueryFormationStep(
-                WORKFLOW_CONTEXT_RETRIEVED,
-                "Загружен явный контекст базы знаний или файлов для планировщика агентского сценария.",
-                trace
+            WORKFLOW_CONTEXT_RETRIEVED,
+            "Загружен явный контекст базы знаний или файлов для планировщика агентского сценария.",
+            trace
         ));
         return new UniversalResponse.Sources(citations, history, tracePrompt(trace));
     }
@@ -96,11 +92,11 @@ final class AgentWorkflowKnowledgeSourcesBuilder {
         copyIfPresent(snippet, metadata, "truncated");
 
         return new SourceCitation(
-                sourceName(snippet),
-                text,
-                metadata,
-                stringValue(snippet.get("chunkId")),
-                null
+            sourceName(snippet),
+            text,
+            metadata,
+            stringValue(snippet.get("chunkId")),
+            null
         );
     }
 
@@ -127,9 +123,9 @@ final class AgentWorkflowKnowledgeSourcesBuilder {
 
     private String tracePrompt(Map<String, Object> trace) {
         return WORKFLOW_CONTEXT_RETRIEVED
-                + "\nКоличество источников: " + Objects.toString(trace.get("sourceCount"), "0")
-                + "\nОбрезано: " + booleanLabel(trace.get("truncated"))
-                + "\nПолитика: " + policyLabel(trace.get("policy"));
+            + "\nКоличество источников: " + Objects.toString(trace.get("sourceCount"), "0")
+            + "\nОбрезано: " + booleanLabel(trace.get("truncated"))
+            + "\nПолитика: " + policyLabel(trace.get("policy"));
     }
 
     private String sourceCountLabel(int count) {

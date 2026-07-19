@@ -5,7 +5,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.*;
 import com.svedentsov.qa.agent.datageneration.model.ConversationalAgentResponse;
 import com.svedentsov.qa.agent.datageneration.model.ConversationalDataSession;
-import com.svedentsov.qa.orchestration.dto.MessageDto;
 import com.svedentsov.qa.shared.llm.ModelCapability;
 import com.svedentsov.qa.shared.llm.UnifiedLlmClient;
 import com.svedentsov.qa.shared.util.JsonExtractorUtil;
@@ -395,7 +394,7 @@ public class TestDataConversationalAgent implements QaAgent {
      * Создаёт новую сессию.
      */
     private ConversationalDataSession createNewSession(AgentContext context) {
-        Long userId = (Long) context.payload().getOrDefault("userId", 0L);
+        String userId = String.valueOf(context.payload().getOrDefault("userId", "system"));
         UUID projectId = (UUID) context.payload().get("projectId");
 
         return ConversationalDataSession.builder()
@@ -417,14 +416,14 @@ public class TestDataConversationalAgent implements QaAgent {
         }
 
         for (Object entry : history) {
+            Map<?, ?> values = entry instanceof Map<?, ?> map
+                    ? map
+                    : objectMapper.convertValue(entry, Map.class);
             String role = null;
             String content = null;
-            if (entry instanceof MessageDto message) {
-                role = message.type();
-                content = message.content();
-            } else if (entry instanceof Map<?, ?> map) {
-                Object roleValue = map.containsKey("type") ? map.get("type") : map.get("role");
-                Object contentValue = map.get("content");
+            if (values != null) {
+                Object roleValue = values.containsKey("type") ? values.get("type") : values.get("role");
+                Object contentValue = values.get("content");
                 role = roleValue != null ? String.valueOf(roleValue) : null;
                 content = contentValue != null ? String.valueOf(contentValue) : null;
             }

@@ -15,8 +15,8 @@ public class AgentSkillQualityScorer {
         List<String> reasons = new ArrayList<>();
         double evidenceStrength = evidenceStrength(candidate);
         double safetyScore = safety == null || !safety.safeToPropose()
-                ? 0.15
-                : Math.max(0.65, 1.0 - (safety.warnings().size() * 0.08));
+            ? 0.15
+            : Math.max(0.65, 1.0 - (safety.warnings().size() * 0.08));
         double duplicateRisk = duplicates == null ? 0.0 : duplicates.riskScore();
         double usefulness = usefulness(candidate);
         double freshness = 1.0;
@@ -36,20 +36,20 @@ public class AgentSkillQualityScorer {
         }
 
         double overall = (usefulness * 0.25)
-                + (safetyScore * 0.25)
-                + (freshness * 0.10)
-                + (reusePotential * 0.15)
-                + ((1.0 - duplicateRisk) * 0.10)
-                + (evidenceStrength * 0.15);
+            + (safetyScore * 0.25)
+            + (freshness * 0.10)
+            + (reusePotential * 0.15)
+            + ((1.0 - duplicateRisk) * 0.10)
+            + (evidenceStrength * 0.15);
         return new SkillQualityScore(
-                usefulness,
-                safetyScore,
-                freshness,
-                reusePotential,
-                duplicateRisk,
-                evidenceStrength,
-                overall,
-                reasons
+            usefulness,
+            safetyScore,
+            freshness,
+            reusePotential,
+            duplicateRisk,
+            evidenceStrength,
+            overall,
+            reasons
         );
     }
 

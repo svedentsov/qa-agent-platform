@@ -3,6 +3,7 @@ package com.svedentsov.qa.orchestration.runtime.execution;
 import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
 
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapability;
+import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityInputSchema;
 
 import java.util.Collection;
 import java.util.List;
@@ -24,8 +25,11 @@ public record AgentCapabilityContractRequirements(List<String> requiredFields) {
     }
 
     public static AgentCapabilityContractRequirements from(AgentCapability capability) {
+        if (capability == null) {
+            return new AgentCapabilityContractRequirements(List.of());
+        }
         return new AgentCapabilityContractRequirements(
-                AgentCapabilityContractMetadata.from(capability).requiredFields()
+                AgentCapabilityInputSchema.from(capability).requiredFields()
         );
     }
 

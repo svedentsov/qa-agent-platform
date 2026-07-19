@@ -4,18 +4,14 @@ import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.agent.codegeneration.api.dto.CodeGenerationRequest;
 import com.svedentsov.qa.agent.openapi.api.dto.OpenApiSourceRequest;
 import com.svedentsov.qa.chat.api.dto.ChatRequest;
+import com.svedentsov.qa.orchestration.compatibility.UniversalAssistantContractMapper;
 import com.svedentsov.qa.orchestration.validation.ValidRequestPayload;
 import com.svedentsov.qa.rag.api.dto.RagQueryRequest;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 
 /**
  * Хранит компактный набор данных Universal Request, передаваемый внутри контура DTO универсального orchestration API.
@@ -23,53 +19,84 @@ import java.util.UUID;
 @Schema(description = "Универсальный объект передачи данных для запросов к ИИ-оркестратору")
 @ValidRequestPayload
 public record UniversalRequest(
-        @Schema(description = "Основной запрос или инструкция от пользователя")
-        @Size(max = 4096)
-        String query,
+    @Schema(description = "Основной запрос или инструкция от пользователя")
+    @Size(max = 4096)
+    String query,
 
-        @Schema(description = "Опциональный идентификатор сессии")
-        UUID sessionId,
+    @Schema(description = "Опциональный идентификатор сессии")
+    UUID sessionId,
 
-        @Schema(description = "Опциональный идентификатор родительского сообщения")
-        UUID parentMessageId,
+    @Schema(description = "Опциональный идентификатор родительского сообщения")
+    UUID parentMessageId,
 
-        @Schema(description = "Опциональный дополнительный контекст")
-        String context,
+    @Schema(description = "Опциональный дополнительный контекст")
+    String context,
 
-        @Schema(description = "Опциональная история сообщений")
-        @Valid
-        List<MessageDto> history,
+    @Schema(description = "Опциональная история сообщений")
+    @Valid
+    List<MessageDto> history,
 
-        @Schema(description = "Опциональные параметры для поиска по базе знаний")
-        @Valid
-        RagOptions ragOptions,
+    @Schema(description = "Опциональные параметры для поиска по базе знаний")
+    @Valid
+    RagOptions ragOptions,
 
-        @Schema(description = "Опциональный источник спецификации интерфейса")
-        @Valid
-        OpenApiSourceRequest openApiSource,
+    @Schema(description = "Опциональный источник спецификации интерфейса")
+    @Valid
+    OpenApiSourceRequest openApiSource,
 
-        @Schema(description = "Опциональный список идентификаторов файлов")
-        List<UUID> fileIds,
+    @Schema(description = "Опциональный список идентификаторов файлов")
+    List<UUID> fileIds,
 
-        @Schema(description = "Опциональный список идентификаторов страниц базы знаний")
-        List<UUID> knowledgePageIds,
+    @Schema(description = "Опциональный список идентификаторов страниц базы знаний")
+    List<UUID> knowledgePageIds,
 
-        @Schema(description = "Промпты, примененные к пользовательскому сообщению чата")
-        @Valid
-        List<PromptUsageDto> promptUsages,
+    @Schema(description = "Промпты, примененные к пользовательскому сообщению чата")
+    @Valid
+    List<PromptUsageDto> promptUsages,
 
-        @Schema(description = "Агенты, явно выбранные в поле ввода чата")
-        @Valid
-        @Size(max = 5)
-        List<AgentInvocationDto> agentMentions,
+    @Schema(description = "Агенты, явно выбранные в поле ввода чата")
+    @Valid
+    @Size(max = 5)
+    List<AgentInvocationDto> agentMentions,
 
-        @Schema(description = "Опциональное имя языковой модели для выполнения запроса")
-        @Size(max = 128)
-        String modelName,
+    @Schema(description = "Опциональное имя языковой модели для выполнения запроса")
+    @Size(max = 128)
+    String modelName,
 
-        @Schema(description = "Режим обработки сообщения: обычный чат или агентский рабочий процесс")
-        InteractionMode mode
+    @Schema(description = "Режим обработки сообщения: обычный чат или агентский рабочий процесс")
+    InteractionMode mode,
+
+    @Schema(
+            description = "Стабильный клиентский идентификатор хода для безопасного повтора без дублирования",
+            requiredMode = Schema.RequiredMode.REQUIRED
+    )
+    @NotNull(message = "Идентификатор пользовательского хода обязателен")
+    UUID clientTurnId
 ) {
+
+    /**
+     * Compatibility constructor for in-process callers predating the durable assistant contract.
+     * HTTP payloads use the canonical constructor and must supply {@code clientTurnId} themselves.
+     */
+    @Deprecated(forRemoval = false)
+    public UniversalRequest(
+            String query,
+            UUID sessionId,
+            UUID parentMessageId,
+            String context,
+            List<MessageDto> history,
+            RagOptions ragOptions,
+            OpenApiSourceRequest openApiSource,
+            List<UUID> fileIds,
+            List<UUID> knowledgePageIds,
+            List<PromptUsageDto> promptUsages,
+            List<AgentInvocationDto> agentMentions,
+            String modelName,
+            InteractionMode mode
+    ) {
+        this(query, sessionId, parentMessageId, context, history, ragOptions, openApiSource,
+                fileIds, knowledgePageIds, promptUsages, agentMentions, modelName, mode, UUID.randomUUID());
+    }
 
     public UniversalRequest {
         history = immutableList(history);
@@ -93,6 +120,7 @@ public record UniversalRequest(
         if (agentMentions != null) payload.put("agentMentions", agentMentions);
         if (modelName != null) payload.put("modelName", modelName);
         if (mode != null) payload.put("mode", mode.name());
+        if (clientTurnId != null) payload.put("clientTurnId", clientTurnId);
         return new AgentContext(payload);
     }
 
@@ -101,19 +129,32 @@ public record UniversalRequest(
      */
     @Schema(description = "Параметры для поиска по базе знаний")
     public record RagOptions(
-            @Min(value = 1) @Max(value = 10) Integer topK,
-            @DecimalMin("0.1") @DecimalMax("1.0") Double similarityThreshold
+        @Min(value = 1) @Max(value = 10) Integer topK,
+        @DecimalMin("0.1") @DecimalMax("1.0") Double similarityThreshold
     ) {
     }
 
     public RagQueryRequest toRagQueryRequest() {
         Integer topK = (this.ragOptions != null) ? this.ragOptions.topK() : null;
         Double similarityThreshold = (this.ragOptions != null) ? this.ragOptions.similarityThreshold() : null;
-        return new RagQueryRequest(this.query, this.sessionId, this.parentMessageId, topK, similarityThreshold, this.fileIds, this.knowledgePageIds, this.promptUsages, this.modelName);
+        return new RagQueryRequest(
+                this.query, this.sessionId, this.parentMessageId, topK, similarityThreshold,
+                this.fileIds, this.knowledgePageIds,
+                UniversalAssistantContractMapper.toAssistantPromptUsages(this.promptUsages), this.modelName,
+                requiredClientTurnId());
     }
 
     public ChatRequest toChatRequest() {
-        return new ChatRequest(this.query, this.sessionId, this.parentMessageId, this.promptUsages, this.agentMentions, this.modelName, this.mode);
+        return new ChatRequest(
+                this.query,
+                this.sessionId,
+                this.parentMessageId,
+                UniversalAssistantContractMapper.toAssistantPromptUsages(this.promptUsages),
+                UniversalAssistantContractMapper.toAssistantAgentInvocations(this.agentMentions),
+                this.modelName,
+                UniversalAssistantContractMapper.toAssistantInteractionMode(this.mode),
+                requiredClientTurnId()
+        );
     }
 
     public CodeGenerationRequest toCodeGenerationRequest() {
@@ -122,5 +163,13 @@ public record UniversalRequest(
 
     private static <T> List<T> immutableList(List<T> values) {
         return values == null ? null : Collections.unmodifiableList(new ArrayList<>(values));
+    }
+
+    private UUID requiredClientTurnId() {
+        if (clientTurnId == null
+                || (clientTurnId.getMostSignificantBits() == 0L && clientTurnId.getLeastSignificantBits() == 0L)) {
+            throw new IllegalArgumentException("clientTurnId is required for an assistant turn");
+        }
+        return clientTurnId;
     }
 }

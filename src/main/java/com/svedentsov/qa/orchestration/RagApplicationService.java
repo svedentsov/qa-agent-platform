@@ -1,7 +1,25 @@
 package com.svedentsov.qa.orchestration;
 
+import com.svedentsov.qa.agent.routing.QueryIntent;
+import com.svedentsov.qa.assistant.contract.AssistantErrorCode;
+import com.svedentsov.qa.assistant.contract.AssistantQueryStep;
+import com.svedentsov.qa.assistant.contract.AssistantSourceCitation;
+import com.svedentsov.qa.assistant.contract.AssistantStreamEvent;
+import com.svedentsov.qa.assistant.contract.AssistantTurnRequest;
 import com.svedentsov.qa.chat.domain.ChatHistoryService;
-import com.svedentsov.qa.chat.domain.model.ChatSession;
+import com.svedentsov.qa.orchestration.conversation.AcceptTurnCommand;
+import com.svedentsov.qa.orchestration.conversation.AcceptedUserTurn;
+import com.svedentsov.qa.orchestration.conversation.AssistantPayload;
+import com.svedentsov.qa.orchestration.conversation.ConversationSessionService;
+import com.svedentsov.qa.orchestration.conversation.ModelUsage;
+import com.svedentsov.qa.orchestration.conversation.SaveTurnCommand;
+import com.svedentsov.qa.orchestration.conversation.TurnAcceptanceService;
+import com.svedentsov.qa.orchestration.conversation.TurnWriter;
+import com.svedentsov.qa.orchestration.compatibility.UniversalAssistantContractMapper;
+import com.svedentsov.qa.orchestration.dto.UniversalRequest;
+import com.svedentsov.qa.orchestration.handlers.AssistantIntentHandler;
+import com.svedentsov.qa.orchestration.runtime.OrchestrationBackgroundProcessSupervisor;
+import com.svedentsov.qa.orchestration.runtime.TurnOutcome;
 import com.svedentsov.qa.rag.api.dto.RagQueryRequest;
 import com.svedentsov.qa.rag.api.dto.RagQueryResponse;
 import com.svedentsov.qa.rag.api.dto.StreamingResponsePart;
@@ -13,6 +31,7 @@ import com.svedentsov.qa.rag.fast.FastRagAnswerService;
 import com.svedentsov.qa.rag.fast.RagRouteDecisionService;
 import com.svedentsov.qa.rag.observability.RagFastRouteMetrics;
 import com.svedentsov.qa.rag.pipeline.steps.RagPipelineOrchestrator;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.messages.Message;
@@ -21,293 +40,683 @@ import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.SignalType;
-import reactor.core.scheduler.Schedulers;
-import reactor.util.context.ContextView;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.TimeoutException;
 
-/**
- * Описывает вложенный компонент RAG Application Service, используемый в контуре универсального агентского workflow.
- */
+/** RAG application workflow with durable USER acceptance and one assistant write boundary. */
 @Service
 @Slf4j
 @RequiredArgsConstructor
-public class RagApplicationService {
+public class RagApplicationService implements AssistantIntentHandler {
 
     private static final String EXACT_CACHE_MODEL_NAME = "exact-cache";
     private static final String SEMANTIC_CACHE_MODEL_NAME = "semantic-cache";
 
     private final RagPipelineOrchestrator ragPipelineOrchestrator;
-    private final DialogManager dialogManager;
+    private final ConversationSessionService conversationSessionService;
+    private final TurnAcceptanceService turnAcceptanceService;
+    private final TurnWriter turnWriter;
     private final ChatHistoryService chatHistoryService;
     private final SemanticCacheService semanticCacheService;
     private final RagResponseProcessor responseProcessor;
     private final FastRagAnswerService fastRagAnswerService;
     private final RagFastRouteMetrics routeMetrics;
     private final RagRouteDecisionService routeDecisionService;
+    private final OrchestrationBackgroundProcessSupervisor backgroundSupervisor;
 
-    public Mono<RagQueryResponse> processRagRequestAsync(RagQueryRequest request, UUID taskId) {
-        long startedNanos = routeMetrics.start();
-        return dialogManager.findOrCreateSession(request.sessionId())
-                .flatMap(session -> fastRagAnswerService.answer(request)
-                        .flatMap(fastAnswer -> {
-                            routeMetrics.recordRoute(request, routeDecisionService.routeForFastAnswer(fastAnswer), startedNanos);
-                            RagQueryResponse response = new RagQueryResponse(fastAnswer.answer(), fastAnswer.sourceCitations(), session.getSessionId(), fastAnswer.queryFormationHistory(), fastAnswer.finalPrompt(), fastAnswer.trustScoreReport(), fastAnswer.validationReport(), fastAnswer.totalTokens(), fastAnswer.durationMs(), fastAnswer.modelName());
-                            return respondWithSideEffects(
-                                    response,
-                                    dialogManager.saveTurnWithMetricsAndCitations(
-                                                    session, request.query(), fastAnswer.answer(), taskId, fastAnswer.finalPrompt(),
-                                                    fastAnswer.modelName(), fastAnswer.totalTokens(), fastAnswer.durationMs(),
-                                                    request.parentMessageId(), request.fileIds(), request.knowledgePageIds(), request.promptUsages(),
-                                                    fastAnswer.sourceCitations())
-                                            .then(cacheResponse(request, fastAnswer)),
-                                    "сохранить быстрый RAG-ответ"
-                            );
-                        })
-                        .switchIfEmpty(Mono.defer(() -> {
-                            routeMetrics.recordFallback(request, "FAST_PATH", RagFastRouteMetrics.REASON_FAST_PATH_MISS_OR_INELIGIBLE);
-                            return findExactCachedAnswer(request)
-                                    .flatMap(cached -> {
-                                        routeMetrics.recordRoute(request, RagFastRouteMetrics.ROUTE_EXACT_CACHE, startedNanos);
-                                        long durationMs = elapsedMs(startedNanos);
-                                        RagQueryResponse response = cachedResponse(cached, session, EXACT_CACHE_MODEL_NAME, durationMs);
-                                        return respondWithSideEffects(
-                                                response,
-                                                dialogManager.saveTurnWithMetricsAndCitations(
-                                                                session, request.query(), cached.answer(), taskId, "FROM_CACHE",
-                                                                EXACT_CACHE_MODEL_NAME, null, durationMs,
-                                                                request.parentMessageId(), request.fileIds(), request.knowledgePageIds(), request.promptUsages(),
-                                                                cached.sourceCitations()),
-                                                "сохранить RAG-ответ из точного кеша"
-                                        );
-                                    });
-                        }))
-                        .switchIfEmpty(Mono.defer(() -> {
-                            routeMetrics.recordFallback(request, RagFastRouteMetrics.ROUTE_EXACT_CACHE, routeDecisionService.cacheMissReason(request));
-                            return findCachedAnswer(request)
-                                    .flatMap(cached -> {
-                                        routeMetrics.recordRoute(request, RagFastRouteMetrics.ROUTE_SEMANTIC_CACHE, startedNanos);
-                                        long durationMs = elapsedMs(startedNanos);
-                                        RagQueryResponse response = cachedResponse(cached, session, SEMANTIC_CACHE_MODEL_NAME, durationMs);
-                                        return respondWithSideEffects(
-                                                response,
-                                                dialogManager.saveTurnWithMetricsAndCitations(
-                                                        session, request.query(), cached.answer(), taskId, "FROM_CACHE",
-                                                        SEMANTIC_CACHE_MODEL_NAME, null, durationMs,
-                                                        request.parentMessageId(), request.fileIds(), request.knowledgePageIds(), request.promptUsages(),
-                                                        cached.sourceCitations()),
-                                                "сохранить RAG-ответ из семантического кеша"
-                                        );
-                                    });
-                        }))
-                        .switchIfEmpty(Mono.defer(() -> {
-                            routeMetrics.recordFallback(request, RagFastRouteMetrics.ROUTE_SEMANTIC_CACHE, routeDecisionService.cacheMissReason(request));
-                            return chatHistoryService.getLastNMessages(session.getSessionId(), 10)
-                                    .flatMap(history -> {
-                                        List<Message> messages = new ArrayList<>(history);
-                                        messages.add(new UserMessage(request.query()));
-                                        return ragPipelineOrchestrator.queryAsync(
-                                                        request.query(), messages, request.topK(), request.similarityThreshold(),
-                                                        session.getSessionId(), taskId, request.fileIds(), request.knowledgePageIds(), request.modelName())
-                                                .flatMap(ragAnswer -> {
-                                                    routeMetrics.recordRoute(request, RagFastRouteMetrics.ROUTE_FULL_RAG_FALLBACK, startedNanos);
-                                                    return dialogManager.saveTurnWithCitations(
-                                                                    session, request.query(), ragAnswer.answer(), taskId, ragAnswer.finalPrompt(),
-                                                                    request.parentMessageId(), request.fileIds(), request.knowledgePageIds(), request.promptUsages(),
-                                                                    ragAnswer.sourceCitations())
-                                                            .then(cacheResponse(request, ragAnswer))
-                                                            .thenReturn(new RagQueryResponse(ragAnswer.answer(), ragAnswer.sourceCitations(), session.getSessionId(), ragAnswer.queryFormationHistory(), ragAnswer.finalPrompt(), ragAnswer.trustScoreReport(), ragAnswer.validationReport(), ragAnswer.totalTokens(), ragAnswer.durationMs(), ragAnswer.modelName()));
-                                                });
-                                    });
-                        })));
+    @Override
+    public QueryIntent intent() {
+        return QueryIntent.RAG_QUERY;
     }
 
-    public Flux<StreamingResponsePart> processRagRequestStream(RagQueryRequest request, UUID taskId) {
-        long startedNanos = routeMetrics.start();
-        return dialogManager.findOrCreateSession(request.sessionId())
-                .flatMapMany(session -> fastRagAnswerService.answer(request)
-                        .flatMapMany(fastAnswer -> streamFastAnswer(session, request, taskId, fastAnswer, startedNanos))
-                        .switchIfEmpty(Flux.defer(() -> {
-                            routeMetrics.recordFallback(request, "FAST_PATH", RagFastRouteMetrics.REASON_FAST_PATH_MISS_OR_INELIGIBLE);
-                            return findExactCachedAnswer(request)
-                                    .flatMapMany(cached -> streamCachedAnswer(
-                                            session,
-                                            request,
-                                            taskId,
-                                            cached,
-                                            RagFastRouteMetrics.ROUTE_EXACT_CACHE,
-                                            EXACT_CACHE_MODEL_NAME,
-                                            startedNanos
-                                    ));
-                        }))
-                        .switchIfEmpty(Flux.defer(() -> {
-                            routeMetrics.recordFallback(request, RagFastRouteMetrics.ROUTE_EXACT_CACHE, routeDecisionService.cacheMissReason(request));
-                            return findCachedAnswer(request)
-                                    .flatMapMany(cached -> streamCachedAnswer(
-                                            session,
-                                            request,
-                                            taskId,
-                                            cached,
-                                            RagFastRouteMetrics.ROUTE_SEMANTIC_CACHE,
-                                            SEMANTIC_CACHE_MODEL_NAME,
-                                            startedNanos
-                                    ));
-                        }))
-                        .switchIfEmpty(Flux.defer(() -> {
-                            routeMetrics.recordFallback(request, RagFastRouteMetrics.ROUTE_SEMANTIC_CACHE, routeDecisionService.cacheMissReason(request));
-                            final StringBuilder fullRes = new StringBuilder();
-                            final AtomicBoolean responseSaveStarted = new AtomicBoolean(false);
-                            final AtomicReference<String> finalPromptRef = new AtomicReference<>();
-                            final AtomicReference<String> modelNameRef = new AtomicReference<>();
-                            final AtomicReference<Integer> totalTokensRef = new AtomicReference<>();
-                            final AtomicReference<Long> durationMsRef = new AtomicReference<>();
-                            final AtomicBoolean fullRouteRecorded = new AtomicBoolean(false);
-                            final AtomicReference<List<SourceCitation>> sourceCitationsRef = new AtomicReference<>(List.of());
-                            final long startTime = System.currentTimeMillis();
-                            return chatHistoryService.getLastNMessages(session.getSessionId(), 10)
-                                    .flatMapMany(history -> {
-                                        List<Message> msgs = new ArrayList<>(history);
-                                        msgs.add(new UserMessage(request.query()));
-                                        return ragPipelineOrchestrator.queryStream(
-                                                        request.query(), msgs, request.topK(), request.similarityThreshold(),
-                                                        session.getSessionId(), taskId, request.fileIds(), request.knowledgePageIds(), request.modelName())
-                                                .doOnNext(part -> {
-                                                    if (part instanceof StreamingResponsePart.Content c) {
-                                                        fullRes.append(c.text());
-                                                    } else if (part instanceof StreamingResponsePart.Sources s) {
-                                                        sourceCitationsRef.set(s.sources() != null ? s.sources() : List.of());
-                                                        finalPromptRef.set(s.finalPrompt());
-                                                    } else if (part instanceof StreamingResponsePart.Statistics stats) {
-                                                        modelNameRef.set(stats.model());
-                                                        totalTokensRef.set(stats.totalTokens());
-                                                        durationMsRef.set(stats.durationMs());
-                                                        if (fullRouteRecorded.compareAndSet(false, true)) {
-                                                            routeMetrics.recordRoute(request, RagFastRouteMetrics.ROUTE_FULL_RAG_FALLBACK, startedNanos);
-                                                        }
-                                                    }
-                                                })
-                                                .concatWith(Mono.defer(() -> {
-                                                    String cleanAnswer = responseProcessor.extractFinalAnswer(fullRes.toString());
-                                                    cleanAnswer = responseProcessor.stabilizeFinalAnswerFromSources(cleanAnswer, sourceCitationsRef.get(), request.query());
-                                                    responseSaveStarted.set(true);
-                                                    Mono<Void> save = modelNameRef.get() != null || totalTokensRef.get() != null || durationMsRef.get() != null
-                                                            ? dialogManager.saveTurnWithMetrics(
-                                                                    session, request.query(), cleanAnswer, taskId, finalPromptRef.get(),
-                                                                    modelNameRef.get(), totalTokensRef.get(), durationMsRef.get(),
-                                                                    request.parentMessageId(), request.fileIds(), request.knowledgePageIds(), request.promptUsages(),
-                                                                    null, sourceCitationsRef.get())
-                                                            : dialogManager.saveTurnWithCitations(
-                                                                    session, request.query(), cleanAnswer, taskId, finalPromptRef.get(),
-                                                                    request.parentMessageId(), request.fileIds(), request.knowledgePageIds(), request.promptUsages(),
-                                                                    sourceCitationsRef.get());
-                                                    return save.thenReturn(new StreamingResponsePart.Done("Ответ сохранен."));
-                                                }))
-                                                .doFinally(signalType -> {
-                                                    if (signalType == SignalType.CANCEL && responseSaveStarted.compareAndSet(false, true)) {
-                                                        savePartialStreamResponse(
-                                                                session,
-                                                                request,
-                                                                taskId,
-                                                                fullRes.toString(),
-                                                                finalPromptRef.get(),
-                                                                modelNameRef.get(),
-                                                                totalTokensRef.get(),
-                                                                durationMsRef.get() != null ? durationMsRef.get() : System.currentTimeMillis() - startTime,
-                                                                sourceCitationsRef.get()
-                                                        );
-                                                    }
-                                                });
-                                    });
-                        })));
+    @Override
+    public Mono<Void> execute(AssistantTurnRequest request, UUID taskId) {
+        logRequestDetails(request, taskId);
+        return processRagRequestAsync(request, taskId).then();
     }
 
-    private RagQueryResponse cachedResponse(RagAnswer cached, ChatSession session, String modelName, long durationMs) {
-        return new RagQueryResponse(
-                cached.answer(),
-                cached.sourceCitations(),
-                session.getSessionId(),
-                cached.queryFormationHistory(),
-                "FROM_CACHE",
-                cached.trustScoreReport(),
-                cached.validationReport(),
-                null,
-                durationMs,
-                modelName
+    @Override
+    public Flux<AssistantStreamEvent> streamTurn(AssistantTurnRequest request, UUID taskId) {
+        logRequestDetails(request, taskId);
+        return processRagRequestStream(request, taskId)
+            .map(this::toAssistantEvent)
+            .onErrorResume(this::handleStreamError);
+    }
+
+    /** Universal entry point preserves the stable client turn identifier. */
+    public Mono<RagQueryResponse> processRagRequestAsync(UniversalRequest request, UUID taskId) {
+        return processRagRequestAsync(UniversalAssistantContractMapper.toAssistantTurnRequest(request), taskId);
+    }
+
+    public Mono<RagQueryResponse> processRagRequestAsync(AssistantTurnRequest request, UUID taskId) {
+        return prepare(request).flatMap(prepared -> processPreparedAsync(prepared, taskId)
+            .onErrorResume(error -> persistAcceptedTurnError(
+                prepared.acceptedTurn(), taskId, error
+            ).then(Mono.<RagQueryResponse>error(error))));
+    }
+
+    /** Universal streaming entry point preserves the stable client turn identifier. */
+    public Flux<StreamingResponsePart> processRagRequestStream(UniversalRequest request, UUID taskId) {
+        return processRagRequestStream(UniversalAssistantContractMapper.toAssistantTurnRequest(request), taskId);
+    }
+
+    public Flux<StreamingResponsePart> processRagRequestStream(AssistantTurnRequest request, UUID taskId) {
+        return prepare(request).flatMapMany(prepared -> processPreparedStream(prepared, taskId)
+            .onErrorResume(error -> persistAcceptedTurnError(
+                prepared.acceptedTurn(), taskId, error
+            ).thenMany(Flux.<StreamingResponsePart>error(error))));
+    }
+
+    /**
+     * An accepted USER turn must never be left without its canonical assistant terminal.
+     * Wire errors and task status are separate projections and cannot close the conversation
+     * journal on their own.
+     */
+    private Mono<Void> persistAcceptedTurnError(
+        AcceptedUserTurn acceptedTurn,
+        UUID taskId,
+        Throwable error
+    ) {
+        Throwable cause = error.getCause() == null ? error : error.getCause();
+        if (cause instanceof CancellationException || cause instanceof IOException) {
+            return Mono.empty();
+        }
+        AssistantStreamEvent.Error publicError = OrchestrationErrorFactory.assistantFrom(error);
+        TurnOutcome outcome = publicError.code() == AssistantErrorCode.POLICY_DENIED
+            ? TurnOutcome.BLOCKED
+            : TurnOutcome.FAILED;
+        return saveConversation(
+            acceptedTurn,
+            taskId,
+            publicError.message(),
+            null,
+            null,
+            null,
+            null,
+            List.of(),
+            outcome
         );
     }
 
+    private Mono<RagQueryResponse> processPreparedAsync(PreparedRagTurn prepared, UUID taskId) {
+        RagQueryRequest request = prepared.request();
+        AcceptedUserTurn acceptedTurn = prepared.acceptedTurn();
+        long startedNanos = routeMetrics.start();
+
+        return fastRagAnswerService.answer(request)
+            .flatMap(fastAnswer -> {
+                routeMetrics.recordRoute(
+                    request,
+                    routeDecisionService.routeForFastAnswer(fastAnswer),
+                    startedNanos
+                );
+                RagQueryResponse response = response(fastAnswer, acceptedTurn.sessionId());
+                return saveConversation(
+                        acceptedTurn,
+                        taskId,
+                        fastAnswer.answer(),
+                        fastAnswer.finalPrompt(),
+                        fastAnswer.modelName(),
+                        fastAnswer.totalTokens(),
+                        fastAnswer.durationMs(),
+                        fastAnswer.sourceCitations()
+                    )
+                    .then(cacheResponse(request, fastAnswer))
+                    .thenReturn(response);
+            })
+            .switchIfEmpty(Mono.defer(() -> {
+                routeMetrics.recordFallback(
+                    request,
+                    "FAST_PATH",
+                    RagFastRouteMetrics.REASON_FAST_PATH_MISS_OR_INELIGIBLE
+                );
+                return findExactCachedAnswer(request)
+                    .flatMap(cached -> cachedResponse(
+                        acceptedTurn,
+                        request,
+                        taskId,
+                        cached,
+                        EXACT_CACHE_MODEL_NAME,
+                        RagFastRouteMetrics.ROUTE_EXACT_CACHE,
+                        startedNanos
+                    ));
+            }))
+            .switchIfEmpty(Mono.defer(() -> {
+                routeMetrics.recordFallback(
+                    request,
+                    RagFastRouteMetrics.ROUTE_EXACT_CACHE,
+                    routeDecisionService.cacheMissReason(request)
+                );
+                return findCachedAnswer(request)
+                    .flatMap(cached -> cachedResponse(
+                        acceptedTurn,
+                        request,
+                        taskId,
+                        cached,
+                        SEMANTIC_CACHE_MODEL_NAME,
+                        RagFastRouteMetrics.ROUTE_SEMANTIC_CACHE,
+                        startedNanos
+                    ));
+            }))
+            .switchIfEmpty(Mono.defer(() -> {
+                routeMetrics.recordFallback(
+                    request,
+                    RagFastRouteMetrics.ROUTE_SEMANTIC_CACHE,
+                    routeDecisionService.cacheMissReason(request)
+                );
+                List<Message> messages = historyWithCurrentQuery(prepared);
+                return ragPipelineOrchestrator.queryAsync(
+                        request.query(),
+                        messages,
+                        request.topK(),
+                        request.similarityThreshold(),
+                        acceptedTurn.sessionId(),
+                        taskId,
+                        request.fileIds(),
+                        request.knowledgePageIds(),
+                        request.modelName()
+                    )
+                    .flatMap(ragAnswer -> {
+                        routeMetrics.recordRoute(
+                            request,
+                            RagFastRouteMetrics.ROUTE_FULL_RAG_FALLBACK,
+                            startedNanos
+                        );
+                        return saveConversation(
+                                acceptedTurn,
+                                taskId,
+                                ragAnswer.answer(),
+                                ragAnswer.finalPrompt(),
+                                ragAnswer.modelName(),
+                                ragAnswer.totalTokens(),
+                                ragAnswer.durationMs(),
+                                ragAnswer.sourceCitations()
+                            )
+                            .then(cacheResponse(request, ragAnswer))
+                            .thenReturn(response(ragAnswer, acceptedTurn.sessionId()));
+                    });
+            }));
+    }
+
+    private Flux<StreamingResponsePart> processPreparedStream(
+        PreparedRagTurn prepared,
+        UUID taskId
+    ) {
+        RagQueryRequest request = prepared.request();
+        AcceptedUserTurn acceptedTurn = prepared.acceptedTurn();
+        long startedNanos = routeMetrics.start();
+
+        return fastRagAnswerService.answer(request)
+            .flatMapMany(answer -> streamFastAnswer(
+                acceptedTurn,
+                request,
+                taskId,
+                answer,
+                startedNanos
+            ))
+            .switchIfEmpty(Flux.defer(() -> {
+                routeMetrics.recordFallback(
+                    request,
+                    "FAST_PATH",
+                    RagFastRouteMetrics.REASON_FAST_PATH_MISS_OR_INELIGIBLE
+                );
+                return findExactCachedAnswer(request)
+                    .flatMapMany(cached -> streamCachedAnswer(
+                        acceptedTurn,
+                        request,
+                        taskId,
+                        cached,
+                        RagFastRouteMetrics.ROUTE_EXACT_CACHE,
+                        EXACT_CACHE_MODEL_NAME,
+                        startedNanos
+                    ));
+            }))
+            .switchIfEmpty(Flux.defer(() -> {
+                routeMetrics.recordFallback(
+                    request,
+                    RagFastRouteMetrics.ROUTE_EXACT_CACHE,
+                    routeDecisionService.cacheMissReason(request)
+                );
+                return findCachedAnswer(request)
+                    .flatMapMany(cached -> streamCachedAnswer(
+                        acceptedTurn,
+                        request,
+                        taskId,
+                        cached,
+                        RagFastRouteMetrics.ROUTE_SEMANTIC_CACHE,
+                        SEMANTIC_CACHE_MODEL_NAME,
+                        startedNanos
+                    ));
+            }))
+            .switchIfEmpty(Flux.defer(() -> {
+                routeMetrics.recordFallback(
+                    request,
+                    RagFastRouteMetrics.ROUTE_SEMANTIC_CACHE,
+                    routeDecisionService.cacheMissReason(request)
+                );
+                return streamFullAnswer(prepared, taskId, startedNanos);
+            }));
+    }
+
+    private Mono<RagQueryResponse> cachedResponse(
+        AcceptedUserTurn acceptedTurn,
+        RagQueryRequest request,
+        UUID taskId,
+        RagAnswer cached,
+        String modelName,
+        String route,
+        long startedNanos
+    ) {
+        routeMetrics.recordRoute(request, route, startedNanos);
+        long durationMs = elapsedMs(startedNanos);
+        RagQueryResponse response = new RagQueryResponse(
+            cached.answer(),
+            cached.sourceCitations(),
+            acceptedTurn.sessionId(),
+            cached.queryFormationHistory(),
+            "FROM_CACHE",
+            cached.trustScoreReport(),
+            cached.validationReport(),
+            null,
+            durationMs,
+            modelName
+        );
+        return saveConversation(
+                acceptedTurn,
+                taskId,
+                cached.answer(),
+                "FROM_CACHE",
+                modelName,
+                null,
+                durationMs,
+                cached.sourceCitations()
+            )
+            .thenReturn(response);
+    }
+
     private Flux<StreamingResponsePart> streamCachedAnswer(
-            ChatSession session,
-            RagQueryRequest request,
-            UUID taskId,
-            RagAnswer cached,
-            String route,
-            String modelName,
-            long startedNanos
+        AcceptedUserTurn acceptedTurn,
+        RagQueryRequest request,
+        UUID taskId,
+        RagAnswer cached,
+        String route,
+        String modelName,
+        long startedNanos
     ) {
         routeMetrics.recordRoute(request, route, startedNanos);
         long durationMs = elapsedMs(startedNanos);
         return Flux.concat(
-                Flux.just(
-                        new StreamingResponsePart.Content(cached.answer()),
-                        new StreamingResponsePart.Sources(cached.sourceCitations(), cached.queryFormationHistory(), "FROM_CACHE"),
-                        new StreamingResponsePart.Statistics(modelName, null, durationMs, null, false)
+            Flux.just(
+                new StreamingResponsePart.Content(cached.answer()),
+                new StreamingResponsePart.Sources(
+                    cached.sourceCitations(),
+                    cached.queryFormationHistory(),
+                    "FROM_CACHE"
                 ),
-                Mono.defer(() -> dialogManager.saveTurnWithMetricsAndCitations(
-                                session,
-                                request.query(),
-                                cached.answer(),
-                                taskId,
-                                "FROM_CACHE",
-                                modelName,
-                                null,
-                                durationMs,
-                                request.parentMessageId(),
-                                request.fileIds(),
-                                request.knowledgePageIds(),
-                                request.promptUsages(),
-                                cached.sourceCitations()
-                        )
-                        .thenReturn(new StreamingResponsePart.Done("RAG-ответ из кеша сохранен.")))
+                new StreamingResponsePart.Statistics(modelName, null, durationMs, null, false)
+            ),
+            Mono.defer(() -> saveConversation(
+                    acceptedTurn,
+                    taskId,
+                    cached.answer(),
+                    "FROM_CACHE",
+                    modelName,
+                    null,
+                    durationMs,
+                    cached.sourceCitations()
+                )
+                .thenReturn(new StreamingResponsePart.Done("RAG-ответ из кеша сохранен.")))
         );
     }
 
     private Flux<StreamingResponsePart> streamFastAnswer(
-            ChatSession session,
-            RagQueryRequest request,
-            UUID taskId,
-            RagAnswer answer,
-            long startedNanos
+        AcceptedUserTurn acceptedTurn,
+        RagQueryRequest request,
+        UUID taskId,
+        RagAnswer answer,
+        long startedNanos
     ) {
-        routeMetrics.recordRoute(request, routeDecisionService.routeForFastAnswer(answer), startedNanos);
+        routeMetrics.recordRoute(
+            request,
+            routeDecisionService.routeForFastAnswer(answer),
+            startedNanos
+        );
         return Flux.concat(
-                Flux.just(
+            Flux.just(
                 new StreamingResponsePart.Content(answer.answer()),
-                new StreamingResponsePart.Sources(answer.sourceCitations(), answer.queryFormationHistory(), answer.finalPrompt()),
-                new StreamingResponsePart.Statistics(answer.modelName(), answer.totalTokens(), answer.durationMs(), null,
-                        answer.totalTokens() != null && answer.totalTokens() > 0)
+                new StreamingResponsePart.Sources(
+                    answer.sourceCitations(),
+                    answer.queryFormationHistory(),
+                    answer.finalPrompt()
                 ),
-                Mono.defer(() -> dialogManager.saveTurnWithMetricsAndCitations(
-                                session,
-                                request.query(),
-                                answer.answer(),
-                                taskId,
-                                answer.finalPrompt(),
-                                answer.modelName(),
-                                answer.totalTokens(),
-                                answer.durationMs(),
-                                request.parentMessageId(),
-                                request.fileIds(),
-                                request.knowledgePageIds(),
-                                request.promptUsages(),
-                                answer.sourceCitations()
-                        )
-                        .then(cacheResponse(request, answer))
-                        .thenReturn(new StreamingResponsePart.Done("Быстрый RAG-ответ сохранен.")))
+                new StreamingResponsePart.Statistics(
+                    answer.modelName(),
+                    answer.totalTokens(),
+                    answer.durationMs(),
+                    null,
+                    answer.totalTokens() != null && answer.totalTokens() > 0
+                )
+            ),
+            Mono.defer(() -> saveConversation(
+                    acceptedTurn,
+                    taskId,
+                    answer.answer(),
+                    answer.finalPrompt(),
+                    answer.modelName(),
+                    answer.totalTokens(),
+                    answer.durationMs(),
+                    answer.sourceCitations()
+                )
+                .then(cacheResponse(request, answer))
+                .thenReturn(new StreamingResponsePart.Done("Быстрый RAG-ответ сохранен.")))
+        );
+    }
+
+    private Flux<StreamingResponsePart> streamFullAnswer(
+        PreparedRagTurn prepared,
+        UUID taskId,
+        long startedNanos
+    ) {
+        RagQueryRequest request = prepared.request();
+        AcceptedUserTurn acceptedTurn = prepared.acceptedTurn();
+        StringBuilder fullResponse = new StringBuilder();
+        AtomicBoolean responseSaveStarted = new AtomicBoolean(false);
+        AtomicReference<String> finalPrompt = new AtomicReference<>();
+        AtomicReference<String> modelName = new AtomicReference<>();
+        AtomicReference<Integer> totalTokens = new AtomicReference<>();
+        AtomicReference<Long> durationMs = new AtomicReference<>();
+        AtomicBoolean fullRouteRecorded = new AtomicBoolean(false);
+        AtomicReference<List<SourceCitation>> citations = new AtomicReference<>(List.of());
+        long startTime = System.currentTimeMillis();
+
+        return ragPipelineOrchestrator.queryStream(
+                request.query(),
+                historyWithCurrentQuery(prepared),
+                request.topK(),
+                request.similarityThreshold(),
+                acceptedTurn.sessionId(),
+                taskId,
+                request.fileIds(),
+                request.knowledgePageIds(),
+                request.modelName()
+            )
+            .doOnNext(part -> {
+                if (part instanceof StreamingResponsePart.Content content) {
+                    fullResponse.append(content.text());
+                } else if (part instanceof StreamingResponsePart.Sources sources) {
+                    citations.set(sources.sources() == null ? List.of() : sources.sources());
+                    finalPrompt.set(sources.finalPrompt());
+                } else if (part instanceof StreamingResponsePart.Statistics statistics) {
+                    modelName.set(statistics.model());
+                    totalTokens.set(statistics.totalTokens());
+                    durationMs.set(statistics.durationMs());
+                    if (fullRouteRecorded.compareAndSet(false, true)) {
+                        routeMetrics.recordRoute(
+                            request,
+                            RagFastRouteMetrics.ROUTE_FULL_RAG_FALLBACK,
+                            startedNanos
+                        );
+                    }
+                }
+            })
+            .concatWith(Mono.defer(() -> {
+                String answer = stableAnswer(fullResponse.toString(), citations.get(), request.query());
+                if (answer == null || answer.isBlank()) {
+                    return Mono.just(new StreamingResponsePart.Done("Ответ завершен без содержимого."));
+                }
+                responseSaveStarted.set(true);
+                return saveConversation(
+                        acceptedTurn,
+                        taskId,
+                        answer,
+                        finalPrompt.get(),
+                        modelName.get(),
+                        totalTokens.get(),
+                        durationMs.get(),
+                        citations.get()
+                    )
+                    .thenReturn(new StreamingResponsePart.Done("Ответ сохранен."));
+            }))
+            .doFinally(signalType -> {
+                if (signalType == SignalType.CANCEL && responseSaveStarted.compareAndSet(false, true)) {
+                    savePartialStreamResponse(
+                        acceptedTurn,
+                        taskId,
+                        fullResponse.toString(),
+                        finalPrompt.get(),
+                        modelName.get(),
+                        totalTokens.get(),
+                        durationMs.get() == null
+                            ? System.currentTimeMillis() - startTime
+                            : durationMs.get(),
+                        citations.get()
+                    );
+                }
+            });
+    }
+
+    private void savePartialStreamResponse(
+        AcceptedUserTurn acceptedTurn,
+        UUID taskId,
+        String partialResponse,
+        String finalPrompt,
+        String modelName,
+        Integer totalTokens,
+        Long durationMs,
+        List<SourceCitation> sourceCitations
+    ) {
+        String cleanAnswer = responseProcessor.extractFinalAnswer(partialResponse);
+        if (cleanAnswer == null || cleanAnswer.isBlank()) {
+            return;
+        }
+        Mono<Void> persistence = saveConversation(
+            acceptedTurn,
+            taskId,
+            cleanAnswer,
+            finalPrompt,
+            modelName,
+            totalTokens,
+            durationMs,
+            sourceCitations,
+            TurnOutcome.PARTIAL
+        );
+        backgroundSupervisor.launch("rag-partial-response:" + taskId, persistence);
+    }
+
+    private Mono<Void> saveConversation(
+        AcceptedUserTurn acceptedTurn,
+        UUID taskId,
+        String answer,
+        String finalPrompt,
+        String modelName,
+        Integer totalTokens,
+        Long durationMs,
+        List<SourceCitation> sourceCitations
+    ) {
+        return saveConversation(
+            acceptedTurn, taskId, answer, finalPrompt, modelName, totalTokens,
+            durationMs, sourceCitations, TurnOutcome.SUCCEEDED
+        );
+    }
+
+    private Mono<Void> saveConversation(
+        AcceptedUserTurn acceptedTurn,
+        UUID taskId,
+        String answer,
+        String finalPrompt,
+        String modelName,
+        Integer totalTokens,
+        Long durationMs,
+        List<SourceCitation> sourceCitations,
+        TurnOutcome outcome
+    ) {
+        return turnWriter.save(SaveTurnCommand.conversation(
+                acceptedTurn,
+                taskId,
+                new AssistantPayload(
+                    answer,
+                    finalPrompt,
+                    new ModelUsage(modelName, null, null, totalTokens, durationMs),
+                    List.of()
+                ),
+                sourceCitations == null ? List.of() : sourceCitations,
+                outcome
+            ))
+            .then();
+    }
+
+    private Mono<PreparedRagTurn> prepare(AssistantTurnRequest request) {
+        Objects.requireNonNull(request, "request");
+        return conversationSessionService.findOrCreateSession(request.sessionId())
+            .flatMap(session -> {
+                AssistantTurnRequest sessionRequest = withSessionId(request, session.getSessionId());
+                return chatHistoryService.getLastNMessages(session.getSessionId(), 10)
+                    .map(history -> history == null ? List.<Message>of() : List.copyOf(history))
+                    .flatMap(history -> turnAcceptanceService.accept(acceptCommand(sessionRequest))
+                        .map(acceptedTurn -> {
+                            AssistantTurnRequest effectiveRequest = acceptedTurn.effectiveRequest(sessionRequest);
+                            return new PreparedRagTurn(
+                                ragRequest(effectiveRequest),
+                                acceptedTurn,
+                                history
+                            );
+                        }));
+            });
+    }
+
+    private AcceptTurnCommand acceptCommand(AssistantTurnRequest request) {
+        return new AcceptTurnCommand(
+            request.sessionId(),
+            request.clientTurnId(),
+            request.parentMessageId(),
+            request.query(),
+            request.fileIds(),
+            request.knowledgePageIds(),
+            request.promptUsages(),
+            request.mode()
+        );
+    }
+
+    private AssistantTurnRequest withSessionId(AssistantTurnRequest request, UUID sessionId) {
+        if (Objects.equals(request.sessionId(), sessionId)) {
+            return request;
+        }
+        return new AssistantTurnRequest(
+            request.query(),
+            sessionId,
+            request.parentMessageId(),
+            request.context(),
+            request.history(),
+            request.ragOptions(),
+            request.openApiSource(),
+            request.fileIds(),
+            request.knowledgePageIds(),
+            request.promptUsages(),
+            request.agentMentions(),
+            request.modelName(),
+            request.mode(),
+            request.clientTurnId()
+        );
+    }
+
+    private RagQueryRequest ragRequest(AssistantTurnRequest request) {
+        Integer topK = request.ragOptions() == null ? null : request.ragOptions().topK();
+        Double threshold = request.ragOptions() == null
+            ? null
+            : request.ragOptions().similarityThreshold();
+        return new RagQueryRequest(
+            request.query(), request.sessionId(), request.parentMessageId(), topK, threshold,
+            request.fileIds(), request.knowledgePageIds(), request.promptUsages(),
+            request.modelName(), request.clientTurnId());
+    }
+
+    private AssistantStreamEvent toAssistantEvent(StreamingResponsePart part) {
+        return switch (part) {
+            case StreamingResponsePart.Content value -> new AssistantStreamEvent.Content(value.text());
+            case StreamingResponsePart.Sources value -> new AssistantStreamEvent.Sources(
+                value.sources() == null ? null : value.sources().stream().map(source ->
+                    new AssistantSourceCitation(
+                        source.sourceName(), source.textSnippet(), source.metadata(), source.chunkId(),
+                        source.similarityScore() == null ? null : source.similarityScore().doubleValue()
+                    )).toList(),
+                value.queryFormationHistory() == null ? null : value.queryFormationHistory().stream().map(step ->
+                    new AssistantQueryStep(step.stepName(), step.description(), step.result())).toList(),
+                value.finalPrompt());
+            case StreamingResponsePart.Done value -> new AssistantStreamEvent.Done(value.message());
+            case StreamingResponsePart.Error ignored -> OrchestrationErrorFactory.assistantOf(
+                AssistantErrorCode.PROVIDER_FAILURE, "Сервис ИИ не смог сформировать ответ.");
+            case StreamingResponsePart.Statistics value -> new AssistantStreamEvent.Statistics(
+                value.model(), value.totalTokens(), value.durationMs(), value.tokensPerSecond(),
+                value.tokenMetricsApplicable());
+        };
+    }
+
+    private Flux<AssistantStreamEvent> handleStreamError(Throwable error) {
+        Throwable cause = error.getCause() == null ? error : error.getCause();
+        if (cause instanceof CancellationException || cause instanceof IOException) {
+            log.warn("Поток RAG был прерван клиентом: {}",
+                com.svedentsov.qa.orchestration.runtime.AgentRuntimeLogSanitizer.errorSummary(cause));
+            return Flux.empty();
+        }
+        if (cause instanceof CallNotPermittedException) {
+            log.error("Предохранитель запросов открыт. Запрос отклонен: {}",
+                com.svedentsov.qa.orchestration.runtime.AgentRuntimeLogSanitizer.errorSummary(cause));
+        } else if (cause instanceof TimeoutException) {
+            log.error("Таймаут запроса к ИИ: {}",
+                com.svedentsov.qa.orchestration.runtime.AgentRuntimeLogSanitizer.errorSummary(cause));
+        } else {
+            log.error("Ошибка в потоке RAG: {}",
+                com.svedentsov.qa.orchestration.runtime.AgentRuntimeLogSanitizer.errorSummary(error));
+        }
+        return Flux.just(OrchestrationErrorFactory.assistantFrom(error));
+    }
+
+    private void logRequestDetails(AssistantTurnRequest request, UUID taskId) {
+        log.info("Обработка RAG-задачи {}. Файлы: {}, страницы знаний: {}",
+            taskId,
+            request.fileIds() == null ? 0 : request.fileIds().size(),
+            request.knowledgePageIds() == null ? "[]" : request.knowledgePageIds());
+    }
+
+    private List<Message> historyWithCurrentQuery(PreparedRagTurn prepared) {
+        List<Message> messages = new ArrayList<>(prepared.history());
+        messages.add(new UserMessage(prepared.request().query()));
+        return messages;
+    }
+
+    private RagQueryResponse response(RagAnswer answer, UUID sessionId) {
+        return new RagQueryResponse(
+            answer.answer(),
+            answer.sourceCitations(),
+            sessionId,
+            answer.queryFormationHistory(),
+            answer.finalPrompt(),
+            answer.trustScoreReport(),
+            answer.validationReport(),
+            answer.totalTokens(),
+            answer.durationMs(),
+            answer.modelName()
+        );
+    }
+
+    private String stableAnswer(
+        String rawAnswer,
+        List<SourceCitation> sourceCitations,
+        String query
+    ) {
+        String cleanAnswer = responseProcessor.extractFinalAnswer(rawAnswer);
+        return responseProcessor.stabilizeFinalAnswerFromSources(
+            cleanAnswer,
+            sourceCitations == null ? List.of() : sourceCitations,
+            query
         );
     }
 
@@ -315,94 +724,45 @@ public class RagApplicationService {
         return Math.max(1L, (System.nanoTime() - startedNanos) / 1_000_000L);
     }
 
-    private void savePartialStreamResponse(
-            com.svedentsov.qa.chat.domain.model.ChatSession session,
-            RagQueryRequest request,
-            UUID taskId,
-            String partialResponse,
-            String finalPrompt,
-            String modelName,
-            Integer totalTokens,
-            Long durationMs,
-            List<SourceCitation> sourceCitations
-    ) {
-        String cleanAnswer = responseProcessor.extractFinalAnswer(partialResponse);
-        if (cleanAnswer == null || cleanAnswer.isBlank()) {
-            return;
-        }
-
-        Mono<Void> save = modelName != null || totalTokens != null || durationMs != null
-                ? dialogManager.saveTurnWithMetrics(
-                        session,
-                        request.query(),
-                        cleanAnswer,
-                        taskId,
-                        finalPrompt,
-                        modelName,
-                        totalTokens,
-                        durationMs,
-                        request.parentMessageId(),
-                        request.fileIds(),
-                        request.knowledgePageIds(),
-                        request.promptUsages(),
-                        null,
-                        sourceCitations
-                )
-                : dialogManager.saveTurnWithCitations(
-                        session,
-                        request.query(),
-                        cleanAnswer,
-                        taskId,
-                        finalPrompt,
-                        request.parentMessageId(),
-                        request.fileIds(),
-                        request.knowledgePageIds(),
-                        request.promptUsages(),
-                        sourceCitations
-                );
-
-        save.subscribeOn(Schedulers.boundedElastic())
-                .subscribe(
-                        null,
-                        error -> log.warn("Не удалось сохранить частичный RAG-ответ для задачи {} после остановки потока: {}", taskId, error.getMessage(), error),
-                        () -> log.info("Сохранен частичный RAG-ответ для задачи {} после остановки потока.", taskId)
-                );
-    }
-
     private Mono<RagAnswer> findCachedAnswer(RagQueryRequest request) {
         return !routeDecisionService.shouldUseCache(request)
-                ? Mono.empty()
-                : semanticCacheService.findCachedAnswer(request.query(), routeDecisionService.cacheNamespace(request));
+            ? Mono.empty()
+            : semanticCacheService.findCachedAnswer(
+                request.query(),
+                routeDecisionService.cacheNamespace(request)
+            );
     }
 
     private Mono<RagAnswer> findExactCachedAnswer(RagQueryRequest request) {
         return !routeDecisionService.shouldUseCache(request)
-                ? Mono.empty()
-                : semanticCacheService.findExactCachedAnswer(request.query(), routeDecisionService.cacheNamespace(request));
+            ? Mono.empty()
+            : semanticCacheService.findExactCachedAnswer(
+                request.query(),
+                routeDecisionService.cacheNamespace(request)
+            );
     }
 
     private Mono<Void> cacheResponse(RagQueryRequest request, RagAnswer answer) {
         if (!routeDecisionService.shouldUseCache(request)) {
             return Mono.empty();
         }
-        return semanticCacheService.cacheResponse(request.query(), routeDecisionService.cacheNamespace(request), answer)
-                .then();
+        return semanticCacheService.cacheResponse(
+                request.query(),
+                routeDecisionService.cacheNamespace(request),
+                answer
+            )
+            .then();
     }
 
-    private Mono<RagQueryResponse> respondWithSideEffects(RagQueryResponse response, Mono<Void> sideEffects, String action) {
-        return Mono.deferContextual(contextView -> {
-            runSideEffects(sideEffects, action, contextView);
-            return Mono.just(response);
-        });
-    }
-
-    private void runSideEffects(Mono<Void> sideEffects, String action, ContextView contextView) {
-        sideEffects
-                .subscribeOn(Schedulers.boundedElastic())
-                .contextWrite(context -> context.putAll(contextView))
-                .subscribe(
-                        null,
-                        error -> log.warn("Не удалось асинхронно выполнить действие '{}': {}", action, error.getMessage(), error)
-                );
+    private record PreparedRagTurn(
+        RagQueryRequest request,
+        AcceptedUserTurn acceptedTurn,
+        List<Message> history
+    ) {
+        private PreparedRagTurn {
+            Objects.requireNonNull(request, "request");
+            Objects.requireNonNull(acceptedTurn, "acceptedTurn");
+            history = List.copyOf(history == null ? List.of() : history);
+        }
     }
 }

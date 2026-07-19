@@ -49,6 +49,7 @@ export const ChatInputPrimaryToolbar: FC<ChatInputPrimaryToolbarProps> = ({
                 onClick={toggleInteractionMode}
                 onKeyDown={(event) => activateButtonAction(event, toggleInteractionMode)}
                 disabled={isLoading}
+                data-testid="chat-mode-agent"
                 aria-label={`Переключить режим: сейчас ${interactionMode === 'CHAT' ? 'чат' : 'агент'}`}
                 aria-pressed={interactionMode === 'AGENT'}
                 title={interactionMode === 'CHAT' ? 'Режим чата' : 'Агентский режим'}
@@ -92,6 +93,7 @@ export const ChatInputPrimaryToolbar: FC<ChatInputPrimaryToolbarProps> = ({
                 onClick={handleAttachClick}
                 onKeyDown={(event) => activateButtonAction(event, handleAttachClick)}
                 disabled={isLoading || isUploading}
+                data-testid="chat-upload"
                 aria-label="Прикрепить файл"
                 title="Прикрепить файл"
             >

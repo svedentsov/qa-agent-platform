@@ -1,0 +1,15 @@
+package com.svedentsov.qa.orchestration.runtime.workspace.journey.exploratory;
+
+public enum ExploratoryFailureCode {
+    PLAN_INVALID,
+    INTEGRITY_MISMATCH,
+    BROWSER_RECEIPT_MISSING,
+    BROWSER_RECEIPT_MISMATCH,
+    BROWSER_ISOLATION_NOT_PROVEN,
+    BROWSER_SAFETY_BROKEN,
+    STORAGE_REJECTED,
+    FINDING_EVIDENCE_MISMATCH,
+    HUMAN_REVIEW_MISSING,
+    HUMAN_REVIEW_MISMATCH,
+    IDEMPOTENCY_CONFLICT
+}

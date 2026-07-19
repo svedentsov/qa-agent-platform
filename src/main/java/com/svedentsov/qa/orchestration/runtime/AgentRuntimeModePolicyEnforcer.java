@@ -1,14 +1,11 @@
 package com.svedentsov.qa.orchestration.runtime;
 
-import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionType;
-
-import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
-
-import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
-
 import com.svedentsov.qa.orchestration.config.AgentWorkflowProperties;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapability;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalog;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionType;
 import com.svedentsov.qa.orchestration.runtime.mode.AgentRuntimeModeMetrics;
 import com.svedentsov.qa.orchestration.runtime.mode.AgentRuntimeModeSpec;
 
@@ -38,8 +35,8 @@ public class AgentRuntimeModePolicyEnforcer {
     }
 
     public AgentRuntimeModePolicyEnforcer(
-            AgentWorkflowProperties workflowProperties,
-            AgentRuntimeModeMetrics runtimeModeMetrics
+        AgentWorkflowProperties workflowProperties,
+        AgentRuntimeModeMetrics runtimeModeMetrics
     ) {
         this.workflowProperties = workflowProperties == null ? new AgentWorkflowProperties() : workflowProperties;
         this.runtimeModeMetrics = runtimeModeMetrics == null ? AgentRuntimeModeMetrics.noop() : runtimeModeMetrics;
@@ -75,11 +72,31 @@ public class AgentRuntimeModePolicyEnforcer {
         return Optional.empty();
     }
 
+    public Optional<AgentRuntimeObservation> validateApproved(
+        AgentRuntimeDecision decision,
+        AgentRuntimeState state
+    ) {
+        if (workflowProperties.isRuntimeModesStrictEnforcement()
+            && (state == null || state.catalog() == null || state.catalog().runtimeMode() == null)) {
+            return Optional.of(new AgentRuntimeObservation(
+                decision == null || decision.type() == null ? "APPROVAL_RESUME" : decision.type().name(),
+                AgentRuntimeObservation.Status.FAILURE,
+                "Подтвержденное действие заблокировано: отсутствует серверная привязка runtime-mode.",
+                Map.of(
+                    "status", "DENIED_BY_MODE",
+                    "reason", "APPROVAL_RUNTIME_MODE_BINDING_MISSING",
+                    "approvalResume", true
+                )
+            ));
+        }
+        return validate(decision, state);
+    }
+
     private AgentRuntimeObservation denied(
-            AgentRuntimeDecision decision,
-            AgentRuntimeModeSpec mode,
-            AgentCapabilityCatalog catalog,
-            String reason
+        AgentRuntimeDecision decision,
+        AgentRuntimeModeSpec mode,
+        AgentCapabilityCatalog catalog,
+        String reason
     ) {
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("status", "DENIED_BY_MODE");
@@ -92,32 +109,32 @@ public class AgentRuntimeModePolicyEnforcer {
         if (arguments.booleanValue("terminalAnswer")) {
             details.put("terminalAnswer", true);
             details.put("terminalAnswerReason", AgentRuntimeDecisionArgumentsSnapshot.firstNonBlank(
-                    arguments.stringValue("terminalFailureReason"),
-                    "DENIED_BY_MODE"
+                arguments.stringValue("terminalFailureReason"),
+                "DENIED_BY_MODE"
             ));
         }
         runtimeModeMetrics.recordDenied(mode, decision.type(), reason);
         return new AgentRuntimeObservation(
-                decision.type().name(),
-                AgentRuntimeObservation.Status.FAILURE,
-                "Действие заблокировано режимом агентской среды: " + mode.id() + ".",
-                details
+            decision.type().name(),
+            AgentRuntimeObservation.Status.FAILURE,
+            "Действие заблокировано режимом агентской среды: " + mode.id() + ".",
+            details
         );
     }
 
     private boolean targetInCatalog(AgentCapabilityCatalog catalog, String target) {
         return catalog.allCapabilities().stream()
-                .map(AgentCapability::name)
-                .anyMatch(target::equals);
+            .map(AgentCapability::name)
+            .anyMatch(target::equals);
     }
 
     private boolean requiresCatalogTarget(AgentRuntimeDecisionType type) {
         return type == AgentRuntimeDecisionType.CALL_AGENT
-                || type == AgentRuntimeDecisionType.DELEGATE_TASK
-                || type == AgentRuntimeDecisionType.CALL_PIPELINE
-                || type == AgentRuntimeDecisionType.SKILL_VIEW
-                || type == AgentRuntimeDecisionType.SKILL_UPDATE_PROPOSE
-                || type == AgentRuntimeDecisionType.CAPABILITY_DESCRIBE;
+            || type == AgentRuntimeDecisionType.DELEGATE_TASK
+            || type == AgentRuntimeDecisionType.CALL_PIPELINE
+            || type == AgentRuntimeDecisionType.SKILL_VIEW
+            || type == AgentRuntimeDecisionType.SKILL_UPDATE_PROPOSE
+            || type == AgentRuntimeDecisionType.CAPABILITY_DESCRIBE;
     }
 
     private boolean hasText(String value) {

@@ -9,15 +9,15 @@ import java.util.UUID;
  * Типизированная модель синтетической траектории дочерней агентской среды.
  */
 record AgentChildTrajectoryTrace(
-        String target,
-        UUID parentExecutionId,
-        UUID childExecutionId,
-        String parentTraceId,
-        String subtask,
-        int inputRefCount,
-        AgentRuntimeObservation observation,
-        boolean hasVerifiableHandle,
-        List<String> verifiableHandleKeys
+    String target,
+    UUID parentExecutionId,
+    UUID childExecutionId,
+    String parentTraceId,
+    String subtask,
+    int inputRefCount,
+    AgentRuntimeObservation observation,
+    boolean hasVerifiableHandle,
+    List<String> verifiableHandleKeys
 ) {
 
     AgentChildTrajectoryTrace {
@@ -27,41 +27,41 @@ record AgentChildTrajectoryTrace(
     }
 
     static AgentChildTrajectoryTrace from(
-            AgentRuntimeState state,
-            UUID parentExecutionId,
-            UUID childExecutionId,
-            String target,
-            AgentRuntimeObservation observation,
-            String subtask,
-            int inputRefCount,
-            boolean hasVerifiableHandle,
-            List<String> verifiableHandleKeys
+        AgentRuntimeState state,
+        UUID parentExecutionId,
+        UUID childExecutionId,
+        String target,
+        AgentRuntimeObservation observation,
+        String subtask,
+        int inputRefCount,
+        boolean hasVerifiableHandle,
+        List<String> verifiableHandleKeys
     ) {
         return new AgentChildTrajectoryTrace(
-                target,
-                parentExecutionId,
-                childExecutionId,
-                parentTraceId(state),
-                subtask,
-                inputRefCount,
-                observation,
-                hasVerifiableHandle,
-                verifiableHandleKeys
+            target,
+            parentExecutionId,
+            childExecutionId,
+            parentTraceId(state),
+            subtask,
+            inputRefCount,
+            observation,
+            hasVerifiableHandle,
+            verifiableHandleKeys
         );
     }
 
     List<Map<String, Object>> toTrace() {
         return List.of(
-                event(
-                        AgentRuntimeTraceEvent.AGENT_CHILD_RUNTIME_STARTED,
-                        "Выполнение делегированного дочернего агента запущено.",
-                        startedDetails()
-                ),
-                event(
-                        AgentRuntimeTraceEvent.childRuntimeResultEvent(observation),
-                        "Выполнение делегированного дочернего агента завершено.",
-                        resultDetails()
-                )
+            event(
+                AgentRuntimeTraceEvent.AGENT_CHILD_RUNTIME_STARTED,
+                "Выполнение делегированного дочернего агента запущено.",
+                startedDetails()
+            ),
+            event(
+                AgentRuntimeTraceEvent.childRuntimeResultEvent(observation),
+                "Выполнение делегированного дочернего агента завершено.",
+                resultDetails()
+            )
         );
     }
 

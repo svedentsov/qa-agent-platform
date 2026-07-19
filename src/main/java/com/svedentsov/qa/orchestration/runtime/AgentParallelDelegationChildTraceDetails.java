@@ -10,15 +10,15 @@ import java.util.Map;
 record AgentParallelDelegationChildTraceDetails(AgentRuntimeObservation observation) {
 
     private static final List<String> COPIED_DETAIL_KEYS = List.of(
-            "target",
-            "childExecutionId",
-            "trajectoryExecutionId",
-            "childRuntime",
-            "fallback",
-            "lastCapabilityName",
-            "parallelChildIndex",
-            "hasVerifiableHandle",
-            "verifiableHandleKeys"
+        "target",
+        "childExecutionId",
+        "trajectoryExecutionId",
+        "childRuntime",
+        "fallback",
+        "lastCapabilityName",
+        "parallelChildIndex",
+        "hasVerifiableHandle",
+        "verifiableHandleKeys"
     );
 
     Map<String, Object> toMap() {

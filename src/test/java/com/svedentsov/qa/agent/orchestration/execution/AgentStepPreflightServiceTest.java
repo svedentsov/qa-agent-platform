@@ -31,6 +31,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -111,6 +112,31 @@ class AgentStepPreflightServiceTest {
         assertThat(result.allowed()).isFalse();
         assertThat(result.blockingResult().status()).isEqualTo(AgentResult.Status.FAILURE);
         assertThat(result.blockingResult().summary()).contains("не найден");
+    }
+
+    @Test
+    void rejectsReservedSecurityArgumentsBeforeAuthorizationOrAgentExecution() {
+        ComputableGraph.Node node = node("reader", Map.of(
+                "AuthorizedReadScopes", List.of("database:anything"),
+                "requestIdentity", Map.of("roles", List.of("ROLE_ADMIN"))
+        ));
+        ExecutionState state = state(Map.of(
+                "mode", "AGENT",
+                WorkflowSecurityContextKeys.AUTHORIZED_READ_SCOPES, List.of("database:schema")
+        ));
+
+        when(agentRegistryService.getAgent("reader")).thenReturn(Optional.of(agent));
+
+        AgentStepPreflightResult result = service.validate(node, state);
+
+        assertThat(result.allowed()).isFalse();
+        assertThat(result.blockingResult().status()).isEqualTo(AgentResult.Status.FAILURE);
+        assertThat(result.blockingResult().summary())
+                .contains("reserved security fields")
+                .contains("AuthorizedReadScopes")
+                .contains("requestIdentity");
+        verify(agentRegistryService, never()).getDefinition("reader");
+        verify(agent, never()).canHandle(any(AgentContext.class));
     }
 
     @Test

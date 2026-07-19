@@ -8,23 +8,23 @@ import jakarta.validation.constraints.Size;
  */
 @Schema(description = "Текстовый вспомогательный файл, прикрепленный к вызову навыка.")
 public record SkillInvocationFileDto(
-        @Schema(description = "Относительный путь внутри пакета навыка")
-        @Size(max = 512)
-        String path,
+    @Schema(description = "Относительный путь внутри пакета навыка")
+    @Size(max = 512)
+    String path,
 
-        @Schema(description = "Обнаруженный или объявленный тип содержимого MIME")
-        @Size(max = 120)
-        String mimeType,
+    @Schema(description = "Обнаруженный или объявленный тип содержимого MIME")
+    @Size(max = 120)
+    String mimeType,
 
-        @Schema(description = "Содержимое текстового файла")
-        @Size(max = 50_000)
-        String contentText,
+    @Schema(description = "Содержимое текстового файла")
+    @Size(max = 50_000)
+    String contentText,
 
-        @Schema(description = "Размер файла в байтах")
-        Long sizeBytes,
+    @Schema(description = "Размер файла в байтах")
+    Long sizeBytes,
 
-        @Schema(description = "SHA-256-хэш содержимого")
-        @Size(max = 64)
-        String sha256
+    @Schema(description = "SHA-256-хэш содержимого")
+    @Size(max = 64)
+    String sha256
 ) {
 }

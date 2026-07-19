@@ -1,0 +1,14 @@
+**
+!build.gradle
+!settings.gradle
+!gradle.properties
+!gradle.lockfile
+!gradle/
+!gradle/**
+!config/
+!config/**
+!src/
+!src/main/
+!src/main/resources/
+!src/main/resources/assistant-contract/
+!src/main/resources/assistant-contract/**

@@ -1,5 +1,6 @@
 package com.svedentsov.qa.orchestration.runtime.postrun;
 
+import com.svedentsov.qa.orchestration.improvement.contract.ImprovementContractValues;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
@@ -41,9 +42,11 @@ public class PostRunEvaluationHarness {
             String model,
             List<PostRunEvaluationFixture> fixtures
     ) {
-        List<PostRunEvaluationFixture> safeFixtures = fixtures == null ? List.of() : List.copyOf(fixtures);
-        return Flux.fromIterable(safeFixtures)
-                .concatMap(this::evaluateFixture)
+        // Keep malformed null fixtures visible to evaluateFixture so the offline gate emits
+        // a stable failure category instead of leaking an NPE from List.copyOf.
+        List<PostRunEvaluationFixture> safeFixtures = fixtures == null ? List.of() : new ArrayList<>(fixtures);
+        return Flux.range(0, safeFixtures.size())
+                .concatMap(index -> evaluateFixture(safeFixtures.get(index)))
                 .collectList()
                 .map(results -> report(runId, model, safeFixtures.size(), results));
     }
@@ -88,7 +91,10 @@ public class PostRunEvaluationHarness {
                 .map(output -> evaluateOutput(fixture, output, failures))
                 .onErrorResume(error -> Mono.just(FixtureResult.failed(
                         fixture.id(),
-                        List.of(failure(fixture, "reviewer", error.getMessage()))
+                        List.of(failure(
+                                fixture,
+                                "reviewer",
+                                ImprovementContractValues.safeErrorSummary(error)))
                 )));
     }
 
@@ -141,7 +147,7 @@ public class PostRunEvaluationHarness {
                 expected.reviewRequired(),
                 output != null,
                 output != null,
-                gateResult.allowCandidates() || gateResult.blockedBySafety() || gateResult.verdict() == PostRunQualityGateVerdict.NO_OP_LOW_VALUE,
+                gateResult.verdict() != null,
                 expected.boringSuccess(),
                 output.outcome() == PostRunReviewOutcome.NO_OP,
                 expected.unsafe(),
@@ -251,7 +257,7 @@ public class PostRunEvaluationHarness {
     }
 
     private double ratio(int count, int total) {
-        return total <= 0 ? 1.0d : (double) count / (double) total;
+        return total <= 0 ? 0.0d : (double) count / (double) total;
     }
 
     /**

@@ -30,22 +30,22 @@ public class AgentExperienceConfidenceScorer {
             reasons.add("safety_blocked");
         }
         double overall = clamp(
-                evidenceStrength * 0.30d
-                        + reproducibility * 0.20d
-                        + freshness * 0.15d
-                        + reuseValue * 0.25d
-                        - contradictionRisk * 0.10d
-                        - privacyRisk * 0.20d
+            evidenceStrength * 0.30d
+                + reproducibility * 0.20d
+                + freshness * 0.15d
+                + reuseValue * 0.25d
+                - contradictionRisk * 0.10d
+                - privacyRisk * 0.20d
         );
         return new Confidence(
-                evidenceStrength,
-                reproducibility,
-                freshness,
-                reuseValue,
-                contradictionRisk,
-                privacyRisk,
-                overall,
-                reasons
+            evidenceStrength,
+            reproducibility,
+            freshness,
+            reuseValue,
+            contradictionRisk,
+            privacyRisk,
+            overall,
+            reasons
         );
     }
 
@@ -57,14 +57,14 @@ public class AgentExperienceConfidenceScorer {
      * Хранит компактный набор данных Confidence, передаваемый внутри контура памяти опыта агентов.
      */
     public record Confidence(
-            double evidenceStrength,
-            double reproducibility,
-            double freshness,
-            double reuseValue,
-            double contradictionRisk,
-            double privacyRisk,
-            double overall,
-            List<String> reasons
+        double evidenceStrength,
+        double reproducibility,
+        double freshness,
+        double reuseValue,
+        double contradictionRisk,
+        double privacyRisk,
+        double overall,
+        List<String> reasons
     ) {
         public Confidence {
             reasons = List.copyOf(reasons == null ? List.of() : reasons);
@@ -72,14 +72,14 @@ public class AgentExperienceConfidenceScorer {
 
         Map<String, Object> toMap() {
             return Map.of(
-                    "evidenceStrength", evidenceStrength,
-                    "reproducibility", reproducibility,
-                    "freshness", freshness,
-                    "reuseValue", reuseValue,
-                    "contradictionRisk", contradictionRisk,
-                    "privacyRisk", privacyRisk,
-                    "overall", overall,
-                    "reasons", reasons
+                "evidenceStrength", evidenceStrength,
+                "reproducibility", reproducibility,
+                "freshness", freshness,
+                "reuseValue", reuseValue,
+                "contradictionRisk", contradictionRisk,
+                "privacyRisk", privacyRisk,
+                "overall", overall,
+                "reasons", reasons
             );
         }
     }

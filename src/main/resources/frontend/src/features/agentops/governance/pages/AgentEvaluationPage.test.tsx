@@ -1,6 +1,7 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_USER_PROFILE, useUserStore } from '../../../../state/useUserStore';
 import { useAgentMetricsDashboard, useEvaluationModels, useSupportQuality, useStartAgentMetricsEvaluationRuns } from '../hooks/useAgentOpsGovernanceQueries';
 import { AgentEvaluationPage } from './AgentEvaluationPage';
 
@@ -145,6 +146,12 @@ const setupHooks = () => {
 };
 
 describe('Пользовательские сценарии страницы метрик агентов', () => {
+  beforeEach(() => useUserStore.setState({
+    user: DEFAULT_USER_PROFILE,
+    status: 'authenticated',
+    isAuthenticated: true,
+  }));
+
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();

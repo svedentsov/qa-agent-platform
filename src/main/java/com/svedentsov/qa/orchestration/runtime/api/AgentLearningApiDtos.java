@@ -8,8 +8,11 @@ import com.svedentsov.qa.orchestration.runtime.learning.AgentLearningDiagnostics
 import com.svedentsov.qa.orchestration.runtime.learning.AgentLearningEvaluationRequest;
 import com.svedentsov.qa.orchestration.runtime.learning.AgentLearningEvaluationRun;
 import com.svedentsov.qa.orchestration.runtime.learning.AgentLearningPromotionMode;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import com.svedentsov.qa.orchestration.runtime.learning.AgentLearningPromotionRequest;
 import com.svedentsov.qa.orchestration.runtime.learning.AgentLearningPromotionResult;
+import com.svedentsov.qa.orchestration.runtime.improvement.canary.CanaryContracts.EmergencyTarget;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -61,7 +64,13 @@ public final class AgentLearningApiDtos {
             Instant updatedAt,
             Instant decidedAt,
             String decidedBy,
-            String decisionReason
+            String decisionReason,
+            String integrityStatus,
+            String integrityReason,
+            boolean excludedFromLearning,
+            UUID evidencePackageId,
+            String evidencePackageHash,
+            String candidateSchemaVersion
     ) {
         static Candidate from(AgentLearningCandidate candidate) {
             return new Candidate(
@@ -89,7 +98,13 @@ public final class AgentLearningApiDtos {
                     candidate.getUpdatedAt(),
                     candidate.getDecidedAt(),
                     safe(candidate.getDecidedBy()),
-                    safe(candidate.getDecisionReason())
+                    safe(candidate.getDecisionReason()),
+                    safe(candidate.getIntegrityStatus()),
+                    safe(candidate.getIntegrityReason()),
+                    Boolean.TRUE.equals(candidate.getExcludedFromLearning()),
+                    candidate.getEvidencePackageId(),
+                    safe(candidate.getEvidencePackageHash()),
+                    safe(candidate.getCandidateSchemaVersion())
             );
         }
     }
@@ -216,6 +231,13 @@ public final class AgentLearningApiDtos {
         AgentLearningPromotionRequest toServiceRequest() {
             return new AgentLearningPromotionRequest(actor, reason, promotionMode);
         }
+    }
+
+    public record CanaryEmergencyStopRequest(
+            @NotNull UUID stopId,
+            @NotNull @Valid EmergencyTarget target,
+            String reason
+    ) {
     }
 
     /**

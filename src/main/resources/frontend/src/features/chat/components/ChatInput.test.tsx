@@ -49,7 +49,18 @@ const makePrompt = (overrides: Partial<UserPrompt> = {}): UserPrompt => ({
 
 const renderInput = (
     props: Partial<React.ComponentProps<typeof ChatInput>> = {},
-    files: Array<{ id: string; fileName: string }> = []
+    files: Array<{
+        id: string;
+        fileName: string;
+        source?: {
+            sourceId: string;
+            versionId: string;
+            contentHash: string;
+            status: string;
+        } | null;
+        sourceVersionNumber?: number | null;
+    }> = [],
+    pageMeta: { totalPages?: number; totalElements?: number; number?: number; size?: number } = {},
 ) => {
     const queryClient = new QueryClient({
         defaultOptions: {
@@ -58,7 +69,13 @@ const renderInput = (
             },
         },
     });
-    queryClient.setQueryData(['files', 0, 20, { id: 'createdAt', desc: true }, ''], { content: files });
+    queryClient.setQueryData(['files', 0, 20, { id: 'createdAt', desc: true }, ''], {
+        content: files,
+        totalPages: pageMeta.totalPages ?? 1,
+        totalElements: pageMeta.totalElements ?? files.length,
+        number: pageMeta.number ?? 0,
+        size: pageMeta.size ?? 20,
+    });
 
     return render(
         <QueryClientProvider client={queryClient}>
@@ -73,6 +90,9 @@ const renderInput = (
                     onCancelRuntime={vi.fn()}
                     onResumeRuntime={vi.fn()}
                     onUpload={vi.fn()}
+                    uploadFailures={[]}
+                    onRetryUpload={vi.fn()}
+                    onDismissUpload={vi.fn()}
                     onToggleFileSelection={vi.fn()}
                     isLoading={false}
                     isUploading={false}
@@ -111,6 +131,9 @@ const renderKeyedInput = (
                 onCancelRuntime={vi.fn()}
                 onResumeRuntime={vi.fn()}
                 onUpload={vi.fn()}
+                uploadFailures={[]}
+                onRetryUpload={vi.fn()}
+                onDismissUpload={vi.fn()}
                 onToggleFileSelection={vi.fn()}
                 isLoading={false}
                 isUploading={false}
@@ -229,11 +252,44 @@ describe('ChatInput', () => {
 
         expect(screen.getByRole('button', { name: 'Переключить режим: сейчас агент' })).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Прикрепить файл' })).toBeTruthy();
+        expect(screen.getByTestId('chat-composer')).toBeTruthy();
+        expect(screen.getByTestId('chat-mode-agent').getAttribute('aria-pressed')).toBe('true');
+        expect(screen.getByTestId('chat-upload')).toBeTruthy();
+        expect(screen.getByTestId('chat-upload-input')).toBeTruthy();
         expect(screen.getByRole('button', { name: /Выбрать модель/ })).toBeTruthy();
         expect(screen.queryByRole('button', { name: 'Упомянуть источник знаний' })).toBeNull();
         expect(screen.getByRole('button', { name: 'Выбрать загруженный файл' })).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Вставить промпт' })).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Отправить запрос' })).toBeTruthy();
+    });
+
+    it('keeps a file-level upload failure visible with retry and dismiss actions', () => {
+        const onRetryUpload = vi.fn();
+        const onDismissUpload = vi.fn();
+        renderInput({
+            uploadFailures: [{
+                id: 'failed-upload-1',
+                fileName: 'unsupported.exe',
+                error: 'Тип файла не поддерживается',
+            }],
+            onRetryUpload,
+            onDismissUpload,
+        });
+
+        expect(screen.getByRole('alert').textContent)
+            .toContain('unsupported.exe');
+        expect(screen.getByRole('alert').textContent)
+            .toContain('Тип файла не поддерживается');
+
+        fireEvent.click(screen.getByRole('button', {
+            name: 'Повторить загрузку файла unsupported.exe',
+        }));
+        fireEvent.click(screen.getByRole('button', {
+            name: 'Убрать ошибку загрузки файла unsupported.exe',
+        }));
+
+        expect(onRetryUpload).toHaveBeenCalledWith('failed-upload-1');
+        expect(onDismissUpload).toHaveBeenCalledWith('failed-upload-1');
     });
 
     it('uses a Russian Copilot-style placeholder for the composer', () => {
@@ -269,6 +325,55 @@ describe('ChatInput', () => {
         fireEvent.keyDown(modeButton, { key: 'Tab' });
 
         expect(document.activeElement).toBe(agentButton);
+    });
+
+    it('traverses the complete toolbar with Tab and Shift+Tab before submitting with Enter', () => {
+        const onSendMessage = vi.fn();
+        renderInput({ onSendMessage });
+
+        const editor = screen.getByRole('textbox');
+        setEditorText(editor, 'Keyboard end-to-end');
+        const controls = [
+            screen.getByRole('button', { name: 'Переключить режим: сейчас агент' }),
+            screen.getByRole('button', { name: 'Вызвать агента' }),
+            screen.getByRole('button', { name: 'Вставить промпт' }),
+            screen.getByRole('button', { name: 'Прикрепить файл' }),
+            screen.getByRole('button', { name: 'Выбрать загруженный файл' }),
+            screen.getByRole('button', { name: /Выбрать модель/ }),
+            screen.getByRole('button', { name: 'Отправить запрос' }),
+        ];
+
+        editor.focus();
+        let currentControl = editor;
+        for (const nextControl of controls) {
+            fireEvent.keyDown(currentControl, { key: 'Tab' });
+            expect(document.activeElement).toBe(nextControl);
+            currentControl = nextControl;
+        }
+
+        for (let index = controls.length - 1; index > 0; index -= 1) {
+            fireEvent.keyDown(controls[index], { key: 'Tab', shiftKey: true });
+            expect(document.activeElement).toBe(controls[index - 1]);
+        }
+        fireEvent.keyDown(controls[0], { key: 'Tab', shiftKey: true });
+        expect(document.activeElement).toBe(editor);
+
+        currentControl = editor;
+        for (const nextControl of controls) {
+            fireEvent.keyDown(currentControl, { key: 'Tab' });
+            currentControl = nextControl;
+        }
+        fireEvent.keyDown(controls[controls.length - 1], { key: 'Enter' });
+
+        expect(onSendMessage).toHaveBeenCalledWith(
+            'Keyboard end-to-end',
+            undefined,
+            undefined,
+            [],
+            undefined,
+            'AGENT',
+            []
+        );
     });
 
     it('activates primary toolbar actions from the keyboard', () => {
@@ -333,6 +438,189 @@ describe('ChatInput', () => {
         expect(fileOption.getAttribute('aria-checked')).toBe('false');
         fireEvent.click(fileOption);
 
+        expect(onToggleFileSelection).toHaveBeenCalledWith('file-1');
+    });
+
+    it('searches and paginates server-side instead of truncating the picker to twenty files', async () => {
+        apiMocks.getFiles.mockImplementation(async (request: { page: number; query: string }) => {
+            if (request.query === 'oldest') {
+                return {
+                    content: [{ id: 'file-oldest', fileName: 'oldest-requirements.md' }],
+                    totalPages: 1,
+                    totalElements: 1,
+                    number: 0,
+                    size: 20,
+                };
+            }
+            return {
+                content: [{ id: 'file-page-2', fileName: 'page-two.md' }],
+                totalPages: 2,
+                totalElements: 21,
+                number: request.page,
+                size: 20,
+            };
+        });
+        renderInput(
+            {},
+            [{ id: 'file-page-1', fileName: 'page-one.md' }],
+            { totalPages: 2, totalElements: 21 },
+        );
+
+        fireEvent.click(screen.getByTestId('chat-source-picker'));
+        expect(await screen.findByText('Страница 1 из 2')).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Следующая страница файлов' }));
+        expect(await screen.findByText('page-two.md')).toBeTruthy();
+        await waitFor(() => expect(apiMocks.getFiles).toHaveBeenCalledWith(expect.objectContaining({ page: 1, query: '' })));
+
+        fireEvent.change(screen.getByTestId('chat-source-search'), { target: { value: 'oldest' } });
+        expect(await screen.findByText('oldest-requirements.md')).toBeTruthy();
+        await waitFor(() => expect(apiMocks.getFiles).toHaveBeenCalledWith(expect.objectContaining({ page: 0, query: 'oldest' })));
+    });
+
+    it('exposes immutable source readiness and lineage in picker and context pill', async () => {
+        const source = {
+            sourceId: 'source-1',
+            versionId: 'version-7',
+            contentHash: 'a'.repeat(64),
+            status: 'READY',
+        };
+        renderInput(
+            { selectedFileIds: new Set(['file-1']) },
+            [{
+                id: 'file-1',
+                fileName: 'requirements.md',
+                source,
+                sourceVersionNumber: 7,
+            }]
+        );
+
+        const pill = screen.getByTestId('chat-source-pill-file-1');
+        expect(pill.getAttribute('data-source-id')).toBe('source-1');
+        expect(pill.getAttribute('data-source-version-id')).toBe('version-7');
+        expect(pill.getAttribute('data-source-content-hash')).toBe('a'.repeat(64));
+        expect(pill.getAttribute('data-source-status')).toBe('READY');
+        expect(pill.getAttribute('data-version-id')).toBe('version-7');
+        expect(pill.getAttribute('data-content-hash')).toBe('a'.repeat(64));
+        expect(pill.getAttribute('data-status')).toBe('READY');
+        expect(pill.textContent).toContain('READY · v7');
+
+        fireEvent.click(screen.getByTestId('chat-source-picker'));
+        const option = await screen.findByTestId('chat-source-option-file-1');
+        expect(option.getAttribute('data-version-id')).toBe('version-7');
+        expect(option.getAttribute('data-content-hash')).toBe('a'.repeat(64));
+        expect(option.getAttribute('data-status')).toBe('READY');
+        expect(option.getAttribute('data-source-status')).toBe('READY');
+        expect(option.textContent).toContain('READY · v7');
+    });
+
+    it('refreshes an uploaded source until the backend reports READY', async () => {
+        const uploadedSource = {
+            sourceId: 'source-lifecycle',
+            versionId: 'version-lifecycle',
+            contentHash: 'b'.repeat(64),
+            status: 'UPLOADED',
+        };
+        apiMocks.getFiles.mockResolvedValue({
+            content: [{
+                id: 'file-lifecycle',
+                fileName: 'lifecycle.txt',
+                source: { ...uploadedSource, status: 'READY' },
+                sourceVersionNumber: 1,
+            }],
+            totalPages: 1,
+            totalElements: 1,
+            number: 0,
+            size: 20,
+        });
+
+        renderInput(
+            { selectedFileIds: new Set(['file-lifecycle']) },
+            [{
+                id: 'file-lifecycle',
+                fileName: 'lifecycle.txt',
+                source: uploadedSource,
+                sourceVersionNumber: 1,
+            }]
+        );
+
+        expect(screen.getByTestId('chat-source-pill-file-lifecycle').textContent)
+            .toContain('UPLOADED · v1');
+        await waitFor(() => {
+            expect(screen.getByTestId('chat-source-pill-file-lifecycle').textContent)
+                .toContain('READY · v1');
+        }, { timeout: 3_000 });
+        expect(apiMocks.getFiles).toHaveBeenCalled();
+    });
+
+    it('keeps same-named uploads independently visible and selectable by file id', async () => {
+        const onToggleFileSelection = vi.fn();
+        renderInput(
+            {
+                onToggleFileSelection,
+                selectedFileIds: new Set([
+                    '11111111-1111-1111-1111-111111111111',
+                    '22222222-2222-2222-2222-222222222222',
+                ]),
+            },
+            [
+                {
+                    id: '11111111-1111-1111-1111-111111111111',
+                    fileName: 'same-name.txt',
+                    source: {
+                        sourceId: 'source-1',
+                        versionId: 'version-1',
+                        contentHash: '1'.repeat(64),
+                        status: 'READY',
+                    },
+                    sourceVersionNumber: 1,
+                },
+                {
+                    id: '22222222-2222-2222-2222-222222222222',
+                    fileName: 'same-name.txt',
+                    source: {
+                        sourceId: 'source-2',
+                        versionId: 'version-2',
+                        contentHash: '2'.repeat(64),
+                        status: 'READY',
+                    },
+                    sourceVersionNumber: 1,
+                },
+            ]
+        );
+
+        expect(screen.getByTestId('chat-source-pill-11111111-1111-1111-1111-111111111111').textContent)
+            .toContain('ID 11111111');
+        expect(screen.getByTestId('chat-source-pill-22222222-2222-2222-2222-222222222222').textContent)
+            .toContain('ID 22222222');
+
+        fireEvent.click(screen.getByTestId('chat-source-picker'));
+        const first = await screen.findByTestId('chat-source-option-11111111-1111-1111-1111-111111111111');
+        const second = await screen.findByTestId('chat-source-option-22222222-2222-2222-2222-222222222222');
+        expect(first.textContent).toContain('ID 11111111');
+        expect(second.textContent).toContain('ID 22222222');
+
+        fireEvent.click(first);
+        fireEvent.click(second);
+        expect(onToggleFileSelection).toHaveBeenNthCalledWith(1, '11111111-1111-1111-1111-111111111111');
+        expect(onToggleFileSelection).toHaveBeenNthCalledWith(2, '22222222-2222-2222-2222-222222222222');
+    });
+
+    it('removes only the selected source whose pill remove button was activated', () => {
+        const onToggleFileSelection = vi.fn();
+        renderInput(
+            {
+                onToggleFileSelection,
+                selectedFileIds: new Set(['file-1', 'file-2']),
+            },
+            [
+                { id: 'file-1', fileName: 'requirements.md' },
+                { id: 'file-2', fileName: 'architecture.md' },
+            ]
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'Убрать файл requirements.md из контекста' }));
+
+        expect(onToggleFileSelection).toHaveBeenCalledTimes(1);
         expect(onToggleFileSelection).toHaveBeenCalledWith('file-1');
     });
 
@@ -1085,7 +1373,7 @@ describe('ChatInput', () => {
         await waitFor(() => {
             expect(editor.textContent).toBe('что содержит файл?');
         });
-        expect(screen.getByText('1 промпт')).toBeTruthy();
+        expect(await screen.findByText('1 промпт')).toBeTruthy();
         expect(window.location.search).toBe('?sessionId=session-1');
     });
 
@@ -1191,6 +1479,9 @@ describe('ChatInput', () => {
                         onCancelRuntime={onCancelRuntime}
                         onResumeRuntime={onResumeRuntime}
                         onUpload={vi.fn()}
+                        uploadFailures={[]}
+                        onRetryUpload={vi.fn()}
+                        onDismissUpload={vi.fn()}
                         onToggleFileSelection={vi.fn()}
                         isLoading={true}
                         isUploading={false}
@@ -1224,12 +1515,10 @@ describe('ChatInput', () => {
         const runtimeActionsButton = screen.getByRole('button', { name: 'Действия агентского режима' }) as HTMLButtonElement;
         expect(runtimeActionsButton.disabled).toBe(false);
         fireEvent.click(runtimeActionsButton);
-        fireEvent.mouseDown(screen.getByRole('menuitem', { name: /Подтвердить действие/ }));
-        expect(onApproveRuntime).toHaveBeenCalled();
-        fireEvent.click(runtimeActionsButton);
-        fireEvent.mouseDown(screen.getByRole('menuitem', { name: /Отклонить действие/ }));
-        expect(onRejectRuntime).toHaveBeenCalled();
-        fireEvent.click(runtimeActionsButton);
+        expect(screen.queryByRole('menuitem', { name: /Подтвердить действие/ })).toBeNull();
+        expect(screen.queryByRole('menuitem', { name: /Отклонить действие/ })).toBeNull();
+        expect(onApproveRuntime).not.toHaveBeenCalled();
+        expect(onRejectRuntime).not.toHaveBeenCalled();
         fireEvent.mouseDown(screen.getByRole('menuitem', { name: /Отменить выполнение/ }));
         expect(onCancelRuntime).toHaveBeenCalled();
         fireEvent.click(runtimeActionsButton);
@@ -1239,7 +1528,7 @@ describe('ChatInput', () => {
         expect(onStopGenerating).toHaveBeenCalled();
     });
 
-    it('does not treat an immediate second submit click as stop generation', () => {
+    it('allows the newly rendered stop control to cancel generation immediately', () => {
         const onSendMessage = vi.fn();
         const onStopGenerating = vi.fn();
         const queryClient = new QueryClient({
@@ -1268,6 +1557,9 @@ describe('ChatInput', () => {
                             onCancelRuntime={vi.fn()}
                             onResumeRuntime={vi.fn()}
                             onUpload={vi.fn()}
+                            uploadFailures={[]}
+                            onRetryUpload={vi.fn()}
+                            onDismissUpload={vi.fn()}
                             onToggleFileSelection={vi.fn()}
                             isLoading={isLoading}
                             isUploading={false}
@@ -1290,7 +1582,7 @@ describe('ChatInput', () => {
         const stopButton = screen.getByRole('button', { name: 'Остановить генерацию' });
         fireEvent.click(stopButton);
 
-        expect(onStopGenerating).not.toHaveBeenCalled();
+        expect(onStopGenerating).toHaveBeenCalledTimes(1);
     });
 
     it('keeps pasted multiline plain text and updates the character counter', () => {

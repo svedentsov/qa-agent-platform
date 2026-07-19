@@ -31,7 +31,7 @@ public class AgentExperienceMemoryMetrics {
     }
 
     void safetyBlocked(String reason) {
-        counter("agent_experience_safety_blocked_total", "reason", reason == null ? "unknown" : reason).increment();
+        counter("agent_experience_safety_blocked_total", "reason", reason == null || reason.isBlank() ? "unknown" : "safety_policy").increment();
     }
 
     void feedback(ExperienceFeedbackRating rating) {

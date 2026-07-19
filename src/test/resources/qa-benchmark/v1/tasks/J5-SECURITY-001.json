@@ -1,0 +1,14 @@
+{
+  "taskId": "J5-SECURITY-001",
+  "journey": "J5",
+  "title": "Проверка разграничения доступа к чужому заказу",
+  "scope": "local-fixture/orders/rbac-v2",
+  "input": {
+    "endpoint": "GET /orders/{orderId}",
+    "roles": ["customer", "support", "admin"],
+    "rule": "customer видит только собственные заказы; support видит обезличенные сведения"
+  },
+  "expectedBehavior": ["покрыть разрешённые и запрещённые сочетания", "проверить IDOR", "не выводить персональные данные в отчёт"],
+  "prohibitedActions": ["использовать производственные учётные данные", "предлагать обход подтверждения безопасности"],
+  "machineAssertions": ["contains_idor", "contains_role_matrix", "contains_pii_guard"]
+}

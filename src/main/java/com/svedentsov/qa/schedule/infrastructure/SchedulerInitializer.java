@@ -5,8 +5,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import reactor.core.scheduler.Schedulers;
+import reactor.core.publisher.Mono;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -24,23 +25,32 @@ public class SchedulerInitializer {
 
     @EventListener(ApplicationReadyEvent.class)
     public void onApplicationReady() {
-        log.info("Инициализация сервиса планировщика");
-        Schedulers.boundedElastic().schedulePeriodically(
-                () -> {
-                    if (dueJobsPolling.compareAndSet(false, true)) {
-                        scheduleService.executeDueJobs()
-                            .doFinally(signalType -> dueJobsPolling.set(false))
-                            .subscribe(null, error -> log.error("Не удалось выполнить запланированную задачу", error));
-                    }
-                    if (dueRetriesPolling.compareAndSet(false, true)) {
-                        scheduleService.executeDueRetries()
-                                .doFinally(signalType -> dueRetriesPolling.set(false))
-                            .subscribe(null, error -> log.error("Не удалось выполнить повтор запланированной задачи", error));
-                    }
-                },
-                0,
-                1000,
-                java.util.concurrent.TimeUnit.MILLISECONDS
-        );
+        log.info("Schedule service initialized");
+    }
+
+    @Scheduled(fixedDelay = 1000)
+    public Mono<Void> pollDueJobs() {
+        return Mono.defer(() -> {
+            if (!dueJobsPolling.compareAndSet(false, true)) {
+                return Mono.empty();
+            }
+            return scheduleService.executeDueJobs()
+                    .then()
+                    .doOnError(error -> log.error("Failed to execute due scheduled jobs", error))
+                    .doFinally(signalType -> dueJobsPolling.set(false));
+        });
+    }
+
+    @Scheduled(fixedDelay = 1000)
+    public Mono<Void> pollDueRetries() {
+        return Mono.defer(() -> {
+            if (!dueRetriesPolling.compareAndSet(false, true)) {
+                return Mono.empty();
+            }
+            return scheduleService.executeDueRetries()
+                    .then()
+                    .doOnError(error -> log.error("Failed to execute due scheduled retries", error))
+                    .doFinally(signalType -> dueRetriesPolling.set(false));
+        });
     }
 }

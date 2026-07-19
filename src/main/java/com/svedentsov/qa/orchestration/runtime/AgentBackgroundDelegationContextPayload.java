@@ -13,9 +13,9 @@ import java.util.UUID;
  * текущий статус, признак фонового запуска и политику поздней доставки результата.</p>
  */
 final record AgentBackgroundDelegationContextPayload(
-        Map<String, Object> basePayload,
-        UUID asyncDelegationHandleId,
-        AgentAsyncDelegationRegistry.Status asyncDelegationStatus
+    Map<String, Object> basePayload,
+    UUID asyncDelegationHandleId,
+    AgentAsyncDelegationRegistry.Status asyncDelegationStatus
 ) {
 
     AgentBackgroundDelegationContextPayload {
@@ -23,16 +23,16 @@ final record AgentBackgroundDelegationContextPayload(
     }
 
     static AgentContext attachTo(
-            AgentContext context,
-            AgentAsyncDelegationRegistry.Entry entry
+        AgentContext context,
+        AgentAsyncDelegationRegistry.Entry entry
     ) {
         if (context == null || entry == null) {
             return context;
         }
         Map<String, Object> payload = new AgentBackgroundDelegationContextPayload(
-                context.payload(),
-                entry.handleId(),
-                entry.status()
+            context.payload(),
+            entry.handleId(),
+            entry.status()
         ).toMap();
         return new AgentContext(context.sessionId(), context.traceId(), payload);
     }

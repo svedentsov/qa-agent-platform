@@ -9,7 +9,9 @@ import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -23,11 +25,32 @@ class AgentRuntimeDecisionTest {
         assertThat(decision.type()).isEqualTo(AgentRuntimeDecisionType.FINAL_ANSWER);
         assertThat(decision.target()).isNull();
         assertThat(decision.arguments()).containsEntry("answer", "Готово.");
+        assertThat(decision.arguments()).containsEntry("usedEvidenceIds", List.of());
         Map<String, Object> finalAnswerArguments = AgentRuntimeFinalAnswerArguments.fromAnswer("Готово.").toMap();
         assertThat(finalAnswerArguments)
                 .containsEntry("answer", "Готово.");
         assertThatThrownBy(() -> finalAnswerArguments.put("later", "mutation"))
                 .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void finalAnswerCarriesAnOrderedTypedEvidenceManifest() {
+        UUID first = UUID.randomUUID();
+        UUID second = UUID.randomUUID();
+
+        AgentRuntimeDecision decision = AgentRuntimeDecision.finalAnswer(
+                "Grounded answer.",
+                List.of(first, second)
+        );
+
+        assertThat(AgentRuntimeFinalAnswerArguments.usedEvidenceIdsFrom(decision))
+                .containsExactly(first, second);
+        assertThat(decision.arguments().get("usedEvidenceIds"))
+                .isEqualTo(List.of(first.toString(), second.toString()));
+        assertThatThrownBy(() -> AgentRuntimeDecision.finalAnswer(
+                "Ambiguous answer.",
+                List.of(first, first)
+        )).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

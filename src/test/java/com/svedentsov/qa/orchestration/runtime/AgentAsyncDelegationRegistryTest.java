@@ -15,7 +15,7 @@ class AgentAsyncDelegationRegistryTest {
 
     @Test
     void registersCompletesAndListsBackgroundDelegationHandles() {
-        AgentAsyncDelegationRegistry registry = new AgentAsyncDelegationRegistry(2);
+        AgentAsyncDelegationRegistry registry = registry(2);
         UUID parentExecutionId = UUID.randomUUID();
         UUID childExecutionId = UUID.randomUUID();
 
@@ -51,7 +51,7 @@ class AgentAsyncDelegationRegistryTest {
 
     @Test
     void redactsMetadataBeforeHandleCanBeExposedThroughApi() {
-        AgentAsyncDelegationRegistry registry = new AgentAsyncDelegationRegistry(2);
+        AgentAsyncDelegationRegistry registry = registry(2);
         String secret = "TOKEN_SECRET_ASYNC_METADATA_20260630";
         UUID sessionId = UUID.randomUUID();
 
@@ -80,7 +80,7 @@ class AgentAsyncDelegationRegistryTest {
 
     @Test
     void snapshotsNestedMetadataBeforeHandleCanBeExposedThroughApi() {
-        AgentAsyncDelegationRegistry registry = new AgentAsyncDelegationRegistry(2);
+        AgentAsyncDelegationRegistry registry = registry(2);
         Map<String, Object> debug = new LinkedHashMap<>();
         debug.put("status", "initial");
         Map<String, Object> metadata = new LinkedHashMap<>();
@@ -108,7 +108,7 @@ class AgentAsyncDelegationRegistryTest {
 
     @Test
     void registersTypedBackgroundDelegationMetadataAtRegistryBoundary() {
-        AgentAsyncDelegationRegistry registry = new AgentAsyncDelegationRegistry(2);
+        AgentAsyncDelegationRegistry registry = registry(2);
         UUID sessionId = UUID.randomUUID();
         String secret = "TOKEN_SECRET_TYPED_ASYNC_METADATA_20260630";
 
@@ -145,7 +145,7 @@ class AgentAsyncDelegationRegistryTest {
 
     @Test
     void redactsTargetSubtaskSummaryAndFailureReasonBeforeHandleCanBeExposed() {
-        AgentAsyncDelegationRegistry registry = new AgentAsyncDelegationRegistry(2);
+        AgentAsyncDelegationRegistry registry = registry(2);
         String secret = "TOKEN_SECRET_ASYNC_HANDLE_PREVIEW_20260630";
         AgentAsyncDelegationRegistry.Registration completed = registry.register(
                 UUID.randomUUID(),
@@ -185,7 +185,7 @@ class AgentAsyncDelegationRegistryTest {
 
     @Test
     void rejectsWhenParentCapacityIsExhaustedAndKeepsRejectedHandle() {
-        AgentAsyncDelegationRegistry registry = new AgentAsyncDelegationRegistry(1);
+        AgentAsyncDelegationRegistry registry = registry(1);
         UUID parentExecutionId = UUID.randomUUID();
 
         AgentAsyncDelegationRegistry.Registration first = registry.register(
@@ -212,7 +212,7 @@ class AgentAsyncDelegationRegistryTest {
 
     @Test
     void cancelsRunningHandleWithoutRemovingAuditEntry() {
-        AgentAsyncDelegationRegistry registry = new AgentAsyncDelegationRegistry();
+        AgentAsyncDelegationRegistry registry = registry();
         AgentAsyncDelegationRegistry.Registration registration = registry.register(
                 UUID.randomUUID(),
                 UUID.randomUUID(),
@@ -232,7 +232,7 @@ class AgentAsyncDelegationRegistryTest {
 
     @Test
     void cancelSignalCompletesWhenRunningHandleIsCancelled() {
-        AgentAsyncDelegationRegistry registry = new AgentAsyncDelegationRegistry();
+        AgentAsyncDelegationRegistry registry = registry();
         AgentAsyncDelegationRegistry.Registration registration = registry.register(
                 UUID.randomUUID(),
                 UUID.randomUUID(),
@@ -248,7 +248,7 @@ class AgentAsyncDelegationRegistryTest {
 
     @Test
     void cancelSignalCompletesForAlreadyCancelledHandle() {
-        AgentAsyncDelegationRegistry registry = new AgentAsyncDelegationRegistry();
+        AgentAsyncDelegationRegistry registry = registry();
         AgentAsyncDelegationRegistry.Registration registration = registry.register(
                 UUID.randomUUID(),
                 UUID.randomUUID(),
@@ -265,7 +265,7 @@ class AgentAsyncDelegationRegistryTest {
 
     @Test
     void interruptAllCancelsRunningHandlesForParentOnly() {
-        AgentAsyncDelegationRegistry registry = new AgentAsyncDelegationRegistry(4);
+        AgentAsyncDelegationRegistry registry = registry(4);
         UUID parentExecutionId = UUID.randomUUID();
         UUID otherParentExecutionId = UUID.randomUUID();
         AgentAsyncDelegationRegistry.Registration first = registry.register(
@@ -303,7 +303,7 @@ class AgentAsyncDelegationRegistryTest {
 
     @Test
     void sessionIsolationMatchesStringAndUuidMetadataValues() {
-        AgentAsyncDelegationRegistry registry = new AgentAsyncDelegationRegistry(4);
+        AgentAsyncDelegationRegistry registry = registry(4);
         UUID parentExecutionId = UUID.randomUUID();
         UUID sessionId = UUID.randomUUID();
         UUID otherSessionId = UUID.randomUUID();
@@ -337,7 +337,7 @@ class AgentAsyncDelegationRegistryTest {
 
     @Test
     void prunesOnlyTerminalHandlesBeforeCutoff() {
-        AgentAsyncDelegationRegistry registry = new AgentAsyncDelegationRegistry(4);
+        AgentAsyncDelegationRegistry registry = registry(4);
         UUID parentExecutionId = UUID.randomUUID();
         AgentAsyncDelegationRegistry.Registration completed = registry.register(
                 parentExecutionId,
@@ -371,12 +371,50 @@ class AgentAsyncDelegationRegistryTest {
         );
         registry.cancel(cancelled.entry().handleId(), "Cancelled by test");
 
-        int removed = registry.pruneTerminalBefore(Instant.now().plusSeconds(1));
+        int removed = registry.pruneTerminalBefore(
+                com.svedentsov.qa.orchestration.support.DeterministicOrchestrationSources.DEFAULT_TIME.plusSeconds(1));
 
         assertThat(removed).isEqualTo(2);
         assertThat(registry.find(completed.entry().handleId())).isEmpty();
         assertThat(registry.find(cancelled.entry().handleId())).isEmpty();
         assertThat(registry.find(running.entry().handleId()))
                 .hasValueSatisfying(entry -> assertThat(entry.status()).isEqualTo(AgentAsyncDelegationRegistry.Status.RUNNING));
+    }
+
+    @Test
+    void usesInjectedTimeAndIdentifierForEveryStateChange() {
+        Instant fixedTime = Instant.parse("2026-07-12T09:15:00Z");
+        UUID fixedHandleId = UUID.fromString("00000000-0000-0000-0000-000000000042");
+        AgentAsyncDelegationRegistry registry = new AgentAsyncDelegationRegistry(
+                1,
+                () -> fixedTime,
+                namespace -> fixedHandleId);
+
+        AgentAsyncDelegationRegistry.Registration registration = registry.register(
+                UUID.randomUUID(), UUID.randomUUID(), "read-only-checklist", "Run", Map.of());
+        AgentAsyncDelegationRegistry.Entry completed = registry.complete(
+                fixedHandleId,
+                new AgentRuntimeObservation(
+                        "subagent:read-only-checklist",
+                        AgentRuntimeObservation.Status.SUCCESS,
+                        "Done",
+                        Map.of()))
+                .orElseThrow();
+
+        assertThat(registration.entry().handleId()).isEqualTo(fixedHandleId);
+        assertThat(registration.entry().createdAt()).isEqualTo(fixedTime);
+        assertThat(registration.entry().updatedAt()).isEqualTo(fixedTime);
+        assertThat(completed.updatedAt()).isEqualTo(fixedTime);
+    }
+
+    private static AgentAsyncDelegationRegistry registry() {
+        return registry(4);
+    }
+
+    private static AgentAsyncDelegationRegistry registry(int maxRunningPerParent) {
+        return new AgentAsyncDelegationRegistry(
+                maxRunningPerParent,
+                com.svedentsov.qa.orchestration.support.DeterministicOrchestrationSources.fixedTime(),
+                com.svedentsov.qa.orchestration.support.DeterministicOrchestrationSources.sequentialIds());
     }
 }

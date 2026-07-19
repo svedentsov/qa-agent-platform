@@ -7,6 +7,7 @@ import com.svedentsov.qa.orchestration.memory.AgentExperienceRuntimeMemoryBlock;
 import com.svedentsov.qa.orchestration.memory.AgentExperienceRuntimeMemoryService;
 import com.svedentsov.qa.orchestration.runtime.mode.AgentRuntimeModeResolution;
 import com.svedentsov.qa.orchestration.runtime.mode.AgentRuntimeModeResolver;
+import com.svedentsov.qa.iam.security.BackgroundAuthorizationLease;
 import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -41,6 +42,7 @@ public class AgentTurnContextBuilder {
     public static final String CONTEXT_REFERENCES_KEY = "agentContextReferences";
     public static final String VERIFICATION_EVIDENCE_KEY = "agentVerificationEvidence";
     public static final String PROJECT_INSTRUCTION_BOUNDARY_KEY = "agentProjectInstructionBoundary";
+    public static final String IAM_ACCESS_LEASE_KEY = "iamAccessLease";
 
     private final AgentWorkflowContextEnricher contextEnricher;
     private final AgentConversationMemoryService memoryService;
@@ -56,152 +58,152 @@ public class AgentTurnContextBuilder {
 
     @Autowired
     public AgentTurnContextBuilder(
-            AgentWorkflowContextEnricher contextEnricher,
-            AgentConversationMemoryService memoryService,
-            AgentRuntimeSkillIndexService skillIndexService,
-            AgentRuntimeContextCompressionService contextCompressionService,
-            AgentRuntimePromptBoundaryPolicyService promptBoundaryPolicyService,
-            AgentContextReferenceResolver contextReferenceResolver,
-            AgentVerificationEvidenceFreshnessService evidenceFreshnessService,
-            AgentProjectInstructionBoundaryService projectInstructionBoundaryService,
-            AgentFollowUpContextResolver followUpContextResolver,
-            AgentRuntimeModeResolver runtimeModeResolver
+        AgentWorkflowContextEnricher contextEnricher,
+        AgentConversationMemoryService memoryService,
+        AgentRuntimeSkillIndexService skillIndexService,
+        AgentRuntimeContextCompressionService contextCompressionService,
+        AgentRuntimePromptBoundaryPolicyService promptBoundaryPolicyService,
+        AgentContextReferenceResolver contextReferenceResolver,
+        AgentVerificationEvidenceFreshnessService evidenceFreshnessService,
+        AgentProjectInstructionBoundaryService projectInstructionBoundaryService,
+        AgentFollowUpContextResolver followUpContextResolver,
+        AgentRuntimeModeResolver runtimeModeResolver
     ) {
         this.contextEnricher = contextEnricher;
         this.memoryService = memoryService == null ? new AgentConversationMemoryService() : memoryService;
         this.skillIndexService = skillIndexService == null ? new AgentRuntimeSkillIndexService() : skillIndexService;
         this.contextCompressionService = contextCompressionService == null
-                ? new AgentRuntimeContextCompressionService()
-                : contextCompressionService;
+            ? new AgentRuntimeContextCompressionService()
+            : contextCompressionService;
         this.promptBoundaryPolicyService = promptBoundaryPolicyService == null
-                ? new AgentRuntimePromptBoundaryPolicyService()
-                : promptBoundaryPolicyService;
+            ? new AgentRuntimePromptBoundaryPolicyService()
+            : promptBoundaryPolicyService;
         this.contextReferenceResolver = contextReferenceResolver == null
-                ? new AgentContextReferenceResolver()
-                : contextReferenceResolver;
+            ? new AgentContextReferenceResolver()
+            : contextReferenceResolver;
         this.evidenceFreshnessService = evidenceFreshnessService == null
-                ? new AgentVerificationEvidenceFreshnessService()
-                : evidenceFreshnessService;
+            ? new AgentVerificationEvidenceFreshnessService()
+            : evidenceFreshnessService;
         this.projectInstructionBoundaryService = projectInstructionBoundaryService == null
-                ? new AgentProjectInstructionBoundaryService()
-                : projectInstructionBoundaryService;
+            ? new AgentProjectInstructionBoundaryService()
+            : projectInstructionBoundaryService;
         this.followUpContextResolver = followUpContextResolver;
         this.runtimeModeResolver = runtimeModeResolver == null
-                ? new AgentRuntimeModeResolver()
-                : runtimeModeResolver;
+            ? new AgentRuntimeModeResolver()
+            : runtimeModeResolver;
     }
 
     public AgentTurnContextBuilder(
-            AgentWorkflowContextEnricher contextEnricher,
-            AgentConversationMemoryService memoryService,
-            AgentRuntimeSkillIndexService skillIndexService,
-            AgentRuntimeContextCompressionService contextCompressionService,
-            AgentRuntimePromptBoundaryPolicyService promptBoundaryPolicyService,
-            AgentContextReferenceResolver contextReferenceResolver,
-            AgentVerificationEvidenceFreshnessService evidenceFreshnessService,
-            AgentProjectInstructionBoundaryService projectInstructionBoundaryService,
-            AgentFollowUpContextResolver followUpContextResolver
+        AgentWorkflowContextEnricher contextEnricher,
+        AgentConversationMemoryService memoryService,
+        AgentRuntimeSkillIndexService skillIndexService,
+        AgentRuntimeContextCompressionService contextCompressionService,
+        AgentRuntimePromptBoundaryPolicyService promptBoundaryPolicyService,
+        AgentContextReferenceResolver contextReferenceResolver,
+        AgentVerificationEvidenceFreshnessService evidenceFreshnessService,
+        AgentProjectInstructionBoundaryService projectInstructionBoundaryService,
+        AgentFollowUpContextResolver followUpContextResolver
     ) {
         this(
-                contextEnricher,
-                memoryService,
-                skillIndexService,
-                contextCompressionService,
-                promptBoundaryPolicyService,
-                contextReferenceResolver,
-                evidenceFreshnessService,
-                projectInstructionBoundaryService,
-                followUpContextResolver,
-                new AgentRuntimeModeResolver()
+            contextEnricher,
+            memoryService,
+            skillIndexService,
+            contextCompressionService,
+            promptBoundaryPolicyService,
+            contextReferenceResolver,
+            evidenceFreshnessService,
+            projectInstructionBoundaryService,
+            followUpContextResolver,
+            new AgentRuntimeModeResolver()
         );
     }
 
     public AgentTurnContextBuilder(
-            AgentWorkflowContextEnricher contextEnricher,
-            AgentConversationMemoryService memoryService,
-            AgentRuntimeSkillIndexService skillIndexService,
-            AgentRuntimeContextCompressionService contextCompressionService,
-            AgentRuntimePromptBoundaryPolicyService promptBoundaryPolicyService,
-            AgentContextReferenceResolver contextReferenceResolver,
-            AgentVerificationEvidenceFreshnessService evidenceFreshnessService,
-            AgentProjectInstructionBoundaryService projectInstructionBoundaryService
+        AgentWorkflowContextEnricher contextEnricher,
+        AgentConversationMemoryService memoryService,
+        AgentRuntimeSkillIndexService skillIndexService,
+        AgentRuntimeContextCompressionService contextCompressionService,
+        AgentRuntimePromptBoundaryPolicyService promptBoundaryPolicyService,
+        AgentContextReferenceResolver contextReferenceResolver,
+        AgentVerificationEvidenceFreshnessService evidenceFreshnessService,
+        AgentProjectInstructionBoundaryService projectInstructionBoundaryService
     ) {
         this(
-                contextEnricher,
-                memoryService,
-                skillIndexService,
-                contextCompressionService,
-                promptBoundaryPolicyService,
-                contextReferenceResolver,
-                evidenceFreshnessService,
-                projectInstructionBoundaryService,
-                null
+            contextEnricher,
+            memoryService,
+            skillIndexService,
+            contextCompressionService,
+            promptBoundaryPolicyService,
+            contextReferenceResolver,
+            evidenceFreshnessService,
+            projectInstructionBoundaryService,
+            null
         );
     }
 
     public AgentTurnContextBuilder(
-            AgentWorkflowContextEnricher contextEnricher,
-            AgentConversationMemoryService memoryService,
-            AgentRuntimeSkillIndexService skillIndexService,
-            AgentRuntimeContextCompressionService contextCompressionService,
-            AgentRuntimePromptBoundaryPolicyService promptBoundaryPolicyService,
-            AgentContextReferenceResolver contextReferenceResolver
+        AgentWorkflowContextEnricher contextEnricher,
+        AgentConversationMemoryService memoryService,
+        AgentRuntimeSkillIndexService skillIndexService,
+        AgentRuntimeContextCompressionService contextCompressionService,
+        AgentRuntimePromptBoundaryPolicyService promptBoundaryPolicyService,
+        AgentContextReferenceResolver contextReferenceResolver
     ) {
         this(
-                contextEnricher,
-                memoryService,
-                skillIndexService,
-                contextCompressionService,
-                promptBoundaryPolicyService,
-                contextReferenceResolver,
-                new AgentVerificationEvidenceFreshnessService(),
-                new AgentProjectInstructionBoundaryService()
+            contextEnricher,
+            memoryService,
+            skillIndexService,
+            contextCompressionService,
+            promptBoundaryPolicyService,
+            contextReferenceResolver,
+            new AgentVerificationEvidenceFreshnessService(),
+            new AgentProjectInstructionBoundaryService()
         );
     }
 
     public AgentTurnContextBuilder(
-            AgentWorkflowContextEnricher contextEnricher,
-            AgentConversationMemoryService memoryService,
-            AgentRuntimeSkillIndexService skillIndexService,
-            AgentRuntimeContextCompressionService contextCompressionService,
-            AgentRuntimePromptBoundaryPolicyService promptBoundaryPolicyService
+        AgentWorkflowContextEnricher contextEnricher,
+        AgentConversationMemoryService memoryService,
+        AgentRuntimeSkillIndexService skillIndexService,
+        AgentRuntimeContextCompressionService contextCompressionService,
+        AgentRuntimePromptBoundaryPolicyService promptBoundaryPolicyService
     ) {
         this(
-                contextEnricher,
-                memoryService,
-                skillIndexService,
-                contextCompressionService,
-                promptBoundaryPolicyService,
-                new AgentContextReferenceResolver()
+            contextEnricher,
+            memoryService,
+            skillIndexService,
+            contextCompressionService,
+            promptBoundaryPolicyService,
+            new AgentContextReferenceResolver()
         );
     }
 
     public AgentTurnContextBuilder(
-            AgentWorkflowContextEnricher contextEnricher,
-            AgentConversationMemoryService memoryService,
-            AgentRuntimeSkillIndexService skillIndexService,
-            AgentRuntimeContextCompressionService contextCompressionService
+        AgentWorkflowContextEnricher contextEnricher,
+        AgentConversationMemoryService memoryService,
+        AgentRuntimeSkillIndexService skillIndexService,
+        AgentRuntimeContextCompressionService contextCompressionService
     ) {
         this(
-                contextEnricher,
-                memoryService,
-                skillIndexService,
-                contextCompressionService,
-                new AgentRuntimePromptBoundaryPolicyService()
+            contextEnricher,
+            memoryService,
+            skillIndexService,
+            contextCompressionService,
+            new AgentRuntimePromptBoundaryPolicyService()
         );
     }
 
     public AgentTurnContextBuilder(
-            AgentWorkflowContextEnricher contextEnricher,
-            AgentConversationMemoryService memoryService,
-            AgentRuntimeSkillIndexService skillIndexService
+        AgentWorkflowContextEnricher contextEnricher,
+        AgentConversationMemoryService memoryService,
+        AgentRuntimeSkillIndexService skillIndexService
     ) {
         this(contextEnricher, memoryService, skillIndexService, new AgentRuntimeContextCompressionService());
     }
 
     public AgentTurnContextBuilder(
-            AgentWorkflowContextEnricher contextEnricher,
-            AgentConversationMemoryService memoryService
+        AgentWorkflowContextEnricher contextEnricher,
+        AgentConversationMemoryService memoryService
     ) {
         this(contextEnricher, memoryService, new AgentRuntimeSkillIndexService());
     }
@@ -218,12 +220,20 @@ public class AgentTurnContextBuilder {
     public Mono<AgentContext> build(UniversalRequest request) {
         return Mono.deferContextual(contextView -> {
             RequestIdentity identity = contextView.hasKey(RequestIdentity.CONTEXT_KEY)
-                    ? contextView.get(RequestIdentity.CONTEXT_KEY)
-                    : null;
+                ? contextView.get(RequestIdentity.CONTEXT_KEY)
+                : null;
+            BackgroundAuthorizationLease accessLease = contextView.hasKey(BackgroundAuthorizationLease.class)
+                ? contextView.get(BackgroundAuthorizationLease.class)
+                : null;
             AgentRuntimeIsolationEnvelope envelope = AgentRuntimeIsolationEnvelope.from(request, identity);
             return resolveFollowUpContext(request)
-                    .flatMap(effectiveRequest -> contextEnricher.enrich(effectiveRequest)
-                            .flatMap(context -> withRuntimeMetadata(context, envelope, effectiveRequest)));
+                .flatMap(effectiveRequest -> contextEnricher.enrich(effectiveRequest)
+                    .flatMap(context -> withRuntimeMetadata(
+                        context,
+                        envelope,
+                        effectiveRequest,
+                        accessLease
+                    )));
         });
     }
 
@@ -235,9 +245,10 @@ public class AgentTurnContextBuilder {
     }
 
     private Mono<AgentContext> withRuntimeMetadata(
-            AgentContext context,
-            AgentRuntimeIsolationEnvelope envelope,
-            UniversalRequest request
+        AgentContext context,
+        AgentRuntimeIsolationEnvelope envelope,
+        UniversalRequest request,
+        BackgroundAuthorizationLease accessLease
     ) {
         Map<String, Object> payload = new LinkedHashMap<>(context.payload());
         AgentRuntimeModeResolution modeResolution = runtimeModeResolver.resolve(request, envelope, payload);
@@ -253,32 +264,35 @@ public class AgentTurnContextBuilder {
         payload.put(CONTEXT_COMPRESSION_KEY, contextCompressionService.compress(request));
         payload.put(PROMPT_BOUNDARY_POLICY_KEY, promptBoundaryPolicyService.build(request, envelope));
         payload.put(PROJECT_INSTRUCTION_BOUNDARY_KEY, projectInstructionBoundaryService.inspectDefaultWorkspace());
+        if (accessLease != null) {
+            payload.put(IAM_ACCESS_LEASE_KEY, accessLease);
+        }
         AgentContext runtimeContext = new AgentContext(context.sessionId(), context.traceId(), payload);
         AgentContextReferences contextReferences = contextReferenceResolver.resolve(request, runtimeContext, envelope);
         payload.put(CONTEXT_REFERENCES_KEY, contextReferences);
         payload.put(VERIFICATION_EVIDENCE_KEY, evidenceFreshnessService.notRun(
-                "agent-turn",
-                subjectId(context, request),
-                contextReferences
+            "agent-turn",
+            subjectId(context, request),
+            contextReferences
         ));
         return retrieveExperienceMemory(request, envelope, modeResolution)
-                .map(block -> {
-                    payload.put(EXPERIENCE_MEMORY_KEY, block);
-                    return new AgentContext(context.sessionId(), context.traceId(), payload);
-                });
+            .map(block -> {
+                payload.put(EXPERIENCE_MEMORY_KEY, block);
+                return new AgentContext(context.sessionId(), context.traceId(), payload);
+            });
     }
 
     private Mono<AgentExperienceRuntimeMemoryBlock> retrieveExperienceMemory(
-            UniversalRequest request,
-            AgentRuntimeIsolationEnvelope envelope,
-            AgentRuntimeModeResolution modeResolution
+        UniversalRequest request,
+        AgentRuntimeIsolationEnvelope envelope,
+        AgentRuntimeModeResolution modeResolution
     ) {
         if (experienceMemoryService == null) {
             return Mono.just(AgentExperienceRuntimeMemoryBlock.disabled("runtime_memory_service_unavailable"));
         }
         return experienceMemoryService.retrieveForRuntime(request, envelope, modeResolution)
-                .defaultIfEmpty(AgentExperienceRuntimeMemoryBlock.disabled("retrieval_empty"))
-                .onErrorReturn(AgentExperienceRuntimeMemoryBlock.disabled("retrieval_error"));
+            .defaultIfEmpty(AgentExperienceRuntimeMemoryBlock.disabled("retrieval_empty"))
+            .onErrorReturn(AgentExperienceRuntimeMemoryBlock.disabled("retrieval_error"));
     }
 
     private String subjectId(AgentContext context, UniversalRequest request) {

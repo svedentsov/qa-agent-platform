@@ -27,12 +27,15 @@ import com.svedentsov.qa.agenttesting.api.dto.request.ScenarioApprovalChecklistU
 import com.svedentsov.qa.agenttesting.application.service.AiAgentTestingOverviewService;
 import com.svedentsov.qa.agenttesting.application.service.AiAgentTestingRunDetailService;
 import com.svedentsov.qa.agenttesting.application.service.AiAgentTestingScenarioDetailService;
+import com.svedentsov.qa.tms.infrastructure.security.CurrentUserResolver;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import reactor.core.publisher.Mono;
 
@@ -48,6 +51,8 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class AiAgentTestingControllerScenarioDetailTest {
 
+    private static final String ACTOR_ID = "40000000-0000-0000-0000-000000000098";
+
     private WebTestClient webTestClient;
 
     @Mock
@@ -61,12 +66,19 @@ class AiAgentTestingControllerScenarioDetailTest {
 
     @BeforeEach
     void setUp() {
+        Authentication authentication = UsernamePasswordAuthenticationToken.authenticated(
+                ACTOR_ID, null, List.of()
+        );
         webTestClient = WebTestClient
                 .bindToController(new AiAgentTestingController(
                         overviewService,
                         runDetailService,
                         scenarioDetailService
                 ))
+                .argumentResolvers(configurer -> configurer.addCustomResolver(new CurrentUserResolver()))
+                .webFilter((exchange, chain) -> chain.filter(exchange.mutate()
+                        .principal(Mono.just(authentication))
+                        .build()))
                 .build();
     }
 
@@ -116,7 +128,7 @@ class AiAgentTestingControllerScenarioDetailTest {
     void shouldLaunchScenarioRun() {
         UUID scenarioId = UUID.randomUUID();
         UUID runId = UUID.randomUUID();
-        when(scenarioDetailService.launchScenario(eq(scenarioId), eq("qa-lead")))
+        when(scenarioDetailService.launchScenario(eq(scenarioId), eq(ACTOR_ID)))
                 .thenReturn(Mono.just(new ScenarioRunLaunchResponse(
                         runId,
                         scenarioId,
@@ -127,7 +139,7 @@ class AiAgentTestingControllerScenarioDetailTest {
 
         webTestClient.post()
                 .uri("/api/v1/ai-agent-testing/scenarios/{scenarioId}/runs", scenarioId)
-                .header("X-User-Id", "qa-lead")
+                .header("X-User-Id", "spoofed-client-actor")
                 .exchange()
                 .expectStatus().isAccepted()
                 .expectBody()
@@ -136,7 +148,7 @@ class AiAgentTestingControllerScenarioDetailTest {
                 .jsonPath("$.status").isEqualTo("QUEUED")
                 .jsonPath("$.runDetailPath").isEqualTo("/ai-agent-testing/runs/" + runId);
 
-        verify(scenarioDetailService).launchScenario(scenarioId, "qa-lead");
+        verify(scenarioDetailService).launchScenario(scenarioId, ACTOR_ID);
     }
 
     @Test
@@ -144,12 +156,12 @@ class AiAgentTestingControllerScenarioDetailTest {
         UUID scenarioId = UUID.randomUUID();
         String itemCode = "expected_result_matches_requirements";
         ScenarioApprovalChecklistDto checklist = checklist(true);
-        when(scenarioDetailService.updateChecklistItem(eq(scenarioId), eq(itemCode), eq(true), eq("qa-lead")))
+        when(scenarioDetailService.updateChecklistItem(eq(scenarioId), eq(itemCode), eq(true), eq(ACTOR_ID)))
                 .thenReturn(Mono.just(checklist));
 
         webTestClient.patch()
                 .uri("/api/v1/ai-agent-testing/scenarios/{scenarioId}/approval-checklist/{itemCode}", scenarioId, itemCode)
-                .header("X-User-Id", "qa-lead")
+                .header("X-User-Id", "spoofed-client-actor")
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(new ScenarioApprovalChecklistUpdateRequest(true))
                 .exchange()
@@ -160,19 +172,19 @@ class AiAgentTestingControllerScenarioDetailTest {
                 .jsonPath("$.progressPercent").isEqualTo(50)
                 .jsonPath("$.items[0].checked").isEqualTo(true);
 
-        verify(scenarioDetailService).updateChecklistItem(scenarioId, itemCode, true, "qa-lead");
+        verify(scenarioDetailService).updateChecklistItem(scenarioId, itemCode, true, ACTOR_ID);
     }
 
     @Test
     void shouldReturnBadRequestForUnknownChecklistItem() {
         UUID scenarioId = UUID.randomUUID();
         String itemCode = "unknown";
-        when(scenarioDetailService.updateChecklistItem(eq(scenarioId), eq(itemCode), eq(true), eq("qa-lead")))
+        when(scenarioDetailService.updateChecklistItem(eq(scenarioId), eq(itemCode), eq(true), eq(ACTOR_ID)))
                 .thenReturn(Mono.error(new IllegalArgumentException("Unknown checklist item")));
 
         webTestClient.patch()
                 .uri("/api/v1/ai-agent-testing/scenarios/{scenarioId}/approval-checklist/{itemCode}", scenarioId, itemCode)
-                .header("X-User-Id", "qa-lead")
+                .header("X-User-Id", "spoofed-client-actor")
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(new ScenarioApprovalChecklistUpdateRequest(true))
                 .exchange()

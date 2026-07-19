@@ -12,8 +12,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.document.Document;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import reactor.core.publisher.Mono;
 
 import java.util.Collections;
 import java.util.List;
@@ -31,10 +31,9 @@ public class SourceCiteVerifierService {
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
 
-    @Async("applicationTaskExecutor")
-    public void verify(List<Document> contextDocuments, String generatedAnswer) {
+    public Mono<Void> verify(List<Document> contextDocuments, String generatedAnswer) {
         if (contextDocuments == null || contextDocuments.isEmpty()) {
-            return;
+            return Mono.empty();
         }
 
         String contextAsString = contextDocuments.stream()
@@ -42,12 +41,11 @@ public class SourceCiteVerifierService {
                         doc.getMetadata().getOrDefault("source", "unknown"), doc.getText()))
                 .collect(Collectors.joining("\n\n"));
 
-        promptService.renderAsync("sourceCiteVerifierPrompt", Map.of(
+        return promptService.renderAsync("sourceCiteVerifierPrompt", Map.of(
                         "context", contextAsString,
                         "answer", generatedAnswer
                 )).flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.FAST_RELIABLE, true))
-                .subscribe(
-                        tuple -> {
+                .doOnNext(tuple -> {
                             VerificationResult result = parseLlmResponse(tuple.getT1());
                             metricService.recordVerificationResult(result.isValid());
                             if (!result.isValid()) {
@@ -56,9 +54,9 @@ public class SourceCiteVerifierService {
                                         result.reasoning(),
                                         result.missingCitations());
                             }
-                        },
-                        ex -> log.error("Async verification crashed: {}", ex.getMessage())
-                );
+                        })
+                .doOnError(ex -> log.error("Async verification crashed: {}", ex.getMessage()))
+                .then();
     }
 
     private VerificationResult parseLlmResponse(String llmResponse) {

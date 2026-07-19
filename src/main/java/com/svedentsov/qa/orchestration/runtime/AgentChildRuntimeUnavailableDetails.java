@@ -8,16 +8,16 @@ import java.util.UUID;
  * Детали отказа делегирования, когда новая дочерняя агентская среда недоступна.
  */
 final record AgentChildRuntimeUnavailableDetails(
-        String target,
-        String parentExecutionId,
-        String childExecutionId
+    String target,
+    String parentExecutionId,
+    String childExecutionId
 ) {
 
     AgentChildRuntimeUnavailableDetails(String target, UUID parentExecutionId, UUID childExecutionId) {
         this(
-                target == null ? "" : target,
-                id(parentExecutionId),
-                id(childExecutionId)
+            target == null ? "" : target,
+            id(parentExecutionId),
+            id(childExecutionId)
         );
     }
 

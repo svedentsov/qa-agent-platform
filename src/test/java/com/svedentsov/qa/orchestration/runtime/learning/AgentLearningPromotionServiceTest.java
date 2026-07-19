@@ -6,6 +6,7 @@ import com.svedentsov.qa.orchestration.memory.AgentExperienceMemoryService;
 import com.svedentsov.qa.orchestration.memory.AgentExperienceRecord;
 import com.svedentsov.qa.orchestration.memory.ExperienceStatus;
 import com.svedentsov.qa.orchestration.runtime.AgentSessionMemoryVectorService;
+import com.svedentsov.qa.orchestration.runtime.improvement.canary.CanaryService;
 import com.svedentsov.qa.orchestration.skillcurator.AgentSkillCuratorProperties;
 import com.svedentsov.qa.orchestration.skillcurator.AgentSkillDuplicateDetector;
 import com.svedentsov.qa.orchestration.skillcurator.AgentSkillQualityScorer;
@@ -16,6 +17,7 @@ import com.svedentsov.qa.orchestration.skillcurator.SkillQualityScore;
 import com.svedentsov.qa.orchestration.skillcurator.SkillSafetyAssessment;
 import com.svedentsov.qa.skills.api.dto.SkillDtos;
 import com.svedentsov.qa.skills.application.SkillService;
+import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -28,16 +30,24 @@ import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -107,12 +117,85 @@ class AgentLearningPromotionServiceTest {
     }
 
     @Test
+    void promotionRejectsPassedResultBoundToAnotherCandidateRevision() {
+        UUID candidateId = UUID.randomUUID();
+        AgentLearningCandidate candidate = candidate(
+                candidateId,
+                AgentLearningCandidateType.MEMORY_ENTRY,
+                AgentLearningCandidateStatus.EVALUATED
+        );
+        AgentLearningEvaluationRun run = passedRun(candidate);
+        run.setCandidateRevisionId(UUID.randomUUID());
+        when(candidateService.get(candidateId)).thenReturn(Mono.just(candidate));
+        when(evaluationService.latest(candidateId)).thenReturn(Mono.just(run));
+
+        StepVerifier.create(service.promote(candidateId, request(AgentLearningPromotionMode.PROMOTE)))
+                .expectErrorSatisfies(error -> assertThat(error)
+                        .isInstanceOf(ResponseStatusException.class)
+                        .hasMessageContaining("not a positive proof"))
+                .verify();
+
+        verify(experienceMemoryService, never()).create(any());
+        verify(skillService, never()).createVersion(any(), any());
+    }
+
+    @Test
+    void promotionRejectsPostRunCandidateFromNonProductionEvidence() {
+        UUID candidateId = UUID.randomUUID();
+        AgentLearningCandidate candidate = candidate(
+                candidateId,
+                AgentLearningCandidateType.MEMORY_ENTRY,
+                AgentLearningCandidateStatus.EVALUATED
+        );
+        when(candidateService.get(candidateId)).thenReturn(Mono.just(candidate));
+        when(candidateService.patch(candidate)).thenReturn(Map.of(
+                "source", "post_run_review",
+                "evidenceProvenance", "SYNTHETIC",
+                "productionLearningEligible", false
+        ));
+
+        StepVerifier.create(service.promote(candidateId, request(AgentLearningPromotionMode.PROMOTE)))
+                .expectErrorSatisfies(error -> assertThat(error)
+                        .isInstanceOf(ResponseStatusException.class)
+                        .hasMessageContaining("provenance does not permit"))
+                .verify();
+
+        verify(evaluationService, never()).latest(any());
+        verify(experienceMemoryService, never()).create(any());
+        verify(skillService, never()).createVersion(any(), any());
+    }
+
+    @Test
+    void promotionRejectsCandidateExcludedByHistoricalIntegrityAudit() {
+        UUID candidateId = UUID.randomUUID();
+        AgentLearningCandidate candidate = candidate(
+                candidateId,
+                AgentLearningCandidateType.MEMORY_ENTRY,
+                AgentLearningCandidateStatus.EVALUATED
+        );
+        candidate.setIntegrityStatus("UNVERIFIABLE_LEGACY_EVIDENCE");
+        candidate.setIntegrityReason("LEGACY_PROVENANCE_NOT_PROVABLE");
+        candidate.setExcludedFromLearning(true);
+        when(candidateService.get(candidateId)).thenReturn(Mono.just(candidate));
+
+        StepVerifier.create(service.promote(candidateId, request(AgentLearningPromotionMode.PROMOTE)))
+                .expectErrorSatisfies(error -> assertThat(error)
+                        .isInstanceOf(ResponseStatusException.class)
+                        .hasMessageContaining("excluded by orchestration integrity audit"))
+                .verify();
+
+        verify(evaluationService, never()).latest(any());
+        verify(experienceMemoryService, never()).create(any());
+        verify(skillService, never()).createVersion(any(), any());
+    }
+
+    @Test
     void dryRunRequiresGateButDoesNotApplySideEffects() {
         UUID candidateId = UUID.randomUUID();
         AgentLearningCandidate candidate = candidate(candidateId, AgentLearningCandidateType.MEMORY_ENTRY, AgentLearningCandidateStatus.EVALUATED);
         candidate.setRollbackRef("memory:none");
         when(candidateService.get(candidateId)).thenReturn(Mono.just(candidate));
-        when(evaluationService.latest(candidateId)).thenReturn(Mono.just(passedRun(candidateId)));
+        when(evaluationService.latest(candidateId)).thenReturn(Mono.just(passedRun(candidate)));
         when(candidateService.audit(eq(candidateId), eq(null), eq("candidate_dry_run"), eq("qa-owner"), anyMap()))
                 .thenReturn(Mono.just(event(candidateId)));
 
@@ -151,7 +234,7 @@ class AgentLearningPromotionServiceTest {
         when(candidateService.get(candidateId)).thenReturn(Mono.just(candidate));
         when(candidateService.patch(candidate)).thenReturn(patch);
         when(candidateService.risk(candidate)).thenReturn(risk);
-        when(evaluationService.latest(candidateId)).thenReturn(Mono.just(passedRun(candidateId)));
+        when(evaluationService.latest(candidateId)).thenReturn(Mono.just(passedRun(candidate)));
         when(experienceMemoryService.create(any(AgentExperienceCreateRequest.class))).thenReturn(Mono.just(experienceRecord(recordId)));
         when(sessionMemoryVectorService.indexCuratedMemory(eq(sessionId), eq(candidateId), any(), anyMap())).thenReturn(Mono.empty());
         when(candidateService.save(any(AgentLearningCandidate.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
@@ -182,7 +265,7 @@ class AgentLearningPromotionServiceTest {
         UUID candidateId = UUID.randomUUID();
         AgentLearningCandidate candidate = candidate(candidateId, AgentLearningCandidateType.SKILL_PATCH, AgentLearningCandidateStatus.EVALUATED);
         when(candidateService.get(candidateId)).thenReturn(Mono.just(candidate));
-        when(evaluationService.latest(candidateId)).thenReturn(Mono.just(passedRun(candidateId)));
+        when(evaluationService.latest(candidateId)).thenReturn(Mono.just(passedRun(candidate)));
 
         StepVerifier.create(service.promote(candidateId, new AgentLearningPromotionRequest("", "", AgentLearningPromotionMode.PROMOTE)))
                 .expectErrorSatisfies(error -> assertThat(error)
@@ -194,16 +277,16 @@ class AgentLearningPromotionServiceTest {
     }
 
     @Test
-    void canaryPromotionRequiresCanaryFlag() {
+    void legacyCanaryPromotionCannotBypassReviewedCanaryFlow() {
         UUID candidateId = UUID.randomUUID();
         AgentLearningCandidate candidate = candidate(candidateId, AgentLearningCandidateType.TEST_MATRIX_UPDATE, AgentLearningCandidateStatus.EVALUATED);
         when(candidateService.get(candidateId)).thenReturn(Mono.just(candidate));
-        when(evaluationService.latest(candidateId)).thenReturn(Mono.just(passedRun(candidateId)));
+        when(evaluationService.latest(candidateId)).thenReturn(Mono.just(passedRun(candidate)));
 
         StepVerifier.create(service.promote(candidateId, request(AgentLearningPromotionMode.CANARY)))
                 .expectErrorSatisfies(error -> assertThat(error)
                         .isInstanceOf(ResponseStatusException.class)
-                        .hasMessageContaining("canary rollout is disabled"))
+                        .hasMessageContaining("reviewed canary start operation"))
                 .verify();
     }
 
@@ -264,7 +347,7 @@ class AgentLearningPromotionServiceTest {
         when(candidateService.get(candidateId)).thenReturn(Mono.just(candidate));
         when(candidateService.patch(candidate)).thenReturn(skillPatch);
         when(candidateService.risk(candidate)).thenReturn(Map.of());
-        when(evaluationService.latest(candidateId)).thenReturn(Mono.just(passedRun(candidateId)));
+        when(evaluationService.latest(candidateId)).thenReturn(Mono.just(passedRun(candidate)));
         when(candidateService.audit(eq(candidateId), eq(null), any(), eq("qa-owner"), anyMap()))
                 .thenReturn(Mono.just(event(candidateId)));
         when(candidateService.save(any(AgentLearningCandidate.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
@@ -309,7 +392,7 @@ class AgentLearningPromotionServiceTest {
         when(candidateService.get(candidateId)).thenReturn(Mono.just(candidate));
         when(candidateService.patch(candidate)).thenReturn(skillPatch);
         when(candidateService.risk(candidate)).thenReturn(Map.of());
-        when(evaluationService.latest(candidateId)).thenReturn(Mono.just(passedRun(candidateId)));
+        when(evaluationService.latest(candidateId)).thenReturn(Mono.just(passedRun(candidate)));
         when(skillService.getSkill(skillId)).thenReturn(Mono.just(skillDetail(skillId, oldVersionId)));
 
         StepVerifier.create(service.promote(candidateId, request(AgentLearningPromotionMode.PROMOTE)))
@@ -331,7 +414,7 @@ class AgentLearningPromotionServiceTest {
         when(candidateService.get(candidateId)).thenReturn(Mono.just(candidate));
         when(candidateService.patch(candidate)).thenReturn(skillPatch);
         when(candidateService.risk(candidate)).thenReturn(Map.of());
-        when(evaluationService.latest(candidateId)).thenReturn(Mono.just(passedRun(candidateId)));
+        when(evaluationService.latest(candidateId)).thenReturn(Mono.just(passedRun(candidate)));
         when(skillService.getSkill(skillId)).thenReturn(Mono.just(skillDetail(skillId, oldVersionId)));
         when(skillSafetyChecker.assess(any(), any())).thenReturn(new SkillSafetyAssessment(
                 false,
@@ -367,7 +450,7 @@ class AgentLearningPromotionServiceTest {
         when(candidateService.get(candidateId)).thenReturn(Mono.just(candidate));
         when(candidateService.patch(candidate)).thenReturn(skillPatch);
         when(candidateService.risk(candidate)).thenReturn(Map.of());
-        when(evaluationService.latest(candidateId)).thenReturn(Mono.just(passedRun(candidateId)));
+        when(evaluationService.latest(candidateId)).thenReturn(Mono.just(passedRun(candidate)));
         when(skillService.getSkill(skillId)).thenReturn(Mono.just(skillDetail(skillId, oldVersionId)));
         when(skillSafetyChecker.assess(any(), any())).thenReturn(safeAssessment());
         when(skillDuplicateDetector.assess(any())).thenReturn(Mono.just(new SkillDuplicateAssessment(
@@ -398,7 +481,7 @@ class AgentLearningPromotionServiceTest {
         when(candidateService.get(candidateId)).thenReturn(Mono.just(candidate));
         when(candidateService.patch(candidate)).thenReturn(skillPatch);
         when(candidateService.risk(candidate)).thenReturn(Map.of());
-        when(evaluationService.latest(candidateId)).thenReturn(Mono.just(passedRun(candidateId)));
+        when(evaluationService.latest(candidateId)).thenReturn(Mono.just(passedRun(candidate)));
         when(skillService.getSkill(skillId)).thenReturn(Mono.just(skillDetail(skillId, oldVersionId)));
         when(skillSafetyChecker.assess(any(), any())).thenReturn(safeAssessment());
         when(skillDuplicateDetector.assess(any())).thenReturn(Mono.just(noDuplicate()));
@@ -422,8 +505,486 @@ class AgentLearningPromotionServiceTest {
         verify(skillService, never()).createVersion(any(), any());
     }
 
+    @Test
+    void promotionPrerequisiteRulesCoverIntegrityStatusGateProvenanceEvaluationAndApproval() {
+        AgentLearningCandidate candidate = candidate(
+                UUID.randomUUID(), AgentLearningCandidateType.MEMORY_ENTRY, AgentLearningCandidateStatus.EVALUATED);
+
+        candidate.setEvidencePackageId(null);
+        verifyMonoError(invoke("requirePromotable", new Class<?>[]{AgentLearningCandidate.class}, candidate),
+                "verified immutable evidence");
+        candidate.setEvidencePackageId(UUID.randomUUID());
+        candidate.setEvidencePackageHash(null);
+        verifyMonoError(invoke("requirePromotable", new Class<?>[]{AgentLearningCandidate.class}, candidate),
+                "verified immutable evidence");
+        candidate.setEvidencePackageHash("not-a-hash");
+        verifyMonoError(invoke("requirePromotable", new Class<?>[]{AgentLearningCandidate.class}, candidate),
+                "verified immutable evidence");
+        candidate.setEvidencePackageHash("a".repeat(64));
+        candidate.setIntegrityStatus("UNVERIFIED");
+        verifyMonoError(invoke("requirePromotable", new Class<?>[]{AgentLearningCandidate.class}, candidate),
+                "verified immutable evidence");
+        candidate.setIntegrityStatus("VERIFIED_IMMUTABLE_EVIDENCE");
+        candidate.setStatus(AgentLearningCandidateStatus.BLOCKED.name());
+        verifyMonoError(invoke("requirePromotable", new Class<?>[]{AgentLearningCandidate.class}, candidate),
+                "blocked by learning gate");
+        candidate.setStatus(AgentLearningCandidateStatus.EVALUATED.name());
+        candidate.setGateVerdict(AgentLearningGateVerdict.FAILED.name());
+        verifyMonoError(invoke("requirePromotable", new Class<?>[]{AgentLearningCandidate.class}, candidate),
+                "blocked by learning gate");
+        candidate.setGateVerdict(AgentLearningGateVerdict.PASSED.name());
+        candidate.setStatus(AgentLearningCandidateStatus.DRAFT.name());
+        verifyMonoError(invoke("requirePromotable", new Class<?>[]{AgentLearningCandidate.class}, candidate),
+                "evaluated before promotion");
+        candidate.setStatus(AgentLearningCandidateStatus.EVALUATED.name());
+        StepVerifier.create(this.<Mono<Void>>invoke(
+                        "requirePromotable", new Class<?>[]{AgentLearningCandidate.class}, candidate))
+                .verifyComplete();
+        candidate.setStatus(AgentLearningCandidateStatus.CANARY.name());
+        StepVerifier.create(this.<Mono<Void>>invoke(
+                        "requirePromotable", new Class<?>[]{AgentLearningCandidate.class}, candidate))
+                .verifyComplete();
+
+        when(candidateService.patch(candidate)).thenReturn(Map.of());
+        StepVerifier.create(this.<Mono<Void>>invoke(
+                        "requireEligibleEvidenceProvenance", new Class<?>[]{AgentLearningCandidate.class}, candidate))
+                .verifyComplete();
+        when(candidateService.patch(candidate)).thenReturn(Map.of(
+                "source", "post_run_review", "evidenceProvenance", "REAL", "productionLearningEligible", true));
+        StepVerifier.create(this.<Mono<Void>>invoke(
+                        "requireEligibleEvidenceProvenance", new Class<?>[]{AgentLearningCandidate.class}, candidate))
+                .verifyComplete();
+        when(candidateService.patch(candidate)).thenReturn(Map.of(
+                "source", "post_run_review", "evidenceProvenance", "SYNTHETIC", "productionLearningEligible", true));
+        verifyMonoError(invoke("requireEligibleEvidenceProvenance",
+                new Class<?>[]{AgentLearningCandidate.class}, candidate), "provenance does not permit");
+
+        properties.setEvaluationRequiredForPromotion(false);
+        StepVerifier.create(this.<Mono<Void>>invoke(
+                        "requireEvaluation", new Class<?>[]{AgentLearningCandidate.class}, candidate))
+                .verifyComplete();
+        properties.setEvaluationRequiredForPromotion(true);
+        AgentLearningEvaluationRun failed = passedRun(candidate);
+        failed.setGateVerdict(AgentLearningGateVerdict.NEEDS_REVIEW.name());
+        when(evaluationService.latest(candidate.getId())).thenReturn(Mono.just(failed));
+        verifyMonoError(invoke("requireEvaluation", new Class<?>[]{AgentLearningCandidate.class}, candidate),
+                "does not permit promotion");
+
+        candidate.setCandidateType(AgentLearningCandidateType.MEMORY_ENTRY.name());
+        StepVerifier.create(this.<Mono<Void>>invoke("requireManualApproval",
+                        new Class<?>[]{AgentLearningCandidate.class, AgentLearningPromotionRequest.class},
+                        candidate, null))
+                .verifyComplete();
+        candidate.setCandidateType(AgentLearningCandidateType.MODE_POLICY_TUNING.name());
+        verifyMonoError(invoke("requireManualApproval",
+                new Class<?>[]{AgentLearningCandidate.class, AgentLearningPromotionRequest.class},
+                candidate, new AgentLearningPromotionRequest(" ", "reason", AgentLearningPromotionMode.PROMOTE)),
+                "Manual approval actor and reason");
+        StepVerifier.create(this.<Mono<Void>>invoke("requireManualApproval",
+                        new Class<?>[]{AgentLearningCandidate.class, AgentLearningPromotionRequest.class},
+                        candidate, request(AgentLearningPromotionMode.PROMOTE)))
+                .verifyComplete();
+    }
+
+    @Test
+    void scalarSelectorsAndReferenceParsersCoverNullBlankFallbackAndPrefixBranches() {
+        UUID firstId = UUID.randomUUID();
+        UUID secondId = UUID.randomUUID();
+        AgentLearningCandidate candidate = candidate(
+                UUID.randomUUID(), AgentLearningCandidateType.MEMORY_ENTRY, AgentLearningCandidateStatus.EVALUATED);
+        candidate.setTargetRef("skill:" + secondId);
+
+        assertThat((String) invoke("firstText", new Class<?>[]{Map.class, String[].class}, null,
+                new String[]{"a"})).isNull();
+        assertThat((String) invoke("firstText", new Class<?>[]{Map.class, String[].class}, Map.of(),
+                new String[]{"a"})).isNull();
+        assertThat((String) invoke("firstText", new Class<?>[]{Map.class, String[].class},
+                Map.of("a", " ", "b", " value "), new String[]{"a", "b"})).isEqualTo("value");
+        assertThat((Object) invoke("firstValue", new Class<?>[]{Map.class, Map.class, String.class},
+                null, Map.of("k", "second"), "k")).isEqualTo("second");
+        assertThat((Object) invoke("firstValue", new Class<?>[]{Map.class, Map.class, String.class},
+                Map.of("k", "first"), Map.of("k", "second"), "k")).isEqualTo("first");
+        assertThat((Object) invoke("firstValue", new Class<?>[]{Map.class, Map.class, String.class},
+                Map.of(), null, "k")).isNull();
+        assertThat((Object) invoke("firstPresent", new Class<?>[]{Object[].class}, (Object) null)).isNull();
+        assertThat((Object) invoke("firstPresent", new Class<?>[]{Object[].class},
+                (Object) new Object[]{null, " ", List.of(), "winner"})).isEqualTo("winner");
+        assertThat((Object) invoke("firstPresent", new Class<?>[]{Object[].class},
+                (Object) new Object[]{List.of("item")})).isEqualTo(List.of("item"));
+
+        assertThat(this.<Map<String, Object>>invoke("firstMap",
+                new Class<?>[]{Map.class, Map.class, String.class}, Map.of("k", "text"), null, "k")).isEmpty();
+        Map<Object, Object> values = new LinkedHashMap<>();
+        values.put(null, "ignored");
+        values.put(7, "seven");
+        assertThat(this.<Map<String, Object>>invoke("firstMap",
+                new Class<?>[]{Map.class, Map.class, String.class}, Map.of("k", values), null, "k"))
+                .containsOnlyKeys("7");
+
+        assertThat((UUID) invoke("skillId", new Class<?>[]{AgentLearningCandidate.class, Map.class},
+                candidate, Map.of("skillId", firstId.toString()))).isEqualTo(firstId);
+        assertThat((UUID) invoke("skillId", new Class<?>[]{AgentLearningCandidate.class, Map.class},
+                candidate, Map.of())).isEqualTo(secondId);
+        assertThat((UUID) invoke("baselineVersionId", new Class<?>[]{Map.class},
+                Map.of("baselineVersionRef", "skillVersion:" + firstId))).isEqualTo(firstId);
+        assertThat((String) invoke("versionRefValue", new Class<?>[]{String.class}, (Object) null)).isNull();
+        assertThat((String) invoke("versionRefValue", new Class<?>[]{String.class}, " ")).isNull();
+        assertThat((String) invoke("versionRefValue", new Class<?>[]{String.class}, " plain ")).isEqualTo("plain");
+        assertThat((String) invoke("firstNonBlank", new Class<?>[]{String[].class}, (Object) null)).isEmpty();
+        assertThat((String) invoke("firstNonBlank", new Class<?>[]{String[].class},
+                (Object) new String[]{null, " ", " value "})).isEqualTo("value");
+        assertThat((String) invoke("firstNonBlank", new Class<?>[]{String[].class},
+                (Object) new String[]{})).isEmpty();
+        assertThat((String) invoke("firstNonBlankRaw", new Class<?>[]{String[].class}, (Object) null)).isEmpty();
+        assertThat((String) invoke("firstNonBlankRaw", new Class<?>[]{String[].class},
+                (Object) new String[]{" ", " raw "})).isEqualTo("raw");
+
+        assertThat((UUID) invoke("parseUuid", new Class<?>[]{String.class}, (Object) null)).isNull();
+        assertThat((UUID) invoke("parseUuid", new Class<?>[]{String.class}, " ")).isNull();
+        assertThat((UUID) invoke("parseUuid", new Class<?>[]{String.class}, "bad")).isNull();
+        assertThat((UUID) invoke("parseUuid", new Class<?>[]{String.class}, "skill:" + firstId)).isEqualTo(firstId);
+        assertThat((UUID) invoke("firstUuid", new Class<?>[]{Map.class, Map.class, String[].class},
+                Map.of(), Map.of("id", secondId.toString()), new String[]{"id"})).isEqualTo(secondId);
+        assertThat((UUID) invoke("firstUuid", new Class<?>[]{Map.class, Map.class, String[].class},
+                Map.of("id", firstId.toString()), Map.of("id", secondId.toString()), new String[]{"id"}))
+                .isEqualTo(firstId);
+        assertThat((UUID) invoke("firstUuid", new Class<?>[]{Map.class, Map.class, String[].class},
+                Map.of(), Map.of(), new String[]{"id"})).isNull();
+        assertThat((UUID) invoke("refUuid", new Class<?>[]{String.class, String.class}, null, "experience:")).isNull();
+        assertThat((UUID) invoke("refUuid", new Class<?>[]{String.class, String.class}, "experience:x", null)).isNull();
+        assertThat((UUID) invoke("refUuid", new Class<?>[]{String.class, String.class}, "memory:x", "experience:")).isNull();
+        assertThat((UUID) invoke("refUuid", new Class<?>[]{String.class, String.class},
+                "experience:" + firstId, "experience:")).isEqualTo(firstId);
+        candidate.setPromotedRef("experience:bad");
+        candidate.setRollbackRef("experience:" + secondId);
+        assertThat((UUID) invoke("experienceRecordId", new Class<?>[]{AgentLearningCandidate.class}, candidate))
+                .isEqualTo(secondId);
+        candidate.setPromotedRef("experience:" + firstId);
+        assertThat((UUID) invoke("experienceRecordId", new Class<?>[]{AgentLearningCandidate.class}, candidate))
+                .isEqualTo(firstId);
+    }
+
+    @Test
+    void memoryProjectionHelpersCoverFailureSuccessDefaultsScopeEvidenceTagsAndScalars() {
+        AgentLearningCandidate candidate = candidate(
+                UUID.fromString("12345678-0000-0000-0000-000000000000"),
+                AgentLearningCandidateType.MEMORY_ENTRY, AgentLearningCandidateStatus.EVALUATED);
+        candidate.setSummary(null);
+        candidate.setRationale(null);
+        candidate.setRuntimeModeId(null);
+        candidate.setTargetRef(null);
+        candidate.setSourceAgent(null);
+        candidate.setSourceTrajectoryId(null);
+
+        assertThat((com.svedentsov.qa.orchestration.memory.ExperienceType) invoke(
+                "memoryType", new Class<?>[]{AgentLearningCandidate.class, Map.class, Map.class},
+                null, Map.of(), Map.of())).isEqualTo(com.svedentsov.qa.orchestration.memory.ExperienceType.SUCCESS_PATTERN);
+        assertThat((com.svedentsov.qa.orchestration.memory.ExperienceType) invoke(
+                "memoryType", new Class<?>[]{AgentLearningCandidate.class, Map.class, Map.class},
+                candidate, Map.of("content", "tool_failure"), Map.of()))
+                .isEqualTo(com.svedentsov.qa.orchestration.memory.ExperienceType.FAILURE_LESSON);
+        for (String signal : List.of("failed", "failure", "denied", "blocked", "error")) {
+            assertThat((com.svedentsov.qa.orchestration.memory.ExperienceType) invoke(
+                    "memoryType", new Class<?>[]{AgentLearningCandidate.class, Map.class, Map.class},
+                    null, Map.of("content", signal), Map.of()))
+                    .isEqualTo(com.svedentsov.qa.orchestration.memory.ExperienceType.FAILURE_LESSON);
+        }
+
+        assertThat((String) invoke("title", new Class<?>[]{AgentLearningCandidate.class, Map.class},
+                candidate, Map.of())).isEqualTo("Learning memory candidate 12345678");
+        String longTitle = "x".repeat(200);
+        assertThat((String) invoke("title", new Class<?>[]{AgentLearningCandidate.class, Map.class},
+                candidate, Map.of("title", longTitle))).hasSize(160);
+        assertThat(this.<List<String>>invoke("applicability",
+                new Class<?>[]{AgentLearningCandidate.class, Map.class}, candidate, Map.of()))
+                .containsExactly("agent-runtime");
+        assertThat(this.<List<String>>invoke("applicability",
+                new Class<?>[]{AgentLearningCandidate.class, Map.class}, null, Map.of()))
+                .containsExactly("agent-runtime");
+        candidate.setRuntimeModeId(" ");
+        candidate.setTargetRef(" ");
+        assertThat(this.<List<String>>invoke("applicability",
+                new Class<?>[]{AgentLearningCandidate.class, Map.class}, candidate, Map.of()))
+                .containsExactly("agent-runtime");
+        candidate.setRuntimeModeId("TMS_WORKER");
+        candidate.setTargetRef("target");
+        assertThat(this.<List<String>>invoke("applicability",
+                new Class<?>[]{AgentLearningCandidate.class, Map.class}, candidate,
+                Map.of("applicability", List.of("payments"))))
+                .containsExactly("payments", "runtimeMode:TMS_WORKER", "targetRef:target");
+
+        assertThat(this.<List<String>>invoke("constraints", new Class<?>[]{Map.class, Map.class},
+                Map.of("constraints", List.of("keep scope"), "scopeExpansion", "true"), Map.of()))
+                .contains("keep scope", "Scope expansion requires manual review");
+        candidate.setSourceAgent("curator");
+        assertThat(this.<List<String>>invoke("agentIds", new Class<?>[]{AgentLearningCandidate.class, Map.class},
+                candidate, Map.of())).containsExactly("curator");
+        assertThat(this.<List<String>>invoke("agentIds", new Class<?>[]{AgentLearningCandidate.class, Map.class},
+                candidate, Map.of("agentIds", List.of("explicit")))).containsExactly("explicit");
+        assertThat(this.<List<String>>invoke("agentIds", new Class<?>[]{AgentLearningCandidate.class, Map.class},
+                null, Map.of())).isEmpty();
+        candidate.setSourceAgent(" ");
+        assertThat(this.<List<String>>invoke("agentIds", new Class<?>[]{AgentLearningCandidate.class, Map.class},
+                candidate, Map.of())).isEmpty();
+
+        UUID trajectory = UUID.randomUUID();
+        candidate.setSourceTrajectoryId(trajectory);
+        assertThat(this.<List<String>>invoke("evidenceRefs", new Class<?>[]{AgentLearningCandidate.class, Map.class},
+                candidate, Map.of("evidenceRefs", List.of("trajectory:" + trajectory))))
+                .containsExactly("trajectory:" + trajectory);
+        assertThat(this.<List<String>>invoke("evidenceRefs", new Class<?>[]{AgentLearningCandidate.class, Map.class},
+                null, Map.of())).isEmpty();
+        assertThat(this.<List<String>>invoke("tags",
+                new Class<?>[]{AgentLearningCandidate.class, Map.class, Map.class},
+                candidate, Map.of("tags", List.of("custom", "learning")), Map.of("error", true)))
+                .contains("custom", "learning", "agent-learning", "memory_entry", "TMS_WORKER", "failure")
+                .doesNotHaveDuplicates();
+        List<Object> rawTags = new ArrayList<>();
+        rawTags.add(null);
+        rawTags.add(" ");
+        rawTags.add("custom");
+        assertThat(this.<List<String>>invoke("tags",
+                new Class<?>[]{AgentLearningCandidate.class, Map.class, Map.class},
+                null, Map.of("tags", rawTags), Map.of()))
+                .contains("custom", "learning", "agent-learning", "success")
+                .doesNotContainNull();
+
+        assertThat(this.<List<String>>invoke("stringList", new Class<?>[]{Object.class},
+                List.of(" ", "a", 2))).containsExactly("a", "2");
+        assertThat(this.<List<String>>invoke("stringList", new Class<?>[]{Object.class}, " value "))
+                .containsExactly("value");
+        assertThat(this.<List<String>>invoke("stringList", new Class<?>[]{Object.class}, (Object) null)).isEmpty();
+        assertThat(this.<List<String>>invoke("stringList", new Class<?>[]{Object.class}, List.of())).isEmpty();
+        assertThat(this.<List<String>>invoke("stringList", new Class<?>[]{Object.class}, " ")).isEmpty();
+        assertThat(this.<Set<String>>invoke("stringSet", new Class<?>[]{Object.class},
+                List.of("a", " a ", " "))).containsExactly("a");
+        assertThat(this.<Set<String>>invoke("stringSet", new Class<?>[]{Object.class}, (Object) null)).isEmpty();
+        assertThat(bool("truthy", new Class<?>[]{Object.class}, true)).isTrue();
+        assertThat(bool("truthy", new Class<?>[]{Object.class}, false)).isFalse();
+        assertThat(bool("truthy", new Class<?>[]{Object.class}, " true ")).isTrue();
+        assertThat(bool("truthy", new Class<?>[]{Object.class}, "false")).isFalse();
+        assertThat(bool("truthy", new Class<?>[]{Object.class}, 1)).isFalse();
+        assertThat(this.<Map<String, Object>>invoke("safeMap", new Class<?>[]{Map.class}, (Object) null)).isEmpty();
+        assertThat((String) invoke("shortId", new Class<?>[]{UUID.class}, (Object) null)).isEqualTo("unknown");
+    }
+
+    @Test
+    void enumRequestAndTextFallbackHelpersCoverInvalidNullAndExplicitValues() {
+        AgentLearningCandidate candidate = new AgentLearningCandidate();
+        candidate.setId(UUID.randomUUID());
+        candidate.setStatus(null);
+        candidate.setCandidateType("BAD");
+        assertThat((AgentLearningCandidateStatus) invoke("status",
+                new Class<?>[]{AgentLearningCandidate.class}, candidate)).isEqualTo(AgentLearningCandidateStatus.DRAFT);
+        assertThat((AgentLearningCandidateType) invoke("type",
+                new Class<?>[]{AgentLearningCandidate.class}, candidate)).isEqualTo(AgentLearningCandidateType.MEMORY_ENTRY);
+        candidate.setStatus(AgentLearningCandidateStatus.PROMOTED.name());
+        candidate.setCandidateType(AgentLearningCandidateType.PROMPT_PATCH.name());
+        assertThat((AgentLearningCandidateStatus) invoke("status",
+                new Class<?>[]{AgentLearningCandidate.class}, candidate)).isEqualTo(AgentLearningCandidateStatus.PROMOTED);
+        assertThat((AgentLearningCandidateType) invoke("type",
+                new Class<?>[]{AgentLearningCandidate.class}, candidate)).isEqualTo(AgentLearningCandidateType.PROMPT_PATCH);
+        assertThat((AgentLearningGateVerdict) invoke("gateVerdict", new Class<?>[]{String.class}, (Object) null))
+                .isEqualTo(AgentLearningGateVerdict.NEEDS_REVIEW);
+        assertThat((AgentLearningGateVerdict) invoke("gateVerdict", new Class<?>[]{String.class}, "PASSED"))
+                .isEqualTo(AgentLearningGateVerdict.PASSED);
+
+        AgentLearningPromotionRequest safe = invoke("safe", new Class<?>[]{AgentLearningPromotionRequest.class},
+                (Object) null);
+        assertThat(safe.actor()).isEqualTo("agent-learning");
+        assertThat(safe.promotionMode()).isEqualTo(AgentLearningPromotionMode.PROMOTE);
+        AgentLearningPromotionRequest explicit = new AgentLearningPromotionRequest(" actor ", " reason ",
+                AgentLearningPromotionMode.DRY_RUN);
+        assertThat((AgentLearningPromotionRequest) invoke("safe",
+                new Class<?>[]{AgentLearningPromotionRequest.class}, explicit)).isSameAs(explicit);
+        assertThat((String) invoke("actor", new Class<?>[]{AgentLearningPromotionRequest.class},
+                new AgentLearningPromotionRequest(" ", "", null))).isEqualTo("agent-learning");
+        assertThat((String) invoke("actor", new Class<?>[]{AgentLearningPromotionRequest.class},
+                new AgentLearningPromotionRequest(null, null, null))).isEqualTo("agent-learning");
+        assertThat((String) invoke("actor", new Class<?>[]{AgentLearningPromotionRequest.class}, explicit))
+                .isEqualTo("actor");
+        assertThat((String) invoke("reason",
+                new Class<?>[]{AgentLearningPromotionRequest.class, String.class},
+                new AgentLearningPromotionRequest("a", " ", null), "fallback")).isEqualTo("fallback");
+        assertThat((String) invoke("reason",
+                new Class<?>[]{AgentLearningPromotionRequest.class, String.class}, explicit, "fallback"))
+                .isEqualTo("reason");
+        assertThat((String) invoke("reason",
+                new Class<?>[]{AgentLearningPromotionRequest.class, String.class},
+                new AgentLearningPromotionRequest("actor", null, null), "fallback")).isEqualTo("fallback");
+        assertThat((String) invoke("nullToEmpty", new Class<?>[]{String.class}, (Object) null)).isEmpty();
+        assertThat((String) invoke("trimToNull", new Class<?>[]{String.class}, " ")).isNull();
+        assertThat((String) invoke("trimToNull", new Class<?>[]{String.class}, (Object) null)).isNull();
+        assertThat((String) invoke("trimToNull", new Class<?>[]{String.class}, " x ")).isEqualTo("x");
+
+        candidate.setPromotedRef("promoted");
+        candidate.setRollbackRef(null);
+        candidate.setDecidedAt(Instant.parse("2026-07-04T01:02:03Z"));
+        AgentLearningPromotionResult result = invoke("result",
+                new Class<?>[]{AgentLearningCandidate.class, UUID.class}, candidate, UUID.randomUUID());
+        assertThat(result.createdAt()).isEqualTo(candidate.getDecidedAt());
+        candidate.setDecidedAt(null);
+        assertThat(((AgentLearningPromotionResult) invoke("result",
+                new Class<?>[]{AgentLearningCandidate.class, UUID.class}, candidate, UUID.randomUUID())).createdAt())
+                .isNotNull();
+
+        properties.setEnabled(false);
+        assertThatThrownBy(() -> invoke("ensureEnabled", new Class<?>[]{}))
+                .isInstanceOf(ResponseStatusException.class);
+        properties.setEnabled(true);
+        invoke("ensureEnabled", new Class<?>[]{});
+    }
+
+    @Test
+    void memoryRequestPreservesReviewForGlobalUnscopedCandidateAndNullCoordinates() {
+        AgentLearningCandidate candidate = candidate(
+                UUID.randomUUID(), AgentLearningCandidateType.MEMORY_ENTRY,
+                AgentLearningCandidateStatus.EVALUATED);
+        candidate.setId(null);
+        candidate.setGateVerdict(AgentLearningGateVerdict.NEEDS_REVIEW.name());
+        candidate.setRuntimeModeId(" ");
+        candidate.setProjectId(null);
+        candidate.setCreatedAt(null);
+        candidate.setSourceTrajectoryId(null);
+        candidate.setSessionId(null);
+        candidate.setSourceAgent(null);
+        candidate.setSummary(null);
+        candidate.setRationale(null);
+
+        AgentExperienceCreateRequest request = invoke(
+                "memoryRequest",
+                new Class<?>[]{AgentLearningCandidate.class, Map.class, Map.class, String.class},
+                candidate,
+                Map.of("globalScope", true, "content", "reusable success"),
+                Map.of(),
+                "safe fallback");
+
+        assertThat(request.status()).isEqualTo(ExperienceStatus.REVIEW_REQUIRED);
+        assertThat(request.globalScope()).isTrue();
+        assertThat(request.projectId()).isNull();
+        assertThat(request.runtimeModes()).isEmpty();
+        assertThat(request.observedAt()).isNotNull();
+        assertThat(request.metadata()).containsEntry("candidateId", "");
+    }
+
+    @Test
+    void skillQualityDuplicateAndManualApprovalValidatorsRejectEveryUnsafeBoundary() {
+        UUID skillId = UUID.randomUUID();
+        invoke("validateDuplicateRisk",
+                new Class<?>[]{UUID.class, SkillDuplicateAssessment.class}, skillId, null);
+        invoke("validateDuplicateRisk",
+                new Class<?>[]{UUID.class, SkillDuplicateAssessment.class}, skillId,
+                new SkillDuplicateAssessment(DuplicateRiskLevel.NONE, null, null, 0, null, List.of()));
+        invoke("validateDuplicateRisk",
+                new Class<?>[]{UUID.class, SkillDuplicateAssessment.class}, skillId,
+                new SkillDuplicateAssessment(DuplicateRiskLevel.THEMATIC, null, null, 0.4, null, List.of()));
+        invoke("validateDuplicateRisk",
+                new Class<?>[]{UUID.class, SkillDuplicateAssessment.class}, skillId,
+                new SkillDuplicateAssessment(DuplicateRiskLevel.EXACT, skillId, "same", 1, null, List.of()));
+
+        assertThatThrownBy(() -> invoke("validateQuality",
+                new Class<?>[]{SkillQualityScore.class}, (Object) null))
+                .isInstanceOf(ResponseStatusException.class).hasMessageContaining("missing");
+        assertThatThrownBy(() -> invoke("validateQuality",
+                new Class<?>[]{SkillQualityScore.class}, new SkillQualityScore(
+                        1, 0.1, 1, 1, 0, 1, 1, List.of())))
+                .isInstanceOf(ResponseStatusException.class).hasMessageContaining("safety");
+        assertThatThrownBy(() -> invoke("validateQuality",
+                new Class<?>[]{SkillQualityScore.class}, new SkillQualityScore(
+                        1, 1, 1, 1, 0, 0.1, 1, List.of())))
+                .isInstanceOf(ResponseStatusException.class).hasMessageContaining("evidence strength");
+        invoke("validateQuality", new Class<?>[]{SkillQualityScore.class}, goodQualityScore());
+
+        AgentLearningCandidate candidate = candidate(
+                UUID.randomUUID(), AgentLearningCandidateType.SKILL_PATCH,
+                AgentLearningCandidateStatus.EVALUATED);
+        verifyMonoError(invoke("requireManualApproval",
+                new Class<?>[]{AgentLearningCandidate.class, AgentLearningPromotionRequest.class},
+                candidate, null), "Manual approval");
+        verifyMonoError(invoke("requireManualApproval",
+                new Class<?>[]{AgentLearningCandidate.class, AgentLearningPromotionRequest.class},
+                candidate, new AgentLearningPromotionRequest(null, "reason", null)), "Manual approval");
+        verifyMonoError(invoke("requireManualApproval",
+                new Class<?>[]{AgentLearningCandidate.class, AgentLearningPromotionRequest.class},
+                candidate, new AgentLearningPromotionRequest("owner", null, null)), "Manual approval");
+        verifyMonoError(invoke("requireManualApproval",
+                new Class<?>[]{AgentLearningCandidate.class, AgentLearningPromotionRequest.class},
+                candidate, new AgentLearningPromotionRequest("owner", " ", null)), "Manual approval");
+    }
+
+    @Test
+    void canaryGuardsRequireBothServicesAndCanaryTransitionPreservesRollbackReference() {
+        assertThatThrownBy(() -> invoke("ensureCanaryOperational", new Class<?>[]{}))
+                .isInstanceOf(IllegalStateException.class);
+
+        CanaryService canaryService = mock(CanaryService.class);
+        SecurityContextAccessor security = mock(SecurityContextAccessor.class);
+        service.configureReviewedCanary(canaryService, security);
+        assertThatThrownBy(() -> invoke("ensureCanaryOperational", new Class<?>[]{}))
+                .isInstanceOf(IllegalStateException.class);
+
+        AgentLearningSkillCanaryExecutor executor = mock(AgentLearningSkillCanaryExecutor.class);
+        service.configureSkillCanaryExecutor(executor);
+        invoke("ensureCanaryOperational", new Class<?>[]{});
+        when(security.getCurrentTrustedIdentity()).thenReturn(Mono.empty());
+        StepVerifier.create(this.<Mono<?>>invoke("trustedIdentity", new Class<?>[]{}))
+                .expectError().verify();
+
+        AgentLearningCandidate candidate = candidate(
+                UUID.randomUUID(), AgentLearningCandidateType.MEMORY_ENTRY,
+                AgentLearningCandidateStatus.EVALUATED);
+        properties.setCanaryEnabled(false);
+        StepVerifier.create(this.<Mono<AgentLearningPromotionResult>>invoke(
+                        "canary", new Class<?>[]{AgentLearningCandidate.class, AgentLearningPromotionRequest.class},
+                        candidate, request(AgentLearningPromotionMode.CANARY)))
+                .expectError(ResponseStatusException.class).verify();
+
+        properties.setCanaryEnabled(true);
+        when(candidateService.save(candidate)).thenReturn(Mono.just(candidate));
+        when(candidateService.audit(eq(candidate.getId()), any(), anyString(), anyString(), anyMap()))
+                .thenReturn(Mono.just(event(candidate.getId())));
+        StepVerifier.create(this.<Mono<AgentLearningPromotionResult>>invoke(
+                        "canary", new Class<?>[]{AgentLearningCandidate.class, AgentLearningPromotionRequest.class},
+                        candidate, request(AgentLearningPromotionMode.CANARY)))
+                .assertNext(result -> assertThat(result.rollbackRef()).startsWith("candidate:"))
+                .verifyComplete();
+
+        candidate.setRollbackRef("skillVersion:" + UUID.randomUUID());
+        StepVerifier.create(this.<Mono<AgentLearningPromotionResult>>invoke(
+                        "canary", new Class<?>[]{AgentLearningCandidate.class, AgentLearningPromotionRequest.class},
+                        candidate, request(AgentLearningPromotionMode.CANARY)))
+                .assertNext(result -> assertThat(result.rollbackRef()).startsWith("skillVersion:"))
+                .verifyComplete();
+    }
+
     private AgentLearningPromotionRequest request(AgentLearningPromotionMode mode) {
         return new AgentLearningPromotionRequest("qa-owner", "manual approval in test", mode);
+    }
+
+    private void verifyMonoError(Mono<?> mono, String message) {
+        StepVerifier.create(mono)
+                .expectErrorSatisfies(error -> assertThat(error).hasMessageContaining(message))
+                .verify();
+    }
+
+    private boolean bool(String method, Class<?>[] types, Object... arguments) {
+        return invoke(method, types, arguments);
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> T invoke(String methodName, Class<?>[] parameterTypes, Object... arguments) {
+        try {
+            Method method = AgentLearningPromotionService.class.getDeclaredMethod(methodName, parameterTypes);
+            method.setAccessible(true);
+            return (T) method.invoke(service, arguments);
+        } catch (InvocationTargetException error) {
+            if (error.getCause() instanceof RuntimeException runtimeException) {
+                throw runtimeException;
+            }
+            throw new AssertionError(error.getCause());
+        } catch (ReflectiveOperationException error) {
+            throw new AssertionError(error);
+        }
     }
 
     private AgentLearningCandidate candidate(UUID id, AgentLearningCandidateType type, AgentLearningCandidateStatus status) {
@@ -432,6 +993,15 @@ class AgentLearningPromotionServiceTest {
         candidate.setCandidateType(type.name());
         candidate.setStatus(status.name());
         candidate.setGateVerdict(AgentLearningGateVerdict.PASSED.name());
+        candidate.setFrozenCandidateRevisionId(UUID.randomUUID());
+        candidate.setFrozenCandidateVersionRef("candidate:" + id + ":v1:test");
+        candidate.setFrozenCandidateHash("a".repeat(64));
+        candidate.setFrozenArtifactHash("b".repeat(64));
+        candidate.setEvidencePackageId(UUID.randomUUID());
+        candidate.setEvidencePackageHash("d".repeat(64));
+        candidate.setEvidenceItemIdsJson("[\"" + UUID.randomUUID() + "\"]");
+        candidate.setIntegrityStatus("VERIFIED_IMMUTABLE_EVIDENCE");
+        candidate.setExcludedFromLearning(false);
         candidate.setSummary("summary");
         candidate.setPatchJson("{\"content\":\"memory\"}");
         candidate.setRiskJson("{}");
@@ -526,12 +1096,24 @@ class AgentLearningPromotionServiceTest {
         );
     }
 
-    private AgentLearningEvaluationRun passedRun(UUID candidateId) {
+    private AgentLearningEvaluationRun passedRun(AgentLearningCandidate candidate) {
         AgentLearningEvaluationRun run = new AgentLearningEvaluationRun();
         run.setId(UUID.randomUUID());
-        run.setCandidateId(candidateId);
+        run.setCandidateId(candidate.getId());
         run.setStatus(AgentLearningEvaluationStatus.PASSED.name());
         run.setGateVerdict(AgentLearningGateVerdict.PASSED.name());
+        run.setCandidateRevisionId(candidate.getFrozenCandidateRevisionId());
+        run.setCandidateRevisionHash(candidate.getFrozenCandidateHash());
+        run.setCandidateArtifactHash(candidate.getFrozenArtifactHash());
+        run.setCandidateArtifactVerificationStatus("VERIFIED");
+        run.setEvaluationSetId(UUID.randomUUID());
+        run.setEvaluationSetHash("c".repeat(64));
+        run.setEvaluatorVersion("paired-evaluator-v7");
+        run.setSampleSize(10);
+        run.setScoreDelta(0.10d);
+        run.setMinimumScoreDelta(0.03d);
+        run.setConfidenceLowerBound(0.06d);
+        run.setConfidenceConditionMet(true);
         return run;
     }
 

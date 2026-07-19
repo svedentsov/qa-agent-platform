@@ -56,7 +56,7 @@ public class AgentRuntimePlannerRepairException extends RuntimeException {
         }
         if (details != null && "FINAL_ANSWER_MISSING_CONTEXT_EVIDENCE".equals(details.get("repairCode"))) {
             message.append(" The current query asks for content or details of a referenced source, but no source evidence has been observed yet. ");
-            message.append("Do not repair with FINAL_ANSWER. Choose CALL_RAG with arguments.query set to the current user query and include a relevant sourceId, sourceUri, or contextReferenceId when available.");
+            message.append("Do not repair with FINAL_ANSWER. When agentRuntimeBoundSources contains SourceHandles, use SOURCE_LIST, SOURCE_RESOLVE, then SOURCE_SEARCH or SOURCE_READ with exact source/version/hash coordinates. Use CALL_RAG only for legacy/project/URL/TMS context that has no accepted SourceHandle.");
             if (details.get("contextReferenceTypes") != null) {
                 message.append(" Available context reference types: ").append(details.get("contextReferenceTypes")).append(".");
             }

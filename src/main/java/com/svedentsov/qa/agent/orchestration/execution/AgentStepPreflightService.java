@@ -6,6 +6,7 @@ import com.svedentsov.qa.agent.dynamic.ExecutionState;
 import com.svedentsov.qa.agent.orchestration.model.ComputableGraph;
 import com.svedentsov.qa.agent.orchestration.security.AgentExecutionSafetyPolicy;
 import com.svedentsov.qa.agent.orchestration.security.WorkflowAuthorizationService;
+import com.svedentsov.qa.agent.orchestration.security.WorkflowSecurityContext;
 import com.svedentsov.qa.agent.registry.AgentRegistryService;
 import com.svedentsov.qa.agent.registry.model.AgentDefinition;
 import com.svedentsov.qa.shared.exception.ProcessingException;
@@ -85,6 +86,13 @@ public class AgentStepPreflightService {
     private AgentContext prepareContext(ComputableGraph.Node node, ExecutionState state) {
         Map<String, Object> stepPayload = new HashMap<>(state.getAccumulatedContext());
         if (node.arguments() != null) {
+            var reservedKeys = WorkflowSecurityContext.reservedKeys(node.arguments());
+            if (!reservedKeys.isEmpty()) {
+                throw new ProcessingException(
+                        "Workflow node arguments contain reserved security fields: "
+                                + String.join(", ", reservedKeys) + "."
+                );
+            }
             stepPayload.putAll(outputReferenceResolver.resolveArguments(node.arguments(), state.getAccumulatedContext()));
         }
         return AgentContext.builder()

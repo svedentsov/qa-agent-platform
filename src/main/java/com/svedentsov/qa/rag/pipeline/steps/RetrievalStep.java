@@ -1,7 +1,8 @@
 package com.svedentsov.qa.rag.pipeline.steps;
 
 import com.svedentsov.qa.knowledge.service.KnowledgeBaseService;
-import com.svedentsov.qa.orchestration.dto.UniversalResponse;
+import com.svedentsov.qa.assistant.contract.AssistantStreamEvent;
+import com.svedentsov.qa.assistant.contract.AssistantTaskEventPort;
 import com.svedentsov.qa.rag.pipeline.RagFlowContext;
 import com.svedentsov.qa.rag.pipeline.RagPipelineStep;
 import com.svedentsov.qa.rag.retrieval.HybridRetrievalStrategy;
@@ -25,6 +26,7 @@ public class RetrievalStep implements RagPipelineStep {
 
     private final HybridRetrievalStrategy retrievalStrategy;
     private final TaskLifecycleService taskLifecycleService;
+    private final AssistantTaskEventPort taskEventPort;
     private final KnowledgeBaseService knowledgeBaseService;
     private final FileContentService fileContentService;
 
@@ -32,33 +34,32 @@ public class RetrievalStep implements RagPipelineStep {
     public Mono<RagFlowContext> process(RagFlowContext context) {
         log.info("RetrievalStep: Инициирован сбор контекста для сессии {}", context.sessionId());
 
-        notifyStatus(context, "Выполняю поиск в источниках...");
-
-        Flux<Document> explicitDocs = Flux.concat(
-                knowledgeBaseService.getDocuments(context.targetKnowledgeIds()),
-                fileContentService.getDocuments(context.targetFileIds())
-        );
-
-        Mono<List<Document>> searchDocsMono = retrievalStrategy.retrieve(
-                context.processedQueries(),
-                context.originalQuery(),
-                context.topK(),
-                context.similarityThreshold(),
-                null
-        );
-
-        return explicitDocs.collectList()
-                .zipWith(searchDocsMono)
-                .map(tuple -> {
-                    log.debug("RetrievalStep: Найдено {} явных и {} поисковых документов", tuple.getT1().size(), tuple.getT2().size());
-                    return context.withExplicitDocuments(tuple.getT1())
-                            .withRetrievedDocuments(tuple.getT2());
-                });
+        return notifyStatus(context, "Выполняю поиск в источниках...")
+                .then(Mono.defer(() -> {
+                    Flux<Document> explicitDocs = Flux.concat(
+                            knowledgeBaseService.getDocuments(context.targetKnowledgeIds()),
+                            fileContentService.getDocuments(context.targetFileIds())
+                    );
+                    Mono<List<Document>> searchDocs = retrievalStrategy.retrieve(
+                            context.processedQueries(),
+                            context.originalQuery(),
+                            context.topK(),
+                            context.similarityThreshold(),
+                            null
+                    );
+                    return explicitDocs.collectList()
+                        .zipWith(searchDocs)
+                        .map(tuple -> {
+                            log.debug("RetrievalStep: Найдено {} явных и {} поисковых документов", tuple.getT1().size(), tuple.getT2().size());
+                            return context.withExplicitDocuments(tuple.getT1())
+                                    .withRetrievedDocuments(tuple.getT2());
+                        });
+                }));
     }
 
-    private void notifyStatus(RagFlowContext context, String message) {
-        taskLifecycleService.getActiveTaskForSession(context.sessionId())
-                .doOnNext(task -> taskLifecycleService.emitEvent(task.getId(), new UniversalResponse.StatusUpdate(message)))
-                .subscribe();
+    private Mono<Void> notifyStatus(RagFlowContext context, String message) {
+        return taskLifecycleService.getActiveTaskForSession(context.sessionId())
+                .doOnNext(task -> taskEventPort.emit(task.getId(), new AssistantStreamEvent.StatusUpdate(message)))
+                .then();
     }
 }

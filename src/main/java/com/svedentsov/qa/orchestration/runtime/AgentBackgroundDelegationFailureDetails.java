@@ -8,11 +8,11 @@ import java.util.UUID;
  * Детали контролируемых отказов фоновой делегации до регистрации долговременного дескриптора.
  */
 final record AgentBackgroundDelegationFailureDetails(
-        String decisionType,
-        String target,
-        UUID parentExecutionId,
-        Integer delegationDepth,
-        Integer maxDelegationDepth
+    String decisionType,
+    String target,
+    UUID parentExecutionId,
+    Integer delegationDepth,
+    Integer maxDelegationDepth
 ) {
 
     static AgentBackgroundDelegationFailureDetails missingTarget() {
@@ -20,17 +20,17 @@ final record AgentBackgroundDelegationFailureDetails(
     }
 
     static AgentBackgroundDelegationFailureDetails maxDepth(
-            String target,
-            UUID parentExecutionId,
-            int delegationDepth,
-            int maxDelegationDepth
+        String target,
+        UUID parentExecutionId,
+        int delegationDepth,
+        int maxDelegationDepth
     ) {
         return new AgentBackgroundDelegationFailureDetails(
-                null,
-                target,
-                parentExecutionId,
-                delegationDepth,
-                maxDelegationDepth
+            null,
+            target,
+            parentExecutionId,
+            delegationDepth,
+            maxDelegationDepth
         );
     }
 

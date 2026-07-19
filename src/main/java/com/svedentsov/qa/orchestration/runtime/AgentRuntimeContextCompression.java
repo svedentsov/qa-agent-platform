@@ -9,14 +9,14 @@ import java.util.List;
  * заменяет исходную историю: планировщик получает ее как вспомогательный снимок только для чтения.</p>
  */
 public record AgentRuntimeContextCompression(
-        boolean compressed,
-        int originalMessageCount,
-        int retainedMessageCount,
-        int omittedMessageCount,
-        int originalCharCount,
-        int summaryCharCount,
-        String summary,
-        List<AgentRuntimeMessageSummary> retainedMessages
+    boolean compressed,
+    int originalMessageCount,
+    int retainedMessageCount,
+    int omittedMessageCount,
+    int originalCharCount,
+    int summaryCharCount,
+    String summary,
+    List<AgentRuntimeMessageSummary> retainedMessages
 ) {
 
     public AgentRuntimeContextCompression {

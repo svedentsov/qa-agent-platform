@@ -12,6 +12,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.Set;
 
 /**
  * Описывает вложенный компонент Post Run Review Metrics, используемый в контуре post-run анализа agent runtime.
@@ -21,6 +22,19 @@ public class PostRunReviewMetrics {
 
     private static final PostRunReviewMetrics NOOP = new PostRunReviewMetrics(null);
     private static final String UNKNOWN = "unknown";
+    private static final Set<String> EVENTS = Set.of("queued", "running", "completed", "skipped", "failed");
+    private static final Set<String> RESULTS = Set.of("none", "queued", "dry_run", "limit_exceeded", "completed", "skipped", "failed");
+    private static final Set<String> SOURCES = Set.of("scheduled", "manual_replay", "runtime", "task_board", "post_run");
+    private static final Set<String> FAILURE_TYPES = Set.of(
+            PostRunReviewFailureTypes.TRAJECTORY_NOT_FOUND, PostRunReviewFailureTypes.TRAJECTORY_NOT_FINAL,
+            PostRunReviewFailureTypes.REVIEW_DUPLICATE, PostRunReviewFailureTypes.REVIEW_DISABLED,
+            PostRunReviewFailureTypes.SKIPPED_BY_POLICY, PostRunReviewFailureTypes.EVIDENCE_ASSEMBLY_FAILED,
+            PostRunReviewFailureTypes.EVIDENCE_UNSAFE, PostRunReviewFailureTypes.REVIEWER_TIMEOUT,
+            PostRunReviewFailureTypes.REVIEWER_UNAVAILABLE, PostRunReviewFailureTypes.REVIEWER_INVALID_OUTPUT,
+            PostRunReviewFailureTypes.CANDIDATE_ROUTING_FAILED, PostRunReviewFailureTypes.CANDIDATE_BLOCKED_BY_SAFETY,
+            PostRunReviewFailureTypes.CANDIDATE_DUPLICATE, PostRunReviewFailureTypes.STORAGE_UNAVAILABLE,
+            PostRunReviewFailureTypes.RETRY_LIMIT_EXCEEDED
+    );
     private final MeterRegistry meterRegistry;
     private final AtomicLong queuedGauge = new AtomicLong();
     private final AtomicLong runningGauge = new AtomicLong();
@@ -70,13 +84,13 @@ public class PostRunReviewMetrics {
     }
 
     public void recordRetry(PostRunReviewRecord record, String result) {
-        counter("agent_post_run_review_retry_total", tags(record, safeTag(result), status(record))).increment();
+        counter("agent_post_run_review_retry_total", tags(record, bounded(result, RESULTS, "other"), status(record))).increment();
     }
 
     public void recordReplay(PostRunReviewRecord record, String result, String approvalScope) {
         counter(
                 "agent_post_run_review_replay_total",
-                tags(record, safeTag(result), safeTag(approvalScope))
+                tags(record, bounded(result, RESULTS, "other"), approvalScope == null || approvalScope.isBlank() ? "none" : "provided")
         ).increment();
     }
 
@@ -114,32 +128,48 @@ public class PostRunReviewMetrics {
 
     private Tags tags(PostRunReviewRecord record, String event, String result) {
         return Tags.of(
-                "event", safeTag(event),
-                "result", safeTag(result),
-                "status", status(record),
-                "source", safeTag(record == null ? null : record.getSource()),
-                "runtimeMode", safeTag(record == null ? null : record.getRuntimeModeId())
+                "event", bounded(event, EVENTS, "other"),
+                "result", bounded(result, RESULTS, "other"),
+                "status", boundedStatus(record == null ? null : record.getStatus()),
+                "source", bounded(record == null ? null : record.getSource(), SOURCES, "other"),
+                "runtimeMode", boundedRuntimeMode(record == null ? null : record.getRuntimeModeId())
         );
     }
 
     private String status(PostRunReviewRecord record) {
-        return safeTag(record == null ? null : record.getStatus());
+        return boundedStatus(record == null ? null : record.getStatus());
     }
 
     private String outcome(PostRunReviewRecord record) {
-        return safeTag(record == null ? null : record.getOutcome());
+        String value = record == null ? null : record.getOutcome();
+        if (value == null || value.isBlank()) return UNKNOWN;
+        try { return PostRunReviewOutcome.valueOf(value.trim().toUpperCase(Locale.ROOT)).name().toLowerCase(Locale.ROOT); }
+        catch (IllegalArgumentException ignored) { return "other"; }
     }
 
     private String failure(PostRunReviewRecord record) {
-        return safeTag(record == null ? null : record.getFailureType());
+        String value = record == null ? null : record.getFailureType();
+        if (value == null || value.isBlank()) return "none";
+        String normalized = value.trim().toUpperCase(Locale.ROOT);
+        return FAILURE_TYPES.contains(normalized) ? normalized.toLowerCase(Locale.ROOT) : "other";
     }
 
-    private String safeTag(String value) {
-        if (value == null || value.isBlank()) {
-            return UNKNOWN;
-        }
-        String normalized = value.trim().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_:-]+", "_");
-        return normalized.length() > 80 ? normalized.substring(0, 80) : normalized;
+    private String bounded(String value, Set<String> allowed, String fallback) {
+        if (value == null || value.isBlank()) return UNKNOWN;
+        String normalized = value.trim().toLowerCase(Locale.ROOT);
+        return allowed.contains(normalized) ? normalized : fallback;
+    }
+
+    private String boundedStatus(String value) {
+        return bounded(value, Set.of("queued", "running", "completed", "skipped", "failed", "failed_retryable"), "other");
+    }
+
+    private String boundedRuntimeMode(String value) {
+        if (value == null || value.isBlank()) return UNKNOWN;
+        String normalized = value.trim().toUpperCase(Locale.ROOT);
+        return Set.of("CHAT_READONLY", "AGENT_DEFAULT", "ARCHITECT_PLAN", "TMS_WORKER", "SECURITY_REVIEW",
+                "CI_CD_SAFE", "WEBHOOK_SAFE", "TASK_WORKER", "POST_RUN_REVIEWER").contains(normalized)
+                ? normalized.toLowerCase(Locale.ROOT) : "custom";
     }
 
     public static long durationMs(PostRunReviewRecord record) {

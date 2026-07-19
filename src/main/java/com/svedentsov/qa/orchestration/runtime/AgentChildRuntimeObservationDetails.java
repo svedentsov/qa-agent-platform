@@ -1,8 +1,7 @@
 package com.svedentsov.qa.orchestration.runtime;
 
-import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
-
 import com.svedentsov.qa.agent.AgentResult;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -17,6 +16,24 @@ import java.util.UUID;
  * в одном контракте вместо ручной сборки внутри маппера.</p>
  */
 final record AgentChildRuntimeObservationDetails(
+    String target,
+    String parentExecutionId,
+    String childExecutionId,
+    boolean childRuntime,
+    String status,
+    String summary,
+    Map<String, Object> resultDetails,
+    boolean completed,
+    String runtimeStatus,
+    int finalAnswerLength,
+    int observationCount,
+    int traceEventCount,
+    String lastCapabilityName,
+    String lastStatus,
+    Map<String, Object> verifiableHandles
+) {
+
+    AgentChildRuntimeObservationDetails(
         String target,
         String parentExecutionId,
         String childExecutionId,
@@ -31,20 +48,38 @@ final record AgentChildRuntimeObservationDetails(
         String lastCapabilityName,
         String lastStatus,
         Map<String, Object> verifiableHandles
-) {
+    ) {
+        this(
+            target,
+            parentExecutionId,
+            childExecutionId,
+            childRuntime,
+            status,
+            summary,
+            resultDetails,
+            completed,
+            null,
+            finalAnswerLength,
+            observationCount,
+            traceEventCount,
+            lastCapabilityName,
+            lastStatus,
+            verifiableHandles
+        );
+    }
 
     private static final List<String> VERIFIABLE_HANDLE_KEYS = List.of(
-            "trajectoryId",
-            "trajectoryExecutionId",
-            "artifactId",
-            "sourceId",
-            "url",
-            "absolutePath",
-            "apiResponseId",
-            "testResultId",
-            AgentRuntimeContextKeys.TASK_ID,
-            "asyncDelegationHandleId",
-            AgentRuntimeContextKeys.CHILD_EXECUTION_ID
+        "trajectoryId",
+        "trajectoryExecutionId",
+        "artifactId",
+        "sourceId",
+        "url",
+        "absolutePath",
+        "apiResponseId",
+        "testResultId",
+        AgentRuntimeContextKeys.TASK_ID,
+        "asyncDelegationHandleId",
+        AgentRuntimeContextKeys.CHILD_EXECUTION_ID
     );
 
     AgentChildRuntimeObservationDetails {
@@ -52,62 +87,63 @@ final record AgentChildRuntimeObservationDetails(
         childExecutionId = childExecutionId == null ? "" : childExecutionId;
         summary = AgentRuntimeRedactor.redactText(summary);
         resultDetails = resultDetails == null ? null : AgentRuntimeRedactor.redactNullableMap(
-                AgentRuntimeImmutableMaps.copyNestedNullableValues(resultDetails)
+            AgentRuntimeImmutableMaps.copyNestedNullableValues(resultDetails)
         );
         lastCapabilityName = AgentRuntimeRedactor.redactText(lastCapabilityName);
         verifiableHandles = AgentRuntimeRedactor.redactNullableMap(
-                AgentRuntimeImmutableMaps.copyNestedNullableValues(verifiableHandles)
+            AgentRuntimeImmutableMaps.copyNestedNullableValues(verifiableHandles)
         );
     }
 
     static AgentChildRuntimeObservationDetails fromChildResult(
-            String target,
-            AgentResult result,
-            UUID parentExecutionId,
-            UUID childExecutionId
+        String target,
+        AgentResult result,
+        UUID parentExecutionId,
+        UUID childExecutionId
     ) {
         Map<String, Object> details = result == null ? null : result.details();
         return new AgentChildRuntimeObservationDetails(
-                target,
-                id(parentExecutionId),
-                id(childExecutionId),
-                false,
-                result == null || result.status() == null ? "" : result.status().name(),
-                result == null ? null : result.summary(),
-                details,
-                false,
-                0,
-                0,
-                0,
-                null,
-                null,
-                verifiableHandles(details)
+            target,
+            id(parentExecutionId),
+            id(childExecutionId),
+            false,
+            result == null || result.status() == null ? "" : result.status().name(),
+            result == null ? null : result.summary(),
+            details,
+            false,
+            0,
+            0,
+            0,
+            null,
+            null,
+            verifiableHandles(details)
         );
     }
 
     static AgentChildRuntimeObservationDetails fromChildRuntimeResult(
-            String target,
-            AgentRuntimeResult result,
-            AgentRuntimeObservation lastObservation,
-            UUID parentExecutionId,
-            UUID childExecutionId
+        String target,
+        AgentRuntimeResult result,
+        AgentRuntimeObservation lastObservation,
+        UUID parentExecutionId,
+        UUID childExecutionId
     ) {
         Map<String, Object> lastDetails = lastObservation == null ? Map.of() : lastObservation.details();
         return new AgentChildRuntimeObservationDetails(
-                target,
-                id(parentExecutionId),
-                id(childExecutionId),
-                true,
-                null,
-                null,
-                null,
-                result != null && result.completed(),
-                result == null ? 0 : length(result.finalAnswer()),
-                result == null ? 0 : result.observations().size(),
-                result == null ? 0 : result.trace().size(),
-                lastObservation == null ? null : lastObservation.capabilityName(),
-                lastObservation == null || lastObservation.status() == null ? null : lastObservation.status().name(),
-                verifiableHandles(lastDetails)
+            target,
+            id(parentExecutionId),
+            id(childExecutionId),
+            true,
+            null,
+            null,
+            null,
+            result != null && result.completed(),
+            result == null || result.status() == null ? null : result.status().name(),
+            result == null ? 0 : length(result.finalAnswer()),
+            result == null ? 0 : result.observations().size(),
+            result == null ? 0 : result.trace().size(),
+            lastObservation == null ? null : lastObservation.capabilityName(),
+            lastObservation == null || lastObservation.status() == null ? null : lastObservation.status().name(),
+            verifiableHandles(lastDetails)
         );
     }
 
@@ -134,6 +170,7 @@ final record AgentChildRuntimeObservationDetails(
         if (childRuntime) {
             details.put("childRuntime", true);
             details.put("completed", completed);
+            putIfPresent(details, "runtimeStatus", runtimeStatus);
             details.put("finalAnswerLength", finalAnswerLength);
             details.put("observationCount", observationCount);
             details.put("traceEventCount", traceEventCount);
@@ -160,9 +197,9 @@ final record AgentChildRuntimeObservationDetails(
             return List.of();
         }
         return VERIFIABLE_HANDLE_KEYS.stream()
-                .filter(key -> hasText(AgentRuntimeDecisionArgumentsSnapshot.stringValueOrNull(details.get(key))))
-                .distinct()
-                .toList();
+            .filter(key -> hasText(AgentRuntimeDecisionArgumentsSnapshot.stringValueOrNull(details.get(key))))
+            .distinct()
+            .toList();
     }
 
     private static Map<String, Object> verifiableHandles(Map<String, Object> source) {

@@ -4,7 +4,6 @@ import com.svedentsov.qa.monitoring.model.FeedbackLog;
 import com.svedentsov.qa.monitoring.model.TrainingDataPair;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Flux;
@@ -22,10 +21,9 @@ public class FeedbackHandlerService {
     private final RagAuditLogRepository auditLogRepository;
     private final TrainingDataRepository trainingDataRepository;
 
-    @Async("applicationTaskExecutor")
     @Transactional
-    public void generateTrainingDataFromFeedback(FeedbackLog feedbackLog) {
-        auditLogRepository.findByRequestId(feedbackLog.getRequestId())
+    public Mono<Long> generateTrainingDataFromFeedback(FeedbackLog feedbackLog) {
+        return auditLogRepository.findByRequestId(feedbackLog.getRequestId())
                 .switchIfEmpty(Mono.fromRunnable(() ->
                         log.warn("Не найден аудит для requestId {}. Обучающие данные не будут сгенерированы.", feedbackLog.getRequestId())
                 ))
@@ -54,6 +52,10 @@ public class FeedbackHandlerService {
                             });
                 })
                 .count()
-                .subscribe(createdPairs -> log.info("Сгенерировано {} обучающих пар для requestId {}", createdPairs, feedbackLog.getRequestId()));
+                .doOnSuccess(createdPairs -> log.info(
+                        "Сгенерировано {} обучающих пар для requestId {}",
+                        createdPairs,
+                        feedbackLog.getRequestId()
+                ));
     }
 }

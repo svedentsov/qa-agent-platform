@@ -1,5 +1,6 @@
 import React, { FC } from 'react';
 import { SourceCitation } from '../../../types';
+import { sourceCitationIdentity } from './sourceCitationIdentity';
 import { TextHighlighter } from '../../../components/TextHighlighter';
 import type { MarkdownRendererOptions } from './markdownRendererTypes';
 import {
@@ -70,12 +71,20 @@ const CitationBadge: FC<{
     event.stopPropagation();
     onViewSource?.(source);
   };
+  const identity = sourceCitationIdentity(source);
 
   return (
     <button
       className={styles.citationBadge}
       onClick={handleClick}
       title={source.sourceName}
+      aria-label={`Открыть источник ${sourceIndex! + 1}: ${source.sourceName}`}
+      data-citation-id={identity.citationId}
+      data-evidence-id={identity.evidenceId}
+      data-source-id={identity.sourceId}
+      data-version-id={identity.versionId}
+      data-content-hash={identity.contentHash}
+      data-chunk-id={source.chunkId}
     >
       {sourceIndex! + 1}
     </button>

@@ -33,6 +33,7 @@ public class WeightRebalanceService {
     private final ModelValidationRunService validationRunService;
     private final AgentOpsAuditService auditService;
     private final MetricsHubSnapshotService metricsHubSnapshotService;
+    private final AgentOpsActorResolver actorResolver;
 
     public Mono<EvaluationModelValidationResponse> rebalance(UUID modelVersionId, WeightRebalanceRequest request) {
         WeightRebalanceRequest safeRequest = request == null
@@ -41,7 +42,8 @@ public class WeightRebalanceService {
         String scope = scope(safeRequest);
         String strategy = strategy(safeRequest);
 
-        return versionRepository.findById(modelVersionId)
+        return actorResolver.resolve(safeRequest.updatedBy())
+                .flatMap(actor -> versionRepository.findById(modelVersionId)
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Evaluation model version not found: " + modelVersionId)))
                 .flatMap(version -> {
                     if ("published".equalsIgnoreCase(version.getStatus())) {
@@ -55,14 +57,14 @@ public class WeightRebalanceService {
                     };
                     return updateMono
                             .flatMap(updated -> validationService.validate(modelVersionId)
-                                    .flatMap(validation -> validationRunService.recordValidation(validation, safeRequest.updatedBy())
+                                    .flatMap(validation -> validationRunService.recordValidation(validation, actor)
                                             .thenReturn(validation))
                                     .flatMap(validation -> auditService.record(
                                                     null,
                                                     "evaluation_model_version",
                                                     modelVersionId,
                                                     "rebalance_weights",
-                                                    safeRequest.updatedBy(),
+                                                    actor,
                                                     Map.of(
                                                             "scope", scope,
                                                             "strategy", strategy,
@@ -71,7 +73,7 @@ public class WeightRebalanceService {
                                             )
                                             .then(metricsHubSnapshotService.invalidateAll())
                                             .thenReturn(validation)));
-                });
+                }));
     }
 
     private Mono<Integer> rebalanceMetricRules(UUID modelVersionId, UUID groupId, String strategy) {

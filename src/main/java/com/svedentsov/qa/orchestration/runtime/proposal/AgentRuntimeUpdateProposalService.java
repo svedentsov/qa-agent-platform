@@ -1,10 +1,14 @@
 package com.svedentsov.qa.orchestration.runtime.proposal;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeLogSanitizer;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeImmutableMaps;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeRedactor;
 import com.svedentsov.qa.orchestration.runtime.learning.AgentLearningCandidateService;
+import com.svedentsov.qa.orchestration.runtime.learning.AgentLearningCandidateRequest;
+import com.svedentsov.qa.orchestration.runtime.learning.AgentLearningCandidateType;
 import com.svedentsov.qa.orchestration.runtime.learning.AgentLearningProperties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -15,6 +19,7 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -30,6 +35,9 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @Slf4j
 public class AgentRuntimeUpdateProposalService {
+
+    private static final TypeReference<Map<String, Object>> MAP_TYPE = new TypeReference<>() {
+    };
 
     private final AgentRuntimeUpdateProposalRepository repository;
     private final R2dbcEntityTemplate entityTemplate;
@@ -180,7 +188,7 @@ public class AgentRuntimeUpdateProposalService {
                 || !learningProperties.isCandidatesEnabled()) {
             return Mono.just(proposal);
         }
-        return learningCandidateService.createFromProposal(proposal)
+        return learningCandidateService.createFromProposal(learningCandidateRequest(proposal))
                 .onErrorResume(error -> {
                     log.warn(
                             "Не удалось создать learning candidate для proposal {}: {}",
@@ -190,6 +198,75 @@ public class AgentRuntimeUpdateProposalService {
                     return Mono.empty();
                 })
                 .thenReturn(proposal);
+    }
+
+    private AgentLearningCandidateRequest learningCandidateRequest(AgentRuntimeUpdateProposal proposal) {
+        Map<String, Object> payload = parseObject(proposal.getPayloadJson());
+        Map<String, Object> details = parseObject(proposal.getDetailsJson());
+        Map<String, Object> risk = new LinkedHashMap<>(details);
+        risk.putIfAbsent("source", "runtime_update_proposal");
+        return new AgentLearningCandidateRequest(
+                AgentRuntimeUpdateProposalType.SKILL_UPDATE.name().equals(proposal.getProposalType())
+                        ? AgentLearningCandidateType.SKILL_PATCH
+                        : AgentLearningCandidateType.MEMORY_ENTRY,
+                proposal.getTenantId(),
+                proposal.getProjectId(),
+                proposal.getWorkspaceId(),
+                proposal.getSessionId(),
+                proposal.getId(),
+                firstUuid(details, payload, "trajectoryId", "sourceTrajectoryId", "runtimeTrajectoryId"),
+                proposal.getSourceExecutionId(),
+                proposal.getSourceAgent(),
+                proposal.getTargetRef(),
+                firstText(details, payload, "runtimeModeId", "modeId", "runtimeMode"),
+                proposal.getSummary(),
+                proposal.getRationale(),
+                payload,
+                risk
+        );
+    }
+
+    private Map<String, Object> parseObject(String json) {
+        if (json == null || json.isBlank() || "{}".equals(json.trim())) {
+            return Map.of();
+        }
+        try {
+            return AgentRuntimeImmutableMaps.copyNestedNullableValues(
+                    objectMapper.readValue(json, MAP_TYPE)
+            );
+        } catch (JsonProcessingException error) {
+            return Map.of();
+        }
+    }
+
+    private UUID firstUuid(Map<String, Object> first, Map<String, Object> second, String... keys) {
+        String value = firstText(first, second, keys);
+        if (value == null) {
+            return null;
+        }
+        try {
+            return UUID.fromString(value);
+        } catch (IllegalArgumentException ignored) {
+            return null;
+        }
+    }
+
+    private String firstText(Map<String, Object> first, Map<String, Object> second, String... keys) {
+        for (String key : keys) {
+            String value = text(first.get(key));
+            if (value != null) {
+                return value;
+            }
+            value = text(second.get(key));
+            if (value != null) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    private String text(Object value) {
+        return value == null || value.toString().isBlank() ? null : value.toString().trim();
     }
 
     private UUID parseUuid(String value) {

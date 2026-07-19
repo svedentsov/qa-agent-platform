@@ -1,9 +1,9 @@
 package com.svedentsov.qa.orchestration.runtime;
 
+import com.svedentsov.qa.assistant.contract.AssistantInteractionMode;
 import com.svedentsov.qa.chat.domain.model.ChatMessage;
 import com.svedentsov.qa.chat.domain.model.MessageRole;
 import com.svedentsov.qa.optimization.VectorStoreRepository;
-import com.svedentsov.qa.orchestration.dto.InteractionMode;
 import com.svedentsov.qa.rag.retrieval.search.VectorSearchService;
 import com.svedentsov.qa.shared.caching.VectorCacheService;
 import org.junit.jupiter.api.Test;
@@ -59,7 +59,7 @@ class AgentSessionMemoryVectorServiceTest {
                 .role(MessageRole.USER)
                 .content("Remember this payment retry detail")
                 .createdAt(OffsetDateTime.now())
-                .interactionMode(InteractionMode.AGENT)
+                .interactionMode(AssistantInteractionMode.AGENT)
                 .build();
         when(vectorStoreRepository.deleteByDocumentIds(anyList())).thenReturn(Mono.just(0L));
 
@@ -98,7 +98,7 @@ class AgentSessionMemoryVectorServiceTest {
                 .role(MessageRole.ASSISTANT)
                 .content(longContent)
                 .createdAt(OffsetDateTime.now())
-                .interactionMode(InteractionMode.AGENT)
+                .interactionMode(AssistantInteractionMode.AGENT)
                 .build();
         when(vectorStoreRepository.deleteByDocumentIds(anyList())).thenReturn(Mono.just(0L));
 
@@ -124,7 +124,7 @@ class AgentSessionMemoryVectorServiceTest {
                 .role(MessageRole.USER)
                 .content("parallel delegation request")
                 .createdAt(OffsetDateTime.now())
-                .interactionMode(InteractionMode.AGENT)
+                .interactionMode(AssistantInteractionMode.AGENT)
                 .build();
         ChatMessage assistantMessage = ChatMessage.builder()
                 .id(UUID.randomUUID())
@@ -132,7 +132,7 @@ class AgentSessionMemoryVectorServiceTest {
                 .role(MessageRole.ASSISTANT)
                 .content("parallel delegation result ".repeat(80))
                 .createdAt(OffsetDateTime.now())
-                .interactionMode(InteractionMode.AGENT)
+                .interactionMode(AssistantInteractionMode.AGENT)
                 .build();
         when(vectorStoreRepository.deleteByDocumentIds(anyList())).thenReturn(Mono.just(0L));
 
@@ -191,7 +191,8 @@ class AgentSessionMemoryVectorServiceTest {
                 vectorSearchService,
                 vectorStore,
                 vectorStoreRepository,
-                vectorCacheService
+                vectorCacheService,
+                new OrchestrationBackgroundProcessSupervisor()
         );
     }
 

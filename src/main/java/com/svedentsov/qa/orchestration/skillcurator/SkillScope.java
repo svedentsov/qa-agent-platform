@@ -9,12 +9,12 @@ import java.util.Set;
  * относительно evidence scope выполняется сервисным слоем Curator перед созданием proposal.</p>
  */
 public record SkillScope(
-        String projectId,
-        String domain,
-        Set<String> agentIds,
-        Set<String> tags,
-        Set<String> allowedRuntimeModes,
-        boolean global
+    String projectId,
+    String domain,
+    Set<String> agentIds,
+    Set<String> tags,
+    Set<String> allowedRuntimeModes,
+    boolean global
 ) {
     public SkillScope {
         projectId = SkillCuratorCollections.text(projectId);
@@ -42,7 +42,7 @@ public record SkillScope(
             return false;
         }
         return containsAllOrSourceEmpty(source.agentIds(), agentIds)
-                && containsAllOrSourceEmpty(source.allowedRuntimeModes(), allowedRuntimeModes);
+            && containsAllOrSourceEmpty(source.allowedRuntimeModes(), allowedRuntimeModes);
     }
 
     private boolean containsAllOrSourceEmpty(Set<String> sourceValues, Set<String> proposedValues) {

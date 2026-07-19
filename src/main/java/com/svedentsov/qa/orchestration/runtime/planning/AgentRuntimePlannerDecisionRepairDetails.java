@@ -47,6 +47,21 @@ public record AgentRuntimePlannerDecisionRepairDetails(
         );
     }
 
+    public static AgentRuntimePlannerDecisionRepairDetails invalidUsedEvidenceManifest(
+            Map<String, Object> arguments
+    ) {
+        return new AgentRuntimePlannerDecisionRepairDetails(
+                "FINAL_ANSWER",
+                null,
+                null,
+                null,
+                argumentKeys(arguments),
+                "INVALID_USED_EVIDENCE_MANIFEST",
+                null,
+                null
+        );
+    }
+
     public static AgentRuntimePlannerDecisionRepairDetails toolCallAsData(String answer) {
         return new AgentRuntimePlannerDecisionRepairDetails(
                 "FINAL_ANSWER",

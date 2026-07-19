@@ -1,19 +1,25 @@
 package com.svedentsov.qa.integrations.scheduler;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.svedentsov.qa.shared.audit.spi.AuditRuntimeSourceReceipt;
+import com.svedentsov.qa.shared.audit.spi.AuditRuntimeSourceReceiptWriter;
 import com.svedentsov.qa.crawler.confluence.ConfluenceCrawlerService;
 import com.svedentsov.qa.integrations.domain.IntegrationConfig;
 import com.svedentsov.qa.integrations.domain.IntegrationRepository;
+import com.svedentsov.qa.integrations.service.IntegrationCanonicalAuditProducer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.scheduling.support.CronExpression;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.Map;
+import java.util.UUID;
 
 @Slf4j
 @Component
@@ -24,18 +30,33 @@ public class IntegrationSyncScheduler {
     private final IntegrationRepository integrationRepository;
     private final ConfluenceCrawlerService confluenceCrawlerService;
     private final ObjectMapper objectMapper;
+    private IntegrationCanonicalAuditProducer canonicalAuditProducer =
+            IntegrationCanonicalAuditProducer.noop();
+    private AuditRuntimeSourceReceiptWriter runtimeReceipts =
+            AuditRuntimeSourceReceiptWriter.failClosedUnconfigured();
+
+    @Autowired(required = false)
+    void configureCanonicalAuditProducer(IntegrationCanonicalAuditProducer canonicalAuditProducer) {
+        this.canonicalAuditProducer = canonicalAuditProducer == null
+                ? IntegrationCanonicalAuditProducer.noop()
+                : canonicalAuditProducer;
+    }
+
+    @Autowired(required = false)
+    void configureRuntimeSourceReceipts(AuditRuntimeSourceReceiptWriter runtimeReceipts) {
+        this.runtimeReceipts = runtimeReceipts == null
+                ? AuditRuntimeSourceReceiptWriter.failClosedUnconfigured()
+                : runtimeReceipts;
+    }
 
     @Scheduled(fixedDelay = 60000)
-    public void scheduleIntegrations() {
-        integrationRepository.findAll()
+    public Mono<Void> scheduleIntegrations() {
+        return integrationRepository.findAll()
                 .filter(IntegrationConfig::isActive)
                 .filter(this::isDueForExecution)
                 .flatMap(this::triggerIntegration)
-                .subscribe(
-                        success -> {
-                        }, // Успешный запуск логируется внутри сервисов
-                        error -> log.error("Ошибка в планировщике интеграций", error)
-                );
+                .doOnError(error -> log.error("Ошибка в планировщике интеграций", error))
+                .then();
     }
 
     private boolean isDueForExecution(IntegrationConfig config) {
@@ -65,7 +86,15 @@ public class IntegrationSyncScheduler {
     private Mono<Boolean> triggerIntegration(IntegrationConfig config) {
         log.info("Планировщик: запуск интеграции '{}' ({})", config.getName(), config.getType());
         if (config.getType() == IntegrationConfig.IntegrationType.CONFLUENCE) {
-            return triggerConfluence(config);
+            UUID attemptId = UUID.randomUUID();
+            return triggerConfluence(config)
+                    .onErrorResume(error -> deliveryFailed(
+                                    attemptId, config, error.getClass().getSimpleName())
+                            .then(Mono.error(error)))
+                    .flatMap(success -> (success
+                                    ? deliveryCompleted(attemptId, config)
+                                    : deliveryFailed(attemptId, config, "DELIVERY_NOT_STARTED"))
+                            .thenReturn(success));
         }
         return Mono.just(false);
     }
@@ -85,5 +114,41 @@ public class IntegrationSyncScheduler {
             log.error("Ошибка парсинга параметров для интеграции {}", config.getId(), e);
             return Mono.just(false);
         }
+    }
+
+    private Mono<Void> deliveryCompleted(UUID attemptId, IntegrationConfig config) {
+        Instant occurredAt = Instant.now();
+        return deliveryReceipt(attemptId, occurredAt, "integration.delivery.completed")
+                .then(canonicalAuditProducer.deliveryCompleted(
+                        attemptId, occurredAt, config.getId(), config.getType().name()
+                ));
+    }
+
+    private Mono<Void> deliveryFailed(
+            UUID attemptId,
+            IntegrationConfig config,
+            String failureCode
+    ) {
+        Instant occurredAt = Instant.now();
+        return deliveryReceipt(attemptId, occurredAt, "integration.delivery.failed")
+                .then(canonicalAuditProducer.deliveryFailed(
+                        attemptId,
+                        occurredAt,
+                        config.getId(),
+                        config.getType().name(),
+                        failureCode
+                ));
+    }
+
+    private Mono<Void> deliveryReceipt(UUID attemptId, Instant occurredAt, String eventType) {
+        return runtimeReceipts.register(new AuditRuntimeSourceReceipt(
+                "integration-boundary",
+                eventType,
+                occurredAt,
+                "integration",
+                "integration_delivery_attempt",
+                attemptId.toString(),
+                0
+        ));
     }
 }

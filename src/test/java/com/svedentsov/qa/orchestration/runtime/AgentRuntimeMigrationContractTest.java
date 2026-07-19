@@ -57,10 +57,13 @@ class AgentRuntimeMigrationContractTest {
     @Test
     void taskBoardMigrationMatchesJavaEnums() {
         String sql = migration("V300__Create_agent_runtime_task_board.sql");
+        String statusSql = sql
+                + migration("V359__Create_durable_workspace_execution.sql")
+                + migration("V380__Operationalize_j1_requirement_to_tests.sql");
 
         assertThat(sql).contains("chk_agent_runtime_tasks_status");
         for (AgentTaskStatus status : AgentTaskStatus.values()) {
-            assertThat(sql).contains("'" + status.name() + "'");
+            assertThat(statusSql).contains("'" + status.name() + "'");
         }
         assertThat(sql).contains("chk_agent_runtime_tasks_capability_profile");
         for (CapabilityProfile profile : CapabilityProfile.values()) {
@@ -79,6 +82,13 @@ class AgentRuntimeMigrationContractTest {
                 "'PENDING_APPROVAL'",
                 "'RECOVERABLE_FAILURE'"
         );
+
+        String expandedTrajectorySql = migration("V333__Expand_agent_runtime_trajectory_statuses.sql");
+        assertThat(expandedTrajectorySql).contains("chk_agent_runtime_trajectories_status");
+        for (AgentRuntimeStatus status : AgentRuntimeStatus.values()) {
+            assertThat(expandedTrajectorySql).contains("'" + status.name() + "'");
+        }
+        assertThat(expandedTrajectorySql).contains("'FALLBACK'", "'RECOVERABLE_FAILURE'");
 
         String lifecycleSql = migration("V304__Create_agent_session_lifecycle.sql");
         assertThat(lifecycleSql).contains("chk_agent_session_lifecycle_status");

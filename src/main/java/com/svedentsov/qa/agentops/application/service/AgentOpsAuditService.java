@@ -4,7 +4,9 @@ import com.svedentsov.qa.agentops.api.dto.response.AgentOpsAuditEventResponse;
 import com.svedentsov.qa.agentops.domain.audit.entity.AgentOpsAuditEvent;
 import com.svedentsov.qa.agentops.domain.audit.repository.AgentOpsAuditEventRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -19,7 +21,16 @@ public class AgentOpsAuditService {
     private final AgentOpsAuditEventRepository auditEventRepository;
     private final AgentOpsJsonService jsonService;
     private final AgentOpsActorResolver actorResolver;
+    private AgentOpsCanonicalAuditProducer canonicalAuditProducer = AgentOpsCanonicalAuditProducer.noop();
 
+    @Autowired(required = false)
+    void configureCanonicalAuditProducer(AgentOpsCanonicalAuditProducer canonicalAuditProducer) {
+        this.canonicalAuditProducer = canonicalAuditProducer == null
+                ? AgentOpsCanonicalAuditProducer.noop()
+                : canonicalAuditProducer;
+    }
+
+    @Transactional
     public Mono<Void> record(
             UUID projectId,
             String entityType,
@@ -38,7 +49,9 @@ public class AgentOpsAuditService {
                             .actor(resolvedActor)
                             .details(jsonService.toJson(details == null ? Map.of() : details))
                             .build();
-                    return auditEventRepository.save(event).then();
+                    return auditEventRepository.save(event)
+                            .flatMap(saved -> canonicalAuditProducer.emit(saved).thenReturn(saved))
+                            .then();
                 });
     }
 

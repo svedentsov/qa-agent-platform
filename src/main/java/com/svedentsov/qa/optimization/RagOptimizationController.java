@@ -3,6 +3,8 @@ package com.svedentsov.qa.optimization;
 import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
+import com.svedentsov.qa.iam.domain.IamPermissionCatalog;
+import com.svedentsov.qa.iam.security.PermissionDecisionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +25,7 @@ public class RagOptimizationController {
 
     private final AgentPipelineExecutionService orchestratorService;
     private final IndexOptimizerService indexOptimizerService;
+    private final PermissionDecisionService permissionDecisionService;
 
     @PostMapping("/rag/suggest-improvements")
     @Operation(summary = "Проанализировать производительность RAG и предложить улучшения")
@@ -33,7 +36,8 @@ public class RagOptimizationController {
     @PostMapping("/index/run")
     @Operation(summary = "Принудительно запустить оптимизацию индекса (Maintenance)")
     public Mono<ResponseEntity<Void>> runIndexOptimization() {
-        indexOptimizerService.runOptimizationAsync();
-        return Mono.just(ResponseEntity.accepted().build());
+        return permissionDecisionService.requireAdminControlPlane(IamPermissionCatalog.SYSTEM_SETTINGS_MANAGE)
+                .then(Mono.defer(indexOptimizerService::runOptimizationAsync))
+                .thenReturn(ResponseEntity.noContent().build());
     }
 }

@@ -16,7 +16,7 @@ public class GroundingPostProcessor implements RagPostProcessor {
 
     @Override
     public CompletableFuture<Void> process(RagProcessingContext context) {
-        groundingService.verify(context.prompt().getContents(), context.response().answer());
-        return CompletableFuture.completedFuture(null);
+        return groundingService.verify(context.prompt().getContents(), context.response().answer())
+                .toFuture();
     }
 }

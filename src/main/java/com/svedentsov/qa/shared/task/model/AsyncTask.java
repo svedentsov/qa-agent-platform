@@ -33,6 +33,24 @@ public class AsyncTask {
     @Column("error_message")
     private String errorMessage;
 
+    @Column("actor_user_id")
+    private UUID actorUserId;
+
+    @Column("authorization_stamp")
+    private String authorizationStamp;
+
+    @Column("required_permission")
+    private String requiredPermission;
+
+    @Column("resource_scope_type")
+    private String resourceScopeType;
+
+    @Column("resource_scope_id")
+    private String resourceScopeId;
+
+    @Column("authorization_captured_at")
+    private OffsetDateTime authorizationCapturedAt;
+
     @CreatedDate
     @Column("created_at")
     private OffsetDateTime createdAt;

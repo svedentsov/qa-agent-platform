@@ -69,6 +69,8 @@ export const ApprovalCard: FC<{ approvalTrace?: WorkflowTraceEvent; sessionId: s
     const canDecide = Boolean(approvalId && isPending);
     const isBusy = Boolean(decisionState.pendingAction);
     const metadataBadges = approvalMetadataBadges(approval);
+    const localizedStatus = statusLabel(status);
+    const cardAriaLabel = isPending ? 'Требуется подтверждение' : `Подтверждение: ${localizedStatus}`;
 
     const decide = async (decision: 'approve' | 'reject') => {
         if (!approvalId || isBusy) {
@@ -88,7 +90,7 @@ export const ApprovalCard: FC<{ approvalTrace?: WorkflowTraceEvent; sessionId: s
     };
 
     return (
-        <div className={styles.approvalCard} role="status" aria-label="Требуется подтверждение">
+        <div className={styles.approvalCard} role="status" aria-label={cardAriaLabel}>
             <ShieldAlert size={16} />
             <div className={styles.approvalContent}>
                 <div className={styles.approvalHeader}>
@@ -103,11 +105,17 @@ export const ApprovalCard: FC<{ approvalTrace?: WorkflowTraceEvent; sessionId: s
                                         : 'Требуется подтверждение'}
                         </div>
                         <div className={styles.approvalMeta}>
-                            {target}
-                            {approvalId ? ` - ${approvalId}` : ''}
+                            <strong>Целевая возможность:</strong> {target}
+                            {approvalId && <><span aria-hidden="true"> · </span><strong>Approval ID:</strong> {approvalId}</>}
                         </div>
                     </div>
-                    <span className={styles.approvalStatus} data-status={status}>{statusLabel(status)}</span>
+                    <span
+                        className={styles.approvalStatus}
+                        data-status={status}
+                        aria-label={`Статус подтверждения: ${localizedStatus}`}
+                    >
+                        {localizedStatus}
+                    </span>
                 </div>
 
                 {metadataBadges.length > 0 && (

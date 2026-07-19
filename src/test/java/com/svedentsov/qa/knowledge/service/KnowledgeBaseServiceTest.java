@@ -5,6 +5,10 @@ import com.svedentsov.qa.indexing.IndexingRequest;
 import com.svedentsov.qa.knowledge.domain.KnowledgePage;
 import com.svedentsov.qa.knowledge.repository.KnowledgePageRepository;
 import com.svedentsov.qa.knowledge.repository.KnowledgePageTreeNodeRepository;
+import com.svedentsov.qa.orchestration.runtime.source.SourceFailureCode;
+import com.svedentsov.qa.orchestration.runtime.source.SourceResolutionException;
+import com.svedentsov.qa.shared.security.SecurityContextAccessor;
+import com.svedentsov.qa.web.application.service.FileContentService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -15,13 +19,16 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -36,6 +43,12 @@ class KnowledgeBaseServiceTest {
     @Mock
     private IndexingPipelineService indexingPipelineService;
 
+    @Mock
+    private FileContentService fileContentService;
+
+    @Mock
+    private SecurityContextAccessor securityContextAccessor;
+
     private KnowledgeBaseService service;
 
     @BeforeEach
@@ -43,7 +56,9 @@ class KnowledgeBaseServiceTest {
         service = new KnowledgeBaseService(
                 repository,
                 treeNodeRepository,
-                indexingPipelineService
+                indexingPipelineService,
+                fileContentService,
+                securityContextAccessor
         );
     }
 
@@ -156,6 +171,258 @@ class KnowledgeBaseServiceTest {
     }
 
     @Test
+    void authorizesOwnedLinkedAndGlobalPagesInExactRequestOrder() {
+        UUID globalPageId = UUID.randomUUID();
+        UUID linkedPageId = UUID.randomUUID();
+        UUID fileId = UUID.randomUUID();
+        KnowledgePage globalPage = KnowledgePage.builder()
+                .id(globalPageId)
+                .title("Global")
+                .content("global content")
+                .build();
+        KnowledgePage linkedPage = KnowledgePage.builder()
+                .id(linkedPageId)
+                .title("Owned")
+                .content("owned content")
+                .sourceFileId(fileId)
+                .sourceOwnerId("owner@example.test")
+                .build();
+        when(repository.findById(linkedPageId)).thenReturn(Mono.just(linkedPage));
+        when(repository.findById(globalPageId)).thenReturn(Mono.just(globalPage));
+        when(securityContextAccessor.getCurrentUsername()).thenReturn(Mono.just("owner@example.test"));
+        when(fileContentService.authorizeExplicitFiles(List.of(fileId))).thenReturn(Mono.just(
+                new FileContentService.AuthorizedFiles("owner@example.test", List.of(fileId))
+        ));
+
+        StepVerifier.create(service.authorizeExplicitPages(List.of(linkedPageId, globalPageId)))
+                .assertNext(selection -> {
+                    assertThat(selection.owner()).isEqualTo("owner@example.test");
+                    assertThat(selection.pageIds()).containsExactly(linkedPageId, globalPageId);
+                })
+                .verifyComplete();
+
+        verify(repository, times(2)).findById(linkedPageId);
+        verify(repository, times(2)).findById(globalPageId);
+        verify(fileContentService, times(2)).authorizeExplicitFiles(List.of(fileId));
+    }
+
+    @Test
+    void linkedPageFallbackCarriesPrivateFileMetadata() {
+        UUID pageId = UUID.randomUUID();
+        UUID fileId = UUID.randomUUID();
+        KnowledgePage page = KnowledgePage.builder()
+                .id(pageId)
+                .title("private-file.txt")
+                .content("private content")
+                .status("SUCCESS")
+                .sourceFileId(fileId)
+                .sourceOwnerId("owner@example.test")
+                .build();
+        when(repository.findById(pageId)).thenReturn(Mono.just(page));
+        when(securityContextAccessor.getCurrentUsername()).thenReturn(Mono.just("owner@example.test"));
+        when(fileContentService.authorizeExplicitFiles(List.of(fileId))).thenReturn(Mono.just(
+                new FileContentService.AuthorizedFiles("owner@example.test", List.of(fileId))
+        ));
+
+        StepVerifier.create(service.getDocuments(List.of(pageId)))
+                .assertNext(document -> {
+                    assertThat(document.getText()).isEqualTo("private content");
+                    assertThat(document.getMetadata())
+                            .containsEntry("doc_type", "user_file")
+                            .containsEntry("source_file_id", fileId.toString())
+                            .containsEntry("file_id", fileId.toString())
+                            .containsEntry("source_owner_id", "owner@example.test");
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void standalonePageRemainsGlobalWithoutResolvingIdentity() {
+        UUID pageId = UUID.randomUUID();
+        KnowledgePage page = KnowledgePage.builder()
+                .id(pageId)
+                .title("Global")
+                .content("global content")
+                .build();
+        when(repository.findById(pageId)).thenReturn(Mono.just(page));
+
+        StepVerifier.create(service.authorizeExplicitPages(List.of(pageId)))
+                .assertNext(selection -> {
+                    assertThat(selection.owner()).isNull();
+                    assertThat(selection.pageIds()).containsExactly(pageId);
+                })
+                .verifyComplete();
+
+        verifyNoInteractions(fileContentService, securityContextAccessor);
+    }
+
+    @Test
+    void ownerCannotReadCachedPrivatePageAfterSourceFileWasDeleted() {
+        UUID pageId = UUID.randomUUID();
+        KnowledgePage orphanedPrivatePage = KnowledgePage.builder()
+                .id(pageId)
+                .title("deleted-source-title")
+                .content("cached private content")
+                .sourceOwnerId("owner@example.test")
+                .sourceFileId(null)
+                .build();
+        when(repository.findById(pageId)).thenReturn(Mono.just(orphanedPrivatePage));
+        when(securityContextAccessor.getCurrentUsername()).thenReturn(Mono.just("owner@example.test"));
+
+        StepVerifier.create(service.getDocuments(List.of(pageId)))
+                .expectErrorSatisfies(error -> {
+                    SourceResolutionException sourceError = (SourceResolutionException) error;
+                    assertThat(sourceError.internalCode()).isEqualTo(SourceFailureCode.SOURCE_GONE);
+                    assertThat(sourceError.sourceId()).isEqualTo(pageId);
+                    assertThat(sourceError.getMessage()).doesNotContain("cached private content");
+                })
+                .verify();
+
+        verifyNoInteractions(fileContentService);
+    }
+
+    @Test
+    void foreignUserCannotDistinguishOrphanedPrivatePageFromMissingSource() {
+        UUID pageId = UUID.randomUUID();
+        KnowledgePage orphanedPrivatePage = KnowledgePage.builder()
+                .id(pageId)
+                .title("deleted-source-title")
+                .content("cached private content")
+                .sourceOwnerId("owner@example.test")
+                .build();
+        when(repository.findById(pageId)).thenReturn(Mono.just(orphanedPrivatePage));
+        when(securityContextAccessor.getCurrentUsername()).thenReturn(Mono.just("foreign@example.test"));
+
+        StepVerifier.create(service.getDocuments(List.of(pageId)))
+                .expectErrorSatisfies(error -> {
+                    SourceResolutionException sourceError = (SourceResolutionException) error;
+                    assertThat(sourceError.internalCode()).isEqualTo(SourceFailureCode.SOURCE_FORBIDDEN);
+                    assertThat(sourceError.publicFailure().code()).isEqualTo(SourceFailureCode.SOURCE_NOT_FOUND);
+                })
+                .verify();
+
+        verifyNoInteractions(fileContentService);
+    }
+
+    @Test
+    void mixedSelectionWithForeignLinkedPageFailsClosedWithoutPartialContent() {
+        UUID globalPageId = UUID.randomUUID();
+        UUID foreignPageId = UUID.randomUUID();
+        KnowledgePage globalPage = KnowledgePage.builder()
+                .id(globalPageId)
+                .title("Global")
+                .content("global content")
+                .build();
+        KnowledgePage foreignPage = KnowledgePage.builder()
+                .id(foreignPageId)
+                .title("foreign-secret-title")
+                .content("foreign secret content")
+                .sourceFileId(UUID.randomUUID())
+                .sourceOwnerId("foreign@example.test")
+                .build();
+        when(repository.findById(globalPageId)).thenReturn(Mono.just(globalPage));
+        when(repository.findById(foreignPageId)).thenReturn(Mono.just(foreignPage));
+        when(securityContextAccessor.getCurrentUsername()).thenReturn(Mono.just("requester@example.test"));
+
+        StepVerifier.create(service.getDocuments(List.of(globalPageId, foreignPageId)))
+                .expectErrorSatisfies(error -> {
+                    assertThat(error).isInstanceOf(SourceResolutionException.class);
+                    SourceResolutionException sourceError = (SourceResolutionException) error;
+                    assertThat(sourceError.internalCode()).isEqualTo(SourceFailureCode.SOURCE_FORBIDDEN);
+                    assertThat(sourceError.publicFailure().code()).isEqualTo(SourceFailureCode.SOURCE_NOT_FOUND);
+                    assertThat(sourceError.getMessage()).doesNotContain("foreign-secret-title");
+                })
+                .verify();
+
+        verifyNoInteractions(fileContentService);
+    }
+
+    @Test
+    void nullAndMissingPageIdsFailWithTypedOpaqueErrors() {
+        UUID missingPageId = UUID.randomUUID();
+        when(repository.findById(missingPageId)).thenReturn(Mono.empty());
+
+        StepVerifier.create(service.authorizeExplicitPages(List.of(missingPageId)))
+                .expectErrorSatisfies(error -> {
+                    SourceResolutionException sourceError = (SourceResolutionException) error;
+                    assertThat(sourceError.internalCode()).isEqualTo(SourceFailureCode.SOURCE_NOT_FOUND);
+                    assertThat(sourceError.sourceId()).isEqualTo(missingPageId);
+                })
+                .verify();
+
+        StepVerifier.create(service.authorizeExplicitPages(java.util.Arrays.asList((UUID) null)))
+                .expectErrorSatisfies(error -> assertThat(error)
+                        .isInstanceOf(SourceResolutionException.class))
+                .verify();
+    }
+
+    @Test
+    void pageLineageChangeBetweenAuthorizationReadsFailsRetryably() {
+        UUID pageId = UUID.randomUUID();
+        UUID firstFileId = UUID.randomUUID();
+        UUID changedFileId = UUID.randomUUID();
+        KnowledgePage initial = KnowledgePage.builder()
+                .id(pageId)
+                .title("Private")
+                .content("private content")
+                .sourceFileId(firstFileId)
+                .sourceOwnerId("owner@example.test")
+                .build();
+        KnowledgePage changed = KnowledgePage.builder()
+                .id(pageId)
+                .title("Private")
+                .content("private content")
+                .sourceFileId(changedFileId)
+                .sourceOwnerId("owner@example.test")
+                .build();
+        when(repository.findById(pageId)).thenReturn(Mono.just(initial), Mono.just(changed));
+        when(securityContextAccessor.getCurrentUsername()).thenReturn(Mono.just("owner@example.test"));
+        when(fileContentService.authorizeExplicitFiles(List.of(firstFileId))).thenReturn(Mono.just(
+                new FileContentService.AuthorizedFiles("owner@example.test", List.of(firstFileId))
+        ));
+
+        StepVerifier.create(service.authorizeExplicitPages(List.of(pageId)))
+                .expectErrorSatisfies(error -> {
+                    SourceResolutionException sourceError = (SourceResolutionException) error;
+                    assertThat(sourceError.internalCode()).isEqualTo(SourceFailureCode.SOURCE_NOT_READY);
+                    assertThat(sourceError.retryable()).isTrue();
+                })
+                .verify();
+
+        verify(fileContentService, never()).authorizeExplicitFiles(List.of(changedFileId));
+    }
+
+    @Test
+    void sourceDeletionBetweenAuthorizationReadsFailsAsGone() {
+        UUID pageId = UUID.randomUUID();
+        UUID fileId = UUID.randomUUID();
+        KnowledgePage initial = KnowledgePage.builder()
+                .id(pageId)
+                .title("Private")
+                .content("private content")
+                .sourceFileId(fileId)
+                .sourceOwnerId("owner@example.test")
+                .build();
+        KnowledgePage deletedSourceSnapshot = KnowledgePage.builder()
+                .id(pageId)
+                .title("Private")
+                .content("private content")
+                .sourceOwnerId("owner@example.test")
+                .build();
+        when(repository.findById(pageId))
+                .thenReturn(Mono.just(initial), Mono.just(deletedSourceSnapshot));
+        when(securityContextAccessor.getCurrentUsername()).thenReturn(Mono.just("owner@example.test"));
+        when(fileContentService.authorizeExplicitFiles(List.of(fileId))).thenReturn(Mono.just(
+                new FileContentService.AuthorizedFiles("owner@example.test", List.of(fileId))
+        ));
+
+        StepVerifier.create(service.getDocuments(List.of(pageId)))
+                .expectErrorSatisfies(error -> assertThat(((SourceResolutionException) error).internalCode())
+                        .isEqualTo(SourceFailureCode.SOURCE_GONE))
+                .verify();
+    }
+
+    @Test
     void reindexFileBackedPageUsesUserFileVectorMetadata() {
         UUID pageId = UUID.randomUUID();
         UUID fileId = UUID.randomUUID();
@@ -164,6 +431,7 @@ class KnowledgeBaseServiceTest {
                 .title("source-file.txt")
                 .content("File backed content")
                 .sourceFileId(fileId)
+                .sourceOwnerId("owner@example.test")
                 .build();
 
         when(repository.findAllById(java.util.List.of(pageId))).thenReturn(Flux.just(page));
@@ -181,6 +449,7 @@ class KnowledgeBaseServiceTest {
         assertThat(request.metadata()).containsEntry("doc_type", "user_file");
         assertThat(request.metadata()).containsEntry("source_file_id", fileId.toString());
         assertThat(request.metadata()).containsEntry("file_id", fileId.toString());
+        assertThat(request.metadata()).containsEntry("source_owner_id", "owner@example.test");
         assertThat(request.metadata()).containsEntry("source", "source-file.txt");
     }
 

@@ -13,10 +13,10 @@ public class AgentRuntimeRecoverableException extends RuntimeException {
     public AgentRuntimeRecoverableException(String message, List<Map<String, Object>> trace) {
         super(message);
         this.trace = trace == null
-                ? List.of()
-                : trace.stream()
-                .map(AgentRuntimeImmutableMaps::copyNestedNullableValues)
-                .toList();
+            ? List.of()
+            : trace.stream()
+            .map(AgentRuntimeImmutableMaps::copyNestedNullableValues)
+            .toList();
     }
 
     public List<Map<String, Object>> trace() {

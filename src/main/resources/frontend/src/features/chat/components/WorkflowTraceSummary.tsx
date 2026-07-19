@@ -1,30 +1,38 @@
-import React, { FC, useState } from 'react';
+import React, { FC, useId, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { ExternalLink, Loader2, Play } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, Clock3, ExternalLink, Info, Loader2, Play, X } from 'lucide-react';
 import { WorkflowTraceEvent } from '../../../types';
 import { api } from '../../../api';
 import type { AgentTaskWorkspace } from '../types/agentRuntimeTypes';
+import type { AssistantTraceEvent } from '../../../generated/assistantContract';
 import styles from './ThinkingThoughts.module.css';
 import { ApprovalCard, ProposalCard, RecoverableCheckpointCard } from './WorkflowTraceActionCards';
 import {
     asTraceArray,
     compactDetails,
-    eventLabel,
     isApprovalTrace,
     isProposalTrace,
     isRecoverableCheckpointTrace,
     mergedDetails,
     stringValue,
     statusLabel,
+    traceEventTitle,
     traceDetailBadges
 } from './workflowTracePresentation';
 
-type TimelineEntry = {
+type StepState = 'success' | 'running' | 'error' | 'pending' | 'cancelled' | 'info';
+const ROUTE_RECOMMENDED: AssistantTraceEvent = 'ROUTE_RECOMMENDED';
+
+type WorkflowStepEntry = {
     key: string;
-    main: string;
-    meta: string;
+    title: string;
+    description: string;
+    state: StepState;
     status?: string;
     badges?: ReturnType<typeof traceDetailBadges>;
+    event?: string;
+    tool?: string;
+    iteration?: string;
 };
 
 const WORKSPACES_QUERY = ['agent-runtime', 'task-workspaces'] as const;
@@ -32,6 +40,230 @@ const WORKSPACES_QUERY = ['agent-runtime', 'task-workspaces'] as const;
 const uniqueAgentIds = (details: Record<string, unknown>): string[] => {
     const steps = asTraceArray(details.steps);
     return [...new Set(steps.map(step => stringValue(step.agentId)).filter(Boolean))];
+};
+
+const normalizeStatus = (status?: string): string => status?.trim().toUpperCase() || '';
+
+const stepStateFromStatus = (status?: string): StepState | null => {
+    switch (normalizeStatus(status)) {
+        case 'COMPLETED':
+        case 'SUCCEEDED':
+        case 'SUCCESS':
+        case 'APPROVED':
+        case 'RESUMED':
+            return 'success';
+        case 'FAILED':
+        case 'FAILURE':
+        case 'PROVIDER_ERROR':
+        case 'TIMEOUT':
+        case 'REJECTED':
+            return 'error';
+        case 'CANCELLED':
+        case 'EXPIRED':
+            return 'cancelled';
+        case 'RUNNING':
+        case 'RESUMING':
+        case 'ACCEPTED':
+            return 'running';
+        case 'PENDING':
+        case 'PENDING_APPROVAL':
+        case 'CONTROLLED_STOP':
+        case 'BUDGET_EXHAUSTED':
+        case 'INCOMPLETE':
+            return 'pending';
+        default:
+            return null;
+    }
+};
+
+const stepStateFromTrace = (
+    item: WorkflowTraceEvent,
+    index: number,
+    count: number,
+    isStreaming?: boolean,
+): StepState => {
+    const details = mergedDetails(item.details);
+    const stateFromStatus = stepStateFromStatus(stringValue(details.runtimeStatus || details.status));
+    if (stateFromStatus) {
+        return stateFromStatus;
+    }
+    if (isStreaming && index === count - 1) {
+        return 'running';
+    }
+    switch (item.event) {
+        case 'workflow_completed':
+            return 'success';
+        case 'workflow_failed':
+        case 'agent_runtime_failed':
+            return 'error';
+        case 'workflow_cancelled':
+        case 'runtime_interrupted':
+            return 'cancelled';
+        case 'approval_required':
+        case 'runtime_recoverable_checkpoint':
+            return 'pending';
+        default:
+            return 'info';
+    }
+};
+
+const stepStatusLabel = (state: StepState, status?: string): string => {
+    if (status) {
+        return statusLabel(status);
+    }
+    switch (state) {
+        case 'success':
+            return 'Готово';
+        case 'running':
+            return 'Выполняется';
+        case 'error':
+            return 'Ошибка';
+        case 'pending':
+            return 'Ожидает';
+        case 'cancelled':
+            return 'Отменено';
+        case 'info':
+        default:
+            return 'Шаг';
+    }
+};
+
+const traceDescription = (item: WorkflowTraceEvent, title: string): string => {
+    const details = mergedDetails(item.details);
+    const message = stringValue(item.message);
+    if (message && message !== title) {
+        return message;
+    }
+    const summary = stringValue(details.summary);
+    if (summary && summary !== title) {
+        return summary;
+    }
+    const reason = stringValue(details.reason);
+    if (reason && reason !== title) {
+        return reason;
+    }
+    return compactDetails(item.details) || 'получено';
+};
+
+const planStepId = (item: Record<string, unknown>, index: number): string => {
+    return stringValue(item.stepId)
+        || stringValue(item.agentId)
+        || stringValue(item.agentName)
+        || stringValue(item.displayName)
+        || String(index);
+};
+
+const stepIdentityKeys = (item: Record<string, unknown>, index: number): string[] => {
+    return [
+        stringValue(item.stepId),
+        stringValue(item.agentId),
+        stringValue(item.agentName),
+        stringValue(item.displayName),
+        String(index),
+    ].filter(Boolean);
+};
+
+const workflowStepTitle = (item: Record<string, unknown>, index: number): string => {
+    return stringValue(item.displayName)
+        || stringValue(item.agentName)
+        || stringValue(item.agentId)
+        || stringValue(item.stepId)
+        || `Шаг ${index + 1}`;
+};
+
+const buildWorkflowSteps = (
+    trace: WorkflowTraceEvent[],
+    sessionId: string,
+    isStreaming?: boolean,
+): WorkflowStepEntry[] => {
+    const latest = trace[trace.length - 1];
+    const latestDetails = latest?.details ?? {};
+    const plan = asTraceArray(latestDetails.plan);
+    const workflowSteps = asTraceArray(latestDetails.steps);
+
+    if (workflowSteps.length > 0) {
+        const represented = new Set<string>();
+        const completedSteps = workflowSteps.map((item, index) => {
+            const status = stringValue(item.status);
+            const stepId = planStepId(item, index);
+            stepIdentityKeys(item, index).forEach(key => represented.add(key));
+            const state = stepStateFromStatus(status) ?? (isStreaming && index === workflowSteps.length - 1 ? 'running' : 'info');
+            const summary = stringValue(item.summary) || stringValue(item.reason);
+            return {
+                key: `agent-${stepId}-${index}`,
+                title: workflowStepTitle(item, index),
+                description: summary || statusLabel(status || 'SUCCESS'),
+                state,
+                status,
+                event: latest?.event,
+                tool: stringValue(item.tool || item.capabilityName || item.agentName || item.agentId),
+                iteration: stringValue(item.iteration) || String(index),
+            };
+        });
+
+        const pendingPlan = plan
+            .filter((item, index) => !stepIdentityKeys(item, index).some(key => represented.has(key)))
+            .map((item, index) => {
+                const dependencies = Array.isArray(item.dependencies)
+                    ? item.dependencies.map(stringValue).filter(Boolean)
+                    : [];
+                return {
+                    key: `plan-${planStepId(item, index)}-${index}`,
+                    title: workflowStepTitle(item, index),
+                    description: dependencies.length > 0
+                        ? `после ${dependencies.join(', ')}`
+                        : 'ожидает выполнения',
+                    state: 'pending' as const,
+                    status: 'PENDING',
+                    event: latest?.event,
+                    tool: stringValue(item.agentName || item.agentId),
+                    iteration: String(index),
+                };
+            });
+
+        return [...completedSteps, ...pendingPlan];
+    }
+
+    return trace.map((item, index) => {
+        const title = traceEventTitle(item);
+        const state = stepStateFromTrace(item, index, trace.length, isStreaming);
+        const itemDetails = mergedDetails(item.details);
+        const status = stringValue(itemDetails.runtimeStatus || itemDetails.status);
+        return {
+            key: `${item.event || 'event'}-${index}`,
+            title,
+            description: traceDescription(item, title),
+            state,
+            status,
+            badges: traceDetailBadges(item.details, sessionId),
+            event: item.event,
+            tool: stringValue(
+                itemDetails.tool
+                || itemDetails.capabilityName
+                || itemDetails.capability
+                || itemDetails.decisionType
+                || itemDetails.agentName
+            ),
+            iteration: stringValue(itemDetails.iteration) || String(index),
+        };
+    });
+};
+
+const StepIcon: FC<{ state: StepState }> = ({ state }) => {
+    switch (state) {
+        case 'success':
+            return <Check size={13} />;
+        case 'running':
+            return <Loader2 size={13} className={styles.spinIcon} />;
+        case 'error':
+        case 'cancelled':
+            return <X size={13} />;
+        case 'pending':
+            return <Clock3 size={13} />;
+        case 'info':
+        default:
+            return <Info size={13} />;
+    }
 };
 
 const apiError = (error: unknown) => error instanceof Error && error.message
@@ -45,7 +277,7 @@ const RouteWorkspaceCard: FC<{
 }> = ({ routeTrace, messageTaskId, sessionId }) => {
     const queryClient = useQueryClient();
     const details = mergedDetails(routeTrace?.details);
-    const canLaunch = routeTrace?.event === 'ROUTE_RECOMMENDED'
+    const canLaunch = routeTrace?.event === ROUTE_RECOMMENDED
         && details.workspaceLaunchAvailable === true;
     const taskTitle = stringValue(details.taskTitle);
     const runtimeModeId = stringValue(details.recommendedRuntimeModeId) || 'AGENT_DEFAULT';
@@ -156,57 +388,36 @@ export const WorkflowTraceSummary: FC<{
     trace: WorkflowTraceEvent[];
     messageTaskId?: string | null;
     sessionId: string;
+    isStreaming?: boolean;
 }> = ({
     trace,
     messageTaskId,
     sessionId,
+    isStreaming,
 }) => {
-    const latest = trace[trace.length - 1];
-    const latestDetails = latest?.details ?? {};
-    const plan = asTraceArray(latestDetails.plan);
-    const workflowSteps = asTraceArray(latestDetails.steps);
+    const traceId = useId();
+    const [collapsedSteps, setCollapsedSteps] = useState<Set<string>>(() => new Set());
     const approvalTrace = trace.find(isApprovalTrace);
     const proposalTrace = trace.find(isProposalTrace);
     const checkpointTrace = trace.find(isRecoverableCheckpointTrace);
-    const routeTrace = trace.find(item => item.event === 'ROUTE_RECOMMENDED');
-    const timelineEntries: TimelineEntry[] = [
-        ...trace.map((item, index) => ({
-            key: `${item.event || 'event'}-${index}`,
-            main: eventLabel(item.event),
-            meta: item.message || compactDetails(item.details) || 'получено',
-            badges: traceDetailBadges(item.details, sessionId),
-        })),
-        ...plan.map((item, index) => {
-            const stepId = stringValue(item.stepId);
-            const agentName = stringValue(item.agentName);
-            const dependencies = Array.isArray(item.dependencies)
-                ? item.dependencies.map(stringValue).filter(Boolean)
-                : [];
-            return {
-                key: `plan-${stepId || agentName || index}`,
-                main: agentName || stepId || 'агент',
-                meta: dependencies.length > 0
-                    ? `после ${dependencies.join(', ')}`
-                    : 'готов к выполнению',
-            };
-        }),
-        ...workflowSteps.map((item, index) => {
-            const agentName = stringValue(item.agentName) || stringValue(item.agentId);
-            const displayName = stringValue(item.displayName);
-            const status = stringValue(item.status) || 'UNKNOWN';
-            const summary = stringValue(item.summary) || stringValue(item.reason);
-            return {
-                key: `agent-${agentName || index}-${status || 'step'}`,
-                main: displayName || agentName || 'агент',
-                meta: summary || statusLabel(status),
-                status,
-            };
-        }),
-    ];
+    const routeTrace = trace.find(item => item.event === ROUTE_RECOMMENDED);
+    const workflowSteps = buildWorkflowSteps(trace, sessionId, isStreaming);
 
     if (trace.length === 0) {
         return null;
     }
+
+    const toggleStep = (key: string) => {
+        setCollapsedSteps(current => {
+            const next = new Set(current);
+            if (next.has(key)) {
+                next.delete(key);
+            } else {
+                next.add(key);
+            }
+            return next;
+        });
+    };
 
     return (
         <div className={styles.traceSummary}>
@@ -215,28 +426,66 @@ export const WorkflowTraceSummary: FC<{
             <RecoverableCheckpointCard checkpointTrace={checkpointTrace} messageTaskId={messageTaskId} />
             <RouteWorkspaceCard routeTrace={routeTrace} messageTaskId={messageTaskId} sessionId={sessionId} />
             <div className={styles.traceSection}>
-                <div className={styles.traceList}>
-                    {timelineEntries.map((item) => (
-                        <div className={styles.traceItem} key={item.key}>
-                            {item.status && <span className={styles.statusDot} data-status={item.status} />}
-                            <span className={styles.traceMain}>{item.main}</span>
-                            <span className={styles.traceMeta}>{item.meta}</span>
-                            {item.badges && item.badges.length > 0 && (
-                                <span className={styles.traceDetailBadges} aria-label="Детали события трассы">
-                                    {item.badges.map((badge) => (
-                                        <span className={styles.traceDetailBadge} key={`${badge.label}-${badge.value}`}>
-                                            <strong>{badge.label}</strong>
-                                            {badge.href ? (
-                                                <a href={badge.href}>{badge.value}</a>
-                                            ) : (
-                                                <span>{badge.value}</span>
-                                            )}
-                                        </span>
-                                    ))}
+                <div className={styles.traceList} role="list" aria-label="Шаги выполнения агентского сценария">
+                    {workflowSteps.map((item, index) => {
+                        const isExpanded = !collapsedSteps.has(item.key);
+                        const detailsId = `${traceId}-event-${index}`;
+                        return (
+                            <div
+                                className={styles.traceStep}
+                                key={item.key}
+                                role="listitem"
+                                data-state={item.state}
+                                data-event={item.event}
+                                data-tool={item.tool}
+                                data-iteration={item.iteration}
+                                data-status={item.status || item.state.toUpperCase()}
+                            >
+                                <span className={styles.traceStepRail} aria-hidden="true">
+                                    <span className={styles.traceStepIcon} data-state={item.state}>
+                                        <StepIcon state={item.state} />
+                                    </span>
                                 </span>
-                            )}
-                        </div>
-                    ))}
+                                <div className={styles.traceStepBody}>
+                                    <button
+                                        type="button"
+                                        className={styles.traceStepToggle}
+                                        aria-expanded={isExpanded}
+                                        aria-controls={detailsId}
+                                        aria-label={`${isExpanded ? 'Свернуть' : 'Показать'} детали события: ${item.title}`}
+                                        onClick={() => toggleStep(item.key)}
+                                    >
+                                        <span className={styles.traceStepTitleRow}>
+                                            <span className={styles.traceStepTitle}>{item.title}</span>
+                                            <span className={styles.traceStepStatus}>{stepStatusLabel(item.state, item.status)}</span>
+                                        </span>
+                                        <span className={styles.traceStepToggleIcon} aria-hidden="true">
+                                            {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                                        </span>
+                                    </button>
+                                    {isExpanded && (
+                                        <div className={styles.traceStepDetails} id={detailsId}>
+                                            <span className={styles.traceStepMeta}>{item.description}</span>
+                                            {item.badges && item.badges.length > 0 && (
+                                                <span className={styles.traceDetailBadges} aria-label="Детали события трассы">
+                                                    {item.badges.map((badge) => (
+                                                        <span className={styles.traceDetailBadge} key={`${badge.label}-${badge.value}`}>
+                                                            <strong>{badge.label}</strong>
+                                                            {badge.href ? (
+                                                                <a href={badge.href}>{badge.value}</a>
+                                                            ) : (
+                                                                <span>{badge.value}</span>
+                                                            )}
+                                                        </span>
+                                                    ))}
+                                                </span>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        );
+                    })}
                 </div>
             </div>
         </div>

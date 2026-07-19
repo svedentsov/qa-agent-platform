@@ -3,6 +3,7 @@ package com.svedentsov.qa.orchestration.runtime;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -160,6 +161,31 @@ class AgentChildRuntimeObservationDetailsTest {
                 .isInstanceOf(UnsupportedOperationException.class);
         assertThatThrownBy(() -> runtimeDetails.put("later", "mutation"))
                 .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void exportsTypedStatusForNonSuccessfulChildRuntimeResult() {
+        AgentRuntimeResult result = new AgentRuntimeResult(
+                "Частичный дочерний ответ",
+                true,
+                List.of(),
+                List.of(),
+                AgentRuntimeStatus.TIMEOUT,
+                java.util.List.of()
+        );
+
+        Map<String, Object> details = AgentChildRuntimeObservationDetails.fromChildRuntimeResult(
+                "read-only-checklist",
+                result,
+                null,
+                UUID.randomUUID(),
+                UUID.randomUUID()
+        ).toMap();
+
+        assertThat(details)
+                .containsEntry("completed", false)
+                .containsEntry("runtimeStatus", "TIMEOUT")
+                .containsEntry("finalAnswerLength", "Частичный дочерний ответ".length());
     }
 
     private void assertRedactedTarget(Map<String, Object> details, String secret) {

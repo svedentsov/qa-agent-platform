@@ -8,42 +8,42 @@ import java.util.UUID;
  * Details события невосстанавливаемого runtime-сбоя, из которого строится failed-turn fixture.
  */
 record AgentRuntimeNonRecoverableFailureDetails(
-        String marker,
-        String taskId,
-        String sessionId,
-        String fixtureType,
-        String errorType,
-        boolean recoverable,
-        boolean failureFixture,
-        boolean payloadRedacted,
-        boolean rawPayloadIncluded
+    String marker,
+    String taskId,
+    String sessionId,
+    String fixtureType,
+    String errorType,
+    boolean recoverable,
+    boolean failureFixture,
+    boolean payloadRedacted,
+    boolean rawPayloadIncluded
 ) {
 
     static AgentRuntimeNonRecoverableFailureDetails decision(String marker) {
         return new AgentRuntimeNonRecoverableFailureDetails(
-                safeMarker(marker),
-                "",
-                "",
-                "failed-turn",
-                "",
-                false,
-                true,
-                true,
-                false
+            safeMarker(marker),
+            "",
+            "",
+            "failed-turn",
+            "",
+            false,
+            true,
+            true,
+            false
         );
     }
 
     static AgentRuntimeNonRecoverableFailureDetails failed(UUID taskId, UUID sessionId, String marker) {
         return new AgentRuntimeNonRecoverableFailureDetails(
-                safeMarker(marker),
-                stringValue(taskId),
-                stringValue(sessionId),
-                "failed-turn",
-                AgentRuntimeFailedException.class.getSimpleName(),
-                false,
-                true,
-                true,
-                false
+            safeMarker(marker),
+            stringValue(taskId),
+            stringValue(sessionId),
+            "failed-turn",
+            AgentRuntimeFailedException.class.getSimpleName(),
+            false,
+            true,
+            true,
+            false
         );
     }
 

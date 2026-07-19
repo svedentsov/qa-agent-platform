@@ -88,19 +88,13 @@ public class LlmGatewayAspect {
             Flux<ChatResponse> chatResponseFlux = (Flux<ChatResponse>) flux;
             return Flux.deferContextual(contextView -> {
                 final AtomicReference<ChatResponse> lastResponseRef = new AtomicReference<>();
-                return chatResponseFlux
-                        .doOnNext(lastResponseRef::set)
-                        .doFinally(signalType -> {
-                            ChatResponse lastResponse = lastResponseRef.get();
-                            if (lastResponse != null && lastResponse.getMetadata() != null && lastResponse.getMetadata().getUsage() != null) {
-                                track(modelName, new LlmResponse(null, lastResponse.getMetadata().getUsage(), null))
-                                        .contextWrite(context -> context.putAll(contextView))
-                                        .subscribe(
-                                                null,
-                                                error -> log.error("Аспект: не удалось асинхронно записать использование LLM.", error)
-                                        );
-                            }
-                    });
+                return Flux.usingWhen(
+                        Mono.just(lastResponseRef),
+                        reference -> chatResponseFlux.doOnNext(reference::set),
+                        reference -> trackLastResponse(modelName, reference, contextView),
+                        (reference, error) -> trackLastResponse(modelName, reference, contextView),
+                        reference -> trackLastResponse(modelName, reference, contextView)
+                );
             });
         }
         return returnValue;
@@ -113,5 +107,20 @@ public class LlmGatewayAspect {
                     .onErrorResume(error -> Mono.empty());
         }
         return Mono.empty();
+    }
+
+    private Mono<Void> trackLastResponse(
+            String modelName,
+            AtomicReference<ChatResponse> lastResponseRef,
+            reactor.util.context.ContextView contextView
+    ) {
+        ChatResponse lastResponse = lastResponseRef.get();
+        if (lastResponse == null
+                || lastResponse.getMetadata() == null
+                || lastResponse.getMetadata().getUsage() == null) {
+            return Mono.empty();
+        }
+        return track(modelName, new LlmResponse(null, lastResponse.getMetadata().getUsage(), null))
+                .contextWrite(context -> context.putAll(contextView));
     }
 }

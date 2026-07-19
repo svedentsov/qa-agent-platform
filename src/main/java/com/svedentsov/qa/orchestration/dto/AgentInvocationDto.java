@@ -13,37 +13,37 @@ import java.util.List;
  */
 @Schema(description = "Агент, выбранный в поле ввода чата. Пользовательские агенты передают инструкции времени выполнения из конструктора.")
 public record AgentInvocationDto(
-        @Schema(description = "Локальный идентификатор пользовательского агента на клиенте")
-        @Size(max = 120)
-        String id,
+    @Schema(description = "Локальный идентификатор пользовательского агента на клиенте")
+    @Size(max = 120)
+    String id,
 
-        @Schema(description = "Отображаемое имя агента")
-        @Size(max = 120)
-        String name,
+    @Schema(description = "Отображаемое имя агента")
+    @Size(max = 120)
+    String name,
 
-        @Schema(description = "Описание агента")
-        @Size(max = 500)
-        String description,
+    @Schema(description = "Описание агента")
+    @Size(max = 500)
+    String description,
 
-        @Schema(description = "Промпт или инструкции пользовательского агента")
-        @Size(max = 20_000)
-        String prompt,
+    @Schema(description = "Промпт или инструкции пользовательского агента")
+    @Size(max = 20_000)
+    String prompt,
 
-        @Schema(description = "Предпочитаемая модель для этого агента")
-        @Size(max = 120)
-        String modelName,
+    @Schema(description = "Предпочитаемая модель для этого агента")
+    @Size(max = 120)
+    String modelName,
 
-        @Schema(description = "Навыки, прикрепленные к этому пользовательскому агенту")
-        @Valid
-        @Size(max = 20)
-        List<SkillInvocationDto> skills,
+    @Schema(description = "Навыки, прикрепленные к этому пользовательскому агенту")
+    @Valid
+    @Size(max = 20)
+    List<SkillInvocationDto> skills,
 
-        @Schema(description = "Сохраненные идентификаторы навыков, выбранные для этого агента")
-        @Size(max = 20)
-        List<@Size(max = 120) String> skillIds,
+    @Schema(description = "Сохраненные идентификаторы навыков, выбранные для этого агента")
+    @Size(max = 20)
+    List<@Size(max = 120) String> skillIds,
 
-        @Schema(description = "Признак того, что упоминание пришло из конструктора или локального каталога пользовательских агентов")
-        Boolean custom
+    @Schema(description = "Признак того, что упоминание пришло из конструктора или локального каталога пользовательских агентов")
+    Boolean custom
 ) {
     public AgentInvocationDto {
         skills = immutableList(skills);
@@ -51,13 +51,13 @@ public record AgentInvocationDto(
     }
 
     public AgentInvocationDto(
-            String id,
-            String name,
-            String description,
-            String prompt,
-            String modelName,
-            List<SkillInvocationDto> skills,
-            Boolean custom
+        String id,
+        String name,
+        String description,
+        String prompt,
+        String modelName,
+        List<SkillInvocationDto> skills,
+        Boolean custom
     ) {
         this(id, name, description, prompt, modelName, skills, List.of(), custom);
     }

@@ -4,6 +4,10 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.shared.metrics.MetricService;
 import com.svedentsov.qa.shared.task.TaskNotFoundException;
+import com.svedentsov.qa.shared.task.BusySessionException;
+import com.svedentsov.qa.orchestration.runtime.admission.RuntimeAdmissionRejectedException;
+import com.svedentsov.qa.orchestration.runtime.admission.RuntimeAdmissionRejectionReason;
+import com.svedentsov.qa.assistant.contract.AssistantErrorCode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.web.reactive.error.ErrorWebExceptionHandler;
@@ -24,6 +28,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.concurrent.CancellationException;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Component
@@ -48,11 +53,20 @@ public class GlobalExceptionHandler implements ErrorWebExceptionHandler {
         }
 
         ProblemDetail problemDetail = createProblemDetailForException(ex);
+        AssistantErrorCode errorCode = errorCode(ex, problemDetail.getStatus());
+        String diagnosticReference = "http-error-" + UUID.randomUUID();
+        problemDetail.setProperty("code", errorCode.name());
+        problemDetail.setProperty("category", errorCode.category());
+        problemDetail.setProperty("retryable", errorCode.retryable());
+        problemDetail.setProperty("diagnosticReference", diagnosticReference);
 
         if (problemDetail.getStatus() >= 500) {
-            log.error("Произошла внутренняя ошибка сервера ({}):", problemDetail.getTitle(), ex);
+            log.error("Произошла внутренняя ошибка сервера ({}), diagnosticReference={}:",
+                    problemDetail.getTitle(), diagnosticReference, ex);
         } else if (!isClientAbortException(ex)) {
-            log.warn("Ошибка обработки запроса ({}): {}", problemDetail.getTitle(), ex.getMessage());
+            StackTraceElement origin = ex.getStackTrace().length == 0 ? null : ex.getStackTrace()[0];
+            log.warn("Ошибка обработки запроса ({}), failureType={}, failureOrigin={}, diagnosticReference={}",
+                    problemDetail.getTitle(), ex.getClass().getName(), origin, diagnosticReference);
         } else {
             log.info("Клиент разорвал соединение: {}", ex.getMessage());
             return Mono.empty();
@@ -83,17 +97,28 @@ public class GlobalExceptionHandler implements ErrorWebExceptionHandler {
             return createProblemDetail(HttpStatus.BAD_REQUEST, "Некорректное тело запроса", "Ошибка валидации: " + errors);
         }
         if (ex instanceof ResponseStatusException e) {
-            String reason = firstNonBlank(e.getReason(), "Ошибка запроса.");
+            String reason = e.getStatusCode().is5xxServerError()
+                    ? "Внутренняя ошибка сервера. Используйте diagnostic reference для обращения к журналу."
+                    : firstNonBlank(e.getReason(), "Ошибка запроса.");
             return createProblemDetail(e.getStatusCode(), reason, reason);
         }
         if (ex instanceof AccessDeniedException e) {
-            return createProblemDetail(HttpStatus.FORBIDDEN, "Доступ запрещен", e.getMessage());
+            return createProblemDetail(HttpStatus.FORBIDDEN, "Доступ запрещен", "Недостаточно полномочий для операции.");
         }
         if (ex instanceof PromptInjectionException e) {
-            return createProblemDetail(HttpStatus.UNPROCESSABLE_ENTITY, "Обнаружена инъекция промпта", e.getMessage());
+            return createProblemDetail(HttpStatus.UNPROCESSABLE_ENTITY, "Обнаружена инъекция промпта", "Запрос отклонён политикой безопасности.");
         }
         if (ex instanceof QuotaExceededException e) {
-            return createProblemDetail(HttpStatus.TOO_MANY_REQUESTS, "Квота исчерпана", e.getMessage());
+            return createProblemDetail(HttpStatus.TOO_MANY_REQUESTS, "Квота исчерпана", "Лимит операций исчерпан. Повторите попытку позднее.");
+        }
+        if (ex instanceof PayloadTooLargeException e) {
+            ProblemDetail problemDetail = createProblemDetail(
+                    HttpStatus.PAYLOAD_TOO_LARGE,
+                    "Файл слишком большой",
+                    "Размер файла превышает допустимый лимит."
+            );
+            problemDetail.setProperty("maxBytes", e.getMaxBytes());
+            return problemDetail;
         }
         if (ex instanceof RetrievalException e) {
             return createProblemDetail(HttpStatus.SERVICE_UNAVAILABLE, "Ошибка сервиса извлечения", "Сервис извлечения документов временно недоступен.");
@@ -105,26 +130,54 @@ public class GlobalExceptionHandler implements ErrorWebExceptionHandler {
             return createProblemDetail(HttpStatus.BAD_GATEWAY, "Ошибка ответа ИИ-сервиса", "Ошибка при обработке ответа от нижестоящего ИИ-сервиса.");
         }
         if (ex instanceof ResourceNotFoundException e) {
-            return createProblemDetail(HttpStatus.NOT_FOUND, "Ресурс не найден", e.getMessage());
+            return createProblemDetail(HttpStatus.NOT_FOUND, "Ресурс не найден", "Запрошенный ресурс не найден.");
         }
         if (ex instanceof NotFoundException e) {
-            return createProblemDetail(HttpStatus.NOT_FOUND, "Не найдено", e.getMessage());
+            return createProblemDetail(HttpStatus.NOT_FOUND, "Не найдено", "Запрошенный ресурс не найден.");
         }
         if (ex instanceof TaskNotFoundException e) {
-            return createProblemDetail(HttpStatus.NOT_FOUND, "Задача не найдена", e.getMessage());
+            return createProblemDetail(HttpStatus.NOT_FOUND, "Задача не найдена", "Запрошенная задача не найдена.");
+        }
+        if (ex instanceof BusySessionException e) {
+            return createProblemDetail(
+                    HttpStatus.CONFLICT,
+                    "Сессия занята",
+                    "Сессия уже выполняет активную задачу. Повторите запрос после её завершения."
+            );
+        }
+        if (ex instanceof RuntimeAdmissionRejectedException e) {
+            if (e.reason() == RuntimeAdmissionRejectionReason.SESSION_BUSY
+                    || e.reason() == RuntimeAdmissionRejectionReason.GLOBAL_CAPACITY_EXCEEDED
+                    || e.reason() == RuntimeAdmissionRejectionReason.TENANT_CAPACITY_EXCEEDED
+                    || e.reason() == RuntimeAdmissionRejectionReason.PRINCIPAL_CAPACITY_EXCEEDED
+                    || e.reason() == RuntimeAdmissionRejectionReason.WORK_ALREADY_ACTIVE) {
+                return createProblemDetail(
+                        HttpStatus.CONFLICT,
+                        "Выполнение временно занято",
+                        "Для операции сейчас нет свободного места выполнения. Повторите запрос позднее."
+                );
+            }
+            if (e.reason() == RuntimeAdmissionRejectionReason.CAPACITY_POLICY_MISMATCH) {
+                return createProblemDetail(
+                        HttpStatus.SERVICE_UNAVAILABLE,
+                        "Конфигурация выполнения рассогласована",
+                        "Экземпляры сервиса используют несовместимые ограничения выполнения."
+                );
+            }
+            return createProblemDetail(
+                    HttpStatus.BAD_REQUEST,
+                    "Недостаточно данных для выполнения",
+                    "Запрос не содержит доверенной области выполнения."
+            );
         }
         if (ex instanceof IllegalArgumentException e) {
-            String message = e.getMessage();
-            if (message != null && message.toLowerCase().contains("не найден")) {
-                return createProblemDetail(HttpStatus.NOT_FOUND, "Ресурс не найден", message);
-            }
-            return createProblemDetail(HttpStatus.BAD_REQUEST, "Некорректный запрос", message != null ? message : "Некорректный запрос.");
+            return createProblemDetail(HttpStatus.BAD_REQUEST, "Некорректный запрос", "Параметры запроса недопустимы.");
         }
         if (ex instanceof OptimisticLockingFailureException e) {
             return createProblemDetail(HttpStatus.CONFLICT, "Одновременное изменение", "Не удалось выполнить операцию из-за одновременного изменения данных. Пожалуйста, повторите попытку.");
         }
         if (ex instanceof IllegalStateException e) {
-            return createProblemDetail(HttpStatus.BAD_REQUEST, "Недопустимый переход состояния", e.getMessage());
+            return createProblemDetail(HttpStatus.BAD_REQUEST, "Недопустимый переход состояния", "Операция недопустима в текущем состоянии ресурса.");
         }
         if (ex instanceof GitOperationException e) {
             return createProblemDetail(HttpStatus.SERVICE_UNAVAILABLE, "Git-репозиторий недоступен", "Не удалось выполнить операцию с Git-репозиторием. Проверьте URL и учетные данные.");
@@ -147,6 +200,35 @@ public class GlobalExceptionHandler implements ErrorWebExceptionHandler {
             return true;
         }
         return ex.getCause() != null && (ex.getCause() instanceof CancellationException || ex.getCause() instanceof IOException);
+    }
+
+    private AssistantErrorCode errorCode(Throwable error, int status) {
+        if (error instanceof PayloadTooLargeException) {
+            return AssistantErrorCode.PAYLOAD_TOO_LARGE;
+        }
+        if (error instanceof AccessDeniedException || status == 401 || status == 403) {
+            return AssistantErrorCode.AUTHORIZATION;
+        }
+        if (error instanceof PromptInjectionException || status == 422) {
+            return AssistantErrorCode.POLICY_DENIED;
+        }
+        if (error instanceof OptimisticLockingFailureException || status == 409) {
+            return AssistantErrorCode.CONFLICT;
+        }
+        if (error instanceof RetrievalException || error instanceof GitOperationException
+                || error instanceof OllamaUnavailableException || status == 503) {
+            return AssistantErrorCode.DEPENDENCY_UNAVAILABLE;
+        }
+        if (error instanceof GenerationException || error instanceof ProcessingException || status == 502) {
+            return AssistantErrorCode.PROVIDER_FAILURE;
+        }
+        if (status == 408 || status == 504) {
+            return AssistantErrorCode.TIMEOUT;
+        }
+        if (status >= 500) {
+            return AssistantErrorCode.INTERNAL_FAILURE;
+        }
+        return AssistantErrorCode.VALIDATION;
     }
 
     private String firstNonBlank(String value, String fallback) {

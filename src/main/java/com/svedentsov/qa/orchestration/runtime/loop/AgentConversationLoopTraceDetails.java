@@ -28,11 +28,11 @@ final record AgentConversationLoopTraceDetails(
         approvalId = safeNullableText(approvalId);
     }
 
-    static AgentConversationLoopTraceDetails controlledStop(String answer, String rationale) {
+    static AgentConversationLoopTraceDetails controlledStop(String answer) {
         return new AgentConversationLoopTraceDetails(
                 length(answer),
                 true,
-                safeText(rationale),
+                null,
                 null,
                 null,
                 null,
@@ -135,10 +135,6 @@ final record AgentConversationLoopTraceDetails(
 
     private static int length(String value) {
         return value == null ? 0 : value.length();
-    }
-
-    private static String safeText(String value) {
-        return value == null ? "" : AgentRuntimeRedactor.redactText(value);
     }
 
     private static String safeNullableText(String value) {

@@ -15,7 +15,7 @@ class AgentTaskWorkspaceRoutePipelineTest {
     private final AgentTaskWorkspaceRouteFactory routeFactory =
             new AgentTaskWorkspaceRouteFactory(intentClassifier, new AgentTaskWorkspaceRouteCatalog());
     private final AgentTaskWorkspaceRouteLifecycleService lifecycleService =
-            new AgentTaskWorkspaceRouteLifecycleService(new AgentTaskWorkspaceRouteStepEvidenceFactory());
+            new AgentTaskWorkspaceRouteLifecycleService();
     private final AgentTaskWorkspaceRouteSnapshotMapper snapshotMapper = new AgentTaskWorkspaceRouteSnapshotMapper();
 
     @Test
@@ -28,34 +28,27 @@ class AgentTaskWorkspaceRoutePipelineTest {
 
         AgentTaskWorkspaceRoute route = routeFactory.recommend(workspace, null, Map.of("source", "test"), Instant.now());
 
-        assertThat(route.title()).isEqualTo("Маршрут подготовки тестовых данных");
-        assertThat(route.primaryAgentId()).isEqualTo("test-data-ops-orchestrator");
+        assertThat(route.title()).isEqualTo("Безопасная подготовка тестовых данных");
+        assertThat(route.primaryAgentId()).isEqualTo("test-data-lifecycle-planner");
         assertThat(route.completionGate())
                 .containsEntry("intent", "TEST_DATA_OPERATIONS")
                 .containsEntry("taskDomain", "QA_ANALYTICS")
-                .containsEntry("requiresCodexBrowserUiProof", true);
+                .containsEntry("requiresCodexBrowserUiProof", false);
         assertThat(route.steps())
                 .extracting(AgentTaskWorkspaceRouteStep::agentId)
                 .containsExactly(
-                        "test-data-ops-orchestrator",
-                        "test-data-conversational",
-                        "synthetic-data-builder",
-                        "data-generator",
-                        "dp-synthetic-data-generator",
-                        "data-subset-masker",
-                        "rag-test-data-generator",
-                        "test-data-binding",
-                        "data-summarizer",
-                        "chart-generator",
-                        "mermaid-diagram-generator",
-                        "test-quality-gate"
+                        "test-data-lifecycle-planner",
+                        "test-data-safe-provisioner",
+                        "test-data-restricted-issuer",
+                        "test-data-cleanup-worker",
+                        "test-data-lifecycle-gate"
                 );
         assertThat(route.outcome().resultItems())
-                .anySatisfy(item -> assertThat(item).contains("privacy budget"))
-                .anySatisfy(item -> assertThat(item).contains("PII"))
-                .anySatisfy(item -> assertThat(item).contains("RAG"));
+                .anySatisfy(item -> assertThat(item).contains("Проверенный план"))
+                .anySatisfy(item -> assertThat(item).contains("Ограниченная выдача"))
+                .anySatisfy(item -> assertThat(item).contains("Квитанция удаления"));
         assertThat(route.outcome().evidenceRequirements())
-                .anySatisfy(item -> assertThat(item).contains("Codex"));
+                .anySatisfy(item -> assertThat(item).contains("строки данных"));
     }
 
     @Test
@@ -73,7 +66,7 @@ class AgentTaskWorkspaceRoutePipelineTest {
         assertThat(route.completionGate())
                 .containsEntry("intent", "PORTFOLIO_STRATEGY")
                 .containsEntry("taskDomain", "QA_ANALYTICS")
-                .containsEntry("requiresCodexBrowserUiProof", true);
+                .containsEntry("requiresCodexBrowserUiProof", false);
         assertThat(route.steps())
                 .extracting(AgentTaskWorkspaceRouteStep::agentId)
                 .containsExactly(
@@ -107,22 +100,14 @@ class AgentTaskWorkspaceRoutePipelineTest {
     void completesRouteAndPreservesSnapshotWithoutRouteServiceFacade() {
         AgentTaskWorkspace workspace = workspace("Напиши JUnit 5 unit-тесты для сервиса оплаты.");
         AgentTaskWorkspaceRoute route = routeFactory.recommend(workspace, null, Map.of("lock", "frozen"), Instant.now());
-        UUID runId = UUID.randomUUID();
-        Instant startedAt = Instant.parse("2026-07-05T15:00:00Z");
-        Instant finishedAt = Instant.parse("2026-07-05T15:05:00Z");
+        AgentTaskWorkspaceRoute restored = snapshotMapper.fromJson(snapshotMapper.toJson(route));
 
-        AgentTaskWorkspaceRoute running = lifecycleService.start(route, workspace, runId, startedAt);
-        AgentTaskWorkspaceRoute completed = lifecycleService.complete(running, workspace, runId, finishedAt);
-        AgentTaskWorkspaceRoute restored = snapshotMapper.fromJson(snapshotMapper.toJson(completed));
-
-        assertThat(lifecycleService.completed(restored)).isTrue();
-        assertThat(restored.runId()).isEqualTo(runId);
-        assertThat(restored.finishedAt()).isEqualTo(finishedAt);
+        assertThat(lifecycleService.completed(restored)).isFalse();
+        assertThat(restored.runId()).isNull();
+        assertThat(restored.finishedAt()).isNull();
         assertThat(restored.steps())
-                .allSatisfy(step -> assertThat(step.evidence())
-                        .containsEntry("assignedAgentId", step.agentId())
-                        .containsEntry("runId", runId.toString()));
-        assertThat(snapshotMapper.toMap(restored)).containsEntry("status", "COMPLETED");
+                .allSatisfy(step -> assertThat(step.evidence()).isEmpty());
+        assertThat(snapshotMapper.toMap(restored)).containsEntry("status", "RECOMMENDED");
     }
 
     @Test

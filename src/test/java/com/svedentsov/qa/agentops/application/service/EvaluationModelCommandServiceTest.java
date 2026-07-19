@@ -36,6 +36,8 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static com.svedentsov.qa.agentops.application.service.AgentOpsActorTestFixture.ACTOR_ID;
+import static com.svedentsov.qa.agentops.application.service.AgentOpsActorTestFixture.authenticatedActorResolver;
 
 @ExtendWith(MockitoExtension.class)
 class EvaluationModelCommandServiceTest {
@@ -78,7 +80,7 @@ class EvaluationModelCommandServiceTest {
                 ruleRepository,
                 validationService,
                 auditService,
-                new AgentOpsActorResolver(new com.svedentsov.qa.shared.security.SecurityContextAccessor("qa-test")),
+                authenticatedActorResolver(),
                 validationRunService,
                 metricsHubSnapshotService,
                 jsonService,
@@ -106,7 +108,7 @@ class EvaluationModelCommandServiceTest {
                 .errors(List.of("Сумма весов включенных метрик должна быть 100.000%"))
                 .warnings(List.of())
                 .build()));
-        when(validationRunService.recordValidation(any(), isNull())).thenReturn(Mono.empty());
+        when(validationRunService.recordValidation(any(), eq(ACTOR_ID))).thenReturn(Mono.empty());
 
         StepVerifier.create(service.publish(versionId))
                 .expectErrorMatches(error ->
@@ -118,7 +120,7 @@ class EvaluationModelCommandServiceTest {
     }
 
     @Test
-    void shouldRecordValidationWithRequestedActor() {
+    void shouldRecordValidationWithAuthenticatedActorAndIgnoreRequestedActor() {
         UUID versionId = UUID.randomUUID();
         EvaluationModelValidationResponse validation = EvaluationModelValidationResponse.builder()
                 .modelVersionId(versionId)
@@ -128,13 +130,13 @@ class EvaluationModelCommandServiceTest {
                 .warnings(List.of())
                 .build();
         when(validationService.validate(versionId)).thenReturn(Mono.just(validation));
-        when(validationRunService.recordValidation(validation, "qa-owner")).thenReturn(Mono.empty());
+        when(validationRunService.recordValidation(validation, ACTOR_ID)).thenReturn(Mono.empty());
 
-        StepVerifier.create(service.validate(versionId, "qa-owner"))
+        StepVerifier.create(service.validate(versionId, "spoofed-request-actor"))
                 .expectNext(validation)
                 .verifyComplete();
 
-        verify(validationRunService).recordValidation(validation, "qa-owner");
+        verify(validationRunService).recordValidation(validation, ACTOR_ID);
     }
 
     @Test
@@ -154,7 +156,7 @@ class EvaluationModelCommandServiceTest {
         when(versionRepository.findById(versionId)).thenReturn(Mono.just(version));
         when(versionRepository.save(any(AgentOpsEvaluationModelVersion.class)))
                 .thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
-        when(auditService.record(eq(null), eq("evaluation_model_version"), eq(versionId), eq("update_parameters"), eq("qa-owner"), any()))
+        when(auditService.record(eq(null), eq("evaluation_model_version"), eq(versionId), eq("update_parameters"), eq(ACTOR_ID), any()))
                 .thenReturn(Mono.empty());
         when(metricsHubSnapshotService.invalidateAll()).thenReturn(Mono.empty());
 
@@ -193,7 +195,7 @@ class EvaluationModelCommandServiceTest {
         when(versionRepository.findById(versionId)).thenReturn(Mono.just(version));
         when(versionRepository.save(any(AgentOpsEvaluationModelVersion.class)))
                 .thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
-        when(auditService.record(eq(null), eq("evaluation_model_version"), eq(versionId), eq("update_parameters"), eq("qa-owner"), any()))
+        when(auditService.record(eq(null), eq("evaluation_model_version"), eq(versionId), eq("update_parameters"), eq(ACTOR_ID), any()))
                 .thenReturn(Mono.empty());
         when(metricsHubSnapshotService.invalidateAll()).thenReturn(Mono.empty());
 
@@ -283,8 +285,8 @@ class EvaluationModelCommandServiceTest {
             return Flux.fromIterable(saved);
         });
         when(validationService.validate(versionId)).thenReturn(Mono.just(validation));
-        when(validationRunService.recordValidation(validation, "qa-owner")).thenReturn(Mono.empty());
-        when(auditService.record(eq(null), eq("evaluation_model_version"), eq(versionId), eq("update_group_rules"), eq("qa-owner"), any()))
+        when(validationRunService.recordValidation(validation, ACTOR_ID)).thenReturn(Mono.empty());
+        when(auditService.record(eq(null), eq("evaluation_model_version"), eq(versionId), eq("update_group_rules"), eq(ACTOR_ID), any()))
                 .thenReturn(Mono.empty());
 
         StepVerifier.create(service.updateGroupRules(versionId, EvaluationModelGroupRulesUpdateRequest.builder()
@@ -372,8 +374,8 @@ class EvaluationModelCommandServiceTest {
         when(ruleRepository.findByModelVersionIdOrderBySortOrderAsc(versionId)).thenReturn(Flux.just(hallucinationRule, latencyRule));
         when(ruleRepository.saveAll(any(Iterable.class))).thenAnswer(invocation -> Flux.fromIterable(invocation.getArgument(0)));
         when(validationService.validate(versionId)).thenReturn(Mono.just(validation));
-        when(validationRunService.recordValidation(validation, "qa-owner")).thenReturn(Mono.empty());
-        when(auditService.record(eq(null), eq("evaluation_model_version"), eq(versionId), eq("bulk_update_rules"), eq("qa-owner"), any()))
+        when(validationRunService.recordValidation(validation, ACTOR_ID)).thenReturn(Mono.empty());
+        when(auditService.record(eq(null), eq("evaluation_model_version"), eq(versionId), eq("bulk_update_rules"), eq(ACTOR_ID), any()))
                 .thenReturn(Mono.empty());
 
         StepVerifier.create(service.bulkUpdateRules(versionId, EvaluationModelRulesBulkUpdateRequest.builder()
@@ -444,8 +446,8 @@ class EvaluationModelCommandServiceTest {
         when(groupRuleRepository.findByModelVersionIdOrderBySortOrderAsc(versionId)).thenReturn(Flux.just(qualityRule, safetyRule));
         when(groupRuleRepository.saveAll(any(Iterable.class))).thenAnswer(invocation -> Flux.fromIterable(invocation.getArgument(0)));
         when(validationService.validate(versionId)).thenReturn(Mono.just(validation));
-        when(validationRunService.recordValidation(validation, "qa-owner")).thenReturn(Mono.empty());
-        when(auditService.record(eq(null), eq("evaluation_model_version"), eq(versionId), eq("bulk_update_group_rules"), eq("qa-owner"), any()))
+        when(validationRunService.recordValidation(validation, ACTOR_ID)).thenReturn(Mono.empty());
+        when(auditService.record(eq(null), eq("evaluation_model_version"), eq(versionId), eq("bulk_update_group_rules"), eq(ACTOR_ID), any()))
                 .thenReturn(Mono.empty());
 
         StepVerifier.create(service.bulkUpdateGroupRules(versionId, EvaluationModelGroupRulesBulkUpdateRequest.builder()

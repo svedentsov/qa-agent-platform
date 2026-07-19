@@ -1,16 +1,21 @@
 package com.svedentsov.qa.orchestration.runtime.api;
 
 import com.svedentsov.qa.orchestration.runtime.learning.AgentLearningCandidateService;
+import com.svedentsov.qa.orchestration.runtime.learning.AgentLearningCandidate;
 import com.svedentsov.qa.orchestration.runtime.learning.AgentLearningCandidateStatus;
 import com.svedentsov.qa.orchestration.runtime.learning.AgentLearningCandidateQuery;
 import com.svedentsov.qa.orchestration.runtime.learning.AgentLearningCandidateType;
 import com.svedentsov.qa.orchestration.runtime.learning.AgentLearningDiagnosticsService;
+import com.svedentsov.qa.orchestration.runtime.learning.AgentLearningDecisionRequest;
 import com.svedentsov.qa.orchestration.runtime.learning.AgentLearningEvaluationService;
 import com.svedentsov.qa.orchestration.runtime.learning.AgentLearningGateVerdict;
 import com.svedentsov.qa.orchestration.runtime.learning.AgentLearningPromotionRequest;
 import com.svedentsov.qa.orchestration.runtime.learning.AgentLearningPromotionService;
+import com.svedentsov.qa.orchestration.security.OrchestrationResourceScopeAuthorizer;
+import com.svedentsov.qa.shared.exception.AccessDeniedException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,6 +28,8 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.util.UUID;
+
+import static com.svedentsov.qa.orchestration.runtime.improvement.canary.CanaryContracts.*;
 
 /**
  * Описывает вложенный компонент Agent Learning Controller, используемый в контуре HTTP API agent runtime.
@@ -37,6 +44,7 @@ public class AgentLearningController {
     private final AgentLearningEvaluationService evaluationService;
     private final AgentLearningPromotionService promotionService;
     private final AgentLearningDiagnosticsService diagnosticsService;
+    private final OrchestrationResourceScopeAuthorizer scopeAuthorizer;
 
     @GetMapping("/diagnostics")
     @Operation(summary = "Get learning loop rollout flags, dashboard counters and alert hints")
@@ -69,19 +77,22 @@ public class AgentLearningController {
                 workspaceId,
                 sourceTrajectoryId,
                 limit
-        )).map(AgentLearningApiDtos.Candidate::from);
+        )).concatMap(candidate -> requireAccess(candidate)
+                        .thenReturn(candidate)
+                        .onErrorResume(AccessDeniedException.class, ignored -> Mono.empty()))
+                .map(AgentLearningApiDtos.Candidate::from);
     }
 
     @GetMapping("/candidates/{candidateId}")
     @Operation(summary = "Get agent learning candidate")
     public Mono<AgentLearningApiDtos.Candidate> getCandidate(@PathVariable UUID candidateId) {
-        return candidateService.get(candidateId).map(AgentLearningApiDtos.Candidate::from);
+        return authorizedCandidate(candidateId).map(AgentLearningApiDtos.Candidate::from);
     }
 
     @GetMapping("/candidates/{candidateId}/details")
     @Operation(summary = "Get redacted learning candidate details")
     public Mono<AgentLearningApiDtos.CandidateDetails> getCandidateDetails(@PathVariable UUID candidateId) {
-        return candidateService.get(candidateId).map(AgentLearningApiDtos.CandidateDetails::from);
+        return authorizedCandidate(candidateId).map(AgentLearningApiDtos.CandidateDetails::from);
     }
 
     @GetMapping("/candidates/{candidateId}/events")
@@ -90,7 +101,9 @@ public class AgentLearningController {
             @PathVariable UUID candidateId,
             @RequestParam(defaultValue = "100") int limit
     ) {
-        return candidateService.events(candidateId, limit).map(AgentLearningApiDtos.Event::from);
+        return authorizedCandidate(candidateId)
+                .thenMany(candidateService.events(candidateId, limit))
+                .map(AgentLearningApiDtos.Event::from);
     }
 
     @PostMapping("/candidates/{candidateId}/evaluate")
@@ -102,7 +115,8 @@ public class AgentLearningController {
         AgentLearningApiDtos.EvaluationRequest safe = request == null
                 ? new AgentLearningApiDtos.EvaluationRequest(null, null, null, null)
                 : request;
-        return evaluationService.evaluate(candidateId, safe.toServiceRequest())
+        return authorizedCandidate(candidateId)
+                .then(Mono.defer(() -> evaluationService.evaluate(candidateId, safe.toServiceRequest())))
                 .map(AgentLearningApiDtos.EvaluationRun::from);
     }
 
@@ -112,7 +126,9 @@ public class AgentLearningController {
             @PathVariable UUID candidateId,
             @RequestParam(defaultValue = "100") int limit
     ) {
-        return evaluationService.list(candidateId, limit).map(AgentLearningApiDtos.EvaluationRun::from);
+        return authorizedCandidate(candidateId)
+                .thenMany(evaluationService.list(candidateId, limit))
+                .map(AgentLearningApiDtos.EvaluationRun::from);
     }
 
     @PostMapping("/candidates/{candidateId}/promote")
@@ -121,10 +137,15 @@ public class AgentLearningController {
             @PathVariable UUID candidateId,
             @RequestBody(required = false) AgentLearningApiDtos.PromotionRequest request
     ) {
-        AgentLearningPromotionRequest serviceRequest = request == null
-                ? new AgentLearningPromotionRequest("agent-learning", "", null)
-                : request.toServiceRequest();
-        return promotionService.promote(candidateId, serviceRequest)
+        return Mono.deferContextual(contextView -> {
+            AgentLearningPromotionRequest serviceRequest = new AgentLearningPromotionRequest(
+                    AgentRuntimeApiSupport.authenticatedActor(contextView),
+                    request == null ? "" : request.reason(),
+                    request == null ? null : request.promotionMode()
+            );
+            return authorizedCandidate(candidateId)
+                    .then(Mono.defer(() -> promotionService.promote(candidateId, serviceRequest)));
+        })
                 .map(AgentLearningApiDtos.PromotionResponse::from);
     }
 
@@ -134,10 +155,15 @@ public class AgentLearningController {
             @PathVariable UUID candidateId,
             @RequestBody(required = false) AgentLearningApiDtos.PromotionRequest request
     ) {
-        AgentLearningPromotionRequest serviceRequest = request == null
-                ? new AgentLearningPromotionRequest("agent-learning", "", null)
-                : request.toServiceRequest();
-        return promotionService.rollback(candidateId, serviceRequest)
+        return Mono.deferContextual(contextView -> {
+            AgentLearningPromotionRequest serviceRequest = new AgentLearningPromotionRequest(
+                    AgentRuntimeApiSupport.authenticatedActor(contextView),
+                    request == null ? "" : request.reason(),
+                    request == null ? null : request.promotionMode()
+            );
+            return authorizedCandidate(candidateId)
+                    .then(Mono.defer(() -> promotionService.rollback(candidateId, serviceRequest)));
+        })
                 .map(AgentLearningApiDtos.PromotionResponse::from);
     }
 
@@ -147,10 +173,79 @@ public class AgentLearningController {
             @PathVariable UUID candidateId,
             @RequestBody(required = false) AgentLearningApiDtos.DecisionRequest request
     ) {
-        AgentLearningApiDtos.DecisionRequest safe = request == null
-                ? new AgentLearningApiDtos.DecisionRequest(null, null)
-                : request;
-        return candidateService.reject(candidateId, safe.toServiceRequest())
+        return Mono.deferContextual(contextView -> {
+            AgentLearningDecisionRequest serviceRequest = new AgentLearningDecisionRequest(
+                    AgentRuntimeApiSupport.authenticatedActor(contextView),
+                    request == null ? null : request.reason()
+            );
+            return authorizedCandidate(candidateId)
+                    .then(Mono.defer(() -> candidateService.reject(candidateId, serviceRequest)));
+        })
                 .map(AgentLearningApiDtos.Candidate::from);
+    }
+
+    @PostMapping("/canary/approvals/sign")
+    @Operation(summary = "Issue one server-verified signature for a reviewed canary")
+    public Mono<ApprovalSignature> signCanaryApproval(
+            @RequestBody PromotionApprovalClaim claim
+    ) {
+        return authorizedCandidate(claim.candidateId())
+                .then(Mono.defer(() -> promotionService.signCanaryApproval(claim)));
+    }
+
+    @PostMapping("/canary/plans")
+    @Operation(summary = "Start a reviewed canary from server-owned candidate and evaluation data")
+    public Mono<CanaryPlan> startCanary(@RequestBody StartCanaryCommand command) {
+        return authorizedCandidate(command.candidate().candidateId())
+                .then(Mono.defer(() -> promotionService.startCanary(command)));
+    }
+
+    @PostMapping("/canary/plans/{planId}/admissions/{exposureId}")
+    @Operation(summary = "Route the current trusted subject through a reviewed canary plan")
+    public Mono<ExposureReceipt> admitCanary(
+            @PathVariable UUID planId,
+            @PathVariable UUID exposureId
+    ) {
+        return authorizedPlan(planId)
+                .then(Mono.defer(() -> promotionService.admitCanary(planId, exposureId)));
+    }
+
+    @PostMapping("/canary/plans/{planId}/monitor/{monitoringId}")
+    @Operation(summary = "Evaluate recorded canary calls and automatically roll back on regression")
+    public Mono<MonitoringResult> monitorCanary(
+            @PathVariable UUID planId,
+            @PathVariable UUID monitoringId
+    ) {
+        return authorizedPlan(planId)
+                .then(Mono.defer(() -> promotionService.monitorCanary(planId, monitoringId)));
+    }
+
+    @PostMapping("/canary/emergency-stop")
+    @Operation(summary = "Persist an administrator emergency stop and roll back matching plans")
+    public Mono<EmergencyStopResult> emergencyStopCanary(
+            @Valid @RequestBody AgentLearningApiDtos.CanaryEmergencyStopRequest requested
+    ) {
+        Mono<Void> access = requested.target().scope() == EmergencyScope.GLOBAL
+                ? scopeAuthorizer.verifyGlobalScopeAllowed(true)
+                : scopeAuthorizer.verify(
+                        requested.target().tenantId(), requested.target().projectId(), null);
+        return access.then(Mono.defer(() -> promotionService.emergencyStopCanary(
+                requested.stopId(), requested.target(), requested.reason())));
+    }
+
+    private Mono<AgentLearningCandidate> authorizedCandidate(UUID candidateId) {
+        return candidateService.get(candidateId)
+                .flatMap(candidate -> requireAccess(candidate).thenReturn(candidate));
+    }
+
+    private Mono<CanaryPlan> authorizedPlan(UUID planId) {
+        return promotionService.canaryPlan(planId)
+                .flatMap(plan -> scopeAuthorizer
+                        .verify(plan.scope().tenantId(), plan.scope().projectId(), null)
+                        .thenReturn(plan));
+    }
+
+    private Mono<Void> requireAccess(AgentLearningCandidate candidate) {
+        return scopeAuthorizer.verify(candidate.getTenantId(), candidate.getProjectId(), candidate.getSessionId());
     }
 }

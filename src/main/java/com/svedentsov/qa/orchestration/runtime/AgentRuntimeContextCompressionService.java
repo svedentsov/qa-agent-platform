@@ -25,8 +25,8 @@ public class AgentRuntimeContextCompressionService {
             return AgentRuntimeContextCompression.empty();
         }
         List<MessageDto> history = request.history().stream()
-                .filter(message -> message != null && hasText(message.content()))
-                .toList();
+            .filter(message -> message != null && hasText(message.content()))
+            .toList();
         if (history.isEmpty()) {
             return AgentRuntimeContextCompression.empty();
         }
@@ -38,18 +38,18 @@ public class AgentRuntimeContextCompressionService {
         boolean compressed = !omitted.isEmpty() || originalCharCount > SOFT_CONTEXT_CHARS;
         String summary = compressed ? summarize(omitted.isEmpty() ? history : omitted) : "";
         List<AgentRuntimeMessageSummary> retainedMessages = retained.stream()
-                .map(message -> AgentRuntimeMessageSummary.from(message, MAX_MESSAGE_CHARS, "UNKNOWN"))
-                .toList();
+            .map(message -> AgentRuntimeMessageSummary.from(message, MAX_MESSAGE_CHARS, "UNKNOWN"))
+            .toList();
 
         return new AgentRuntimeContextCompression(
-                compressed,
-                history.size(),
-                retainedMessages.size(),
-                Math.max(0, history.size() - retainedMessages.size()),
-                originalCharCount,
-                summary.length(),
-                summary,
-                retainedMessages
+            compressed,
+            history.size(),
+            retainedMessages.size(),
+            Math.max(0, history.size() - retainedMessages.size()),
+            originalCharCount,
+            summary.length(),
+            summary,
+            retainedMessages
         );
     }
 
@@ -58,8 +58,8 @@ public class AgentRuntimeContextCompressionService {
             return "";
         }
         String joined = String.join("\n", messages.stream()
-                .map(message -> AgentRuntimeMessageSummary.from(message, MAX_MESSAGE_CHARS, "UNKNOWN").summaryLine())
-                .toList());
+            .map(message -> AgentRuntimeMessageSummary.from(message, MAX_MESSAGE_CHARS, "UNKNOWN").summaryLine())
+            .toList());
         return truncate(joined, MAX_SUMMARY_CHARS);
     }
 

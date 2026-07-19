@@ -41,6 +41,7 @@ export const TableToolbarButton = forwardRef<HTMLButtonElement, TableToolbarButt
     children,
     disabled,
     className = '',
+    'aria-label': ariaLabel,
     ...props
 }, ref) => {
     const buttonClass = [
@@ -57,6 +58,7 @@ export const TableToolbarButton = forwardRef<HTMLButtonElement, TableToolbarButt
             ref={ref}
             className={buttonClass}
             disabled={disabled}
+            aria-label={ariaLabel ?? (iconOnly ? tooltip : undefined)}
             {...props}
         >
             {icon}

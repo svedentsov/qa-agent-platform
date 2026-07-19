@@ -19,6 +19,10 @@ public enum AgentRuntimeDecisionType {
     DELEGATE_TASK,
     CALL_PIPELINE,
     DETERMINISTIC_COMMAND,
+    SOURCE_LIST,
+    SOURCE_RESOLVE,
+    SOURCE_READ,
+    SOURCE_SEARCH,
     CALL_RAG,
     CONTROLLED_STOP
 }

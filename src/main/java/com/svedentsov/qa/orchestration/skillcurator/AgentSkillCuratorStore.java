@@ -1,11 +1,12 @@
 package com.svedentsov.qa.orchestration.skillcurator;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.svedentsov.qa.orchestration.determinism.OrchestrationIdSource;
+import com.svedentsov.qa.orchestration.improvement.codec.ImprovementJsonCodec;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.data.r2dbc.core.R2dbcEntityTemplate;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Flux;
@@ -33,49 +34,50 @@ class AgentSkillCuratorStore {
     private final R2dbcEntityTemplate entityTemplate;
     private final ObjectMapper objectMapper;
     private final Clock clock;
+    private final OrchestrationIdSource idSource;
 
     Mono<AgentSkillCandidate> saveCandidate(AgentSkillCandidate candidate) {
         AgentSkillCandidateEntity entity = toEntity(candidate);
         return candidateRepository.existsById(entity.getId())
-                .flatMap(exists -> exists
-                        ? candidateRepository.save(entity)
-                        : entityTemplate.insert(AgentSkillCandidateEntity.class).using(entity))
-                .map(this::toDomain);
+            .flatMap(exists -> exists
+                ? candidateRepository.save(entity)
+                : entityTemplate.insert(AgentSkillCandidateEntity.class).using(entity))
+            .map(this::toDomain);
     }
 
     Mono<AgentSkillProposal> saveProposal(AgentSkillProposal proposal) {
         AgentSkillProposalEntity entity = toEntity(proposal);
         return proposalRepository.existsById(entity.getId())
-                .flatMap(exists -> exists
-                        ? proposalRepository.save(entity)
-                        : entityTemplate.insert(AgentSkillProposalEntity.class).using(entity))
-                .map(this::toDomain);
+            .flatMap(exists -> exists
+                ? proposalRepository.save(entity)
+                : entityTemplate.insert(AgentSkillProposalEntity.class).using(entity))
+            .map(this::toDomain);
     }
 
     Mono<AgentSkillCandidate> getCandidate(UUID candidateId) {
         return candidateRepository.findById(candidateId)
-                .map(this::toDomain)
-                .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND, "Candidate not found: " + candidateId)));
+            .map(this::toDomain)
+            .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND, "Candidate not found: " + candidateId)));
     }
 
     Mono<AgentSkillProposal> getProposal(UUID proposalId) {
         return proposalRepository.findById(proposalId)
-                .map(this::toDomain)
-                .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND, "Proposal not found: " + proposalId)));
+            .map(this::toDomain)
+            .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND, "Proposal not found: " + proposalId)));
     }
 
     Flux<AgentSkillCandidate> listCandidates(CandidateStatus status, int limit) {
         int safeLimit = Math.max(1, Math.min(limit, 200));
         Flux<AgentSkillCandidateEntity> entities = status == null
-                ? candidateRepository.findAllByOrderByCreatedAtDesc()
-                : candidateRepository.findByStatusOrderByCreatedAtDesc(status.name());
+            ? candidateRepository.findAllByOrderByCreatedAtDesc()
+            : candidateRepository.findByStatusOrderByCreatedAtDesc(status.name());
         return entities.take(safeLimit).map(this::toDomain);
     }
 
     Flux<AgentSkillProposal> listProposals(ProposalStatus status, ProposalAction action, int limit) {
         int safeLimit = Math.max(1, Math.min(limit, 200));
         return proposalRepository.search(status == null ? null : status.name(), action == null ? null : action.name(), safeLimit)
-                .map(this::toDomain);
+            .map(this::toDomain);
     }
 
     Mono<Boolean> hasOpenProposalForTarget(UUID targetSkillId) {
@@ -87,14 +89,14 @@ class AgentSkillCuratorStore {
 
     Mono<Map<String, Long>> candidateCountsByStatus() {
         return candidateRepository.countByStatus()
-                .collectMap(StatusCountRow::status, row -> row.count() == null ? 0L : row.count())
-                .map(this::orderedCounts);
+            .collectMap(StatusCountRow::status, row -> row.count() == null ? 0L : row.count())
+            .map(this::orderedCounts);
     }
 
     Mono<Map<String, Long>> proposalCountsByStatus() {
         return proposalRepository.countByStatus()
-                .collectMap(StatusCountRow::status, row -> row.count() == null ? 0L : row.count())
-                .map(this::orderedCounts);
+            .collectMap(StatusCountRow::status, row -> row.count() == null ? 0L : row.count())
+            .map(this::orderedCounts);
     }
 
     Mono<Long> duplicateRiskProposalCount() {
@@ -103,7 +105,7 @@ class AgentSkillCuratorStore {
 
     Mono<Void> audit(String eventType, UUID candidateId, UUID proposalId, String actor, Map<String, Object> details) {
         AgentSkillCuratorAuditEvent event = new AgentSkillCuratorAuditEvent();
-        event.setId(UUID.randomUUID());
+        event.setId(idSource.next("skill-curator-audit"));
         event.setEventType(SkillCuratorCollections.text(eventType));
         event.setCandidateId(candidateId);
         event.setProposalId(proposalId);
@@ -143,20 +145,20 @@ class AgentSkillCuratorStore {
 
     private AgentSkillCandidate toDomain(AgentSkillCandidateEntity entity) {
         return new AgentSkillCandidate(
-                entity.getId(),
-                entity.getTitle(),
-                entity.getSummary(),
-                entity.getProposedBody(),
-                enumValue(CandidateSource.class, entity.getSource(), CandidateSource.RUNTIME_TRAJECTORY),
-                enumValue(CandidateStatus.class, entity.getStatus(), CandidateStatus.EXTRACTED),
-                fromJson(entity.getProposedScopeJson(), SkillScope.class, SkillScope.workspace("", "general", java.util.Set.of(), java.util.Set.of())),
-                fromJson(entity.getEvidenceJson(), SkillEvidence.class, null),
-                fromJson(entity.getSafetyJson(), SkillSafetyAssessment.class, null),
-                fromJson(entity.getDuplicatesJson(), SkillDuplicateAssessment.class, null),
-                fromJson(entity.getScoreJson(), SkillQualityScore.class, null),
-                fromJson(entity.getMetadataJson(), MAP_TYPE, Map.of()),
-                entity.getCreatedAt(),
-                entity.getUpdatedAt()
+            entity.getId(),
+            entity.getTitle(),
+            entity.getSummary(),
+            entity.getProposedBody(),
+            enumValue(CandidateSource.class, entity.getSource(), CandidateSource.RUNTIME_TRAJECTORY),
+            enumValue(CandidateStatus.class, entity.getStatus(), CandidateStatus.EXTRACTED),
+            fromJson(entity.getProposedScopeJson(), SkillScope.class, SkillScope.workspace("", "general", java.util.Set.of(), java.util.Set.of())),
+            fromJson(entity.getEvidenceJson(), SkillEvidence.class, null),
+            fromJson(entity.getSafetyJson(), SkillSafetyAssessment.class, null),
+            fromJson(entity.getDuplicatesJson(), SkillDuplicateAssessment.class, null),
+            fromJson(entity.getScoreJson(), SkillQualityScore.class, null),
+            fromJson(entity.getMetadataJson(), MAP_TYPE, Map.of()),
+            entity.getCreatedAt(),
+            entity.getUpdatedAt()
         );
     }
 
@@ -192,59 +194,41 @@ class AgentSkillCuratorStore {
 
     private AgentSkillProposal toDomain(AgentSkillProposalEntity entity) {
         return new AgentSkillProposal(
-                entity.getId(),
-                entity.getCandidateId(),
-                enumValue(ProposalAction.class, entity.getAction(), ProposalAction.CREATE),
-                entity.getTargetSkillId(),
-                entity.getTargetSkillVersionId(),
-                entity.getTargetSkillSlug(),
-                entity.getTitle(),
-                entity.getSummary(),
-                entity.getProposedSkillMd(),
-                entity.getDiffText(),
-                enumValue(ProposalStatus.class, entity.getStatus(), ProposalStatus.DRAFT),
-                fromJson(entity.getScoreJson(), SkillQualityScore.class, null),
-                fromJson(entity.getReviewJson(), SkillReviewDecision.class, SkillReviewDecision.empty()),
-                fromJson(entity.getProvenanceJson(), SkillProvenance.class, null),
-                fromJson(entity.getSafetyJson(), SkillSafetyAssessment.class, null),
-                fromJson(entity.getDuplicatesJson(), SkillDuplicateAssessment.class, null),
-                entity.getFinalSkillId(),
-                entity.getFinalSkillVersionId(),
-                fromJson(entity.getMetadataJson(), MAP_TYPE, Map.of()),
-                entity.getCreatedAt(),
-                entity.getUpdatedAt(),
-                entity.getAppliedAt()
+            entity.getId(),
+            entity.getCandidateId(),
+            enumValue(ProposalAction.class, entity.getAction(), ProposalAction.CREATE),
+            entity.getTargetSkillId(),
+            entity.getTargetSkillVersionId(),
+            entity.getTargetSkillSlug(),
+            entity.getTitle(),
+            entity.getSummary(),
+            entity.getProposedSkillMd(),
+            entity.getDiffText(),
+            enumValue(ProposalStatus.class, entity.getStatus(), ProposalStatus.DRAFT),
+            fromJson(entity.getScoreJson(), SkillQualityScore.class, null),
+            fromJson(entity.getReviewJson(), SkillReviewDecision.class, SkillReviewDecision.empty()),
+            fromJson(entity.getProvenanceJson(), SkillProvenance.class, null),
+            fromJson(entity.getSafetyJson(), SkillSafetyAssessment.class, null),
+            fromJson(entity.getDuplicatesJson(), SkillDuplicateAssessment.class, null),
+            entity.getFinalSkillId(),
+            entity.getFinalSkillVersionId(),
+            fromJson(entity.getMetadataJson(), MAP_TYPE, Map.of()),
+            entity.getCreatedAt(),
+            entity.getUpdatedAt(),
+            entity.getAppliedAt()
         );
     }
 
     private String toJson(Object value) {
-        try {
-            return objectMapper.writeValueAsString(value == null ? Map.of() : value);
-        } catch (JsonProcessingException error) {
-            throw new IllegalArgumentException("Failed to serialize skill curator JSON", error);
-        }
+        return ImprovementJsonCodec.write(value, objectMapper);
     }
 
     private <T> T fromJson(String json, Class<T> type, T fallback) {
-        if (json == null || json.isBlank() || "{}".equals(json.trim())) {
-            return fallback;
-        }
-        try {
-            return objectMapper.readValue(json, type);
-        } catch (JsonProcessingException error) {
-            return fallback;
-        }
+        return ImprovementJsonCodec.read(json, type, fallback, objectMapper);
     }
 
     private <T> T fromJson(String json, TypeReference<T> type, T fallback) {
-        if (json == null || json.isBlank() || "{}".equals(json.trim())) {
-            return fallback;
-        }
-        try {
-            return objectMapper.readValue(json, type);
-        } catch (JsonProcessingException error) {
-            return fallback;
-        }
+        return ImprovementJsonCodec.read(json, type, fallback, objectMapper);
     }
 
     private <T extends Enum<T>> T enumValue(Class<T> type, String value, T fallback) {

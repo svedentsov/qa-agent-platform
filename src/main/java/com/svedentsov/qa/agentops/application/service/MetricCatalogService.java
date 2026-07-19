@@ -125,7 +125,8 @@ public class MetricCatalogService {
     public Mono<MetricGroupResponse> createGroup(MetricGroupUpsertRequest request) {
         validateGroupRequired(request);
         String code = normalizeCode(request.code());
-        return groupRepository.findByCode(code)
+        return actorResolver.resolve(request.changedBy())
+                .flatMap(actor -> groupRepository.findByCode(code)
                 .flatMap(existing -> Mono.<AgentOpsMetricGroup>error(new IllegalArgumentException("Metric group code already exists: " + code)))
                 .switchIfEmpty(Mono.defer(() -> {
                     AgentOpsMetricGroup group = applyGroupRequest(AgentOpsMetricGroup.builder()
@@ -140,16 +141,17 @@ public class MetricCatalogService {
                                 "metric_group",
                                 saved.getId(),
                                 "create",
-                                request.changedBy(),
+                                actor,
                                 Map.of("code", saved.getCode())
                         )
-                        .then(mapGroupMono(saved)));
+                        .then(mapGroupMono(saved))));
     }
 
     public Mono<MetricGroupResponse> updateGroup(UUID groupId, MetricGroupUpsertRequest request) {
         validateGroupRequired(request);
         String code = normalizeCode(request.code());
-        return ensureGroupCodeAvailable(code, groupId)
+        return actorResolver.resolve(request.changedBy())
+                .flatMap(actor -> ensureGroupCodeAvailable(code, groupId)
                 .then(groupRepository.findById(groupId))
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Metric group not found: " + groupId)))
                 .flatMap(group -> metricCountForGroup(group.getId())
@@ -163,17 +165,18 @@ public class MetricCatalogService {
                                 "metric_group",
                                 saved.getId(),
                                 "update",
-                                request.changedBy(),
+                                actor,
                                 Map.of("code", saved.getCode())
                         )
-                        .then(mapGroupMono(saved)));
+                        .then(mapGroupMono(saved))));
     }
 
     public Mono<MetricGroupResponse> updateGroupStatus(UUID groupId, MetricGroupStatusUpdateRequest request) {
         if (request == null || request.active() == null) {
             return Mono.error(new IllegalArgumentException("active is required"));
         }
-        return groupRepository.findById(groupId)
+        return actorResolver.resolve(request.changedBy())
+                .flatMap(actor -> groupRepository.findById(groupId)
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Metric group not found: " + groupId)))
                 .flatMap(group -> metricCountForGroup(group.getId())
                         .flatMap(metricCount -> {
@@ -186,10 +189,10 @@ public class MetricCatalogService {
                                 "metric_group",
                                 saved.getId(),
                                 "status_update",
-                                request.changedBy(),
+                                actor,
                                 Map.of("active", saved.isActive())
                         )
-                        .then(mapGroupMono(saved)));
+                        .then(mapGroupMono(saved))));
     }
 
     public Flux<MetricDefinitionResponse> getMetrics(UUID groupId) {

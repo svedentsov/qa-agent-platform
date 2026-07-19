@@ -53,10 +53,12 @@ public class RagAgentOpsRuntimeRecorder {
                 .thenMany(Flux.fromIterable(groundingResult.decisions())
                         .concatMap(decision -> persistClaim(command, decision, completedAt)))
                 .then()
-                .onErrorResume(error -> {
-                    log.warn("Не удалось сохранить выполнение RAG в AgentOps для запуска {}: {}", command.runId(), error.getMessage());
-                    return Mono.empty();
-                });
+                .doOnError(error -> log.warn(
+                        "Не удалось сохранить выполнение RAG в AgentOps для запуска {}: {}",
+                        command.runId(),
+                        error.getMessage(),
+                        error
+                ));
     }
 
     private List<RunInspectorRuntimePersistenceService.TraceEventCommand> traceEvents(RagRuntimeCommand command, OffsetDateTime completedAt) {

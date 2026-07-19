@@ -4,14 +4,7 @@ import com.svedentsov.qa.shared.processing.PiiRedactionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Описывает вложенный компонент Planner Prompt Sanitizer, используемый в контуре безопасности агентского workflow.
@@ -27,14 +20,14 @@ public class PlannerPromptSanitizer {
     private static final String REDACTED_SECRET = "[REDACTED_SECRET]";
     private static final String REDACTED_IDENTITY = "[REDACTED_IDENTITY]";
     private static final Set<String> UNTRUSTED_KEYS = Set.of(
-            "query",
-            "context",
-            "history",
-            "knowledgecontext",
-            "summary",
-            "snippets",
-            "text",
-            "content"
+        "query",
+        "context",
+        "history",
+        "knowledgecontext",
+        "summary",
+        "snippets",
+        "text",
+        "content"
     );
 
     private final PiiRedactionService piiRedactionService;
@@ -44,13 +37,13 @@ public class PlannerPromptSanitizer {
         String sanitizedGoal = markUntrusted(redactString(truncate(goal, "goal", collector), "goal", collector), collector, "goal");
         Map<String, Object> sanitizedContext = sanitizeContext(context, collector);
         return new SanitizedPlannerInput(
-                sanitizedGoal,
-                sanitizedContext,
-                new SanitizationReport(
-                        List.copyOf(collector.redactedFields),
-                        List.copyOf(collector.untrustedFields),
-                        piiRedactionService.isEnabled()
-                )
+            sanitizedGoal,
+            sanitizedContext,
+            new SanitizationReport(
+                List.copyOf(collector.redactedFields),
+                List.copyOf(collector.untrustedFields),
+                piiRedactionService.isEnabled()
+            )
         );
     }
 
@@ -64,11 +57,11 @@ public class PlannerPromptSanitizer {
     }
 
     private Object sanitizeValue(
-            String key,
-            Object value,
-            String path,
-            SanitizationCollector collector,
-            boolean untrusted
+        String key,
+        Object value,
+        String path,
+        SanitizationCollector collector,
+        boolean untrusted
     ) {
         if (value == null) {
             return null;
@@ -91,11 +84,11 @@ public class PlannerPromptSanitizer {
                 String nestedKey = Objects.toString(rawKey, "");
                 String nestedPath = path + "." + nestedKey;
                 sanitized.put(nestedKey, sanitizeValue(
-                        nestedKey,
-                        nestedValue,
-                        nestedPath,
-                        collector,
-                        untrusted || isUntrustedKey(nestedKey)
+                    nestedKey,
+                    nestedValue,
+                    nestedPath,
+                    collector,
+                    untrusted || isUntrustedKey(nestedKey)
                 ));
             });
             return sanitized;
@@ -153,14 +146,14 @@ public class PlannerPromptSanitizer {
         }
         String normalized = key.toLowerCase(Locale.ROOT).replace("-", "").replace("_", "");
         return normalized.contains("password")
-                || normalized.contains("secret")
-                || normalized.contains("token")
-                || normalized.contains("apikey")
-                || normalized.contains("authorization")
-                || normalized.contains("cookie")
-                || normalized.contains("credential")
-                || normalized.contains("privatekey")
-                || normalized.contains("connectionstring");
+            || normalized.contains("secret")
+            || normalized.contains("token")
+            || normalized.contains("apikey")
+            || normalized.contains("authorization")
+            || normalized.contains("cookie")
+            || normalized.contains("credential")
+            || normalized.contains("privatekey")
+            || normalized.contains("connectionstring");
     }
 
     private boolean isIdentityKey(String key) {
@@ -183,9 +176,9 @@ public class PlannerPromptSanitizer {
      * Хранит компактный набор данных Sanitized Planner Input, передаваемый внутри контура безопасности агентского workflow.
      */
     public record SanitizedPlannerInput(
-            String goal,
-            Map<String, Object> context,
-            SanitizationReport report
+        String goal,
+        Map<String, Object> context,
+        SanitizationReport report
     ) {
     }
 
@@ -193,9 +186,9 @@ public class PlannerPromptSanitizer {
      * Хранит компактный набор данных Sanitization Report, передаваемый внутри контура безопасности агентского workflow.
      */
     public record SanitizationReport(
-            List<String> redactedFields,
-            List<String> untrustedFields,
-            boolean piiRedactionEnabled
+        List<String> redactedFields,
+        List<String> untrustedFields,
+        boolean piiRedactionEnabled
     ) {
     }
 }

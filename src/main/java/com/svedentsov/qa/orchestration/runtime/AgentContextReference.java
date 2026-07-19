@@ -9,16 +9,16 @@ import java.util.Map;
  * но не хранит сырой контент. Он нужен для трассы, траектории и проверки свежести доказательств.</p>
  */
 public record AgentContextReference(
-        String referenceId,
-        AgentContextReferenceType type,
-        String ownerScope,
-        String sourceId,
-        String sourceUri,
-        String contentHash,
-        String version,
-        String retrievalMethod,
-        String securityDecision,
-        Map<String, Object> metadata
+    String referenceId,
+    AgentContextReferenceType type,
+    String ownerScope,
+    String sourceId,
+    String sourceUri,
+    String contentHash,
+    String version,
+    String retrievalMethod,
+    String securityDecision,
+    Map<String, Object> metadata
 ) {
 
     public AgentContextReference {

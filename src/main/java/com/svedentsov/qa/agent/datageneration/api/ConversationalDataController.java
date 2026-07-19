@@ -53,7 +53,7 @@ public class ConversationalDataController {
     @Operation(summary = "Создать новую сессию генерации",
             description = "Инициализирует сессию для конверсационной генерации тестовых данных")
     public Mono<ResponseEntity<SessionResponse>> createSession(
-            @Parameter(hidden = true) @CurrentUser(header = "X-User-Id") Long userId,
+            @Parameter(hidden = true) @CurrentUser String userId,
             @RequestBody(required = false) CreateSessionRequest request) {
 
         ConversationalDataSession session = ConversationalDataSession.builder()

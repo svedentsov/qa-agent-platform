@@ -51,6 +51,8 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static com.svedentsov.qa.agentops.application.service.AgentOpsActorTestFixture.ACTOR_ID;
+import static com.svedentsov.qa.agentops.application.service.AgentOpsActorTestFixture.authenticatedActorResolver;
 import static org.mockito.Mockito.lenient;
 
 @ExtendWith(MockitoExtension.class)
@@ -113,7 +115,8 @@ class NormalizationWorkbenchServiceTest {
                 new MetricNormalizationService(),
                 verdictThresholdService,
                 auditService,
-                metricsHubSnapshotService
+                metricsHubSnapshotService,
+                authenticatedActorResolver()
         );
         lenient().when(metricsHubSnapshotService.invalidateAll()).thenReturn(Mono.just(0));
         lenient().when(auditService.record(any(), anyString(), any(), anyString(), any(), any())).thenReturn(Mono.empty());
@@ -313,7 +316,7 @@ class NormalizationWorkbenchServiceTest {
         assertEquals(0, savedRule.getFailThreshold().compareTo(bd("0.40")));
         assertEquals(0, savedRule.getWeightPercent().compareTo(bd("75")));
         assertEquals("log", savedRule.getNormalizationOverride());
-        verify(auditService).record(any(), eq("evaluation_model_version"), eq(VERSION_ID), eq("update_normalization"), eq("qa-owner"), any());
+        verify(auditService).record(any(), eq("evaluation_model_version"), eq(VERSION_ID), eq("update_normalization"), eq(ACTOR_ID), any());
     }
 
     @Test

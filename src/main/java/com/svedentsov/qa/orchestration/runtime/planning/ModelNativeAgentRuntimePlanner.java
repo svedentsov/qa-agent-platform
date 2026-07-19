@@ -3,14 +3,16 @@ package com.svedentsov.qa.orchestration.runtime.planning;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.orchestration.config.AgentWorkflowProperties;
 import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
-import com.svedentsov.qa.orchestration.runtime.AgentRuntimeLogSanitizer;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeDeadline;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeDeadlineExceededException;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeObservation;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeProviderUsage;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeState;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeStatus;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionType;
 import com.svedentsov.qa.orchestration.runtime.mode.AgentRuntimeModeMetrics;
-import com.svedentsov.qa.orchestration.runtime.provider.AgentRuntimeProviderPlannerRequestFactory;
+import com.svedentsov.qa.orchestration.observability.OrchestrationTelemetry;
 import com.svedentsov.qa.shared.llm.ModelCapability;
-import com.svedentsov.qa.shared.llm.UnifiedLlmClient;
 import com.svedentsov.qa.shared.util.JsonExtractorUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,6 +21,8 @@ import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
 import java.time.Duration;
+import java.util.Map;
+import java.util.function.Supplier;
 
 /**
  * Планировщик агентской среды, который выбирает действия на стороне модели.
@@ -33,45 +37,41 @@ import java.time.Duration;
 @Service
 public class ModelNativeAgentRuntimePlanner implements AgentRuntimePlanner {
 
-    private final UnifiedLlmClient llmClient;
+    private static final String PROVIDER_ERROR_PUBLIC_ANSWER =
+            "Не удалось получить ответ от модели. Повторите попытку позже.";
+
+    private static final int MAX_REPAIR_OBSERVATIONS = 3;
+    private static final int MAX_EMPTY_RESPONSE_REPAIR_OBSERVATIONS = 2;
+
+    private final AgentRuntimePlannerModelPort modelPort;
+    private final AgentRuntimeProviderDecisionAdapter providerDecisionAdapter;
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
     private final AgentWorkflowProperties workflowProperties;
     private final AgentRuntimeModeMetrics runtimeModeMetrics;
+    private final OrchestrationTelemetry telemetry;
     private final AgentRuntimePlannerCapabilityLookup capabilityLookup = new AgentRuntimePlannerCapabilityLookup();
     private final AgentRuntimePlannerDecisionMapper decisionMapper = new AgentRuntimePlannerDecisionMapper(capabilityLookup);
 
-    public ModelNativeAgentRuntimePlanner(
-            UnifiedLlmClient llmClient,
-            ObjectMapper objectMapper,
-            JsonExtractorUtil jsonExtractorUtil,
-            DefaultAgentRuntimePlanner fallbackPlanner,
-            AgentWorkflowProperties workflowProperties
-    ) {
-        this(
-                llmClient,
-                objectMapper,
-                jsonExtractorUtil,
-                fallbackPlanner,
-                workflowProperties,
-                AgentRuntimeModeMetrics.noop()
-        );
-    }
-
     @Autowired
     public ModelNativeAgentRuntimePlanner(
-            UnifiedLlmClient llmClient,
+            AgentRuntimePlannerModelPort modelPort,
+            AgentRuntimeProviderDecisionAdapter providerDecisionAdapter,
             ObjectMapper objectMapper,
             JsonExtractorUtil jsonExtractorUtil,
             DefaultAgentRuntimePlanner fallbackPlanner,
             AgentWorkflowProperties workflowProperties,
-            AgentRuntimeModeMetrics runtimeModeMetrics
+            AgentRuntimeModeMetrics runtimeModeMetrics,
+            OrchestrationTelemetry telemetry
     ) {
-        this.llmClient = llmClient;
-        this.objectMapper = objectMapper;
-        this.jsonExtractorUtil = jsonExtractorUtil;
-        this.workflowProperties = workflowProperties == null ? new AgentWorkflowProperties() : workflowProperties;
-        this.runtimeModeMetrics = runtimeModeMetrics == null ? AgentRuntimeModeMetrics.noop() : runtimeModeMetrics;
+        this.modelPort = java.util.Objects.requireNonNull(modelPort, "modelPort");
+        this.providerDecisionAdapter = java.util.Objects.requireNonNull(
+                providerDecisionAdapter, "providerDecisionAdapter");
+        this.objectMapper = java.util.Objects.requireNonNull(objectMapper, "objectMapper");
+        this.jsonExtractorUtil = java.util.Objects.requireNonNull(jsonExtractorUtil, "jsonExtractorUtil");
+        this.workflowProperties = java.util.Objects.requireNonNull(workflowProperties, "workflowProperties");
+        this.runtimeModeMetrics = java.util.Objects.requireNonNull(runtimeModeMetrics, "runtimeModeMetrics");
+        this.telemetry = java.util.Objects.requireNonNull(telemetry, "telemetry");
     }
 
     /**
@@ -83,11 +83,32 @@ public class ModelNativeAgentRuntimePlanner implements AgentRuntimePlanner {
      */
     @Override
     public Mono<AgentRuntimeDecision> decide(AgentRuntimeState state) {
+        return telemetry.observeMono(
+                OrchestrationTelemetry.Operation.PLANNER_CALL,
+                correlation(state),
+                decideInternal(state)
+        );
+    }
+
+    private Mono<AgentRuntimeDecision> decideInternal(AgentRuntimeState state) {
         if (!workflowProperties.isRuntimeModelPlannerEnabled()) {
             return Mono.just(controlledStopDecision("Модельный планировщик агентского режима отключен конфигурацией."));
         }
-        return Mono.defer(() -> callPlannerWithUsage(prompt(state), workflowProperties.getRuntimePlannerCapability(), state)
-                        .timeout(plannerTimeout())
+        if (repairObservationCount(state) >= MAX_REPAIR_OBSERVATIONS) {
+            return Mono.just(controlledStopDecision(
+                    "Планировщик исчерпал лимит исправлений решения; действие не выполнялось."));
+        }
+        if (emptyResponseRepairObservationCount(state) >= MAX_EMPTY_RESPONSE_REPAIR_OBSERVATIONS) {
+            return Mono.just(providerErrorDecision());
+        }
+        return Mono.defer(() -> enforcePlannerDeadline(
+                                () -> callPlannerWithUsage(
+                                        prompt(state),
+                                        workflowProperties.getRuntimePlannerCapability(),
+                                        state
+                                ),
+                                state
+                        )
                         .map(response -> decisionRepairService().parseDecision(response.text(), state)
                                 .withProviderUsage(new AgentRuntimeProviderUsage(
                                         response.promptTokens(),
@@ -95,17 +116,26 @@ public class ModelNativeAgentRuntimePlanner implements AgentRuntimePlanner {
                                         "runtime-planner"
                                 ))))
                 .onErrorResume(error -> {
+                    if (error instanceof AgentRuntimeDeadlineExceededException) {
+                        return Mono.error(error);
+                    }
                     if (error instanceof AgentRuntimePlannerRepairException) {
                         return Mono.error(error);
                     }
                     log.warn(
-                            "Планировщик модели агентского режима завершился ошибкой, используется controlled stop: {}",
-                            AgentRuntimeLogSanitizer.errorSummary(error)
+                            "Планировщик модели агентского режима завершился ошибкой; используется controlled stop: errorType={}",
+                            providerErrorType(error)
                     );
-                    return Mono.just(controlledStopDecision(
-                            "Планировщик модели не вернул безопасное действие: " + AgentRuntimeLogSanitizer.errorSummary(error)
-                    ));
+                    return Mono.just(providerErrorDecision());
                 });
+    }
+
+    private String correlation(AgentRuntimeState state) {
+        if (state == null || state.context() == null) return null;
+        if (state.context().traceId() != null && !state.context().traceId().isBlank()) {
+            return state.context().traceId();
+        }
+        return state.context().sessionId() == null ? null : state.context().sessionId().toString();
     }
 
     private AgentRuntimeDecision controlledStopDecision(String reason) {
@@ -115,20 +145,32 @@ public class ModelNativeAgentRuntimePlanner implements AgentRuntimePlanner {
         return AgentRuntimeDecision.controlledStop(safeReason);
     }
 
-    private Mono<UnifiedLlmClient.TokenUsageResponse> callPlannerWithUsage(
+    private AgentRuntimeDecision providerErrorDecision() {
+        return new AgentRuntimeDecision(
+                AgentRuntimeDecisionType.CONTROLLED_STOP,
+                null,
+                Map.of(
+                        "runtimeStatus", AgentRuntimeStatus.PROVIDER_ERROR.name(),
+                        "answer", PROVIDER_ERROR_PUBLIC_ANSWER
+                ),
+                "Провайдер планировщика модели завершился ошибкой; действие не выполнялось."
+        );
+    }
+
+    private String providerErrorType(Throwable error) {
+        Throwable current = error;
+        while (current != null && current.getCause() != null && current.getCause() != current) {
+            current = current.getCause();
+        }
+        return current == null ? "UnknownProviderError" : current.getClass().getSimpleName();
+    }
+
+    private Mono<AgentRuntimePlannerModelResponse> callPlannerWithUsage(
             String prompt,
             ModelCapability capability,
             AgentRuntimeState state
     ) {
-        AgentRuntimeProviderPlannerRequestFactory providerRequestFactory = providerRequestFactory();
-        if (providerRequestFactory.usesConfiguredProviderPlanner()) {
-            return llmClient.callForJsonWithTokenUsage(prompt, capability, providerRequestFactory.requestOptions(state));
-        }
-        return llmClient.callForJsonWithTokenUsage(prompt, capability);
-    }
-
-    private AgentRuntimeProviderPlannerRequestFactory providerRequestFactory() {
-        return new AgentRuntimeProviderPlannerRequestFactory(workflowProperties, objectMapper, runtimeModeMetrics);
+        return modelPort.plan(prompt, capability, state);
     }
 
     private String prompt(AgentRuntimeState state) {
@@ -164,12 +206,47 @@ public class ModelNativeAgentRuntimePlanner implements AgentRuntimePlanner {
     }
 
     private AgentRuntimeDecisionRepairService decisionRepairService() {
-        return new AgentRuntimeDecisionRepairService(objectMapper, jsonExtractorUtil, decisionMapper);
+        return new AgentRuntimeDecisionRepairService(
+                objectMapper, jsonExtractorUtil, decisionMapper, providerDecisionAdapter);
+    }
+
+    private long repairObservationCount(AgentRuntimeState state) {
+        return state == null || state.observations() == null ? 0 : state.observations().stream()
+                .filter(this::isPlannerRepairObservation)
+                .count();
+    }
+
+    private long emptyResponseRepairObservationCount(AgentRuntimeState state) {
+        return state == null || state.observations() == null ? 0 : state.observations().stream()
+                .filter(this::isEmptyResponseRepairObservation)
+                .count();
+    }
+
+    private boolean isEmptyResponseRepairObservation(AgentRuntimeObservation observation) {
+        if (!isPlannerRepairObservation(observation) || observation.details() == null) {
+            return false;
+        }
+        Map<String, Object> details = observation.details();
+        Object rawResponsePreview = details.get("rawResponsePreview");
+        boolean hasResponsePreview = rawResponsePreview != null
+                && !rawResponsePreview.toString().isBlank();
+        return !hasResponsePreview
+                && details.containsKey("error")
+                && !details.containsKey("repairCode")
+                && !details.containsKey("decisionType");
     }
 
     private Duration plannerTimeout() {
-        int seconds = workflowProperties.getRuntimeMaxDurationSeconds();
-        return Duration.ofSeconds(Math.max(5, seconds));
+        int callSeconds = Math.max(1, workflowProperties.getRuntimePlannerCallTimeoutSeconds());
+        int runtimeSeconds = Math.max(1, workflowProperties.getRuntimeMaxDurationSeconds());
+        return Duration.ofSeconds(Math.min(callSeconds, runtimeSeconds));
+    }
+
+    private <T> Mono<T> enforcePlannerDeadline(Supplier<Mono<T>> source, AgentRuntimeState state) {
+        Mono<T> boundedCall = Mono.defer(source).timeout(plannerTimeout());
+        return AgentRuntimeDeadline.from(state)
+                .map(deadline -> deadline.enforce(boundedCall, "planner-model"))
+                .orElse(boundedCall);
     }
 }
 

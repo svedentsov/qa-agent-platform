@@ -33,7 +33,7 @@
     transform: translateY(0) scale(1);
     transform-origin: bottom center;
     visibility: visible;
-    box-shadow: 0 10px 24px hsl(var(--foreground) / 0.12);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
     transition: opacity 0.2s ease-in-out, transform 0.2s ease-in-out, visibility 0.2s ease-in-out;
 }
 
@@ -140,6 +140,8 @@
     border-width: 1px;
     box-sizing: border-box;
     z-index: 40;
+    transform: none;
+    transition: none;
 }
 
 .footerActionRoot .widgetHidden {
@@ -149,14 +151,35 @@
     border-width: 0;
 }
 
+.footerActionRoot .floatingWidget {
+    position: absolute !important;
+    top: auto !important;
+    left: auto !important;
+    right: 0 !important;
+    bottom: 100% !important;
+    width: min(
+        calc(var(--_sidebar-expanded-width) - (var(--density-gap) * 2) - 1px),
+        calc(100vw - (var(--density-gap) * 2))
+    );
+    max-width: calc(100vw - (var(--density-gap) * 2));
+    max-height: 160px;
+    z-index: 10030;
+}
+
 .collapseButton:hover {
     background-color: hsl(var(--muted));
     color: hsl(var(--foreground));
 }
 
-.footerActionRoot .collapseButton:active {
-    background-color: hsl(var(--accent));
-    color: hsl(var(--accent-foreground));
+.footerActionRoot .collapseButton:hover,
+.footerActionRoot .collapseButton:active,
+.footerActionRoot .collapseButton:focus {
+    background-color: transparent;
+    color: hsl(var(--muted-foreground));
+}
+
+.footerActionRoot .collapseButton:focus-visible {
+    outline: none;
 }
 
 .collapseButton.connectionError {

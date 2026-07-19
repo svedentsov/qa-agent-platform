@@ -18,6 +18,10 @@ export interface MenuProps {
   minWidth?: number;
   /** Дополнительный className */
   className?: string;
+  /** Close the menu when scroll, wheel, or touchmove occurs. */
+  closeOnScroll?: boolean;
+  /** DOM event used to close the menu after interacting outside it. */
+  outsideCloseEvent?: 'mousedown' | 'click' | 'none';
 }
 
 /**
@@ -32,11 +36,13 @@ export const Menu: React.FC<MenuProps> = ({
   children,
   minWidth = 140,
   className,
+  closeOnScroll = true,
+  outsideCloseEvent = 'mousedown',
 }) => {
   const menuRef = useRef<HTMLDivElement>(null);
   const [adjustedPosition, setAdjustedPosition] = useState(position);
 
-  useCloseOnScroll(isOpen, onClose);
+  useCloseOnScroll(isOpen && closeOnScroll, onClose);
 
   // Закрытие при клике вне меню
   useEffect(() => {
@@ -57,16 +63,20 @@ export const Menu: React.FC<MenuProps> = ({
 
     // Небольшая задержка для предотвращения немедленного закрытия
     const timer = setTimeout(() => {
-      document.addEventListener('mousedown', handleClickOutside);
+      if (outsideCloseEvent !== 'none') {
+        document.addEventListener(outsideCloseEvent, handleClickOutside);
+      }
       document.addEventListener('keydown', handleEscape);
     }, 0);
 
     return () => {
       clearTimeout(timer);
-      document.removeEventListener('mousedown', handleClickOutside);
+      if (outsideCloseEvent !== 'none') {
+        document.removeEventListener(outsideCloseEvent, handleClickOutside);
+      }
       document.removeEventListener('keydown', handleEscape);
     };
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, outsideCloseEvent]);
 
   useLayoutEffect(() => {
     if (!isOpen) return;

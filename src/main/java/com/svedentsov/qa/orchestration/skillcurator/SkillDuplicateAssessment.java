@@ -7,12 +7,12 @@ import java.util.UUID;
  * Оценка сходства кандидата с существующими skills и рекомендация по merge/update/create.
  */
 public record SkillDuplicateAssessment(
-        DuplicateRiskLevel level,
-        UUID targetSkillId,
-        String targetSkillSlug,
-        double similarity,
-        String recommendation,
-        List<String> evidence
+    DuplicateRiskLevel level,
+    UUID targetSkillId,
+    String targetSkillSlug,
+    double similarity,
+    String recommendation,
+    List<String> evidence
 ) {
     public SkillDuplicateAssessment {
         level = level == null ? DuplicateRiskLevel.NONE : level;

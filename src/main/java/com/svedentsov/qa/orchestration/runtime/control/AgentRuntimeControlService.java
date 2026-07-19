@@ -4,10 +4,16 @@ import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.orchestration.config.AgentWorkflowProperties;
 import com.svedentsov.qa.orchestration.dto.UniversalResponse;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeTraceEvent;
+import com.svedentsov.qa.orchestration.runtime.admission.RuntimeAdmissionExecutionGuard;
+import com.svedentsov.qa.orchestration.runtime.admission.RuntimeAdmissionRequest;
+import com.svedentsov.qa.orchestration.runtime.admission.RuntimeWorkClass;
+import com.svedentsov.qa.orchestration.runtime.transcript.AgentRuntimeTranscriptService;
+import com.svedentsov.qa.shared.security.RequestIdentity;
 import com.svedentsov.qa.shared.task.TaskLifecycleService;
 import com.svedentsov.qa.shared.task.TaskStatus;
 import com.svedentsov.qa.shared.task.model.AsyncTask;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
@@ -22,26 +28,69 @@ import java.util.UUID;
  * агентский цикл мог увидеть их детерминированно между итерациями.</p>
  */
 @Service
-@RequiredArgsConstructor
 public class AgentRuntimeControlService {
 
     private final AgentPipelineExecutionService orchestratorService;
     private final TaskLifecycleService taskLifecycleService;
     private final AgentWorkflowProperties workflowProperties;
     private final AgentRuntimeControlInbox controlInbox;
+    @Nullable
+    private final AgentRuntimeTranscriptService transcriptService;
+    @Nullable
+    private final RuntimeAdmissionExecutionGuard admissionGuard;
+    private final String resumeOwnerId = "control-resume:" + UUID.randomUUID();
+
+    @Autowired
+    public AgentRuntimeControlService(
+            AgentPipelineExecutionService orchestratorService,
+            TaskLifecycleService taskLifecycleService,
+            AgentWorkflowProperties workflowProperties,
+            AgentRuntimeControlInbox controlInbox,
+            @Nullable AgentRuntimeTranscriptService transcriptService,
+            @Nullable RuntimeAdmissionExecutionGuard admissionGuard
+    ) {
+        this.orchestratorService = orchestratorService;
+        this.taskLifecycleService = taskLifecycleService;
+        this.workflowProperties = workflowProperties;
+        this.controlInbox = controlInbox;
+        this.transcriptService = transcriptService;
+        this.admissionGuard = admissionGuard;
+    }
+
+    public AgentRuntimeControlService(
+            AgentPipelineExecutionService orchestratorService,
+            TaskLifecycleService taskLifecycleService,
+            AgentWorkflowProperties workflowProperties,
+            AgentRuntimeControlInbox controlInbox
+    ) {
+        this(orchestratorService, taskLifecycleService, workflowProperties, controlInbox, null, null);
+    }
+
+    public AgentRuntimeControlService(
+            AgentPipelineExecutionService orchestratorService,
+            TaskLifecycleService taskLifecycleService,
+            AgentWorkflowProperties workflowProperties,
+            AgentRuntimeControlInbox controlInbox,
+            @Nullable AgentRuntimeTranscriptService transcriptService
+    ) {
+        this(orchestratorService, taskLifecycleService, workflowProperties, controlInbox, transcriptService, null);
+    }
 
     public Mono<AgentRuntimeControlResponse> handle(AgentRuntimeControlCommand command) {
         if (!workflowProperties.isControlPlaneEnabled()) {
             return Mono.just(response(command, false, "DISABLED", "Панель управления агентским режимом отключена."));
         }
-        return switch (command.type()) {
+        Mono<Void> acceptance = admissionGuard == null
+                ? Mono.empty()
+                : admissionGuard.acceptControl(controlWorkClass(command.type()));
+        return acceptance.then(Mono.defer(() -> switch (command.type()) {
             case STATUS -> status(command);
-            case CANCEL -> cancel(command, "CANCELLED", "Запрошена отмена выполнения агентского режима.");
-            case INTERRUPT -> cancel(command, "CANCELLED", "Запрошено прерывание выполнения агентского режима.");
-            case REJECT -> cancel(command, "REJECTED", "Выполнение агентского режима отклонено, запрошена отмена.");
+            case CANCEL -> cancel(command, "CANCELLATION_REQUESTED", "Запрошена отмена выполнения агентского режима.");
+            case INTERRUPT -> cancel(command, "CANCELLATION_REQUESTED", "Запрошено прерывание выполнения агентского режима.");
+            case REJECT -> cancel(command, "CANCELLATION_REQUESTED", "Выполнение агентского режима отклонено, запрошена отмена.");
             case RESUME, APPROVE -> resume(command, "RESUMED", "Запрошено возобновление выполнения агентского режима.");
             case STEER -> enqueue(command, "STEERED", "Уточняющая команда принята и поставлена в очередь активного цикла агентского режима.");
-        };
+        }));
     }
 
     private Mono<AgentRuntimeControlResponse> status(AgentRuntimeControlCommand command) {
@@ -61,7 +110,7 @@ public class AgentRuntimeControlService {
     private Mono<AgentRuntimeControlResponse> cancel(AgentRuntimeControlCommand command, String status, String message) {
         if (command.taskId() != null) {
             return taskStatusName(command)
-                    .flatMap(currentStatus -> "RUNNING".equals(currentStatus)
+                    .flatMap(currentStatus -> isCancellable(currentStatus)
                             ? performCancel(command, status, message)
                             : inactiveTaskResponse(command, currentStatus));
         }
@@ -71,21 +120,31 @@ public class AgentRuntimeControlService {
     private Mono<AgentRuntimeControlResponse> performCancel(AgentRuntimeControlCommand command, String status, String message) {
         UUID executionId = executionId(command);
         Mono<Void> taskCancel = command.taskId() == null
-                ? Mono.empty()
+                ? taskLifecycleService.getActiveTaskForSession(command.sessionId())
+                        .flatMap(task -> taskLifecycleService.cancel(task.getId()))
+                        .then()
                 : Mono.defer(() -> taskLifecycleService.cancel(command.taskId()));
         Mono<Void> queueClear = Mono.fromRunnable(() -> taskLifecycleService.clearQueuedStreamTasks(command.sessionId(), message));
-        return emitTerminalControlTrace(command, status)
-                .then(taskCancel)
+        return taskCancel
+                .then(emitTerminalControlTrace(command, status))
                 .then(queueClear)
                 .then(orchestratorService.cancelExecution(executionId))
+                .then(cancelNativeTranscript(command, message))
                 .doOnSuccess(ignored -> controlInbox.enqueue(command))
                 .thenReturn(response(command, true, status, message));
+    }
+
+    private Mono<Void> cancelNativeTranscript(AgentRuntimeControlCommand command, String message) {
+        if (transcriptService == null || command.taskId() == null) {
+            return Mono.empty();
+        }
+        return transcriptService.cancelByTaskId(command.taskId(), message);
     }
 
     private Mono<AgentRuntimeControlResponse> resume(AgentRuntimeControlCommand command, String status, String message) {
         if (command.taskId() != null) {
             return taskStatusName(command)
-                    .flatMap(currentStatus -> "RUNNING".equals(currentStatus)
+                    .flatMap(currentStatus -> isResumable(currentStatus)
                             ? performResume(command, status, message)
                             : inactiveTaskResponse(command, currentStatus));
         }
@@ -93,11 +152,31 @@ public class AgentRuntimeControlService {
     }
 
     private Mono<AgentRuntimeControlResponse> performResume(AgentRuntimeControlCommand command, String status, String message) {
-        return Mono.fromRunnable(() -> {
-                    controlInbox.enqueue(command);
-                    orchestratorService.resumeExecution(executionId(command)).subscribe();
-                })
+        Mono<Void> accepted = Mono.fromRunnable(() -> controlInbox.enqueue(command));
+        if (admissionGuard == null) {
+            return accepted
+                    .then(Mono.defer(() -> orchestratorService.resumeExecution(executionId(command))))
+                    .thenReturn(response(command, true, status, message));
+        }
+        return accepted.then(resolveSessionId(command)
+                        .switchIfEmpty(Mono.error(new IllegalStateException(
+                                "Resume command cannot resolve its interactive session")))
+                        .flatMap(sessionId -> Mono.deferContextual(contextView -> admissionGuard.execute(
+                                interactiveResumeRequest(command, sessionId, contextView),
+                                ignored -> Mono.defer(() -> orchestratorService.resumeExecution(executionId(command))),
+                                (lease, signal) -> terminalizeResumeSignal(command, lease, signal)))))
                 .thenReturn(response(command, true, status, message));
+    }
+
+    private Mono<Void> terminalizeResumeSignal(
+            AgentRuntimeControlCommand command,
+            com.svedentsov.qa.orchestration.runtime.admission.RuntimeAdmissionLease lease,
+            RuntimeAdmissionExecutionGuard.TerminalSignal<Void> signal
+    ) {
+        if (signal.isCancellation() && command.taskId() != null) {
+            return taskLifecycleService.acknowledgeCancellation(command.taskId());
+        }
+        return admissionGuard.releaseTerminal(lease);
     }
 
     private Mono<AgentRuntimeControlResponse> enqueue(AgentRuntimeControlCommand command, String status, String message) {
@@ -107,6 +186,57 @@ public class AgentRuntimeControlService {
 
     private UUID executionId(AgentRuntimeControlCommand command) {
         return command.taskId() != null ? command.taskId() : command.sessionId();
+    }
+
+    private Mono<UUID> resolveSessionId(AgentRuntimeControlCommand command) {
+        if (command.sessionId() != null) {
+            return Mono.just(command.sessionId());
+        }
+        return command.taskId() == null
+                ? Mono.empty()
+                : taskLifecycleService.getTaskSessionId(command.taskId());
+    }
+
+    private RuntimeAdmissionRequest interactiveResumeRequest(
+            AgentRuntimeControlCommand command,
+            UUID sessionId,
+            reactor.util.context.ContextView contextView
+    ) {
+        RequestIdentity identity = contextView.getOrDefault(RequestIdentity.CONTEXT_KEY, null);
+        String tenantId = null;
+        String principalId = null;
+        if (identity != null && identity.trustedForWorkflow()) {
+            tenantId = identity.tenantIds().stream().findFirst().orElse(null);
+            principalId = identity.userId();
+        }
+        return new RuntimeAdmissionRequest(
+                executionId(command),
+                sessionId,
+                tenantId,
+                principalId,
+                RuntimeWorkClass.INTERACTIVE,
+                resumeOwnerId);
+    }
+
+    private RuntimeWorkClass controlWorkClass(AgentRuntimeControlCommandType type) {
+        return switch (type) {
+            case STATUS -> RuntimeWorkClass.STATUS;
+            case CANCEL, REJECT -> RuntimeWorkClass.CANCEL;
+            case INTERRUPT -> RuntimeWorkClass.INTERRUPT;
+            case APPROVE -> RuntimeWorkClass.APPROVE;
+            case RESUME -> RuntimeWorkClass.RESUME;
+            case STEER -> RuntimeWorkClass.STEER;
+        };
+    }
+
+    private boolean isCancellable(String status) {
+        return "RUNNING".equals(status)
+                || "PENDING_APPROVAL".equals(status)
+                || "CANCELLATION_REQUESTED".equals(status);
+    }
+
+    private boolean isResumable(String status) {
+        return "RUNNING".equals(status) || "PENDING_APPROVAL".equals(status);
     }
 
     private Mono<String> taskStatusName(AgentRuntimeControlCommand command) {
@@ -153,11 +283,7 @@ public class AgentRuntimeControlService {
     }
 
     private String terminalControlEvent(AgentRuntimeControlCommandType type) {
-        return switch (type) {
-            case INTERRUPT -> AgentRuntimeTraceEvent.RUNTIME_INTERRUPTED;
-            case REJECT -> AgentRuntimeTraceEvent.RUNTIME_REJECTED;
-            default -> AgentRuntimeTraceEvent.RUNTIME_CANCELLED;
-        };
+        return AgentRuntimeTraceEvent.RUNTIME_CANCELLATION_REQUESTED;
     }
 
     private String terminalControlMessage(AgentRuntimeControlCommandType type) {
@@ -186,6 +312,7 @@ public class AgentRuntimeControlService {
             case "COMPLETED" -> "завершена";
             case "FAILED" -> "ошибка";
             case "CANCELLED", "CANCELED" -> "отменена";
+            case "CANCELLATION_REQUESTED" -> "отмена запрошена";
             case "REJECTED" -> "отклонена";
             case "RESUMED" -> "возобновлена";
             case "DISABLED" -> "отключен";

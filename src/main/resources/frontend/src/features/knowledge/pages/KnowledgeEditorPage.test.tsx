@@ -12,13 +12,27 @@ const editorMockState = vi.hoisted(() => ({
     renderCount: 0,
 }));
 
+const treeMockState = vi.hoisted(() => ({
+    items: [] as Array<{
+        id: string;
+        type: 'page' | 'file' | 'folder';
+        title: string;
+        fileName?: string;
+    }>,
+}));
+
 const routeTransitionMock = vi.hoisted(() => ({
     navigateWithTransition: vi.fn(),
+}));
+
+const routerMockState = vi.hoisted(() => ({
+    search: '',
 }));
 
 vi.mock('../../../hooks/useRouter', () => ({
     useRouter: () => ({
         navigate: vi.fn(),
+        search: routerMockState.search,
     }),
 }));
 
@@ -35,6 +49,7 @@ vi.mock('../components/editor', async () => {
         pageTitle,
         pageTitlePlaceholder,
         canEditTitle,
+        editable = true,
         onTitleChange,
     }: {
         initialContent?: string;
@@ -43,6 +58,7 @@ vi.mock('../components/editor', async () => {
         pageTitle?: string;
         pageTitlePlaceholder?: string;
         canEditTitle?: boolean;
+        editable?: boolean;
         onTitleChange?: (title: string) => void;
     }) => {
         editorMockState.renderCount += 1;
@@ -75,6 +91,7 @@ vi.mock('../components/editor', async () => {
                 'data-testid': 'knowledge-editor',
                 defaultValue: initialContent,
                 'aria-label': 'Редактор',
+                readOnly: !editable,
                 onChange: (event: React.ChangeEvent<HTMLTextAreaElement>) => onChange(event.currentTarget.value),
             })
         );
@@ -86,12 +103,14 @@ vi.mock('../components/editor', async () => {
 });
 
 vi.mock('../components/KnowledgeTreeSidebar', () => ({
-    KnowledgeTreeSidebar: () => null,
+    KnowledgeTreeSidebar: ({ showEditActions }: { showEditActions?: boolean }) => (
+        <div data-testid="knowledge-tree-sidebar" data-show-edit-actions={String(showEditActions)} />
+    ),
 }));
 
 vi.mock('../hooks/useKnowledgeTree', () => ({
     useKnowledgeTree: () => ({
-        items: [],
+        items: treeMockState.items,
         isLoading: false,
     }),
 }));
@@ -112,7 +131,7 @@ vi.mock('../hooks/useKnowledgeEditor', async () => {
     const React = await import('react');
 
     return {
-        useKnowledgeEditor: () => {
+        useKnowledgeEditor: ({ itemType = 'page' }: { itemType?: 'page' | 'file' }) => {
             const [title, setTitle] = React.useState(editorMockState.title);
             const [content, setContent] = React.useState(editorMockState.content);
 
@@ -124,7 +143,7 @@ vi.mock('../hooks/useKnowledgeEditor', async () => {
                 isSaving: false,
                 isDirty: title !== '' || content !== '',
                 error: null,
-                itemType: 'page' as const,
+                itemType,
                 setTitle,
                 setContent,
                 save: vi.fn().mockResolvedValue(undefined),
@@ -157,6 +176,8 @@ describe('KnowledgeEditorPage', () => {
         editorMockState.title = '';
         editorMockState.content = '';
         editorMockState.renderCount = 0;
+        treeMockState.items = [];
+        routerMockState.search = '';
         routeTransitionMock.navigateWithTransition.mockClear();
     });
 
@@ -237,6 +258,39 @@ describe('KnowledgeEditorPage', () => {
         await user.click(editButton);
 
         expect(routeTransitionMock.navigateWithTransition).toHaveBeenCalledWith('/knowledge/page-1/edit');
+    });
+
+    it('does not expose mutation controls in an attachment view', () => {
+        editorMockState.title = 'Attached source';
+        routerMockState.search = '?view=attachment';
+
+        renderPage(<KnowledgeEditorPage pageId="page-1" readOnly />);
+
+        expect(screen.queryByRole('button', { name: 'Редактировать' })).toBeNull();
+        expect(screen.getByTestId('knowledge-tree-sidebar').getAttribute('data-show-edit-actions')).toBe('false');
+        expect(screen.getByRole('button', { name: 'Назад' })).toBeTruthy();
+    });
+
+    it('uses authoritative file metadata and content while keeping an attachment view read-only', () => {
+        editorMockState.title = 'Файл';
+        editorMockState.content = 'AUTHORITATIVE_FILE_CONTENT';
+        treeMockState.items = [{
+            id: 'file-123',
+            type: 'file',
+            title: 'authoritative-name.txt',
+            fileName: 'authoritative-name.txt',
+        }];
+        routerMockState.search = '?view=attachment';
+
+        renderPage(<KnowledgeEditorPage fileId="file-123" itemType="file" readOnly />);
+
+        expect(screen.getByRole('heading', { level: 1, name: 'authoritative-name.txt' })).toBeTruthy();
+        const editor = screen.getByTestId('knowledge-editor') as HTMLTextAreaElement;
+        expect(editor.value).toBe('AUTHORITATIVE_FILE_CONTENT');
+        expect(editor.readOnly).toBe(true);
+        expect(screen.queryByRole('button', { name: 'Редактировать' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Сохранить' })).toBeNull();
+        expect(screen.getByTestId('knowledge-tree-sidebar').getAttribute('data-show-edit-actions')).toBe('false');
     });
 
     it('returns from page editing to the page view', async () => {

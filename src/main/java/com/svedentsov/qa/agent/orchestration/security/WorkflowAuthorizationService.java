@@ -21,8 +21,11 @@ public class WorkflowAuthorizationService {
     private static final Set<String> ADMIN_AUTHORITIES = Set.of("ROLE_ADMIN", "ADMIN", "AGENT_WORKFLOW_ADMIN");
 
     public Optional<String> denyReason(String agentName, AgentDefinition definition, AgentContext context) {
-        if (!isAgentMode(context) || definition == null) {
+        if (!isAgentMode(context)) {
             return Optional.empty();
+        }
+        if (definition == null) {
+            return Optional.of("Агент '" + agentName + "' не имеет актуального registry definition; выполнение запрещено.");
         }
 
         AgentPolicy policy = definition.policy();
@@ -90,7 +93,8 @@ public class WorkflowAuthorizationService {
 
         Set<String> authorized = normalizeIdentifiers(authorizedScopes);
         if (authorized.isEmpty()) {
-            return Optional.empty();
+            return Optional.of("Агент '" + agentName + "' запросил область доступа " + scopeType + "='" + requested
+                    + "', но у текущего пользователя нет разрешенных областей этого типа.");
         }
         boolean allowed = authorized.stream().anyMatch(value -> value.equalsIgnoreCase(requested));
         if (allowed) {

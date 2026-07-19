@@ -19,8 +19,24 @@ public record AgentRuntimeDiagnosticsResponse(
         AgentRuntimeIsolationEnvelope isolation,
         AgentCapabilityCatalog catalog,
         AgentRuntimeModeDiagnostics runtimeMode,
-        AgentRuntimeStability stability
+        AgentRuntimeStability stability,
+        String configurationFingerprint
 ) {
+
+    public AgentRuntimeDiagnosticsResponse {
+        configurationFingerprint = configurationFingerprint == null ? "" : configurationFingerprint.trim();
+    }
+
+    public AgentRuntimeDiagnosticsResponse(
+            AgentRuntimeFlags flags,
+            AgentRuntimeLimits limits,
+            AgentRuntimeIsolationEnvelope isolation,
+            AgentCapabilityCatalog catalog,
+            AgentRuntimeModeDiagnostics runtimeMode,
+            AgentRuntimeStability stability
+    ) {
+        this(flags, limits, isolation, catalog, runtimeMode, stability, "");
+    }
 
     public AgentRuntimeDiagnosticsResponse(
             AgentRuntimeFlags flags,
@@ -29,7 +45,7 @@ public record AgentRuntimeDiagnosticsResponse(
             AgentCapabilityCatalog catalog,
             AgentRuntimeStability stability
     ) {
-        this(flags, limits, isolation, catalog, null, stability);
+        this(flags, limits, isolation, catalog, null, stability, "");
     }
 
     /**
@@ -37,6 +53,9 @@ public record AgentRuntimeDiagnosticsResponse(
      */
     public record AgentRuntimeFlags(
             boolean workflowEnabled,
+            boolean agentRuntimeV2Enabled,
+            boolean sourceRegistryEnabled,
+            boolean groundedFinalGateEnabled,
             boolean routeAgentModeFirst,
             boolean runtimeLoopEnabled,
             boolean runtimeModelPlannerEnabled,

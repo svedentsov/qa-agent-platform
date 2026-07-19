@@ -1,8 +1,8 @@
 package com.svedentsov.qa.consciousness;
 
 import com.svedentsov.qa.agent.*;
+import com.svedentsov.qa.assistant.contract.AssistantWorkflowPort;
 import com.svedentsov.qa.consciousness.model.SystemStateEvent;
-import com.svedentsov.qa.orchestration.runtime.AgentRuntimeWorkflowInvoker;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -24,13 +24,13 @@ public class CognitiveCycleOrchestrator {
 
     private final BeliefStateMonitor stateMonitor;
     private final GoalFormulatorAgent ruleBasedGoalFormulator;
-    private final AgentRuntimeWorkflowInvoker runtimeWorkflowInvoker;
+    private final AssistantWorkflowPort workflowPort;
     private final SystemStateBroadcaster broadcaster;
 
     @Scheduled(cron = "${app.consciousness.scheduler.cron}")
-    public void runMaintenanceCycle() {
+    public Mono<Void> runMaintenanceCycle() {
         log.info("Запуск цикла автоматического обслуживания...");
-        stateMonitor.getCurrentBeliefs()
+        return stateMonitor.getCurrentBeliefs()
                 .flatMap(ruleBasedGoalFormulator::formulateGoals)
                 .flatMap(goals -> {
                     if (goals.isEmpty()) {
@@ -49,14 +49,14 @@ public class CognitiveCycleOrchestrator {
                                 ));
                                 Map<String, Object> ctx = new HashMap<>(goal.context());
                                 ctx.put("executionId", executionId);
-                                return runtimeWorkflowInvoker.invoke(goal.goal(), new AgentContext(ctx), executionId)
+                                return AssistantWorkflowBridge.invoke(
+                                                workflowPort, goal.goal(), new AgentContext(ctx), executionId)
                                         .onErrorResume(e -> {
                                             log.error("Ошибка при выполнении авто-задачи '{}'", goal.goal(), e);
                                             return Mono.empty();
                                         });
                             })
                             .then();
-                })
-                .subscribe();
+                });
     }
 }

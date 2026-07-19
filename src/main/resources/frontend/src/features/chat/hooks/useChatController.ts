@@ -55,14 +55,25 @@ export const useChatController = ({ sessionId }: ChatControllerProps) => {
 
     const isHistoryNotFound = httpStatus(historyError) === 404;
     const isKnownSession = Boolean(currentSession);
-    const shouldSuppressHistoryNotFound = isHistoryNotFound && (sessionsLoading || sessionsFetching || isKnownSession);
+    const hasConversationState = messages.length > 0 || interaction.isStreaming;
+    const lastConfirmedSessionIdRef = useRef<string | null>(null);
+    const isConfirmedSession = isKnownSession || hasConversationState;
+    const wasKnownSession = isConfirmedSession || lastConfirmedSessionIdRef.current === sessionId;
+    const shouldSuppressHistoryNotFound = isHistoryNotFound
+        && (sessionsLoading || sessionsFetching || wasKnownSession);
     const visibleHistoryError = shouldSuppressHistoryNotFound ? null : historyError;
 
+    useLayoutEffect(() => {
+        if (isConfirmedSession) {
+            lastConfirmedSessionIdRef.current = sessionId;
+        }
+    }, [isConfirmedSession, sessionId]);
+
     useEffect(() => {
-        if (isHistoryNotFound && !sessionsLoading && !sessionsFetching && !isKnownSession) {
+        if (isHistoryNotFound && !sessionsLoading && !sessionsFetching && !wasKnownSession) {
             navigate('/chat');
         }
-    }, [isHistoryNotFound, isKnownSession, navigate, sessionsFetching, sessionsLoading]);
+    }, [isHistoryNotFound, navigate, sessionsFetching, sessionsLoading, wasKnownSession]);
 
     useLayoutEffect(() => {
         const container = containerRef.current;
@@ -108,6 +119,7 @@ export const useChatController = ({ sessionId }: ChatControllerProps) => {
             isLoading: messagesLoading || sessionsLoading,
             isStreaming: interaction.isStreaming,
             isUploading: interaction.isUploading,
+            uploadFailures: interaction.uploadFailures,
             error: visibleHistoryError,
             editingMessageId,
             selectedFileIds,
@@ -125,6 +137,8 @@ export const useChatController = ({ sessionId }: ChatControllerProps) => {
             cancelRuntime: interaction.handleCancelRuntime,
             resumeRuntime: interaction.handleResumeRuntime,
             uploadFile: interaction.handleUploadAndAttach,
+            retryUpload: interaction.handleRetryUpload,
+            dismissUpload: interaction.handleDismissUpload,
             regenerate: interaction.handleRegenerate,
             stopStream: interaction.stopStream,
             updateMessage: handleUpdate,

@@ -59,7 +59,7 @@ public class LlmClient {
                     Prompt finalPrompt = injectSystemMessage(prompt, systemInstruction);
                     OllamaChatOptions options = buildOptions(modelName, isJson);
 
-                    return resilientExecutor.execute(() -> llmGateway.call(finalPrompt, options))
+                    return resilientExecutor.execute(() -> llmGateway.call(finalPrompt, options), options)
                             .map(chatResponse -> Tuples.of(
                                     chatResponse.getResult().getOutput().getText(),
                                     finalPrompt
@@ -88,7 +88,7 @@ public class LlmClient {
                     Prompt finalPrompt = injectSystemMessage(prompt, systemInstruction);
                     OllamaChatOptions options = buildOptions(modelName, false);
 
-                    return resilientExecutor.executeStream(() -> llmGateway.stream(finalPrompt, options))
+                    return resilientExecutor.executeStream(() -> llmGateway.stream(finalPrompt, options), options)
                             .map(chatResponse -> chatResponse.getResult().getOutput().getText());
                 });
     }
@@ -110,7 +110,7 @@ public class LlmClient {
                     Prompt finalPrompt = injectSystemMessage(prompt, systemInstruction);
                     OllamaChatOptions options = buildOptions(modelName, false);
 
-                    return resilientExecutor.executeStream(() -> llmGateway.stream(finalPrompt, options));
+                    return resilientExecutor.executeStream(() -> llmGateway.stream(finalPrompt, options), options);
                 });
     }
 
@@ -159,7 +159,7 @@ public class LlmClient {
                         options.setNumPredict(maxOutputTokens);
                     }
 
-                    return resilientExecutor.execute(() -> llmGateway.call(finalPrompt, options))
+                    return resilientExecutor.execute(() -> llmGateway.call(finalPrompt, options), options)
                             .map(chatResponse -> {
                                 String text = chatResponse.getResult().getOutput().getText();
                                 var usage = chatResponse.getMetadata().getUsage();

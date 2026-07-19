@@ -108,7 +108,7 @@ public class AiAgentTestingRunDetailService {
                             modelConfig
                     );
                     return testbenchService.createRun(request, createdBy)
-                            .doOnNext(newRun -> testbenchService.executeRunAsync(newRun.runId()));
+                            .flatMap(newRun -> testbenchService.executeRunAsync(newRun.runId()).thenReturn(newRun));
                 });
     }
 

@@ -92,4 +92,20 @@ class ReadOnlyChecklistAgentTest {
                 })
                 .verifyComplete();
     }
+
+    @Test
+    void preservesMachineIdentifiersInsideJsonPayloadDisplay() {
+        String payload = "payload={\"parallel\":true,\"targets\":[\"read-only-checklist\",\"explainer\"]}";
+        AgentContext context = new AgentContext(Map.of(
+                "question", payload,
+                "context", Map.of("route", "agent-runtime-delegated-subtask")
+        ));
+
+        StepVerifier.create(agent.execute(context))
+                .assertNext(result -> assertThat(result.details().get("answer"))
+                        .asString()
+                        .contains("Запрос: `" + payload + "`")
+                        .doesNotContain("только для чтения-checklist"))
+                .verifyComplete();
+    }
 }

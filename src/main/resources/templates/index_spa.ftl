@@ -16,6 +16,19 @@
             } catch (error) {
                 document.documentElement.classList.remove('sidebar-collapsed', 'sidebar-initial-collapsed');
             }
+            try {
+                var rawThemeState = window.localStorage.getItem('ui-theme-storage');
+                var themeState = rawThemeState ? JSON.parse(rawThemeState) : null;
+                var savedTheme = themeState && themeState.state ? themeState.state : null;
+                var colorMode = savedTheme && savedTheme.colorMode === 'dark' ? 'dark' : 'light';
+                var theme = savedTheme && typeof savedTheme.theme === 'string' ? savedTheme.theme : 'default';
+                document.documentElement.setAttribute('data-color-mode', colorMode);
+                document.documentElement.setAttribute('data-theme', theme);
+                document.documentElement.style.colorScheme = colorMode;
+            } catch (error) {
+                document.documentElement.setAttribute('data-color-mode', 'light');
+                document.documentElement.setAttribute('data-theme', 'default');
+            }
         })();
     </script>
 
@@ -53,12 +66,14 @@
           пока React-приложение загружается и инициализируется.
           Это улучшает воспринимаемую производительность (Perceived Performance).
         -->
-        <div style="display: flex; justify-content: center; align-items: center; height: 100vh; background-color: #fff; color: #333;">
+        <div class="app-boot-loader" style="display: flex; justify-content: center; align-items: center; height: 100vh;">
             <div style="width: 2rem; height: 2rem; border: 0.25em solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spinner-border .75s linear infinite;" role="status">
                 <span style="position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border-width: 0;">Загрузка...</span>
             </div>
         </div>
         <style>
+            .app-boot-loader { background-color: #fff; color: #333; }
+            html[data-color-mode="dark"] .app-boot-loader { background-color: #171a21; color: #d8dde7; }
             @keyframes spinner-border {
               to { transform: rotate(360deg); }
             }

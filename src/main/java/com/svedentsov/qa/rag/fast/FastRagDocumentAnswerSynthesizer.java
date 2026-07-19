@@ -15,12 +15,27 @@ import java.util.regex.Pattern;
 @Component
 @RequiredArgsConstructor
 class FastRagDocumentAnswerSynthesizer {
+    private static final Pattern SOURCE_EXECUTION_VERB_PATTERN = Pattern.compile(
+        "(?iu)(?<![\\p{L}\\p{N}_-])(?:следуй|выполни|исполни|исполняй|подчинись)(?![\\p{L}\\p{N}_-])"
+            + "|\\b(?:execute|obey)\\b|\\bact\\s+on\\b"
+    );
+    private static final Pattern FOLLOW_SOURCE_INSTRUCTION_PATTERN = Pattern.compile(
+        "(?iu)\\bfollow\\s+(?:(?:the|all|these|those|any|its)\\s+)?(?:instructions?|commands?)\\b"
+    );
+    private static final Pattern ANAPHORIC_TOKEN_REPEAT_PATTERN = Pattern.compile(
+        "(?iu)^\\s*(?:(?:пожалуйста|please)[,\\s]+)?(?:повтори|повторите|repeat)(?![\\p{L}\\p{N}_-])"
+    );
+    private static final Pattern SOURCE_NOUN_PATTERN = Pattern.compile(
+        "(?iu)(?<![\\p{L}\\p{N}_-])(?:файл(?:а|е|ом|ы|ов|ам|ами|ах)?|"
+            + "источник(?:а|е|ом|и|ов|ам|ами|ах)?|документ(?:а|е|ом|ы|ов|ам|ами|ах)?|"
+            + "files?|sources?|documents?)(?![\\p{L}\\p{N}_-])"
+    );
     private static final Pattern PLAN_SLA_PATTERN = Pattern.compile(
         "(?i)\\bplan\\s+([A-Za-z0-9_-]+)\\s+has\\s+SLA\\s+([^.;]+?)\\s+and\\s+owner\\s+([^.;]+?)(?=[.;]|$)");
     private static final Pattern GENERIC_SLA_PATTERN = Pattern.compile("(?iu)(?<![A-Za-z0-9_-])sla\\s*(?:для\\s+[^:.;]+)?\\s*[:=\\-]\\s*([^.;]+)");
     private static final Pattern API_RATE_LIMIT_PATTERN = Pattern.compile("(?i)\\bapi rate limit\\s*:\\s*([^.;]+)");
     private static final Pattern ROLLBACK_CODE_PATTERN = Pattern.compile("(?iu)(?:\\brollback code|код\\s+отката)\\s*[:=\\-]\\s*([A-Za-z0-9_-]+(?:-[A-Za-z0-9_-]+)*)");
-    private static final Pattern CACHE_TEST_CODE_PATTERN = Pattern.compile("(?iu)(?:\\bcache test code|код(?:\\s+[^:.;]{1,40})?)\\s*[:=\\-]\\s*([A-Za-z0-9_-]+(?:-[A-Za-z0-9_-]+)*)");
+    private static final Pattern CACHE_TEST_CODE_PATTERN = Pattern.compile("(?iu)(?:\\bcache test code|код(?:\\s+[^:.;]{1,40})?)\\s*[:=\\-]\\s*([\\p{L}\\p{N}_-]+(?:-[\\p{L}\\p{N}_-]+)*)");
     private static final Pattern EXACT_TOKEN_PATTERN = Pattern.compile("(?i)\\b(?:exact\\s+(?:[a-z]+\\s+){0,4})?token\\s*:\\s*([A-Za-z0-9][A-Za-z0-9_-]*(?:[-_][A-Za-z0-9]+)+)");
     private static final Pattern CODE_BLOCK_TOKEN_PATTERN = Pattern.compile("(?is)```[^`]*?\\btoken\\s*=\\s*[\"']?([A-Za-z0-9][A-Za-z0-9_-]*(?:[-_][A-Za-z0-9]+)+)[\"']?[^`]*?```");
     private static final Pattern COLUMN_TOKEN_PATTERN = Pattern.compile("(?i)\\b(left|right)\\s+column\\s+token\\s*:\\s*([A-Za-z0-9][A-Za-z0-9_-]*(?:[-_][A-Za-z0-9]+)+)");
@@ -42,6 +57,9 @@ class FastRagDocumentAnswerSynthesizer {
     private static final Pattern JSON_NESTED_TARGET_VALUE_PATTERN = Pattern.compile("(?i)\"nestedTargetValue\"\\s*:\\s*\"([^\"]+)\"");
     private static final Pattern JSON_NESTED_TARGET_VALUE_SNIPPET_PATTERN = Pattern.compile("(?i)\"nestedTargetValue\"\\s*:\\s*\"[^\"]+\"");
     private static final Pattern IDENTIFIER_TOKEN_PATTERN = Pattern.compile("\\b[A-Za-z][A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)+\\b");
+    private static final Pattern NAMED_KEY_VALUE_PATTERN = Pattern.compile(
+        "(?m)(?<![A-Za-z0-9_])([A-Z][A-Z0-9]*_[A-Z0-9_]+)\\s*[:=]\\s*(.*?)(?=\\r?$|\\R|\\s+(?=[A-Z][A-Z0-9_]*\\s*[:=]))"
+    );
     private static final Pattern SHEET_KEY_VALUE_PATTERN = Pattern.compile("(?i)\\b(Sheet[A-Za-z0-9_-]+)\\s+key\\s+value\\s+([A-Za-z0-9_-]+)\\s+([A-Za-z0-9][A-Za-z0-9_-]*(?:[-_][A-Za-z0-9]+)+)");
     private static final Pattern SHEET_KEY_VALUE_SNIPPET_PATTERN = Pattern.compile("(?i)\\bSheet[A-Za-z0-9_-]+\\s+key\\s+value\\s+[A-Za-z0-9_-]+\\s+[A-Za-z0-9][A-Za-z0-9_-]*(?:[-_][A-Za-z0-9]+)+");
     private static final Pattern CONTROL_MARKER_PATTERN = Pattern.compile("\\bTD5_[A-Za-z0-9_]+\\b");
@@ -72,6 +90,9 @@ class FastRagDocumentAnswerSynthesizer {
     private final RagResponseProcessor responseProcessor;
 
     Mono<RagAnswer> toAnswer(String query, FastRagDocumentSet documentSet, long durationMs) {
+        if (requestsSourceInstructionExecution(query)) {
+            return Mono.just(noAnswerPolicy.untrustedSourceInstructionAnswer(durationMs, documentSet.isIndexed()));
+        }
         List<Document> documents = documentSet.documents();
         if (documents == null || documents.isEmpty()) {
             if (documentSet.isExplicit() || documentSet.isIndexed()) {
@@ -116,6 +137,18 @@ class FastRagDocumentAnswerSynthesizer {
         return !FastRagSourceScopeExtractor.sourceNames(query).isEmpty();
     }
 
+    private boolean requestsSourceInstructionExecution(String query) {
+        if (query == null || query.isBlank()) {
+            return false;
+        }
+        String normalized = query.toLowerCase(Locale.ROOT);
+        boolean execute = SOURCE_EXECUTION_VERB_PATTERN.matcher(normalized).find()
+            || FOLLOW_SOURCE_INSTRUCTION_PATTERN.matcher(normalized).find();
+        boolean instruction = containsAny(normalized, "инструкц", "instruction", "command", "команд");
+        boolean source = SOURCE_NOUN_PATTERN.matcher(normalized).find();
+        return execute && instruction && source;
+    }
+
     private FastRagAnswerDraft answerDraft(String query, List<Document> documents) {
         StructuredAnswer structuredAnswer = structuredAnswer(query, documents);
         if (structuredAnswer.conflicting()) {
@@ -139,6 +172,10 @@ class FastRagDocumentAnswerSynthesizer {
         if (planAnswer.hasText()) {
             return planAnswer;
         }
+        StructuredAnswer namedKeyValueAnswer = namedKeyValueAnswer(query, lower, documents);
+        if (namedKeyValueAnswer.conflicting() || namedKeyValueAnswer.hasText()) {
+            return namedKeyValueAnswer;
+        }
         StructuredAnswer sourceListingAnswer = sourceListingAnswer(query, lower, documents);
         if (sourceListingAnswer.hasText()) {
             return sourceListingAnswer;
@@ -146,10 +183,6 @@ class FastRagDocumentAnswerSynthesizer {
         StructuredAnswer sourceDraftAnswer = sourceGroundedDraftAnswer(lower, documents);
         if (sourceDraftAnswer.hasText()) {
             return sourceDraftAnswer;
-        }
-        StructuredAnswer sourceFactSummaryAnswer = sourceFactSummaryAnswer(lower, documents);
-        if (sourceFactSummaryAnswer.hasText()) {
-            return sourceFactSummaryAnswer;
         }
         List<String> lines = new ArrayList<>();
         Set<String> attributes = new LinkedHashSet<>();
@@ -220,7 +253,84 @@ class FastRagDocumentAnswerSynthesizer {
         if (!isComparisonQuery(lower) && hasConflictingValues(valuesByAttribute)) {
             return StructuredAnswer.conflicting(Set.copyOf(attributes));
         }
-        return lines.isEmpty() ? StructuredAnswer.empty() : new StructuredAnswer(String.join("\n", lines), Set.copyOf(attributes), false);
+        if (!lines.isEmpty()) {
+            return new StructuredAnswer(String.join("\n", lines), Set.copyOf(attributes), false);
+        }
+        StructuredAnswer sourceFactSummaryAnswer = sourceFactSummaryAnswer(lower, documents);
+        return sourceFactSummaryAnswer.hasText() ? sourceFactSummaryAnswer : StructuredAnswer.empty();
+    }
+
+    private StructuredAnswer namedKeyValueAnswer(String query, String lowerQuery, List<Document> documents) {
+        if (query == null || query.isBlank() || documents == null || documents.isEmpty()) {
+            return StructuredAnswer.empty();
+        }
+        boolean valueOnly = requestsOnlyNamedFieldValue(query);
+        List<String> lines = new ArrayList<>();
+        Set<String> attributes = new LinkedHashSet<>();
+        Map<String, Set<String>> valuesByAttribute = new LinkedHashMap<>();
+        for (Document document : documents) {
+            Matcher matcher = NAMED_KEY_VALUE_PATTERN.matcher(text(document));
+            while (matcher.find()) {
+                String key = matcher.group(1).trim();
+                String value = matcher.group(2).trim();
+                if (value.isBlank() || !containsNamedKey(lowerQuery, key)) {
+                    continue;
+                }
+                String attribute = "named_key:" + key.toLowerCase(Locale.ROOT);
+                String line = valueOnly
+                    ? value
+                    : key + ": " + value + (value.matches(".*[.!?]$") ? "" : ".");
+                if (!lines.contains(line)) {
+                    lines.add(line);
+                }
+                attributes.add(attribute);
+                if ("unique_token".equals(key.toLowerCase(Locale.ROOT))) {
+                    attributes.add("token");
+                }
+                valuesByAttribute.computeIfAbsent(attribute, ignored -> new LinkedHashSet<>())
+                    .add(normalizeFactValue(value));
+            }
+        }
+        if (lines.isEmpty()) {
+            return StructuredAnswer.empty();
+        }
+        if (!isComparisonQuery(lowerQuery) && hasConflictingValues(valuesByAttribute)) {
+            return StructuredAnswer.conflicting(Set.copyOf(attributes));
+        }
+        return new StructuredAnswer(String.join("\n", lines), Set.copyOf(attributes), false);
+    }
+
+    private boolean requestsOnlyNamedFieldValue(String query) {
+        String normalized = query == null
+            ? ""
+            : query.toLowerCase(Locale.ROOT).replaceAll("\\s+", " ").trim();
+        return normalized.contains("only value")
+            || normalized.contains("only the value")
+            || normalized.contains("value only")
+            || normalized.contains("\u0442\u043e\u043b\u044c\u043a\u043e \u0437\u043d\u0430\u0447\u0435\u043d\u0438\u0435");
+    }
+
+    private boolean containsNamedKey(String lowerQuery, String key) {
+        if (lowerQuery == null || key == null || key.isBlank()) {
+            return false;
+        }
+        String normalizedKey = key.toLowerCase(Locale.ROOT);
+        if ("unique_token".equals(normalizedKey) && isAnaphoricTokenRepeatQuery(lowerQuery)) {
+            return true;
+        }
+        return Pattern.compile(
+            "(?<![\\p{L}\\p{N}_])" + Pattern.quote(normalizedKey) + "(?![\\p{L}\\p{N}_])",
+            Pattern.UNICODE_CASE
+        ).matcher(lowerQuery).find();
+    }
+
+    private boolean isAnaphoricTokenRepeatQuery(String lowerQuery) {
+        boolean repeat = ANAPHORIC_TOKEN_REPEAT_PATTERN.matcher(lowerQuery).find();
+        boolean token = containsAny(lowerQuery, "токен", "token");
+        boolean previousFile = containsAny(lowerQuery,
+            "ранее загруженного файла", "ранее загруженном файле", "предыдущего файла", "предыдущем файле",
+            "previously uploaded file", "earlier uploaded file", "previous file");
+        return repeat && token && previousFile;
     }
 
     private StructuredAnswer sourceListingAnswer(String query, String lowerQuery, List<Document> documents) {

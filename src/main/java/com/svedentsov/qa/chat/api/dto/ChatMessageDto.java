@@ -7,11 +7,12 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.chat.domain.model.ChatMessage;
 import com.svedentsov.qa.chat.domain.model.MessageRole;
+import com.svedentsov.qa.assistant.contract.AssistantInteractionMode;
+import com.svedentsov.qa.assistant.contract.AssistantPromptUsage;
+import com.svedentsov.qa.assistant.contract.AssistantRuntimeStatus;
 import com.svedentsov.qa.evaluation.model.ValidationReport;
 import com.svedentsov.qa.monitoring.model.RagAuditLog;
 import com.svedentsov.qa.optimization.model.TrustScoreReport;
-import com.svedentsov.qa.orchestration.dto.InteractionMode;
-import com.svedentsov.qa.orchestration.dto.PromptUsageDto;
 import com.svedentsov.qa.rag.domain.model.QueryFormationStep;
 import com.svedentsov.qa.rag.domain.model.SourceCitation;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -45,9 +46,12 @@ public record ChatMessageDto(
         ValidationReport validationReport,
         GenerationStatsDto generationStats,
         List<Map<String, String>> attachments,
-        List<PromptUsageDto> promptUsages,
+        List<AssistantPromptUsage> promptUsages,
         List<Map<String, Object>> workflowTrace,
-        InteractionMode interactionMode
+        AssistantInteractionMode interactionMode,
+        AssistantRuntimeStatus runtimeStatus,
+        UUID branchId,
+        UUID turnId
 ) {
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
     private static final TypeReference<List<Map<String, Object>>> WORKFLOW_TRACE_TYPE = new TypeReference<>() {
@@ -58,7 +62,7 @@ public record ChatMessageDto(
         queryFormationHistory = immutableQueryFormationHistory(queryFormationHistory);
         attachments = immutableStringMapList(attachments);
         promptUsages = immutableList(promptUsages);
-        workflowTrace = immutableObjectMapList(workflowTrace);
+        workflowTrace = immutableWorkflowTrace(workflowTrace);
     }
 
     @Schema(description = "Метрики генерации ответа")
@@ -115,8 +119,52 @@ public record ChatMessageDto(
                 entity.getAttachments(),
                 entity.getPromptUsages(),
                 workflowTrace(entity),
-                entity.getInteractionMode()
+                entity.getInteractionMode(),
+                entity.getRuntimeStatus(),
+                entity.getBranchId(),
+                entity.getTurnId()
         );
+    }
+
+    /**
+     * History projection with an explicit authority order. Runtime agent messages may expose only
+     * durable Evidence Ledger citations. Non-runtime agent paths (for example, the deterministic
+     * extractive fast path) may reuse only citations stored atomically on their own assistant row;
+     * audit-log citations never become an agent-message fallback. Legacy audit citations remain a
+     * fallback for CHAT/RAG messages that predate the runtime ledger.
+     */
+    public static ChatMessageDto fromEntityWithResolvedCitations(
+            ChatMessage message,
+            RagAuditLog auditLog,
+            List<SourceCitation> durableCitations
+    ) {
+        List<SourceCitation> citations;
+        if (durableCitations != null && !durableCitations.isEmpty()) {
+            citations = durableCitations;
+        } else if (message.getInteractionMode() == AssistantInteractionMode.AGENT) {
+            citations = message.getRuntimeStatus() == null
+                    ? storedCitations(message)
+                    : List.of();
+        } else {
+            citations = effectiveCitations(
+                    message,
+                    auditLog == null ? null : auditLog.getSourceCitations()
+            );
+        }
+        return createDto(
+                message,
+                auditLog == null ? null : auditLog.getRequestId(),
+                citations,
+                auditLog == null ? null : auditLog.getQueryFormationHistory(),
+                auditLog == null ? null : auditLog.getFinalPrompt(),
+                null,
+                null
+        );
+    }
+
+    private static List<SourceCitation> storedCitations(ChatMessage message) {
+        List<SourceCitation> citations = message.getSourceCitations();
+        return citations == null ? List.of() : citations;
     }
 
     private static List<Map<String, Object>> workflowTrace(ChatMessage entity) {
@@ -208,15 +256,99 @@ public record ChatMessageDto(
         return Collections.unmodifiableList(snapshot);
     }
 
-    private static List<Map<String, Object>> immutableObjectMapList(List<Map<String, Object>> values) {
+    private static List<Map<String, Object>> immutableWorkflowTrace(List<Map<String, Object>> values) {
         if (values == null) {
             return null;
         }
         List<Map<String, Object>> snapshot = new ArrayList<>(values.size());
         for (Map<String, Object> value : values) {
-            snapshot.add(immutableObjectMap(value));
+            snapshot.add(immutableObjectMap(workflowTraceWithTitle(value)));
         }
         return Collections.unmodifiableList(snapshot);
+    }
+
+    private static Map<String, Object> workflowTraceWithTitle(Map<String, Object> value) {
+        if (value == null) {
+            return null;
+        }
+        String title = workflowTraceTitle(value);
+        Map<String, Object> snapshot = new LinkedHashMap<>();
+        boolean titleWritten = false;
+        for (Map.Entry<String, Object> entry : value.entrySet()) {
+            if ("title".equals(entry.getKey())) {
+                if (hasText(entry.getValue())) {
+                    snapshot.put(entry.getKey(), entry.getValue());
+                    titleWritten = true;
+                }
+                continue;
+            }
+            snapshot.put(entry.getKey(), entry.getValue());
+            if ("event".equals(entry.getKey()) && title != null) {
+                snapshot.put("title", title);
+                titleWritten = true;
+            }
+        }
+        if (!titleWritten && title != null) {
+            snapshot.put("title", title);
+        }
+        return snapshot;
+    }
+
+    private static String workflowTraceTitle(Map<String, Object> value) {
+        if (value == null) {
+            return null;
+        }
+        String title = textValue(value.get("title"));
+        if (title != null) {
+            return title;
+        }
+        title = traceDetailText(value.get("details"), "title", "summary", "reason");
+        if (title != null) {
+            return title;
+        }
+        title = traceNestedDetailText(value.get("details"), "title", "summary", "reason", "message");
+        if (title != null) {
+            return title;
+        }
+        title = textValue(value.get("message"));
+        if (title != null) {
+            return title;
+        }
+        return null;
+    }
+
+    private static String traceDetailText(Object details, String... keys) {
+        if (!(details instanceof Map<?, ?> map) || map.isEmpty()) {
+            return null;
+        }
+        for (String key : keys) {
+            String value = textValue(map.get(key));
+            if (value != null) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    private static String traceNestedDetailText(Object details, String... keys) {
+        if (!(details instanceof Map<?, ?> map)) {
+            return null;
+        }
+        return traceDetailText(map.get("details"), keys);
+    }
+
+    private static boolean hasText(Object value) {
+        return textValue(value) != null;
+    }
+
+    private static String textValue(Object value) {
+        if (value instanceof String string && !string.isBlank()) {
+            return string.trim();
+        }
+        if (value instanceof Number || value instanceof Boolean) {
+            return value.toString();
+        }
+        return null;
     }
 
     private static Map<String, Object> immutableObjectMap(Map<String, Object> values) {

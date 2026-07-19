@@ -17,7 +17,9 @@ import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityType;
 import reactor.core.publisher.Mono;
 
 import java.util.Map;
+import java.util.LinkedHashMap;
 import java.util.UUID;
+import java.util.Optional;
 
 /**
  * Исполняет возможность {@code CALL_PIPELINE}.
@@ -34,6 +36,7 @@ final class AgentRuntimePipelineExecutor {
     private final ApprovalRequiredHandler approvalRequiredHandler;
     private final RuntimeContextFactory runtimeContextFactory;
     private final ApprovalExecutionDecorator approvalExecutionDecorator;
+    private final AuthorizationHandler authorizationHandler;
 
     AgentRuntimePipelineExecutor(
             AgentPipelineExecutionService orchestratorService,
@@ -41,10 +44,27 @@ final class AgentRuntimePipelineExecutor {
             RuntimeContextFactory runtimeContextFactory,
             ApprovalExecutionDecorator approvalExecutionDecorator
     ) {
+        this(
+                orchestratorService,
+                approvalRequiredHandler,
+                runtimeContextFactory,
+                approvalExecutionDecorator,
+                (pipelineName, context, capability) -> Optional.empty()
+        );
+    }
+
+    AgentRuntimePipelineExecutor(
+            AgentPipelineExecutionService orchestratorService,
+            ApprovalRequiredHandler approvalRequiredHandler,
+            RuntimeContextFactory runtimeContextFactory,
+            ApprovalExecutionDecorator approvalExecutionDecorator,
+            AuthorizationHandler authorizationHandler
+    ) {
         this.orchestratorService = orchestratorService;
         this.approvalRequiredHandler = approvalRequiredHandler;
         this.runtimeContextFactory = runtimeContextFactory;
         this.approvalExecutionDecorator = approvalExecutionDecorator;
+        this.authorizationHandler = authorizationHandler;
     }
 
     Mono<AgentRuntimeObservation> execute(AgentRuntimeDecision decision, AgentRuntimeState state, UUID taskId) {
@@ -66,48 +86,63 @@ final class AgentRuntimePipelineExecutor {
                     AgentRuntimePipelineFailureDetails.missingTarget().toMap()
             ));
         }
-        AgentCapability capability = executablePipelineCapability(state == null ? null : state.catalog(), target);
-        if (capability == null) {
+        AgentRuntimeExecutableCapabilityResolver.Resolution resolution =
+                AgentRuntimeExecutableCapabilityResolver.pipelineResolution(
+                        state == null ? null : state.catalog(),
+                        target
+                );
+        if (!resolution.executable()) {
+            Map<String, Object> details = new LinkedHashMap<>(
+                    AgentRuntimePipelineFailureDetails.unavailableTarget(target).toMap()
+            );
+            details.putAll(resolution.failureDetails());
             return Mono.just(failure(
                     target,
                     "Целевой конвейер недоступен для выполнения в среде выполнения.",
-                    AgentRuntimePipelineFailureDetails.unavailableTarget(target).toMap()
+                    details
             ));
+        }
+        AgentCapability capability = resolution.capability();
+        AgentContext context;
+        try {
+            context = runtimeContextFactory.create(state == null ? null : state.context(), decision, taskId);
+        } catch (RuntimeException error) {
+            return Mono.just(failure(
+                    target,
+                    errorMessage(error),
+                    AgentRuntimePipelineFailureDetails.executionError(error).toMap()
+            )).map(resolution::withSchemaTrace);
+        }
+        Optional<String> authorizationDenied = authorizationHandler.denyReason(target, context, capability);
+        if (authorizationDenied.isPresent()) {
+            return Mono.just(failure(
+                    target,
+                    authorizationDenied.get(),
+                    Map.of(
+                            "failureCode", "PIPELINE_AUTHORIZATION_DENIED",
+                            "authorizationCheckedBeforeApproval", true,
+                            "target", target
+                    )
+            )).map(resolution::withSchemaTrace);
         }
         boolean safeDryRun = AgentRuntimeDecisionArgumentsSnapshot.from(decision).booleanValue("dryRun");
         if (capability.requiresApproval() && !approvalSatisfied && !safeDryRun) {
-            return approvalRequiredHandler.create(capability, decision, state, taskId);
+            return approvalRequiredHandler.create(capability, decision, state, taskId)
+                    .map(resolution::withSchemaTrace);
         }
-        AgentContext context = runtimeContextFactory.create(state == null ? null : state.context(), decision, taskId);
-        return orchestratorService.runPipeline(target, context, taskId)
+        Mono<java.util.List<com.svedentsov.qa.agent.AgentResult>> execution = approvalSatisfied
+                ? orchestratorService.runPipelineApproved(target, context, taskId, approvalId)
+                : orchestratorService.runPipeline(target, context, taskId);
+        return execution
                 .map(results -> AgentRuntimeResultRenderer.pipelineObservation(target, results))
                 .map(observation -> approvalExecutionDecorator.decorate(observation, approvalSatisfied, approvalId, state))
+                .map(resolution::withSchemaTrace)
                 .onErrorResume(error -> Mono.just(approvalExecutionDecorator.decorate(
                         failure(target, errorMessage(error), AgentRuntimePipelineFailureDetails.executionError(error).toMap()),
                         approvalSatisfied,
                         approvalId,
                         state
-                )));
-    }
-
-    private AgentCapability executablePipelineCapability(AgentCapabilityCatalog catalog, String target) {
-        if (catalog == null || !hasText(target)) {
-            return null;
-        }
-        return catalog.visible().stream()
-                .filter(capability -> matchesExecutablePipeline(capability, target))
-                .findFirst()
-                .or(() -> catalog.deferrable().stream()
-                        .filter(capability -> matchesExecutablePipeline(capability, target))
-                        .findFirst())
-                .orElse(null);
-    }
-
-    private boolean matchesExecutablePipeline(AgentCapability capability, String target) {
-        return capability != null
-                && target.equals(capability.name())
-                && capability.type() == AgentCapabilityType.PIPELINE
-                && capability.availability().isAvailable();
+                )).map(resolution::withSchemaTrace));
     }
 
     private AgentRuntimeObservation failure(String capabilityName, String summary, Map<String, Object> details) {
@@ -159,5 +194,10 @@ final class AgentRuntimePipelineExecutor {
                 String approvalId,
                 AgentRuntimeState state
         );
+    }
+
+    @FunctionalInterface
+    interface AuthorizationHandler {
+        Optional<String> denyReason(String pipelineName, AgentContext context, AgentCapability capability);
     }
 }

@@ -7,6 +7,7 @@ import com.svedentsov.qa.prompt.domain.entity.PromptCategory;
 import com.svedentsov.qa.prompt.domain.model.SystemCategory;
 import com.svedentsov.qa.prompt.domain.repository.PromptCategoryRepository;
 import com.svedentsov.qa.prompt.domain.repository.UserPromptRepository;
+import com.svedentsov.qa.shared.reactive.BackgroundTaskSupervisor;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -27,13 +28,15 @@ public class PromptCategoryService {
     private final PromptCategoryRepository categoryRepository;
     private final UserPromptRepository promptRepository;
     private final PromptCategoryMapper mapper;
+    private final BackgroundTaskSupervisor backgroundTaskSupervisor;
 
     /**
      * Инициализирует системные категории при первом запуске.
      */
     @PostConstruct
     public void initSystemCategories() {
-        categoryRepository.findByIsSystemTrueOrderBySortOrderAsc()
+        backgroundTaskSupervisor.launch("prompt-system-category-initialization",
+                categoryRepository.findByIsSystemTrueOrderBySortOrderAsc()
                 .collectList()
                 .flatMapIterable(categories -> categories)
                 .hasElements()
@@ -54,11 +57,10 @@ public class PromptCategoryService {
                                 return categoryRepository.save(category);
                             });
                 })
-                .subscribe(
-                        c -> log.debug("Created system category: {}", c.getName()),
-                        e -> log.error("Failed to initialize system categories", e),
-                        () -> log.info("System categories initialization completed")
-                );
+                .doOnNext(c -> log.debug("Created system category: {}", c.getName()))
+                .doOnError(e -> log.error("Failed to initialize system categories", e))
+                .doOnComplete(() -> log.info("System categories initialization completed"))
+                .then());
     }
 
     /**

@@ -1,14 +1,15 @@
 package com.svedentsov.qa.orchestration.memory;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
+import com.svedentsov.qa.orchestration.determinism.OrchestrationIdSource;
+import com.svedentsov.qa.orchestration.determinism.OrchestrationTimeSource;
+import com.svedentsov.qa.orchestration.improvement.contract.CompletedRunEvidence;
+import com.svedentsov.qa.orchestration.improvement.contract.CompletedRunEvidenceQueryPort;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeRedactor;
-import com.svedentsov.qa.orchestration.runtime.trajectory.AgentRuntimeTrajectory;
-import com.svedentsov.qa.orchestration.runtime.trajectory.AgentRuntimeTrajectoryRepository;
-import com.svedentsov.qa.orchestration.runtime.trajectory.AgentRuntimeTrajectoryService;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.data.r2dbc.core.R2dbcEntityTemplate;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Flux;
@@ -16,15 +17,7 @@ import reactor.core.publisher.Mono;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 /**
  * Описывает вложенный компонент Agent Experience Memory Service, используемый в контуре памяти опыта агентов.
@@ -38,14 +31,15 @@ public class AgentExperienceMemoryService {
     private final AgentExperienceRecordRepository recordRepository;
     private final AgentExperienceAuditEventRepository auditRepository;
     private final AgentExperienceFeedbackRepository feedbackRepository;
-    private final AgentRuntimeTrajectoryRepository trajectoryRepository;
-    private final AgentRuntimeTrajectoryService trajectoryService;
+    private final CompletedRunEvidenceQueryPort completedRunQuery;
     private final AgentExperienceSafetyChecker safetyChecker;
     private final AgentExperienceConfidenceScorer confidenceScorer;
     private final R2dbcEntityTemplate entityTemplate;
     private final AgentExperienceMemoryProperties properties;
     private final AgentExperienceMemoryMetrics metrics;
     private final ObjectMapper objectMapper;
+    private final OrchestrationTimeSource timeSource;
+    private final OrchestrationIdSource idSource;
 
     public Mono<AgentExperienceMemoryDiagnostics> diagnostics() {
         Map<String, Mono<Long>> counts = new LinkedHashMap<>();
@@ -53,26 +47,26 @@ public class AgentExperienceMemoryService {
             counts.put(status.name(), recordRepository.countByStatus(status.name()).defaultIfEmpty(0L));
         }
         return Flux.fromIterable(counts.entrySet())
-                .flatMap(entry -> entry.getValue().map(count -> Map.entry(entry.getKey(), count)))
-                .collectMap(Map.Entry::getKey, Map.Entry::getValue)
-                .zipWith(recordRepository.count().defaultIfEmpty(0L))
-                .map(tuple -> new AgentExperienceMemoryDiagnostics(
-                        properties.isEnabled(),
-                        properties.isExtractionEnabled(),
-                        properties.isRetrievalEnabled(),
-                        properties.isCuratorEnabled(),
-                        tuple.getT1(),
-                        tuple.getT2(),
-                        Instant.now()
-                ));
+            .flatMap(entry -> entry.getValue().map(count -> Map.entry(entry.getKey(), count)))
+            .collectMap(Map.Entry::getKey, Map.Entry::getValue)
+            .zipWith(recordRepository.count().defaultIfEmpty(0L))
+            .map(tuple -> new AgentExperienceMemoryDiagnostics(
+                properties.isEnabled(),
+                properties.isExtractionEnabled(),
+                properties.isRetrievalEnabled(),
+                properties.isCuratorEnabled(),
+                tuple.getT1(),
+                tuple.getT2(),
+                timeSource.now()
+            ));
     }
 
     public Flux<AgentExperienceRecord> list(ExperienceStatus status, int limit) {
         ensureEnabled();
         int safeLimit = Math.max(1, Math.min(limit, 200));
         Flux<AgentExperienceRecord> records = status == null
-                ? recordRepository.findAllByOrderByUpdatedAtDesc()
-                : recordRepository.findByStatusOrderByUpdatedAtDesc(status.name());
+            ? recordRepository.findAllByOrderByUpdatedAtDesc()
+            : recordRepository.findByStatusOrderByUpdatedAtDesc(status.name());
         return records.take(safeLimit);
     }
 
@@ -82,7 +76,7 @@ public class AgentExperienceMemoryService {
             return Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST, "recordId is required"));
         }
         return recordRepository.findById(recordId)
-                .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND, "Experience record not found: " + recordId)));
+            .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND, "Experience record not found: " + recordId)));
     }
 
     public Mono<AgentExperienceRecord> create(AgentExperienceCreateRequest request) {
@@ -91,9 +85,9 @@ public class AgentExperienceMemoryService {
         AgentExperienceSafetyChecker.SafetyResult safety = safetyChecker.check(validated);
         AgentExperienceConfidenceScorer.Confidence confidence = confidenceScorer.score(validated, safety);
         ExperienceStatus status = effectiveStatus(validated, safety, confidence);
-        Instant now = Instant.now();
+        Instant now = timeSource.now();
         AgentExperienceRecord record = new AgentExperienceRecord();
-        record.setId(UUID.randomUUID());
+        record.setId(idSource.next("experience-record"));
         record.setType(validated.type().name());
         record.setStatus(status.name());
         record.setTitle(redact(validated.title()));
@@ -107,9 +101,9 @@ public class AgentExperienceMemoryService {
         record.setTagsJson(AgentExperienceJson.toStringListJson(validated.tags(), objectMapper));
         Map<String, Object> metadata = new LinkedHashMap<>(validated.metadata());
         metadata.put("safety", Map.of(
-                "safe", safety.safe(),
-                "blockers", safety.blockers(),
-                "warnings", safety.warnings()
+            "safe", safety.safe(),
+            "blockers", safety.blockers(),
+            "warnings", safety.warnings()
         ));
         record.setMetadataJson(AgentExperienceJson.toObjectJson(metadata, objectMapper));
         record.setTenantId(trimToNull(validated.tenantId()));
@@ -121,20 +115,20 @@ public class AgentExperienceMemoryService {
         record.setCreatedAt(now);
         record.setUpdatedAt(now);
         record.setExpiresAt(validated.expiresAt() == null
-                ? now.plus(properties.getDefaultTtlDays(), ChronoUnit.DAYS)
-                : validated.expiresAt());
+            ? now.plus(properties.getDefaultTtlDays(), ChronoUnit.DAYS)
+            : validated.expiresAt());
         return entityTemplate.insert(AgentExperienceRecord.class).using(record)
-                .flatMap(saved -> audit(saved.getId(), "record_created", "agent-experience-memory", "", Map.of(
-                                "status", saved.getStatus(),
-                                "confidence", saved.getConfidenceOverall()
-                        ))
-                        .thenReturn(saved))
-                .doOnNext(saved -> {
-                    metrics.recordCreated(type(saved), status(saved));
-                    if (!safety.safe()) {
-                        metrics.safetyBlocked(safety.blockers().isEmpty() ? "unknown" : safety.blockers().get(0));
-                    }
-                });
+            .flatMap(saved -> audit(saved.getId(), "record_created", "agent-experience-memory", "", Map.of(
+                "status", saved.getStatus(),
+                "confidence", saved.getConfidenceOverall()
+            ))
+                .thenReturn(saved))
+            .doOnNext(saved -> {
+                metrics.recordCreated(type(saved), status(saved));
+                if (!safety.safe()) {
+                    metrics.safetyBlocked(safety.blockers().isEmpty() ? "unknown" : safety.blockers().get(0));
+                }
+            });
     }
 
     public Mono<AgentExperienceRecord> extractFromTrajectory(UUID trajectoryId) {
@@ -145,9 +139,20 @@ public class AgentExperienceMemoryService {
         if (trajectoryId == null) {
             return Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST, "trajectoryId is required"));
         }
-        return trajectoryRepository.findById(trajectoryId)
-                .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND, "Trajectory not found: " + trajectoryId)))
-                .flatMap(trajectory -> create(fromTrajectory(trajectory)));
+        return completedRunQuery.findById(trajectoryId)
+            .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND, "Trajectory not found: " + trajectoryId)))
+            .flatMap(this::extractFromCompletedRun);
+    }
+
+    public Mono<AgentExperienceRecord> extractFromCompletedRun(CompletedRunEvidence completedRun) {
+        ensureEnabled();
+        if (!properties.isExtractionEnabled()) {
+            return Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND, "Experience extraction is disabled"));
+        }
+        if (completedRun == null) {
+            return Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST, "completedRun is required"));
+        }
+        return create(fromTrajectory(completedRun));
     }
 
     public Mono<AgentExperienceRecord> activate(UUID recordId, String actor, String reason) {
@@ -172,24 +177,24 @@ public class AgentExperienceMemoryService {
             return Mono.just(new AgentExperienceRetrieveResponse(List.of(), 0, List.of(Map.of("reason", "retrieval_disabled"))));
         }
         AgentExperienceRetrieveRequest safeRequest = request == null
-                ? new AgentExperienceRetrieveRequest(null, null, null, null, null, null, "", null, null, false)
-                : request;
+            ? new AgentExperienceRetrieveRequest(null, null, null, null, null, null, "", null, null, false)
+            : request;
         int limit = Math.max(1, Math.min(
-                safeRequest.limit() == null ? properties.getMaxRetrievalRecords() : safeRequest.limit(),
-                20
+            safeRequest.limit() == null ? properties.getMaxRetrievalRecords() : safeRequest.limit(),
+            20
         ));
         double minConfidence = safeRequest.minConfidence() == null
-                ? properties.getActiveConfidenceThreshold()
-                : safeRequest.minConfidence();
+            ? properties.getActiveConfidenceThreshold()
+            : safeRequest.minConfidence();
         Flux<AgentExperienceRecord> source = Boolean.TRUE.equals(safeRequest.includeDraft())
-                ? recordRepository.findAllByOrderByUpdatedAtDesc()
-                : recordRepository.findByStatusOrderByUpdatedAtDesc(ExperienceStatus.ACTIVE.name());
+            ? recordRepository.findAllByOrderByUpdatedAtDesc()
+            : recordRepository.findByStatusOrderByUpdatedAtDesc(ExperienceStatus.ACTIVE.name());
         return source.take(MAX_RETRIEVAL_SCAN)
-                .collectList()
-                .map(records -> retrieveFrom(records, safeRequest, limit, minConfidence))
-                .flatMap(response -> recordRuntimeUsage(response, safeRequest)
-                        .thenReturn(response))
-                .doOnNext(response -> metrics.retrieval(response.records().size()));
+            .collectList()
+            .map(records -> retrieveFrom(records, safeRequest, limit, minConfidence))
+            .flatMap(response -> recordRuntimeUsage(response, safeRequest)
+                .thenReturn(response))
+            .doOnNext(response -> metrics.retrieval(response.records().size()));
     }
 
     public Mono<AgentExperienceFeedback> feedback(UUID recordId, UUID taskId, ExperienceFeedbackRating rating, String comment, String actor) {
@@ -199,24 +204,24 @@ public class AgentExperienceMemoryService {
         }
         return get(recordId).flatMap(record -> {
             AgentExperienceFeedback feedback = new AgentExperienceFeedback();
-            feedback.setId(UUID.randomUUID());
+            feedback.setId(idSource.next("experience-feedback"));
             feedback.setRecordId(recordId);
             feedback.setTaskId(taskId);
             feedback.setRating(rating.name());
             feedback.setComment(redact(comment));
             feedback.setActor(redact(actor));
-            feedback.setCreatedAt(Instant.now());
+            feedback.setCreatedAt(timeSource.now());
             return entityTemplate.insert(AgentExperienceFeedback.class).using(feedback)
-                    .flatMap(saved -> audit(recordId, "feedback_recorded", actor, comment, Map.of("rating", rating.name()))
-                            .thenReturn(saved))
-                    .doOnNext(saved -> metrics.feedback(rating));
+                .flatMap(saved -> audit(recordId, "feedback_recorded", actor, comment, Map.of("rating", rating.name()))
+                    .thenReturn(saved))
+                .doOnNext(saved -> metrics.feedback(rating));
         });
     }
 
     public Flux<AgentExperienceAuditEvent> events(UUID recordId, int limit) {
         ensureEnabled();
         return auditRepository.findByRecordIdOrderByCreatedAtDesc(recordId)
-                .take(Math.max(1, Math.min(limit, 200)));
+            .take(Math.max(1, Math.min(limit, 200)));
     }
 
     public Mono<Map<String, Object>> runCurator(String actor) {
@@ -224,21 +229,21 @@ public class AgentExperienceMemoryService {
         if (!properties.isCuratorEnabled()) {
             return Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND, "Experience memory curator is disabled"));
         }
-        Instant now = Instant.now();
+        Instant now = timeSource.now();
         return recordRepository.findAllByOrderByUpdatedAtDesc()
-                .collectList()
-                .flatMap(records -> {
-                    CuratorPlan plan = curatorPlan(records, now);
-                    return Flux.fromIterable(plan.mutations())
-                            .concatMap(mutation -> applyCuratorMutation(mutation, actor, now))
-                            .then(Mono.just(Map.of(
-                                    "markedStale", plan.markedStale(),
-                                    "markedDuplicates", plan.markedDuplicates(),
-                                    "markedContradicted", plan.markedContradicted(),
-                                    "skillPromotionCandidates", plan.skillPromotionCandidates(),
-                                    "checkedAt", now.toString()
-                            )));
-                });
+            .collectList()
+            .flatMap(records -> {
+                CuratorPlan plan = curatorPlan(records, now);
+                return Flux.fromIterable(plan.mutations())
+                    .concatMap(mutation -> applyCuratorMutation(mutation, actor, now))
+                    .then(Mono.just(Map.of(
+                        "markedStale", plan.markedStale(),
+                        "markedDuplicates", plan.markedDuplicates(),
+                        "markedContradicted", plan.markedContradicted(),
+                        "skillPromotionCandidates", plan.skillPromotionCandidates(),
+                        "checkedAt", now.toString()
+                    )));
+            });
     }
 
     private Mono<AgentExperienceRecord> applyCuratorMutation(CuratorMutation mutation, String actor, Instant now) {
@@ -259,8 +264,8 @@ public class AgentExperienceMemoryService {
         }
         record.setUpdatedAt(now);
         return recordRepository.save(record)
-                .flatMap(saved -> audit(saved.getId(), mutation.eventType(), actor, mutation.reason(), mutation.details())
-                        .thenReturn(saved));
+            .flatMap(saved -> audit(saved.getId(), mutation.eventType(), actor, mutation.reason(), mutation.details())
+                .thenReturn(saved));
     }
 
     private CuratorPlan curatorPlan(List<AgentExperienceRecord> records, Instant now) {
@@ -272,21 +277,21 @@ public class AgentExperienceMemoryService {
         Set<UUID> contradictionParticipants = new LinkedHashSet<>();
 
         List<AgentExperienceRecord> reviewable = records.stream()
-                .filter(record -> record != null && record.getId() != null)
-                .filter(record -> !terminalStatus(record))
-                .toList();
+            .filter(record -> record != null && record.getId() != null)
+            .filter(record -> !terminalStatus(record))
+            .toList();
 
         for (AgentExperienceRecord record : reviewable) {
             if (ExperienceStatus.ACTIVE.name().equals(record.getStatus())
-                    && record.getExpiresAt() != null
-                    && record.getExpiresAt().isBefore(now)) {
+                && record.getExpiresAt() != null
+                && record.getExpiresAt().isBefore(now)) {
                 mutations.putIfAbsent(record.getId(), new CuratorMutation(
-                        record,
-                        ExperienceStatus.STALE,
-                        "record_marked_stale_by_curator",
-                        "expired",
-                        Map.of("expiresAt", record.getExpiresAt().toString()),
-                        Map.of("staleReason", "expired")
+                    record,
+                    ExperienceStatus.STALE,
+                    "record_marked_stale_by_curator",
+                    "expired",
+                    Map.of("expiresAt", record.getExpiresAt().toString()),
+                    Map.of("staleReason", "expired")
                 ));
                 markedStale++;
             }
@@ -309,18 +314,18 @@ public class AgentExperienceMemoryService {
                     contradictionParticipants.add(right.getId());
                     AgentExperienceRecord target = weaker(left, right);
                     if (!mutations.containsKey(target.getId())
-                            || mutations.get(target.getId()).nextStatus() != ExperienceStatus.CONTRADICTED) {
+                        || mutations.get(target.getId()).nextStatus() != ExperienceStatus.CONTRADICTED) {
                         mutations.put(target.getId(), new CuratorMutation(
-                                target,
-                                ExperienceStatus.CONTRADICTED,
-                                "record_contradiction_detected_by_curator",
-                                "contradiction_detected",
-                                Map.of(
-                                        "conflictingRecordId", stronger(left, right).getId().toString(),
-                                        "similarity", similarity,
-                                        "artifactOverlap", artifactOverlap
-                                ),
-                                Map.of("contradictionRecordId", stronger(left, right).getId().toString())
+                            target,
+                            ExperienceStatus.CONTRADICTED,
+                            "record_contradiction_detected_by_curator",
+                            "contradiction_detected",
+                            Map.of(
+                                "conflictingRecordId", stronger(left, right).getId().toString(),
+                                "similarity", similarity,
+                                "artifactOverlap", artifactOverlap
+                            ),
+                            Map.of("contradictionRecordId", stronger(left, right).getId().toString())
                         ));
                         markedContradicted++;
                     }
@@ -330,16 +335,16 @@ public class AgentExperienceMemoryService {
                     AgentExperienceRecord target = weaker(left, right);
                     if (!mutations.containsKey(target.getId())) {
                         mutations.put(target.getId(), new CuratorMutation(
-                                target,
-                                ExperienceStatus.STALE,
-                                "record_duplicate_detected_by_curator",
-                                "duplicate_detected",
-                                Map.of(
-                                        "canonicalRecordId", stronger(left, right).getId().toString(),
-                                        "similarity", similarity,
-                                        "artifactOverlap", artifactOverlap
-                                ),
-                                Map.of("duplicateOf", stronger(left, right).getId().toString())
+                            target,
+                            ExperienceStatus.STALE,
+                            "record_duplicate_detected_by_curator",
+                            "duplicate_detected",
+                            Map.of(
+                                "canonicalRecordId", stronger(left, right).getId().toString(),
+                                "similarity", similarity,
+                                "artifactOverlap", artifactOverlap
+                            ),
+                            Map.of("duplicateOf", stronger(left, right).getId().toString())
                         ));
                         markedDuplicates++;
                     }
@@ -356,15 +361,15 @@ public class AgentExperienceMemoryService {
             }
             if (skillPromotionCandidate(record)) {
                 mutations.put(record.getId(), new CuratorMutation(
-                        record,
-                        null,
-                        "skill_promotion_candidate_detected_by_curator",
-                        "skill_promotion_candidate",
-                        Map.of(
-                                "type", nullToValue(record.getType(), ""),
-                                "confidence", record.getConfidenceOverall()
-                        ),
-                        Map.of("skillPromotionCandidate", true)
+                    record,
+                    null,
+                    "skill_promotion_candidate_detected_by_curator",
+                    "skill_promotion_candidate",
+                    Map.of(
+                        "type", nullToValue(record.getType(), ""),
+                        "confidence", record.getConfidenceOverall()
+                    ),
+                    Map.of("skillPromotionCandidate", true)
                 ));
                 skillPromotionCandidates++;
             }
@@ -376,29 +381,29 @@ public class AgentExperienceMemoryService {
     private boolean terminalStatus(AgentExperienceRecord record) {
         String status = nullToValue(record.getStatus(), "");
         return ExperienceStatus.ARCHIVED.name().equals(status)
-                || ExperienceStatus.REJECTED.name().equals(status)
-                || ExperienceStatus.STALE.name().equals(status)
-                || ExperienceStatus.CONTRADICTED.name().equals(status);
+            || ExperienceStatus.REJECTED.name().equals(status)
+            || ExperienceStatus.STALE.name().equals(status)
+            || ExperienceStatus.CONTRADICTED.name().equals(status);
     }
 
     private boolean sameScope(AgentExperienceRecord left, AgentExperienceRecord right) {
         if (hasText(left.getProjectId()) && hasText(right.getProjectId())
-                && !left.getProjectId().equalsIgnoreCase(right.getProjectId())) {
+            && !left.getProjectId().equalsIgnoreCase(right.getProjectId())) {
             return false;
         }
         if (hasText(left.getRepository()) && hasText(right.getRepository())
-                && !left.getRepository().equalsIgnoreCase(right.getRepository())) {
+            && !left.getRepository().equalsIgnoreCase(right.getRepository())) {
             return false;
         }
         if (hasText(left.getDomain()) && hasText(right.getDomain())
-                && !left.getDomain().equalsIgnoreCase(right.getDomain())) {
+            && !left.getDomain().equalsIgnoreCase(right.getDomain())) {
             return false;
         }
         return hasText(left.getProjectId()) && hasText(right.getProjectId())
-                || hasText(left.getRepository()) && hasText(right.getRepository())
-                || hasText(left.getDomain()) && hasText(right.getDomain())
-                || left.isGlobalScope()
-                || right.isGlobalScope();
+            || hasText(left.getRepository()) && hasText(right.getRepository())
+            || hasText(left.getDomain()) && hasText(right.getDomain())
+            || left.isGlobalScope()
+            || right.isGlobalScope();
     }
 
     private boolean duplicates(AgentExperienceRecord left, AgentExperienceRecord right, double similarity, boolean artifactOverlap) {
@@ -419,9 +424,9 @@ public class AgentExperienceMemoryService {
         String leftType = nullToValue(left.getType(), "");
         String rightType = nullToValue(right.getType(), "");
         return ExperienceType.SUCCESS_PATTERN.name().equals(leftType)
-                && (ExperienceType.FAILURE_LESSON.name().equals(rightType) || ExperienceType.RISK_OBSERVATION.name().equals(rightType))
-                || ExperienceType.SUCCESS_PATTERN.name().equals(rightType)
-                && (ExperienceType.FAILURE_LESSON.name().equals(leftType) || ExperienceType.RISK_OBSERVATION.name().equals(leftType));
+            && (ExperienceType.FAILURE_LESSON.name().equals(rightType) || ExperienceType.RISK_OBSERVATION.name().equals(rightType))
+            || ExperienceType.SUCCESS_PATTERN.name().equals(rightType)
+            && (ExperienceType.FAILURE_LESSON.name().equals(leftType) || ExperienceType.RISK_OBSERVATION.name().equals(leftType));
     }
 
     private boolean skillPromotionCandidate(AgentExperienceRecord record) {
@@ -438,8 +443,8 @@ public class AgentExperienceMemoryService {
         }
         String type = nullToValue(record.getType(), "");
         if (!ExperienceType.SUCCESS_PATTERN.name().equals(type)
-                && !ExperienceType.TESTING_HEURISTIC.name().equals(type)
-                && !ExperienceType.DEBUGGING_CLUE.name().equals(type)) {
+            && !ExperienceType.TESTING_HEURISTIC.name().equals(type)
+            && !ExperienceType.DEBUGGING_CLUE.name().equals(type)) {
             return false;
         }
         String text = normalize(textFor(record));
@@ -480,11 +485,11 @@ public class AgentExperienceMemoryService {
 
     private String textFor(AgentExperienceRecord record) {
         return String.join(" ",
-                nullToValue(record.getTitle(), ""),
-                nullToValue(record.getSummary(), ""),
-                nullToValue(record.getLesson(), ""),
-                nullToValue(record.getApplicabilityJson(), ""),
-                nullToValue(record.getTagsJson(), "")
+            nullToValue(record.getTitle(), ""),
+            nullToValue(record.getSummary(), ""),
+            nullToValue(record.getLesson(), ""),
+            nullToValue(record.getApplicabilityJson(), ""),
+            nullToValue(record.getTagsJson(), "")
         );
     }
 
@@ -495,16 +500,16 @@ public class AgentExperienceMemoryService {
                 validateActivation(record);
             }
             record.setStatus(target.name());
-            record.setUpdatedAt(Instant.now());
+            record.setUpdatedAt(timeSource.now());
             return recordRepository.save(record)
-                    .flatMap(saved -> audit(
-                                    saved.getId(),
-                                    "record_" + target.name().toLowerCase(Locale.ROOT),
-                                    actor,
-                                    reason,
-                                    Map.of("status", target.name())
-                            )
-                            .thenReturn(saved));
+                .flatMap(saved -> audit(
+                    saved.getId(),
+                    "record_" + target.name().toLowerCase(Locale.ROOT),
+                    actor,
+                    reason,
+                    Map.of("status", target.name())
+                )
+                    .thenReturn(saved));
         });
     }
 
@@ -525,29 +530,29 @@ public class AgentExperienceMemoryService {
     }
 
     private AgentExperienceRetrieveResponse retrieveFrom(
-            List<AgentExperienceRecord> records,
-            AgentExperienceRetrieveRequest request,
-            int limit,
-            double minConfidence
+        List<AgentExperienceRecord> records,
+        AgentExperienceRetrieveRequest request,
+        int limit,
+        double minConfidence
     ) {
         List<Map<String, Object>> omitted = new ArrayList<>();
         List<AgentExperienceRetrievedRecord> selected = records.stream()
-                .filter(record -> scopeMatches(record, request))
-                .map(record -> score(record, request))
-                .peek(scored -> {
-                    if (scored.record().getConfidenceOverall() < minConfidence) {
-                        omitted.add(Map.of("recordId", scored.record().getId().toString(), "reason", "low_confidence"));
-                    }
-                })
-                .filter(scored -> scored.record().getConfidenceOverall() >= minConfidence)
-                .filter(scored -> scored.relevance() > 0.05d)
-                .sorted(Comparator.comparingDouble(ScoredRecord::combinedScore).reversed())
-                .limit(limit)
-                .map(ScoredRecord::toRetrieved)
-                .toList();
+            .filter(record -> scopeMatches(record, request))
+            .map(record -> score(record, request))
+            .peek(scored -> {
+                if (scored.record().getConfidenceOverall() < minConfidence) {
+                    omitted.add(Map.of("recordId", scored.record().getId().toString(), "reason", "low_confidence"));
+                }
+            })
+            .filter(scored -> scored.record().getConfidenceOverall() >= minConfidence)
+            .filter(scored -> scored.relevance() > 0.05d)
+            .sorted(Comparator.comparingDouble(ScoredRecord::combinedScore).reversed())
+            .limit(limit)
+            .map(scored -> scored.toRetrieved(objectMapper))
+            .toList();
         int tokenEstimate = selected.stream()
-                .mapToInt(record -> (record.summary().length() + record.lesson().length()) / 4 + 24)
-                .sum();
+            .mapToInt(record -> (record.summary().length() + record.lesson().length()) / 4 + 24)
+            .sum();
         return new AgentExperienceRetrieveResponse(selected, tokenEstimate, omitted);
     }
 
@@ -556,26 +561,26 @@ public class AgentExperienceMemoryService {
             return Mono.empty();
         }
         AgentExperienceRetrieveRequest safeRequest = request == null
-                ? new AgentExperienceRetrieveRequest(null, null, null, null, null, null, "", null, null, false)
-                : request;
+            ? new AgentExperienceRetrieveRequest(null, null, null, null, null, null, "", null, null, false)
+            : request;
         return Flux.fromIterable(response.records())
-                .concatMap(record -> audit(
-                        record.recordId(),
-                        "record_retrieved_in_runtime",
-                        "agent-runtime",
-                        "",
-                        Map.of(
-                                "runtimeModeId", nullToValue(safeRequest.runtimeMode(), ""),
-                                "tenantId", nullToValue(safeRequest.tenantId(), ""),
-                                "projectId", nullToValue(safeRequest.projectId(), ""),
-                                "domain", nullToValue(safeRequest.domain(), ""),
-                                "relevance", record.relevance(),
-                                "confidence", record.confidence(),
-                                "reasons", record.reasons(),
-                                "citations", record.citations()
-                        )
-                ))
-                .then();
+            .concatMap(record -> audit(
+                record.recordId(),
+                "record_retrieved_in_runtime",
+                "agent-runtime",
+                "",
+                Map.of(
+                    "runtimeModeId", nullToValue(safeRequest.runtimeMode(), ""),
+                    "tenantId", nullToValue(safeRequest.tenantId(), ""),
+                    "projectId", nullToValue(safeRequest.projectId(), ""),
+                    "domain", nullToValue(safeRequest.domain(), ""),
+                    "relevance", record.relevance(),
+                    "confidence", record.confidence(),
+                    "reasons", record.reasons(),
+                    "citations", record.citations()
+                )
+            ))
+            .then();
     }
 
     private ScoredRecord score(AgentExperienceRecord record, AgentExperienceRetrieveRequest request) {
@@ -584,11 +589,11 @@ public class AgentExperienceMemoryService {
         String query = normalize(request.query());
         Set<String> queryTerms = terms(query);
         String haystack = normalize(String.join(" ",
-                record.getTitle(),
-                record.getSummary(),
-                record.getLesson(),
-                record.getDomain(),
-                record.getTagsJson()
+            record.getTitle(),
+            record.getSummary(),
+            record.getLesson(),
+            record.getDomain(),
+            record.getTagsJson()
         ));
         if (!queryTerms.isEmpty()) {
             long matches = queryTerms.stream().filter(haystack::contains).count();
@@ -630,57 +635,57 @@ public class AgentExperienceMemoryService {
         return true;
     }
 
-    private AgentExperienceCreateRequest fromTrajectory(AgentRuntimeTrajectory trajectory) {
-        Map<String, Object> eval = trajectoryService.parseEvalSummary(trajectory);
-        List<Map<String, Object>> trace = trajectoryService.parseTrace(trajectory);
+    private AgentExperienceCreateRequest fromTrajectory(CompletedRunEvidence trajectory) {
+        Map<String, Object> eval = trajectory.evaluation();
+        List<Map<String, Object>> trace = trajectory.trace();
         String finalEvent = AgentRuntimeDecisionArgumentsSnapshot.firstNonBlank(
-                trajectory.getFinalEvent(),
-                AgentRuntimeDecisionArgumentsSnapshot.stringValueOrNull(eval.get("status")),
-                trajectory.getStatus()
+            trajectory.finalEvent(),
+            AgentRuntimeDecisionArgumentsSnapshot.stringValueOrNull(eval.get("status")),
+            trajectory.status()
         );
-        ExperienceType type = trajectory.isContainsError() ? ExperienceType.FAILURE_LESSON : ExperienceType.SUCCESS_PATTERN;
-        String title = trajectory.isContainsError()
-                ? "Failure lesson from trajectory " + shortId(trajectory.getId())
-                : "Success pattern from trajectory " + shortId(trajectory.getId());
+        ExperienceType type = trajectory.containsError() ? ExperienceType.FAILURE_LESSON : ExperienceType.SUCCESS_PATTERN;
+        String title = trajectory.containsError()
+            ? "Failure lesson from trajectory " + shortId(trajectory.trajectoryId())
+            : "Success pattern from trajectory " + shortId(trajectory.trajectoryId());
         String excerpt = AgentRuntimeRedactor.redactText("status=%s final=%s events=%s".formatted(
-                trajectory.getStatus(),
-                finalEvent,
-                trajectory.getEventCount()
+            trajectory.status(),
+            finalEvent,
+            trajectory.eventCount()
         ));
         return new AgentExperienceCreateRequest(
-                type,
-                trajectory.isContainsError() ? ExperienceStatus.REVIEW_REQUIRED : ExperienceStatus.DRAFT,
-                title,
-                trajectory.isContainsError()
-                        ? "Runtime trajectory ended with an error signal and should be reviewed before reuse."
-                        : "Runtime trajectory completed with reusable execution evidence.",
-                trajectory.isContainsError()
-                        ? "Check this failure pattern before repeating a similar workflow."
-                        : "Reuse this approach only within the same scope and with supporting evidence.",
-                List.of(nullToValue(trajectory.getInteractionMode(), "agent-runtime")),
-                List.of("Use as evidence context only", "Does not change permissions or policy"),
-                null,
-                null,
-                "qa-agent-platform",
-                "agent-runtime",
-                List.of(),
-                List.of(nullToValue(trajectory.getInteractionMode(), "AGENT")),
-                false,
-                trajectory.getId(),
-                trajectory.getTaskId(),
-                trajectory.getSessionId(),
-                List.of("trajectory:" + trajectory.getId()),
-                List.of(),
-                List.of(),
-                excerpt,
-                List.of("runtime", trajectory.isContainsError() ? "failure" : "success"),
-                Map.of(
-                        "eventCount", trajectory.getEventCount(),
-                        "containsError", trajectory.isContainsError(),
-                        "traceEvents", trace.size()
-                ),
-                trajectory.getCreatedAt() == null ? Instant.now() : trajectory.getCreatedAt(),
-                null
+            type,
+            trajectory.containsError() ? ExperienceStatus.REVIEW_REQUIRED : ExperienceStatus.DRAFT,
+            title,
+            trajectory.containsError()
+                ? "Runtime trajectory ended with an error signal and should be reviewed before reuse."
+                : "Runtime trajectory completed with reusable execution evidence.",
+            trajectory.containsError()
+                ? "Check this failure pattern before repeating a similar workflow."
+                : "Reuse this approach only within the same scope and with supporting evidence.",
+            List.of(nullToValue(trajectory.interactionMode(), "agent-runtime")),
+            List.of("Use as evidence context only", "Does not change permissions or policy"),
+            null,
+            null,
+            "qa-agent-platform",
+            "agent-runtime",
+            List.of(),
+            List.of(nullToValue(trajectory.interactionMode(), "AGENT")),
+            false,
+            trajectory.trajectoryId(),
+            trajectory.sourceTaskId(),
+            trajectory.sessionId(),
+            List.of("trajectory:" + trajectory.trajectoryId()),
+            List.of(),
+            List.of(),
+            excerpt,
+            List.of("runtime", trajectory.containsError() ? "failure" : "success"),
+            Map.of(
+                "eventCount", trajectory.eventCount(),
+                "containsError", trajectory.containsError(),
+                "traceEvents", trace.size()
+            ),
+            trajectory.createdAt() == null ? timeSource.now() : trajectory.createdAt(),
+            null
         );
     }
 
@@ -698,9 +703,9 @@ public class AgentExperienceMemoryService {
     }
 
     private ExperienceStatus effectiveStatus(
-            AgentExperienceCreateRequest request,
-            AgentExperienceSafetyChecker.SafetyResult safety,
-            AgentExperienceConfidenceScorer.Confidence confidence
+        AgentExperienceCreateRequest request,
+        AgentExperienceSafetyChecker.SafetyResult safety,
+        AgentExperienceConfidenceScorer.Confidence confidence
     ) {
         if (!safety.safe()) {
             return ExperienceStatus.REVIEW_REQUIRED;
@@ -716,38 +721,38 @@ public class AgentExperienceMemoryService {
 
     private Map<String, Object> scope(AgentExperienceCreateRequest request) {
         return Map.of(
-                "tenantId", nullToValue(request.tenantId(), ""),
-                "projectId", nullToValue(request.projectId(), ""),
-                "repository", nullToValue(request.repository(), ""),
-                "domain", nullToValue(request.domain(), ""),
-                "agentIds", request.agentIds(),
-                "runtimeModes", request.runtimeModes(),
-                "global", request.globalScope()
+            "tenantId", nullToValue(request.tenantId(), ""),
+            "projectId", nullToValue(request.projectId(), ""),
+            "repository", nullToValue(request.repository(), ""),
+            "domain", nullToValue(request.domain(), ""),
+            "agentIds", request.agentIds(),
+            "runtimeModes", request.runtimeModes(),
+            "global", request.globalScope()
         );
     }
 
     private Map<String, Object> evidence(AgentExperienceCreateRequest request) {
         return Map.of(
-                "sourceTrajectoryId", request.sourceTrajectoryId() == null ? "" : request.sourceTrajectoryId().toString(),
-                "sourceTaskId", request.sourceTaskId() == null ? "" : request.sourceTaskId().toString(),
-                "sourceSessionId", request.sourceSessionId() == null ? "" : request.sourceSessionId().toString(),
-                "artifactRefs", request.artifactRefs(),
-                "codeRefs", request.codeRefs(),
-                "testRefs", request.testRefs(),
-                "redactedExcerpt", redact(request.redactedExcerpt()),
-                "observedAt", (request.observedAt() == null ? Instant.now() : request.observedAt()).toString()
+            "sourceTrajectoryId", request.sourceTrajectoryId() == null ? "" : request.sourceTrajectoryId().toString(),
+            "sourceTaskId", request.sourceTaskId() == null ? "" : request.sourceTaskId().toString(),
+            "sourceSessionId", request.sourceSessionId() == null ? "" : request.sourceSessionId().toString(),
+            "artifactRefs", request.artifactRefs(),
+            "codeRefs", request.codeRefs(),
+            "testRefs", request.testRefs(),
+            "redactedExcerpt", redact(request.redactedExcerpt()),
+            "observedAt", (request.observedAt() == null ? timeSource.now() : request.observedAt()).toString()
         );
     }
 
     private Mono<AgentExperienceAuditEvent> audit(UUID recordId, String eventType, String actor, String reason, Map<String, Object> details) {
         AgentExperienceAuditEvent event = new AgentExperienceAuditEvent();
-        event.setId(UUID.randomUUID());
+        event.setId(idSource.next("experience-audit"));
         event.setRecordId(recordId);
         event.setEventType(eventType);
         event.setActor(redact(actor));
         event.setReason(redact(reason));
         event.setDetailsJson(AgentExperienceJson.toObjectJson(details, objectMapper));
-        event.setCreatedAt(Instant.now());
+        event.setCreatedAt(timeSource.now());
         return entityTemplate.insert(AgentExperienceAuditEvent.class).using(event);
     }
 
@@ -835,11 +840,11 @@ public class AgentExperienceMemoryService {
      * Хранит компактный набор данных Curator Plan, передаваемый внутри контура памяти опыта агентов.
      */
     private record CuratorPlan(
-            List<CuratorMutation> mutations,
-            long markedStale,
-            long markedDuplicates,
-            long markedContradicted,
-            long skillPromotionCandidates
+        List<CuratorMutation> mutations,
+        long markedStale,
+        long markedDuplicates,
+        long markedContradicted,
+        long skillPromotionCandidates
     ) {
     }
 
@@ -847,12 +852,12 @@ public class AgentExperienceMemoryService {
      * Хранит компактный набор данных Curator Mutation, передаваемый внутри контура памяти опыта агентов.
      */
     private record CuratorMutation(
-            AgentExperienceRecord record,
-            ExperienceStatus nextStatus,
-            String eventType,
-            String reason,
-            Map<String, Object> details,
-            Map<String, Object> metadataPatch
+        AgentExperienceRecord record,
+        ExperienceStatus nextStatus,
+        String eventType,
+        String reason,
+        Map<String, Object> details,
+        Map<String, Object> metadataPatch
     ) {
     }
 
@@ -864,22 +869,22 @@ public class AgentExperienceMemoryService {
             return relevance * 0.55d + record.getConfidenceOverall() * 0.45d;
         }
 
-        AgentExperienceRetrievedRecord toRetrieved() {
+        AgentExperienceRetrievedRecord toRetrieved(ObjectMapper objectMapper) {
             return new AgentExperienceRetrievedRecord(
-                    record.getId(),
-                    record.getTitle(),
-                    record.getSummary(),
-                    record.getLesson(),
-                    record.getConfidenceOverall(),
-                    relevance,
-                    citations(record),
-                    reasons
+                record.getId(),
+                record.getTitle(),
+                record.getSummary(),
+                record.getLesson(),
+                record.getConfidenceOverall(),
+                relevance,
+                citations(record, objectMapper),
+                reasons
             );
         }
 
-        private List<String> citations(AgentExperienceRecord record) {
+        private List<String> citations(AgentExperienceRecord record, ObjectMapper objectMapper) {
             List<String> result = new ArrayList<>();
-            Map<String, Object> evidence = AgentExperienceJson.parseObject(record.getEvidenceJson(), new ObjectMapper());
+            Map<String, Object> evidence = AgentExperienceJson.parseObject(record.getEvidenceJson(), objectMapper);
             Object refs = evidence.get("artifactRefs");
             if (refs instanceof List<?> list) {
                 list.stream().map(String::valueOf).forEach(result::add);

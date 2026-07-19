@@ -1,6 +1,7 @@
 package com.svedentsov.qa.orchestration.runtime;
 
 import com.svedentsov.qa.orchestration.runtime.execution.CapabilityExecutionEngine;
+import com.svedentsov.qa.orchestration.runtime.execution.CapabilityExecutionEngineTestFactory;
 
 import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionType;
 
@@ -17,6 +18,7 @@ import com.svedentsov.qa.agent.builder.application.CustomAgentRuntimeService;
 import com.svedentsov.qa.chat.domain.ChatMessageRepository;
 import com.svedentsov.qa.chat.domain.model.ChatMessage;
 import com.svedentsov.qa.chat.domain.model.MessageRole;
+import com.svedentsov.qa.assistant.contract.AssistantSkillInvocation;
 import com.svedentsov.qa.orchestration.dto.AgentInvocationDto;
 import com.svedentsov.qa.orchestration.dto.InteractionMode;
 import com.svedentsov.qa.orchestration.dto.MessageDto;
@@ -91,9 +93,23 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void callAgentInvokesSingleAgentAndMapsPrimaryDetailsText() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
         UUID taskId = UUID.randomUUID();
-        AgentRuntimeState state = state(catalog(agent("root-cause-analyzer", false)));
+        AgentRuntimeCorrelationIds correlationIds = AgentRuntimeCorrelationIds.forAcceptedTurn(
+                new AgentRuntimeCorrelationIds.AcceptedTurnCoordinates(
+                        new AgentRuntimeCorrelationIds.SessionId(UUID.randomUUID()),
+                        new AgentRuntimeCorrelationIds.BranchId(UUID.randomUUID()),
+                        new AgentRuntimeCorrelationIds.TurnId(UUID.randomUUID())
+                ),
+                new AgentRuntimeCorrelationIds.TaskId(taskId),
+                new AgentRuntimeCorrelationIds.RunId(UUID.randomUUID()),
+                null,
+                null
+        ).withNewToolCallId();
+        AgentRuntimeState state = state(
+                catalog(agent("root-cause-analyzer", false)),
+                Map.of(AgentRuntimeCorrelationIds.CONTEXT_KEY, correlationIds)
+        );
         AgentResult result = new AgentResult(
                 "root-cause-analyzer",
                 AgentResult.Status.SUCCESS,
@@ -118,7 +134,10 @@ class CapabilityExecutionEngineTest {
 
         ArgumentCaptor<AgentContext> contextCaptor = ArgumentCaptor.forClass(AgentContext.class);
         verify(orchestratorService).runSingleAgent(eq("root-cause-analyzer"), contextCaptor.capture());
-        assertThat(contextCaptor.getValue().sessionId()).isEqualTo(taskId);
+        assertThat(contextCaptor.getValue().sessionId())
+                .isEqualTo(correlationIds.sessionId())
+                .isNotEqualTo(taskId);
+        assertThat(AgentRuntimeCorrelationIds.from(contextCaptor.getValue())).isEqualTo(correlationIds);
         assertThat(contextCaptor.getValue().payload())
                 .containsEntry("taskId", taskId)
                 .containsKey("agentRuntimeDecision")
@@ -127,7 +146,7 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void callAgentExtractsTestCaseIdForTmsTestCaseAgentFromNaturalQuery() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
         UUID taskId = UUID.randomUUID();
         UUID testCaseId = UUID.fromString("31e2c69c-dd66-4d4e-b550-ff0261f298ee");
         String query = "Проанализируй качество тест-кейса " + testCaseId
@@ -166,7 +185,7 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void callAgentDoesNotTreatProjectIdAsTestCaseIdForDraftCreationAgent() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
         UUID taskId = UUID.randomUUID();
         UUID projectId = UUID.fromString("798dd840-b2a0-48dc-b2e7-aa141400e1ca");
         String query = "Через агента test-case-draft-generator "
@@ -205,7 +224,7 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void callAgentExtractsArchConsistencyPayloadFromRussianQuery() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
         UUID taskId = UUID.randomUUID();
         String principles = "Контроллеры не должны содержать бизнес-логику; runtime orchestration не должен зависеть от UI";
         String changedFile = "src/main/java/com/svedentsov/qa/orchestration/runtime/AgentRuntimeService.java";
@@ -245,7 +264,7 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void callAgentExtractsPerformancePredictorPayloadFromRussianQuery() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
         UUID taskId = UUID.randomUUID();
         String changedFile = "src/main/java/com/svedentsov/qa/orchestration/runtime/AgentRuntimeService.java";
         String query = "Через агента performance-predictor выполни реальный прогноз. "
@@ -283,7 +302,7 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void callAgentExtractsGeoLegalPayloadFromRussianQuery() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
         UUID taskId = UUID.randomUUID();
         String changedFile = "src/main/java/com/svedentsov/qa/orchestration/runtime/AgentRuntimeService.java";
         String query = "Через агента geo-legal-navigator выполни реальную проверку соответствия кода. "
@@ -322,7 +341,7 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void callAgentBuildsSprintPlannerBugPatternReportFromExtractedFields() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
         UUID taskId = UUID.randomUUID();
         Map<String, Object> callbackCluster = Map.of(
                 "name", "3ds-callback",
@@ -375,7 +394,7 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void executeApprovedCannotBypassRuntimeModeDenial() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
         AgentRuntimeModeSpec mode = new AgentRuntimeModeRegistry().required(AgentRuntimeModeRegistry.ARCHITECT_PLAN);
         AgentRuntimeState state = state(catalogWithMode(mode, agent("architecture-review-synthesizer", false)));
 
@@ -402,7 +421,7 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void callAgentAddsLegacyContractDefaultsForDelegatedRuntimeChild() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
         UUID taskId = UUID.randomUUID();
         String query = "Run read-only child checklist for parallel comparison";
         String subtask = "Compare child results for COMPLEX_E2E_PARALLEL_FIX";
@@ -477,7 +496,7 @@ class CapabilityExecutionEngineTest {
                 });
             }
         };
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(
                 null,
                 null,
                 null,
@@ -532,7 +551,7 @@ class CapabilityExecutionEngineTest {
                 ));
             }
         };
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(
                 null,
                 null,
                 null,
@@ -561,7 +580,7 @@ class CapabilityExecutionEngineTest {
     @Test
     void largeCapabilityOutputBecomesArtifactBackedObservation() {
         AgentRuntimeArtifactStore artifactStore = new AgentRuntimeArtifactStore();
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(
                 orchestratorService,
                 ragService,
                 customAgentRuntimeService,
@@ -610,7 +629,7 @@ class CapabilityExecutionEngineTest {
     @Test
     void aggregateCapabilityOutputBudgetBacksLaterObservationWithArtifact() {
         AgentRuntimeArtifactStore artifactStore = new AgentRuntimeArtifactStore();
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(
                 orchestratorService,
                 ragService,
                 customAgentRuntimeService,
@@ -676,7 +695,7 @@ class CapabilityExecutionEngineTest {
     @Test
     @SuppressWarnings("unchecked")
     void callAgentCarriesProviderToolCallMetadataIntoRuntimeContext() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
         UUID taskId = UUID.randomUUID();
         AgentRuntimeState state = state(catalog(agent("root-cause-analyzer", false)));
         AgentResult result = new AgentResult(
@@ -743,7 +762,7 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void callAgentCreatesPendingApprovalInsteadOfInvokingApprovalGatedAgent() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(
                 orchestratorService,
                 ragService,
                 customAgentRuntimeService,
@@ -789,7 +808,7 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void callAgentDryRunBypassesApprovalGateAndRunsSafeValidation() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(
                 orchestratorService,
                 ragService,
                 customAgentRuntimeService,
@@ -831,7 +850,7 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void callAgentMapsPendingAgentResultToPendingApprovalObservation() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(
                 orchestratorService,
                 ragService,
                 customAgentRuntimeService,
@@ -876,7 +895,7 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void approvalPersistenceFailureStillBlocksSideEffectAsPendingApproval() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(
                 orchestratorService,
                 ragService,
                 customAgentRuntimeService,
@@ -928,7 +947,7 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void executeApprovedBypassesApprovalGateAndRunsSideEffectOnce() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(
                 orchestratorService,
                 ragService,
                 customAgentRuntimeService,
@@ -946,7 +965,8 @@ class CapabilityExecutionEngineTest {
                 "persistedBeforeMutation", true,
                 "payloadRedacted", true
         );
-        AgentRuntimeState state = state(catalog(pipeline("knowledge-ci-cd-pipeline", true)), Map.of(
+        AgentRuntimeModeSpec mode = new AgentRuntimeModeRegistry().required(AgentRuntimeModeRegistry.AGENT_DEFAULT);
+        AgentRuntimeState state = state(catalogWithMode(mode, pipeline("knowledge-ci-cd-pipeline", true)), Map.of(
                 "sideEffectCheckpoint", sideEffectCheckpoint,
                 "sideEffectCheckpointId", "checkpoint-1",
                 "sideEffectCheckpointPersisted", true,
@@ -964,7 +984,12 @@ class CapabilityExecutionEngineTest {
                 Map.of()
         );
 
-        when(orchestratorService.runPipeline(eq("knowledge-ci-cd-pipeline"), any(AgentContext.class), eq(taskId)))
+        when(orchestratorService.runPipelineApproved(
+                eq("knowledge-ci-cd-pipeline"),
+                any(AgentContext.class),
+                eq(taskId),
+                eq("approval-123")
+        ))
                 .thenReturn(Mono.just(List.of(pipelineResult)));
 
         StepVerifier.create(engine.executeApproved(decision, state, taskId, "approval-123"))
@@ -984,7 +1009,17 @@ class CapabilityExecutionEngineTest {
 
         ArgumentCaptor<AgentContext> contextCaptor = ArgumentCaptor.forClass(AgentContext.class);
         verify(approvalService, never()).createPendingApproval(any(AgentCapability.class), any(), any(), any());
-        verify(orchestratorService).runPipeline(eq("knowledge-ci-cd-pipeline"), contextCaptor.capture(), eq(taskId));
+        verify(orchestratorService).runPipelineApproved(
+                eq("knowledge-ci-cd-pipeline"),
+                contextCaptor.capture(),
+                eq(taskId),
+                eq("approval-123")
+        );
+        verify(orchestratorService, never()).runPipeline(
+                eq("knowledge-ci-cd-pipeline"),
+                any(AgentContext.class),
+                eq(taskId)
+        );
         assertThat(contextCaptor.getValue().payload())
                 .containsEntry("sideEffectCheckpointId", "checkpoint-1")
                 .containsEntry("sideEffectCheckpointPersisted", true)
@@ -993,7 +1028,7 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void callRagDelegatesToSideEffectFreeRuntimeRagService() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
         AgentRuntimeDecision decision = AgentRuntimeDecision.callRag(Map.of("query", "Find docs"), "need evidence");
         AgentRuntimeState state = state(catalog());
         AgentRuntimeObservation observation = new AgentRuntimeObservation(
@@ -1012,7 +1047,7 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void capabilitySearchFindsDeferrablePipelineByQueryAndTag() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
         AgentRuntimeState state = state(catalog(
                 List.of(agent("root-cause-analyzer", false)),
                 List.of(pipeline("release-readiness-pipeline", false), toolAgent("bug-report-summarizer"))
@@ -1042,7 +1077,7 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void capabilitySearchFindsDeferrableToolByType() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
         AgentRuntimeState state = state(catalog(
                 List.of(agent("root-cause-analyzer", false)),
                 List.of(toolAgent("bug-report-summarizer"), pipeline("release-readiness-pipeline", false))
@@ -1067,7 +1102,7 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void capabilityDescribeReturnsScopedSafeCapabilityDetails() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
         AgentRuntimeState state = state(catalog(customAgent("custom-qa")));
 
         StepVerifier.create(engine.execute(
@@ -1090,7 +1125,7 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void sessionSearchReturnsPlannerOnlyHistoryContentAndRedactsTrace() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
         AgentRuntimeState state = state(
                 catalog(),
                 List.of(),
@@ -1154,7 +1189,7 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void sessionSearchUsesPersistedSessionHistoryAndRedactsTrace() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(
                 orchestratorService,
                 ragService,
                 customAgentRuntimeService,
@@ -1199,7 +1234,7 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void sessionSearchUsesPersistedSemanticSearchBeforeLatestFallback() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(
                 orchestratorService,
                 ragService,
                 customAgentRuntimeService,
@@ -1242,7 +1277,7 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void sessionSearchUsesVectorMemoryBeforePersistedSemanticSearch() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(
                 orchestratorService,
                 ragService,
                 customAgentRuntimeService,
@@ -1293,7 +1328,7 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void sessionSearchFallsBackToPersistedSemanticSearchWhenVectorMemoryFails() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(
                 orchestratorService,
                 ragService,
                 customAgentRuntimeService,
@@ -1337,7 +1372,7 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void skillViewLoadsInlineSkillForPlannerButKeepsTraceMessageRedacted() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
         SkillInvocationDto skill = new SkillInvocationDto(
                 "skill-inline",
                 "Inline QA Skill",
@@ -1401,7 +1436,7 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void skillViewResolvesPersistedSkillThroughSkillRuntimeService() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(
                 orchestratorService,
                 ragService,
                 customAgentRuntimeService,
@@ -1409,7 +1444,7 @@ class CapabilityExecutionEngineTest {
                 skillRuntimeService
         );
         UUID taskId = UUID.randomUUID();
-        SkillInvocationDto resolvedSkill = new SkillInvocationDto(
+        AssistantSkillInvocation resolvedSkill = new AssistantSkillInvocation(
                 "persisted-skill",
                 "Persisted QA Skill",
                 "Use for persisted agent knowledge",
@@ -1465,7 +1500,7 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void memoryProposeCreatesPendingProposalAndRedactsPayload() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(
                 orchestratorService,
                 ragService,
                 customAgentRuntimeService,
@@ -1514,7 +1549,7 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void memoryProposeRefusesTransientTodoWithoutCreatingProposal() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(
                 orchestratorService,
                 ragService,
                 customAgentRuntimeService,
@@ -1551,7 +1586,7 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void skillUpdateProposeCreatesPendingProposalWithoutApplyingSkill() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(
                 orchestratorService,
                 ragService,
                 customAgentRuntimeService,
@@ -1614,7 +1649,7 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void skillUpdateProposeRefusesProtectedSkillWithoutCreatingProposal() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(
                 orchestratorService,
                 ragService,
                 customAgentRuntimeService,
@@ -1655,7 +1690,7 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void callPipelineInvokesPipelineAndSummarizesResults() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
         UUID taskId = UUID.randomUUID();
         AgentRuntimeState state = state(catalog(pipeline("release-readiness-pipeline", false)));
         AgentResult first = new AgentResult("test-quality-gate", AgentResult.Status.SUCCESS, "Gate passed", Map.of());
@@ -1679,7 +1714,7 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void callCustomAgentUsesBuilderRuntimeAndHidesRenderedPrompt() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
         AgentInvocationDto mention = new AgentInvocationDto(
                 "custom-qa",
                 "QA Reviewer",
@@ -1727,7 +1762,7 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void delegateTaskUsesSubtaskServiceForSystemAgent() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
         UUID taskId = UUID.randomUUID();
         AgentRuntimeState state = state(catalog(agent("root-cause-analyzer", false)));
         AgentRuntimeDecision decision = AgentRuntimeDecision.delegateTask(
@@ -1750,7 +1785,7 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void delegateTaskContractValidationUsesDelegatedDefaultsBeforeSubtaskLaunch() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
         UUID taskId = UUID.randomUUID();
         AgentRuntimeState state = state(catalog(toolAgentWithContract(
                 "read-only-checklist",
@@ -1781,7 +1816,7 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void backgroundDelegateTaskStartsChildAndReturnsHandleObservation() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
         UUID taskId = UUID.randomUUID();
         AgentRuntimeState state = state(catalog(agent("read-only-checklist", false)));
         AgentRuntimeDecision decision = AgentRuntimeDecision.delegateTask(
@@ -1807,7 +1842,7 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void parallelDelegateTaskFansOutThroughSubtaskService() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
         UUID taskId = UUID.randomUUID();
         AgentRuntimeState state = state(catalog(
                 agent("read-only-checklist", false),
@@ -1841,7 +1876,7 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void delegatedApprovalContextExecutesTargetWithoutSecondPendingApproval() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(
                 orchestratorService,
                 ragService,
                 customAgentRuntimeService,
@@ -1883,7 +1918,11 @@ class CapabilityExecutionEngineTest {
                 List.of(),
                 0
         );
-        when(orchestratorService.runSingleAgent(eq("data-subset-masker"), any(AgentContext.class)))
+        when(orchestratorService.runSingleAgentApproved(
+                eq("data-subset-masker"),
+                any(AgentContext.class),
+                eq("approval-123")
+        ))
                 .thenReturn(Mono.just(new AgentResult(
                         "data-subset-masker",
                         AgentResult.Status.SUCCESS,
@@ -1902,12 +1941,20 @@ class CapabilityExecutionEngineTest {
                 .verifyComplete();
 
         verify(approvalService, never()).createPendingApproval(any(), any(), any(), any());
-        verify(orchestratorService).runSingleAgent(eq("data-subset-masker"), any(AgentContext.class));
+        verify(orchestratorService).runSingleAgentApproved(
+                eq("data-subset-masker"),
+                any(AgentContext.class),
+                eq("approval-123")
+        );
+        verify(orchestratorService, never()).runSingleAgent(
+                eq("data-subset-masker"),
+                any(AgentContext.class)
+        );
     }
 
     @Test
     void callAgentReturnsControlledObservationWhenRequiredContractFieldIsMissing() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
         AgentRuntimeState state = state(catalog(toolAgentWithContract("bug-report-summarizer", List.of("bugText"))));
 
         StepVerifier.create(engine.execute(
@@ -1924,7 +1971,8 @@ class CapabilityExecutionEngineTest {
                             .containsEntry("controlledObservation", true)
                             .containsEntry("contractValidation", "missing_required_fields")
                             .containsEntry("target", "bug-report-summarizer")
-                            .containsEntry("rawPayloadIncluded", false);
+                            .containsEntry("rawPayloadIncluded", false)
+                            .doesNotContainKeys("terminalAnswer", "terminalAnswerReason");
                     assertThat(observation.details().get("missingRequiredFields").toString()).contains("bugText");
                 })
                 .verifyComplete();
@@ -1933,8 +1981,44 @@ class CapabilityExecutionEngineTest {
     }
 
     @Test
+    void explicitTerminalCallAgentKeepsTerminalIntentWhenContractValidationFails() {
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
+        AgentRuntimeState state = state(catalog(toolAgentWithContract(
+                "data-subset-masker",
+                List.of("tableSchema", "goal")
+        )));
+        AgentRuntimeDecision decision = AgentRuntimeDecision.callAgent(
+                "data-subset-masker",
+                Map.of(
+                        "query", "Prepare a masked subset",
+                        "explicitAgentCall", true,
+                        "terminalAnswer", true,
+                        "terminalAnswerReason", "EXPLICIT_AGENT_CALL_SUCCESS",
+                        "terminalFailureReason", "EXPLICIT_AGENT_CALL_FAILURE"
+                ),
+                "explicit slash-selected agent"
+        );
+
+        StepVerifier.create(engine.execute(decision, state, UUID.randomUUID()))
+                .assertNext(observation -> {
+                    assertThat(observation.status()).isEqualTo(AgentRuntimeObservation.Status.FAILURE);
+                    assertThat(observation.summary()).contains("tableSchema", "goal");
+                    assertThat(observation.details())
+                            .containsEntry("contractValidation", "missing_required_fields")
+                            .containsEntry("terminalAnswer", true)
+                            .containsEntry("terminalAnswerReason", "EXPLICIT_AGENT_CALL_FAILURE")
+                            .containsEntry("explicitAgentCall", true);
+                    assertThat(observation.details().get("missingRequiredFields").toString())
+                            .contains("tableSchema", "goal");
+                })
+                .verifyComplete();
+
+        verify(orchestratorService, never()).runSingleAgent(eq("data-subset-masker"), any(AgentContext.class));
+    }
+
+    @Test
     void callAgentExecutesWhenRequiredContractFieldIsPresent() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
         AgentRuntimeState state = state(catalog(toolAgentWithContract("bug-report-summarizer", List.of("bugText"))));
         AgentResult result = new AgentResult(
                 "bug-report-summarizer",
@@ -1966,7 +2050,7 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void callAgentContractValidationUsesTypedDefaultsBeforeExecution() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
         String query = "используй вызов целевого агента read-only-checklist для UI ретеста";
         AgentRuntimeState state = state(catalog(toolAgentWithContract(
                 "read-only-checklist",
@@ -2003,7 +2087,7 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void callAgentFailsWhenTargetIsMissing() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
 
         StepVerifier.create(engine.execute(
                         new AgentRuntimeDecision(AgentRuntimeDecisionType.CALL_AGENT, null, Map.of(), "missing"),
@@ -2019,7 +2103,7 @@ class CapabilityExecutionEngineTest {
 
     @Test
     void capabilityDescribeReturnsScopeDenialForWorkerOnlyTaskBoardToolInNormalChat() {
-        CapabilityExecutionEngine engine = new CapabilityExecutionEngine(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
+        CapabilityExecutionEngine engine = CapabilityExecutionEngineTestFactory.create(orchestratorService, ragService, customAgentRuntimeService, subtaskService);
 
         StepVerifier.create(engine.execute(
                         AgentRuntimeDecision.capabilityDescribe("TASK_BOARD_COMPLETE", "describe worker tool"),

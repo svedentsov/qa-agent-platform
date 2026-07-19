@@ -25,9 +25,9 @@ enum AgentContextPayloadReferenceKey {
     private final boolean copiedFromTaskBoardResult;
 
     AgentContextPayloadReferenceKey(
-            String payloadKey,
-            AgentContextReferenceType referenceType,
-            boolean copiedFromTaskBoardResult
+        String payloadKey,
+        AgentContextReferenceType referenceType,
+        boolean copiedFromTaskBoardResult
     ) {
         this.payloadKey = payloadKey;
         this.referenceType = referenceType;
@@ -44,7 +44,7 @@ enum AgentContextPayloadReferenceKey {
 
     static List<AgentContextPayloadReferenceKey> taskBoardResultHandleKeys() {
         return java.util.Arrays.stream(values())
-                .filter(key -> key.copiedFromTaskBoardResult)
-                .toList();
+            .filter(key -> key.copiedFromTaskBoardResult)
+            .toList();
     }
 }

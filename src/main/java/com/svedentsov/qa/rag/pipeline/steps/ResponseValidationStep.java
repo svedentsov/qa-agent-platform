@@ -3,7 +3,8 @@ package com.svedentsov.qa.rag.pipeline.steps;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.evaluation.model.ValidationReport;
-import com.svedentsov.qa.orchestration.dto.UniversalResponse;
+import com.svedentsov.qa.assistant.contract.AssistantStreamEvent;
+import com.svedentsov.qa.assistant.contract.AssistantTaskEventPort;
 import com.svedentsov.qa.rag.domain.model.RagAnswer;
 import com.svedentsov.qa.rag.pipeline.RagFlowContext;
 import com.svedentsov.qa.rag.pipeline.RagPipelineStep;
@@ -35,6 +36,7 @@ public class ResponseValidationStep implements RagPipelineStep {
     private final PromptService promptService;
     private final ObjectMapper objectMapper;
     private final TaskLifecycleService taskLifecycleService;
+    private final AssistantTaskEventPort taskEventPort;
     private final JsonExtractorUtil jsonExtractorUtil;
 
     private static final List<String> REFUSAL_PHRASES = List.of(
@@ -47,12 +49,14 @@ public class ResponseValidationStep implements RagPipelineStep {
             ObjectMapper objectMapper,
             AppProperties appProperties,
             TaskLifecycleService taskLifecycleService,
+            AssistantTaskEventPort taskEventPort,
             JsonExtractorUtil jsonExtractorUtil
     ) {
         this.llmClient = llmClient;
         this.promptService = promptService;
         this.objectMapper = objectMapper;
         this.taskLifecycleService = taskLifecycleService;
+        this.taskEventPort = taskEventPort;
         this.jsonExtractorUtil = jsonExtractorUtil;
     }
 
@@ -67,15 +71,11 @@ public class ResponseValidationStep implements RagPipelineStep {
 
         log.info("Шаг [70] Response Validation: запуск AI-критика...");
 
-        taskLifecycleService.getActiveTaskForSession(context.sessionId())
-                .doOnNext(task -> taskLifecycleService.emitEvent(task.getId(), new UniversalResponse.StatusUpdate("Проверяю факты...")))
-                .subscribe();
-
         String contextForPrompt = context.rerankedDocuments().stream()
                 .map(doc -> String.format("<doc id=\"%s\">%s</doc>", doc.getMetadata().get("chunkId"), doc.getText()))
                 .collect(Collectors.joining("\n\n"));
 
-        return promptService.renderAsync("responseValidatorPrompt", Map.of(
+        Mono<RagFlowContext> validation = Mono.defer(() -> promptService.renderAsync("responseValidatorPrompt", Map.of(
                         "question", context.originalQuery(),
                         "context", contextForPrompt,
                         "answer", answerText
@@ -101,7 +101,11 @@ public class ResponseValidationStep implements RagPipelineStep {
                 .onErrorResume(e -> {
                     log.error("Ошибка валидации ответа. Пропускаем шаг.", e);
                     return Mono.just(context);
-                });
+                }));
+
+        return taskLifecycleService.getActiveTaskForSession(context.sessionId())
+                .doOnNext(task -> taskEventPort.emit(task.getId(), new AssistantStreamEvent.StatusUpdate("Проверяю факты...")))
+                .then(validation);
     }
 
     private boolean isRefusal(String text) {

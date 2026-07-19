@@ -19,6 +19,6 @@ public class IntentRouter {
     private final RouterAgentService routerAgentService;
 
     public Mono<QueryIntent> determineIntent(UniversalRequest request) {
-        return routerAgentService.route(request);
+        return routerAgentService.route(request.query());
     }
 }

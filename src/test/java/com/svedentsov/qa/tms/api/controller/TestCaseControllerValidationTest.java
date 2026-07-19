@@ -14,6 +14,7 @@ import com.svedentsov.qa.tms.application.service.TestCaseAnalyticsService;
 import com.svedentsov.qa.tms.application.service.TestCaseCrudService;
 import com.svedentsov.qa.tms.application.service.TestCaseImportExportService;
 import com.svedentsov.qa.tms.application.service.WorkflowQueryService;
+import com.svedentsov.qa.tms.infrastructure.security.CurrentUserResolver;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,10 +22,13 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import reactor.core.publisher.Mono;
 
 import java.util.Map;
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -36,6 +40,8 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class TestCaseControllerValidationTest {
+
+    private static final String ACTOR_ID = "40000000-0000-0000-0000-000000000097";
 
     @Mock
     private TestCaseCrudService testCaseCrudService;
@@ -74,6 +80,9 @@ class TestCaseControllerValidationTest {
 
     @BeforeEach
     void setUp() {
+        Authentication authentication = UsernamePasswordAuthenticationToken.authenticated(
+                ACTOR_ID, null, List.of()
+        );
         TestCaseController controller = new TestCaseController(
                 testCaseCrudService,
                 favoriteService,
@@ -89,6 +98,10 @@ class TestCaseControllerValidationTest {
         );
         webTestClient = WebTestClient.bindToController(controller)
                 .controllerAdvice(new AgentExceptionHandler())
+                .argumentResolvers(configurer -> configurer.addCustomResolver(new CurrentUserResolver()))
+                .webFilter((exchange, chain) -> chain.filter(exchange.mutate()
+                        .principal(Mono.just(authentication))
+                        .build()))
                 .build();
     }
 
@@ -106,7 +119,7 @@ class TestCaseControllerValidationTest {
 
         webTestClient.patch()
                 .uri("/api/v1/tms/quick-edit")
-                .header("X-User-Name", "system")
+                .header("X-User-Name", "spoofed-client-actor")
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue("""
                         {
@@ -192,7 +205,7 @@ class TestCaseControllerValidationTest {
 
         webTestClient.post()
                 .uri("/api/v1/tms/projects/{projectId}/test-cases/import", projectId)
-                .header("X-User-Name", "system")
+                .header("X-User-Name", "spoofed-client-actor")
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(Map.of(
                         "projectId", requestProjectId.toString(),
@@ -205,7 +218,7 @@ class TestCaseControllerValidationTest {
                 .jsonPath("$.agentName").isEqualTo("validation-error");
 
         ArgumentCaptor<ImportTestCasesRequest> captor = ArgumentCaptor.forClass(ImportTestCasesRequest.class);
-        verify(testCaseImportExportService).importTestCases(captor.capture(), eq("system"));
+        verify(testCaseImportExportService).importTestCases(captor.capture(), eq(ACTOR_ID));
 
         assertEquals(projectId, captor.getValue().projectId());
     }

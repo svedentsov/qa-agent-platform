@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { agentOpsGovernanceApi } from '../api/agentOpsGovernanceApi';
 import { MetricCatalogPage } from './MetricCatalogPage';
 import { RouterProvider } from '../../../../hooks/useRouter';
+import { DEFAULT_USER_PROFILE, useUserStore } from '../../../../state/useUserStore';
 
 vi.mock('../api/agentOpsGovernanceApi', () => ({
   agentOpsGovernanceApi: {
@@ -238,6 +239,11 @@ const renderPage = () => {
 
 describe('MetricCatalogPage', () => {
   beforeEach(() => {
+    useUserStore.setState({
+      user: DEFAULT_USER_PROFILE,
+      status: 'authenticated',
+      isAuthenticated: true,
+    });
     vi.mocked(agentOpsGovernanceApi.getMetricDomainsOverview).mockImplementation(async (query = {}) =>
       query.domainCode ? metricDomainsOverviewWithInspector : metricDomainsOverview
     );

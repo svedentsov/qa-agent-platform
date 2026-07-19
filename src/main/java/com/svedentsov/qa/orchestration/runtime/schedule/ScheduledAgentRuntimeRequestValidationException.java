@@ -29,4 +29,8 @@ final class ScheduledAgentRuntimeRequestValidationException extends RuntimeExcep
     String failureType() {
         return FAILURE_TYPE;
     }
+
+    String safeMessage() {
+        return getMessage();
+    }
 }

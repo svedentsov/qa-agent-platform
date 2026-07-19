@@ -7,16 +7,16 @@ import java.util.List;
  * Происхождение кандидата, proposal или утвержденного навыка.
  */
 public record SkillProvenance(
-        String createdBy,
-        String createdByAgent,
-        String sourceTraceId,
-        String sourceTaskId,
-        List<String> evidenceArtifactIds,
-        String modelProvider,
-        String modelName,
-        String runtimeModeId,
-        String runtimeModeFingerprint,
-        Instant createdAt
+    String createdBy,
+    String createdByAgent,
+    String sourceTraceId,
+    String sourceTaskId,
+    List<String> evidenceArtifactIds,
+    String modelProvider,
+    String modelName,
+    String runtimeModeId,
+    String runtimeModeFingerprint,
+    Instant createdAt
 ) {
     public SkillProvenance {
         createdBy = SkillCuratorCollections.text(createdBy);
@@ -28,6 +28,8 @@ public record SkillProvenance(
         modelName = SkillCuratorCollections.text(modelName);
         runtimeModeId = SkillCuratorCollections.text(runtimeModeId);
         runtimeModeFingerprint = SkillCuratorCollections.text(runtimeModeFingerprint);
-        createdAt = createdAt == null ? Instant.now() : createdAt;
+        if (createdAt == null) {
+            throw new IllegalArgumentException("Время происхождения навыка обязательно");
+        }
     }
 }

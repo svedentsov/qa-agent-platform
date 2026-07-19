@@ -27,7 +27,18 @@
     text-align: left;
     text-decoration: none;
     position: relative;
+    z-index: 1;
     transition: none;
+}
+
+.headerButton::before {
+    content: "";
+    position: absolute;
+    inset: 4px var(--density-gap);
+    border-radius: var(--radius);
+    background-color: transparent;
+    pointer-events: none;
+    z-index: -1;
 }
 
 .headerButton:focus-visible {
@@ -77,15 +88,6 @@
     opacity: 1;
 }
 
-.logoBox:hover::before {
-    background-color: hsl(var(--primary) / 0.9);
-}
-
-.logoBox:active::before {
-    background-color: hsl(var(--primary) / 0.8);
-    box-shadow: none;
-}
-
 .logoIcon {
     position: relative;
     z-index: 1;
@@ -126,7 +128,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     font-family: var(--font-family-mono);
-    opacity: 0.8;
+    opacity: 1;
 }
 
 :global(html.sidebar-collapsed) .infoBox {

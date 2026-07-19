@@ -1,25 +1,10 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-type Scenario = {
-  id: string;
-  block: string;
-  title: string;
-  steps: string;
-  expectedResult: string;
-  automationTier: string;
-  status: string;
-  signals: string[];
-};
-
-type Matrix = {
-  minimumRequiredScenarios: number;
-  scenarioCount: number;
-  scenarios: Scenario[];
-};
+import { installAuthenticatedSessionMock } from './fixtures/auth-session-mock';
+import {
+  agentModeMockedUiContract,
+  type MockedAgentModeScenario as Scenario,
+} from './fixtures/agent-mode-ui-contract';
 
 type ServerMessageDto = {
   id: string;
@@ -36,55 +21,7 @@ type ServerMessageDto = {
   interactionMode?: 'CHAT' | 'AGENT';
 };
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const scenarioDocPath = path.resolve(__dirname, '../../../../../AGENT_MODE_UI_E2E_SCENARIOS.md');
-
-const signalsForScenario = (scenarioNumber: number): string[] => {
-  if (scenarioNumber >= 11 && scenarioNumber <= 20) return ['SSE_STREAM', 'WORKFLOW_TRACE'];
-  if (scenarioNumber >= 21 && scenarioNumber <= 30) return ['WORKFLOW_TRACE', 'TRACE_DETAILS'];
-  if (scenarioNumber >= 31 && scenarioNumber <= 40) return ['CONTROL_COMMAND', 'RUNTIME_CONTROL'];
-  if (scenarioNumber >= 41 && scenarioNumber <= 50) return ['FILE_CONTEXT', 'SESSION_CONTEXT'];
-  if (scenarioNumber >= 51 && scenarioNumber <= 60) return ['RAG_CONTEXT', 'SOURCE_CITATIONS'];
-  if (scenarioNumber >= 61 && scenarioNumber <= 70) return ['CALL_AGENT', 'AGENT_MENTION'];
-  if (scenarioNumber >= 71 && scenarioNumber <= 78) return ['PROMPT_USAGE', 'PROMPT_LIBRARY'];
-  if (scenarioNumber >= 79 && scenarioNumber <= 80) return ['MODEL_SELECTION', 'GENERATION_STATS'];
-  if (scenarioNumber >= 81 && scenarioNumber <= 90) return ['CHAT_HISTORY', 'BRANCHING'];
-  if (scenarioNumber === 96) return ['ERROR_HANDLING', 'agent_runtime_final_answer'];
-  if (scenarioNumber >= 91 && scenarioNumber <= 96) return ['ERROR_HANDLING', 'RECOVERY'];
-  if (scenarioNumber >= 97 && scenarioNumber <= 100) return ['UI_STATE', 'ACCESSIBILITY'];
-  return ['CALL_AGENT', 'AGENT_MODE'];
-};
-
-const loadMatrixFromMarkdown = (): Matrix => {
-  const markdown = fs.readFileSync(scenarioDocPath, 'utf-8');
-  const scenarios = markdown
-    .split(/\r?\n/)
-    .map((line): Scenario | null => {
-      const cells = line.split('|').slice(1, -1).map((cell) => cell.trim());
-      if (cells.length !== 5 || !/^\d{3}$/.test(cells[0])) return null;
-
-      const scenarioNumber = Number(cells[0]);
-      return {
-        id: `E2E-${cells[0]}`,
-        block: cells[1],
-        title: cells[2],
-        steps: cells[3],
-        expectedResult: cells[4],
-        automationTier: 'ui-e2e',
-        status: 'automated',
-        signals: signalsForScenario(scenarioNumber),
-      };
-    })
-    .filter((scenario): scenario is Scenario => scenario !== null);
-
-  return {
-    minimumRequiredScenarios: 100,
-    scenarioCount: scenarios.length,
-    scenarios,
-  };
-};
-
-const matrix = loadMatrixFromMarkdown();
+const matrix = agentModeMockedUiContract;
 const scenarios = matrix.scenarios.slice(0, Math.max(matrix.minimumRequiredScenarios, matrix.scenarioCount));
 
 const jsonHeaders = {
@@ -97,26 +34,13 @@ const sseHeaders = {
   connection: 'keep-alive',
 };
 
-const codexE2EChatSendParam = 'codexE2eChatSend';
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-const scenarioNumberOf = (scenario: Scenario): number => Number(scenario.id.replace('E2E-', ''));
-
 const sessionIdFor = (scenario: Scenario): string => {
   const suffix = scenario.id.replace('E2E-', '').padStart(12, '0');
   return `00000000-0000-4000-8000-${suffix}`;
-};
-
-const scenarioNeedsFileContext = (scenario: Scenario): boolean => {
-  const scenarioNumber = scenarioNumberOf(scenario);
-  return scenarioNumber >= 41 && scenarioNumber <= 50;
-};
-
-const scenarioNeedsKnowledgeContext = (scenario: Scenario): boolean => {
-  const scenarioNumber = scenarioNumberOf(scenario);
-  return scenarioNumber >= 51 && scenarioNumber <= 60;
 };
 
 const pageOf = <T,>(content: T[]) => ({
@@ -410,16 +334,20 @@ async function installAgentModeMocks(page: Page, scenario: Scenario, sessionId: 
       body: method === 'GET' ? '[]' : '{}',
     });
   });
+  await installAuthenticatedSessionMock(page);
 }
 
-test.describe('agent mode UI E2E matrix', () => {
+test.describe('ui-contract-mocked: agent mode matrix', () => {
   test('matrix includes the required minimum scenario count', async () => {
+    expect(matrix.suiteKind).toBe('ui-contract-mocked');
     expect(matrix.scenarios).toHaveLength(matrix.scenarioCount);
     expect(matrix.scenarios.length).toBeGreaterThanOrEqual(matrix.minimumRequiredScenarios);
     expect(matrix.scenarioCount).toBe(100);
     expect(new Set(matrix.scenarios.map((scenario) => scenario.id)).size).toBe(matrix.scenarios.length);
     expect(new Set(matrix.scenarios.map(sessionIdFor)).size).toBe(matrix.scenarios.length);
     for (const scenario of matrix.scenarios) {
+      expect(scenario.automationTier, `${scenario.id} must remain a mocked UI contract`).toBe('ui-contract-mocked');
+      expect(scenario.status, `${scenario.id} must declare its automation status`).toBe('automated');
       expect(scenario.steps, `${scenario.id} must describe UI steps`).not.toHaveLength(0);
       expect(scenario.expectedResult, `${scenario.id} must describe expected final result`).not.toHaveLength(0);
       expect(scenario.signals, `${scenario.id} must include runtime signals`).not.toHaveLength(0);
@@ -451,18 +379,11 @@ test.describe('agent mode UI E2E matrix', () => {
       const sessionId = sessionIdFor(scenario);
       await installAgentModeMocks(page, scenario, sessionId);
 
-      const payload = {
-        text: `${scenario.id}: ${scenario.title}`,
-        interactionMode: 'AGENT',
-        modelName: 'e2e-runtime-model',
-        fileIds: scenarioNeedsFileContext(scenario) ? [`file-${scenario.id}`] : undefined,
-        knowledgePageIds: scenarioNeedsKnowledgeContext(scenario) ? [`kb-${scenario.id}`] : undefined,
-      };
-      const encodedPayload = encodeURIComponent(JSON.stringify(payload));
-
       try {
-        await page.goto(`/chat?sessionId=${encodeURIComponent(sessionId)}&${codexE2EChatSendParam}=${encodedPayload}`);
+        await page.goto(`/chat?sessionId=${encodeURIComponent(sessionId)}`);
         await expect(page.locator('#app-root')).not.toBeEmpty({ timeout: 45_000 });
+        await page.getByTestId('chat-composer').fill(`${scenario.id}: ${scenario.title}`);
+        await page.getByRole('button', { name: 'Отправить запрос' }).click();
         await expect(page.getByText(`${scenario.id} PASS`).first()).toBeVisible();
         const assistantMessage = page.locator('[data-chat-message-type="assistant"]').last();
         await assistantMessage.getByRole('button').first().click();

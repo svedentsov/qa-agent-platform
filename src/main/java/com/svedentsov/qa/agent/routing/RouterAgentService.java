@@ -2,7 +2,6 @@ package com.svedentsov.qa.agent.routing;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.svedentsov.qa.orchestration.dto.UniversalRequest;
 import com.svedentsov.qa.shared.llm.LlmClient;
 import com.svedentsov.qa.shared.llm.ModelCapability;
 import com.svedentsov.qa.shared.prompts.PromptService;
@@ -35,8 +34,7 @@ public class RouterAgentService {
     private record IntentResponse(String intent) {
     }
 
-    public Mono<QueryIntent> route(UniversalRequest request) {
-        String query = request.query();
+    public Mono<QueryIntent> route(String query) {
         if (query == null || query.isBlank()) {
             return Mono.just(QueryIntent.CHITCHAT);
         }

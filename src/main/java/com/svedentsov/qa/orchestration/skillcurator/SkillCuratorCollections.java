@@ -2,14 +2,7 @@ package com.svedentsov.qa.orchestration.skillcurator;
 
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeImmutableMaps;
 
-import java.util.Collection;
-import java.util.Comparator;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Описывает вложенный компонент Skill Curator Collections, используемый в контуре куратора навыков агентов.
@@ -24,11 +17,11 @@ final class SkillCuratorCollections {
             return List.of();
         }
         return values.stream()
-                .filter(Objects::nonNull)
-                .map(String::trim)
-                .filter(value -> !value.isBlank())
-                .distinct()
-                .toList();
+            .filter(Objects::nonNull)
+            .map(String::trim)
+            .filter(value -> !value.isBlank())
+            .distinct()
+            .toList();
     }
 
     static Set<String> normalizedSet(Collection<String> values, boolean upperCase) {
@@ -37,12 +30,12 @@ final class SkillCuratorCollections {
         }
         LinkedHashSet<String> normalized = new LinkedHashSet<>();
         values.stream()
-                .filter(Objects::nonNull)
-                .map(String::trim)
-                .filter(value -> !value.isBlank())
-                .map(value -> upperCase ? value.toUpperCase(Locale.ROOT) : value.toLowerCase(Locale.ROOT))
-                .sorted(Comparator.naturalOrder())
-                .forEach(normalized::add);
+            .filter(Objects::nonNull)
+            .map(String::trim)
+            .filter(value -> !value.isBlank())
+            .map(value -> upperCase ? value.toUpperCase(Locale.ROOT) : value.toLowerCase(Locale.ROOT))
+            .sorted(Comparator.naturalOrder())
+            .forEach(normalized::add);
         return Set.copyOf(normalized);
     }
 

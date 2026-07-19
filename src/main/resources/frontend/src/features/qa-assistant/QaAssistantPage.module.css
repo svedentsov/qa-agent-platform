@@ -1,0 +1,26 @@
+.page { display: grid; gap: 18px; max-width: 1180px; margin: 0 auto; padding: 24px; }
+.connect { display: grid; gap: 14px; color: #e5e7eb; background: #111827; border: 1px solid #334155; border-radius: 16px; padding: 20px; }
+.connect h1 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 24px; }
+.connect p { margin: 6px 0 0; color: #94a3b8; }
+.connect label { display: grid; gap: 7px; }
+.inputRow { display: flex; gap: 8px; }
+.inputRow select { flex: 1; min-width: 220px; color: #f8fafc; background: #0f172a; border: 1px solid #475569; border-radius: 8px; padding: 10px; }
+.inputRow button { display: inline-flex; align-items: center; gap: 7px; color: white; background: #0284c7; border: 0; border-radius: 8px; padding: 10px 14px; font-weight: 700; cursor: pointer; }
+.inputRow button:disabled { opacity: .55; cursor: wait; }
+.loading { color: #bae6fd; background: #0c4a6e; border: 1px solid #0369a1; border-radius: 10px; padding: 12px; }
+.empty { display: grid; justify-items: start; gap: 7px; color: #cbd5e1; background: #0f172a; border: 1px dashed #475569; border-radius: 10px; padding: 16px; }
+.listError { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #fecaca; background: #450a0a; border: 1px solid #991b1b; border-radius: 8px; padding: 10px; }
+.listError button { display: inline-flex; align-items: center; gap: 6px; flex: none; color: #fff; background: #991b1b; border: 0; border-radius: 7px; padding: 8px 10px; font-weight: 700; cursor: pointer; }
+.selectionSummary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; color: #cbd5e1; background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 12px; }
+.selectionSummary strong { color: #f8fafc; }
+.diagnostics { color: #94a3b8; }
+.diagnostics summary { width: fit-content; cursor: pointer; }
+.diagnostics dl { display: grid; gap: 6px; margin: 10px 0 0; overflow-wrap: anywhere; }
+.diagnostics dl div { display: grid; grid-template-columns: minmax(140px, 190px) 1fr; gap: 8px; }
+.diagnostics dt { color: #94a3b8; }
+.diagnostics dd { margin: 0; }
+.diagnostics code { color: #7dd3fc; }
+.error { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #fecaca; background: #450a0a; border: 1px solid #991b1b; border-radius: 8px; padding: 10px; }
+.error button { display: inline-flex; align-items: center; gap: 6px; flex: none; color: #fff; background: #991b1b; border: 0; border-radius: 7px; padding: 8px 10px; font-weight: 700; cursor: pointer; }
+.error button:disabled { opacity: .55; cursor: wait; }
+@media (max-width: 720px) { .page { padding: 12px; } .inputRow, .listError, .error { align-items: stretch; flex-direction: column; } .diagnostics dl div { grid-template-columns: 1fr; } }

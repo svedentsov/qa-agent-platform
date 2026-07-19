@@ -9,6 +9,7 @@ import com.svedentsov.qa.agent.jira.domain.JiraTicketCreatorAgent;
 import com.svedentsov.qa.agent.pipelines.core.PipelineRegistryService;
 import com.svedentsov.qa.agent.registry.AgentRegistryService;
 import com.svedentsov.qa.agent.registry.ToolRegistryService;
+import com.svedentsov.qa.agent.registry.model.AgentContract;
 import com.svedentsov.qa.agent.registry.model.AgentDefinition;
 import com.svedentsov.qa.agent.registry.model.AgentPolicy;
 import com.svedentsov.qa.optimization.CurationActionAgent;
@@ -17,14 +18,21 @@ import com.svedentsov.qa.orchestration.dto.AgentInvocationDto;
 import com.svedentsov.qa.orchestration.dto.InteractionMode;
 import com.svedentsov.qa.orchestration.dto.SkillInvocationDto;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeIsolationEnvelope;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeObservation;
 import com.svedentsov.qa.orchestration.runtime.CapabilityProfile;
+import com.svedentsov.qa.orchestration.runtime.capability.spi.AgentRuntimeCapabilityDefinition;
+import com.svedentsov.qa.orchestration.runtime.capability.spi.AgentRuntimeCapabilityPolicyDecision;
+import com.svedentsov.qa.orchestration.runtime.capability.spi.TypedAgentRuntimeCapability;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionType;
 import com.svedentsov.qa.orchestration.runtime.mode.AgentRuntimeModeRegistry;
 import com.svedentsov.qa.shared.llm.LlmClient;
 import com.svedentsov.qa.shared.prompts.PromptService;
 import org.junit.jupiter.api.Test;
+import reactor.core.publisher.Mono;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -35,6 +43,55 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 class AgentCapabilityCatalogServiceTest {
+
+    @Test
+    void discoversNamedTypedBindingWithoutChangingCatalogKernel() {
+        AgentRegistryService agentRegistryService = mock(AgentRegistryService.class);
+        PipelineRegistryService pipelineRegistryService = mock(PipelineRegistryService.class);
+        when(agentRegistryService.getAllAgents()).thenReturn(List.of());
+        when(pipelineRegistryService.getAllPipelines()).thenReturn(List.of());
+        AgentCapability descriptor = new AgentCapability(
+                "qa-risk-score",
+                AgentCapabilityType.TOOL_AGENT,
+                "Deterministic QA risk score",
+                CapabilityProfile.AGENT,
+                true,
+                false,
+                false,
+                CapabilityAvailability.available(),
+                Map.of("contract", Map.of("inputSchema", Map.of("type", "object"))),
+                List.of("qa", "risk")
+        );
+        AgentRuntimeCapabilityDefinition definition = new AgentRuntimeCapabilityDefinition(
+                descriptor,
+                Set.of(AgentRuntimeDecisionType.CALL_AGENT),
+                null
+        );
+        TypedAgentRuntimeCapability<String, String> binding = new TypedAgentRuntimeCapability<>(
+                definition,
+                context -> "input",
+                (input, context) -> AgentRuntimeCapabilityPolicyDecision.allow(),
+                (input, context) -> Mono.just("LOW"),
+                (output, context) -> new AgentRuntimeObservation(
+                        definition.name(), AgentRuntimeObservation.Status.SUCCESS, output, Map.of("risk", output)
+                )
+        );
+        AgentCapabilityCatalogService service = new AgentCapabilityCatalogService(
+                agentRegistryService,
+                pipelineRegistryService,
+                List.of(),
+                new AgentWorkflowProperties(),
+                null,
+                List.of(binding)
+        );
+
+        AgentCapabilityCatalog catalog = service.build(new AgentCapabilityCatalogRequest(
+                CapabilityProfile.AGENT,
+                null
+        ));
+
+        assertThat(catalog.allCapabilityNames()).contains("qa-risk-score");
+    }
 
     @Test
     void buildsVisibleCoreAndDeferrableCapabilities() {
@@ -155,7 +212,8 @@ class AgentCapabilityCatalogServiceTest {
     }
 
     @Test
-    void enrichesToolAgentCapabilitiesFromToolRegistryDescriptors() {
+    @SuppressWarnings("unchecked")
+    void publishesCompleteRegistryCheckpointForToolAgents() {
         AgentRegistryService agentRegistryService = mock(AgentRegistryService.class);
         PipelineRegistryService pipelineRegistryService = mock(PipelineRegistryService.class);
         ToolRegistryService toolRegistryService = mock(ToolRegistryService.class);
@@ -184,8 +242,20 @@ class AgentCapabilityCatalogServiceTest {
         assertThat(capability.type()).isEqualTo(AgentCapabilityType.TOOL_AGENT);
         assertThat(capability.metadata())
                 .containsEntry("toolRegistrySource", true)
-                .containsEntry("contract", contract)
-                .containsEntry("policy", policy);
+                .containsEntry("checkpointSchemaVersion", AgentCapabilityCheckpoint.SCHEMA_VERSION)
+                .containsKeys(
+                        "version",
+                        "implementationClass",
+                        "contract",
+                        "policy",
+                        AgentCapabilityCheckpoint.AGENT_CHECKPOINT_KEY,
+                        AgentCapabilityCheckpoint.AGENT_FINGERPRINT_KEY
+                );
+        assertThat((Map<String, Object>) capability.metadata().get("contract"))
+                .containsKeys("contractId", "schemaVersion", "inputSchema", "outputSchema");
+        assertThat((Map<String, Object>) capability.metadata().get("policy"))
+                .containsEntry("riskLevel", "LOW")
+                .containsKeys("permissions", "readScopes", "writeScopes", "externalIntegrations");
     }
 
     @Test
@@ -194,15 +264,49 @@ class AgentCapabilityCatalogServiceTest {
         AgentRegistryService agentRegistryService = mock(AgentRegistryService.class);
         PipelineRegistryService pipelineRegistryService = mock(PipelineRegistryService.class);
         ToolRegistryService toolRegistryService = mock(ToolRegistryService.class);
-        AgentDefinition l2Tool = new AgentDefinition("bug-report-summarizer", "Summarize bug", "BugAgent", AgentLevel.L2);
-        Map<String, Object> contract = new java.util.LinkedHashMap<>();
-        contract.put("requiredFields", new java.util.ArrayList<>(List.of("bugText")));
+        Map<String, Object> inputSchema = new java.util.LinkedHashMap<>();
+        inputSchema.put("type", "object");
+        inputSchema.put("required", new java.util.ArrayList<>(List.of("bugText")));
+        AgentDefinition defaults = new AgentDefinition(
+                "bug-report-summarizer",
+                "Summarize bug",
+                "BugAgent",
+                AgentLevel.L2
+        );
+        AgentDefinition l2Tool = new AgentDefinition(
+                defaults.name(),
+                defaults.description(),
+                defaults.implementationClass(),
+                defaults.level(),
+                defaults.category(),
+                defaults.tags(),
+                defaults.promptTemplateName(),
+                defaults.version(),
+                defaults.owner(),
+                defaults.lifecycleStatus(),
+                new AgentContract(
+                        "bug-report-summarizer@v1",
+                        "https://json-schema.org/draft/2020-12/schema",
+                        inputSchema,
+                        Map.of("type", "object")
+                ),
+                defaults.policy(),
+                defaults.tools(),
+                defaults.permissions(),
+                defaults.requiresApproval(),
+                defaults.runtime(),
+                defaults.lastRunAt(),
+                defaults.createdAt(),
+                defaults.updatedAt()
+        );
+        Map<String, Object> descriptorContract = new java.util.LinkedHashMap<>();
+        descriptorContract.put("requiredFields", new java.util.ArrayList<>(List.of("descriptorHint")));
 
         when(agentRegistryService.getAllAgents()).thenReturn(List.of(l2Tool));
         when(pipelineRegistryService.getAllPipelines()).thenReturn(List.of());
         when(toolRegistryService.getToolDescriptors()).thenReturn(List.of(Map.of(
                 "name", "bug-report-summarizer",
-                "contract", contract
+                "contract", descriptorContract
         )));
         AgentCapabilityCatalogService service = new AgentCapabilityCatalogService(
                 agentRegistryService,
@@ -217,11 +321,12 @@ class AgentCapabilityCatalogServiceTest {
                 "bug-report-summarizer"
         );
 
-        ((List<String>) contract.get("requiredFields")).add("mutatedAfterBuild");
+        ((List<String>) inputSchema.get("required")).add("mutatedAfterBuild");
+        ((List<String>) descriptorContract.get("requiredFields")).add("mutatedDescriptorHint");
         Map<String, Object> frozenContract = (Map<String, Object>) capability.metadata().get("contract");
         assertThat((List<String>) frozenContract.get("requiredFields"))
                 .containsExactly("bugText")
-                .doesNotContain("mutatedAfterBuild");
+                .doesNotContain("mutatedAfterBuild", "descriptorHint", "mutatedDescriptorHint");
         assertThatThrownBy(() -> frozenContract.put("newField", true))
                 .isInstanceOf(UnsupportedOperationException.class);
     }
@@ -270,6 +375,18 @@ class AgentCapabilityCatalogServiceTest {
         assertThat(policy(dataSubsetMasker))
                 .containsEntry("requiresApproval", true)
                 .containsEntry("riskLevel", "HIGH");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> maskingContract = (Map<String, Object>) dataSubsetMasker.metadata().get("contract");
+        @SuppressWarnings("unchecked")
+        List<String> maskingRequiredFields = (List<String>) maskingContract.get("requiredFields");
+        assertThat(maskingRequiredFields)
+                .containsExactly("tableSchema", "goal");
+        AgentCapabilityInputSchema maskingInput = AgentCapabilityInputSchema.from(dataSubsetMasker);
+        assertThat(maskingInput.requiredFields()).containsExactly("tableSchema", "goal");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> maskingProperties = (Map<String, Object>) maskingInput.schema().get("properties");
+        assertThat(maskingProperties)
+                .containsKeys("tableSchema", "goal", "limit", "dryRun");
     }
 
     @Test
@@ -508,7 +625,10 @@ class AgentCapabilityCatalogServiceTest {
         ));
 
         assertThat(catalog.visible()).extracting(AgentCapability::name)
-                .contains("FINAL_ANSWER", "ASK_CLARIFICATION", "SESSION_SEARCH", "CALL_RAG")
+                .contains(
+                        "FINAL_ANSWER", "ASK_CLARIFICATION", "SESSION_SEARCH", "CALL_RAG",
+                        "SOURCE_LIST", "SOURCE_RESOLVE", "SOURCE_READ", "SOURCE_SEARCH"
+                )
                 .doesNotContain(
                         "CAPABILITY_SEARCH",
                         "CAPABILITY_DESCRIBE",
@@ -591,7 +711,11 @@ class AgentCapabilityCatalogServiceTest {
         ));
 
         assertThat(catalog.visible()).extracting(AgentCapability::name)
-                .contains("FINAL_ANSWER", "CONTROLLED_STOP", "CAPABILITY_SEARCH", "CAPABILITY_DESCRIBE", "SESSION_SEARCH", "CALL_RAG")
+                .contains(
+                        "FINAL_ANSWER", "CONTROLLED_STOP", "CAPABILITY_SEARCH",
+                        "CAPABILITY_DESCRIBE", "SESSION_SEARCH", "CALL_RAG",
+                        "SOURCE_LIST", "SOURCE_RESOLVE", "SOURCE_READ", "SOURCE_SEARCH"
+                )
                 .doesNotContain("root-cause-analyzer", "MEMORY_PROPOSE", "SKILL_UPDATE_PROPOSE", "CALL_PIPELINE");
         assertThat(catalog.deferrable()).isEmpty();
     }

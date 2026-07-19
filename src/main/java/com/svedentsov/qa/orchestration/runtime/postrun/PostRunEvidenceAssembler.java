@@ -1,9 +1,7 @@
 package com.svedentsov.qa.orchestration.runtime.postrun;
 
-import com.svedentsov.qa.orchestration.runtime.AgentRuntimeRedactor;
-import com.svedentsov.qa.orchestration.runtime.trajectory.AgentRuntimeTrajectory;
-import com.svedentsov.qa.orchestration.runtime.trajectory.AgentRuntimeTrajectoryService;
-import lombok.RequiredArgsConstructor;
+import com.svedentsov.qa.orchestration.improvement.contract.CompletedRunEvidence;
+import com.svedentsov.qa.orchestration.improvement.contract.ImprovementContractValues;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -18,41 +16,42 @@ import java.util.Set;
  * Описывает вложенный компонент Post Run Evidence Assembler, используемый в контуре post-run анализа agent runtime.
  */
 @Service
-@RequiredArgsConstructor
 public class PostRunEvidenceAssembler {
 
-    private final AgentRuntimeTrajectoryService trajectoryService;
     private final PostRunReviewProperties properties;
 
-    public PostRunEvidencePackage assemble(AgentRuntimeTrajectory trajectory, PostRunReviewRequest request) {
-        if (trajectory == null || trajectory.getId() == null) {
+    public PostRunEvidenceAssembler(PostRunReviewProperties properties) {
+        this.properties = properties == null ? new PostRunReviewProperties() : properties;
+    }
+
+    public PostRunEvidencePackage assemble(CompletedRunEvidence trajectory, PostRunReviewRequest request) {
+        if (trajectory == null || trajectory.trajectoryId() == null) {
             throw new IllegalArgumentException("Нужна сохраненная trajectory для сборки post-run evidence");
         }
-        List<Map<String, Object>> trace = trajectoryService.parseTrace(trajectory);
+        List<Map<String, Object>> trace = trajectory.trace();
         List<String> traceEvents = trace.stream()
                 .map(this::eventName)
-                .filter(this::hasText)
-                .distinct()
-                .limit(80)
                 .toList();
         List<String> artifactRefs = artifactRefs(trace);
         List<PostRunReviewSignal> signals = signals(trajectory, trace, request);
-        Map<String, Object> summary = summary(trajectory, request, traceEvents, artifactRefs, signals);
+        PostRunEvidenceProvenance provenance = provenance(trajectory, trace, request);
+        Map<String, Object> summary = summary(trajectory, request, traceEvents, artifactRefs, signals, provenance);
         return new PostRunEvidencePackage(
-                trajectory.getId(),
-                request == null ? trajectory.getTaskId() : firstNonNull(request.sourceTaskId(), trajectory.getTaskId()),
+                trajectory.trajectoryId(),
+                request == null ? trajectory.sourceTaskId() : firstNonNull(request.sourceTaskId(), trajectory.sourceTaskId()),
                 request == null ? null : trimToNull(request.source()),
-                trimToNull(trajectory.getStatus()),
-                trajectory.isContainsError(),
-                AgentRuntimeRedactor.redactText(trajectory.getFinalEvent()),
-                trajectory.getEventCount(),
-                trimToNull(trajectory.getInteractionMode()),
+                trimToNull(trajectory.status()),
+                trajectory.containsError(),
+                ImprovementContractValues.safeText(trajectory.finalEvent()),
+                trajectory.eventCount(),
+                trimToNull(trajectory.interactionMode()),
                 request == null ? null : trimToNull(request.runtimeModeId()),
                 request == null ? null : trimToNull(request.runtimeModeFingerprint()),
                 traceEvents,
                 artifactRefs,
                 signals,
-                summary
+                summary,
+                provenance
         );
     }
 
@@ -60,10 +59,12 @@ public class PostRunEvidenceAssembler {
         if (evidence == null) {
             return "";
         }
-        String summary = "trajectory=%s status=%s containsError=%s events=%d runtimeMode=%s runtimeModeFingerprint=%s signals=%s finalEvent=%s"
+        String summary = "trajectory=%s status=%s provenance=%s learningEligible=%s containsError=%s events=%d runtimeMode=%s runtimeModeFingerprint=%s signals=%s finalEvent=%s"
                 .formatted(
                         evidence.trajectoryId(),
                         empty(evidence.status()),
+                        evidence.provenance(),
+                        evidence.provenance().productionLearningEligible(),
                         evidence.containsError(),
                         evidence.eventCount(),
                         known(evidence.runtimeModeId()),
@@ -76,12 +77,12 @@ public class PostRunEvidenceAssembler {
     }
 
     private List<PostRunReviewSignal> signals(
-            AgentRuntimeTrajectory trajectory,
+            CompletedRunEvidence trajectory,
             List<Map<String, Object>> trace,
             PostRunReviewRequest request
     ) {
         Set<PostRunReviewSignal> signals = new LinkedHashSet<>();
-        if (trajectory.isContainsError() || !successful(trajectory.getStatus())) {
+        if (trajectory.containsError() || !successful(trajectory.status())) {
             signals.add(PostRunReviewSignal.FAILED_TRAJECTORY);
         }
         String combined = combinedText(trajectory, trace);
@@ -111,21 +112,22 @@ public class PostRunEvidenceAssembler {
     }
 
     private Map<String, Object> summary(
-            AgentRuntimeTrajectory trajectory,
+            CompletedRunEvidence trajectory,
             PostRunReviewRequest request,
             List<String> traceEvents,
             List<String> artifactRefs,
-            List<PostRunReviewSignal> signals
+            List<PostRunReviewSignal> signals,
+            PostRunEvidenceProvenance provenance
     ) {
         Map<String, Object> summary = new LinkedHashMap<>();
-        summary.put("trajectoryId", trajectory.getId().toString());
-        summary.put("sourceTaskId", firstNonNull(request == null ? null : request.sourceTaskId(), trajectory.getTaskId()));
+        summary.put("trajectoryId", trajectory.trajectoryId().toString());
+        summary.put("sourceTaskId", firstNonNull(request == null ? null : request.sourceTaskId(), trajectory.sourceTaskId()));
         summary.put("source", request == null ? "" : empty(request.source()));
-        summary.put("status", empty(trajectory.getStatus()));
-        summary.put("containsError", trajectory.isContainsError());
-        summary.put("eventCount", trajectory.getEventCount());
-        summary.put("finalEvent", AgentRuntimeRedactor.redactText(trajectory.getFinalEvent()));
-        summary.put("interactionMode", empty(trajectory.getInteractionMode()));
+        summary.put("status", empty(trajectory.status()));
+        summary.put("containsError", trajectory.containsError());
+        summary.put("eventCount", trajectory.eventCount());
+        summary.put("finalEvent", ImprovementContractValues.safeText(trajectory.finalEvent()));
+        summary.put("interactionMode", empty(trajectory.interactionMode()));
         String runtimeModeId = request == null ? null : request.runtimeModeId();
         String runtimeModeFingerprint = request == null ? null : request.runtimeModeFingerprint();
         summary.put("runtimeModeId", known(runtimeModeId));
@@ -135,7 +137,37 @@ public class PostRunEvidenceAssembler {
         summary.put("traceEvents", traceEvents);
         summary.put("artifactRefs", artifactRefs);
         summary.put("signals", signals.stream().map(Enum::name).toList());
-        return AgentRuntimeRedactor.redactMap(summary);
+        summary.put("provenance", provenance.name());
+        summary.put("productionLearningEligible", provenance.productionLearningEligible());
+        return ImprovementContractValues.redactedMap(summary);
+    }
+
+    private PostRunEvidenceProvenance provenance(
+            CompletedRunEvidence trajectory,
+            List<Map<String, Object>> trace,
+            PostRunReviewRequest request
+    ) {
+        if (!trajectory.integrityVerified()) {
+            return PostRunEvidenceProvenance.INCOMPLETE;
+        }
+        if (trajectory.eventCount() <= 0
+                || trajectory.eventCount() != trace.size()
+                || trace.stream().map(this::eventName).anyMatch(event -> !hasText(event))) {
+            return PostRunEvidenceProvenance.INCOMPLETE;
+        }
+        String raw = empty(trajectory.executionProvenance()).trim();
+        PostRunEvidenceProvenance parsed;
+        try {
+            parsed = PostRunEvidenceProvenance.valueOf(raw);
+        } catch (IllegalArgumentException ignored) {
+            return PostRunEvidenceProvenance.INCOMPLETE;
+        }
+        if (parsed == PostRunEvidenceProvenance.REAL
+                && (!trajectory.productionLearningEligible()
+                || !successful(trajectory.status()))) {
+            return PostRunEvidenceProvenance.INCOMPLETE;
+        }
+        return parsed;
     }
 
     private List<String> artifactRefs(List<Map<String, Object>> trace) {
@@ -171,7 +203,7 @@ public class PostRunEvidenceAssembler {
             collectArtifactRefs(refs, id == null ? ref : id);
             return;
         }
-        String value = AgentRuntimeRedactor.redactText(String.valueOf(raw));
+        String value = ImprovementContractValues.safeText(String.valueOf(raw));
         if (hasText(value)) {
             refs.add(value);
         }
@@ -182,15 +214,15 @@ public class PostRunEvidenceAssembler {
             return "";
         }
         Object value = firstNonNull(event.get("event"), event.get("type"), event.get("name"));
-        return value == null ? "" : AgentRuntimeRedactor.redactText(String.valueOf(value));
+        return value == null ? "" : ImprovementContractValues.safeText(String.valueOf(value));
     }
 
-    private String combinedText(AgentRuntimeTrajectory trajectory, List<Map<String, Object>> trace) {
+    private String combinedText(CompletedRunEvidence trajectory, List<Map<String, Object>> trace) {
         StringBuilder builder = new StringBuilder();
-        append(builder, trajectory.getStatus());
-        append(builder, trajectory.getFinalEvent());
+        append(builder, trajectory.status());
+        append(builder, trajectory.finalEvent());
         if (trace != null) {
-            trace.forEach(event -> append(builder, AgentRuntimeRedactor.redactMap(event).toString()));
+            trace.forEach(event -> append(builder, ImprovementContractValues.redactedMap(event).toString()));
         }
         return builder.toString().toUpperCase(Locale.ROOT);
     }

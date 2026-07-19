@@ -1,5 +1,8 @@
 package com.svedentsov.qa.orchestration.dto;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeStatus;
 import com.svedentsov.qa.rag.domain.model.QueryFormationStep;
 import com.svedentsov.qa.rag.domain.model.SourceCitation;
 import org.junit.jupiter.api.Test;
@@ -13,6 +16,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class UniversalResponseTest {
+
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     @Test
     void sourcesSnapshotsListsBeforeExposingApiResponse() {
@@ -66,5 +71,31 @@ class UniversalResponseTest {
                 .isInstanceOf(UnsupportedOperationException.class);
         assertThatThrownBy(() -> exportedSteps.add("mutation"))
                 .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void workflowTraceTitlePrefersPayloadSummaryOverGenericMessage() {
+        UniversalResponse.WorkflowTrace trace = new UniversalResponse.WorkflowTrace(
+                "agent_runtime_observation",
+                "Агентский режим получил наблюдение.",
+                Map.of("summary", "Поиск возможностей вернул совпадения.")
+        );
+
+        assertThat(trace.title()).isEqualTo("Поиск возможностей вернул совпадения.");
+    }
+
+    @Test
+    void doneSerializesTerminalRuntimeStatusStructurally() throws Exception {
+        UniversalResponse.Done done = new UniversalResponse.Done(
+                "Цикл остановлен по тайм-ауту.",
+                AgentRuntimeStatus.TIMEOUT
+        );
+
+        String json = OBJECT_MAPPER.writerFor(UniversalResponse.class).writeValueAsString(done);
+        JsonNode payload = OBJECT_MAPPER.readTree(json);
+
+        assertThat(payload.path("type").asText()).isEqualTo("done");
+        assertThat(payload.path("runtimeStatus").asText()).isEqualTo("TIMEOUT");
+        assertThat(new UniversalResponse.Done("Обычный ответ").runtimeStatus()).isNull();
     }
 }

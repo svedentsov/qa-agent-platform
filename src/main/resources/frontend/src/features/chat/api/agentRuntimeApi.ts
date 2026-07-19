@@ -62,6 +62,12 @@ export const createAgentRuntimeApi = ({ apiClient, handleApi }: AgentRuntimeApiD
     invalidateAgentRuntimeCatalog: () => handleApi(() => apiClient<{ generation: number }>('/orchestrator/agent-runtime/catalog/invalidate', {
         method: 'POST'
     })),
+    cancelAssistantStream: (request: { clientTurnId: string; sessionId: string }) => handleApi(() =>
+        apiClient<void>('/orchestrator/ask-stream/cancel', {
+            method: 'POST',
+            body: JSON.stringify(request)
+        })
+    ),
     sendAgentRuntimeControlCommand: (command: AgentRuntimeControlCommand) => handleApi(() =>
         apiClient<AgentRuntimeControlResponse>('/orchestrator/agent-runtime/control', {
             method: 'POST',

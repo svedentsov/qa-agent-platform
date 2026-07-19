@@ -73,7 +73,7 @@ final record AgentTaskRuntimeRequestInput(
         if (explicit != null) {
             return explicit;
         }
-        String seed = "agent-task-board:" + (task == null || task.getId() == null ? UUID.randomUUID() : task.getId());
+        String seed = "agent-task-board:" + (task == null || task.getId() == null ? "missing-task" : task.getId());
         return UUID.nameUUIDFromBytes(seed.getBytes(StandardCharsets.UTF_8));
     }
 

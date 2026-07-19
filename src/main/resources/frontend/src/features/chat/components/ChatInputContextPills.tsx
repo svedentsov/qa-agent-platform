@@ -5,6 +5,13 @@ import styles from './ChatInput.module.css';
 interface AttachedFile {
     id: string;
     fileName: string;
+    source?: {
+        sourceId: string;
+        versionId: string;
+        contentHash: string;
+        status: string;
+    } | null;
+    sourceVersionNumber?: number | null;
 }
 
 interface ChatInputContextPillsProps {
@@ -12,7 +19,7 @@ interface ChatInputContextPillsProps {
     agentMentionCount: number;
     knowledgeMentionCount: number;
     promptUsageCount: number;
-    onClearSelection: () => void;
+    onRemoveFile: (fileId: string) => void;
 }
 
 const pluralRu = (count: number, one: string, few: string, many: string) => {
@@ -36,18 +43,47 @@ export const ChatInputContextPills: FC<ChatInputContextPillsProps> = ({
     agentMentionCount,
     knowledgeMentionCount,
     promptUsageCount,
-    onClearSelection,
+    onRemoveFile,
 }) => (
     <div className={styles.contextPillsContainer} aria-label="Контекст запроса">
-        {attachedFiles.map(file => (
-            <div key={file.id} className={styles.filePill}>
-                <FileText size={14} />
-                <span className={styles.attachmentName}>{file.fileName}</span>
-                <button type="button" className={styles.removeAttachmentButton} onClick={() => onClearSelection()}>
-                    <X size={14}/>
-                </button>
-            </div>
-        ))}
+        {attachedFiles.map(file => {
+            const duplicateName = attachedFiles.some(candidate =>
+                candidate.id !== file.id && candidate.fileName === file.fileName
+            );
+            const identitySuffix = duplicateName ? ` ID ${file.id.slice(0, 8)}` : '';
+            return (
+                <div
+                    key={file.id}
+                    className={styles.filePill}
+                    data-testid={`chat-source-pill-${file.id}`}
+                    data-source-id={file.source?.sourceId}
+                    data-source-version-id={file.source?.versionId}
+                    data-source-content-hash={file.source?.contentHash}
+                    data-source-status={file.source?.status}
+                    data-version-id={file.source?.versionId}
+                    data-content-hash={file.source?.contentHash}
+                    data-status={file.source?.status}
+                >
+                    <FileText size={14} />
+                    <span className={styles.attachmentName}>{file.fileName}</span>
+                    {file.source ? (
+                        <span aria-label={`Статус источника ${file.source.status}`}>
+                            {file.source.status} · v{file.sourceVersionNumber ?? '?'}{identitySuffix}
+                        </span>
+                    ) : duplicateName ? (
+                        <span>{identitySuffix.trim()}</span>
+                    ) : null}
+                    <button
+                        type="button"
+                        className={styles.removeAttachmentButton}
+                        aria-label={`Убрать файл ${file.fileName}${identitySuffix} из контекста`}
+                        onClick={() => onRemoveFile(file.id)}
+                    >
+                        <X size={14}/>
+                    </button>
+                </div>
+            );
+        })}
         {agentMentionCount > 0 && (
             <span className={styles.contextPill}>
                 <Bot size={13} />

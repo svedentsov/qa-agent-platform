@@ -3,7 +3,7 @@ package com.svedentsov.qa.agent.builder.application;
 import com.svedentsov.qa.agent.builder.api.dto.CustomAgentTestMessage;
 import com.svedentsov.qa.agent.builder.api.dto.CustomAgentTestRequest;
 import com.svedentsov.qa.agent.builder.api.dto.CustomAgentTestResponse;
-import com.svedentsov.qa.orchestration.dto.SkillInvocationDto;
+import com.svedentsov.qa.assistant.contract.AssistantSkillInvocation;
 import com.svedentsov.qa.skills.api.dto.SkillDtos.SkillRunSnapshotResponse;
 import com.svedentsov.qa.skills.application.SkillPromptRenderer;
 import com.svedentsov.qa.skills.application.SkillRuntimeService;
@@ -82,7 +82,7 @@ public class CustomAgentRuntimeService {
             LlmClient.TokenUsageResult response,
             String renderedPrompt,
             long startedAt,
-            List<SkillInvocationDto> skillsUsed,
+            List<AssistantSkillInvocation> skillsUsed,
             UUID runId,
             List<SkillRunSnapshotResponse> snapshots
     ) {
@@ -101,7 +101,7 @@ public class CustomAgentRuntimeService {
         );
     }
 
-    private String renderPrompt(CustomAgentTestRequest request, List<SkillInvocationDto> skillsUsed) {
+    private String renderPrompt(CustomAgentTestRequest request, List<AssistantSkillInvocation> skillsUsed) {
         String name = displayName(request);
         String description = safe(request.description());
         String instructions = safe(request.prompt());

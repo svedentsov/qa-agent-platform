@@ -9,10 +9,11 @@ import com.svedentsov.qa.orchestration.runtime.AgentRuntimeRedactor;
 import com.svedentsov.qa.orchestration.runtime.CapabilityProfile;
 import com.svedentsov.qa.orchestration.runtime.approval.AgentRuntimeApprovalDecisionResult;
 import com.svedentsov.qa.orchestration.runtime.approval.AgentRuntimeApprovalResumeService;
-import com.svedentsov.qa.orchestration.runtime.approval.AgentRuntimeApprovalService;
 import com.svedentsov.qa.orchestration.runtime.checkpoint.AgentRuntimeCheckpointResumeResponse;
 import com.svedentsov.qa.orchestration.runtime.checkpoint.AgentRuntimeCheckpointResumeService;
 import com.svedentsov.qa.orchestration.runtime.control.AgentRuntimeControlService;
+import com.svedentsov.qa.orchestration.runtime.delegation.DelegationDatabaseClock;
+import com.svedentsov.qa.orchestration.runtime.delegation.DurableDelegationStore;
 import com.svedentsov.qa.orchestration.runtime.proposal.AgentRuntimeUpdateProposal;
 import com.svedentsov.qa.orchestration.runtime.proposal.AgentRuntimeUpdateProposalService;
 import com.svedentsov.qa.orchestration.runtime.proposal.AgentRuntimeUpdateProposalStatus;
@@ -26,7 +27,9 @@ import com.svedentsov.qa.orchestration.runtime.taskboard.AgentTaskLease;
 import com.svedentsov.qa.orchestration.runtime.taskboard.AgentTaskRequest;
 import com.svedentsov.qa.orchestration.runtime.taskboard.AgentTaskStatus;
 import com.svedentsov.qa.orchestration.runtime.trajectory.AgentRuntimeTrajectoryService;
+import com.svedentsov.qa.orchestration.security.OrchestrationResourceScopeAuthorizer;
 import com.svedentsov.qa.shared.exception.AccessDeniedException;
+import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -47,6 +50,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -60,13 +64,19 @@ class AgentRuntimeControllerTaskBoardTest {
     private AgentRuntimeControlService controlService;
 
     @Mock
-    private AgentRuntimeApprovalService approvalService;
-
-    @Mock
     private AgentRuntimeApprovalResumeService approvalResumeService;
 
     @Mock
     private AgentRuntimeUpdateProposalService updateProposalService;
+
+    @Mock
+    private OrchestrationResourceScopeAuthorizer resourceScopeAuthorizer;
+
+    @Mock
+    private DurableDelegationStore durableDelegationStore;
+
+    @Mock
+    private DelegationDatabaseClock delegationDatabaseClock;
 
     @Mock
     private AgentRuntimeCheckpointResumeService checkpointResumeService;
@@ -86,26 +96,68 @@ class AgentRuntimeControllerTaskBoardTest {
 
     @BeforeEach
     void setUp() {
-        asyncDelegationRegistry = new AgentAsyncDelegationRegistry(1);
+        asyncDelegationRegistry = new AgentAsyncDelegationRegistry(
+                1,
+                com.svedentsov.qa.orchestration.support.DeterministicOrchestrationSources.fixedTime(),
+                com.svedentsov.qa.orchestration.support.DeterministicOrchestrationSources.sequentialIds());
+        org.mockito.Mockito.lenient().when(resourceScopeAuthorizer.verify(
+                org.mockito.ArgumentMatchers.nullable(String.class),
+                org.mockito.ArgumentMatchers.nullable(UUID.class),
+                org.mockito.ArgumentMatchers.nullable(UUID.class)
+        )).thenReturn(Mono.empty());
+        org.mockito.Mockito.lenient().when(resourceScopeAuthorizer.verifyRequiredSession(
+                org.mockito.ArgumentMatchers.nullable(UUID.class)
+        )).thenReturn(Mono.empty());
+        org.mockito.Mockito.lenient().when(resourceScopeAuthorizer.verifyAtLeastOneScope(
+                org.mockito.ArgumentMatchers.nullable(String.class),
+                org.mockito.ArgumentMatchers.nullable(UUID.class),
+                org.mockito.ArgumentMatchers.nullable(UUID.class)
+        )).thenReturn(Mono.empty());
+        org.mockito.Mockito.lenient().when(durableDelegationStore.list(
+                org.mockito.ArgumentMatchers.nullable(UUID.class),
+                org.mockito.ArgumentMatchers.nullable(UUID.class),
+                eq(200)
+        )).thenReturn(Flux.empty());
+        org.mockito.Mockito.lenient().when(durableDelegationStore.find(any(UUID.class)))
+                .thenReturn(Mono.empty());
         webTestClient = WebTestClient
                 .bindToController(new AgentRuntimeController(
                         diagnosticsService,
                         controlService
                 ), new AgentRuntimeAsyncDelegationController(
-                        asyncDelegationRegistry
+                        asyncDelegationRegistry,
+                        durableDelegationStore,
+                        delegationDatabaseClock,
+                        resourceScopeAuthorizer
                 ), new AgentRuntimeApprovalController(
-                        approvalService,
                         approvalResumeService
                 ), new AgentRuntimeUpdateProposalController(
-                        updateProposalService
+                        updateProposalService,
+                        resourceScopeAuthorizer
                 ), new AgentRuntimeCheckpointController(
                         checkpointResumeService
                 ), new AgentRuntimeTrajectoryController(
-                        trajectoryService
+                        trajectoryService,
+                        resourceScopeAuthorizer
                 ), new AgentRuntimeTaskBoardController(
                         taskBoardService,
-                        taskDispatcher
+                        taskDispatcher,
+                        resourceScopeAuthorizer
                 ))
+                .webFilter((exchange, chain) -> {
+                    String actor = exchange.getRequest().getHeaders().getFirst("X-Test-Authenticated-User");
+                    Mono<Void> result = chain.filter(exchange);
+                    return actor == null || actor.isBlank()
+                            ? result
+                            : result.contextWrite(context -> context.put(
+                            RequestIdentity.CONTEXT_KEY,
+                            RequestIdentity.serverFixed(
+                                    actor, actor, java.util.List.of("ROLE_REVIEWER"),
+                                    java.util.List.of("AGENT_RUNTIME_APPROVAL_REVIEW"),
+                                    java.util.List.of(), java.util.List.of()
+                            )
+                    ));
+                })
                 .build();
     }
 
@@ -142,6 +194,7 @@ class AgentRuntimeControllerTaskBoardTest {
 
         webTestClient.post()
                 .uri("/api/v1/orchestrator/agent-runtime/approvals/{approvalId}/approve", approvalId)
+                .header("X-Test-Authenticated-User", "reviewer-1")
                 .bodyValue(Map.of(
                         "actorUserId", "reviewer-1",
                         "comment", "Looks safe"
@@ -152,6 +205,7 @@ class AgentRuntimeControllerTaskBoardTest {
                 .jsonPath("$.id").isEqualTo(approvalId.toString())
                 .jsonPath("$.status").isEqualTo("APPROVED")
                 .jsonPath("$.approvedBy").isEqualTo("reviewer-1")
+                .jsonPath("$.context").doesNotExist()
                 .jsonPath("$.execution.status").isEqualTo("SUCCESS")
                 .jsonPath("$.execution.summary").isEqualTo("Конвейер завершен.");
     }
@@ -162,7 +216,7 @@ class AgentRuntimeControllerTaskBoardTest {
         PendingApproval approval = approval(approvalId, ApprovalStatus.REJECTED);
         approval.setRejectedBy("reviewer-2");
 
-        when(approvalService.get(approvalId)).thenReturn(Mono.just(approval));
+        when(approvalResumeService.readForCurrentReviewer(approvalId)).thenReturn(Mono.just(approval));
 
         webTestClient.get()
                 .uri("/api/v1/orchestrator/agent-runtime/approvals/{approvalId}", approvalId)
@@ -171,13 +225,15 @@ class AgentRuntimeControllerTaskBoardTest {
                 .expectBody()
                 .jsonPath("$.id").isEqualTo(approvalId.toString())
                 .jsonPath("$.status").isEqualTo("REJECTED")
-                .jsonPath("$.rejectedBy").isEqualTo("reviewer-2");
+                .jsonPath("$.rejectedBy").isEqualTo("reviewer-2")
+                .jsonPath("$.context").doesNotExist();
     }
 
     @Test
     void exposesAsyncDelegationCapacityRejectionAndCancellationThroughRuntimeApi() {
         UUID parentExecutionId = UUID.randomUUID();
         UUID childExecutionId = UUID.randomUUID();
+        UUID sessionId = UUID.randomUUID();
         String metadataSecret = "TOKEN_SECRET_ASYNC_METADATA_API_20260630";
         AgentAsyncDelegationRegistry.Registration accepted = asyncDelegationRegistry.register(
                 parentExecutionId,
@@ -186,6 +242,7 @@ class AgentRuntimeControllerTaskBoardTest {
                 "Run long background checklist with Bearer SECRET_DELEGATION_123",
                 Map.of(
                         "source", "api-test",
+                        "sessionId", sessionId.toString(),
                         "authorization", "Bearer " + metadataSecret,
                         "debug", Map.of("rawPrompt", "prompt token=" + metadataSecret)
                 )
@@ -195,7 +252,7 @@ class AgentRuntimeControllerTaskBoardTest {
                 UUID.randomUUID(),
                 "read-only-checklist",
                 "Run second background checklist",
-                Map.of("source", "api-test")
+                Map.of("source", "api-test", "sessionId", sessionId.toString())
         );
 
         assertThat(accepted.accepted()).isTrue();
@@ -205,6 +262,7 @@ class AgentRuntimeControllerTaskBoardTest {
                 .uri(uriBuilder -> uriBuilder
                         .path("/api/v1/orchestrator/agent-runtime/async-delegations")
                         .queryParam("parentExecutionId", parentExecutionId)
+                        .queryParam("sessionId", sessionId)
                         .build())
                 .exchange()
                 .expectStatus().isOk()
@@ -232,6 +290,7 @@ class AgentRuntimeControllerTaskBoardTest {
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
+                .jsonPath("$.outcome").isEqualTo("REQUESTED")
                 .jsonPath("$.handleId").isEqualTo(accepted.entry().handleId().toString())
                 .jsonPath("$.status").isEqualTo("CANCELLED")
                 .jsonPath("$.failureReason").isEqualTo("Stop active background child");
@@ -303,12 +362,13 @@ class AgentRuntimeControllerTaskBoardTest {
     void exposesReadOnlyRuntimeProcessesWithRedactedPreview() {
         UUID parentExecutionId = UUID.randomUUID();
         UUID childExecutionId = UUID.randomUUID();
+        UUID sessionId = UUID.randomUUID();
         AgentAsyncDelegationRegistry.Registration registration = asyncDelegationRegistry.register(
                 parentExecutionId,
                 childExecutionId,
                 "read-only-checklist",
                 "Run background checklist",
-                Map.of("source", "api-test")
+                Map.of("source", "api-test", "sessionId", sessionId.toString())
         );
         asyncDelegationRegistry.complete(
                 registration.entry().handleId(),
@@ -324,6 +384,7 @@ class AgentRuntimeControllerTaskBoardTest {
                 .uri(uriBuilder -> uriBuilder
                         .path("/api/v1/orchestrator/agent-runtime/processes")
                         .queryParam("parentExecutionId", parentExecutionId)
+                        .queryParam("sessionId", sessionId)
                         .build())
                 .exchange()
                 .expectStatus().isOk()
@@ -351,6 +412,7 @@ class AgentRuntimeControllerTaskBoardTest {
 
         webTestClient.post()
                 .uri("/api/v1/orchestrator/agent-runtime/approvals/{approvalId}/reject", approvalId)
+                .header("X-Test-Authenticated-User", "reviewer-2")
                 .bodyValue(Map.of(
                         "actorUserId", "reviewer-2",
                         "rejectionReason", "Not enough context"
@@ -361,7 +423,8 @@ class AgentRuntimeControllerTaskBoardTest {
                 .jsonPath("$.id").isEqualTo(approvalId.toString())
                 .jsonPath("$.status").isEqualTo("REJECTED")
                 .jsonPath("$.rejectedBy").isEqualTo("reviewer-2")
-                .jsonPath("$.rejectionReason").isEqualTo("Not enough context");
+                .jsonPath("$.rejectionReason").isEqualTo("Not enough context")
+                .jsonPath("$.context").doesNotExist();
     }
 
     @Test
@@ -416,6 +479,7 @@ class AgentRuntimeControllerTaskBoardTest {
 
         when(updateProposalService.approve(eq(proposalId), eq("reviewer-1"), eq("Looks safe")))
                 .thenReturn(Mono.just(proposal));
+        when(updateProposalService.get(proposalId)).thenReturn(Mono.just(proposal));
 
         webTestClient.post()
                 .uri("/api/v1/orchestrator/agent-runtime/update-proposals/{proposalId}/approve", proposalId)
@@ -663,13 +727,14 @@ class AgentRuntimeControllerTaskBoardTest {
 
         when(taskBoardService.getTask(claimed.getId())).thenReturn(Mono.just(claimed));
         when(taskBoardService.requireBoardAccess(eq(boardId), any())).thenReturn(Mono.just(board));
-        when(taskBoardService.fail(eq(claimed.getId()), eq("worker-3"), eq("failure limit reached"), any()))
+        when(taskBoardService.fail(eq(claimed.getId()), eq("worker-3"), eq(7L), eq("failure limit reached"), any()))
                 .thenReturn(Mono.just(blocked));
 
         webTestClient.post()
                 .uri("/api/v1/orchestrator/agent-runtime/task-boards/tasks/{taskId}/fail", claimed.getId())
                 .bodyValue(Map.of(
                         "workerId", "worker-3",
+                        "fencingToken", 7,
                         "leaseTtlSeconds", 7,
                         "reason", "failure limit reached",
                         "result", Map.of("attempt", 3)
@@ -681,7 +746,7 @@ class AgentRuntimeControllerTaskBoardTest {
                 .jsonPath("$.blockedReason").isEqualTo("failure limit reached")
                 .jsonPath("$.failureCount").isEqualTo(3);
 
-        verify(taskBoardService).fail(eq(claimed.getId()), eq("worker-3"), eq("failure limit reached"), any());
+        verify(taskBoardService).fail(eq(claimed.getId()), eq("worker-3"), eq(7L), eq("failure limit reached"), any());
     }
 
     @Test
@@ -699,14 +764,15 @@ class AgentRuntimeControllerTaskBoardTest {
 
         when(taskBoardService.getTask(claimed.getId())).thenReturn(Mono.just(claimed));
         when(taskBoardService.requireBoardAccess(eq(boardId), any())).thenReturn(Mono.just(board));
-        when(taskBoardService.fail(eq(claimed.getId()), eq(safeWorkerId), eq(safeReason), any()))
+        when(taskBoardService.fail(eq(claimed.getId()), eq(safeWorkerId), eq(8L), eq(safeReason), any()))
                 .thenReturn(Mono.just(failed));
 
         webTestClient.post()
                 .uri("/api/v1/orchestrator/agent-runtime/task-boards/tasks/{taskId}/fail", claimed.getId())
                 .bodyValue(Map.of(
                         "workerId", rawWorkerId,
-                        "reason", rawReason
+                        "reason", rawReason,
+                        "fencingToken", 8
                 ))
                 .exchange()
                 .expectStatus().isOk()
@@ -716,6 +782,7 @@ class AgentRuntimeControllerTaskBoardTest {
         verify(taskBoardService).fail(
                 eq(claimed.getId()),
                 eq(safeWorkerId),
+                eq(8L),
                 eq(safeReason),
                 argThat(payload -> {
                     assertThat(payload.toString())
@@ -736,12 +803,12 @@ class AgentRuntimeControllerTaskBoardTest {
 
         when(taskBoardService.getTask(claimed.getId())).thenReturn(Mono.just(claimed));
         when(taskBoardService.requireBoardAccess(eq(boardId), any())).thenReturn(Mono.just(board));
-        when(taskBoardService.complete(eq(claimed.getId()), eq("worker-4"), any()))
+        when(taskBoardService.complete(eq(claimed.getId()), eq("worker-4"), eq(9L), any()))
                 .thenReturn(Mono.just(completed));
 
         webTestClient.post()
                 .uri("/api/v1/orchestrator/agent-runtime/task-boards/tasks/{taskId}/complete", claimed.getId())
-                .bodyValue(Map.of("workerId", "worker-4"))
+                .bodyValue(Map.of("workerId", "worker-4", "fencingToken", 9))
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
@@ -750,6 +817,7 @@ class AgentRuntimeControllerTaskBoardTest {
         verify(taskBoardService).complete(
                 eq(claimed.getId()),
                 eq("worker-4"),
+                eq(9L),
                 argThat(payload -> {
                     assertThat(payload)
                             .containsOnlyKeys("message")

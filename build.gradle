@@ -1,5 +1,6 @@
 plugins {
     id 'java'
+    id 'idea'
     id 'org.springframework.boot' version '3.5.15'
     id 'io.spring.dependency-management' version '1.1.7'
     id "com.github.node-gradle.node" version "7.1.0"
@@ -9,7 +10,19 @@ group = 'com.svedentsov.qa'
 version = '0.0.1-SNAPSHOT'
 
 java {
-    sourceCompatibility = '21'
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+idea {
+    project {
+        jdkName = '21'
+        languageLevel = '21'
+    }
+    module {
+        jdkName = '21'
+    }
 }
 
 ext {
@@ -44,6 +57,12 @@ repositories {
     maven { url = uri('https://djl-ai.s3.amazonaws.com/mlrepo/repo/') }
 }
 
+configurations.configureEach {
+    // spring-jcl supplies the Commons Logging API expected by transitive parsers.
+    // Keeping the original implementation as well causes a startup discovery warning.
+    exclude group: 'commons-logging', module: 'commons-logging'
+}
+
 dependencyManagement {
     imports {
         mavenBom "org.springframework.ai:spring-ai-bom:${springAiVersion}"
@@ -56,6 +75,8 @@ dependencyManagement {
 dependencies {
     // Spring Boot Starters (Reactive Stack & JDBC)
     implementation 'org.springframework.boot:spring-boot-starter-webflux'
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+    implementation 'org.springframework.boot:spring-boot-starter-oauth2-resource-server'
     implementation 'org.springframework.boot:spring-boot-starter-data-r2dbc'
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
     implementation 'org.springframework.boot:spring-boot-starter-validation'
@@ -102,6 +123,7 @@ dependencies {
     annotationProcessor "org.projectlombok:lombok-mapstruct-binding:${lombokMapstructBindingVersion}"
     implementation "org.jsoup:jsoup:${jsoupVersion}"
     implementation "com.google.guava:guava:${guavaVersion}"
+    implementation 'org.bouncycastle:bcprov-jdk18on'
 
     // Agent Tooling & Code Analysis
     implementation "com.github.javaparser:javaparser-core:${javaparserVersion}"
@@ -130,8 +152,9 @@ dependencies {
 }
 
 node {
-    version = '20.11.1'
-    npmVersion = '10.2.4'
+    version = '22.23.1'
+    npmVersion = '10.9.8'
+    npmInstallCommand = 'ci'
     download = true
     nodeProjectDir = file("${project.projectDir}/src/main/resources/frontend")
 }
@@ -146,26 +169,6 @@ processResources.dependsOn(tasks.named('npm_run_build'))
 tasks.withType(Test).configureEach {
     useJUnitPlatform()
     jvmArgs '-Xshare:off'
-}
-
-tasks.register('ragFastPathGate', Test) {
-    group = 'verification'
-    description = 'Runs the RAG fast-path quality and latency gate suite.'
-    testClassesDirs = sourceSets.test.output.classesDirs
-    classpath = sourceSets.test.runtimeClasspath
-    useJUnitPlatform()
-    jvmArgs '-Xshare:off'
-    shouldRunAfter(tasks.named('test'))
-    outputs.upToDateWhen { false }
-    filter {
-        includeTestsMatching 'com.svedentsov.qa.rag.fast.RagFastPathGoldenBenchmarkTest'
-        includeTestsMatching 'com.svedentsov.qa.rag.fast.RagFastPathPostgresBenchmarkTest'
-        includeTestsMatching 'com.svedentsov.qa.rag.fast.RagRouteDecisionServiceTest'
-        includeTestsMatching 'com.svedentsov.qa.rag.fast.FastRagAnswerServiceTest'
-        includeTestsMatching 'com.svedentsov.qa.rag.fast.FastRagSourceScopeExtractorTest'
-        includeTestsMatching 'com.svedentsov.qa.rag.domain.retrieval.DocumentFtsRepositoryTest'
-        includeTestsMatching 'com.svedentsov.qa.orchestration.RagApplicationServiceTest'
-    }
 }
 
 tasks.withType(JavaCompile).configureEach {

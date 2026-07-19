@@ -6,12 +6,12 @@ import java.util.List;
  * Хранит компактный набор данных Agent Task Workspace Route Descriptor, передаваемый внутри контура рабочих областей agent runtime.
  */
 public record AgentTaskWorkspaceRouteDescriptor(
-        String title,
-        String summary,
-        double confidence,
-        List<RouteStepSpec> steps,
-        List<AgentTaskWorkspaceRouteAlternative> alternatives,
-        RouteOutcomeDescriptor outcome
+    String title,
+    String summary,
+    double confidence,
+    List<RouteStepSpec> steps,
+    List<AgentTaskWorkspaceRouteAlternative> alternatives,
+    RouteOutcomeDescriptor outcome
 ) {
     public AgentTaskWorkspaceRouteDescriptor {
         title = title == null ? "" : title;

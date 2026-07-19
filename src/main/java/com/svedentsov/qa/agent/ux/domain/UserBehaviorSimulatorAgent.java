@@ -18,7 +18,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
-import reactor.core.publisher.MonoSink;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -88,7 +87,7 @@ public class UserBehaviorSimulatorAgent implements ToolAgent {
                     if (expectedText != null) {
                         return Mono.fromCallable(() -> runExpectedTextSimulation(goal, page, expectedText, startUrl));
                     }
-                    return Mono.create(sink -> runNextStep(goal, new ArrayList<>(), 0, page, sink));
+                    return runNextStep(goal, new ArrayList<>(), 0, page);
                 },
                 browser -> Mono.fromRunnable(() -> {
                     log.info("Симуляция завершена. Закрытие сеанса...");
@@ -97,18 +96,19 @@ public class UserBehaviorSimulatorAgent implements ToolAgent {
         );
     }
 
-    private void runNextStep(String goal, List<AgentCommand> history, int step, Page page, MonoSink<AgentResult> sink) {
+    private Mono<AgentResult> runNextStep(String goal, List<AgentCommand> history, int step, Page page) {
         if (step >= MAX_STEPS) {
-            finishSimulation(goal, history, "FAILURE", "Достигнут максимальный лимит шагов.", sink);
-            return;
+            return Mono.just(finishSimulation(
+                    goal, history, "FAILURE", "Достигнут максимальный лимит шагов."));
         }
-        String dom = playwrightService.getDom(page);
-        promptService.renderAsync("userBehaviorSimulatorPrompt", Map.of(
-                "goal", goal, "history", history, "current_dom", dom
-        )).flatMap(promptString -> {
-            return llmClient.callChat(new Prompt(promptString), ModelCapability.BALANCED, true);
-        }).subscribe(
-                tuple -> {
+        return Mono.defer(() -> {
+            String dom = playwrightService.getDom(page);
+            return promptService.renderAsync("userBehaviorSimulatorPrompt", Map.of(
+                            "goal", goal, "history", history, "current_dom", dom
+                    ))
+                    .flatMap(promptString -> llmClient.callChat(
+                            new Prompt(promptString), ModelCapability.BALANCED, true))
+                    .flatMap(tuple -> {
                     String llmResponse = tuple.getT1();
                     try {
                         AgentCommand command = parseLlmResponse(llmResponse);
@@ -116,20 +116,22 @@ public class UserBehaviorSimulatorAgent implements ToolAgent {
                         executeCommand(page, command);
 
                         if ("finish".equalsIgnoreCase(command.command())) {
-                            finishSimulation(goal, history, "SUCCESS", command.thought(), sink);
-                        } else {
-                            runNextStep(goal, history, step + 1, page, sink);
+                            return Mono.just(finishSimulation(
+                                    goal, history, "SUCCESS", command.thought()));
                         }
+                        return runNextStep(goal, history, step + 1, page);
                     } catch (Exception e) {
                         log.error("Ошибка на шаге {} симуляции: {}", step, e.getMessage(), e);
-                        finishSimulation(goal, history, "FAILURE", "Ошибка выполнения: " + e.getMessage(), sink);
+                        return Mono.just(finishSimulation(
+                                goal, history, "FAILURE", "Ошибка выполнения: " + e.getMessage()));
                     }
-                },
-                error -> {
-                    log.error("Ошибка при вызове LLM на шаге {}: {}", step, error.getMessage(), error);
-                    finishSimulation(goal, history, "FAILURE", "Ошибка AI: " + error.getMessage(), sink);
-                }
-        );
+                    })
+                    .onErrorResume(error -> {
+                        log.error("Ошибка при вызове LLM на шаге {}: {}", step, error.getMessage(), error);
+                        return Mono.just(finishSimulation(
+                                goal, history, "FAILURE", "Ошибка AI: " + error.getMessage()));
+                    });
+        });
     }
 
     private void executeCommand(Page page, AgentCommand command) {
@@ -144,10 +146,10 @@ public class UserBehaviorSimulatorAgent implements ToolAgent {
         }
     }
 
-    private void finishSimulation(String goal, List<AgentCommand> history, String outcome, String summary, MonoSink<AgentResult> sink) {
+    private AgentResult finishSimulation(String goal, List<AgentCommand> history, String outcome, String summary) {
         SimulationReport report = new SimulationReport(goal, history, outcome,
                 formatSimulationSummary(outcome, history == null ? 0 : history.size(), summary));
-        sink.success(resultFromReport(report, Map.of("simulationReport", report)));
+        return resultFromReport(report, Map.of("simulationReport", report));
     }
 
     private AgentResult runExpectedTextSimulation(String goal, Page page, String expectedText, String startUrl) {

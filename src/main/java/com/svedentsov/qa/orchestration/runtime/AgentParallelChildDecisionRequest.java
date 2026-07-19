@@ -1,8 +1,7 @@
 package com.svedentsov.qa.orchestration.runtime;
 
-import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
-
 import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -15,32 +14,32 @@ import java.util.Map;
  * и убирает ручную сборку {@code Map} из orchestration-сервиса.</p>
  */
 final record AgentParallelChildDecisionRequest(
-        AgentRuntimeDecision parentDecision,
-        String target,
-        int childIndex,
-        int targetCount,
-        String childSubtask
+    AgentRuntimeDecision parentDecision,
+    String target,
+    int childIndex,
+    int targetCount,
+    String childSubtask
 ) {
 
     static AgentParallelChildDecisionRequest from(
-            AgentRuntimeDecision decision,
-            AgentDelegationTextSanitizer textSanitizer,
-            String target,
-            int childIndex,
-            int targetCount
+        AgentRuntimeDecision decision,
+        AgentDelegationTextSanitizer textSanitizer,
+        String target,
+        int childIndex,
+        int targetCount
     ) {
         return new AgentParallelChildDecisionRequest(
-                decision,
-                target,
-                childIndex,
-                targetCount,
-                childSubtask(decision, textSanitizer, target, childIndex)
+            decision,
+            target,
+            childIndex,
+            targetCount,
+            childSubtask(decision, textSanitizer, target, childIndex)
         );
     }
 
     AgentRuntimeDecision toDecision() {
         Map<String, Object> arguments = new LinkedHashMap<>(
-                AgentRuntimeDecisionArgumentsSnapshot.from(parentDecision).values()
+            AgentRuntimeDecisionArgumentsSnapshot.from(parentDecision).values()
         );
         arguments.put("parallel", true);
         arguments.put("parallelChildIndex", childIndex);
@@ -50,17 +49,17 @@ final record AgentParallelChildDecisionRequest(
             arguments.put("subtask", childSubtask);
         }
         return AgentRuntimeDecision.delegateTask(
-                target,
-                arguments,
-                parentDecision == null ? "Параллельная делегированная подзадача" : parentDecision.rationale()
+            target,
+            arguments,
+            parentDecision == null ? "Параллельная делегированная подзадача" : parentDecision.rationale()
         );
     }
 
     private static String childSubtask(
-            AgentRuntimeDecision decision,
-            AgentDelegationTextSanitizer textSanitizer,
-            String target,
-            int index
+        AgentRuntimeDecision decision,
+        AgentDelegationTextSanitizer textSanitizer,
+        String target,
+        int index
     ) {
         String childSubtask = AgentParallelChildSubtasks.from(decision).childSubtask(target, index);
         if (childSubtask != null) {

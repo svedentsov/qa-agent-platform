@@ -22,34 +22,34 @@ public class AgentSkillLifecyclePolicy {
         String reason = blockedReason(targetRef, payload);
         if (!reason.isBlank()) {
             return new SkillWriteDecision(
-                    false,
-                    reason,
-                    AgentSkillLifecyclePolicyDetails.blocked(reason, targetRef).toMap()
+                false,
+                reason,
+                AgentSkillLifecyclePolicyDetails.blocked(reason, targetRef).toMap()
             );
         }
         return new SkillWriteDecision(
-                true,
-                "proposal_required",
-                AgentSkillLifecyclePolicyDetails.proposalRequired(targetRef).toMap()
+            true,
+            "proposal_required",
+            AgentSkillLifecyclePolicyDetails.proposalRequired(targetRef).toMap()
         );
     }
 
     private String blockedReason(String targetRef, Map<String, Object> payload) {
         Map<String, Object> safePayload = payload == null ? Map.of() : payload;
         if (truthy(safePayload, "protected", "protectedSkill", "systemProtected")
-                || containsAny(targetRef, "protected:", "skill:protected", "/protected/")) {
+            || containsAny(targetRef, "protected:", "skill:protected", "/protected/")) {
             return "protected_skill";
         }
         if (truthy(safePayload, "pinned", "pinnedSkill", "locked")
-                || containsAny(targetRef, "pinned:", "skill:pinned", "/pinned/")) {
+            || containsAny(targetRef, "pinned:", "skill:pinned", "/pinned/")) {
             return "pinned_skill";
         }
         if (truthy(safePayload, "disabled", "writeDisabled")
-                || falsey(safePayload, "enabled", "writeEnabled")) {
+            || falsey(safePayload, "enabled", "writeEnabled")) {
             return "disabled_skill";
         }
         if (truthy(safePayload, "platformManaged", "platformSkill", "environmentManaged")
-                || containsAny(targetRef, "platform:", "skill:platform", "/platform/")) {
+            || containsAny(targetRef, "platform:", "skill:platform", "/platform/")) {
             return "platform_gate";
         }
         return "";
@@ -105,9 +105,9 @@ public class AgentSkillLifecyclePolicy {
      * файл/хранилище навыка. Подробности предназначены для трассы и контекста подтверждения.</p>
      */
     public record SkillWriteDecision(
-            boolean allowed,
-            String reason,
-            Map<String, Object> details
+        boolean allowed,
+        String reason,
+        Map<String, Object> details
     ) {
 
         public SkillWriteDecision {

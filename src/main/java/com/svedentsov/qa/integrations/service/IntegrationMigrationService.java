@@ -7,6 +7,7 @@ import com.svedentsov.qa.crawler.confluence.ConfluenceProperties;
 import com.svedentsov.qa.integrations.domain.IntegrationConfig;
 import com.svedentsov.qa.integrations.domain.IntegrationRepository;
 import com.svedentsov.qa.shared.config.properties.AccessibilityScannerProperties;
+import com.svedentsov.qa.shared.reactive.BackgroundTaskSupervisor;
 import com.svedentsov.qa.shared.security.EncryptionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,10 +31,11 @@ public class IntegrationMigrationService {
     private final GitProperties gitProperties;
     private final CiProperties ciProperties;
     private final AccessibilityScannerProperties accessibilityProperties;
+    private final BackgroundTaskSupervisor backgroundTaskSupervisor;
 
     @EventListener(ApplicationReadyEvent.class)
     public void migrateConfigsToDatabase() {
-        repository.count()
+        backgroundTaskSupervisor.launch("integration-config-migration", repository.count()
                 .filter(count -> count == 0) // Запускаем только если таблица пуста
                 .doOnNext(c -> log.info("Таблица интеграций пуста. Начинаю миграцию настроек из application.yml..."))
                 .flatMapMany(c -> Flux.concat(
@@ -45,7 +47,7 @@ public class IntegrationMigrationService {
                 ))
                 .flatMap(repository::save)
                 .doOnComplete(() -> log.info("Миграция интеграций завершена."))
-                .subscribe();
+                .then());
     }
 
     private Flux<IntegrationConfig> migrateJira() {

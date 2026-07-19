@@ -5,6 +5,7 @@ package com.svedentsov.qa.orchestration.runtime.workspace;
  */
 public enum AgentTaskWorkspaceRouteStatus {
     RECOMMENDED,
+    PLANNING_ONLY,
     FROZEN,
     RUNNING,
     COMPLETED,

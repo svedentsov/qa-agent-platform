@@ -41,6 +41,17 @@ public class AgentLearningCandidate {
     private Instant decidedAt;
     private String decidedBy;
     private String decisionReason;
+    private String integrityStatus;
+    private String integrityReason;
+    private Boolean excludedFromLearning;
+    private UUID evidencePackageId;
+    private String evidencePackageHash;
+    private String evidenceItemIdsJson;
+    private String candidateSchemaVersion;
+    private UUID frozenCandidateRevisionId;
+    private String frozenCandidateVersionRef;
+    private String frozenCandidateHash;
+    private String frozenArtifactHash;
 
     public UUID getId() {
         return id;
@@ -249,5 +260,92 @@ public class AgentLearningCandidate {
     public void setDecisionReason(String decisionReason) {
         this.decisionReason = decisionReason;
     }
-}
 
+    public String getIntegrityStatus() {
+        return integrityStatus;
+    }
+
+    public void setIntegrityStatus(String integrityStatus) {
+        this.integrityStatus = integrityStatus;
+    }
+
+    public String getIntegrityReason() {
+        return integrityReason;
+    }
+
+    public void setIntegrityReason(String integrityReason) {
+        this.integrityReason = integrityReason;
+    }
+
+    public Boolean getExcludedFromLearning() {
+        return excludedFromLearning;
+    }
+
+    public void setExcludedFromLearning(Boolean excludedFromLearning) {
+        this.excludedFromLearning = excludedFromLearning;
+    }
+
+    public UUID getEvidencePackageId() {
+        return evidencePackageId;
+    }
+
+    public void setEvidencePackageId(UUID evidencePackageId) {
+        this.evidencePackageId = evidencePackageId;
+    }
+
+    public String getEvidencePackageHash() {
+        return evidencePackageHash;
+    }
+
+    public void setEvidencePackageHash(String evidencePackageHash) {
+        this.evidencePackageHash = evidencePackageHash;
+    }
+
+    public String getEvidenceItemIdsJson() {
+        return evidenceItemIdsJson;
+    }
+
+    public void setEvidenceItemIdsJson(String evidenceItemIdsJson) {
+        this.evidenceItemIdsJson = evidenceItemIdsJson;
+    }
+
+    public String getCandidateSchemaVersion() {
+        return candidateSchemaVersion;
+    }
+
+    public void setCandidateSchemaVersion(String candidateSchemaVersion) {
+        this.candidateSchemaVersion = candidateSchemaVersion;
+    }
+
+    public UUID getFrozenCandidateRevisionId() {
+        return frozenCandidateRevisionId;
+    }
+
+    public void setFrozenCandidateRevisionId(UUID frozenCandidateRevisionId) {
+        this.frozenCandidateRevisionId = frozenCandidateRevisionId;
+    }
+
+    public String getFrozenCandidateVersionRef() {
+        return frozenCandidateVersionRef;
+    }
+
+    public void setFrozenCandidateVersionRef(String frozenCandidateVersionRef) {
+        this.frozenCandidateVersionRef = frozenCandidateVersionRef;
+    }
+
+    public String getFrozenCandidateHash() {
+        return frozenCandidateHash;
+    }
+
+    public void setFrozenCandidateHash(String frozenCandidateHash) {
+        this.frozenCandidateHash = frozenCandidateHash;
+    }
+
+    public String getFrozenArtifactHash() {
+        return frozenArtifactHash;
+    }
+
+    public void setFrozenArtifactHash(String frozenArtifactHash) {
+        this.frozenArtifactHash = frozenArtifactHash;
+    }
+}

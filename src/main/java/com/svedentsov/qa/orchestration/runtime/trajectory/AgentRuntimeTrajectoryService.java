@@ -16,6 +16,10 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.r2dbc.core.R2dbcEntityTemplate;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.ReactiveTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.reactive.TransactionalOperator;
+import org.springframework.transaction.support.DefaultTransactionDefinition;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -41,6 +45,8 @@ public class AgentRuntimeTrajectoryService {
     @Nullable
     private final ApplicationEventPublisher eventPublisher;
     private final AgentRuntimeTrajectoryWriter trajectoryWriter;
+    @Nullable
+    private final TransactionalOperator bestEffortTransaction;
     private final AgentRuntimeTrajectoryRedactor redactor = new AgentRuntimeTrajectoryRedactor();
     private final AgentRuntimeTrajectoryArtifactFactory artifactFactory = new AgentRuntimeTrajectoryArtifactFactory();
     private final AgentRuntimeTrajectoryReplayEvaluator replayEvaluator = new AgentRuntimeTrajectoryReplayEvaluator();
@@ -51,7 +57,43 @@ public class AgentRuntimeTrajectoryService {
             R2dbcEntityTemplate entityTemplate,
             ObjectMapper objectMapper,
             @Nullable AgentContextReferenceResolver contextReferenceResolver,
+            @Nullable ApplicationEventPublisher eventPublisher,
+            ReactiveTransactionManager transactionManager
+    ) {
+        this(
+                repository,
+                entityTemplate,
+                objectMapper,
+                contextReferenceResolver,
+                eventPublisher,
+                nestedBestEffortTransaction(transactionManager)
+        );
+    }
+
+    public AgentRuntimeTrajectoryService(
+            AgentRuntimeTrajectoryRepository repository,
+            R2dbcEntityTemplate entityTemplate,
+            ObjectMapper objectMapper,
+            @Nullable AgentContextReferenceResolver contextReferenceResolver,
             @Nullable ApplicationEventPublisher eventPublisher
+    ) {
+        this(
+                repository,
+                entityTemplate,
+                objectMapper,
+                contextReferenceResolver,
+                eventPublisher,
+                (TransactionalOperator) null
+        );
+    }
+
+    private AgentRuntimeTrajectoryService(
+            AgentRuntimeTrajectoryRepository repository,
+            R2dbcEntityTemplate entityTemplate,
+            ObjectMapper objectMapper,
+            @Nullable AgentContextReferenceResolver contextReferenceResolver,
+            @Nullable ApplicationEventPublisher eventPublisher,
+            @Nullable TransactionalOperator bestEffortTransaction
     ) {
         this.repository = repository;
         this.objectMapper = objectMapper;
@@ -60,6 +102,7 @@ public class AgentRuntimeTrajectoryService {
                 : contextReferenceResolver;
         this.eventPublisher = eventPublisher;
         this.trajectoryWriter = new AgentRuntimeTrajectoryWriter(entityTemplate, objectMapper);
+        this.bestEffortTransaction = bestEffortTransaction;
     }
 
     public AgentRuntimeTrajectoryService(
@@ -89,6 +132,30 @@ public class AgentRuntimeTrajectoryService {
             String assistantContent,
             List<Map<String, Object>> workflowTrace
     ) {
+        return recordTurn(
+                sessionId,
+                userMessageId,
+                assistantMessageId,
+                taskId,
+                interactionMode,
+                userContent,
+                assistantContent,
+                workflowTrace,
+                AgentRuntimeTrajectoryProvenance.REAL
+        );
+    }
+
+    public Mono<AgentRuntimeTrajectory> recordTurn(
+            UUID sessionId,
+            UUID userMessageId,
+            UUID assistantMessageId,
+            UUID taskId,
+            InteractionMode interactionMode,
+            String userContent,
+            String assistantContent,
+            List<Map<String, Object>> workflowTrace,
+            AgentRuntimeTrajectoryProvenance provenance
+    ) {
         if (sessionId == null || assistantMessageId == null || workflowTrace == null || workflowTrace.isEmpty()) {
             return Mono.empty();
         }
@@ -112,7 +179,8 @@ public class AgentRuntimeTrajectoryService {
                 taskId,
                 interactionMode,
                 redactedTrace,
-                artifacts
+                artifacts,
+                provenance == null ? AgentRuntimeTrajectoryProvenance.INCOMPLETE : provenance
         )).doOnNext(this::publishSavedEvent);
     }
 
@@ -126,8 +194,45 @@ public class AgentRuntimeTrajectoryService {
             String assistantContent,
             List<Map<String, Object>> workflowTrace
     ) {
-        return recordTurn(sessionId, userMessageId, assistantMessageId, taskId, interactionMode, userContent, assistantContent, workflowTrace)
-                .then()
+        return recordTurnBestEffort(
+                sessionId,
+                userMessageId,
+                assistantMessageId,
+                taskId,
+                interactionMode,
+                userContent,
+                assistantContent,
+                workflowTrace,
+                AgentRuntimeTrajectoryProvenance.INCOMPLETE
+        );
+    }
+
+    public Mono<Void> recordTurnBestEffort(
+            UUID sessionId,
+            UUID userMessageId,
+            UUID assistantMessageId,
+            UUID taskId,
+            InteractionMode interactionMode,
+            String userContent,
+            String assistantContent,
+            List<Map<String, Object>> workflowTrace,
+            AgentRuntimeTrajectoryProvenance provenance
+    ) {
+        Mono<Void> write = Mono.defer(() -> recordTurn(
+                sessionId,
+                userMessageId,
+                assistantMessageId,
+                taskId,
+                interactionMode,
+                userContent,
+                assistantContent,
+                workflowTrace,
+                provenance == null ? AgentRuntimeTrajectoryProvenance.INCOMPLETE : provenance
+        ).then());
+        Mono<Void> isolatedWrite = bestEffortTransaction == null
+                ? write
+                : bestEffortTransaction.transactional(write);
+        return isolatedWrite
                 .onErrorResume(error -> {
                     log.warn(
                             "Не удалось сохранить траекторию агентского режима. ID сообщения ассистента={}, ошибка={}",
@@ -136,6 +241,18 @@ public class AgentRuntimeTrajectoryService {
                     );
                     return Mono.empty();
                 });
+    }
+
+    private static TransactionalOperator nestedBestEffortTransaction(
+            ReactiveTransactionManager transactionManager
+    ) {
+        DefaultTransactionDefinition definition = new DefaultTransactionDefinition();
+        definition.setName("agent-runtime-trajectory-best-effort");
+        // The assistant row is still uncommitted when this best-effort write runs. A nested
+        // savepoint can see it and can roll back a rejected trajectory without poisoning the
+        // surrounding turn transaction; REQUIRES_NEW would fail the assistant-message FK.
+        definition.setPropagationBehavior(TransactionDefinition.PROPAGATION_NESTED);
+        return TransactionalOperator.create(transactionManager, definition);
     }
 
     public Flux<AgentRuntimeTrajectory> list(UUID sessionId, int limit) {
@@ -152,6 +269,14 @@ public class AgentRuntimeTrajectoryService {
         }
         return repository.findByAssistantMessageId(assistantMessageId)
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Траектория не найдена для ID сообщения ассистента: " + assistantMessageId)));
+    }
+
+    public Mono<AgentRuntimeTrajectory> get(UUID trajectoryId) {
+        if (trajectoryId == null) {
+            return Mono.error(new IllegalArgumentException("Trajectory ID is required"));
+        }
+        return repository.findById(trajectoryId)
+                .switchIfEmpty(Mono.error(new IllegalArgumentException("Trajectory not found: " + trajectoryId)));
     }
 
     public Mono<ReplayEvalResult> replayEval(UUID trajectoryId) {

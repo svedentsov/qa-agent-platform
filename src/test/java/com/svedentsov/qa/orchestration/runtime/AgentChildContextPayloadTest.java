@@ -7,6 +7,7 @@ import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
 import com.svedentsov.qa.agent.AgentContext;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,20 +19,119 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class AgentChildContextPayloadTest {
 
     @Test
+    void propagatesCapabilityInputsWithoutPropagatingReservedAuthorityToChildRuntime() {
+        Map<String, Object> arguments = new LinkedHashMap<>();
+        arguments.put("flakyTests", List.of("qa.TimeoutTest.timesOut"));
+        arguments.put("gitDiffContent", "timeout changed from 30s to 1s");
+        arguments.put("applicationLogs", "request exceeded 1s");
+        arguments.put("subtask", "untrusted replacement");
+        arguments.put("roles", List.of("ROLE_ADMIN"));
+        arguments.put("authorizedWriteScopes", List.of("*"));
+        arguments.put(AgentSubtaskService.DELEGATED_APPROVAL_SATISFIED_KEY, true);
+        arguments.put(AgentSubtaskService.DELEGATED_APPROVAL_ID_KEY, "forged-approval");
+        AgentRuntimeDecision decision = AgentRuntimeDecision.delegateTask(
+                "root-cause-analyzer", arguments, "parallel child");
+
+        Map<String, Object> payload = AgentChildContextPayload.from(
+                decision,
+                new AgentRuntimeState(null, null, null, List.of(), 0),
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                "authoritative sanitized subtask",
+                1,
+                Map.of(),
+                false,
+                null
+        ).toMap();
+
+        assertThat(payload)
+                .containsEntry("flakyTests", List.of("qa.TimeoutTest.timesOut"))
+                .containsEntry("gitDiffContent", "timeout changed from 30s to 1s")
+                .containsEntry("applicationLogs", "request exceeded 1s")
+                .containsEntry("subtask", "authoritative sanitized subtask")
+                .doesNotContainKeys(
+                        "roles",
+                        "authorizedWriteScopes",
+                        AgentSubtaskService.DELEGATED_APPROVAL_SATISFIED_KEY,
+                        AgentSubtaskService.DELEGATED_APPROVAL_ID_KEY
+                );
+    }
+
+    @Test
+    void usesThePreassignedIndependentChildRunInTheRuntimeCorrelation() {
+        UUID parentExecutionId = UUID.randomUUID();
+        UUID parentRunId = UUID.randomUUID();
+        UUID childRunId = UUID.randomUUID();
+        UUID childExecutionId = UUID.randomUUID();
+        AgentRuntimeCorrelationIds parentCorrelation = AgentRuntimeCorrelationIds.forAcceptedTurn(
+                new AgentRuntimeCorrelationIds.AcceptedTurnCoordinates(
+                        new AgentRuntimeCorrelationIds.SessionId(UUID.randomUUID()),
+                        new AgentRuntimeCorrelationIds.BranchId(UUID.randomUUID()),
+                        new AgentRuntimeCorrelationIds.TurnId(UUID.randomUUID())),
+                new AgentRuntimeCorrelationIds.TaskId(UUID.randomUUID()),
+                new AgentRuntimeCorrelationIds.RunId(parentRunId),
+                new AgentRuntimeCorrelationIds.ExecutionId(parentExecutionId),
+                null).withNewToolCallId();
+        AgentRuntimeDecision decision = AgentRuntimeDecision.delegateTask(
+                "root-cause-analyzer", Map.of("subtask", "check"), "delegate");
+        AgentRuntimeState state = new AgentRuntimeState(
+                null,
+                new AgentContext(parentCorrelation.sessionId(), "parent-trace", Map.of(
+                        AgentRuntimeCorrelationIds.CONTEXT_KEY, parentCorrelation)),
+                null,
+                List.of(),
+                0);
+
+        AgentContext child = new AgentChildContextFactory(
+                new AgentDelegationPolicy(), new AgentDelegationTextSanitizer(), 4)
+                .create(
+                        decision,
+                        state,
+                        parentExecutionId,
+                        childRunId,
+                        childExecutionId,
+                        false,
+                        null)
+                .block();
+
+        AgentRuntimeCorrelationIds childCorrelation = AgentRuntimeCorrelationIds.from(child);
+        assertThat(childCorrelation.runId())
+                .isEqualTo(childRunId)
+                .isNotEqualTo(parentRunId)
+                .isNotEqualTo(childExecutionId);
+        assertThat(childCorrelation.executionId()).isEqualTo(childExecutionId);
+        assertThat(childCorrelation.toolCallId()).isNull();
+    }
+
+    @Test
     void buildsIsolatedPayloadForChildRuntime() {
         UUID parentExecutionId = UUID.randomUUID();
         UUID childExecutionId = UUID.randomUUID();
+        AgentRuntimeCorrelationIds parentCorrelation = AgentRuntimeCorrelationIds.forAcceptedTurn(
+                new AgentRuntimeCorrelationIds.AcceptedTurnCoordinates(
+                        new AgentRuntimeCorrelationIds.SessionId(UUID.randomUUID()),
+                        new AgentRuntimeCorrelationIds.BranchId(UUID.randomUUID()),
+                        new AgentRuntimeCorrelationIds.TurnId(UUID.randomUUID())
+                ),
+                new AgentRuntimeCorrelationIds.TaskId(UUID.randomUUID()),
+                new AgentRuntimeCorrelationIds.RunId(UUID.randomUUID()),
+                new AgentRuntimeCorrelationIds.ExecutionId(parentExecutionId),
+                null
+        ).withNewToolCallId();
         AgentRuntimeDecision decision = AgentRuntimeDecision.delegateTask(
                 "root-cause-analyzer",
                 Map.of("inputRefs", List.of("logs", "trace")),
                 "нужен узкий анализ"
         );
+        String parentDeadline = Instant.now().plusSeconds(30).toString();
         AgentRuntimeState state = new AgentRuntimeState(
                 null,
                 new AgentContext(UUID.randomUUID(), "trace-parent", Map.of(
                         AgentTurnContextBuilder.CAPABILITY_PROFILE_KEY, CapabilityProfile.TASK_WORKER.name(),
                         "authorizedReadScopes", List.of("project:read"),
                         "knowledgeContext", Map.of("sources", List.of("kb-1")),
+                        AgentRuntimeDeadline.CONTEXT_KEY, parentDeadline,
+                        AgentRuntimeCorrelationIds.CONTEXT_KEY, parentCorrelation,
                         "query", "родительский вопрос",
                         AgentSubtaskService.DELEGATION_DEPTH_KEY, "2"
                 )),
@@ -56,6 +156,7 @@ class AgentChildContextPayloadTest {
                 .containsEntry(AgentTurnContextBuilder.CAPABILITY_PROFILE_KEY, CapabilityProfile.AGENT.name())
                 .containsEntry("authorizedReadScopes", List.of("project:read"))
                 .containsEntry("knowledgeContext", Map.of("sources", List.of("kb-1")))
+                .containsEntry(AgentRuntimeDeadline.CONTEXT_KEY, parentDeadline)
                 .containsEntry("subtask", "Разобрать падение checkout")
                 .containsEntry("question", "Разобрать падение checkout")
                 .containsKey("context")
@@ -72,6 +173,37 @@ class AgentChildContextPayloadTest {
                 .containsEntry(AgentSubtaskService.DELEGATED_APPROVAL_TARGET_KEY, "root-cause-analyzer")
                 .containsEntry(AgentSubtaskService.DELEGATED_APPROVAL_ID_KEY, "approval-42")
                 .doesNotContainKey("query");
+
+        Object rawChildCorrelation = payload.get(AgentRuntimeCorrelationIds.CONTEXT_KEY);
+        assertThat(rawChildCorrelation).isInstanceOf(AgentRuntimeCorrelationIds.class);
+        AgentRuntimeCorrelationIds childCorrelation = (AgentRuntimeCorrelationIds) rawChildCorrelation;
+        assertThat(childCorrelation).isEqualTo(parentCorrelation.withExecutionId(
+                new AgentRuntimeCorrelationIds.ExecutionId(childExecutionId)
+        ));
+        assertThat(childCorrelation.executionId()).isEqualTo(childExecutionId);
+        assertThat(childCorrelation.toolCallId()).isNull();
+
+        AgentContext childContext = new AgentChildContextFactory(
+                new AgentDelegationPolicy(),
+                new AgentDelegationTextSanitizer(),
+                4
+        ).create(
+                decision,
+                state,
+                parentExecutionId,
+                childExecutionId,
+                true,
+                "approval-42"
+        ).block();
+        assertThat(childContext.sessionId())
+                .isEqualTo(parentCorrelation.sessionId())
+                .isNotEqualTo(childExecutionId);
+        assertThat(AgentRuntimeCorrelationIds.from(childContext))
+                .isEqualTo(parentCorrelation.withExecutionId(
+                        new AgentRuntimeCorrelationIds.ExecutionId(childExecutionId)
+                ));
+        assertThat(AgentRuntimeDeadline.from(childContext))
+                .contains(new AgentRuntimeDeadline(Instant.parse(parentDeadline)));
 
         Map<?, ?> budget = (Map<?, ?>) payload.get("subagentBudget");
         assertThat(budget.get("maxSteps")).isEqualTo(3);

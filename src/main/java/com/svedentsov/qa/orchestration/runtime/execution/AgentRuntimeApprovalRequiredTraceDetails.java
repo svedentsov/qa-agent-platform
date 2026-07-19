@@ -64,6 +64,21 @@ public record AgentRuntimeApprovalRequiredTraceDetails(
         details.put("capabilityType", capability.type().name());
         details.put("decisionType", decision.type().name());
         details.put("requiresApproval", capability.requiresApproval());
+        String riskLevel = AgentRuntimeDecisionArgumentsSnapshot.firstNonBlank(
+                capability.metadata().get("riskLevel")
+        );
+        if (!riskLevel.isBlank()) {
+            details.put("riskLevel", AgentRuntimeRedactor.redactText(riskLevel));
+        }
+        String approvalGoal = AgentRuntimeDecisionArgumentsSnapshot.firstNonBlank(
+                arguments.value("goal"),
+                arguments.value("objective"),
+                arguments.value("intent"),
+                decision.rationale()
+        );
+        if (!approvalGoal.isBlank()) {
+            details.put("approvalGoal", AgentRuntimeRedactor.redactText(approvalGoal));
+        }
         if (approval.getExpiresAt() != null) {
             details.put("expiresAt", approval.getExpiresAt().toString());
         }

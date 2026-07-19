@@ -73,6 +73,11 @@ public class WebhookEnvelopeSecurityService {
         return processedDigests.add(digest);
     }
 
+    public void releaseDelivery(String platform, String eventType, String actorKey, String payload) {
+        String digest = digest(safe(platform) + "|" + safe(eventType) + "|" + safe(actorKey) + "|" + safe(payload));
+        processedDigests.remove(digest);
+    }
+
     public ResponseStatusException unauthorized() {
         return new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Авторизация вебхука не пройдена.");
     }

@@ -1,6 +1,6 @@
 package com.svedentsov.qa.skills.application;
 
-import com.svedentsov.qa.orchestration.runtime.AgentSafePathValidator;
+import com.svedentsov.qa.assistant.contract.AssistantSafePathPolicy;
 import com.svedentsov.qa.skills.api.dto.SkillDtos.SkillFileRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -27,7 +27,7 @@ public class SkillValidationService {
 
     private static final Pattern FRONT_MATTER = Pattern.compile("\\A---\\R(?<body>.*?)\\R---", Pattern.DOTALL);
     private static final Pattern FRONT_MATTER_VALUE = Pattern.compile("(?im)^%s\\s*:\\s*(.+)$");
-    private final AgentSafePathValidator safePathValidator = new AgentSafePathValidator();
+    private final AssistantSafePathPolicy safePathValidator = new AssistantSafePathPolicy();
 
     public SkillValidation validateSkillMd(String skillMd) {
         List<String> warnings = new ArrayList<>();
@@ -123,7 +123,7 @@ public class SkillValidationService {
         if (normalized.contains("\\")) {
             throw badRequest("Небезопасный путь вспомогательного файла: " + path);
         }
-        AgentSafePathValidator.SafePathDecision decision =
+        AssistantSafePathPolicy.SafePathDecision decision =
                 safePathValidator.normalizeArchiveMember(normalized, "supportingFilePath");
         if (!decision.accepted()) {
             throw badRequest("Небезопасный путь вспомогательного файла: " + path);

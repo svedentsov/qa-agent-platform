@@ -1,0 +1,24 @@
+/*
+ * The root build.gradle is intentionally kept byte-for-byte equal to c66afe27.
+ * Current build policy is attached here through Gradle's settings lifecycle.
+ */
+gradle.beforeProject { project ->
+    if (project.path != ':') {
+        return
+    }
+
+    project.pluginManager.apply('jacoco')
+    project.pluginManager.apply('info.solidsoft.pitest')
+
+    project.afterEvaluate {
+        [
+                'qa-platform-base.gradle',
+                'qa-platform-assistant-contracts.gradle',
+                'qa-platform-verification.gradle',
+                'qa-platform-quality.gradle',
+                'qa-platform-lifecycle.gradle'
+        ].each { scriptName ->
+            project.apply from: project.rootProject.file("gradle/${scriptName}")
+        }
+    }
+}

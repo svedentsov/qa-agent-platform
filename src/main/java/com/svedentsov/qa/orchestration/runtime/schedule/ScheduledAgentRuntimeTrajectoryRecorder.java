@@ -8,6 +8,7 @@ import com.svedentsov.qa.orchestration.runtime.AgentRuntimeResult;
 import com.svedentsov.qa.orchestration.runtime.trajectory.AgentRuntimeTrajectoryService;
 import com.svedentsov.qa.schedule.entity.ScheduledJob;
 import com.svedentsov.qa.schedule.model.JobExecutionResult;
+import com.svedentsov.qa.shared.reactive.BackgroundTaskSupervisor;
 import org.springframework.lang.Nullable;
 
 import java.time.Duration;
@@ -28,13 +29,16 @@ final class ScheduledAgentRuntimeTrajectoryRecorder {
     @Nullable
     private final AgentRuntimeTrajectoryService trajectoryService;
     private final ScheduledAgentRuntimeLeaseRegistry leaseRegistry;
+    private final BackgroundTaskSupervisor backgroundTaskSupervisor;
 
     ScheduledAgentRuntimeTrajectoryRecorder(
             @Nullable AgentRuntimeTrajectoryService trajectoryService,
-            ScheduledAgentRuntimeLeaseRegistry leaseRegistry
+            ScheduledAgentRuntimeLeaseRegistry leaseRegistry,
+            BackgroundTaskSupervisor backgroundTaskSupervisor
     ) {
         this.trajectoryService = trajectoryService;
         this.leaseRegistry = leaseRegistry;
+        this.backgroundTaskSupervisor = backgroundTaskSupervisor;
     }
 
     void record(
@@ -58,7 +62,9 @@ final class ScheduledAgentRuntimeTrajectoryRecorder {
             return;
         }
         try {
-            trajectoryService.recordTurnBestEffort(
+            backgroundTaskSupervisor.await(
+                    "scheduled-agent-trajectory:" + runId,
+                    trajectoryService.recordTurnBestEffort(
                             request.sessionId(),
                             null,
                             runId,
@@ -67,8 +73,8 @@ final class ScheduledAgentRuntimeTrajectoryRecorder {
                             AgentRuntimeRedactor.redactText(request.query()),
                             AgentRuntimeRedactor.redactText(executionResult == null ? result.finalAnswer() : executionResult.message()),
                             AgentRuntimeJsonTracePayload.redactedCopy(trace)
-                    )
-                    .block(RECORD_TIMEOUT);
+                    ),
+                    RECORD_TIMEOUT);
         } catch (RuntimeException ignored) {
             // Сохранение trajectory не должно ломать завершение плановой задачи.
         }

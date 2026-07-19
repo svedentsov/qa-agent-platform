@@ -8,12 +8,12 @@ import java.util.Objects;
  * Типизированная модель трассы для лимитов, оценки токенов и фактического расхода провайдера.
  */
 record AgentRuntimeBudgetTraceDetails(
-        AgentRuntimeBudget budget,
-        int iteration,
-        int capabilityCalls,
-        int estimatedObservationTokens,
-        AgentRuntimeProviderUsage providerUsage,
-        AgentRuntimeProviderUsageLedger providerUsageLedger
+    AgentRuntimeBudget budget,
+    int iteration,
+    int capabilityCalls,
+    int estimatedObservationTokens,
+    AgentRuntimeProviderUsage providerUsage,
+    AgentRuntimeProviderUsageLedger providerUsageLedger
 ) {
 
     AgentRuntimeBudgetTraceDetails {
@@ -22,8 +22,8 @@ record AgentRuntimeBudgetTraceDetails(
         capabilityCalls = Math.max(0, capabilityCalls);
         estimatedObservationTokens = Math.max(0, estimatedObservationTokens);
         providerUsageLedger = providerUsageLedger == null
-                ? AgentRuntimeProviderUsageLedger.empty()
-                : providerUsageLedger;
+            ? AgentRuntimeProviderUsageLedger.empty()
+            : providerUsageLedger;
     }
 
     Map<String, Object> toMap() {
@@ -42,8 +42,8 @@ record AgentRuntimeBudgetTraceDetails(
         double cumulativeActualOutputCost = cost(providerUsageLedger.completionTokens(), budget.outputCostPer1kTokens());
         double cumulativeActualTotalCost = roundCost(cumulativeActualInputCost + cumulativeActualOutputCost);
         boolean pricingConfigured = budget.inputCostPer1kTokens() > 0.0
-                || budget.outputCostPer1kTokens() > 0.0
-                || budget.maxEstimatedCost() > 0.0;
+            || budget.outputCostPer1kTokens() > 0.0
+            || budget.maxEstimatedCost() > 0.0;
 
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("maxIterations", budget.maxIterations());
@@ -60,7 +60,7 @@ record AgentRuntimeBudgetTraceDetails(
         details.put("estimatedCostUnits", costUnits(estimatedTotalTokens));
         details.put("maxCostUnits", budget.maxEstimatedTokens() > 0 ? costUnits(budget.maxEstimatedTokens()) : 0);
         details.put("tokenBudgetExceeded", budget.maxEstimatedTokens() > 0
-                && estimatedTotalTokens > budget.maxEstimatedTokens());
+            && estimatedTotalTokens > budget.maxEstimatedTokens());
         details.put("costCurrency", safeText(budget.costCurrency()));
         details.put("costProvider", safeText(budget.costProvider()));
         details.put("costModelName", safeText(budget.costModelName()));
@@ -82,8 +82,8 @@ record AgentRuntimeBudgetTraceDetails(
         details.put("actualOutputCost", actualOutputCost);
         details.put("actualTotalCost", actualTotalCost);
         details.put("providerUsageLedger", providerUsageLedger.traceSummary(
-                budget.inputCostPer1kTokens(),
-                budget.outputCostPer1kTokens()
+            budget.inputCostPer1kTokens(),
+            budget.outputCostPer1kTokens()
         ));
         details.put("cumulativeActualProviderUsageKnown", providerUsageLedger.hasKnownUsage());
         details.put("cumulativeActualProviderUsageCallCount", providerUsageLedger.callCount());
@@ -96,19 +96,19 @@ record AgentRuntimeBudgetTraceDetails(
         details.put("cumulativeActualTotalCost", cumulativeActualTotalCost);
         details.put("maxEstimatedCost", budget.maxEstimatedCost());
         details.put("costBudgetExceeded", budget.maxEstimatedCost() > 0.0
-                && (providerUsageLedger.hasKnownUsage()
-                ? cumulativeActualTotalCost
-                : (actualUsageKnown ? actualTotalCost : estimatedTotalCost)) > budget.maxEstimatedCost());
+            && (providerUsageLedger.hasKnownUsage()
+            ? cumulativeActualTotalCost
+            : (actualUsageKnown ? actualTotalCost : estimatedTotalCost)) > budget.maxEstimatedCost());
         details.put("costAccounting", pricingConfigured
-                ? (actualUsageKnown
-                ? "provider_usage_token_pricing"
-                : "configured_input_side_token_pricing")
-                : "rough_tokens_per_1k_without_pricing");
+            ? (actualUsageKnown
+               ? "provider_usage_token_pricing"
+               : "configured_input_side_token_pricing")
+            : "rough_tokens_per_1k_without_pricing");
         details.put("cumulativeCostAccounting", pricingConfigured
-                ? (providerUsageLedger.hasKnownUsage()
-                ? "provider_usage_ledger_token_pricing"
-                : "configured_input_side_token_pricing")
-                : "rough_tokens_per_1k_without_pricing");
+            ? (providerUsageLedger.hasKnownUsage()
+               ? "provider_usage_ledger_token_pricing"
+               : "configured_input_side_token_pricing")
+            : "rough_tokens_per_1k_without_pricing");
         details.put("costUnitAccounting", "rough_tokens_per_1k");
         return AgentRuntimeImmutableMaps.copyNestedNullableValues(details);
     }

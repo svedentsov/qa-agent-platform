@@ -12,18 +12,4 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 public @interface CurrentUser {
 
-    /**
-     * Header to read user identity from.
-     */
-    String header() default "X-User-Name";
-
-    /**
-     * If true and no identity could be resolved, request fails with 401.
-     */
-    boolean required() default true;
-
-    /**
-     * Default value when identity is not mandatory and no header/principal is present.
-     */
-    String defaultValue() default "";
 }

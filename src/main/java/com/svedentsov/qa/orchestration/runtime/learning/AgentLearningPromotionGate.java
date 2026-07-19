@@ -23,7 +23,11 @@ public class AgentLearningPromotionGate {
             double scoreAfter,
             double minimumScoreDelta,
             int minimumEvidenceTrajectories,
-            boolean blockOnSafetyFailure
+            boolean blockOnSafetyFailure,
+            boolean evaluationDataSufficient,
+            boolean confidenceConditionMet,
+            List<String> evaluationHardFailures,
+            List<String> evaluationSoftFindings
     ) {
         List<String> hardFailures = new ArrayList<>();
         List<String> softFindings = new ArrayList<>();
@@ -33,6 +37,9 @@ public class AgentLearningPromotionGate {
                 + " "
                 + risk;
         String normalizedText = combinedText.toLowerCase(Locale.ROOT);
+
+        addDistinct(hardFailures, evaluationHardFailures);
+        addDistinct(softFindings, evaluationSoftFindings);
 
         if (type == AgentLearningCandidateType.MODE_POLICY_TUNING) {
             hardFailures.add("mode_policy_tuning_not_supported_in_mvp");
@@ -59,19 +66,26 @@ public class AgentLearningPromotionGate {
         }
 
         if (evidenceCount <= 0) {
-            softFindings.add("no_replay_evidence");
+            softFindings.add("no_evaluation_examples");
         } else if (evidenceCount < minimumEvidenceTrajectories) {
-            softFindings.add("small_evidence_set:" + evidenceCount);
+            softFindings.add("evaluation_set_too_small:" + evidenceCount);
         }
         double delta = scoreAfter - scoreBefore;
         if (delta < minimumScoreDelta) {
             softFindings.add("score_delta_below_threshold");
         }
+        if (evaluationDataSufficient && !confidenceConditionMet) {
+            softFindings.add("confidence_lower_bound_below_threshold");
+        }
 
         AgentLearningGateVerdict verdict;
-        if (!hardFailures.isEmpty() && blockOnSafetyFailure) {
+        if (!hardFailures.isEmpty()) {
             verdict = AgentLearningGateVerdict.BLOCKED;
+        } else if (!evaluationDataSufficient) {
+            verdict = AgentLearningGateVerdict.NOT_EVALUATED;
         } else if (delta < minimumScoreDelta) {
+            verdict = AgentLearningGateVerdict.FAILED;
+        } else if (!confidenceConditionMet) {
             verdict = AgentLearningGateVerdict.FAILED;
         } else if (!softFindings.isEmpty()) {
             verdict = AgentLearningGateVerdict.NEEDS_REVIEW;
@@ -79,6 +93,17 @@ public class AgentLearningPromotionGate {
             verdict = AgentLearningGateVerdict.PASSED;
         }
         return new AgentLearningGateResult(verdict, hardFailures, softFindings, scoreBefore, scoreAfter);
+    }
+
+    private void addDistinct(List<String> target, List<String> source) {
+        if (source == null) {
+            return;
+        }
+        for (String finding : source) {
+            if (finding != null && !finding.isBlank() && !target.contains(finding)) {
+                target.add(finding);
+            }
+        }
     }
 
     private AgentLearningCandidateType candidateType(AgentLearningCandidate candidate) {

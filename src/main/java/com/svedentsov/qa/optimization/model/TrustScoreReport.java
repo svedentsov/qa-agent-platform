@@ -16,5 +16,5 @@ public record TrustScoreReport(
         int authorityScore,
         @Schema(description = "Обоснование оценки от AI-критика")
         String justification
-) {
+) implements com.svedentsov.qa.assistant.contract.generated.AssistantTrustScoreReportContract {
 }

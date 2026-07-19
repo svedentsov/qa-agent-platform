@@ -20,38 +20,38 @@ public interface AgentSkillProposalRepository extends ReactiveCrudRepository<Age
     Flux<AgentSkillProposalEntity> findByCandidateIdOrderByCreatedAtDesc(UUID candidateId);
 
     @Query("""
-            SELECT *
-            FROM agent_skill_proposals
-            WHERE (:status IS NULL OR status = :status)
-              AND (:action IS NULL OR action = :action)
-            ORDER BY created_at DESC
-            LIMIT :limit
-            """)
+        SELECT *
+        FROM agent_skill_proposals
+        WHERE (:status IS NULL OR status = :status)
+          AND (:action IS NULL OR action = :action)
+        ORDER BY created_at DESC
+        LIMIT :limit
+        """)
     Flux<AgentSkillProposalEntity> search(
-            @Param("status") String status,
-            @Param("action") String action,
-            @Param("limit") int limit
+        @Param("status") String status,
+        @Param("action") String action,
+        @Param("limit") int limit
     );
 
     @Query("""
-            SELECT COUNT(*)
-            FROM agent_skill_proposals
-            WHERE target_skill_id = :targetSkillId
-              AND status IN ('DRAFT', 'READY_FOR_REVIEW', 'CHANGES_REQUESTED', 'APPROVED')
-            """)
+        SELECT COUNT(*)
+        FROM agent_skill_proposals
+        WHERE target_skill_id = :targetSkillId
+          AND status IN ('DRAFT', 'READY_FOR_REVIEW', 'CHANGES_REQUESTED', 'APPROVED')
+        """)
     Mono<Long> countOpenForTarget(@Param("targetSkillId") UUID targetSkillId);
 
     @Query("""
-            SELECT status, COUNT(*) AS count
-            FROM agent_skill_proposals
-            GROUP BY status
-            """)
+        SELECT status, COUNT(*) AS count
+        FROM agent_skill_proposals
+        GROUP BY status
+        """)
     Flux<StatusCountRow> countByStatus();
 
     @Query("""
-            SELECT COUNT(*)
-            FROM agent_skill_proposals
-            WHERE duplicates_json NOT LIKE '%"level":"NONE"%'
-            """)
+        SELECT COUNT(*)
+        FROM agent_skill_proposals
+        WHERE duplicates_json NOT LIKE '%"level":"NONE"%'
+        """)
     Mono<Long> countDuplicateRisk();
 }

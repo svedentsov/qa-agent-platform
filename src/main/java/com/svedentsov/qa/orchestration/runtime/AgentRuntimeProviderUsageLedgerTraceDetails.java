@@ -9,9 +9,9 @@ import java.util.Map;
  * Типизированная модель трассы для накопленного расхода провайдера языковой модели.
  */
 record AgentRuntimeProviderUsageLedgerTraceDetails(
-        List<AgentRuntimeProviderUsageTraceDetails> entries,
-        double inputCostPer1kTokens,
-        double outputCostPer1kTokens
+    List<AgentRuntimeProviderUsageTraceDetails> entries,
+    double inputCostPer1kTokens,
+    double outputCostPer1kTokens
 ) {
 
     AgentRuntimeProviderUsageLedgerTraceDetails {
@@ -21,17 +21,17 @@ record AgentRuntimeProviderUsageLedgerTraceDetails(
     }
 
     static AgentRuntimeProviderUsageLedgerTraceDetails from(
-            AgentRuntimeProviderUsageLedger ledger,
-            double inputCostPer1kTokens,
-            double outputCostPer1kTokens
+        AgentRuntimeProviderUsageLedger ledger,
+        double inputCostPer1kTokens,
+        double outputCostPer1kTokens
     ) {
         List<AgentRuntimeProviderUsageTraceDetails> details = ledger.entries().stream()
-                .map(AgentRuntimeProviderUsageTraceDetails::from)
-                .toList();
+            .map(AgentRuntimeProviderUsageTraceDetails::from)
+            .toList();
         return new AgentRuntimeProviderUsageLedgerTraceDetails(
-                details,
-                inputCostPer1kTokens,
-                outputCostPer1kTokens
+            details,
+            inputCostPer1kTokens,
+            outputCostPer1kTokens
         );
     }
 
@@ -50,8 +50,8 @@ record AgentRuntimeProviderUsageLedgerTraceDetails(
         details.put("totalCost", roundCost(inputCost + outputCost));
         details.put("sources", sourceSummaries());
         details.put("entries", entries.stream()
-                .map(AgentRuntimeProviderUsageTraceDetails::toMap)
-                .toList());
+            .map(AgentRuntimeProviderUsageTraceDetails::toMap)
+            .toList());
         return AgentRuntimeImmutableMaps.copyNestedNullableValues(details);
     }
 
@@ -61,8 +61,8 @@ record AgentRuntimeProviderUsageLedgerTraceDetails(
 
     private int knownCallCount() {
         return (int) entries.stream()
-                .filter(AgentRuntimeProviderUsageTraceDetails::known)
-                .count();
+            .filter(AgentRuntimeProviderUsageTraceDetails::known)
+            .count();
     }
 
     private boolean hasKnownUsage() {
@@ -71,27 +71,27 @@ record AgentRuntimeProviderUsageLedgerTraceDetails(
 
     private long promptTokens() {
         return entries.stream()
-                .mapToLong(AgentRuntimeProviderUsageTraceDetails::promptTokens)
-                .sum();
+            .mapToLong(AgentRuntimeProviderUsageTraceDetails::promptTokens)
+            .sum();
     }
 
     private long completionTokens() {
         return entries.stream()
-                .mapToLong(AgentRuntimeProviderUsageTraceDetails::completionTokens)
-                .sum();
+            .mapToLong(AgentRuntimeProviderUsageTraceDetails::completionTokens)
+            .sum();
     }
 
     private long totalTokens() {
         return entries.stream()
-                .mapToLong(AgentRuntimeProviderUsageTraceDetails::totalTokens)
-                .sum();
+            .mapToLong(AgentRuntimeProviderUsageTraceDetails::totalTokens)
+            .sum();
     }
 
     private List<Map<String, Object>> sourceSummaries() {
         Map<String, SourceUsageTraceDetails> sources = new LinkedHashMap<>();
         for (AgentRuntimeProviderUsageTraceDetails entry : entries) {
             sources.computeIfAbsent(entry.source(), SourceUsageTraceDetails::new)
-                    .record(entry);
+                .record(entry);
         }
         List<Map<String, Object>> summaries = new ArrayList<>();
         for (SourceUsageTraceDetails source : sources.values()) {

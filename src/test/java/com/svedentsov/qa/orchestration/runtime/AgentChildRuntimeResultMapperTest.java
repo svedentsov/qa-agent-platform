@@ -74,7 +74,9 @@ class AgentChildRuntimeResultMapperTest {
                 "Итог дочернего runtime",
                 false,
                 List.of(lastObservation),
-                List.of(Map.of("event", "agent_runtime_final_answer"))
+                List.of(Map.of("event", "agent_runtime_final_answer")),
+                null,
+                java.util.List.of()
         );
 
         AgentRuntimeObservation observation = mapper.fromChildRuntimeResult(

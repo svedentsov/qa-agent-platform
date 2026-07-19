@@ -1,0 +1,14 @@
+package com.svedentsov.qa.orchestration.runtime.workspace.journey.release;
+
+public enum ReleaseFailureCode {
+    PORT_SET_INVALID,
+    SNAPSHOT_INTEGRITY_MISMATCH,
+    DECISION_INTEGRITY_MISMATCH,
+    STORAGE_REJECTED,
+    IDEMPOTENCY_CONFLICT,
+    REVIEW_MISSING,
+    REVIEW_MISMATCH,
+    EXCEPTION_NOT_ALLOWED,
+    EXCEPTION_SIGNATURE_MISSING,
+    EXCEPTION_MISMATCH
+}

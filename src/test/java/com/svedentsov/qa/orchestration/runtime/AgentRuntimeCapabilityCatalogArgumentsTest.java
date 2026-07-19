@@ -18,13 +18,19 @@ class AgentRuntimeCapabilityCatalogArgumentsTest {
                 AgentRuntimeDecision.capabilitySearch(Map.of(
                         "query", "  release readiness  ",
                         "type", " pipeline ",
-                        "tag", " ci "
+                        "tag", " ci ",
+                        "domain", " delivery ",
+                        "scope", " project ",
+                        "limit", 50
                 ), "discover")
         );
 
         assertThat(arguments.query()).isEqualTo("release readiness");
         assertThat(arguments.type()).isEqualTo("pipeline");
         assertThat(arguments.tag()).isEqualTo("ci");
+        assertThat(arguments.domain()).isEqualTo("delivery");
+        assertThat(arguments.scope()).isEqualTo("project");
+        assertThat(arguments.limit()).isEqualTo(10);
     }
 
     @Test
@@ -40,6 +46,7 @@ class AgentRuntimeCapabilityCatalogArgumentsTest {
         assertThat(arguments.query()).isEqualTo("root cause");
         assertThat(arguments.type()).isEqualTo("system_agent");
         assertThat(arguments.tag()).isEqualTo("analysis");
+        assertThat(arguments.limit()).isEqualTo(10);
     }
 
     @Test
@@ -49,5 +56,8 @@ class AgentRuntimeCapabilityCatalogArgumentsTest {
         assertThat(arguments.query()).isEmpty();
         assertThat(arguments.type()).isEmpty();
         assertThat(arguments.tag()).isEmpty();
+        assertThat(arguments.domain()).isEmpty();
+        assertThat(arguments.scope()).isEmpty();
+        assertThat(arguments.limit()).isEqualTo(10);
     }
 }

@@ -196,8 +196,12 @@ public class PostRunReviewerOutputParser {
     }
 
     private void validateEvidenceRefs(List<String> evidenceRefs, PostRunEvidencePackage evidence, String path) {
-        Set<String> artifactRefs = evidence == null ? Set.of() : Set.copyOf(evidence.artifactRefs());
-        int eventCount = evidence == null ? -1 : evidence.traceEvents().size();
+        if (evidence == null) {
+            throw invalid(path + " cannot validate evidenceRefs without an evidence package.");
+        }
+        Set<String> artifactRefs = Set.copyOf(evidence.artifactRefs());
+        Set<String> summaryKeys = evidence.summary().keySet();
+        int eventCount = evidence.traceEvents().size();
         for (String ref : evidenceRefs) {
             if (ref.startsWith("trace:")) {
                 validateTraceRef(ref, eventCount, path);
@@ -205,13 +209,17 @@ public class PostRunReviewerOutputParser {
             }
             if (ref.startsWith("artifact:")) {
                 String artifactRef = ref.substring("artifact:".length()).trim();
-                if (!artifactRefs.isEmpty() && !artifactRefs.contains(artifactRef)) {
+                if (artifactRef.isBlank() || !artifactRefs.contains(artifactRef)) {
                     throw invalid(path + " references an unknown artifact: " + artifactRef);
                 }
                 continue;
             }
             if (!ref.startsWith("summary:")) {
                 throw invalid(path + " evidenceRefs must start with trace:, artifact:, or summary:.");
+            }
+            String summaryKey = ref.substring("summary:".length()).trim();
+            if (summaryKey.isBlank() || !summaryKeys.contains(summaryKey)) {
+                throw invalid(path + " references an unknown summary key: " + summaryKey);
             }
         }
     }
@@ -220,7 +228,7 @@ public class PostRunReviewerOutputParser {
         String rawIndex = ref.substring("trace:".length()).trim();
         try {
             int index = Integer.parseInt(rawIndex);
-            if (eventCount >= 0 && (index < 0 || index >= eventCount)) {
+            if (index < 0 || index >= eventCount) {
                 throw invalid(path + " references trace event outside the evidence package.");
             }
         } catch (NumberFormatException error) {

@@ -9,9 +9,9 @@ import com.svedentsov.qa.orchestration.dto.MessageDto;
  * остается за пределами снимков памяти и сжатия агентской среды.</p>
  */
 public record AgentRuntimeMessageSummary(
-        String type,
-        String content,
-        boolean truncated
+    String type,
+    String content,
+    boolean truncated
 ) {
 
     public AgentRuntimeMessageSummary {
@@ -26,9 +26,9 @@ public record AgentRuntimeMessageSummary(
     static AgentRuntimeMessageSummary from(MessageDto message, int maxChars, String fallbackType) {
         String originalContent = message == null || message.content() == null ? "" : message.content().trim();
         return new AgentRuntimeMessageSummary(
-                safeType(message, fallbackType),
-                truncate(originalContent, maxChars),
-                originalContent.length() > maxChars
+            safeType(message, fallbackType),
+            truncate(originalContent, maxChars),
+            originalContent.length() > maxChars
         );
     }
 

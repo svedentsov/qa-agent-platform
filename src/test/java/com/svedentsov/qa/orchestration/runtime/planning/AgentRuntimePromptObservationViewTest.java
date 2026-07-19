@@ -4,7 +4,9 @@ import com.svedentsov.qa.orchestration.runtime.AgentRuntimeObservation;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -13,13 +15,15 @@ class AgentRuntimePromptObservationViewTest {
 
     @Test
     void fromKeepsPlannerMessageLikeSnapshotWithoutRawDetails() {
+        UUID evidenceId = UUID.randomUUID();
         AgentRuntimeObservation observation = new AgentRuntimeObservation(
                 "CALL_RAG",
                 AgentRuntimeObservation.Status.SUCCESS,
                 "Найден ответ",
                 Map.of(
                         "providerToolCallId", "tool-call-1",
-                        "rawPayload", "SECRET_RAW_PAYLOAD"
+                        "rawPayload", "SECRET_RAW_PAYLOAD",
+                        "committedEvidenceIds", List.of(evidenceId.toString())
                 ),
                 "tool",
                 "rag",
@@ -38,6 +42,7 @@ class AgentRuntimePromptObservationViewTest {
                 .containsEntry("content", "Короткое сообщение для planner")
                 .containsEntry("tool_call_id", "tool-call-1")
                 .doesNotContainKeys("rawPayload");
+        assertThat(view.committedEvidenceIds()).containsExactly(evidenceId.toString());
         assertThat(view.toString()).doesNotContain("SECRET_RAW_PAYLOAD");
     }
 

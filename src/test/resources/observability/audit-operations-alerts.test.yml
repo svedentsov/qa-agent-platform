@@ -1,0 +1,509 @@
+rule_files:
+  - audit-operations-alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: AuditCriticalAppendFailure firing and recovery
+    interval: 1m
+    input_series:
+      - series: audit_event_append_failures_total
+        values: '0 1x7'
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: AuditCriticalAppendFailure
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: AuditCriticalAppendFailure
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: Canonical Audit append failed
+              runbook: docs/audit/10-operations-runbook.md
+      - eval_time: 7m
+        alertname: AuditCriticalAppendFailure
+        exp_alerts: []
+
+  - name: AuditOutboxLagAboveSlo firing and recovery
+    interval: 1m
+    input_series:
+      - series: audit_outbox_oldest_age_seconds
+        values: '31x5 0'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: AuditOutboxLagAboveSlo
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: AuditOutboxLagAboveSlo
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: Canonical Audit outbox freshness is outside the initial SLO
+              runbook: docs/audit/10-operations-runbook.md
+      - eval_time: 6m
+        alertname: AuditOutboxLagAboveSlo
+        exp_alerts: []
+
+  - name: AuditQuarantineNotEmpty firing and recovery
+    interval: 1m
+    input_series:
+      - series: audit_outbox_quarantined
+        values: '1x1 0'
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: AuditQuarantineNotEmpty
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: AuditQuarantineNotEmpty
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: Canonical Audit outbox contains quarantined events
+              runbook: docs/audit/10-operations-runbook.md
+      - eval_time: 2m
+        alertname: AuditQuarantineNotEmpty
+        exp_alerts: []
+
+  - name: AuditSourceCoverageBelowGate runtime incomplete firing and recovery
+    interval: 1m
+    input_series:
+      - series: audit_source_contract_coverage_ratio
+        values: '1x11'
+      - series: audit_source_runtime_completeness_known
+        values: '0x10 1'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: AuditSourceCoverageBelowGate
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: AuditSourceCoverageBelowGate
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: Canonical Audit source coverage is below the approved gate
+              runbook: docs/audit/10-operations-runbook.md
+      - eval_time: 11m
+        alertname: AuditSourceCoverageBelowGate
+        exp_alerts: []
+
+  - name: AuditSourceCoverageBelowGate both metrics absent fail closed
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: AuditSourceCoverageBelowGate
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: AuditSourceCoverageBelowGate
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: Canonical Audit source coverage is below the approved gate
+              runbook: docs/audit/10-operations-runbook.md
+
+  - name: AuditSourceCoverageBelowGate contract metric absent fail closed
+    interval: 1m
+    input_series:
+      - series: audit_source_runtime_completeness_known
+        values: '1x10'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: AuditSourceCoverageBelowGate
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: Canonical Audit source coverage is below the approved gate
+              runbook: docs/audit/10-operations-runbook.md
+
+  - name: AuditSourceCoverageBelowGate runtime metric absent fail closed
+    interval: 1m
+    input_series:
+      - series: audit_source_contract_coverage_ratio
+        values: '1x10'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: AuditSourceCoverageBelowGate
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: Canonical Audit source coverage is below the approved gate
+              runbook: docs/audit/10-operations-runbook.md
+
+  - name: AuditInstrumentedRuntimeCompletenessViolation probe unavailable and recovery
+    interval: 1m
+    input_series:
+      - series: audit_source_runtime_instrumented_probe_available
+        values: '0 1'
+      - series: audit_source_runtime_instrumented_window_missing
+        values: '0x1'
+      - series: audit_source_runtime_instrumented_window_duplicates
+        values: '0x1'
+      - series: audit_source_runtime_instrumented_window_event_type_mismatches
+        values: '0x1'
+      - series: audit_source_runtime_instrumented_window_integrity_mismatches
+        values: '0x1'
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: AuditInstrumentedRuntimeCompletenessViolation
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: An independently instrumented Audit source does not match its canonical event
+              runbook: docs/audit/10-operations-runbook.md
+      - eval_time: 1m
+        alertname: AuditInstrumentedRuntimeCompletenessViolation
+        exp_alerts: []
+
+  - name: AuditInstrumentedRuntimeCompletenessViolation probe metric absent fail closed
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: AuditInstrumentedRuntimeCompletenessViolation
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: An independently instrumented Audit source does not match its canonical event
+              runbook: docs/audit/10-operations-runbook.md
+
+  - name: AuditInstrumentedRuntimeCompletenessViolation defect branches and recovery
+    interval: 1m
+    input_series:
+      - series: audit_source_runtime_instrumented_probe_available
+        values: '1x4'
+      - series: audit_source_runtime_instrumented_window_missing
+        values: '1 0x3'
+      - series: audit_source_runtime_instrumented_window_duplicates
+        values: '0 1 0x2'
+      - series: audit_source_runtime_instrumented_window_event_type_mismatches
+        values: '0x1 1 0x1'
+      - series: audit_source_runtime_instrumented_window_integrity_mismatches
+        values: '0x2 1 0'
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: AuditInstrumentedRuntimeCompletenessViolation
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: An independently instrumented Audit source does not match its canonical event
+              runbook: docs/audit/10-operations-runbook.md
+      - eval_time: 1m
+        alertname: AuditInstrumentedRuntimeCompletenessViolation
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: An independently instrumented Audit source does not match its canonical event
+              runbook: docs/audit/10-operations-runbook.md
+      - eval_time: 2m
+        alertname: AuditInstrumentedRuntimeCompletenessViolation
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: An independently instrumented Audit source does not match its canonical event
+              runbook: docs/audit/10-operations-runbook.md
+      - eval_time: 3m
+        alertname: AuditInstrumentedRuntimeCompletenessViolation
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: An independently instrumented Audit source does not match its canonical event
+              runbook: docs/audit/10-operations-runbook.md
+      - eval_time: 4m
+        alertname: AuditInstrumentedRuntimeCompletenessViolation
+        exp_alerts: []
+
+  - name: AuditRejectedEvent firing and recovery
+    interval: 1m
+    input_series:
+      - series: audit_events_rejected_total
+        values: '0 1x7'
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: AuditRejectedEvent
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: AuditRejectedEvent
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: Canonical Audit rejected an event before persistence
+              runbook: docs/audit/10-operations-runbook.md
+      - eval_time: 7m
+        alertname: AuditRejectedEvent
+        exp_alerts: []
+
+  - name: AuditQueryFailure firing and recovery
+    interval: 1m
+    input_series:
+      - series: audit_query_failures_total
+        values: '0 1x17'
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: AuditQueryFailure
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: AuditQueryFailure
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: Canonical Audit query failed
+              runbook: docs/audit/10-operations-runbook.md
+      - eval_time: 17m
+        alertname: AuditQueryFailure
+        exp_alerts: []
+
+  - name: AuditRetentionBacklog firing and recovery
+    interval: 1m
+    input_series:
+      - series: audit_retention_backlog
+        values: '1x30 0'
+    alert_rule_test:
+      - eval_time: 29m
+        alertname: AuditRetentionBacklog
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: AuditRetentionBacklog
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: Policy-eligible canonical Audit events await bounded retention
+              runbook: docs/audit/10-operations-runbook.md
+      - eval_time: 31m
+        alertname: AuditRetentionBacklog
+        exp_alerts: []
+
+  - name: AuditRetentionFailure firing and recovery
+    interval: 1m
+    input_series:
+      - series: audit_retention_failures_total
+        values: '0 1x17'
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: AuditRetentionFailure
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: AuditRetentionFailure
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: Bounded canonical Audit retention failed
+              runbook: docs/audit/10-operations-runbook.md
+      - eval_time: 17m
+        alertname: AuditRetentionFailure
+        exp_alerts: []
+
+  - name: AuditIntegrityMismatch firing and recovery
+    interval: 1m
+    input_series:
+      - series: audit_reconciliation_integrity_mismatches
+        values: '0 1 0'
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: AuditIntegrityMismatch
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: AuditIntegrityMismatch
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: Canonical Audit integrity reconciliation found a mismatch
+              runbook: docs/audit/10-operations-runbook.md
+      - eval_time: 2m
+        alertname: AuditIntegrityMismatch
+        exp_alerts: []
+
+  - name: AuditRetentionReceiptMissingSelfEvent firing and recovery
+    interval: 1m
+    input_series:
+      - series: audit_retention_receipts_missing
+        values: '1x1 0'
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: AuditRetentionReceiptMissingSelfEvent
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: AuditRetentionReceiptMissingSelfEvent
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: An immutable purge receipt lacks its canonical aggregate self-event
+              runbook: docs/audit/10-operations-runbook.md
+      - eval_time: 2m
+        alertname: AuditRetentionReceiptMissingSelfEvent
+        exp_alerts: []
+
+  - name: AuditOperationsMonitorFailure firing and recovery
+    interval: 1m
+    input_series:
+      - series: audit_operations_monitor_failures_total
+        values: '0 1x17'
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: AuditOperationsMonitorFailure
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: AuditOperationsMonitorFailure
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: Canonical Audit operations monitor cannot refresh aggregate state
+              runbook: docs/audit/10-operations-runbook.md
+      - eval_time: 17m
+        alertname: AuditOperationsMonitorFailure
+        exp_alerts: []
+
+  - name: AuditExportFailure firing and recovery
+    interval: 1m
+    input_series:
+      - series: audit_export_jobs_failed_total
+        values: '0 1x17'
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: AuditExportFailure
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: AuditExportFailure
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: An encrypted Audit export job failed
+              runbook: docs/audit/10-operations-runbook.md
+      - eval_time: 17m
+        alertname: AuditExportFailure
+        exp_alerts: []
+
+  - name: AuditExportBacklog firing and recovery
+    interval: 1m
+    input_series:
+      - series: audit_export_backlog
+        values: '1x5 0'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: AuditExportBacklog
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: AuditExportBacklog
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: Audit export jobs remain pending or processing
+              runbook: docs/audit/10-operations-runbook.md
+      - eval_time: 6m
+        alertname: AuditExportBacklog
+        exp_alerts: []
+
+  - name: AuditExportOverdue firing and recovery
+    interval: 1m
+    input_series:
+      - series: audit_export_overdue
+        values: '1x1 0'
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: AuditExportOverdue
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: AuditExportOverdue
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: An Audit export job remains active after its configured expiry
+              runbook: docs/audit/10-operations-runbook.md
+      - eval_time: 2m
+        alertname: AuditExportOverdue
+        exp_alerts: []
+
+  - name: AuditExportCleanupFailure firing and recovery
+    interval: 1m
+    input_series:
+      - series: audit_export_cleanup_failures_total
+        values: '0 1x17'
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: AuditExportCleanupFailure
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: AuditExportCleanupFailure
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: Audit export artifact cleanup failed
+              runbook: docs/audit/10-operations-runbook.md
+      - eval_time: 17m
+        alertname: AuditExportCleanupFailure
+        exp_alerts: []
+
+  - name: AuditExportMonitorFailure firing and recovery
+    interval: 1m
+    input_series:
+      - series: audit_export_monitor_failures_total
+        values: '0 1x17'
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: AuditExportMonitorFailure
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: AuditExportMonitorFailure
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: Audit export backlog monitor failed
+              runbook: docs/audit/10-operations-runbook.md
+      - eval_time: 17m
+        alertname: AuditExportMonitorFailure
+        exp_alerts: []
+
+  - name: AuditExpectedSecurityClassMissing firing and recovery
+    interval: 1m
+    input_series:
+      - series: 'audit_events_appended_total{category="SECURITY_ACCESS"}'
+        values: '0x16 1'
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: AuditExpectedSecurityClassMissing
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: AuditExpectedSecurityClassMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: No expected security access Audit class was observed in the active window
+              runbook: docs/audit/10-operations-runbook.md
+      - eval_time: 17m
+        alertname: AuditExpectedSecurityClassMissing
+        exp_alerts: []
+
+  - name: AuditExpectedSecurityClassMissing counter absent fail closed
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: AuditExpectedSecurityClassMissing
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: AuditExpectedSecurityClassMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: No expected security access Audit class was observed in the active window
+              runbook: docs/audit/10-operations-runbook.md

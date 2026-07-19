@@ -2,6 +2,9 @@ package com.svedentsov.qa.orchestration.runtime.api;
 
 import com.svedentsov.qa.orchestration.runtime.proposal.AgentRuntimeUpdateProposalService;
 import com.svedentsov.qa.orchestration.runtime.proposal.AgentRuntimeUpdateProposalStatus;
+import com.svedentsov.qa.orchestration.runtime.proposal.AgentRuntimeUpdateProposal;
+import com.svedentsov.qa.orchestration.security.OrchestrationResourceScopeAuthorizer;
+import com.svedentsov.qa.shared.exception.AccessDeniedException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -27,6 +30,7 @@ import java.util.UUID;
 public class AgentRuntimeUpdateProposalController {
 
     private final AgentRuntimeUpdateProposalService updateProposalService;
+    private final OrchestrationResourceScopeAuthorizer scopeAuthorizer;
 
     @GetMapping("/update-proposals")
     @Operation(summary = "Получить список обезличенных предложений агентского режима по памяти и навыкам")
@@ -36,6 +40,9 @@ public class AgentRuntimeUpdateProposalController {
             @RequestParam(defaultValue = "50") int limit
     ) {
         return updateProposalService.list(sessionId, status, limit)
+                .concatMap(proposal -> requireAccess(proposal)
+                        .thenReturn(proposal)
+                        .onErrorResume(AccessDeniedException.class, ignored -> Mono.empty()))
                 .map(AgentRuntimeUpdateProposalApiDtos.Proposal::from);
     }
 
@@ -43,6 +50,7 @@ public class AgentRuntimeUpdateProposalController {
     @Operation(summary = "Получить обезличенное предложение агентского режима по памяти или навыку")
     public Mono<AgentRuntimeUpdateProposalApiDtos.Proposal> getRuntimeUpdateProposal(@PathVariable UUID proposalId) {
         return updateProposalService.get(proposalId)
+                .flatMap(proposal -> requireAccess(proposal).thenReturn(proposal))
                 .map(AgentRuntimeUpdateProposalApiDtos.Proposal::from);
     }
 
@@ -53,12 +61,12 @@ public class AgentRuntimeUpdateProposalController {
             @RequestBody(required = false) AgentRuntimeUpdateProposalApiDtos.DecisionRequest request
     ) {
         AgentRuntimeApiDecisionInput decision = AgentRuntimeApiDecisionInput.from(request);
-        return Mono.deferContextual(contextView -> updateProposalService
-                .approve(
+        return Mono.deferContextual(contextView -> authorizedProposal(proposalId)
+                .then(Mono.defer(() -> updateProposalService.approve(
                         proposalId,
                         decision.actor(contextView),
                         decision.decisionReasonOr("Подтверждено из карточки предложения агентского режима.")
-                )
+                )))
                 .map(AgentRuntimeUpdateProposalApiDtos.Proposal::from));
     }
 
@@ -69,12 +77,21 @@ public class AgentRuntimeUpdateProposalController {
             @RequestBody(required = false) AgentRuntimeUpdateProposalApiDtos.DecisionRequest request
     ) {
         AgentRuntimeApiDecisionInput decision = AgentRuntimeApiDecisionInput.from(request);
-        return Mono.deferContextual(contextView -> updateProposalService
-                .reject(
+        return Mono.deferContextual(contextView -> authorizedProposal(proposalId)
+                .then(Mono.defer(() -> updateProposalService.reject(
                         proposalId,
                         decision.actor(contextView),
                         decision.decisionReasonOr("Отклонено из карточки предложения агентского режима.")
-                )
+                )))
                 .map(AgentRuntimeUpdateProposalApiDtos.Proposal::from));
+    }
+
+    private Mono<Void> requireAccess(AgentRuntimeUpdateProposal proposal) {
+        return scopeAuthorizer.verify(proposal.getTenantId(), proposal.getProjectId(), proposal.getSessionId());
+    }
+
+    private Mono<AgentRuntimeUpdateProposal> authorizedProposal(UUID proposalId) {
+        return updateProposalService.get(proposalId)
+                .flatMap(proposal -> requireAccess(proposal).thenReturn(proposal));
     }
 }

@@ -1,0 +1,69 @@
+import org.gradle.api.artifacts.dsl.LockMode
+
+allprojects {
+    dependencyLocking {
+        lockAllConfigurations()
+        lockMode = LockMode.STRICT
+    }
+
+    tasks.register('resolveAndLockAll') {
+        group = 'build setup'
+        description = 'Resolves every resolvable configuration and writes the reviewed dependency lock state.'
+        doFirst {
+            if (!gradle.startParameter.writeDependencyLocks) {
+                throw new GradleException("${path} requires --write-locks")
+            }
+        }
+        doLast {
+            configurations.findAll { it.canBeResolved }.each { it.resolve() }
+        }
+    }
+
+    tasks.register('verifyLockedDependencies') {
+        group = 'verification'
+        description = 'Resolves every configuration against strict lock files and dependency checksums.'
+        doLast {
+            configurations.findAll { it.canBeResolved }.each { it.resolve() }
+        }
+    }
+}
+
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-oauth2-resource-server'
+    implementation 'io.micrometer:micrometer-tracing-bridge-otel'
+    runtimeOnly 'io.opentelemetry:opentelemetry-exporter-otlp'
+    testImplementation 'com.tngtech.archunit:archunit:1.4.2'
+}
+
+// The historical build coupled every backend resource operation to npm.
+// Keep the shipped archive complete, while ordinary Java tests stay frontend-independent.
+tasks.named('processResources') {
+    setDependsOn([])
+    // Frontend sources, npm outputs and reports are build inputs, not JVM
+    // resources. Only the compiled static bundle is copied into the archive.
+    exclude 'frontend/**'
+    // When a production archive requests both tasks, copy resources only after
+    // Vite has replaced the hashed bundle. This ordering rule does not make
+    // ordinary Java test/resource tasks depend on npm.
+    mustRunAfter(tasks.named('npm_run_build'))
+}
+tasks.named('bootJar') {
+    dependsOn(tasks.named('npm_run_build'))
+}
+
+tasks.withType(Test).configureEach {
+    useJUnitPlatform()
+    jvmArgs '-Xshare:off'
+    environment 'APP_AGENT_WORKFLOW_ARTIFACT_STORE_PATH',
+            layout.buildDirectory.dir("test-runtime-artifacts/${name}").get().asFile.absolutePath
+    maxHeapSize = findProperty('testMaxHeapSize') ?: '2g'
+}
+
+tasks.named('test', Test) {
+    filter {
+        excludeTestsMatching '*Postgres*'
+        excludeTestsMatching '*IntegrationTest'
+        excludeTestsMatching '*DbSmokeTest'
+        excludeTestsMatching '*MigrationGateTest'
+    }
+}

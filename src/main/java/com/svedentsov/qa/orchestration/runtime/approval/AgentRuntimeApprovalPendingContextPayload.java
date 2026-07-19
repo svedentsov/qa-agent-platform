@@ -9,6 +9,11 @@ import com.svedentsov.qa.orchestration.runtime.capability.AgentCapability;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.time.Instant;
+import java.nio.charset.StandardCharsets;
+
+import com.svedentsov.qa.orchestration.determinism.SystemOrchestrationIdSource;
+import com.svedentsov.qa.orchestration.determinism.SystemOrchestrationTimeSource;
 
 /**
  * Типизированная модель JSON-контекста на стороне записи для ожидающего подтверждения побочного эффекта.
@@ -17,24 +22,43 @@ record AgentRuntimeApprovalPendingContextPayload(
         AgentCapability capability,
         AgentRuntimeDecision decision,
         AgentRuntimeState state,
-        UUID taskId
+        UUID taskId,
+        UUID approvalId,
+        Instant requestedAt
 ) {
 
+    AgentRuntimeApprovalPendingContextPayload(
+            AgentCapability capability,
+            AgentRuntimeDecision decision,
+            AgentRuntimeState state,
+            UUID taskId
+    ) {
+        this(
+                capability,
+                decision,
+                state,
+                taskId,
+                new SystemOrchestrationIdSource().next("approval-context"),
+                new SystemOrchestrationTimeSource().now());
+    }
+
     Map<String, Object> toMap() {
+        UUID checkpointId = derivedId("checkpoint", approvalId);
+        UUID requestedActionId = derivedId("action", approvalId);
         AgentRuntimeApprovalSideEffectCheckpoint sideEffectCheckpoint = AgentRuntimeApprovalSideEffectCheckpoint.from(
                 new AgentRuntimeSideEffectCheckpointDetails(
                         capability,
                         decision,
                         state,
                         taskId
-                ).toMap()
+                ).toMap(checkpointId, requestedAt)
         );
         Map<String, Object> provenance = new AgentRuntimeApprovalProvenanceDetails(
                 capability,
                 decision,
                 state,
                 taskId
-        ).toMap();
+        ).toMap(requestedActionId, requestedAt);
         Map<String, Object> context = new LinkedHashMap<>();
         context.put("source", "agent-runtime");
         context.put("sideEffectBlocked", true);
@@ -71,5 +95,11 @@ record AgentRuntimeApprovalPendingContextPayload(
                 sideEffectCheckpoint.values()
         ).toMap());
         return AgentRuntimeImmutableMaps.copyNestedNullableValues(context);
+    }
+
+    private UUID derivedId(String kind, UUID sourceId) {
+        return UUID.nameUUIDFromBytes(
+                ("agent-runtime-approval:" + kind + ":" + sourceId)
+                        .getBytes(StandardCharsets.UTF_8));
     }
 }

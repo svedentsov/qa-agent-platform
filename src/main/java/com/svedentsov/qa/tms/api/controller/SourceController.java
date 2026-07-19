@@ -1,5 +1,7 @@
 package com.svedentsov.qa.tms.api.controller;
 
+import com.svedentsov.qa.tms.infrastructure.security.CurrentUser;
+
 import com.svedentsov.qa.tms.api.dto.*;
 import com.svedentsov.qa.tms.application.service.SourceService;
 import com.svedentsov.qa.tms.application.service.TestCaseCrudService;
@@ -34,7 +36,7 @@ public class SourceController {
     @Operation(summary = "Импортировать страницу базы знаний для генерации тест-кейсов")
     public Mono<ResponseEntity<SourceResponse>> importFromKnowledge(
             @Valid @RequestBody ImportFromKnowledgeRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
+            @CurrentUser String userName) {
 
         return sourceService.importFromKnowledge(request, userName)
                 .map(source -> ResponseEntity.status(HttpStatus.CREATED).body(source))

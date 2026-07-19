@@ -15,18 +15,18 @@ import java.util.UUID;
  * действительно был рассчитан для текущего хода.</p>
  */
 record AgentRuntimeStartTraceDetails(
-        String taskId,
-        long catalogGeneration,
-        String catalogProfile,
-        String toolsetFingerprint,
-        Map<String, Object> toolsetSnapshot,
-        int visibleCapabilities,
-        int deferrableCapabilities,
-        Map<String, Object> promptBoundaryPolicy,
-        Map<String, Object> projectInstructionBoundary,
-        Map<String, Object> runtimeBudget,
-        Map<String, Object> agentContextReferences,
-        Map<String, Object> agentVerificationEvidence
+    String taskId,
+    long catalogGeneration,
+    String catalogProfile,
+    String toolsetFingerprint,
+    Map<String, Object> toolsetSnapshot,
+    int visibleCapabilities,
+    int deferrableCapabilities,
+    Map<String, Object> promptBoundaryPolicy,
+    Map<String, Object> projectInstructionBoundary,
+    Map<String, Object> runtimeBudget,
+    Map<String, Object> agentContextReferences,
+    Map<String, Object> agentVerificationEvidence
 ) {
 
     AgentRuntimeStartTraceDetails {
@@ -42,29 +42,29 @@ record AgentRuntimeStartTraceDetails(
     }
 
     static AgentRuntimeStartTraceDetails from(
-            UUID taskId,
-            AgentCapabilityCatalog catalog,
-            AgentRuntimePromptBoundaryPolicy promptBoundaryPolicy,
-            AgentProjectInstructionBoundaryService.ProjectInstructionBoundary projectInstructionBoundary,
-            AgentRuntimeBudget runtimeBudget,
-            AgentContextReferences agentContextReferences,
-            AgentVerificationEvidence agentVerificationEvidence
+        UUID taskId,
+        AgentCapabilityCatalog catalog,
+        AgentRuntimePromptBoundaryPolicy promptBoundaryPolicy,
+        AgentProjectInstructionBoundaryService.ProjectInstructionBoundary projectInstructionBoundary,
+        AgentRuntimeBudget runtimeBudget,
+        AgentContextReferences agentContextReferences,
+        AgentVerificationEvidence agentVerificationEvidence
     ) {
         return new AgentRuntimeStartTraceDetails(
-                taskId == null ? "" : taskId.toString(),
-                catalog == null ? 0 : catalog.generation(),
-                catalog == null ? "" : catalog.profile().name(),
-                catalog == null ? "" : catalog.toolsetFingerprint(),
-                catalog == null ? null : catalog.toolsetSnapshot().traceSummary(),
-                catalog == null ? 0 : catalog.visible().size(),
-                catalog == null ? 0 : catalog.deferrable().size(),
-                promptBoundaryPolicy == null ? null : promptBoundaryPolicy.traceSummary(),
-                projectInstructionBoundary == null ? null : AgentProjectInstructionBoundaryTraceDetails
-                        .from(projectInstructionBoundary)
-                        .toMap(),
-                runtimeBudget == null ? null : runtimeBudget.traceSummary(),
-                agentContextReferences == null ? null : agentContextReferences.toTraceDetails(),
-                agentVerificationEvidence == null ? null : agentVerificationEvidence.toTraceDetails()
+            taskId == null ? "" : taskId.toString(),
+            catalog == null ? 0 : catalog.generation(),
+            catalog == null ? "" : catalog.profile().name(),
+            catalog == null ? "" : catalog.toolsetFingerprint(),
+            catalog == null ? null : catalog.toolsetSnapshot().traceSummary(),
+            catalog == null ? 0 : catalog.visible().size(),
+            catalog == null ? 0 : catalog.deferrable().size(),
+            promptBoundaryPolicy == null ? null : promptBoundaryPolicy.traceSummary(),
+            projectInstructionBoundary == null ? null : AgentProjectInstructionBoundaryTraceDetails
+                .from(projectInstructionBoundary)
+                .toMap(),
+            runtimeBudget == null ? null : runtimeBudget.traceSummary(),
+            agentContextReferences == null ? null : agentContextReferences.toTraceDetails(),
+            agentVerificationEvidence == null ? null : agentVerificationEvidence.toTraceDetails()
         );
     }
 
@@ -93,7 +93,7 @@ record AgentRuntimeStartTraceDetails(
 
     private static Map<String, Object> redactNullableMapOrNull(Map<String, Object> value) {
         return value == null ? null : AgentRuntimeRedactor.redactNullableMap(
-                AgentRuntimeImmutableMaps.copyNestedNullableValues(value)
+            AgentRuntimeImmutableMaps.copyNestedNullableValues(value)
         );
     }
 

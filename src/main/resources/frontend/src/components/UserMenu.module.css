@@ -21,15 +21,6 @@
     z-index: 0;
 }
 
-.userMenuStack:active::before,
-.userMenuStackActive::before {
-    background-color: hsl(var(--accent));
-}
-
-.userMenuStack:has([data-sidebar-footer-action="metrics-toggle"]:active)::before {
-    background-color: transparent;
-}
-
 .userButtonShell {
     display: flex;
     align-items: center;
@@ -156,7 +147,7 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    opacity: 0.8;
+    opacity: 1;
 }
 
 .menuIcon {
@@ -180,67 +171,46 @@
     color: hsl(var(--foreground));
 }
 
+.userDropdownMenu {
+    box-sizing: border-box;
+    width: min(
+        calc(var(--_sidebar-expanded-width) - (var(--density-gap) * 2) - 1px),
+        calc(100vw - (var(--density-gap) * 2))
+    );
+}
+
 .menuContainer {
-    width: 240px;
-    padding: 0.25rem;
+    width: 100%;
+    padding: 0;
     display: flex;
     flex-direction: column;
 }
 
-.menuItem {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    height: 32px;
-    min-height: 32px;
-    max-height: 32px;
-    padding: 0 0.75rem;
-    border-radius: var(--radius);
-    font-size: var(--font-size-sm);
-    color: hsl(var(--popover-foreground));
-    background: transparent;
-    border: none;
-    cursor: pointer;
-    text-align: left;
-    transition: background-color 0.15s;
-    text-decoration: none;
-    width: 100%;
-    box-sizing: border-box;
+.menuContainer :global([role="menuitem"]) {
+    padding-inline: 11px;
 }
 
-.menuItem:hover {
-    background-color: hsl(var(--accent));
-    color: hsl(var(--accent-foreground));
-}
-
-.menuItemIcon {
-    color: hsl(var(--muted-foreground));
+.userMenuItem > :first-child {
     width: 16px;
     height: 16px;
 }
 
-.menuItem:hover .menuItemIcon {
-    color: hsl(var(--foreground));
-}
-
-.menuItemDanger {
-    color: hsl(var(--destructive));
-}
-
-.menuSeparator {
-    height: 1px;
-    background-color: hsl(var(--border));
-    margin: 0.25rem 0;
+.userMenuItem > :first-child svg {
+    width: 16px;
+    height: 16px;
 }
 
 .logoutConfirm {
-    display: grid;
-    gap: 0.4rem;
-    padding: 0.4rem;
+    display: flex;
+    flex-direction: column;
 }
 
 .logoutConfirm p {
+    display: flex;
+    align-items: center;
+    min-height: 28px;
     margin: 0;
+    padding: 0 11px;
     color: hsl(var(--muted-foreground));
     font-size: var(--font-size-sm);
     font-weight: 600;
@@ -248,7 +218,11 @@
 
 .logoutActions {
     display: grid;
-    gap: 0.25rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.logoutActions .userMenuItem {
+    min-width: 0;
 }
 
 /* Свёрнутое состояние sidebar */

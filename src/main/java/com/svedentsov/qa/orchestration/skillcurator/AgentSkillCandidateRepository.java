@@ -19,9 +19,9 @@ public interface AgentSkillCandidateRepository extends ReactiveCrudRepository<Ag
     Mono<AgentSkillCandidateEntity> findFirstBySourceTrajectoryIdOrderByCreatedAtDesc(UUID trajectoryId);
 
     @Query("""
-            SELECT status, COUNT(*) AS count
-            FROM agent_skill_candidates
-            GROUP BY status
-            """)
+        SELECT status, COUNT(*) AS count
+        FROM agent_skill_candidates
+        GROUP BY status
+        """)
     Flux<StatusCountRow> countByStatus();
 }

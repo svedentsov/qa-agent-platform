@@ -2,9 +2,12 @@ package com.svedentsov.qa.orchestration.runtime.planning;
 
 import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
 import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeFinalAnswerArguments;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeImmutableMaps;
 
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 /**
  * Нормализованные аргументы DTO-решения, пришедшего от нативного для модели планировщика.
  *
@@ -51,6 +54,14 @@ record AgentRuntimePlannerDecisionArguments(Map<String, Object> values) {
         }
         String value = AgentRuntimeDecisionArgumentsSnapshot.stringValueOrNull(answer);
         return value == null ? "" : value;
+    }
+
+    List<UUID> finalAnswerUsedEvidenceIds() {
+        Object raw = values.get(AgentRuntimeFinalAnswerArguments.USED_EVIDENCE_IDS_ARGUMENT);
+        if (raw == null) {
+            raw = values.get("used_evidence_ids");
+        }
+        return AgentRuntimeFinalAnswerArguments.parseUsedEvidenceIds(raw);
     }
 
     String stringValue(String key) {

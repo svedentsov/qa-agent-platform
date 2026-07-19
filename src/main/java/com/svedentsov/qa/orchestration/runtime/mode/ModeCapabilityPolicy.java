@@ -1,8 +1,6 @@
 package com.svedentsov.qa.orchestration.runtime.mode;
 
-import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityType;
-
-import java.util.EnumSet;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -13,7 +11,7 @@ import java.util.Set;
  * ее с tenant/project scope, agent policy и approval policy.</p>
  */
 public record ModeCapabilityPolicy(
-    Set<AgentCapabilityType> allowedTypes,
+    Set<String> allowedTypes,
     Set<String> allowedLevels,
     Set<String> allowedCategories,
     Set<String> allowedTags,
@@ -26,8 +24,18 @@ public record ModeCapabilityPolicy(
     boolean allowAdminRisk
 ) {
 
+    private static final Set<String> KNOWN_TYPES = Set.of(
+        "RUNTIME_ACTION",
+        "SYSTEM_AGENT",
+        "TOOL_AGENT",
+        "CUSTOM_AGENT",
+        "SKILL",
+        "PIPELINE",
+        "RAG"
+    );
+
     public ModeCapabilityPolicy {
-        allowedTypes = immutableCapabilityTypes(allowedTypes);
+        allowedTypes = capabilityTypes(allowedTypes);
         allowedLevels = cleanSet(allowedLevels);
         allowedCategories = cleanSet(allowedCategories);
         allowedTags = cleanSet(allowedTags);
@@ -37,7 +45,7 @@ public record ModeCapabilityPolicy(
 
     public static ModeCapabilityPolicy unrestricted() {
         return new ModeCapabilityPolicy(
-            EnumSet.allOf(AgentCapabilityType.class),
+            allTypes(),
             Set.of(),
             Set.of(),
             Set.of(),
@@ -53,7 +61,7 @@ public record ModeCapabilityPolicy(
 
     public static ModeCapabilityPolicy readOnlyCore() {
         return new ModeCapabilityPolicy(
-            Set.of(AgentCapabilityType.RUNTIME_ACTION, AgentCapabilityType.RAG),
+            Set.of("RUNTIME_ACTION", "RAG"),
             Set.of(),
             Set.of(),
             Set.of(),
@@ -67,11 +75,24 @@ public record ModeCapabilityPolicy(
         );
     }
 
-    private static Set<AgentCapabilityType> immutableCapabilityTypes(Set<AgentCapabilityType> values) {
+    static Set<String> allTypes() {
+        return KNOWN_TYPES;
+    }
+
+    private static Set<String> capabilityTypes(Set<String> values) {
         if (values == null || values.isEmpty()) {
             return Set.of();
         }
-        return Set.copyOf(EnumSet.copyOf(values));
+        Set<String> normalized = values.stream()
+            .filter(value -> value != null && !value.isBlank())
+            .map(value -> value.trim().toUpperCase(Locale.ROOT))
+            .collect(java.util.stream.Collectors.toUnmodifiableSet());
+        if (!KNOWN_TYPES.containsAll(normalized)) {
+            Set<String> unknown = new java.util.LinkedHashSet<>(normalized);
+            unknown.removeAll(KNOWN_TYPES);
+            throw new IllegalArgumentException("Неизвестные типы возможностей режима: " + unknown);
+        }
+        return normalized;
     }
 
     private static Set<String> cleanSet(Set<String> values) {

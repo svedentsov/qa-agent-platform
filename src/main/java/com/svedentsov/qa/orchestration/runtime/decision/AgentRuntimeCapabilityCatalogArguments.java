@@ -11,7 +11,10 @@ package com.svedentsov.qa.orchestration.runtime.decision;
 public record AgentRuntimeCapabilityCatalogArguments(
         String query,
         String type,
-        String tag
+        String tag,
+        String domain,
+        String scope,
+        int limit
 ) {
 
     public static AgentRuntimeCapabilityCatalogArguments from(AgentRuntimeDecision decision) {
@@ -19,7 +22,24 @@ public record AgentRuntimeCapabilityCatalogArguments(
         return new AgentRuntimeCapabilityCatalogArguments(
                 arguments.firstTextByKeys("query", "q"),
                 arguments.firstTextByKeys("type", "capabilityType"),
-                arguments.firstTextByKeys("tag", "category")
+                arguments.firstTextByKeys("tag", "category"),
+                arguments.firstTextByKeys("domain", "capabilityDomain"),
+                arguments.firstTextByKeys("scope", "capabilityScope"),
+                normalizedLimit(arguments.values().get("limit"))
         );
+    }
+
+    private static int normalizedLimit(Object raw) {
+        if (raw instanceof Number number) {
+            return Math.max(1, Math.min(number.intValue(), 10));
+        }
+        if (raw != null) {
+            try {
+                return Math.max(1, Math.min(Integer.parseInt(raw.toString().trim()), 10));
+            } catch (NumberFormatException ignored) {
+                // Use the deterministic default below.
+            }
+        }
+        return 10;
     }
 }

@@ -1,5 +1,6 @@
 package com.svedentsov.qa.orchestration.runtime.decision;
 
+import com.svedentsov.qa.orchestration.compatibility.UniversalAssistantContractMapper;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeImmutableMaps;
 
 import com.svedentsov.qa.orchestration.dto.UniversalRequest;
@@ -54,8 +55,11 @@ public record AgentRuntimeRagRequestArguments(
                 similarityThreshold,
                 request == null ? null : request.fileIds(),
                 request == null ? null : request.knowledgePageIds(),
-                request == null ? null : request.promptUsages(),
-                null
+                request == null
+                        ? null
+                        : UniversalAssistantContractMapper.toAssistantPromptUsages(request.promptUsages()),
+                null,
+                request == null ? null : request.clientTurnId()
         );
     }
 

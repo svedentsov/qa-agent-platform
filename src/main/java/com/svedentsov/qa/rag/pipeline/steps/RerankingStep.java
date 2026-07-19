@@ -1,6 +1,7 @@
 package com.svedentsov.qa.rag.pipeline.steps;
 
-import com.svedentsov.qa.orchestration.dto.UniversalResponse;
+import com.svedentsov.qa.assistant.contract.AssistantStreamEvent;
+import com.svedentsov.qa.assistant.contract.AssistantTaskEventPort;
 import com.svedentsov.qa.rag.domain.reranking.RerankingService;
 import com.svedentsov.qa.rag.pipeline.RagFlowContext;
 import com.svedentsov.qa.rag.pipeline.RagPipelineStep;
@@ -22,6 +23,7 @@ public class RerankingStep implements RagPipelineStep {
 
     private final RerankingService rerankingService;
     private final TaskLifecycleService taskLifecycleService;
+    private final AssistantTaskEventPort taskEventPort;
 
     @Override
     public Mono<RagFlowContext> process(RagFlowContext context) {
@@ -30,17 +32,15 @@ public class RerankingStep implements RagPipelineStep {
         }
         log.info("Шаг [25] Reranking: запуск переранжирования {} документов...", context.retrievedDocuments().size());
 
-        taskLifecycleService.getActiveTaskForSession(context.sessionId())
-                .doOnNext(task -> taskLifecycleService.emitEvent(task.getId(), new UniversalResponse.StatusUpdate("Оцениваю релевантность найденного...")))
-                .subscribe();
-
-        return Mono.fromCallable(() -> {
+        return taskLifecycleService.getActiveTaskForSession(context.sessionId())
+                .doOnNext(task -> taskEventPort.emit(task.getId(), new AssistantStreamEvent.StatusUpdate("Оцениваю релевантность найденного...")))
+                .then(Mono.fromCallable(() -> {
             List<Document> reranked = rerankingService.rerank(
                     context.retrievedDocuments(),
                     context.originalQuery()
             );
             log.debug("Переранжирование завершено. Количество документов: {}", reranked.size());
             return context.withRerankedDocuments(reranked);
-        });
+        }));
     }
 }

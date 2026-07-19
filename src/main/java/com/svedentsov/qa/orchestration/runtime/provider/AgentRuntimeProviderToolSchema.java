@@ -2,10 +2,13 @@ package com.svedentsov.qa.orchestration.runtime.provider;
 
 import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionType;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeImmutableMaps;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeState;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapability;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalog;
+import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityDiscovery;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityType;
 import com.svedentsov.qa.orchestration.runtime.mode.AgentRuntimeModeMetrics;
+import com.svedentsov.qa.orchestration.runtime.source.tool.SourceToolDefinitions;
 
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -22,8 +25,6 @@ import java.util.Map;
  */
 public final class AgentRuntimeProviderToolSchema {
 
-    private static final int MAX_VISIBLE_CAPABILITIES = 60;
-
     private AgentRuntimeProviderToolSchema() {
     }
 
@@ -35,12 +36,28 @@ public final class AgentRuntimeProviderToolSchema {
             AgentCapabilityCatalog catalog,
             AgentRuntimeModeMetrics runtimeModeMetrics
     ) {
+        return definitions(catalog, null, runtimeModeMetrics);
+    }
+
+    public static List<Map<String, Object>> definitions(
+            AgentRuntimeState state,
+            AgentRuntimeModeMetrics runtimeModeMetrics
+    ) {
+        AgentCapabilityDiscovery.Disclosure disclosure = AgentCapabilityDiscovery.disclose(state);
+        return definitions(state == null ? null : state.catalog(), disclosure, runtimeModeMetrics);
+    }
+
+    private static List<Map<String, Object>> definitions(
+            AgentCapabilityCatalog catalog,
+            AgentCapabilityDiscovery.Disclosure disclosure,
+            AgentRuntimeModeMetrics runtimeModeMetrics
+    ) {
         AgentRuntimeModeMetrics metrics = runtimeModeMetrics == null
                 ? AgentRuntimeModeMetrics.noop()
                 : runtimeModeMetrics;
         return Arrays.stream(AgentRuntimeDecisionType.values())
                 .filter(type -> modeAllowsDecision(catalog, metrics, type))
-                .map(type -> definition(type, catalog))
+                .map(type -> definition(type, catalog, disclosure))
                 .map(AgentRuntimeImmutableMaps::copyNestedNullableValues)
                 .toList();
     }
@@ -51,23 +68,38 @@ public final class AgentRuntimeProviderToolSchema {
             AgentRuntimeDecisionType type
     ) {
         boolean allowed = catalog == null || catalog.runtimeMode() == null || catalog.runtimeMode().decisions().allows(type);
-        runtimeModeMetrics.recordSchemaTarget(catalog, type, allowed);
+        runtimeModeMetrics.recordSchemaTarget(catalog == null ? null : catalog.runtimeMode(), type, allowed);
         return allowed;
     }
 
-    private static Map<String, Object> definition(AgentRuntimeDecisionType type, AgentCapabilityCatalog catalog) {
+    private static Map<String, Object> definition(
+            AgentRuntimeDecisionType type,
+            AgentCapabilityCatalog catalog,
+            AgentCapabilityDiscovery.Disclosure disclosure
+    ) {
         Map<String, Object> tool = new LinkedHashMap<>();
+        SourceToolDefinitions.Definition sourceTool = sourceDefinition(type);
         tool.put("type", "function");
-        tool.put("name", type.name());
-        tool.put("description", toolDescription(type, catalog));
-        tool.put("parameters", parameters(type, catalog));
+        tool.put("name", sourceTool == null ? type.name() : sourceTool.providerName());
+        tool.put("description", sourceTool == null
+                ? toolDescription(type, catalog)
+                : sourceTool.description());
+        tool.put("parameters", parameters(type, catalog, disclosure));
         tool.put("strict", false);
         return tool;
     }
 
-    private static Map<String, Object> parameters(AgentRuntimeDecisionType type, AgentCapabilityCatalog catalog) {
+    private static Map<String, Object> parameters(
+            AgentRuntimeDecisionType type,
+            AgentCapabilityCatalog catalog,
+            AgentCapabilityDiscovery.Disclosure disclosure
+    ) {
+        SourceToolDefinitions.Definition sourceTool = sourceDefinition(type);
+        if (sourceTool != null) {
+            return sourceTool.inputSchema();
+        }
         Map<String, Object> properties = new LinkedHashMap<>();
-        Map<String, Object> targetSchema = targetSchema(type, catalog);
+        Map<String, Object> targetSchema = targetSchema(type, catalog, disclosure);
         if (!targetSchema.isEmpty()) {
             properties.put("target", targetSchema);
         }
@@ -79,6 +111,15 @@ public final class AgentRuntimeProviderToolSchema {
         properties.put("limit", integerProperty(1));
         properties.put("approvalTtlSeconds", integerProperty(1));
         properties.put("approver", stringProperty());
+        if (type == AgentRuntimeDecisionType.FINAL_ANSWER) {
+            properties.put("usedEvidenceIds", evidenceIdArrayProperty());
+        }
+        if (type == AgentRuntimeDecisionType.CAPABILITY_SEARCH) {
+            properties.put("capabilityType", stringProperty("Optional capability type filter."));
+            properties.put("tag", stringProperty("Optional exact tag or category filter."));
+            properties.put("domain", stringProperty("Optional capability domain filter."));
+            properties.put("scope", stringProperty("Optional capability scope filter."));
+        }
         if (type == AgentRuntimeDecisionType.DETERMINISTIC_COMMAND) {
             properties.put("domain", stringProperty("Deterministic command domain, for example TMS or SETTINGS."));
             properties.put("intent", stringProperty("Deterministic command intent, for example UPDATE_FIELD or DELETE."));
@@ -93,7 +134,7 @@ public final class AgentRuntimeProviderToolSchema {
         parameters.put("type", "object");
         parameters.put("properties", properties);
         if (type == AgentRuntimeDecisionType.FINAL_ANSWER) {
-            parameters.put("required", List.of("answer"));
+            parameters.put("required", List.of("answer", "usedEvidenceIds"));
         } else if (type == AgentRuntimeDecisionType.DETERMINISTIC_COMMAND) {
             parameters.put("required", List.of("domain", "intent", "targetType"));
         } else if (requiresTarget(type) && properties.containsKey("target")) {
@@ -103,8 +144,12 @@ public final class AgentRuntimeProviderToolSchema {
         return parameters;
     }
 
-    private static Map<String, Object> targetSchema(AgentRuntimeDecisionType type, AgentCapabilityCatalog catalog) {
-        List<String> targets = targetEnum(type, catalog);
+    private static Map<String, Object> targetSchema(
+            AgentRuntimeDecisionType type,
+            AgentCapabilityCatalog catalog,
+            AgentCapabilityDiscovery.Disclosure disclosure
+    ) {
+        List<String> targets = targetEnum(type, catalog, disclosure);
         if (!requiresTarget(type) && targets.isEmpty()) {
             return stringProperty("Необязательная цель возможности, навыка, агента или конвейера, когда это полезно.");
         }
@@ -137,9 +182,45 @@ public final class AgentRuntimeProviderToolSchema {
         return schema;
     }
 
-    private static List<String> targetEnum(AgentRuntimeDecisionType type, AgentCapabilityCatalog catalog) {
+    private static Map<String, Object> evidenceIdArrayProperty() {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("type", "string");
+        item.put("format", "uuid");
+
+        Map<String, Object> schema = new LinkedHashMap<>();
+        schema.put("type", "array");
+        schema.put(
+                "description",
+                "Ordered IDs of durable evidence actually used in the final answer. Use an empty array when no durable evidence was used."
+        );
+        schema.put("items", item);
+        schema.put("uniqueItems", true);
+        return schema;
+    }
+
+    private static List<String> targetEnum(
+            AgentRuntimeDecisionType type,
+            AgentCapabilityCatalog catalog,
+            AgentCapabilityDiscovery.Disclosure disclosure
+    ) {
         if (catalog == null) {
             return List.of();
+        }
+        if (disclosure != null) {
+            return switch (type) {
+                case CALL_AGENT, DELEGATE_TASK -> disclosure.namesForTypes(java.util.Set.of(
+                        AgentCapabilityType.SYSTEM_AGENT,
+                        AgentCapabilityType.TOOL_AGENT,
+                        AgentCapabilityType.CUSTOM_AGENT
+                ));
+                case CALL_PIPELINE -> disclosure.namesForTypes(java.util.Set.of(AgentCapabilityType.PIPELINE));
+                case SKILL_VIEW, SKILL_UPDATE_PROPOSE -> disclosure.namesForTypes(java.util.Set.of(AgentCapabilityType.SKILL));
+                case CAPABILITY_DESCRIBE -> disclosure.capabilities().stream()
+                        .map(AgentCapabilityDiscovery.CompactCapability::name)
+                        .distinct()
+                        .toList();
+                default -> List.of();
+            };
         }
         return switch (type) {
             case CALL_AGENT, DELEGATE_TASK -> catalog.allCapabilities().stream()
@@ -149,26 +230,22 @@ public final class AgentRuntimeProviderToolSchema {
                             || capability.type() == AgentCapabilityType.CUSTOM_AGENT)
                     .map(AgentCapability::name)
                     .sorted()
-                    .limit(MAX_VISIBLE_CAPABILITIES)
                     .toList();
             case CALL_PIPELINE -> catalog.allCapabilities().stream()
                     .filter(capability -> capability.availability().isAvailable())
                     .filter(capability -> capability.type() == AgentCapabilityType.PIPELINE)
                     .map(AgentCapability::name)
                     .sorted()
-                    .limit(MAX_VISIBLE_CAPABILITIES)
                     .toList();
             case SKILL_VIEW, SKILL_UPDATE_PROPOSE -> catalog.allCapabilities().stream()
                     .filter(capability -> capability.availability().isAvailable())
                     .filter(capability -> capability.type() == AgentCapabilityType.SKILL)
                     .map(AgentCapability::name)
                     .sorted()
-                    .limit(MAX_VISIBLE_CAPABILITIES)
                     .toList();
             case CAPABILITY_DESCRIBE -> catalog.allCapabilities().stream()
                     .map(AgentCapability::name)
                     .sorted()
-                    .limit(MAX_VISIBLE_CAPABILITIES)
                     .toList();
             default -> List.of();
         };
@@ -214,6 +291,10 @@ public final class AgentRuntimeProviderToolSchema {
             case DELEGATE_TASK -> "Делегировать одну изолированную специализированную подзадачу только для чтения.";
             case CALL_PIPELINE -> "Вызвать перечисленный исполняемый конвейер.";
             case DETERMINISTIC_COMMAND -> "Execute a validated deterministic command DTO through the deterministic command router.";
+            case SOURCE_LIST -> "List exact source versions bound to the accepted branch and turn.";
+            case SOURCE_RESOLVE -> "Resolve one exact immutable source version from accepted bindings.";
+            case SOURCE_READ -> "Read a bounded excerpt from one exact immutable source version.";
+            case SOURCE_SEARCH -> "Search one exact immutable source version and commit evidence.";
             case CALL_RAG -> "Запросить дополнительные проектные, файловые, TMS test-case или знаниевые доказательства.";
             case CONTROLLED_STOP -> "Завершить runtime controlled final answer, когда запрос нельзя безопасно выполнить доступными возможностями.";
         };
@@ -234,5 +315,15 @@ public final class AgentRuntimeProviderToolSchema {
         String fingerprint = catalog.toolsetSnapshot() == null ? "" : catalog.toolsetSnapshot().runtimeModeFingerprint();
         return ", runtimeMode=" + catalog.runtimeMode().id()
                 + (fingerprint == null || fingerprint.isBlank() ? "" : ", modeFingerprint=" + fingerprint);
+    }
+
+    private static SourceToolDefinitions.Definition sourceDefinition(AgentRuntimeDecisionType type) {
+        if (type == null) {
+            return null;
+        }
+        return SourceToolDefinitions.all().stream()
+                .filter(definition -> definition.runtimeDecisionType().equals(type.name()))
+                .findFirst()
+                .orElse(null);
     }
 }

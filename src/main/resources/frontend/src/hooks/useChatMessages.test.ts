@@ -11,6 +11,9 @@ describe('transformMessageDtoToModel', () => {
       content: 'Build a test strategy',
       createdAt: '2026-06-24T10:00:00.000Z',
       interactionMode: 'AGENT',
+      runtimeStatus: 'TIMEOUT',
+      branchId: 'branch-1',
+      turnId: 'message-1',
     };
 
     expect(transformMessageDtoToModel(dto)).toMatchObject({
@@ -18,6 +21,9 @@ describe('transformMessageDtoToModel', () => {
       type: 'user',
       text: 'Build a test strategy',
       interactionMode: 'AGENT',
+      runtimeStatus: 'TIMEOUT',
+      branchId: 'branch-1',
+      turnId: 'message-1',
       isStreaming: false,
     });
   });
@@ -88,5 +94,50 @@ describe('mergeTransientMessageState', () => {
           { event: 'workflow_completed', message: 'trace' },
         ],
       });
+  });
+
+  it('keeps a terminal local cancellation until its canonical assistant projection arrives', () => {
+    const cachedMessages: Message[] = [
+      {
+        id: 'client-turn-1',
+        type: 'user',
+        text: 'Investigate the regression',
+        createdAt: '2026-07-18T10:00:00.000Z',
+      },
+      {
+        id: 'local-assistant',
+        parentId: 'client-turn-1',
+        type: 'assistant',
+        text: 'Generation stopped by the user.',
+        createdAt: '2026-07-18T10:00:01.000Z',
+        interactionMode: 'AGENT',
+        runtimeStatus: 'CANCELLED',
+        isStreaming: false,
+      },
+    ];
+    const persistedUserOnly: Message[] = [{
+      id: 'client-turn-1',
+      type: 'user',
+      text: 'Investigate the regression',
+      createdAt: '2026-07-18T10:00:00.000Z',
+    }];
+
+    expect(mergeTransientMessageState(persistedUserOnly, cachedMessages))
+      .toEqual([persistedUserOnly[0], cachedMessages[1]]);
+
+    const canonicalAssistant: Message = {
+      id: 'server-assistant',
+      parentId: 'client-turn-1',
+      type: 'assistant',
+      text: 'Agent workflow stopped by the user.',
+      createdAt: '2026-07-18T10:00:02.000Z',
+      interactionMode: 'AGENT',
+      runtimeStatus: 'CANCELLED',
+      isStreaming: false,
+    };
+    expect(mergeTransientMessageState(
+      [...persistedUserOnly, canonicalAssistant],
+      cachedMessages,
+    )).toEqual([persistedUserOnly[0], canonicalAssistant]);
   });
 });

@@ -2,13 +2,20 @@ package com.svedentsov.qa.orchestration;
 
 import com.svedentsov.qa.orchestration.dto.UniversalRequest;
 import com.svedentsov.qa.orchestration.dto.UniversalResponse;
-import com.svedentsov.qa.orchestration.handlers.IntentHandler;
+import com.svedentsov.qa.agent.routing.QueryIntent;
+import com.svedentsov.qa.assistant.contract.AssistantStreamEvent;
+import com.svedentsov.qa.assistant.contract.AssistantTurnRequest;
+import com.svedentsov.qa.orchestration.compatibility.UniversalAssistantContractMapper;
+import com.svedentsov.qa.orchestration.handlers.AssistantIntentHandler;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeStatus;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeTraceEvent;
+import com.svedentsov.qa.orchestration.runtime.OrchestrationBackgroundProcessSupervisor;
 import com.svedentsov.qa.shared.task.BusySessionException;
 import com.svedentsov.qa.shared.task.TaskLifecycleService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.Answers;
 import org.mockito.junit.jupiter.MockitoExtension;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -38,8 +45,29 @@ class TaskOrchestratorTest {
     @Mock
     private TaskLifecycleService taskService;
 
-    @Mock
-    private IntentHandler handler;
+    @Mock(answer = Answers.CALLS_REAL_METHODS)
+    private HandlerDouble handler;
+
+    private abstract static class HandlerDouble implements AssistantIntentHandler {
+
+        abstract Flux<UniversalResponse> handleStream(UniversalRequest request, UUID taskId);
+
+        @Override
+        public QueryIntent intent() {
+            return QueryIntent.UNKNOWN;
+        }
+
+        @Override
+        public Mono<Void> execute(AssistantTurnRequest request, UUID taskId) {
+            return Mono.empty();
+        }
+
+        @Override
+        public Flux<AssistantStreamEvent> streamTurn(AssistantTurnRequest request, UUID taskId) {
+            return handleStream(UniversalAssistantContractMapper.toUniversalRequest(request), taskId)
+                .map(UniversalAssistantContractMapper::toStreamEvent);
+        }
+    }
 
     @Test
     void executeStreamRejectsNormalTextWhenSessionIsBusy() {
@@ -64,7 +92,10 @@ class TaskOrchestratorTest {
         when(taskService.registerStreamTask(sessionId))
                 .thenReturn(Mono.error(new BusySessionException(sessionId, activeTaskId, "REJECT")));
 
-        TaskOrchestrator orchestrator = new TaskOrchestrator(taskService);
+        TaskOrchestrator orchestrator = new TaskOrchestrator(
+                taskService,
+                new TurnTerminalStateCoordinator(taskService),
+                new OrchestrationBackgroundProcessSupervisor());
 
         StepVerifier.create(orchestrator.executeStream(request, handler))
                 .expectNextMatches(event -> event instanceof UniversalResponse.WorkflowTrace trace
@@ -80,7 +111,7 @@ class TaskOrchestratorTest {
     }
 
     @Test
-    void executeStreamCompletesLifecycleWhenHandlerCompletesAndEventSinkIsOpen() {
+    void contentOnlyStreamIsPartialAndCannotCompleteLifecycleAsSuccess() {
         UUID sessionId = UUID.randomUUID();
         UUID taskId = UUID.randomUUID();
         UniversalRequest request = new UniversalRequest(
@@ -103,12 +134,16 @@ class TaskOrchestratorTest {
         when(taskService.registerStreamTask(sessionId)).thenReturn(Mono.just(taskId));
         when(taskService.getTaskStream(taskId)).thenReturn(Optional.of(eventSink.asFlux()));
         when(taskService.getCancelMono(taskId)).thenReturn(Mono.never());
-        when(taskService.completeTask(taskId)).thenReturn(Mono.fromRunnable(eventSink::tryEmitComplete));
+        when(taskService.failTaskAfterTerminalResponse(eq(taskId), any()))
+                .thenReturn(Mono.fromRunnable(eventSink::tryEmitComplete));
         when(handler.handleStream(eq(request), eq(taskId))).thenReturn(
                 Flux.just((UniversalResponse) new UniversalResponse.Content("done"))
         );
 
-        TaskOrchestrator orchestrator = new TaskOrchestrator(taskService);
+        TaskOrchestrator orchestrator = new TaskOrchestrator(
+                taskService,
+                new TurnTerminalStateCoordinator(taskService),
+                new OrchestrationBackgroundProcessSupervisor());
 
         StepVerifier.create(orchestrator.executeStream(request, handler))
                 .expectNextMatches(event -> event instanceof UniversalResponse.TaskStarted started
@@ -117,9 +152,158 @@ class TaskOrchestratorTest {
                         && content.text().equals("done"))
                 .verifyComplete();
 
-        verify(taskService).completeTask(taskId);
+        verify(taskService).failTaskAfterTerminalResponse(eq(taskId), any());
+        verify(taskService, never()).completeTask(taskId);
         verify(taskService, never()).cancel(taskId);
-        verify(taskService, never()).failTask(eq(taskId), any());
+    }
+
+    @Test
+    void explicitDoneMarkerCompletesLifecycleAsSuccess() {
+        UUID sessionId = UUID.randomUUID();
+        UUID taskId = UUID.randomUUID();
+        UniversalRequest request = new UniversalRequest(
+                "question", sessionId, null, null, null, null, null,
+                List.of(), List.of(), null, null, null, null
+        );
+        Sinks.Many<UniversalResponse> eventSink = Sinks.many().replay().all();
+
+        when(taskService.registerStreamTask(sessionId)).thenReturn(Mono.just(taskId));
+        when(taskService.getTaskStream(taskId)).thenReturn(Optional.of(eventSink.asFlux()));
+        when(taskService.getCancelMono(taskId)).thenReturn(Mono.never());
+        when(taskService.completeTask(taskId)).thenReturn(Mono.fromRunnable(eventSink::tryEmitComplete));
+        when(handler.handleStream(eq(request), eq(taskId))).thenReturn(
+                Flux.just((UniversalResponse) new UniversalResponse.Done("done"))
+        );
+
+        TaskOrchestrator orchestrator = new TaskOrchestrator(
+                taskService,
+                new TurnTerminalStateCoordinator(taskService),
+                new OrchestrationBackgroundProcessSupervisor());
+
+        StepVerifier.create(orchestrator.executeStream(request, handler))
+                .expectNextMatches(event -> event instanceof UniversalResponse.TaskStarted)
+                .expectNextMatches(event -> event instanceof UniversalResponse.Done done
+                        && done.message().equals("done"))
+                .verifyComplete();
+
+        verify(taskService).completeTask(taskId);
+        verify(taskService, never()).failTaskAfterTerminalResponse(eq(taskId), any());
+    }
+
+    @Test
+    void doneIsTerminalizedBeforeEmissionAndClientCancellationDoesNotScheduleTaskCancellation() {
+        UUID sessionId = UUID.randomUUID();
+        UUID taskId = UUID.randomUUID();
+        UniversalRequest request = new UniversalRequest(
+                "question", sessionId, null, null, null, null, null,
+                List.of(), List.of(), null, null, null, null
+        );
+        Sinks.Many<UniversalResponse> eventSink = Sinks.many().replay().all();
+
+        when(taskService.registerStreamTask(sessionId)).thenReturn(Mono.just(taskId));
+        when(taskService.getTaskStream(taskId)).thenReturn(Optional.of(eventSink.asFlux()));
+        when(taskService.getCancelMono(taskId)).thenReturn(Mono.never());
+        when(taskService.completeTask(taskId)).thenReturn(Mono.empty());
+        when(handler.handleStream(eq(request), eq(taskId))).thenReturn(Flux.concat(
+                Flux.just((UniversalResponse) new UniversalResponse.Done("done")),
+                Flux.never()
+        ));
+
+        TaskOrchestrator orchestrator = new TaskOrchestrator(
+                taskService,
+                new TurnTerminalStateCoordinator(taskService),
+                new OrchestrationBackgroundProcessSupervisor());
+
+        StepVerifier.create(orchestrator.executeStream(request, handler), 1)
+                .expectNextMatches(event -> event instanceof UniversalResponse.TaskStarted)
+                .thenRequest(1)
+                .expectNextMatches(event -> event instanceof UniversalResponse.Done done
+                        && done.message().equals("done"))
+                .thenCancel()
+                .verify();
+
+        verify(taskService, never()).cancel(taskId);
+        verify(taskService).completeTask(taskId);
+    }
+
+    @Test
+    void errorContentTerminalizesTaskAsFailureInsteadOfSuccess() {
+        UUID sessionId = UUID.randomUUID();
+        UUID taskId = UUID.randomUUID();
+        UniversalRequest request = new UniversalRequest(
+                "question", sessionId, null, null, null, null, null,
+                List.of(), List.of(), null, null, null, null
+        );
+        Sinks.Many<UniversalResponse> eventSink = Sinks.many().replay().all();
+
+        when(taskService.registerStreamTask(sessionId)).thenReturn(Mono.just(taskId));
+        when(taskService.getTaskStream(taskId)).thenReturn(Optional.of(eventSink.asFlux()));
+        when(taskService.getCancelMono(taskId)).thenReturn(Mono.never());
+        when(taskService.failTaskAfterTerminalResponse(eq(taskId), any()))
+                .thenReturn(Mono.fromRunnable(eventSink::tryEmitComplete));
+        when(handler.handleStream(eq(request), eq(taskId))).thenReturn(
+                Flux.just((UniversalResponse) OrchestrationErrorFactory.of(
+                        com.svedentsov.qa.assistant.contract.AssistantErrorCode.PROVIDER_FAILURE,
+                        "Provider failed."
+                ))
+        );
+
+        TaskOrchestrator orchestrator = new TaskOrchestrator(
+                taskService,
+                new TurnTerminalStateCoordinator(taskService),
+                new OrchestrationBackgroundProcessSupervisor());
+
+        StepVerifier.create(orchestrator.executeStream(request, handler))
+                .expectNextMatches(event -> event instanceof UniversalResponse.TaskStarted)
+                .expectNextMatches(event -> event instanceof UniversalResponse.Error error
+                        && error.message().equals("Provider failed.")
+                        && error.code() == com.svedentsov.qa.assistant.contract.AssistantErrorCode.PROVIDER_FAILURE
+                        && error.retryable()
+                        && error.diagnosticReference().startsWith("assistant-error-"))
+                .verifyComplete();
+
+        verify(taskService).failTaskAfterTerminalResponse(eq(taskId), any());
+        verify(taskService, never()).completeTask(taskId);
+    }
+
+    @Test
+    void typedDoneOutcomeOverridesEarlierProvisionalErrorEvent() {
+        UUID sessionId = UUID.randomUUID();
+        UUID taskId = UUID.randomUUID();
+        UniversalRequest request = new UniversalRequest(
+                "question", sessionId, null, null, null, null, null,
+                List.of(), List.of(), null, null, null, null
+        );
+        Sinks.Many<UniversalResponse> eventSink = Sinks.many().replay().all();
+
+        when(taskService.registerStreamTask(sessionId)).thenReturn(Mono.just(taskId));
+        when(taskService.getTaskStream(taskId)).thenReturn(Optional.of(eventSink.asFlux()));
+        when(taskService.getCancelMono(taskId)).thenReturn(Mono.never());
+        when(taskService.markTaskTimedOut(taskId))
+                .thenReturn(Mono.fromRunnable(eventSink::tryEmitComplete));
+        when(handler.handleStream(eq(request), eq(taskId))).thenReturn(Flux.just(
+                OrchestrationErrorFactory.of(
+                        com.svedentsov.qa.assistant.contract.AssistantErrorCode.DEPENDENCY_UNAVAILABLE,
+                        "provider timed out"
+                ),
+                new UniversalResponse.Done("timed out", AgentRuntimeStatus.TIMEOUT)
+        ));
+
+        TaskOrchestrator orchestrator = new TaskOrchestrator(
+                taskService,
+                new TurnTerminalStateCoordinator(taskService),
+                new OrchestrationBackgroundProcessSupervisor());
+
+        StepVerifier.create(orchestrator.executeStream(request, handler))
+                .expectNextMatches(event -> event instanceof UniversalResponse.TaskStarted)
+                .expectNextMatches(event -> event instanceof UniversalResponse.Error)
+                .expectNextMatches(event -> event instanceof UniversalResponse.Done done
+                        && done.runtimeStatus() == AgentRuntimeStatus.TIMEOUT)
+                .verifyComplete();
+
+        verify(taskService).markTaskTimedOut(taskId);
+        verify(taskService, never()).completeTask(taskId);
+        verify(taskService, never()).failTaskAfterTerminalResponse(eq(taskId), any());
     }
 
     @Test
@@ -155,7 +339,10 @@ class TaskOrchestratorTest {
                 ).doOnCancel(() -> handlerCancelled.set(true))
         );
 
-        TaskOrchestrator orchestrator = new TaskOrchestrator(taskService);
+        TaskOrchestrator orchestrator = new TaskOrchestrator(
+                taskService,
+                new TurnTerminalStateCoordinator(taskService),
+                new OrchestrationBackgroundProcessSupervisor());
 
         StepVerifier.create(orchestrator.executeStream(request, handler))
                 .expectNextMatches(event -> event instanceof UniversalResponse.TaskStarted started
@@ -203,7 +390,10 @@ class TaskOrchestratorTest {
                 ).doOnCancel(() -> handlerCancelled.set(true))
         );
 
-        TaskOrchestrator orchestrator = new TaskOrchestrator(taskService);
+        TaskOrchestrator orchestrator = new TaskOrchestrator(
+                taskService,
+                new TurnTerminalStateCoordinator(taskService),
+                new OrchestrationBackgroundProcessSupervisor());
 
         StepVerifier.create(orchestrator.executeStream(request, handler))
                 .expectNextMatches(event -> event instanceof UniversalResponse.TaskStarted started
@@ -255,7 +445,10 @@ class TaskOrchestratorTest {
                         .doOnCancel(() -> handlerCancelled.set(true))
         );
 
-        TaskOrchestrator orchestrator = new TaskOrchestrator(taskService);
+        TaskOrchestrator orchestrator = new TaskOrchestrator(
+                taskService,
+                new TurnTerminalStateCoordinator(taskService),
+                new OrchestrationBackgroundProcessSupervisor());
 
         StepVerifier.create(orchestrator.executeStream(request, handler))
                 .expectNextMatches(event -> event instanceof UniversalResponse.TaskStarted started
@@ -309,7 +502,10 @@ class TaskOrchestratorTest {
                 )
         );
 
-        TaskOrchestrator orchestrator = new TaskOrchestrator(taskService);
+        TaskOrchestrator orchestrator = new TaskOrchestrator(
+                taskService,
+                new TurnTerminalStateCoordinator(taskService),
+                new OrchestrationBackgroundProcessSupervisor());
 
         StepVerifier.create(orchestrator.executeStream(request, handler))
                 .expectNextMatches(event -> event instanceof UniversalResponse.TaskStarted started

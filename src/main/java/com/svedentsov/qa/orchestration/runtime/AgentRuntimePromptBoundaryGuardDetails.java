@@ -9,11 +9,11 @@ import java.util.Map;
  * Детали отказа разрушительно менять границу промпта/сессии активного хода.
  */
 record AgentRuntimePromptBoundaryGuardDetails(
-        Integer answerLength,
-        Integer requestLength,
-        AgentRuntimePromptBoundaryPolicy policy,
-        boolean decisionDetails,
-        boolean observationDetails
+    Integer answerLength,
+    Integer requestLength,
+    AgentRuntimePromptBoundaryPolicy policy,
+    boolean decisionDetails,
+    boolean observationDetails
 ) {
 
     static AgentRuntimePromptBoundaryGuardDetails decision() {

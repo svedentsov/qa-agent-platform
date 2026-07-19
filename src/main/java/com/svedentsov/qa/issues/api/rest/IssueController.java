@@ -1,5 +1,7 @@
 package com.svedentsov.qa.issues.api.rest;
 
+import com.svedentsov.qa.tms.infrastructure.security.CurrentUser;
+
 import com.svedentsov.qa.issues.api.dto.CreateIssueRequest;
 import com.svedentsov.qa.issues.api.dto.IssueResponse;
 import com.svedentsov.qa.issues.api.dto.UpdateIssueRequest;
@@ -24,7 +26,7 @@ public class IssueController {
 
     @PostMapping
     public Mono<IssueResponse> createIssue(@RequestBody CreateIssueRequest request,
-                                           @RequestHeader("X-User-Id") String createdBy) {
+                                           @CurrentUser String createdBy) {
         return IssueService.createIssue(request, createdBy);
     }
 
@@ -51,52 +53,52 @@ public class IssueController {
     @PutMapping("/{id}")
     public Mono<IssueResponse> updateIssue(@PathVariable UUID id,
                                            @RequestBody UpdateIssueRequest request,
-                                           @RequestHeader("X-User-Id") String updatedBy) {
+                                           @CurrentUser String updatedBy) {
         return IssueService.updateIssue(id, request, updatedBy);
     }
 
     @PatchMapping("/{id}/status")
     public Mono<IssueResponse> changeStatus(@PathVariable UUID id,
                                             @RequestParam IssueStatus status,
-                                            @RequestHeader("X-User-Id") String changedBy) {
+                                            @CurrentUser String changedBy) {
         return IssueService.changeStatus(id, status, changedBy);
     }
 
     @DeleteMapping("/{id}")
     public Mono<Void> deleteIssue(@PathVariable UUID id,
-                                  @RequestHeader("X-User-Id") String deletedBy) {
+                                  @CurrentUser String deletedBy) {
         return IssueService.deleteIssue(id, deletedBy);
     }
 
     @PostMapping("/bulk/delete")
     public Mono<Void> bulkDeleteIssues(@RequestBody java.util.List<UUID> ids,
-                                       @RequestHeader("X-User-Id") String deletedBy) {
+                                       @CurrentUser String deletedBy) {
         return IssueService.bulkDeleteIssues(ids, deletedBy);
     }
 
     @PostMapping("/{id}/clone")
     public Mono<IssueResponse> cloneIssue(@PathVariable UUID id,
-                                           @RequestHeader("X-User-Id") String createdBy) {
+                                           @CurrentUser String createdBy) {
         return IssueService.cloneIssue(id, createdBy);
     }
 
     @PostMapping("/bulk/status")
     public Mono<Void> bulkUpdateStatus(@RequestBody java.util.List<UUID> ids,
                                         @RequestParam IssueStatus status,
-                                        @RequestHeader("X-User-Id") String changedBy) {
+                                        @CurrentUser String changedBy) {
         return IssueService.bulkUpdateStatus(ids, status, changedBy);
     }
 
     @PostMapping("/bulk/assignee")
     public Mono<Void> bulkUpdateAssignee(@RequestBody java.util.List<UUID> ids,
                                           @RequestParam String assigneeId,
-                                          @RequestHeader("X-User-Id") String changedBy) {
+                                          @CurrentUser String changedBy) {
         return IssueService.bulkUpdateAssignee(ids, assigneeId, changedBy);
     }
 
     @PostMapping("/bulk/clone")
     public Mono<Void> bulkCloneIssues(@RequestBody java.util.List<UUID> ids,
-                                      @RequestHeader("X-User-Id") String createdBy) {
+                                      @CurrentUser String createdBy) {
         return IssueService.bulkCloneIssues(ids, createdBy);
     }
 }

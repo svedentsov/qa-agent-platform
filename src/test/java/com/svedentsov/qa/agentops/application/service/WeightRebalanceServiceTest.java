@@ -29,6 +29,8 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static com.svedentsov.qa.agentops.application.service.AgentOpsActorTestFixture.ACTOR_ID;
+import static com.svedentsov.qa.agentops.application.service.AgentOpsActorTestFixture.authenticatedActorResolver;
 
 @ExtendWith(MockitoExtension.class)
 class WeightRebalanceServiceTest {
@@ -65,7 +67,8 @@ class WeightRebalanceServiceTest {
                 validationService,
                 validationRunService,
                 auditService,
-                metricsHubSnapshotService
+                metricsHubSnapshotService,
+                authenticatedActorResolver()
         );
     }
 
@@ -86,7 +89,7 @@ class WeightRebalanceServiceTest {
         assertEquals("valid", response.status());
         assertEquals(0, BigDecimal.valueOf(40).setScale(3, RoundingMode.HALF_UP).compareTo(first.getWeightPercent()));
         assertEquals(0, BigDecimal.valueOf(60).setScale(3, RoundingMode.HALF_UP).compareTo(second.getWeightPercent()));
-        verify(auditService).record(eq(null), eq("evaluation_model_version"), eq(versionId), eq("rebalance_weights"), eq("qa-owner"), anyMap());
+        verify(auditService).record(eq(null), eq("evaluation_model_version"), eq(versionId), eq("rebalance_weights"), eq(ACTOR_ID), anyMap());
     }
 
     @Test

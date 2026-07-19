@@ -1,10 +1,6 @@
 package com.svedentsov.qa.orchestration.runtime;
 
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import lombok.*;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.relational.core.mapping.Column;
 import org.springframework.data.relational.core.mapping.Table;
@@ -64,29 +60,29 @@ public class AgentSessionLifecycleRecord {
             return null;
         }
         return AgentSessionLifecycleRecord.builder()
-                .sessionId(state.sessionId())
-                .activeTaskId(state.activeTaskId())
-                .status(state.status() == null ? AgentSessionLifecycleService.AgentSessionStatus.NEW.name() : state.status().name())
-                .resumeReason(state.resumeReason())
-                .restartCount(state.restartCount())
-                .cleanShutdownMarker(state.cleanShutdownMarker())
-                .activeProcessGuard(state.activeProcessGuard())
-                .resumePending(state.resumePending())
-                .updatedAt(toOffsetDateTime(state.updatedAt()))
-                .build();
+            .sessionId(state.sessionId())
+            .activeTaskId(state.activeTaskId())
+            .status(state.status() == null ? AgentSessionLifecycleService.AgentSessionStatus.NEW.name() : state.status().name())
+            .resumeReason(state.resumeReason())
+            .restartCount(state.restartCount())
+            .cleanShutdownMarker(state.cleanShutdownMarker())
+            .activeProcessGuard(state.activeProcessGuard())
+            .resumePending(state.resumePending())
+            .updatedAt(toOffsetDateTime(state.updatedAt()))
+            .build();
     }
 
     AgentSessionLifecycleService.AgentSessionLifecycleState toState() {
         return new AgentSessionLifecycleService.AgentSessionLifecycleState(
-                sessionId,
-                activeTaskId,
-                status(status),
-                resumeReason,
-                restartCount,
-                cleanShutdownMarker,
-                activeProcessGuard,
-                resumePending,
-                updatedAt == null ? Instant.now() : updatedAt.toInstant()
+            sessionId,
+            activeTaskId,
+            status(status),
+            resumeReason,
+            restartCount,
+            cleanShutdownMarker,
+            activeProcessGuard,
+            resumePending,
+            updatedAt == null ? Instant.now() : updatedAt.toInstant()
         );
     }
 

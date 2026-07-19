@@ -31,6 +31,7 @@ public final class AgentRuntimeTraceEvent {
     public static final String RUNTIME_CHECKPOINT_RESUMED = "runtime_checkpoint_resumed";
     public static final String RUNTIME_INTERRUPTED = "runtime.interrupted";
     public static final String RUNTIME_CANCELLED = "runtime.cancelled";
+    public static final String RUNTIME_CANCELLATION_REQUESTED = "runtime.cancellation_requested";
     public static final String RUNTIME_REJECTED = "runtime.rejected";
     public static final String RUNTIME_STATUS = "runtime.status";
 
@@ -82,6 +83,7 @@ public final class AgentRuntimeTraceEvent {
         RUNTIME_CHECKPOINT_RESUMED,
         RUNTIME_INTERRUPTED,
         RUNTIME_CANCELLED,
+        RUNTIME_CANCELLATION_REQUESTED,
         RUNTIME_REJECTED,
         RUNTIME_STATUS,
         AGENT_CHILD_RUNTIME_STARTED,

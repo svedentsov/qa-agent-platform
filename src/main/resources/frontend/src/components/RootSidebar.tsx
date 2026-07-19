@@ -29,15 +29,16 @@ import {
   MessageSquare,
   Network,
   Plug,
-  Settings,
   Shapes,
   ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
+  ScrollText,
   Table2,
   Terminal,
   TrendingDown,
+  Users,
 } from 'lucide-react';
 import { useRouter } from '../hooks/useRouter';
 import { useSlidingHighlight } from '../hooks/useSlidingHighlight';
@@ -47,6 +48,9 @@ import { SidebarButton } from './SidebarButton';
 import { UserMenu } from './UserMenu';
 import { SidebarHeader } from './SidebarHeader';
 import { ScrollOverlay } from './scroll/organisms/ScrollOverlay';
+import { useUserStore } from '../state/useUserStore';
+import { useAuditNavigationCapability } from '../features/audit/hooks/useAuditNavigationCapability';
+import { canUseAdminControlPlane, PERMISSIONS } from '../features/iam/permissions/permissionSelectors';
 import styles from './RootSidebar.module.css';
 
 interface NavLeaf {
@@ -66,16 +70,9 @@ type NavEntry = NavLeaf | NavGroup;
 
 const isGroup = (item: NavEntry): item is NavGroup => 'children' in item;
 
-const blurActiveSidebarNavItem = () => {
-  if (typeof document === 'undefined' || typeof HTMLElement === 'undefined') {
-    return;
-  }
-
-  const activeElement = document.activeElement;
-  if (activeElement instanceof HTMLElement && activeElement.dataset.sidebarNavItem === 'true') {
-    activeElement.blur();
-  }
-};
+const isPrimaryMousePointer = (event: ReactPointerEvent<HTMLElement>) => (
+  (!event.pointerType || event.pointerType === 'mouse') && (event.button === 0 || event.button === undefined)
+);
 
 interface NavItemProps extends NavLeaf {
   isActive: boolean;
@@ -98,17 +95,17 @@ const NavItem = ({ href, label, icon, isActive, isKeyboardHidden, isSubItem }: N
   }, []);
 
   const navigateFromPress = useCallback((e: ReactMouseEvent<HTMLButtonElement> | ReactPointerEvent<HTMLButtonElement>) => {
-    if (e.ctrlKey || e.metaKey || e.button === 1) {
+    const button = e.button ?? 0;
+
+    if (e.ctrlKey || e.metaKey || button === 1) {
       e.preventDefault();
       window.open(href, '_blank');
       return true;
     }
 
-    if (e.button !== 0) {
+    if (button !== 0) {
       return false;
     }
-
-    e.preventDefault();
 
     if (isOnTestCaseEditPage && isTestCaseFormDirty) {
       const confirmed = confirm('Есть несохраненные изменения в тест-кейсе. Покинуть страницу без сохранения?');
@@ -122,19 +119,15 @@ const NavItem = ({ href, label, icon, isActive, isKeyboardHidden, isSubItem }: N
   }, [href, isOnTestCaseEditPage, isTestCaseFormDirty, navigate]);
 
   const handlePointerDown = (e: ReactPointerEvent<HTMLButtonElement>) => {
-    if (e.pointerType !== 'mouse' || (e.button !== 0 && e.button !== 1)) {
+    if (e.pointerType && e.pointerType !== 'mouse') {
+      return;
+    }
+
+    if (e.button !== 0 && e.button !== 1 && e.button !== undefined) {
       return;
     }
 
     suppressNextClickRef.current = navigateFromPress(e);
-    if (suppressNextClickRef.current) {
-      blurActiveSidebarNavItem();
-    }
-    if (suppressNextClickRef.current) {
-      window.setTimeout(() => {
-        suppressNextClickRef.current = false;
-      }, 1000);
-    }
   };
 
   const handlePointerUp = () => {
@@ -194,10 +187,43 @@ interface NavGroupItemProps {
 }
 
 const NavGroupItem = ({ group, isActive, isOpen, isCollapsed, activeNavId, onToggle }: NavGroupItemProps) => {
+  const suppressNextClickRef = useRef(false);
+
+  const clearSuppressedClick = useCallback(() => {
+    window.setTimeout(() => {
+      suppressNextClickRef.current = false;
+    }, 0);
+  }, []);
+
+  const triggerToggleFromPress = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (!isPrimaryMousePointer(e)) {
+      return;
+    }
+
+    suppressNextClickRef.current = true;
+    onToggle();
+  };
+
   const handlePointerUp = (e: ReactPointerEvent<HTMLButtonElement>) => {
     if (e.pointerType === 'mouse') {
       e.currentTarget.blur();
     }
+
+    clearSuppressedClick();
+  };
+
+  const handlePointerCancel = () => {
+    clearSuppressedClick();
+  };
+
+  const handleClick = (e: ReactMouseEvent<HTMLButtonElement>) => {
+    if (suppressNextClickRef.current) {
+      e.preventDefault();
+      suppressNextClickRef.current = false;
+      return;
+    }
+
+    onToggle();
   };
 
   return (
@@ -205,8 +231,10 @@ const NavGroupItem = ({ group, isActive, isOpen, isCollapsed, activeNavId, onTog
       <button
         type="button"
         className={`${styles.groupButton} ${isActive ? styles.groupButtonActive : ''}`}
+        onPointerDown={triggerToggleFromPress}
         onPointerUp={handlePointerUp}
-        onClick={onToggle}
+        onPointerCancel={handlePointerCancel}
+        onClick={handleClick}
         aria-expanded={isOpen}
         aria-controls={`${group.id}-items`}
         data-sidebar-nav-item="true"
@@ -229,6 +257,10 @@ const NavGroupItem = ({ group, isActive, isOpen, isCollapsed, activeNavId, onTog
 
 export const RootSidebar = () => {
   const { pathname } = useRouter();
+  const user = useUserStore((state) => state.user);
+  const canViewAudit = useAuditNavigationCapability(user);
+  const canViewUsers = canUseAdminControlPlane(user, PERMISSIONS.IAM_USERS_VIEW);
+  const canViewRoles = canUseAdminControlPlane(user, PERMISSIONS.IAM_ROLES_VIEW);
   const isCollapsed = useSidebarStore((state) => state.isCollapsed);
   const openGroupIds = useSidebarStore((state) => state.openGroupIds);
   const toggleSidebarGroup = useSidebarStore((state) => state.toggleGroup);
@@ -301,22 +333,31 @@ export const RootSidebar = () => {
         { href: '/agent-experience-memory', label: 'Память опыта', icon: <DatabaseZap size={18} /> },
         { href: '/agent-learning', label: 'Контур обучения', icon: <GitCompare size={18} /> },
         { href: '/agent-learning/journey', label: 'Путь обучения', icon: <History size={18} /> },
-        { href: '/ai-agent-testing', label: 'Обзор тестирования', icon: <Sparkles size={18} /> },
+      ],
+    },
+    {
+      id: 'ai-agent-testing',
+      label: 'Тестирование агентов',
+      icon: <FlaskConical size={20} />,
+      children: [
+        { href: '/ai-agent-testing', label: 'Обзор', icon: <Sparkles size={18} /> },
         { href: '/ai-agent-testing/scenarios', label: 'Сценарии', icon: <ClipboardCheck size={18} /> },
         { href: '/ai-agent-testing/scenarios/new', label: 'Новый сценарий', icon: <Sparkles size={18} /> },
         { href: '/ai-agent-testing/trajectories', label: 'Записи выполнения', icon: <Activity size={18} /> },
         { href: '/ai-agent-testing/post-run-reviews', label: 'Ревью после запуска', icon: <GitCompare size={18} /> },
         { href: '/ai-agent-testing/task-board', label: 'Доска задач', icon: <ListTodo size={18} /> },
         { href: '/agent-runtime/task-workspaces', label: 'Окружения задач', icon: <GitBranch size={18} /> },
-        { href: '/ai-agent-testing/scenario-library', label: 'Библиотека сценариев', icon: <Library size={18} /> },
+        { href: '/ai-agent-testing/scenario-library', label: 'Библиотека и покрытие', icon: <Library size={18} /> },
         { href: '/agentops/support-quality', label: 'Доменные оценки', icon: <ShieldCheck size={18} /> },
       ],
     },
     { href: '/pipelines', label: 'Пайплайны', icon: <GitBranch size={20} /> },
     { href: '/agent-history', label: 'История запусков', icon: <History size={20} /> },
     { href: '/prompts', label: 'Промпты', icon: <Terminal size={20} /> },
-    { href: '/settings', label: 'Настройки', icon: <Settings size={20} /> },
-  ], []);
+    ...(canViewUsers ? [{ href: '/users', label: 'Пользователи', icon: <Users size={20} /> }] : []),
+    ...(canViewRoles ? [{ href: '/access', label: 'Права и роли', icon: <ShieldCheck size={20} /> }] : []),
+    ...(canViewAudit ? [{ href: '/audit', label: 'Аудит', icon: <ScrollText size={20} /> }] : []),
+  ], [canViewAudit, canViewRoles, canViewUsers]);
 
   const leafItems = useMemo(
     () => navItems.flatMap((item) => (isGroup(item) ? item.children : [item])),
@@ -350,8 +391,8 @@ export const RootSidebar = () => {
           || pathname.endsWith('/monitoring')
         ))
       );
-      if (aiTestingContextRoute && !ids.includes('agents')) {
-        ids.push('agents');
+      if (aiTestingContextRoute && !ids.includes('ai-agent-testing')) {
+        ids.push('ai-agent-testing');
       }
       if (!activeNavId && pathname.startsWith('/agentops/') && !ids.includes('metrics')) {
         ids.push('metrics');

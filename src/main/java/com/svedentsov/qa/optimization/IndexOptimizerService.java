@@ -4,7 +4,6 @@ import com.svedentsov.qa.ingestion.domain.DocumentJobRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.r2dbc.core.DatabaseClient;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Mono;
@@ -24,21 +23,21 @@ public class IndexOptimizerService {
     private final IndexOptimizerProperties properties;
     private final AtomicBoolean isOptimizationRunning = new AtomicBoolean(false);
 
-    @Async("applicationTaskExecutor")
-    public void runOptimizationAsync() {
-        if (!isOptimizationRunning.compareAndSet(false, true)) {
-            log.warn("Задача оптимизации уже запущена. Пропуск.");
-            return;
-        }
-        log.info("Начало задачи оптимизации индекса.");
-        Mono.just(properties.getStaleDocumentDetection().isEnabled())
-                .filter(Boolean::booleanValue)
-                .flatMap(enabled -> cleanupStaleDocuments())
-                .then(vacuumVectorStore())
-                .doOnSuccess(v -> log.info("Задача оптимизации индекса успешно завершена."))
-                .doOnError(e -> log.error("Ошибка во время оптимизации индекса.", e))
-                .doFinally(signal -> isOptimizationRunning.set(false))
-                .subscribe();
+    public Mono<Void> runOptimizationAsync() {
+        return Mono.defer(() -> {
+            if (!isOptimizationRunning.compareAndSet(false, true)) {
+                log.warn("Задача оптимизации уже запущена. Пропуск.");
+                return Mono.empty();
+            }
+            log.info("Начало задачи оптимизации индекса.");
+            return Mono.just(properties.getStaleDocumentDetection().isEnabled())
+                    .filter(Boolean::booleanValue)
+                    .flatMap(enabled -> cleanupStaleDocuments())
+                    .then(vacuumVectorStore())
+                    .doOnSuccess(v -> log.info("Задача оптимизации индекса успешно завершена."))
+                    .doOnError(e -> log.error("Ошибка во время оптимизации индекса.", e))
+                    .doFinally(signal -> isOptimizationRunning.set(false));
+        });
     }
 
     @Transactional

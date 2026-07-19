@@ -2,6 +2,7 @@ package com.svedentsov.qa.orchestration.runtime;
 
 import com.svedentsov.qa.chat.domain.ChatMessageRepository;
 import com.svedentsov.qa.chat.domain.model.ChatMessage;
+import com.svedentsov.qa.orchestration.config.AgentWorkflowProperties;
 import com.svedentsov.qa.orchestration.dto.UniversalRequest;
 import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import com.svedentsov.qa.web.domain.repository.FileMetadataRepository;
@@ -10,14 +11,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 import reactor.core.publisher.Mono;
 
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.regex.Pattern;
 
 /**
@@ -29,27 +23,28 @@ public class AgentFollowUpContextResolver {
     private static final int HISTORY_SCAN_LIMIT = 20;
     private static final String UUID_TOKEN = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
     private static final Pattern SOURCE_FILE_URL_PATTERN = Pattern.compile(
-            "(?:https?://[^\\s\"'<>/]+)?/(?:knowledge/files|api/v1/files)/(" + UUID_TOKEN + ")(?=$|[^0-9a-fA-F-])",
-            Pattern.CASE_INSENSITIVE
+        "(?:https?://[^\\s\"'<>/]+)?/(?:knowledge/files|api/v1/files)/(" + UUID_TOKEN + ")(?=$|[^0-9a-fA-F-])",
+        Pattern.CASE_INSENSITIVE
     );
     private static final Pattern KNOWLEDGE_PAGE_URL_PATTERN = Pattern.compile(
-            "(?:https?://[^\\s\"'<>/]+)?/knowledge/(?!files/)(" + UUID_TOKEN + ")(?=$|[^0-9a-fA-F-])",
-            Pattern.CASE_INSENSITIVE
+        "(?:https?://[^\\s\"'<>/]+)?/knowledge/(?!files/)(" + UUID_TOKEN + ")(?=$|[^0-9a-fA-F-])",
+        Pattern.CASE_INSENSITIVE
     );
     private static final Pattern SOURCE_NAME_PATTERN = Pattern.compile(
-            "(?<![\\p{L}\\p{N}_-])[\\p{L}\\p{N}._-]+\\.(?:txt|md|pdf|csv|json|docx?|xlsx?|ya?ml)(?![\\p{L}\\p{N}_-])",
-            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS
+        "(?<![\\p{L}\\p{N}_-])[\\p{L}\\p{N}._-]+\\.(?:txt|md|pdf|csv|json|docx?|xlsx?|ya?ml)(?![\\p{L}\\p{N}_-])",
+        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS
     );
 
     private final ChatMessageRepository chatMessageRepository;
     private final FileMetadataRepository fileMetadataRepository;
     private final SecurityContextAccessor securityContextAccessor;
+    private AgentWorkflowProperties workflowProperties;
 
     @Autowired
     public AgentFollowUpContextResolver(
-            ChatMessageRepository chatMessageRepository,
-            FileMetadataRepository fileMetadataRepository,
-            SecurityContextAccessor securityContextAccessor
+        ChatMessageRepository chatMessageRepository,
+        FileMetadataRepository fileMetadataRepository,
+        SecurityContextAccessor securityContextAccessor
     ) {
         this.chatMessageRepository = chatMessageRepository;
         this.fileMetadataRepository = fileMetadataRepository;
@@ -60,21 +55,34 @@ public class AgentFollowUpContextResolver {
         this(chatMessageRepository, null, null);
     }
 
+    @Autowired(required = false)
+    void setWorkflowProperties(AgentWorkflowProperties workflowProperties) {
+        this.workflowProperties = workflowProperties;
+    }
+
     public Mono<UniversalRequest> resolve(UniversalRequest request) {
         if (request == null
-                || hasExplicitContext(request)
-                || request.sessionId() == null
-                || !looksLikeContextFollowUp(request.query())) {
+            || hasExplicitContext(request)) {
             return Mono.just(request);
         }
         SourceUrlContext sourceUrlContext = explicitSourceUrlContext(request.query());
         if (sourceUrlContext != null) {
             return Mono.just(withContext(request, sourceUrlContext.fileIds(), sourceUrlContext.knowledgePageIds()));
         }
+        if (request.sessionId() == null || !looksLikeContextFollowUp(request.query())) {
+            return Mono.just(request);
+        }
         String mentionedSourceName = mentionedConcreteSourceName(request.query());
         if (mentionedSourceName != null) {
             return resolveNamedFileContext(request, mentionedSourceName)
-                    .switchIfEmpty(Mono.defer(() -> inheritContextFromHistory(request)));
+                .switchIfEmpty(Mono.defer(() -> inheritContextFromHistory(request)));
+        }
+        // With Source Registry enabled, attachment-free continuity is reconstructed from durable
+        // branch bindings after the USER message is accepted. Do not overwrite that authority with
+        // lexical/history inference here. Exact URLs/names above and explicit ids remain
+        // compatibility selection inputs during dual-read rollout.
+        if (workflowProperties != null && workflowProperties.isSourceRegistryEnabled()) {
+            return Mono.just(request);
         }
         return inheritContextFromHistory(request);
     }
@@ -84,18 +92,19 @@ public class AgentFollowUpContextResolver {
             return Mono.empty();
         }
         return securityContextAccessor.getCurrentUsername()
-                .flatMap(username -> fileMetadataRepository.findByUserNameAndFileName(username, fileName))
-                .map(metadata -> withContext(
-                        request,
-                        metadata.getId() == null ? List.of() : List.of(metadata.getId()),
-                        List.of()
-                ));
+            .flatMap(username -> fileMetadataRepository
+                .findFirstByUserNameAndFileNameOrderByCreatedAtDesc(username, fileName))
+            .map(metadata -> withContext(
+                request,
+                metadata.getId() == null ? List.of() : List.of(metadata.getId()),
+                List.of()
+            ));
     }
 
     private Mono<UniversalRequest> inheritContextFromHistory(UniversalRequest request) {
         return chatMessageRepository.findLatestBySessionId(request.sessionId(), HISTORY_SCAN_LIMIT)
-                .collectList()
-                .map(messages -> withInheritedContext(request, messages));
+            .collectList()
+            .map(messages -> withInheritedContext(request, messages));
     }
 
     private UniversalRequest withInheritedContext(UniversalRequest request, List<ChatMessage> messages) {
@@ -132,19 +141,20 @@ public class AgentFollowUpContextResolver {
 
     private UniversalRequest withContext(UniversalRequest request, List<UUID> fileIds, List<UUID> knowledgePageIds) {
         return new UniversalRequest(
-                request.query(),
-                request.sessionId(),
-                request.parentMessageId(),
-                request.context(),
-                request.history(),
-                request.ragOptions(),
-                request.openApiSource(),
-                fileIds == null || fileIds.isEmpty() ? null : fileIds,
-                knowledgePageIds == null || knowledgePageIds.isEmpty() ? null : knowledgePageIds,
-                request.promptUsages(),
-                request.agentMentions(),
-                request.modelName(),
-                request.mode()
+            request.query(),
+            request.sessionId(),
+            request.parentMessageId(),
+            request.context(),
+            request.history(),
+            request.ragOptions(),
+            request.openApiSource(),
+            fileIds == null || fileIds.isEmpty() ? null : fileIds,
+            knowledgePageIds == null || knowledgePageIds.isEmpty() ? null : knowledgePageIds,
+            request.promptUsages(),
+            request.agentMentions(),
+            request.modelName(),
+            request.mode(),
+            request.clientTurnId()
         );
     }
 
@@ -164,9 +174,9 @@ public class AgentFollowUpContextResolver {
             return null;
         }
         ContextAttachment namedMatch = candidates.stream()
-                .filter(candidate -> mentionsAnyName(normalizedQuery, candidate.names()))
-                .findFirst()
-                .orElse(null);
+            .filter(candidate -> mentionsAnyName(normalizedQuery, candidate.names()))
+            .findFirst()
+            .orElse(null);
         if (namedMatch != null) {
             return namedMatch;
         }
@@ -216,11 +226,12 @@ public class AgentFollowUpContextResolver {
             return false;
         }
         boolean refersToContext = containsAny(normalized,
-                "файл", "файла", "файле", "документ", "документа", "источник", "источника",
-                "страниц", "страница", "page", "file", "document", "source");
+            "файл", "файла", "файле", "документ", "документа", "источник", "источника",
+            "страниц", "страница", "page", "file", "document", "source");
         boolean asksForContent = containsAny(normalized,
-                "точн", "полност", "текст", "содерж", "вывед", "покаж", "напечат", "процит",
-                "что в", "what is in", "exact", "full text", "content", "show", "print", "quote");
+            "точн", "полност", "текст", "содерж", "вывед", "покаж", "напечат", "процит",
+            "повтор", "токен", "значен", "что в",
+            "what is in", "exact", "full text", "content", "show", "print", "quote", "repeat", "token", "value");
         return refersToContext && asksForContent;
     }
 
@@ -229,10 +240,10 @@ public class AgentFollowUpContextResolver {
             return false;
         }
         return names.stream()
-                .filter(Objects::nonNull)
-                .map(this::normalize)
-                .filter(name -> !name.isBlank())
-                .anyMatch(normalizedQuery::contains);
+            .filter(Objects::nonNull)
+            .map(this::normalize)
+            .filter(name -> !name.isBlank())
+            .anyMatch(normalizedQuery::contains);
     }
 
     private boolean mentionsConcreteSourceName(String query) {

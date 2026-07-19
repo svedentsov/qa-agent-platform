@@ -2,6 +2,7 @@ package com.svedentsov.qa.orchestration;
 
 import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeStatus;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -82,9 +83,17 @@ class AgentWorkflowResponseComposerTest {
     }
 
     @Test
-    void errorMessageUsesMessageUnknownAndExceptionTypeFallback() {
-        assertThat(composer.errorMessage(null)).isEqualTo("Неизвестная ошибка");
-        assertThat(composer.errorMessage(new IllegalStateException("boom"))).isEqualTo("boom");
-        assertThat(composer.errorMessage(new IllegalArgumentException(" "))).isEqualTo("IllegalArgumentException");
+    void userFacingFailureMessageNeverExposesInternalExceptionDetails() {
+        IllegalStateException internalError = new IllegalStateException("R2DBC ROLLBACK internal_table");
+
+        assertThat(composer.userFacingFailureMessage(internalError, AgentRuntimeStatus.FAILED))
+                .isEqualTo(AgentWorkflowResponseComposer.WORKFLOW_FAILED_MESSAGE)
+                .doesNotContain("R2DBC", "ROLLBACK", "internal_table");
+        assertThat(composer.userFacingFailureMessage(internalError, AgentRuntimeStatus.INCOMPLETE))
+                .isEqualTo(AgentWorkflowResponseComposer.WORKFLOW_INCOMPLETE_MESSAGE)
+                .doesNotContain("R2DBC", "ROLLBACK", "internal_table");
+        assertThat(composer.userFacingFailureMessage(internalError, AgentRuntimeStatus.TIMEOUT))
+                .isEqualTo(AgentWorkflowResponseComposer.WORKFLOW_TIMEOUT_MESSAGE)
+                .doesNotContain("R2DBC", "ROLLBACK", "internal_table");
     }
 }

@@ -33,6 +33,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static com.svedentsov.qa.agentops.application.service.AgentOpsActorTestFixture.ACTOR_ID;
+import static com.svedentsov.qa.agentops.application.service.AgentOpsActorTestFixture.authenticatedActorResolver;
 
 @ExtendWith(MockitoExtension.class)
 class MetricLibraryServiceTest {
@@ -65,7 +67,7 @@ class MetricLibraryServiceTest {
                 ruleRepository,
                 jsonService,
                 auditService,
-                new AgentOpsActorResolver(new com.svedentsov.qa.shared.security.SecurityContextAccessor("qa-test")),
+                authenticatedActorResolver(),
                 new ScoreVerdictThresholdService(
                         jsonService,
                         BigDecimal.valueOf(80),
@@ -156,7 +158,7 @@ class MetricLibraryServiceTest {
         verify(versionRepository).save(versionCaptor.capture());
         assertEquals(savedModelId, versionCaptor.getValue().getModelId());
         assertEquals("published", versionCaptor.getValue().getStatus());
-        assertEquals("qa-lead", versionCaptor.getValue().getCreatedBy());
+        assertEquals(ACTOR_ID, versionCaptor.getValue().getCreatedBy());
         assertNotNull(versionCaptor.getValue().getPublishedAt());
 
         @SuppressWarnings("unchecked")

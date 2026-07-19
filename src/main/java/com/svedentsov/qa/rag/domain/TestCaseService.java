@@ -44,7 +44,7 @@ public class TestCaseService {
             ));
     }
 
-    public void indexManualTestCase(ManualIndexRequest request) {
+    public Mono<Void> indexManualTestCase(ManualIndexRequest request) {
         log.info("Запуск ручной индексации для тест-кейса: {}", request.filePath());
         IndexingRequest indexingRequest = new IndexingRequest(
             request.filePath(),
@@ -52,6 +52,6 @@ public class TestCaseService {
             request.content(),
             Map.of("doc_type", "test_case")
         );
-        indexingPipelineService.process(indexingRequest);
+        return indexingPipelineService.process(indexingRequest);
     }
 }

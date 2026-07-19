@@ -4,11 +4,13 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.web.reactive.function.client.WebClient.Builder;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
 
 import java.time.Duration;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -20,8 +22,9 @@ public class OllamaModelManager {
     private final Mono<Set<String>> cachedModels;
 
     public OllamaModelManager(WebClient.Builder webClientBuilder,
-                              @Value("${spring.ai.ollama.base-url}") String ollamaBaseUrl) {
-        this.webClient = webClientBuilder.baseUrl(ollamaBaseUrl).build();
+                              @Value("${app.ollama.management-base-url:${spring.ai.ollama.base-url}}") String ollamaBaseUrl) {
+        Builder builder = webClientBuilder.clone().baseUrl(ollamaBaseUrl);
+        this.webClient = builder.build();
         // Создаем кэширующий Mono, который будет хранить результат в течение 5 минут.
         this.cachedModels = fetchAvailableModels()
                 .cache(Duration.ofMinutes(5));
@@ -50,7 +53,7 @@ public class OllamaModelManager {
                     }
                     Set<String> models = response.models().stream()
                             .map(OllamaModel::name)
-                            .map(name -> name.replace(":latest", ""))
+                            .flatMap(name -> modelAliases(name).stream())
                             .collect(Collectors.toSet());
                     log.info("Доступные модели в Ollama: {}", models);
                     return models;
@@ -60,4 +63,18 @@ public class OllamaModelManager {
                     return Mono.just(Collections.emptySet());
                 });
     }
+
+    static Set<String> modelAliases(String name) {
+        if (name == null || name.isBlank()) {
+            return Set.of();
+        }
+        String exactName = name.trim();
+        Set<String> aliases = new LinkedHashSet<>();
+        aliases.add(exactName);
+        if (exactName.endsWith(":latest")) {
+            aliases.add(exactName.substring(0, exactName.length() - ":latest".length()));
+        }
+        return aliases;
+    }
+
 }

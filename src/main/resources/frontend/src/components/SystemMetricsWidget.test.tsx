@@ -1,5 +1,5 @@
 import React from 'react';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../api';
 import { SystemMetricsWidget } from './SystemMetricsWidget';
@@ -36,6 +36,37 @@ describe('SystemMetricsWidget', () => {
 
         expect(screen.getByRole('button').getAttribute('aria-expanded')).toBe('false');
         expect(api.getSystemMetrics).not.toHaveBeenCalled();
+    });
+
+    it('keeps the panel open after a long pointer press on the footer action', () => {
+        vi.useFakeTimers();
+        vi.mocked(api.getSystemMetrics).mockResolvedValue({
+            cpuUsage: 12.5,
+            memory: {
+                usedMb: 512,
+                totalMb: 2048,
+                usagePercent: 25,
+            },
+            gpu: null,
+        });
+
+        try {
+            render(<SystemMetricsWidget footerAction />);
+
+            const collapseButton = screen.getByTitle('Развернуть');
+
+            fireEvent.pointerDown(collapseButton, { pointerType: 'mouse', button: 0 });
+
+            expect(collapseButton.getAttribute('aria-expanded')).toBe('true');
+
+            vi.advanceTimersByTime(1500);
+            fireEvent.pointerUp(collapseButton, { pointerType: 'mouse', button: 0 });
+            fireEvent.click(collapseButton);
+
+            expect(collapseButton.getAttribute('aria-expanded')).toBe('true');
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('shows CPU usage without processor temperature', async () => {

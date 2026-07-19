@@ -267,6 +267,114 @@ class MultilingualDeterministicCommandParserTest {
     }
 
     @Test
+    void doesNotTreatProjectPageTabAsListIntent() {
+        Optional<DeterministicCommandExtraction> command = parser.parse(
+                "тестовый тест-кейсы должны появиться вразделе "
+                        + "http://localhost:8080/tms/projects/" + PROJECT_ID + "?tab=list"
+        );
+
+        assertThat(command).isEmpty();
+    }
+
+    @Test
+    void parsesExplicitListAgainstProjectUrlWithoutReadingNumbersFromUrl() {
+        Optional<DeterministicCommandExtraction> command = parser.parse(
+                "Покажи 5 названий тест-кейсов в проекте "
+                        + "http://localhost:8080/tms/projects/" + PROJECT_ID + "?tab=list"
+        );
+
+        assertThat(command).isPresent();
+        assertThat(command.get().intent()).isEqualTo(DeterministicCommandIntent.LIST);
+        assertThat(command.get().targetId()).isEqualTo(PROJECT_ID);
+        assertThat(command.get().value()).isBlank();
+        assertThat(command.get().metadata())
+                .containsEntry("projectId", PROJECT_ID)
+                .containsEntry("limit", 5);
+    }
+
+    @Test
+    void usesDefaultListLimitWhenOnlyProjectUrlContainsNumbers() {
+        Optional<DeterministicCommandExtraction> command = parser.parse(
+                "Покажи названия тест-кейсов в проекте "
+                        + "http://localhost:8080/tms/projects/" + PROJECT_ID + "?tab=list"
+        );
+
+        assertThat(command).isPresent();
+        assertThat(command.get().targetId()).isEqualTo(PROJECT_ID);
+        assertThat(command.get().metadata()).containsEntry("limit", 20);
+    }
+
+    @Test
+    void ignoresEnglishProjectFillerBeforeProjectUrl() {
+        Optional<DeterministicCommandExtraction> command = parser.parse(
+                "show test case titles for project "
+                        + "http://localhost:8080/tms/projects/" + PROJECT_ID + "?tab=list"
+        );
+
+        assertThat(command).isPresent();
+        assertThat(command.get().targetId()).isEqualTo(PROJECT_ID);
+        assertThat(command.get().value()).isBlank();
+        assertThat(command.get().metadata()).containsEntry("limit", 20);
+    }
+
+    @Test
+    void keepsExternalUrlAsLookupQuery() {
+        Optional<DeterministicCommandExtraction> command = parser.parse(
+                "Покажи тест-кейсы для https://jira.example/browse/TEST-42"
+        );
+
+        assertThat(command).isPresent();
+        assertThat(command.get().value()).isEqualTo("https://jira.example/browse/TEST-42");
+        assertThat(command.get().metadata())
+                .containsEntry("limit", 20)
+                .containsEntry("query", "https://jira.example/browse/TEST-42");
+    }
+
+    @Test
+    void doesNotTreatTopicVersionAsLookupLimit() {
+        Optional<DeterministicCommandExtraction> command = parser.parse(
+                "Покажи названия тест-кейсов для API v2"
+        );
+
+        assertThat(command).isPresent();
+        assertThat(command.get().value()).isEqualTo("API v2");
+        assertThat(command.get().metadata()).containsEntry("limit", 20);
+    }
+
+    @Test
+    void parsesRussianPolitePunctuatedLookupLimit() {
+        Optional<DeterministicCommandExtraction> command = parser.parse(
+                "Покажи, пожалуйста, 5 названий тест-кейсов"
+        );
+
+        assertThat(command).isPresent();
+        assertThat(command.get().metadata()).containsEntry("limit", 5);
+    }
+
+    @Test
+    void parsesEnglishPolitePunctuatedLookupLimit() {
+        Optional<DeterministicCommandExtraction> command = parser.parse(
+                "show me, please, 5 test case titles"
+        );
+
+        assertThat(command).isPresent();
+        assertThat(command.get().metadata()).containsEntry("limit", 5);
+    }
+
+    @Test
+    void parsesCreateWithProjectUrl() {
+        Optional<DeterministicCommandExtraction> command = parser.parse(
+                "Создай тест-кейс с названием \"Card payment smoke\" в проекте "
+                        + "http://localhost:8080/tms/projects/" + PROJECT_ID + "?tab=list"
+        );
+
+        assertThat(command).isPresent();
+        assertThat(command.get().intent()).isEqualTo(DeterministicCommandIntent.CREATE);
+        assertThat(command.get().targetId()).isEqualTo(PROJECT_ID);
+        assertThat(command.get().metadata()).containsEntry("projectId", PROJECT_ID);
+    }
+
+    @Test
     void parsesRussianTmsExpectedResultUpdate() {
         Optional<DeterministicCommandExtraction> command = parser.parse(
                 "Измени ожидаемый результат тест-кейса "

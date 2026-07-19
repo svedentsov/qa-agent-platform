@@ -1,6 +1,7 @@
 package com.svedentsov.qa.orchestration.runtime;
 
 import com.svedentsov.qa.orchestration.config.AgentWorkflowProperties;
+import com.svedentsov.qa.orchestration.config.OrchestrationEffectiveConfiguration;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalog;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalogRequest;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalogService;
@@ -26,6 +27,9 @@ class AgentRuntimeDiagnosticsServiceTest {
     void buildsDiagnosticsFromFlagsIdentityAndScopedCatalog() {
         AgentCapabilityCatalogService catalogService = mock(AgentCapabilityCatalogService.class);
         AgentWorkflowProperties properties = new AgentWorkflowProperties();
+        properties.setAgentRuntimeV2Enabled(true);
+        properties.setSourceRegistryEnabled(true);
+        properties.setGroundedFinalGateEnabled(true);
         properties.setRuntimeLoopEnabled(true);
         properties.setRouteAgentModeFirst(true);
         properties.setRuntimeMaxIterations(7);
@@ -51,24 +55,34 @@ class AgentRuntimeDiagnosticsServiceTest {
         when(catalogService.build(any(AgentCapabilityCatalogRequest.class))).thenReturn(catalog);
 
         UUID sessionId = UUID.randomUUID();
-        AgentSessionLifecycleService lifecycleService = new AgentSessionLifecycleService(null);
+        AgentSessionLifecycleService lifecycleService = new AgentSessionLifecycleService(
+                null,
+                new OrchestrationBackgroundProcessSupervisor()
+        );
         lifecycleService.markRunning(sessionId, UUID.randomUUID());
+        OrchestrationEffectiveConfiguration effective = mock(OrchestrationEffectiveConfiguration.class);
+        when(effective.fingerprint()).thenReturn("effective-config-fingerprint");
         AgentRuntimeDiagnosticsService service = new AgentRuntimeDiagnosticsService(
                 catalogService,
                 properties,
                 new AgentProjectInstructionBoundaryService(),
                 lifecycleService,
-                new AgentRuntimeModeResolver()
+                new AgentRuntimeModeResolver(),
+                effective
         );
 
         StepVerifier.create(service.diagnostics(CapabilityProfile.AGENT, sessionId)
                         .contextWrite(context -> context.put(RequestIdentity.CONTEXT_KEY, identity)))
                 .assertNext(response -> {
                     assertThat(response.flags().runtimeLoopEnabled()).isTrue();
+                    assertThat(response.flags().agentRuntimeV2Enabled()).isTrue();
+                    assertThat(response.flags().sourceRegistryEnabled()).isTrue();
+                    assertThat(response.flags().groundedFinalGateEnabled()).isTrue();
                     assertThat(response.flags().routeAgentModeFirst()).isTrue();
                     assertThat(response.flags().runtimeModesEnabled()).isTrue();
                     assertThat(response.flags().runtimeModesCustomConfigEnabled()).isTrue();
                     assertThat(response.flags().runtimeModesCustomConfigAllowScopeExpansion()).isFalse();
+                    assertThat(response.configurationFingerprint()).isEqualTo("effective-config-fingerprint");
                     assertThat(response.flags().runtimeModesStrictEnforcement()).isTrue();
                     assertThat(response.flags().runtimeModesConfigLocation()).isEqualTo("classpath:/agent-runtime-modes.yml");
                     assertThat(response.limits().runtimeMaxIterations()).isEqualTo(7);
@@ -128,8 +142,9 @@ class AgentRuntimeDiagnosticsServiceTest {
                 catalogService,
                 properties,
                 new AgentProjectInstructionBoundaryService(),
-                new AgentSessionLifecycleService(null),
-                new AgentRuntimeModeResolver()
+                new AgentSessionLifecycleService(null, new OrchestrationBackgroundProcessSupervisor()),
+                new AgentRuntimeModeResolver(),
+                mock(OrchestrationEffectiveConfiguration.class)
         );
 
         StepVerifier.create(service.diagnostics(CapabilityProfile.AGENT, null, AgentRuntimeModeRegistry.ARCHITECT_PLAN))

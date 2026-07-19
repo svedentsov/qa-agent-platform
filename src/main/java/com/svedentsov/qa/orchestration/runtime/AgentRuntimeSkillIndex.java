@@ -10,10 +10,10 @@ import java.util.Map;
  * skill.md не попадает в промпт планировщика до явного {@code SKILL_VIEW}.</p>
  */
 public record AgentRuntimeSkillIndex(
-        int skillCount,
-        int unresolvedSkillIdCount,
-        boolean contentRedacted,
-        List<Map<String, Object>> skills
+    int skillCount,
+    int unresolvedSkillIdCount,
+    boolean contentRedacted,
+    List<Map<String, Object>> skills
 ) {
 
     public AgentRuntimeSkillIndex {

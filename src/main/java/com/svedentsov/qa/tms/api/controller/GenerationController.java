@@ -1,5 +1,7 @@
 package com.svedentsov.qa.tms.api.controller;
 
+import com.svedentsov.qa.tms.infrastructure.security.CurrentUser;
+
 import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.tms.agent.api.controller.AbstractAgentController;
@@ -99,7 +101,7 @@ public class GenerationController extends AbstractAgentController {
             description = "AI анализирует title, description и прикреплённые файлы, генерирует детальные шаги")
     public Mono<ResponseEntity<AgentResult>> enrichTestCases(
             @RequestBody EnrichTestCasesRequest request,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
+            @CurrentUser String userName) {
 
         log.info("Enriching {} test cases for project {}", request.testCaseIds().size(), request.projectId());
 

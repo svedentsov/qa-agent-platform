@@ -7,11 +7,11 @@ import java.util.Map;
  * Детали трассы для результата нормализации режима подтверждений.
  */
 record AgentApprovalModeTraceDetails(
-        String requestedMode,
-        String effectiveMode,
-        boolean requiresManualApproval,
-        boolean warning,
-        String reason
+    String requestedMode,
+    String effectiveMode,
+    boolean requiresManualApproval,
+    boolean warning,
+    String reason
 ) {
 
     public AgentApprovalModeTraceDetails {
@@ -22,11 +22,11 @@ record AgentApprovalModeTraceDetails(
 
     static AgentApprovalModeTraceDetails from(String requestedMode, AgentApprovalModeSafety.ApprovalModeDecision decision) {
         return new AgentApprovalModeTraceDetails(
-                requestedMode == null ? "" : requestedMode,
-                decision.effectiveMode(),
-                decision.requiresManualApproval(),
-                decision.warning(),
-                decision.reason()
+            requestedMode == null ? "" : requestedMode,
+            decision.effectiveMode(),
+            decision.requiresManualApproval(),
+            decision.warning(),
+            decision.reason()
         );
     }
 

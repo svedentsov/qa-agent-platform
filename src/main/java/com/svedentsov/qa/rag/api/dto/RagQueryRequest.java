@@ -1,9 +1,11 @@
 package com.svedentsov.qa.rag.api.dto;
 
-import com.svedentsov.qa.orchestration.dto.PromptUsageDto;
-import com.svedentsov.qa.orchestration.dto.UniversalRequest;
+import com.svedentsov.qa.assistant.contract.AssistantPromptUsage;
+import com.svedentsov.qa.assistant.contract.AssistantRagOptions;
+import com.svedentsov.qa.assistant.contract.AssistantTurnRequest;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.util.ArrayList;
@@ -37,11 +39,18 @@ public record RagQueryRequest(
         List<UUID> knowledgePageIds,
 
         @Schema(description = "Промпты, примененные к сообщению пользователя")
-        List<PromptUsageDto> promptUsages,
+        List<AssistantPromptUsage> promptUsages,
 
         @Schema(description = "Опциональное имя LLM-модели для выполнения запроса")
         @Size(max = 128)
-        String modelName
+        String modelName,
+
+        @Schema(
+                description = "Стабильный идентификатор пользовательского хода для безопасного повтора",
+                requiredMode = Schema.RequiredMode.REQUIRED
+        )
+        @NotNull(message = "Идентификатор пользовательского хода обязателен")
+        UUID clientTurnId
 ) {
     public RagQueryRequest {
         fileIds = immutableList(fileIds);
@@ -51,9 +60,29 @@ public record RagQueryRequest(
         if (similarityThreshold == null) similarityThreshold = 0.7;
     }
 
-    public UniversalRequest toUniversalRequest() {
-        UniversalRequest.RagOptions ragOptions = new UniversalRequest.RagOptions(this.topK, this.similarityThreshold);
-        return new UniversalRequest(this.query, this.sessionId, this.parentMessageId, null, null, ragOptions, null, this.fileIds, this.knowledgePageIds, this.promptUsages, null, this.modelName, null);
+    /** Временный конструктор только для исходной совместимости внутренних вычислений. */
+    public RagQueryRequest(
+            String query,
+            UUID sessionId,
+            UUID parentMessageId,
+            Integer topK,
+            Double similarityThreshold,
+            List<UUID> fileIds,
+            List<UUID> knowledgePageIds,
+            List<AssistantPromptUsage> promptUsages,
+            String modelName
+    ) {
+        this(query, sessionId, parentMessageId, topK, similarityThreshold, fileIds, knowledgePageIds,
+                promptUsages, modelName, null);
+    }
+
+    public AssistantTurnRequest toAssistantTurnRequest() {
+        AssistantRagOptions ragOptions = new AssistantRagOptions(this.topK, this.similarityThreshold);
+        return new AssistantTurnRequest(
+                this.query, this.sessionId, this.parentMessageId, null, null, ragOptions,
+                null,
+                this.fileIds, this.knowledgePageIds, this.promptUsages, null, this.modelName, null,
+                this.clientTurnId);
     }
 
     private static <T> List<T> immutableList(List<T> values) {

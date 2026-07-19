@@ -20,6 +20,7 @@ final record AgentTaskExecutionResultPayload(
         String workerId,
         String status,
         Boolean completed,
+        String runtimeStatus,
         String finalAnswer,
         Integer observationCount,
         List<Map<String, Object>> trace,
@@ -27,15 +28,47 @@ final record AgentTaskExecutionResultPayload(
         String error
 ) {
 
-    static AgentTaskExecutionResultPayload fromResult(AgentTask task, String workerId, AgentRuntimeResult result) {
+    AgentTaskExecutionResultPayload(
+            String completedAt,
+            String taskId,
+            String boardId,
+            String workerId,
+            String status,
+            Boolean completed,
+            String finalAnswer,
+            Integer observationCount,
+            List<Map<String, Object>> trace,
+            String errorType,
+            String error
+    ) {
+        this(
+                completedAt,
+                taskId,
+                boardId,
+                workerId,
+                status,
+                completed,
+                null,
+                finalAnswer,
+                observationCount,
+                trace,
+                errorType,
+                error
+        );
+    }
+
+    static AgentTaskExecutionResultPayload fromResult(
+            AgentTask task, String workerId, AgentRuntimeResult result, Instant completedAt
+    ) {
         boolean success = result != null && result.completed();
         return new AgentTaskExecutionResultPayload(
-                Instant.now().toString(),
+                completedAt.toString(),
                 taskId(task),
                 boardId(task),
                 workerId,
                 success ? "SUCCEEDED" : "FAILED",
                 result == null ? null : result.completed(),
+                result == null || result.status() == null ? null : result.status().name(),
                 result == null ? "" : result.finalAnswer(),
                 result == null || result.observations() == null ? 0 : result.observations().size(),
                 result == null || result.trace() == null ? List.of() : result.trace(),
@@ -48,15 +81,17 @@ final record AgentTaskExecutionResultPayload(
             AgentTask task,
             String workerId,
             Throwable error,
-            String errorMessage
+            String errorMessage,
+            Instant completedAt
     ) {
         return new AgentTaskExecutionResultPayload(
-                Instant.now().toString(),
+                completedAt.toString(),
                 taskId(task),
                 boardId(task),
                 workerId,
                 "FAILED",
                 null,
+                "FAILED",
                 null,
                 null,
                 null,
@@ -74,6 +109,9 @@ final record AgentTaskExecutionResultPayload(
         payload.put("workerId", AgentRuntimeRedactor.redactText(workerId));
         if (completed != null) {
             payload.put("completed", completed);
+        }
+        if (runtimeStatus != null) {
+            payload.put("runtimeStatus", runtimeStatus);
         }
         if (finalAnswer != null) {
             payload.put("finalAnswer", AgentRuntimeRedactor.redactText(finalAnswer));

@@ -33,10 +33,12 @@ public class FeedbackService {
                             .build();
 
                     return feedbackLogRepository.save(feedbackLog)
-                            .doOnSuccess(savedFeedback -> {
-                                log.info("Фидбэк для requestId {} сохранен. Запуск асинхронного обработчика...", request.requestId());
-                                feedbackHandlerService.generateTrainingDataFromFeedback(savedFeedback);
-                            });
+                            .doOnNext(savedFeedback ->
+                                log.info("Фидбэк для requestId {} сохранен. Запуск асинхронного обработчика...", request.requestId())
+                            )
+                            .flatMap(savedFeedback -> feedbackHandlerService
+                                    .generateTrainingDataFromFeedback(savedFeedback)
+                                    .thenReturn(savedFeedback));
                 })
                 .then();
     }

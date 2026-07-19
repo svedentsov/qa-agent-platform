@@ -29,50 +29,50 @@ public class AgentVerificationEvidenceFreshnessService {
     public AgentVerificationEvidence notRun(String subjectType, String subjectId, AgentContextReferences references) {
         String referenceSetHash = references == null ? "" : references.referenceSetHash();
         return new AgentVerificationEvidence(
-                "evidence-not-run-" + shortHash(subjectType + "|" + subjectId + "|" + referenceSetHash),
-                AgentVerificationEvidenceStatus.NOT_RUN,
-                subjectType,
-                subjectId,
-                "request",
-                referenceSetHash,
-                "",
-                "verification-not-run",
-                referenceIds(references),
-                Instant.now(),
-                Instant.now()
+            "evidence-not-run-" + shortHash(subjectType + "|" + subjectId + "|" + referenceSetHash),
+            AgentVerificationEvidenceStatus.NOT_RUN,
+            subjectType,
+            subjectId,
+            "request",
+            referenceSetHash,
+            "",
+            "verification-not-run",
+            referenceIds(references),
+            Instant.now(),
+            Instant.now()
         );
     }
 
     public AgentVerificationEvidence recordFresh(
-            String subjectType,
-            String subjectId,
-            String subjectVersion,
-            AgentContextReferences references,
-            Map<String, Object> verificationSummary
+        String subjectType,
+        String subjectId,
+        String subjectVersion,
+        AgentContextReferences references,
+        Map<String, Object> verificationSummary
     ) {
         String referenceSetHash = references == null ? "" : references.referenceSetHash();
         String verificationHash = sha256(subjectType + "|" + subjectId + "|" + subjectVersion + "|" + referenceSetHash + "|" + safeSummary(verificationSummary));
         Instant now = Instant.now();
         return new AgentVerificationEvidence(
-                "evidence-" + verificationHash.substring(0, 16),
-                AgentVerificationEvidenceStatus.FRESH,
-                subjectType,
-                subjectId,
-                subjectVersion,
-                referenceSetHash,
-                verificationHash,
-                "",
-                referenceIds(references),
-                now,
-                now
+            "evidence-" + verificationHash.substring(0, 16),
+            AgentVerificationEvidenceStatus.FRESH,
+            subjectType,
+            subjectId,
+            subjectVersion,
+            referenceSetHash,
+            verificationHash,
+            "",
+            referenceIds(references),
+            now,
+            now
         );
     }
 
     public AgentVerificationEvidence markStale(
-            AgentVerificationEvidence evidence,
-            String mutationType,
-            String mutatedSubjectId,
-            String newReferenceSetHash
+        AgentVerificationEvidence evidence,
+        String mutationType,
+        String mutatedSubjectId,
+        String newReferenceSetHash
     ) {
         if (evidence == null) {
             return notRun("turn", "unknown", AgentContextReferences.empty());
@@ -85,23 +85,23 @@ public class AgentVerificationEvidenceFreshnessService {
             return evidence;
         }
         return new AgentVerificationEvidence(
-                evidence.evidenceId(),
-                AgentVerificationEvidenceStatus.STALE,
-                evidence.subjectType(),
-                evidence.subjectId(),
-                evidence.subjectVersion(),
-                evidence.referenceSetHash(),
-                evidence.verificationHash(),
-                reason,
-                evidence.relatedReferenceIds(),
-                evidence.createdAt(),
-                Instant.now()
+            evidence.evidenceId(),
+            AgentVerificationEvidenceStatus.STALE,
+            evidence.subjectType(),
+            evidence.subjectId(),
+            evidence.subjectVersion(),
+            evidence.referenceSetHash(),
+            evidence.verificationHash(),
+            reason,
+            evidence.relatedReferenceIds(),
+            evidence.createdAt(),
+            Instant.now()
         );
     }
 
     public AgentVerificationEvidence markContextVersionBumped(
-            AgentVerificationEvidence evidence,
-            AgentContextReferences newReferences
+        AgentVerificationEvidence evidence,
+        AgentContextReferences newReferences
     ) {
         String newHash = newReferences == null ? "" : newReferences.referenceSetHash();
         return markStale(evidence, MUTATION_CONTEXT_VERSION_BUMP, evidence == null ? null : evidence.subjectId(), newHash);
@@ -109,30 +109,30 @@ public class AgentVerificationEvidenceFreshnessService {
 
     public Map<String, Object> finalAnswerReference(AgentVerificationEvidence evidence) {
         AgentVerificationEvidence safeEvidence = evidence == null
-                ? notRun("turn", "unknown", AgentContextReferences.empty())
-                : evidence;
+            ? notRun("turn", "unknown", AgentContextReferences.empty())
+            : evidence;
         return AgentVerificationEvidenceFinalAnswerReference.from(safeEvidence).toMap();
     }
 
     private String staleReason(
-            AgentVerificationEvidence evidence,
-            String mutationType,
-            String mutatedSubjectId,
-            String newReferenceSetHash
+        AgentVerificationEvidence evidence,
+        String mutationType,
+        String mutatedSubjectId,
+        String newReferenceSetHash
     ) {
         String normalizedMutation = mutationType == null ? "" : mutationType.trim();
         if (MUTATION_CONTEXT_VERSION_BUMP.equals(normalizedMutation)
-                && newReferenceSetHash != null
-                && !newReferenceSetHash.isBlank()
-                && !Objects.equals(evidence.referenceSetHash(), newReferenceSetHash)) {
+            && newReferenceSetHash != null
+            && !newReferenceSetHash.isBlank()
+            && !Objects.equals(evidence.referenceSetHash(), newReferenceSetHash)) {
             return "context-reference-set-changed";
         }
         if (MUTATION_FILE_EDIT.equals(normalizedMutation)
-                && evidence.relatedReferenceIds().stream().anyMatch(referenceId -> contains(referenceId, mutatedSubjectId))) {
+            && evidence.relatedReferenceIds().stream().anyMatch(referenceId -> contains(referenceId, mutatedSubjectId))) {
             return "referenced-file-changed";
         }
         if (MUTATION_TASK_RETRY.equals(normalizedMutation)
-                && (mutatedSubjectId == null || mutatedSubjectId.isBlank() || evidence.subjectId().equals(mutatedSubjectId))) {
+            && (mutatedSubjectId == null || mutatedSubjectId.isBlank() || evidence.subjectId().equals(mutatedSubjectId))) {
             return "task-retried-after-verification";
         }
         return "";
@@ -147,8 +147,8 @@ public class AgentVerificationEvidenceFreshnessService {
             return List.of();
         }
         return references.references().stream()
-                .map(reference -> reference.referenceId() + ":" + reference.sourceId())
-                .toList();
+            .map(reference -> reference.referenceId() + ":" + reference.sourceId())
+            .toList();
     }
 
     private String safeSummary(Map<String, Object> summary) {
@@ -156,10 +156,10 @@ public class AgentVerificationEvidenceFreshnessService {
             return "{}";
         }
         return summary.entrySet().stream()
-                .sorted(Map.Entry.comparingByKey())
-                .map(entry -> entry.getKey() + "=" + summaryValue(entry.getValue()))
-                .toList()
-                .toString();
+            .sorted(Map.Entry.comparingByKey())
+            .map(entry -> entry.getKey() + "=" + summaryValue(entry.getValue()))
+            .toList()
+            .toString();
     }
 
     private String summaryValue(Object value) {

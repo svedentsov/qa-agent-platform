@@ -40,10 +40,10 @@ public class AgentApprovalModeSafety {
      * показывает, что пользовательский или конфигурационный ввод был небезопасным или неизвестным.</p>
      */
     public record ApprovalModeDecision(
-            String effectiveMode,
-            boolean requiresManualApproval,
-            boolean warning,
-            String reason
+        String effectiveMode,
+        boolean requiresManualApproval,
+        boolean warning,
+        String reason
     ) {
     }
 }

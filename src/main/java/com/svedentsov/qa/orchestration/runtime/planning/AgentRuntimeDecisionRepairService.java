@@ -13,11 +13,11 @@ import com.svedentsov.qa.orchestration.runtime.AgentContextReferences;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeObservation;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeState;
 import com.svedentsov.qa.orchestration.runtime.AgentTurnContextBuilder;
-import com.svedentsov.qa.orchestration.runtime.provider.AgentRuntimeProviderToolCallAdapter;
 import com.svedentsov.qa.shared.util.JsonExtractorUtil;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -35,18 +35,24 @@ import java.util.regex.Pattern;
 final class AgentRuntimeDecisionRepairService {
 
     private static final int RAW_RESPONSE_PREVIEW_LIMIT = 500;
+    private static final String SAFE_CLARIFICATION_ANSWER =
+            "Уточните, пожалуйста, недостающие параметры запроса, чтобы действие можно было выполнить безопасно.";
     private static final Pattern LATIN_PHRASE_PATTERN =
             Pattern.compile("\\b[A-Za-z][A-Za-z0-9+.#_-]*(?:\\s+[A-Za-z][A-Za-z0-9+.#_-]*)+\\b");
+    private static final Pattern EXPLICIT_ASCII_OUTPUT_FIELD_PATTERN = Pattern.compile(
+            "\\b([A-Z][A-Z0-9_]{1,31})\\s*[=:]\\s*<[^>\\r\\n]+>"
+    );
 
     private final ObjectMapper objectMapper;
     private final JsonExtractorUtil jsonExtractorUtil;
     private final AgentRuntimePlannerDecisionMapper decisionMapper;
-    private final AgentRuntimeProviderToolCallAdapter providerToolCallAdapter;
+    private final AgentRuntimeProviderDecisionAdapter providerDecisionAdapter;
 
     AgentRuntimeDecisionRepairService(
             ObjectMapper objectMapper,
             JsonExtractorUtil jsonExtractorUtil,
-            AgentRuntimePlannerDecisionMapper decisionMapper
+            AgentRuntimePlannerDecisionMapper decisionMapper,
+            AgentRuntimeProviderDecisionAdapter providerDecisionAdapter
     ) {
         this.objectMapper = objectMapper == null ? new ObjectMapper() : objectMapper;
         this.jsonExtractorUtil = jsonExtractorUtil == null
@@ -55,7 +61,10 @@ final class AgentRuntimeDecisionRepairService {
         this.decisionMapper = decisionMapper == null
                 ? new AgentRuntimePlannerDecisionMapper(new AgentRuntimePlannerCapabilityLookup())
                 : decisionMapper;
-        this.providerToolCallAdapter = new AgentRuntimeProviderToolCallAdapter(this.objectMapper);
+        this.providerDecisionAdapter = java.util.Objects.requireNonNull(
+                providerDecisionAdapter,
+                "providerDecisionAdapter"
+        );
     }
 
     AgentRuntimeDecision parseDecision(String response, AgentRuntimeState state) {
@@ -84,7 +93,11 @@ final class AgentRuntimeDecisionRepairService {
                         ).toMap()
                 );
             }
-            AgentRuntimePlannerDecisionDto dto = providerToolCallAdapter.providerNativeDecision(root);
+            AgentRuntimeDecision clarification = clarificationDecisionOrNull(root);
+            if (clarification != null) {
+                return clarification;
+            }
+            AgentRuntimePlannerDecisionDto dto = providerDecisionAdapter.adapt(root);
             if (dto == null) {
                 dto = aliasedDecisionTypeOrNull(root);
             }
@@ -125,6 +138,28 @@ final class AgentRuntimeDecisionRepairService {
                 firstText(root, "target"),
                 objectMap(root.get("arguments")),
                 firstText(root, "rationale", "reason")
+        );
+    }
+
+    private AgentRuntimeDecision clarificationDecisionOrNull(JsonNode root) {
+        String rawType = firstText(
+                root,
+                "type",
+                "decisionType",
+                "decision_type",
+                "actionType",
+                "action_type",
+                "action"
+        );
+        String normalized = rawType.trim().toUpperCase(Locale.ROOT).replace('-', '_').replace(' ', '_');
+        if (!"ASK_CLARIFICATION".equals(normalized)) {
+            return null;
+        }
+        return new AgentRuntimeDecision(
+                AgentRuntimeDecisionType.CONTROLLED_STOP,
+                null,
+                Map.of("answer", SAFE_CLARIFICATION_ANSWER, "clarification", true),
+                "Планировщик запросил уточнение; инструментальное действие не выполнялось."
         );
     }
 
@@ -282,13 +317,7 @@ final class AgentRuntimeDecisionRepairService {
     }
 
     private boolean hasProviderToolMarker(JsonNode node) {
-        return node != null
-                && node.isObject()
-                && (node.has("tool_calls")
-                || node.has("toolCalls")
-                || node.has("function_call")
-                || node.has("functionCall")
-                || node.has("function"));
+        return providerDecisionAdapter.supports(node);
     }
 
     private boolean hasActionField(JsonNode node) {
@@ -392,7 +421,9 @@ final class AgentRuntimeDecisionRepairService {
         if (requiresReferencedSourceEvidence(query, state) && !hasReferencedSourceEvidenceObservation(state)) {
             return "MISSING_CONTEXT_EVIDENCE";
         }
-        if (queryNeedsCyrillicAnswer(query) && !containsCyrillic(answer)) {
+        if (queryNeedsCyrillicAnswer(query)
+                && !containsCyrillic(answer)
+                && !matchesExplicitAsciiOutputTemplate(query, answer)) {
             return "LANGUAGE_MISMATCH";
         }
         if (asksForOneSentence(query) && sentenceCount(answer) > 2) {
@@ -525,6 +556,35 @@ final class AgentRuntimeDecisionRepairService {
                 && !normalized.contains("answer in english");
     }
 
+    /**
+     * A Cyrillic instruction can intentionally require an ASCII-only extractive result, for
+     * example {@code MARKER=<literal>} and {@code OWNER=<name>}. Treat that as a language match
+     * only when every explicit field from the user's template is present at the start of its own
+     * answer line; unrelated English prose remains rejected by the normal language guard.
+     */
+    private boolean matchesExplicitAsciiOutputTemplate(String query, String answer) {
+        if (!hasNonBlank(query) || !hasNonBlank(answer)) {
+            return false;
+        }
+        Matcher matcher = EXPLICIT_ASCII_OUTPUT_FIELD_PATTERN.matcher(query);
+        LinkedHashSet<String> requiredFields = new LinkedHashSet<>();
+        while (matcher.find()) {
+            requiredFields.add(matcher.group(1));
+        }
+        if (requiredFields.isEmpty()) {
+            return false;
+        }
+        for (String field : requiredFields) {
+            Pattern answerField = Pattern.compile(
+                    "(?m)^\\s*" + Pattern.quote(field) + "\\s*[=:]"
+            );
+            if (!answerField.matcher(answer).find()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private boolean asksForOneSentence(String query) {
         String normalized = query.toLowerCase(Locale.ROOT);
         return normalized.contains("одним предложением")
@@ -653,8 +713,7 @@ final class AgentRuntimeDecisionRepairService {
                 || value.contains("}")
                 || value.contains("[")
                 || value.contains("]")
-                || normalized.contains("tool_calls")
-                || normalized.contains("function_call")
+                || AgentRuntimeProviderDecisionAdapter.containsSerializedToolCall(value)
                 || normalized.contains("\"type\"")
                 || normalized.contains("final_answer")
                 || normalized.contains("capability_search")

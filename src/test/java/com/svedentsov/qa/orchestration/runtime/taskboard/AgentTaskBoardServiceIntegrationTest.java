@@ -18,6 +18,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import reactor.core.publisher.Mono;
+import reactor.core.publisher.Flux;
 import reactor.test.StepVerifier;
 
 import java.time.Duration;
@@ -30,7 +31,12 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @DataR2dbcTest
-@Import({AgentTaskBoardService.class, DataR2dbcSliceSupportConfig.class})
+@Import({
+        AgentTaskBoardService.class,
+        DataR2dbcSliceSupportConfig.class,
+        com.svedentsov.qa.orchestration.determinism.SystemOrchestrationTimeSource.class,
+        com.svedentsov.qa.orchestration.determinism.SystemOrchestrationIdSource.class
+})
 @Testcontainers(disabledWithoutDocker = true)
 class AgentTaskBoardServiceIntegrationTest {
 
@@ -94,6 +100,7 @@ class AgentTaskBoardServiceIntegrationTest {
                     input_payload TEXT,
                     result_payload TEXT,
                     failure_count INTEGER NOT NULL DEFAULT 0,
+                    claim_version BIGINT NOT NULL DEFAULT 0,
                     blocked_reason TEXT,
                     trace_id VARCHAR(160),
                     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
@@ -107,9 +114,12 @@ class AgentTaskBoardServiceIntegrationTest {
                     worker_id VARCHAR(160) NOT NULL,
                     claimed_at TIMESTAMP WITH TIME ZONE NOT NULL,
                     heartbeat_at TIMESTAMP WITH TIME ZONE NOT NULL,
-                    expires_at TIMESTAMP WITH TIME ZONE NOT NULL
+                    expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+                    fencing_token BIGINT NOT NULL DEFAULT 0
                 );
                 """).then().block();
+        databaseClient.sql("ALTER TABLE agent_runtime_tasks ADD COLUMN IF NOT EXISTS claim_version BIGINT NOT NULL DEFAULT 0").then().block();
+        databaseClient.sql("ALTER TABLE agent_runtime_task_leases ADD COLUMN IF NOT EXISTS fencing_token BIGINT NOT NULL DEFAULT 0").then().block();
         databaseClient.sql("DELETE FROM agent_runtime_task_leases").then().block();
         databaseClient.sql("DELETE FROM agent_runtime_tasks").then().block();
         databaseClient.sql("DELETE FROM agent_runtime_task_boards").then().block();
@@ -244,6 +254,83 @@ class AgentTaskBoardServiceIntegrationTest {
                 .verifyComplete();
 
         StepVerifier.create(leaseRepository.findById(taskId.get()))
+                .verifyComplete();
+    }
+
+    @Test
+    void staleWorkerCannotCompleteNewClaimGenerationEvenWithSameWorkerId() {
+        AtomicReference<Long> staleToken = new AtomicReference<>();
+        AtomicReference<Long> currentToken = new AtomicReference<>();
+
+        Mono<AgentTask> flow = service.createBoard(boardRequest())
+                .flatMap(board -> service.enqueueTask(taskRequest(board.getId())).thenReturn(board))
+                .flatMap(board -> service.claimNext(board.getId(), "worker-same", Duration.ofMillis(1))
+                        .flatMap(first -> {
+                            staleToken.set(first.lease().getFencingToken());
+                            return service.reclaimStaleLeases(Instant.now().plusSeconds(5)).then(Mono.just(board));
+                        })
+                        .flatMap(reclaimedBoard -> service.claimNext(
+                                reclaimedBoard.getId(), "worker-same", Duration.ofSeconds(30)))
+                        .flatMap(second -> {
+                            currentToken.set(second.lease().getFencingToken());
+                            assertThat(currentToken.get()).isGreaterThan(staleToken.get());
+                            return service.complete(
+                                            second.task().getId(), "worker-same", staleToken.get(), Map.of("stale", true))
+                                    .then(Mono.<AgentTask>error(new AssertionError("stale fencing token was accepted")))
+                                    .onErrorResume(IllegalStateException.class, ignored -> service.complete(
+                                            second.task().getId(), "worker-same", currentToken.get(), Map.of("ok", true)));
+                        }));
+
+        StepVerifier.create(flow)
+                .assertNext(task -> assertThat(task.getStatus()).isEqualTo(AgentTaskStatus.SUCCEEDED))
+                .verifyComplete();
+    }
+
+    @Test
+    void fiftyConcurrentWorkersProduceExactlyOneClaim() {
+        Mono<java.util.List<AgentTaskClaim>> claims = service.createBoard(boardRequest())
+                .flatMap(board -> service.enqueueTask(taskRequest(board.getId())).thenReturn(board))
+                .flatMapMany(board -> Flux.range(0, 50)
+                        .flatMap(index -> service.claimNext(
+                                board.getId(), "worker-" + index, Duration.ofSeconds(30)), 50))
+                .collectList();
+
+        StepVerifier.create(claims)
+                .assertNext(result -> {
+                    assertThat(result).hasSize(1);
+                    assertThat(result.getFirst().lease().getFencingToken()).isEqualTo(1L);
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void staleLeaseCannotRequeueTerminalTask() {
+        AtomicReference<UUID> taskId = new AtomicReference<>();
+        AtomicReference<Long> token = new AtomicReference<>();
+
+        Mono<AgentTask> flow = service.createBoard(boardRequest())
+                .flatMap(board -> service.enqueueTask(taskRequest(board.getId()))
+                        .then(service.claimNext(board.getId(), "worker-terminal", Duration.ofSeconds(30))))
+                .flatMap(claim -> {
+                    taskId.set(claim.task().getId());
+                    token.set(claim.lease().getFencingToken());
+                    return service.complete(taskId.get(), "worker-terminal", token.get(), Map.of("ok", true));
+                })
+                .flatMap(completed -> {
+                    AgentTaskLease stale = new AgentTaskLease();
+                    stale.setTaskId(taskId.get());
+                    stale.setWorkerId("stale-worker");
+                    stale.setClaimedAt(Instant.now().minusSeconds(10));
+                    stale.setHeartbeatAt(Instant.now().minusSeconds(10));
+                    stale.setExpiresAt(Instant.now().minusSeconds(5));
+                    stale.setFencingToken(token.get());
+                    return leaseRepository.save(stale)
+                            .thenMany(service.reclaimStaleLeases(Instant.now()))
+                            .then(taskRepository.findById(taskId.get()));
+                });
+
+        StepVerifier.create(flow)
+                .assertNext(task -> assertThat(task.getStatus()).isEqualTo(AgentTaskStatus.SUCCEEDED))
                 .verifyComplete();
     }
 

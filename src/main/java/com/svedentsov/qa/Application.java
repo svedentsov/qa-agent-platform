@@ -1,12 +1,15 @@
 package com.svedentsov.qa;
 
 import com.svedentsov.qa.agent.config.*;
+import com.svedentsov.qa.agent.orchestration.security.WorkflowAclProperties;
 import com.svedentsov.qa.crawler.confluence.ConfluenceProperties;
 import com.svedentsov.qa.agenttesting.agent.config.AiAgentTestingExecutionProperties;
 import com.svedentsov.qa.evaluation.EvaluationProperties;
 import com.svedentsov.qa.ingestion.IngestionProperties;
 import com.svedentsov.qa.optimization.IndexOptimizerProperties;
 import com.svedentsov.qa.orchestration.config.AgentWorkflowProperties;
+import com.svedentsov.qa.orchestration.config.AgentArtifactStoreProperties;
+import com.svedentsov.qa.orchestration.config.AssistantEventStreamProperties;
 import com.svedentsov.qa.orchestration.doctor.AgentDoctorProperties;
 import com.svedentsov.qa.orchestration.memory.AgentExperienceMemoryProperties;
 import com.svedentsov.qa.orchestration.runtime.learning.AgentLearningProperties;
@@ -22,7 +25,6 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.cache.annotation.EnableCaching;
-import org.springframework.data.r2dbc.repository.config.EnableR2dbcRepositories;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
@@ -30,7 +32,6 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableCaching
 @EnableAsync
 @EnableScheduling
-@EnableR2dbcRepositories(basePackages = {"com.svedentsov.qa"})
 @EnableConfigurationProperties({
         AppProperties.class,
         ExecutorProperties.class,
@@ -53,6 +54,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
         KnowledgeDomainProperties.class,
         QuotaProperties.class,
         AgentWorkflowProperties.class,
+        AgentArtifactStoreProperties.class,
+        AssistantEventStreamProperties.class,
         AgentDoctorProperties.class,
         AgentExperienceMemoryProperties.class,
         AgentLearningProperties.class,
@@ -61,7 +64,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
         FileManagerProperties.class,
         GitHubProperties.class,
         RateLimitingProperties.class,
-        AccessibilityScannerProperties.class})
+        AccessibilityScannerProperties.class,
+        WorkflowAclProperties.class})
 public class Application {
     public static void main(String[] args) {
         SpringApplication.run(Application.class, args);

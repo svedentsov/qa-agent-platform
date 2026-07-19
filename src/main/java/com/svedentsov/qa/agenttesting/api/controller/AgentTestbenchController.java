@@ -1,5 +1,7 @@
 package com.svedentsov.qa.agenttesting.api.controller;
 
+import com.svedentsov.qa.tms.infrastructure.security.CurrentUser;
+
 import com.svedentsov.qa.agenttesting.api.dto.AgentTestbenchDtos.AgentCatalogGroupDto;
 import com.svedentsov.qa.agenttesting.api.dto.AgentTestbenchDtos.BaselineApproveRequest;
 import com.svedentsov.qa.agenttesting.api.dto.AgentTestbenchDtos.BaselineDto;
@@ -86,10 +88,10 @@ public class AgentTestbenchController {
     @Operation(summary = "Создать и запустить прогон")
     public Mono<ResponseEntity<TestbenchRunDto>> createRun(
             @RequestBody RunCreateRequest request,
-            @RequestHeader(value = "X-User-Id", required = true) String userId
+            @CurrentUser String userId
     ) {
         return testbenchService.createRun(request, userId)
-                .doOnNext(run -> testbenchService.executeRunAsync(run.runId()))
+                .flatMap(run -> testbenchService.executeRunAsync(run.runId()).thenReturn(run))
                 .map(run -> ResponseEntity.accepted().body(run));
     }
 
@@ -115,7 +117,7 @@ public class AgentTestbenchController {
     @Operation(summary = "Создать и запустить набор сценариев")
     public Mono<ResponseEntity<RunSetResponse>> createRunSet(
             @RequestBody RunSetCreateRequest request,
-            @RequestHeader(value = "X-User-Id", required = true) String userId
+            @CurrentUser String userId
     ) {
         return testbenchService.createRunSet(request, userId)
                 .map(response -> ResponseEntity.accepted().body(response));
@@ -131,7 +133,7 @@ public class AgentTestbenchController {
     @Operation(summary = "Утвердить базовую версию для успешного прогона")
     public Mono<BaselineDto> approveBaseline(
             @RequestBody BaselineApproveRequest request,
-            @RequestHeader(value = "X-User-Id", required = true) String userId
+            @CurrentUser String userId
     ) {
         return testbenchService.approveBaseline(request.runId(), userId);
     }

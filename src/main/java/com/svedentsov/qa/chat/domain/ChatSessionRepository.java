@@ -21,7 +21,7 @@ public interface ChatSessionRepository extends ReactiveCrudRepository<ChatSessio
                 FROM chat_sessions cs
                 LEFT JOIN LATERAL (
                     SELECT cm.created_at AS last_message_created_at
-                    FROM chat_messages cm
+                    FROM agent_active_chat_messages cm
                     WHERE cm.session_id = cs.session_id
                     ORDER BY cm.created_at DESC
                     LIMIT 1
@@ -45,7 +45,7 @@ public interface ChatSessionRepository extends ReactiveCrudRepository<ChatSessio
                 FROM chat_sessions cs
                 LEFT JOIN LATERAL (
                     SELECT cm.created_at AS last_message_created_at
-                    FROM chat_messages cm
+                    FROM agent_active_chat_messages cm
                     WHERE cm.session_id = cs.session_id
                     ORDER BY cm.created_at DESC
                     LIMIT 1
@@ -53,7 +53,7 @@ public interface ChatSessionRepository extends ReactiveCrudRepository<ChatSessio
                 WHERE cs.user_name = :userName AND cs.session_id IN (
                     SELECT session_id FROM chat_sessions WHERE user_name = :userName AND name_tsv @@ to_tsquery('public.russian_nostop', :tsQuery)
                     UNION
-                    SELECT session_id FROM chat_messages WHERE session_id IN (SELECT session_id FROM chat_sessions WHERE user_name = :userName) AND content_tsv @@ to_tsquery('public.russian_nostop', :tsQuery)
+                    SELECT session_id FROM agent_active_chat_messages WHERE session_id IN (SELECT session_id FROM chat_sessions WHERE user_name = :userName) AND content_tsv @@ to_tsquery('public.russian_nostop', :tsQuery)
                 )
                 ORDER BY COALESCE(cs.pinned, FALSE) DESC,
                          COALESCE(lm.last_message_created_at, cs.created_at, cs.updated_at) DESC,

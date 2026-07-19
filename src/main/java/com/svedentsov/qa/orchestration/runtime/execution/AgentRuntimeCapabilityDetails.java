@@ -30,7 +30,9 @@ public record AgentRuntimeCapabilityDetails(AgentCapability capability, boolean 
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("name", redact(capability.name()));
         details.put("type", capability.type().name());
-        details.put("description", redact(capability.description()));
+        details.put("description", redact(includeDescriptionFields
+                ? capability.description()
+                : compact(capability.description(), 160)));
         details.put("requiresApproval", capability.requiresApproval());
         details.put("available", capability.availability().isAvailable());
         details.put("coreVisible", capability.coreVisible());
@@ -49,6 +51,16 @@ public record AgentRuntimeCapabilityDetails(AgentCapability capability, boolean 
 
     private static String redact(String value) {
         return AgentRuntimeRedactor.redactText(value);
+    }
+
+    private static String compact(String value, int maxCodePoints) {
+        String normalized = value == null
+                ? ""
+                : value.replaceAll("[\\r\\n\\t]+", " ").replaceAll("\\s+", " ").trim();
+        if (normalized.codePointCount(0, normalized.length()) <= maxCodePoints) {
+            return normalized;
+        }
+        return normalized.substring(0, normalized.offsetByCodePoints(0, maxCodePoints)) + "…";
     }
 
     private static String redactNullable(String value) {

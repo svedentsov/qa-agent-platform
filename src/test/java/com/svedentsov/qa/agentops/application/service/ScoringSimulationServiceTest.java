@@ -46,6 +46,8 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static com.svedentsov.qa.agentops.application.service.AgentOpsActorTestFixture.ACTOR_ID;
+import static com.svedentsov.qa.agentops.application.service.AgentOpsActorTestFixture.authenticatedActorResolver;
 
 @ExtendWith(MockitoExtension.class)
 class ScoringSimulationServiceTest {
@@ -109,7 +111,8 @@ class ScoringSimulationServiceTest {
                 runSignalValueRepository,
                 sourceDataCollectionService,
                 jsonService,
-                formulaScoringService()
+                formulaScoringService(),
+                authenticatedActorResolver()
         );
     }
 
@@ -191,7 +194,7 @@ class ScoringSimulationServiceTest {
         when(scoringEngine.calculate(eq(versionId), eq(resolvedRules), eq(request.metricValues()), any(), any()))
                 .thenReturn(scoringResult);
         when(responseMapper.map(version, scoringResult, null)).thenReturn(response);
-        when(validationRunService.recordSimulation(versionId, response, "qa-owner")).thenReturn(Mono.empty());
+        when(validationRunService.recordSimulation(versionId, response, ACTOR_ID)).thenReturn(Mono.empty());
 
         ScoringSimulationResponse actual = service.simulate(versionId, request).block();
 
@@ -291,7 +294,7 @@ class ScoringSimulationServiceTest {
         when(scoringEngine.calculateGrouped(eq(versionId), eq(resolvedGroupRules), eq(resolvedRules), eq(request.metricValues()), any(), any()))
                 .thenReturn(scoringResult);
         when(responseMapper.map(version, scoringResult, null)).thenReturn(response);
-        when(validationRunService.recordSimulation(versionId, response, "qa-owner")).thenReturn(Mono.empty());
+        when(validationRunService.recordSimulation(versionId, response, ACTOR_ID)).thenReturn(Mono.empty());
 
         ScoringSimulationResponse actual = service.simulate(versionId, request).block();
 
@@ -401,7 +404,7 @@ class ScoringSimulationServiceTest {
                                     .build()))
                             .build();
                 });
-        when(validationRunService.recordSimulation(eq(versionId), any(), isNull())).thenReturn(Mono.empty());
+        when(validationRunService.recordSimulation(eq(versionId), any(), eq(ACTOR_ID))).thenReturn(Mono.empty());
 
         ScoringSimulationResponse actual = service.simulate(versionId, request).block();
 
@@ -477,7 +480,7 @@ class ScoringSimulationServiceTest {
         when(scoringEngine.calculate(eq(versionId), eq(List.of(rule)), eq(collectedValues), any(), any()))
                 .thenReturn(scoringResult);
         when(responseMapper.map(version, scoringResult, runId)).thenReturn(response);
-        when(validationRunService.recordSimulation(versionId, response, "formula-lab")).thenReturn(Mono.empty());
+        when(validationRunService.recordSimulation(versionId, response, ACTOR_ID)).thenReturn(Mono.empty());
 
         ScoringSimulationResponse actual = service.simulate(versionId, request).block();
 

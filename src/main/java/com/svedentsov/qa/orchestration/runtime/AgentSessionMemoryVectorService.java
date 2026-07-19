@@ -1,9 +1,8 @@
 package com.svedentsov.qa.orchestration.runtime;
 
-import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
-
 import com.svedentsov.qa.chat.domain.model.ChatMessage;
 import com.svedentsov.qa.optimization.VectorStoreRepository;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
 import com.svedentsov.qa.rag.retrieval.search.VectorSearchService;
 import com.svedentsov.qa.shared.caching.VectorCacheService;
 import lombok.RequiredArgsConstructor;
@@ -16,11 +15,7 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 
 /**
  * Индексирует и ищет память агентского режима в области сессии в векторном хранилище.
@@ -44,6 +39,7 @@ public class AgentSessionMemoryVectorService {
     private final VectorStore vectorStore;
     private final VectorStoreRepository vectorStoreRepository;
     private final VectorCacheService vectorCacheService;
+    private final OrchestrationBackgroundProcessSupervisor backgroundSupervisor;
 
     public Mono<List<AgentSessionMemoryVectorMatch>> search(UUID sessionId, String query, String role, int limit) {
         if (sessionId == null || !hasText(query)) {
@@ -51,17 +47,17 @@ public class AgentSessionMemoryVectorService {
         }
         int safeLimit = Math.max(1, Math.min(MAX_SEARCH_RESULTS, limit));
         return vectorSearchService.search(
-                        List.of(query.trim()),
-                        safeLimit,
-                        SIMILARITY_THRESHOLD,
-                        sessionMemoryFilter(sessionId, role),
-                        null
-                )
-                .map(documents -> documents.stream()
-                        .map(this::toMatch)
-                        .filter(match -> match != null)
-                        .limit(safeLimit)
-                        .toList());
+                List.of(query.trim()),
+                safeLimit,
+                SIMILARITY_THRESHOLD,
+                sessionMemoryFilter(sessionId, role),
+                null
+            )
+            .map(documents -> documents.stream()
+                .map(this::toMatch)
+                .filter(match -> match != null)
+                .limit(safeLimit)
+                .toList());
     }
 
     public void indexMessagesAsync(List<ChatMessage> messages) {
@@ -69,43 +65,39 @@ public class AgentSessionMemoryVectorService {
         if (indexableMessages.isEmpty()) {
             return;
         }
-        indexMessages(indexableMessages)
-                .subscribe(
-                        ignored -> {
-                        },
-                        error -> log.warn(
-                                "Не удалось индексировать векторную память сессии агента: {}",
-                                AgentRuntimeLogSanitizer.errorSummary(error)
-                        )
-                );
+        backgroundSupervisor.launch("session-memory-index", indexMessages(indexableMessages));
     }
 
-    Mono<Void> indexMessages(List<ChatMessage> messages) {
+    /**
+     * Reactive indexing boundary for durable projection consumers. The returned work is cold and
+     * must be composed by the caller; this method never subscribes on its own.
+     */
+    public Mono<Void> indexMessages(List<ChatMessage> messages) {
         List<Document> documents = indexableMessages(messages).stream()
-                .map(this::toDocument)
-                .toList();
+            .map(this::toDocument)
+            .toList();
         if (documents.isEmpty()) {
             return Mono.empty();
         }
         List<String> documentIds = documents.stream()
-                .map(document -> AgentRuntimeDecisionArgumentsSnapshot.stringValueOrNull(
-                        document.getMetadata().get("documentId")
-                ))
-                .filter(this::hasText)
-                .distinct()
-                .toList();
+            .map(document -> AgentRuntimeDecisionArgumentsSnapshot.stringValueOrNull(
+                document.getMetadata().get("documentId")
+            ))
+            .filter(this::hasText)
+            .distinct()
+            .toList();
         return vectorStoreRepository.deleteByDocumentIds(documentIds)
-                .thenMany(Flux.fromIterable(documents)
-                        .concatMap(document -> Mono.fromRunnable(() -> vectorStore.add(List.of(document)))
-                                .subscribeOn(Schedulers.boundedElastic())))
-                .then(Mono.fromRunnable(vectorCacheService::evictAll));
+            .thenMany(Flux.fromIterable(documents)
+                .concatMap(document -> Mono.fromRunnable(() -> vectorStore.add(List.of(document)))
+                    .subscribeOn(Schedulers.boundedElastic())))
+            .then(Mono.fromRunnable(vectorCacheService::evictAll));
     }
 
     public Mono<Void> indexCuratedMemory(
-            UUID sessionId,
-            UUID candidateId,
-            String content,
-            Map<String, Object> additionalMetadata
+        UUID sessionId,
+        UUID candidateId,
+        String content,
+        Map<String, Object> additionalMetadata
     ) {
         if (sessionId == null || candidateId == null || !hasText(content)) {
             return Mono.empty();
@@ -129,8 +121,8 @@ public class AgentSessionMemoryVectorService {
         }
         Document document = new Document(candidateId.toString(), truncateForIndex(AgentRuntimeRedactor.redactText(content)), metadata);
         return vectorStoreRepository.deleteByDocumentIds(List.of(documentId))
-                .then(Mono.fromRunnable(() -> vectorStore.add(List.of(document))).subscribeOn(Schedulers.boundedElastic()))
-                .then(Mono.fromRunnable(vectorCacheService::evictAll));
+            .then(Mono.fromRunnable(() -> vectorStore.add(List.of(document))).subscribeOn(Schedulers.boundedElastic()))
+            .then(Mono.fromRunnable(vectorCacheService::evictAll));
     }
 
     public Mono<Void> removeCuratedMemory(UUID candidateId) {
@@ -138,7 +130,7 @@ public class AgentSessionMemoryVectorService {
             return Mono.empty();
         }
         return vectorStoreRepository.deleteByDocumentIds(List.of(curatedMemoryDocumentId(candidateId)))
-                .then(Mono.fromRunnable(vectorCacheService::evictAll));
+            .then(Mono.fromRunnable(vectorCacheService::evictAll));
     }
 
     private List<ChatMessage> indexableMessages(List<ChatMessage> messages) {
@@ -146,12 +138,12 @@ public class AgentSessionMemoryVectorService {
             return List.of();
         }
         return messages.stream()
-                .filter(message -> message != null)
-                .filter(message -> message.getId() != null)
-                .filter(message -> message.getSessionId() != null)
-                .filter(message -> message.getRole() != null)
-                .filter(message -> hasText(message.getContent()))
-                .toList();
+            .filter(message -> message != null)
+            .filter(message -> message.getId() != null)
+            .filter(message -> message.getSessionId() != null)
+            .filter(message -> message.getRole() != null)
+            .filter(message -> hasText(message.getContent()))
+            .toList();
     }
 
     private Document toDocument(ChatMessage message) {
@@ -173,11 +165,11 @@ public class AgentSessionMemoryVectorService {
 
     private Filter.Expression sessionMemoryFilter(UUID sessionId, String role) {
         Filter.Expression filter = and(
-                eq("doc_type", DOC_TYPE),
-                and(
-                        eq("sessionId", sessionId.toString()),
-                        eq("index_status", "INDEXED")
-                )
+            eq("doc_type", DOC_TYPE),
+            and(
+                eq("sessionId", sessionId.toString()),
+                eq("index_status", "INDEXED")
+            )
         );
         if (hasText(role)) {
             filter = and(filter, eq("role", role.trim().toUpperCase(Locale.ROOT)));
@@ -191,9 +183,9 @@ public class AgentSessionMemoryVectorService {
 
     private Filter.Expression eq(String key, Object value) {
         return new Filter.Expression(
-                Filter.ExpressionType.EQ,
-                new Filter.Key(key),
-                new Filter.Value(value)
+            Filter.ExpressionType.EQ,
+            new Filter.Key(key),
+            new Filter.Value(value)
         );
     }
 
@@ -203,18 +195,18 @@ public class AgentSessionMemoryVectorService {
         }
         Map<String, Object> metadata = document.getMetadata() == null ? Map.of() : document.getMetadata();
         String documentId = AgentRuntimeDecisionArgumentsSnapshot.firstNonBlank(
-                AgentRuntimeDecisionArgumentsSnapshot.stringValueOrNull(metadata.get("documentId")),
-                document.getId()
+            AgentRuntimeDecisionArgumentsSnapshot.stringValueOrNull(metadata.get("documentId")),
+            document.getId()
         );
         return new AgentSessionMemoryVectorMatch(
-                AgentRuntimeDecisionArgumentsSnapshot.stringValueOrNull(metadata.get("messageId")),
-                documentId == null ? "" : documentId,
-                AgentRuntimeDecisionArgumentsSnapshot.firstNonBlank(
-                        AgentRuntimeDecisionArgumentsSnapshot.stringValueOrNull(metadata.get("role")),
-                        "UNKNOWN"
-                ),
-                document.getText(),
-                doubleValue(metadata.get("score"))
+            AgentRuntimeDecisionArgumentsSnapshot.stringValueOrNull(metadata.get("messageId")),
+            documentId == null ? "" : documentId,
+            AgentRuntimeDecisionArgumentsSnapshot.firstNonBlank(
+                AgentRuntimeDecisionArgumentsSnapshot.stringValueOrNull(metadata.get("role")),
+                "UNKNOWN"
+            ),
+            document.getText(),
+            doubleValue(metadata.get("score"))
         );
     }
 

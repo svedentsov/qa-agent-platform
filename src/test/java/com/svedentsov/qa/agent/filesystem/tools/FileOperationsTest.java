@@ -1,6 +1,6 @@
 package com.svedentsov.qa.agent.filesystem.tools;
 
-import com.svedentsov.qa.orchestration.runtime.AgentSafePathValidator;
+import com.svedentsov.qa.assistant.contract.AssistantSafePathPolicy;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import reactor.test.StepVerifier;
@@ -52,7 +52,7 @@ class FileOperationsTest {
 
     private FileOperations fileOperations() throws ReflectiveOperationException, IOException {
         Files.createDirectories(projectRoot);
-        FileOperations operations = new FileOperations(new AgentSafePathValidator());
+        FileOperations operations = new FileOperations(new AssistantSafePathPolicy());
         Field projectBasePath = FileOperations.class.getDeclaredField("projectBasePath");
         projectBasePath.setAccessible(true);
         projectBasePath.set(operations, projectRoot.toString());

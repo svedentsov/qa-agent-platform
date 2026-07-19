@@ -2,9 +2,10 @@ package com.svedentsov.qa.orchestration.runtime.trajectory;
 
 import com.svedentsov.qa.orchestration.dto.InteractionMode;
 import com.svedentsov.qa.orchestration.runtime.AgentContextReferences;
-import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeImmutableMaps;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeStatus;
 import com.svedentsov.qa.orchestration.runtime.AgentTurnContextBuilder;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -58,11 +59,14 @@ final class AgentRuntimeTrajectoryArtifactFactory {
 
     private TrajectorySummary summarize(List<Map<String, Object>> trace) {
         String finalEvent = null;
-        boolean containsError = false;
+        boolean containsFailureSignal = false;
+        boolean containsUnrecoverableFailure = false;
         boolean fallback = false;
         boolean pendingApproval = false;
         boolean recoverable = false;
         boolean finalAnswer = false;
+        AgentRuntimeStatus explicitTerminalStatus = null;
+        AgentRuntimeStatus explicitTerminalFailureStatus = null;
         for (Map<String, Object> event : trace) {
             String name = eventName(event);
             if (name != null) {
@@ -72,22 +76,90 @@ final class AgentRuntimeTrajectoryArtifactFactory {
                 recoverable = recoverable || normalized.contains("recoverable_checkpoint");
                 finalAnswer = finalAnswer || normalized.contains("final");
             }
-            containsError = containsError || hasFailureSignal(name, event);
+            boolean failureSignal = hasFailureSignal(name, event);
+            containsFailureSignal = containsFailureSignal || failureSignal;
+            containsUnrecoverableFailure = containsUnrecoverableFailure
+                    || (failureSignal && !isRecoverableIntermediateFailure(name, event));
             pendingApproval = pendingApproval || hasPendingApprovalSignal(name, event);
+            AgentRuntimeStatus eventRuntimeStatus = terminalRuntimeStatus(event);
+            if (eventRuntimeStatus != null) {
+                explicitTerminalStatus = eventRuntimeStatus;
+                if (!eventRuntimeStatus.successful()) {
+                    explicitTerminalFailureStatus = eventRuntimeStatus;
+                }
+            }
         }
+        boolean recoveredIntermediateFailures = containsFailureSignal
+                && !containsUnrecoverableFailure
+                && explicitTerminalStatus == AgentRuntimeStatus.COMPLETED;
+        // containsError is the unresolved terminal error flag. Recovered repair history remains
+        // available in the redacted trace/native transcript without poisoning the final outcome.
+        boolean containsError = containsUnrecoverableFailure
+                || (containsFailureSignal && !recoveredIntermediateFailures);
         String status;
-        if (recoverable) {
+        if (explicitTerminalFailureStatus != null) {
+            status = explicitTerminalFailureStatus.name();
+        } else if (explicitTerminalStatus == AgentRuntimeStatus.COMPLETED && !containsUnrecoverableFailure) {
+            status = explicitTerminalStatus.name();
+        } else if (recoverable) {
             status = "RECOVERABLE_FAILURE";
+        } else if (containsError) {
+            status = "FAILED";
+        } else if (explicitTerminalStatus != null) {
+            status = explicitTerminalStatus.name();
         } else if (pendingApproval) {
             status = "PENDING_APPROVAL";
         } else if (fallback) {
             status = "FALLBACK";
-        } else if (containsError && !finalAnswer) {
-            status = "FAILED";
         } else {
             status = "COMPLETED";
         }
         return new TrajectorySummary(status, finalEvent, containsError, fallback, pendingApproval, recoverable, finalAnswer);
+    }
+
+    /**
+     * A planner repair is an internal retry checkpoint, not the terminal outcome of the turn.
+     * It is considered recovered only when the trace later carries the authoritative COMPLETED
+     * runtime status; otherwise its FAILURE observation remains an error signal.
+     */
+    private boolean isRecoverableIntermediateFailure(String eventName, Map<String, Object> event) {
+        Map<String, Object> details = mapValue(event == null ? null : event.get("details"));
+        Map<String, Object> nestedDetails = mapValue(details.get("details"));
+        boolean plannerRepair = "runtime_planner_repair".equals(normalize(details.get("capabilityName")))
+                || "planner_repair_committed".equals(normalize(eventName));
+        return plannerRepair && (isTrue(details.get("repairable")) || isTrue(nestedDetails.get("repairable")));
+    }
+
+    private boolean isTrue(Object value) {
+        return Boolean.TRUE.equals(value) || "true".equalsIgnoreCase(String.valueOf(value));
+    }
+
+    private AgentRuntimeStatus terminalRuntimeStatus(Map<String, Object> event) {
+        if (event == null || event.isEmpty()) {
+            return null;
+        }
+        Map<String, Object> details = mapValue(event.get("details"));
+        Map<String, Object> nestedDetails = mapValue(details.get("details"));
+        AgentRuntimeStatus status = runtimeStatus(event.get("runtimeStatus"));
+        if (status == null) {
+            status = runtimeStatus(details.get("runtimeStatus"));
+        }
+        if (status == null) {
+            status = runtimeStatus(nestedDetails.get("runtimeStatus"));
+        }
+        return status != null && status.terminal() ? status : null;
+    }
+
+    private AgentRuntimeStatus runtimeStatus(Object value) {
+        String normalized = stringValue(value);
+        if (normalized == null || normalized.isBlank()) {
+            return null;
+        }
+        try {
+            return AgentRuntimeStatus.valueOf(normalized.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ignored) {
+            return null;
+        }
     }
 
     private boolean hasFailureSignal(String eventName, Map<String, Object> event) {
@@ -231,7 +303,7 @@ final class AgentRuntimeTrajectoryArtifactFactory {
         if (summary.recoverable()) {
             return "recoverable-failure-turn";
         }
-        if ("FAILED".equals(summary.status())) {
+        if (isTerminalFailureStatus(summary.status())) {
             return "failed-turn";
         }
         if (summary.pendingApproval()) {
@@ -244,7 +316,12 @@ final class AgentRuntimeTrajectoryArtifactFactory {
     }
 
     private boolean failureFixture(TrajectorySummary summary) {
-        return summary != null && (summary.recoverable() || "FAILED".equals(summary.status()) || summary.containsError());
+        return summary != null && (summary.recoverable() || isTerminalFailureStatus(summary.status()) || summary.containsError());
+    }
+
+    private boolean isTerminalFailureStatus(String status) {
+        AgentRuntimeStatus runtimeStatus = runtimeStatus(status);
+        return runtimeStatus != null && runtimeStatus.terminal() && !runtimeStatus.successful();
     }
 
     private Map<String, Object> failureSignals(TrajectorySummary summary) {

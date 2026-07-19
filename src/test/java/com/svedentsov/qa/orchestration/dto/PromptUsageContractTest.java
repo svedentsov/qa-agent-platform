@@ -1,9 +1,13 @@
 package com.svedentsov.qa.orchestration.dto;
 
+import com.svedentsov.qa.assistant.contract.AssistantAgentInvocation;
+import com.svedentsov.qa.assistant.contract.AssistantInteractionMode;
+import com.svedentsov.qa.assistant.contract.AssistantPromptUsage;
 import com.svedentsov.qa.chat.api.dto.ChatMessageDto;
 import com.svedentsov.qa.chat.api.dto.ChatRequest;
 import com.svedentsov.qa.chat.domain.model.ChatMessage;
 import com.svedentsov.qa.chat.domain.model.MessageRole;
+import com.svedentsov.qa.orchestration.compatibility.UniversalAssistantContractMapper;
 import com.svedentsov.qa.prompt.application.mapper.UserPromptMapper;
 import com.svedentsov.qa.prompt.application.service.UserPromptService;
 import com.svedentsov.qa.prompt.domain.entity.UserPrompt;
@@ -31,6 +35,7 @@ class PromptUsageContractTest {
     @Test
     void universalRequestKeepsPromptUsagesAcrossChatAndRagAdapters() {
         PromptUsageDto usage = usage();
+        UUID clientTurnId = UUID.randomUUID();
         UniversalRequest request = new UniversalRequest(
                 "hello",
                 UUID.randomUUID(),
@@ -44,20 +49,25 @@ class PromptUsageContractTest {
                 List.of(usage),
                 null,
                 "llama3.1:8b",
-                null
+                null,
+                clientTurnId
         );
 
         ChatRequest chatRequest = request.toChatRequest();
+        AssistantPromptUsage assistantUsage = assistantUsage(usage);
 
-        assertEquals(List.of(usage), chatRequest.promptUsages());
+        assertEquals(List.of(assistantUsage), chatRequest.promptUsages());
         assertEquals("llama3.1:8b", chatRequest.modelName());
-        assertEquals(List.of(usage), chatRequest.toUniversalRequest().promptUsages());
-        assertEquals(List.of(usage), request.toRagQueryRequest().promptUsages());
+        assertEquals(clientTurnId, chatRequest.clientTurnId());
+        assertEquals(List.of(usage), UniversalAssistantContractMapper.toUniversalRequest(
+                chatRequest.toAssistantTurnRequest()).promptUsages());
+        assertEquals(List.of(assistantUsage), request.toRagQueryRequest().promptUsages());
         assertEquals("llama3.1:8b", request.toRagQueryRequest().modelName());
     }
 
     @Test
     void universalRequestKeepsInteractionModeAcrossChatAdapter() {
+        UUID clientTurnId = UUID.randomUUID();
         UniversalRequest request = new UniversalRequest(
                 "hello",
                 UUID.randomUUID(),
@@ -71,18 +81,32 @@ class PromptUsageContractTest {
                 null,
                 null,
                 null,
-                InteractionMode.AGENT
+                InteractionMode.AGENT,
+                clientTurnId
         );
 
         ChatRequest chatRequest = request.toChatRequest();
 
-        assertEquals(InteractionMode.AGENT, chatRequest.mode());
-        assertEquals(InteractionMode.AGENT, chatRequest.toUniversalRequest().mode());
+        assertEquals(AssistantInteractionMode.AGENT, chatRequest.mode());
+        assertEquals(clientTurnId, chatRequest.clientTurnId());
+        assertEquals(InteractionMode.AGENT, UniversalAssistantContractMapper.toUniversalRequest(
+                chatRequest.toAssistantTurnRequest()).mode());
+    }
+
+    @Test
+    void universalRequestWithoutClientTurnIdCannotCrossAnAssistantBoundary() {
+        UniversalRequest request = new UniversalRequest(
+                "hello", UUID.randomUUID(), null, null, null, null, null,
+                List.of(), List.of(), null, null, null, InteractionMode.CHAT, null
+        );
+
+        assertThrows(IllegalArgumentException.class, request::toChatRequest);
+        assertThrows(IllegalArgumentException.class, request::toRagQueryRequest);
     }
 
     @Test
     void chatMessageDtoExposesPromptUsagesFromEntity() {
-        PromptUsageDto usage = usage();
+        AssistantPromptUsage usage = assistantUsage(usage());
         ChatMessage message = ChatMessage.builder()
                 .id(UUID.randomUUID())
                 .sessionId(UUID.randomUUID())
@@ -103,12 +127,12 @@ class PromptUsageContractTest {
                 .sessionId(UUID.randomUUID())
                 .role(MessageRole.USER)
                 .content("hello")
-                .interactionMode(InteractionMode.AGENT)
+                .interactionMode(AssistantInteractionMode.AGENT)
                 .build();
 
         ChatMessageDto dto = ChatMessageDto.fromEntity(message);
 
-        assertEquals(InteractionMode.AGENT, dto.interactionMode());
+        assertEquals(AssistantInteractionMode.AGENT, dto.interactionMode());
     }
 
     @Test
@@ -137,9 +161,10 @@ class PromptUsageContractTest {
 
     @Test
     void directChatAndRagRequestsSnapshotListInputs() {
-        PromptUsageDto usage = usage();
-        List<PromptUsageDto> chatPromptUsages = new ArrayList<>(List.of(usage));
-        List<AgentInvocationDto> agentMentions = new ArrayList<>(List.of(agent("agent-1")));
+        AssistantPromptUsage usage = assistantUsage(usage());
+        UUID chatClientTurnId = UUID.randomUUID();
+        List<AssistantPromptUsage> chatPromptUsages = new ArrayList<>(List.of(usage));
+        List<AssistantAgentInvocation> agentMentions = new ArrayList<>(List.of(agent("agent-1")));
         ChatRequest chatRequest = new ChatRequest(
                 "hello",
                 UUID.randomUUID(),
@@ -147,21 +172,25 @@ class PromptUsageContractTest {
                 chatPromptUsages,
                 agentMentions,
                 "llama3.1:8b",
-                InteractionMode.AGENT
+                AssistantInteractionMode.AGENT,
+                chatClientTurnId
         );
-        chatPromptUsages.add(usage());
+        chatPromptUsages.add(assistantUsage(usage()));
         agentMentions.add(agent("late-agent"));
 
         assertEquals(List.of(usage), chatRequest.promptUsages());
         assertEquals(List.of(agent("agent-1")), chatRequest.agentMentions());
-        assertThrows(UnsupportedOperationException.class, () -> chatRequest.promptUsages().add(usage()));
+        assertEquals(chatClientTurnId, chatRequest.toAssistantTurnRequest().clientTurnId());
+        assertThrows(UnsupportedOperationException.class,
+                () -> chatRequest.promptUsages().add(assistantUsage(usage())));
         assertThrows(UnsupportedOperationException.class, () -> chatRequest.agentMentions().add(agent("mutation")));
 
         UUID fileId = UUID.randomUUID();
         UUID knowledgePageId = UUID.randomUUID();
         List<UUID> fileIds = new ArrayList<>(List.of(fileId));
         List<UUID> knowledgePageIds = new ArrayList<>(List.of(knowledgePageId));
-        List<PromptUsageDto> ragPromptUsages = new ArrayList<>(List.of(usage));
+        List<AssistantPromptUsage> ragPromptUsages = new ArrayList<>(List.of(usage));
+        UUID ragClientTurnId = UUID.randomUUID();
         RagQueryRequest ragRequest = new RagQueryRequest(
                 "hello",
                 UUID.randomUUID(),
@@ -171,18 +200,21 @@ class PromptUsageContractTest {
                 fileIds,
                 knowledgePageIds,
                 ragPromptUsages,
-                "llama3.1:8b"
+                "llama3.1:8b",
+                ragClientTurnId
         );
         fileIds.add(UUID.randomUUID());
         knowledgePageIds.add(UUID.randomUUID());
-        ragPromptUsages.add(usage());
+        ragPromptUsages.add(assistantUsage(usage()));
 
         assertEquals(List.of(fileId), ragRequest.fileIds());
         assertEquals(List.of(knowledgePageId), ragRequest.knowledgePageIds());
         assertEquals(List.of(usage), ragRequest.promptUsages());
+        assertEquals(ragClientTurnId, ragRequest.toAssistantTurnRequest().clientTurnId());
         assertThrows(UnsupportedOperationException.class, () -> ragRequest.fileIds().add(UUID.randomUUID()));
         assertThrows(UnsupportedOperationException.class, () -> ragRequest.knowledgePageIds().add(UUID.randomUUID()));
-        assertThrows(UnsupportedOperationException.class, () -> ragRequest.promptUsages().add(usage()));
+        assertThrows(UnsupportedOperationException.class,
+                () -> ragRequest.promptUsages().add(assistantUsage(usage())));
     }
 
     private static PromptUsageDto usage() {
@@ -194,8 +226,13 @@ class PromptUsageContractTest {
         return usage;
     }
 
-    private static AgentInvocationDto agent(String id) {
-        return new AgentInvocationDto(
+    private static AssistantPromptUsage assistantUsage(PromptUsageDto usage) {
+        return new AssistantPromptUsage(
+                usage.promptId(), usage.promptName(), usage.variables(), usage.renderedContentHash(), usage.insertMode());
+    }
+
+    private static AssistantAgentInvocation agent(String id) {
+        return new AssistantAgentInvocation(
                 id,
                 id,
                 null,

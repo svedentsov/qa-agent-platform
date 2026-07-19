@@ -54,6 +54,8 @@ import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
+import static com.svedentsov.qa.agentops.application.service.AgentOpsActorTestFixture.ACTOR_ID;
+import static com.svedentsov.qa.agentops.application.service.AgentOpsActorTestFixture.authenticatedActorResolver;
 
 @ExtendWith(MockitoExtension.class)
 class MetricCatalogServiceTest {
@@ -129,7 +131,7 @@ class MetricCatalogServiceTest {
                 modelVersionRepository,
                 domainRepository,
                 auditService,
-                new AgentOpsActorResolver(new com.svedentsov.qa.shared.security.SecurityContextAccessor("qa-test")),
+                authenticatedActorResolver(),
                 new AgentOpsJsonService(new ObjectMapper())
         );
     }
@@ -290,7 +292,7 @@ class MetricCatalogServiceTest {
             return Mono.just(group);
         });
         when(metricDefinitionRepository.findByGroupIdOrderByCodeAsc(any())).thenReturn(Flux.empty());
-        when(auditService.record(eq(null), eq("metric_group"), any(), eq("create"), eq("tester"), anyMap()))
+        when(auditService.record(eq(null), eq("metric_group"), any(), eq("create"), eq(ACTOR_ID), anyMap()))
                 .thenReturn(Mono.empty());
 
         MetricGroupUpsertRequest request = new MetricGroupUpsertRequest(

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 
@@ -89,6 +89,7 @@ const createControllerState = (
     messageBranchInfo: new Map(),
     isFeedbackSending: false,
     isUploading: false,
+    uploadFailures: [],
     selectedFileIds: new Set<string>(),
   },
   actions: {
@@ -106,6 +107,8 @@ const createControllerState = (
     sendMessage: vi.fn(),
     stopGenerating: vi.fn(),
     uploadFile: vi.fn(),
+    retryUpload: vi.fn(),
+    dismissUpload: vi.fn(),
     toggleFileSelection: vi.fn(),
     clearFileSelection: vi.fn(),
   },
@@ -236,113 +239,4 @@ describe('App chat scroll controls', () => {
     expect(screen.queryByText('0,00 ток/с')).toBeNull();
   });
 
-  it('defaults local Codex E2E chat payloads to agent mode', async () => {
-    const controller = createControllerState(false);
-    mocks.useChatController.mockReturnValue(controller);
-    window.history.pushState(
-      null,
-      '',
-      `/?codexE2eChatSend=${encodeURIComponent(JSON.stringify({ text: 'default agent payload' }))}`,
-    );
-
-    render(<App sessionId="session-1" />);
-
-    await waitFor(() => {
-      expect(controller.actions.sendMessage).toHaveBeenCalledWith(
-        'default agent payload',
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        'AGENT',
-        undefined,
-      );
-    });
-
-    window.history.pushState(null, '', '/');
-  });
-
-  it('passes local Codex E2E custom agent mentions to the chat sender', async () => {
-    const controller = createControllerState(false);
-    mocks.useChatController.mockReturnValue(controller);
-    const payload = {
-      text: '/UIE2E_Custom run live custom path',
-      interactionMode: 'AGENT',
-      modelName: 'qa-model',
-      agentMentions: [
-        {
-          id: 'custom-live',
-          name: 'UIE2E_Custom',
-          description: 'Custom mention smoke',
-          prompt: 'Answer exactly: CUSTOM AGENT UI OK',
-          modelName: 'qa-model',
-          skills: [
-            {
-              id: 'inline-skill-a',
-              name: 'Inline Skill A',
-              description: 'Inline skill for Codex E2E custom agent',
-              skillMd: '# Inline Skill A\nUse for E2E.',
-              sourceType: 'runtime',
-              files: [
-                {
-                  path: 'references/example.md',
-                  mimeType: 'text/markdown',
-                  contentText: 'example',
-                },
-              ],
-            },
-          ],
-          skillIds: ['skill-a'],
-          custom: true,
-        },
-      ],
-    };
-    window.history.pushState(
-      null,
-      '',
-      `/?codexE2eChatSend=${encodeURIComponent(JSON.stringify(payload))}`,
-    );
-
-    render(<App sessionId="session-1" />);
-
-    await waitFor(() => {
-      expect(controller.actions.sendMessage).toHaveBeenCalledWith(
-        '/UIE2E_Custom run live custom path',
-        undefined,
-        undefined,
-        undefined,
-        'qa-model',
-        'AGENT',
-        [
-          {
-            id: 'custom-live',
-            name: 'UIE2E_Custom',
-            description: 'Custom mention smoke',
-            prompt: 'Answer exactly: CUSTOM AGENT UI OK',
-            modelName: 'qa-model',
-            skills: [
-              {
-                id: 'inline-skill-a',
-                name: 'Inline Skill A',
-                description: 'Inline skill for Codex E2E custom agent',
-                skillMd: '# Inline Skill A\nUse for E2E.',
-                sourceType: 'runtime',
-                files: [
-                  {
-                    path: 'references/example.md',
-                    mimeType: 'text/markdown',
-                    contentText: 'example',
-                  },
-                ],
-              },
-            ],
-            skillIds: ['skill-a'],
-            custom: true,
-          },
-        ],
-      );
-    });
-
-    window.history.pushState(null, '', '/');
-  });
 });

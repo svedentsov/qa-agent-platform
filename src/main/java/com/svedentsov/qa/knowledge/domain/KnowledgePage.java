@@ -29,6 +29,7 @@ public class KnowledgePage {
     private UUID spaceId;
     private String changeDescription;
     private UUID sourceFileId;
+    private String sourceOwnerId;
     private io.r2dbc.postgresql.codec.Json artifactPayloadJson;
 
     @CreatedDate

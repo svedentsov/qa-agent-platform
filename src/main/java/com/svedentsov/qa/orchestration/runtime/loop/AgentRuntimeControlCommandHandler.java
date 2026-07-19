@@ -4,7 +4,7 @@ import com.svedentsov.qa.orchestration.runtime.*;
 import com.svedentsov.qa.orchestration.runtime.control.AgentRuntimeControlCommand;
 import com.svedentsov.qa.orchestration.runtime.control.AgentRuntimeControlCommandType;
 import com.svedentsov.qa.orchestration.runtime.control.AgentRuntimeControlInbox;
-import reactor.core.publisher.Mono;
+import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -14,11 +14,10 @@ import java.util.UUID;
 /**
  * Обрабатывает накопленные управляющие команды агентской среды.
  */
-final class AgentRuntimeControlCommandHandler {
+@Component
+class AgentRuntimeControlCommandHandler {
 
     private static final String EVENT_OBSERVATION = AgentRuntimeTraceEvent.AGENT_RUNTIME_OBSERVATION;
-    private static final String EVENT_FINAL = AgentRuntimeTraceEvent.AGENT_RUNTIME_FINAL_ANSWER;
-
     private final AgentRuntimeControlInbox controlInbox;
     private final AgentRuntimeLoopTraceSupport traceSupport;
 
@@ -41,9 +40,16 @@ final class AgentRuntimeControlCommandHandler {
         }
 
         AgentRuntimeState nextState = state;
+        AgentRuntimeCorrelationIds correlationIds = traceSupport.correlation(state);
         for (AgentRuntimeControlCommand command : commands) {
             AgentRuntimeObservation observation = controlObservation(command);
-            traceSupport.addTrace(trace, EVENT_OBSERVATION, "Агентский режим применил управляющую команду.", traceSupport.observationDetails(observation));
+            traceSupport.addTrace(
+                    trace,
+                    EVENT_OBSERVATION,
+                    "Агентский режим применил управляющую команду.",
+                    traceSupport.observationDetails(observation),
+                    correlationIds == null ? null : correlationIds.withoutToolCallId()
+            );
             nextState = new AgentRuntimeState(
                     nextState.request(),
                     nextState.context(),
@@ -54,20 +60,9 @@ final class AgentRuntimeControlCommandHandler {
 
             if (isTerminalControlCommand(command.type())) {
                 String answer = terminalControlAnswer(command);
-                traceSupport.addTrace(
-                        trace,
-                        EVENT_FINAL,
-                        "Агентский режим остановлен после управляющей команды.",
-                        traceSupport.withBudgetDetails(
-                                trace,
-                                AgentRuntimeControlFinalTraceDetails.from(answer, command).toMap(),
-                                nextState,
-                                0
-                        )
-                );
                 return new ControlHandlingResult(
                         nextState,
-                        Mono.just(new AgentRuntimeResult(answer, false, nextState.observations(), traceSupport.traceSnapshot(trace)))
+                        new TerminalControl(command, answer)
                 );
             }
         }
@@ -110,6 +105,13 @@ final class AgentRuntimeControlCommandHandler {
     }
 
     private UUID sessionId(AgentRuntimeState state) {
+        AgentRuntimeCorrelationIds correlationIds = traceSupport.correlation(state);
+        if (correlationIds != null) {
+            return correlationIds.sessionId();
+        }
+        if (state != null && state.context() != null && state.context().sessionId() != null) {
+            return state.context().sessionId();
+        }
         return state == null || state.request() == null ? null : state.request().sessionId();
     }
 
@@ -131,7 +133,10 @@ final class AgentRuntimeControlCommandHandler {
      */
     record ControlHandlingResult(
             AgentRuntimeState state,
-            Mono<AgentRuntimeResult> terminalResult
+            TerminalControl terminalControl
     ) {
+    }
+
+    record TerminalControl(AgentRuntimeControlCommand command, String answer) {
     }
 }

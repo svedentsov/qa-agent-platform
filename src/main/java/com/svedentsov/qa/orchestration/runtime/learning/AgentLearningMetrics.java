@@ -71,8 +71,6 @@ public class AgentLearningMetrics {
         if (value == null || value.isBlank()) {
             return "none";
         }
-        String normalized = value.trim().toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_:-]+", "_");
-        return normalized.length() > 64 ? normalized.substring(0, 64) : normalized;
+        return "manual".equalsIgnoreCase(value.trim()) ? "manual" : "other";
     }
 }
-

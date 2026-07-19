@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { installAuthenticatedSessionMock } from './fixtures/auth-session-mock';
 
 type ServerMessageDto = {
   id: string;
@@ -44,7 +45,6 @@ const sseHeaders = {
 };
 
 const now = '2026-07-03T00:00:00.000Z';
-const codexE2EChatSendParam = 'codexE2eChatSend';
 const promptLeakPhrases = [
   'Ты работаешь внутри агентского режима',
   'Для этого хода не переданы',
@@ -405,9 +405,10 @@ async function installFollowUpMocks(
       body: method === 'GET' ? '[]' : '{}',
     });
   });
+  await installAuthenticatedSessionMock(page);
 }
 
-test.describe('agent mode direct-answer follow-up regression', () => {
+test.describe('ui-contract-mocked: agent mode direct-answer follow-up regression', () => {
   for (const scenario of scenarios) {
     test(`${scenario.id} ${scenario.title}`, async ({ page }, testInfo) => {
       const browserDiagnostics: string[] = [];
@@ -431,16 +432,11 @@ test.describe('agent mode direct-answer follow-up regression', () => {
 
       await installFollowUpMocks(page, scenario, capture);
 
-      const payload = {
-        text: scenario.followUp,
-        interactionMode: 'AGENT',
-        modelName: 'e2e-runtime-model',
-      };
-      const encodedPayload = encodeURIComponent(JSON.stringify(payload));
-
       try {
-        await page.goto(`/chat?sessionId=${encodeURIComponent(scenario.sessionId)}&${codexE2EChatSendParam}=${encodedPayload}`);
+        await page.goto(`/chat?sessionId=${encodeURIComponent(scenario.sessionId)}`);
         await expect(page.locator('#app-root')).not.toBeEmpty({ timeout: 45_000 });
+        await page.getByTestId('chat-composer').fill(scenario.followUp);
+        await page.getByRole('button', { name: 'Отправить запрос' }).click();
 
         const assistantMessage = page.locator('[data-chat-message-type="assistant"]').last();
         await expect(assistantMessage).toContainText(scenario.expectedAnswer, { timeout: 45_000 });
@@ -451,7 +447,7 @@ test.describe('agent mode direct-answer follow-up regression', () => {
         expect(capture.requestBody?.query).toBe(scenario.followUp);
         expect(capture.requestBody?.sessionId).toBe(scenario.sessionId);
         expect(capture.requestBody?.mode).toBe('AGENT');
-        expect(capture.requestBody?.modelName).toBe('e2e-runtime-model');
+        expect(capture.requestBody?.modelName).toBeUndefined();
         if (scenario.expectedHistory.length === 0) {
           const postedHistory = capture.requestBody?.history ?? [];
           expect(postedHistory.filter((item) => item.type === 'ASSISTANT')).toHaveLength(0);

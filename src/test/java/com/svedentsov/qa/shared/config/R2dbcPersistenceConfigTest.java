@@ -1,7 +1,7 @@
 package com.svedentsov.qa.shared.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.svedentsov.qa.orchestration.dto.PromptUsageDto;
+import com.svedentsov.qa.assistant.contract.AssistantPromptUsage;
 import io.r2dbc.postgresql.codec.Json;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.convert.TypeDescriptor;
@@ -19,7 +19,7 @@ class R2dbcPersistenceConfigTest {
     @Test
     @SuppressWarnings("unchecked")
     void r2dbcConversionsReadAndWritePromptUsagesJson() {
-        PromptUsageDto usage = new PromptUsageDto(
+        AssistantPromptUsage usage = new AssistantPromptUsage(
                 UUID.randomUUID(),
                 "Helper",
                 Map.of("target", "chat"),
@@ -33,7 +33,7 @@ class R2dbcPersistenceConfigTest {
 
         TypeDescriptor promptUsageListType = TypeDescriptor.collection(
                 List.class,
-                TypeDescriptor.valueOf(PromptUsageDto.class)
+                TypeDescriptor.valueOf(AssistantPromptUsage.class)
         );
 
         Json json = (Json) conversionService.convert(
@@ -43,7 +43,7 @@ class R2dbcPersistenceConfigTest {
         );
         assertNotNull(json);
 
-        List<PromptUsageDto> restored = (List<PromptUsageDto>) conversionService.convert(
+        List<AssistantPromptUsage> restored = (List<AssistantPromptUsage>) conversionService.convert(
                 json,
                 TypeDescriptor.valueOf(Json.class),
                 promptUsageListType

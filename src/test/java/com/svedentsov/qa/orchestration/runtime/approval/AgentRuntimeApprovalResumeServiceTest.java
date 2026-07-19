@@ -7,38 +7,99 @@ import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
 import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionType;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeObservation;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeState;
+import com.svedentsov.qa.orchestration.runtime.contextpacket.AgentContextPacketException;
+import com.svedentsov.qa.orchestration.runtime.contextpacket.AgentContextPacketFailureCode;
+import com.svedentsov.qa.orchestration.runtime.contextpacket.AgentContextPacket;
+import com.svedentsov.qa.orchestration.runtime.contextpacket.AgentContextPacketService;
 import com.svedentsov.qa.orchestration.runtime.execution.CapabilityExecutionEngine;
+import com.svedentsov.qa.orchestration.runtime.admission.RuntimeAdmissionExecutionGuard;
+import com.svedentsov.qa.orchestration.runtime.admission.RuntimeAdmissionRequest;
+import com.svedentsov.qa.orchestration.runtime.admission.RuntimeWorkClass;
+import com.svedentsov.qa.agent.orchestration.security.WorkflowAclGrantResolver;
+import com.svedentsov.qa.agent.orchestration.security.WorkflowAclGrant;
+import com.svedentsov.qa.agent.orchestration.security.WorkflowAclProperties;
+import com.svedentsov.qa.shared.exception.AccessDeniedException;
+import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.BiFunction;
+import java.util.function.Function;
+import java.util.concurrent.CancellationException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class AgentRuntimeApprovalResumeServiceTest {
 
     @Test
+    void readForCurrentReviewerDeniesAnotherAssignedReviewer() {
+        AgentRuntimeApprovalService approvalService = mock(AgentRuntimeApprovalService.class);
+        AgentRuntimeApprovalResumeService service = new AgentRuntimeApprovalResumeService(
+                approvalService,
+                mock(CapabilityExecutionEngine.class),
+                mock(AgentRuntimeApprovalReentryService.class),
+                new ObjectMapper(),
+                signedPackets(),
+                null
+        );
+        WorkflowAclProperties properties = new WorkflowAclProperties();
+        WorkflowAclProperties.GrantRule rule = new WorkflowAclProperties.GrantRule();
+        rule.setSubjects(List.of("bob"));
+        rule.setPermissions(List.of("AGENT_RUNTIME_APPROVAL_REVIEW"));
+        properties.setGrants(Map.of("bob-reviewer", rule));
+        ReflectionTestUtils.setField(service, "workflowAclGrantResolver", new WorkflowAclGrantResolver(properties));
+        UUID approvalId = UUID.randomUUID();
+        PendingApproval approval = PendingApproval.builder()
+                .id(approvalId.toString())
+                .approver("alice")
+                .status(ApprovalStatus.PENDING)
+                .build();
+        when(approvalService.get(approvalId)).thenReturn(Mono.just(approval));
+        RequestIdentity bob = RequestIdentity.authenticated(
+                "bob", "bob", List.of(), List.of("ORCHESTRATION_APPROVE"), List.of(), List.of()
+        );
+
+        StepVerifier.create(service.readForCurrentReviewer(approvalId)
+                        .contextWrite(context -> context.put(RequestIdentity.CONTEXT_KEY, bob)))
+                .expectError(AccessDeniedException.class)
+                .verify();
+    }
+
+    @Test
     void approveAndExecuteRestoresResumeDecisionAndReturnsExecutionResult() {
         AgentRuntimeApprovalService approvalService = mock(AgentRuntimeApprovalService.class);
         CapabilityExecutionEngine executionEngine = mock(CapabilityExecutionEngine.class);
         AgentRuntimeApprovalReentryService reentryService = mock(AgentRuntimeApprovalReentryService.class);
+        AgentRuntimeApprovalTerminalizationService terminalizationService = mock(
+                AgentRuntimeApprovalTerminalizationService.class
+        );
+        RuntimeAdmissionExecutionGuard admissionGuard = mock(RuntimeAdmissionExecutionGuard.class);
         AgentRuntimeApprovalResumeService service = new AgentRuntimeApprovalResumeService(
                 approvalService,
                 executionEngine,
                 reentryService,
-                new ObjectMapper()
+                new ObjectMapper(),
+                signedPackets(),
+                terminalizationService
         );
+        ReflectionTestUtils.setField(service, "admissionGuard", admissionGuard);
         UUID approvalId = UUID.randomUUID();
         UUID taskId = UUID.randomUUID();
         UUID sessionId = UUID.randomUUID();
@@ -52,7 +113,10 @@ class AgentRuntimeApprovalResumeServiceTest {
         ArgumentCaptor<AgentRuntimeDecision> decisionCaptor = ArgumentCaptor.forClass(AgentRuntimeDecision.class);
         ArgumentCaptor<AgentRuntimeState> stateCaptor = ArgumentCaptor.forClass(AgentRuntimeState.class);
 
-        when(approvalService.approve(approvalId, "reviewer-1", "Looks safe"))
+        when(approvalService.readPendingRuntimeApproval(approvalId)).thenReturn(Mono.just(approved));
+        when(approvalService.approveRuntimeExactContext(
+                approvalId, "reviewer-1", "Looks safe", approved.getContext()
+        ))
                 .thenReturn(Mono.just(approved));
         when(executionEngine.executeApproved(
                 decisionCaptor.capture(),
@@ -61,6 +125,24 @@ class AgentRuntimeApprovalResumeServiceTest {
                 eq(approvalId.toString())
         )).thenReturn(Mono.just(execution));
         when(reentryService.publishApprovedResult(approved, execution)).thenReturn(Mono.empty());
+        when(terminalizationService.terminalizeApproved(approved, execution)).thenReturn(Mono.empty());
+        when(admissionGuard.acceptControl(RuntimeWorkClass.APPROVE)).thenReturn(Mono.empty());
+        when(admissionGuard.execute(
+                any(RuntimeAdmissionRequest.class),
+                any(Function.class),
+                any(BiFunction.class)
+        )).thenAnswer(invocation -> {
+            Function<Object, Mono<Object>> work = invocation.getArgument(1);
+            BiFunction<Object, RuntimeAdmissionExecutionGuard.TerminalSignal<Object>, Mono<Void>> terminalizer =
+                    invocation.getArgument(2);
+            return work.apply(null).flatMap(value -> terminalizer.apply(
+                            null,
+                            new RuntimeAdmissionExecutionGuard.TerminalSignal<>(
+                                    RuntimeAdmissionExecutionGuard.TerminalSignal.Kind.VALUE,
+                                    value,
+                                    null))
+                    .thenReturn(value));
+        });
 
         StepVerifier.create(service.approveAndExecute(approvalId, "reviewer-1", "Looks safe"))
                 .assertNext(result -> {
@@ -75,6 +157,8 @@ class AgentRuntimeApprovalResumeServiceTest {
         assertThat(decisionCaptor.getValue().target()).isEqualTo("knowledge-ci-cd-pipeline");
         assertThat(decisionCaptor.getValue().arguments()).containsEntry("query", "run gated pipeline");
         assertThat(stateCaptor.getValue().request().sessionId()).isEqualTo(sessionId);
+        assertThat(stateCaptor.getValue().request().modelName())
+                .isEqualTo("gpt-oss:20b");
         assertThat(stateCaptor.getValue().context().payload())
                 .containsEntry("parentExecutionId", "parent-exec-1")
                 .containsEntry("childExecutionId", "child-exec-1")
@@ -85,7 +169,101 @@ class AgentRuntimeApprovalResumeServiceTest {
                 .containsKey("sideEffectCheckpoint");
         assertThat(stateCaptor.getValue().catalog().deferrable()).extracting("name")
                 .contains("knowledge-ci-cd-pipeline");
-        verify(reentryService).publishApprovedResult(approved, execution);
+        InOrder ordered = inOrder(terminalizationService, reentryService);
+        ordered.verify(terminalizationService).terminalizeApproved(approved, execution);
+        ordered.verify(reentryService).publishApprovedResult(approved, execution);
+        ArgumentCaptor<RuntimeAdmissionRequest> admissionRequest = ArgumentCaptor.forClass(
+                RuntimeAdmissionRequest.class);
+        verify(admissionGuard).acceptControl(RuntimeWorkClass.APPROVE);
+        verify(admissionGuard).execute(
+                admissionRequest.capture(),
+                any(Function.class),
+                any(BiFunction.class));
+        assertThat(admissionRequest.getValue().workClass()).isEqualTo(RuntimeWorkClass.INTERACTIVE);
+        assertThat(admissionRequest.getValue().workId()).isEqualTo(taskId);
+        assertThat(admissionRequest.getValue().sessionId()).isEqualTo(sessionId);
+    }
+
+    @Test
+    void signedPacketTamperFailsPreflightBeforeApprovalMutation() {
+        AgentRuntimeApprovalService approvalService = mock(AgentRuntimeApprovalService.class);
+        CapabilityExecutionEngine executionEngine = mock(CapabilityExecutionEngine.class);
+        AgentRuntimeApprovalReentryService reentryService = mock(AgentRuntimeApprovalReentryService.class);
+        AgentContextPacketService contextPacketService = mock(AgentContextPacketService.class);
+        when(contextPacketService.enabled()).thenReturn(true);
+        AgentRuntimeApprovalResumeService service = new AgentRuntimeApprovalResumeService(
+                approvalService,
+                executionEngine,
+                reentryService,
+                new ObjectMapper(),
+                contextPacketService,
+                null
+        );
+        UUID approvalId = UUID.randomUUID();
+        PendingApproval pending = approval(approvalId, UUID.randomUUID(), UUID.randomUUID());
+        pending.setStatus(ApprovalStatus.PENDING);
+
+        when(approvalService.readPendingRuntimeApproval(approvalId)).thenReturn(Mono.just(pending));
+        when(contextPacketService.verifyApproval(
+                nullable(Object.class),
+                any(AgentRuntimeDecision.class),
+                any(UUID.class),
+                any(UUID.class),
+                eq("gpt-oss:20b"),
+                nullable(String.class),
+                eq(approvalId)
+        )).thenThrow(new AgentContextPacketException(
+                AgentContextPacketFailureCode.CONTEXT_PACKET_INVALID_SIGNATURE,
+                "ContextPacket signature verification failed"
+        ));
+
+        StepVerifier.create(service.approveAndExecute(approvalId, "reviewer-1", "Looks safe"))
+                .expectErrorSatisfies(error -> {
+                    assertThat(error).isInstanceOf(AgentContextPacketException.class);
+                    assertThat(((AgentContextPacketException) error).failureCode())
+                            .isEqualTo(AgentContextPacketFailureCode.CONTEXT_PACKET_INVALID_SIGNATURE);
+                })
+                .verify();
+
+        verify(approvalService, never()).approveRuntimeExactContext(any(), any(), any(), any());
+        verify(executionEngine, never()).executeApproved(any(), any(), any(), anyString());
+    }
+
+    @Test
+    void rejectTerminalizesDurableRuntimeBeforePublishingChatProjection() {
+        AgentRuntimeApprovalService approvalService = mock(AgentRuntimeApprovalService.class);
+        CapabilityExecutionEngine executionEngine = mock(CapabilityExecutionEngine.class);
+        AgentRuntimeApprovalReentryService reentryService = mock(AgentRuntimeApprovalReentryService.class);
+        AgentRuntimeApprovalTerminalizationService terminalizationService = mock(
+                AgentRuntimeApprovalTerminalizationService.class
+        );
+        AgentRuntimeApprovalResumeService service = new AgentRuntimeApprovalResumeService(
+                approvalService,
+                executionEngine,
+                reentryService,
+                new ObjectMapper(),
+                signedPackets(),
+                terminalizationService
+        );
+        UUID approvalId = UUID.randomUUID();
+        PendingApproval pending = approval(approvalId, UUID.randomUUID(), UUID.randomUUID());
+        pending.setStatus(ApprovalStatus.PENDING);
+        PendingApproval rejected = approval(approvalId, UUID.randomUUID(), UUID.randomUUID());
+        rejected.setStatus(ApprovalStatus.REJECTED);
+
+        when(approvalService.readPendingRuntimeApproval(approvalId)).thenReturn(Mono.just(pending));
+        when(approvalService.reject(approvalId, "reviewer-1", "unsafe"))
+                .thenReturn(Mono.just(rejected));
+        when(terminalizationService.terminalizeRejected(rejected)).thenReturn(Mono.empty());
+        when(reentryService.publishRejected(rejected)).thenReturn(Mono.empty());
+
+        StepVerifier.create(service.rejectAndPublish(approvalId, "reviewer-1", "unsafe"))
+                .expectNext(rejected)
+                .verifyComplete();
+
+        InOrder ordered = inOrder(terminalizationService, reentryService);
+        ordered.verify(terminalizationService).terminalizeRejected(rejected);
+        ordered.verify(reentryService).publishRejected(rejected);
     }
 
     @Test
@@ -97,7 +275,9 @@ class AgentRuntimeApprovalResumeServiceTest {
                 approvalService,
                 executionEngine,
                 reentryService,
-                new ObjectMapper()
+                new ObjectMapper(),
+                signedPackets(),
+                null
         );
         UUID approvalId = UUID.randomUUID();
         UUID taskId = UUID.randomUUID();
@@ -112,7 +292,10 @@ class AgentRuntimeApprovalResumeServiceTest {
         ArgumentCaptor<AgentRuntimeDecision> decisionCaptor = ArgumentCaptor.forClass(AgentRuntimeDecision.class);
         ArgumentCaptor<AgentRuntimeState> stateCaptor = ArgumentCaptor.forClass(AgentRuntimeState.class);
 
-        when(approvalService.approve(approvalId, "reviewer-1", "Looks safe"))
+        when(approvalService.readPendingRuntimeApproval(approvalId)).thenReturn(Mono.just(approved));
+        when(approvalService.approveRuntimeExactContext(
+                approvalId, "reviewer-1", "Looks safe", approved.getContext()
+        ))
                 .thenReturn(Mono.just(approved));
         when(executionEngine.executeApproved(
                 decisionCaptor.capture(),
@@ -147,7 +330,7 @@ class AgentRuntimeApprovalResumeServiceTest {
     }
 
     @Test
-    void approveAndExecuteReturnsFailureWhenResumeIdentifiersAreMalformed() {
+    void approveAndExecuteRejectsMalformedResumeBeforeApprovalMutation() {
         AgentRuntimeApprovalService approvalService = mock(AgentRuntimeApprovalService.class);
         CapabilityExecutionEngine executionEngine = mock(CapabilityExecutionEngine.class);
         AgentRuntimeApprovalReentryService reentryService = mock(AgentRuntimeApprovalReentryService.class);
@@ -155,37 +338,232 @@ class AgentRuntimeApprovalResumeServiceTest {
                 approvalService,
                 executionEngine,
                 reentryService,
-                new ObjectMapper()
+                new ObjectMapper(),
+                signedPackets(),
+                null
         );
         UUID approvalId = UUID.randomUUID();
         PendingApproval approved = approvalWithMalformedResumeIds(approvalId);
 
-        when(approvalService.approve(approvalId, "reviewer-1", "Looks safe"))
-                .thenReturn(Mono.just(approved));
-        when(reentryService.publishApprovedResult(eq(approved), any(AgentRuntimeObservation.class)))
-                .thenReturn(Mono.empty());
+        when(approvalService.readPendingRuntimeApproval(approvalId)).thenReturn(Mono.just(approved));
 
         StepVerifier.create(service.approveAndExecute(approvalId, "reviewer-1", "Looks safe"))
-                .assertNext(result -> {
-                    assertThat(result.status()).isEqualTo(ApprovalStatus.APPROVED);
-                    assertThat(result.execution()).isNotNull();
-                    assertThat(result.execution().status()).isEqualTo(AgentRuntimeObservation.Status.FAILURE);
-                    assertThat(result.execution().summary())
-                            .isEqualTo("Контекст возобновления после подтверждения некорректен.");
-                    assertThat(result.execution().details())
-                            .containsEntry("approvalExecutionFailed", true)
-                            .containsEntry("errorType", "IllegalArgumentException");
-                    assertThat(result.execution().details().get("message").toString())
-                            .contains("taskId")
-                            .contains("UUID");
-                })
-                .verifyComplete();
+                .expectErrorSatisfies(error -> assertThat(error)
+                        .isInstanceOf(IllegalArgumentException.class)
+                        .hasMessageContaining("taskId")
+                        .hasMessageContaining("UUID"))
+                .verify();
 
+        verify(approvalService, never()).approveRuntimeExactContext(any(), any(), any(), any());
         verify(executionEngine, never()).executeApproved(
                 any(AgentRuntimeDecision.class),
                 any(AgentRuntimeState.class),
                 any(UUID.class),
                 anyString()
+        );
+    }
+
+    @Test
+    void readForCurrentReviewerRequiresATrustedReviewerPermissionAndRespectsAssignment() {
+        UUID approvalId = UUID.randomUUID();
+        PendingApproval approval = PendingApproval.builder()
+                .id(approvalId.toString())
+                .approver("reviewer-1")
+                .status(ApprovalStatus.PENDING)
+                .build();
+
+        AgentRuntimeApprovalService noIdentityApprovals = mock(AgentRuntimeApprovalService.class);
+        WorkflowAclGrantResolver noIdentityResolver = mock(WorkflowAclGrantResolver.class);
+        when(noIdentityApprovals.get(approvalId)).thenReturn(Mono.just(approval));
+        when(noIdentityResolver.resolve(any())).thenReturn(reviewerGrant());
+        AgentRuntimeApprovalResumeService noIdentity = reviewerService(noIdentityApprovals, noIdentityResolver);
+        StepVerifier.create(noIdentity.readForCurrentReviewer(approvalId))
+                .expectErrorSatisfies(error -> assertThat(error)
+                        .isInstanceOf(AccessDeniedException.class)
+                        .hasMessageContaining("Authenticated approval reviewer"))
+                .verify();
+
+        AgentRuntimeApprovalService noPermissionApprovals = mock(AgentRuntimeApprovalService.class);
+        WorkflowAclGrantResolver noPermissionResolver = mock(WorkflowAclGrantResolver.class);
+        when(noPermissionApprovals.get(approvalId)).thenReturn(Mono.just(approval));
+        when(noPermissionResolver.resolve(any())).thenReturn(WorkflowAclGrant.empty());
+        AgentRuntimeApprovalResumeService noPermission = reviewerService(noPermissionApprovals, noPermissionResolver);
+        StepVerifier.create(noPermission.readForCurrentReviewer(approvalId)
+                        .contextWrite(context -> context.put(RequestIdentity.CONTEXT_KEY, reviewer("reviewer-1"))))
+                .expectErrorSatisfies(error -> assertThat(error)
+                        .isInstanceOf(AccessDeniedException.class)
+                        .hasMessageContaining("not allowed"))
+                .verify();
+
+        AgentRuntimeApprovalService allowedApprovals = mock(AgentRuntimeApprovalService.class);
+        WorkflowAclGrantResolver allowedResolver = mock(WorkflowAclGrantResolver.class);
+        when(allowedApprovals.get(approvalId)).thenReturn(Mono.just(approval));
+        when(allowedResolver.resolve(any())).thenReturn(reviewerGrant());
+        AgentRuntimeApprovalResumeService allowed = reviewerService(allowedApprovals, allowedResolver);
+        StepVerifier.create(allowed.readForCurrentReviewer(approvalId)
+                        .contextWrite(context -> context.put(RequestIdentity.CONTEXT_KEY, reviewer("reviewer-1"))))
+                .expectNext(approval)
+                .verifyComplete();
+    }
+
+    @Test
+    void rejectWithAdmissionTerminalizesValueBeforePublishingTheProjection() {
+        AgentRuntimeApprovalService approvalService = mock(AgentRuntimeApprovalService.class);
+        AgentRuntimeApprovalReentryService reentryService = mock(AgentRuntimeApprovalReentryService.class);
+        AgentRuntimeApprovalTerminalizationService terminalizationService = mock(
+                AgentRuntimeApprovalTerminalizationService.class
+        );
+        RuntimeAdmissionExecutionGuard admissionGuard = mock(RuntimeAdmissionExecutionGuard.class);
+        AgentRuntimeApprovalResumeService service = new AgentRuntimeApprovalResumeService(
+                approvalService,
+                mock(CapabilityExecutionEngine.class),
+                reentryService,
+                new ObjectMapper(),
+                signedPackets(),
+                terminalizationService
+        );
+        ReflectionTestUtils.setField(service, "admissionGuard", admissionGuard);
+        UUID approvalId = UUID.randomUUID();
+        UUID taskId = UUID.randomUUID();
+        UUID sessionId = UUID.randomUUID();
+        PendingApproval pending = approval(approvalId, taskId, sessionId);
+        pending.setStatus(ApprovalStatus.PENDING);
+        PendingApproval rejected = approval(approvalId, taskId, sessionId);
+        rejected.setStatus(ApprovalStatus.REJECTED);
+        when(approvalService.readPendingRuntimeApproval(approvalId)).thenReturn(Mono.just(pending));
+        when(approvalService.reject(approvalId, "reviewer-1", "unsafe"))
+                .thenReturn(Mono.just(rejected));
+        when(admissionGuard.acceptControl(RuntimeWorkClass.CANCEL)).thenReturn(Mono.empty());
+        when(terminalizationService.terminalizeRejected(rejected)).thenReturn(Mono.empty());
+        when(reentryService.publishRejected(rejected)).thenReturn(Mono.empty());
+        ArgumentCaptor<RuntimeAdmissionRequest> request = ArgumentCaptor.forClass(RuntimeAdmissionRequest.class);
+        when(admissionGuard.execute(
+                request.capture(), any(Function.class), any(BiFunction.class)
+        )).thenAnswer(invocation -> {
+            Function<Object, Mono<Object>> work = invocation.getArgument(1);
+            BiFunction<Object, RuntimeAdmissionExecutionGuard.TerminalSignal<Object>, Mono<Void>> terminalizer =
+                    invocation.getArgument(2);
+            return work.apply(null).flatMap(value -> terminalizer.apply(
+                    null,
+                    new RuntimeAdmissionExecutionGuard.TerminalSignal<>(
+                            RuntimeAdmissionExecutionGuard.TerminalSignal.Kind.VALUE,
+                            value,
+                            null
+                    )
+            ).thenReturn(value));
+        });
+
+        StepVerifier.create(service.rejectAndPublish(approvalId, "reviewer-1", "unsafe"))
+                .expectNext(rejected)
+                .verifyComplete();
+
+        assertThat(request.getValue().workClass()).isEqualTo(RuntimeWorkClass.INTERACTIVE);
+        assertThat(request.getValue().workId()).isEqualTo(taskId);
+        assertThat(request.getValue().sessionId()).isEqualTo(sessionId);
+        InOrder ordered = inOrder(terminalizationService, reentryService);
+        ordered.verify(terminalizationService).terminalizeRejected(rejected);
+        ordered.verify(reentryService).publishRejected(rejected);
+    }
+
+    @Test
+    void rejectedAdmissionCancellationAcknowledgesTheOriginalTaskWithoutPublishing() {
+        AgentRuntimeApprovalService approvalService = mock(AgentRuntimeApprovalService.class);
+        AgentRuntimeApprovalReentryService reentryService = mock(AgentRuntimeApprovalReentryService.class);
+        AgentRuntimeApprovalTerminalizationService terminalizationService = mock(
+                AgentRuntimeApprovalTerminalizationService.class
+        );
+        RuntimeAdmissionExecutionGuard admissionGuard = mock(RuntimeAdmissionExecutionGuard.class);
+        AgentRuntimeApprovalResumeService service = new AgentRuntimeApprovalResumeService(
+                approvalService,
+                mock(CapabilityExecutionEngine.class),
+                reentryService,
+                new ObjectMapper(),
+                signedPackets(),
+                terminalizationService
+        );
+        ReflectionTestUtils.setField(service, "admissionGuard", admissionGuard);
+        UUID approvalId = UUID.randomUUID();
+        UUID taskId = UUID.randomUUID();
+        PendingApproval pending = approval(approvalId, taskId, UUID.randomUUID());
+        pending.setStatus(ApprovalStatus.PENDING);
+        when(approvalService.readPendingRuntimeApproval(approvalId)).thenReturn(Mono.just(pending));
+        when(approvalService.reject(approvalId, "reviewer-1", "unsafe"))
+                .thenReturn(Mono.just(pending));
+        when(admissionGuard.acceptControl(RuntimeWorkClass.CANCEL)).thenReturn(Mono.empty());
+        when(terminalizationService.acknowledgeCancellation(taskId)).thenReturn(Mono.empty());
+        when(admissionGuard.execute(
+                any(RuntimeAdmissionRequest.class), any(Function.class), any(BiFunction.class)
+        )).thenAnswer(invocation -> {
+            BiFunction<Object, RuntimeAdmissionExecutionGuard.TerminalSignal<Object>, Mono<Void>> terminalizer =
+                    invocation.getArgument(2);
+            return terminalizer.apply(
+                    null,
+                    new RuntimeAdmissionExecutionGuard.TerminalSignal<>(
+                            RuntimeAdmissionExecutionGuard.TerminalSignal.Kind.ERROR,
+                            null,
+                            new CancellationException("cancelled")
+                    )
+            ).then(Mono.empty());
+        });
+
+        StepVerifier.create(service.rejectAndPublish(approvalId, "reviewer-1", "unsafe"))
+                .verifyComplete();
+
+        verify(terminalizationService).acknowledgeCancellation(taskId);
+        verify(reentryService, never()).publishRejected(any());
+    }
+
+    private AgentRuntimeApprovalResumeService reviewerService(
+            AgentRuntimeApprovalService approvalService,
+            WorkflowAclGrantResolver resolver
+    ) {
+        AgentRuntimeApprovalResumeService service = new AgentRuntimeApprovalResumeService(
+                approvalService,
+                mock(CapabilityExecutionEngine.class),
+                mock(AgentRuntimeApprovalReentryService.class),
+                new ObjectMapper(),
+                signedPackets(),
+                null
+        );
+        ReflectionTestUtils.setField(service, "workflowAclGrantResolver", resolver);
+        return service;
+    }
+
+    private static AgentContextPacketService signedPackets() {
+        AgentContextPacketService packets = mock(AgentContextPacketService.class);
+        AgentContextPacket packet = mock(AgentContextPacket.class);
+        when(packet.decisionDigest()).thenReturn("a".repeat(64));
+        when(packets.enabled()).thenReturn(true);
+        when(packets.approvalCheckpointDigest(any())).thenReturn("b".repeat(64));
+        when(packets.verifyApproval(
+                nullable(Object.class),
+                any(AgentRuntimeDecision.class),
+                nullable(UUID.class),
+                nullable(UUID.class),
+                nullable(String.class),
+                anyString(),
+                any(UUID.class)
+        )).thenReturn(packet);
+        when(packets.claimApproval(
+                eq(packet), any(UUID.class), nullable(UUID.class), anyString()
+        )).thenReturn(Mono.just(packet));
+        when(packets.attachToApprovalResumePayload(any(), eq(packet)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        return packets;
+    }
+
+    private WorkflowAclGrant reviewerGrant() {
+        return new WorkflowAclGrant(
+                List.of("AGENT_RUNTIME_APPROVAL_REVIEW"),
+                List.of(),
+                List.of(),
+                List.of("reviewer-grant")
+        );
+    }
+
+    private RequestIdentity reviewer(String userId) {
+        return RequestIdentity.authenticated(
+                userId, userId, List.of(), List.of("ORCHESTRATION_APPROVE"), List.of(), List.of()
         );
     }
 
@@ -230,6 +608,7 @@ class AgentRuntimeApprovalResumeServiceTest {
                             },
                             "taskId": "%s",
                             "sessionId": "%s",
+                            "modelName": "gpt-oss:20b",
                             "mode": "AGENT",
                             "runtimeContext": {
                               "parentExecutionId": "parent-exec-1",

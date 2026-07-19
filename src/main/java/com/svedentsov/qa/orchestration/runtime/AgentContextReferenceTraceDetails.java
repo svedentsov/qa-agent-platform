@@ -7,16 +7,16 @@ import java.util.Map;
  * Типизированная модель деталей контекстной ссылки перед экспортом в детали трассы.
  */
 record AgentContextReferenceTraceDetails(
-        String referenceId,
-        AgentContextReferenceType type,
-        String ownerScope,
-        String sourceId,
-        String sourceUri,
-        String contentHash,
-        String version,
-        String retrievalMethod,
-        String securityDecision,
-        Map<String, Object> metadata
+    String referenceId,
+    AgentContextReferenceType type,
+    String ownerScope,
+    String sourceId,
+    String sourceUri,
+    String contentHash,
+    String version,
+    String retrievalMethod,
+    String securityDecision,
+    Map<String, Object> metadata
 ) {
 
     AgentContextReferenceTraceDetails {
@@ -34,16 +34,16 @@ record AgentContextReferenceTraceDetails(
 
     static AgentContextReferenceTraceDetails from(AgentContextReference reference) {
         return new AgentContextReferenceTraceDetails(
-                reference.referenceId(),
-                reference.type(),
-                reference.ownerScope(),
-                reference.sourceId(),
-                reference.sourceUri(),
-                reference.contentHash(),
-                reference.version(),
-                reference.retrievalMethod(),
-                reference.securityDecision(),
-                reference.metadata()
+            reference.referenceId(),
+            reference.type(),
+            reference.ownerScope(),
+            reference.sourceId(),
+            reference.sourceUri(),
+            reference.contentHash(),
+            reference.version(),
+            reference.retrievalMethod(),
+            reference.securityDecision(),
+            reference.metadata()
         );
     }
 

@@ -7,6 +7,7 @@ import com.svedentsov.qa.orchestration.runtime.taskboard.AgentTaskBoardService;
 import com.svedentsov.qa.orchestration.runtime.taskboard.AgentTaskDispatcher;
 import com.svedentsov.qa.orchestration.runtime.taskboard.AgentTaskRequest;
 import com.svedentsov.qa.shared.exception.AccessDeniedException;
+import com.svedentsov.qa.orchestration.security.OrchestrationResourceScopeAuthorizer;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -37,6 +38,7 @@ public class AgentRuntimeTaskBoardController {
 
     private final AgentTaskBoardService taskBoardService;
     private final AgentTaskDispatcher taskDispatcher;
+    private final OrchestrationResourceScopeAuthorizer scopeAuthorizer;
 
     @GetMapping("/task-boards")
     @Operation(summary = "Получить список видимых сохраняемых досок задач агентского режима")
@@ -59,7 +61,12 @@ public class AgentRuntimeTaskBoardController {
     @PostMapping("/task-boards")
     @Operation(summary = "Создать сохраняемую доску задач агентского режима")
     public Mono<AgentTaskBoardApiDtos.Board> createTaskBoard(@RequestBody(required = false) AgentTaskBoardRequest request) {
-        return taskBoardService.createBoard(request)
+        return scopeAuthorizer.verifyAtLeastOneScope(
+                        request == null ? null : request.tenantId(),
+                        request == null ? null : request.projectId(),
+                        request == null ? null : request.sessionId()
+                )
+                .then(Mono.defer(() -> taskBoardService.createBoard(request)))
                 .map(AgentTaskBoardApiDtos.Board::from);
     }
 
@@ -100,13 +107,13 @@ public class AgentRuntimeTaskBoardController {
             @RequestBody(required = false) AgentTaskBoardApiDtos.WorkerCommand command
     ) {
         AgentTaskBoardWorkerCommandInput workerCommand = AgentTaskBoardWorkerCommandInput.from(command);
-        return isolationEnvelope(sessionId)
+        return Mono.deferContextual(contextView -> isolationEnvelope(sessionId)
                 .flatMap(isolation -> taskBoardService.claimNext(
                         boardId,
-                        workerCommand.workerId(),
+                        workerCommand.workerId(contextView),
                         workerCommand.leaseTtl(),
                         isolation
-                ))
+                )))
                 .map(AgentTaskBoardApiDtos.Claim::from);
     }
 
@@ -118,13 +125,13 @@ public class AgentRuntimeTaskBoardController {
             @RequestBody(required = false) AgentTaskBoardApiDtos.WorkerCommand command
     ) {
         AgentTaskBoardWorkerCommandInput workerCommand = AgentTaskBoardWorkerCommandInput.from(command);
-        return isolationEnvelope(sessionId)
+        return Mono.deferContextual(contextView -> isolationEnvelope(sessionId)
                 .flatMap(isolation -> taskDispatcher.runNext(
                         boardId,
-                        workerCommand.workerId(),
+                        workerCommand.workerId(contextView),
                         workerCommand.leaseTtl(),
                         isolation
-                ))
+                )))
                 .map(AgentTaskBoardApiDtos.Task::from);
     }
 
@@ -147,8 +154,10 @@ public class AgentRuntimeTaskBoardController {
             @RequestBody(required = false) AgentTaskBoardApiDtos.WorkerCommand command
     ) {
         AgentTaskBoardWorkerCommandInput workerCommand = AgentTaskBoardWorkerCommandInput.from(command);
-        return requireTaskAccess(taskId, sessionId)
-                .then(taskBoardService.heartbeat(taskId, workerCommand.workerId(), workerCommand.leaseTtl()))
+        return Mono.deferContextual(contextView -> requireTaskAccess(taskId, sessionId)
+                .then(Mono.defer(() -> taskBoardService.heartbeat(
+                        taskId, workerCommand.workerId(contextView), workerCommand.fencingToken(), workerCommand.leaseTtl()
+                ))))
                 .map(AgentTaskBoardApiDtos.Lease::from);
     }
 
@@ -160,8 +169,10 @@ public class AgentRuntimeTaskBoardController {
             @RequestBody(required = false) AgentTaskBoardApiDtos.WorkerCommand command
     ) {
         AgentTaskBoardWorkerCommandInput workerCommand = AgentTaskBoardWorkerCommandInput.from(command);
-        return requireTaskAccess(taskId, sessionId)
-                .then(taskBoardService.markRunning(taskId, workerCommand.workerId()))
+        return Mono.deferContextual(contextView -> requireTaskAccess(taskId, sessionId)
+                .then(Mono.defer(() -> taskBoardService.markRunning(
+                        taskId, workerCommand.workerId(contextView), workerCommand.fencingToken()
+                ))))
                 .map(AgentTaskBoardApiDtos.Task::from);
     }
 
@@ -173,12 +184,11 @@ public class AgentRuntimeTaskBoardController {
             @RequestBody(required = false) AgentTaskBoardApiDtos.WorkerCommand command
     ) {
         AgentTaskBoardWorkerCommandInput workerCommand = AgentTaskBoardWorkerCommandInput.from(command);
-        return requireTaskAccess(taskId, sessionId)
-                .then(taskBoardService.complete(
-                        taskId,
-                        workerCommand.workerId(),
+        return Mono.deferContextual(contextView -> requireTaskAccess(taskId, sessionId)
+                .then(Mono.defer(() -> taskBoardService.complete(
+                        taskId, workerCommand.workerId(contextView), workerCommand.fencingToken(),
                         workerCommand.resultPayload("Задача завершена через API управления.")
-                ))
+                ))))
                 .map(AgentTaskBoardApiDtos.Task::from);
     }
 
@@ -191,13 +201,11 @@ public class AgentRuntimeTaskBoardController {
     ) {
         AgentTaskBoardWorkerCommandInput workerCommand = AgentTaskBoardWorkerCommandInput.from(command);
         String reason = workerCommand.reasonOr("Задача завершена ошибкой через API управления.");
-        return requireTaskAccess(taskId, sessionId)
-                .then(taskBoardService.fail(
-                        taskId,
-                        workerCommand.workerId(),
-                        reason,
-                        workerCommand.resultPayload(reason)
-                ))
+        return Mono.deferContextual(contextView -> requireTaskAccess(taskId, sessionId)
+                .then(Mono.defer(() -> taskBoardService.fail(
+                        taskId, workerCommand.workerId(contextView), workerCommand.fencingToken(),
+                        reason, workerCommand.resultPayload(reason)
+                ))))
                 .map(AgentTaskBoardApiDtos.Task::from);
     }
 
@@ -212,7 +220,7 @@ public class AgentRuntimeTaskBoardController {
                     .fromPath(boardId, sessionId, request)
                     .toTaskRequest();
         } catch (IllegalArgumentException error) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, error.getMessage(), error);
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Task request is invalid", error);
         }
     }
 

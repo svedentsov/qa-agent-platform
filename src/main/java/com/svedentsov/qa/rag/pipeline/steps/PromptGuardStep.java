@@ -2,7 +2,8 @@ package com.svedentsov.qa.rag.pipeline.steps;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.svedentsov.qa.orchestration.dto.UniversalResponse;
+import com.svedentsov.qa.assistant.contract.AssistantStreamEvent;
+import com.svedentsov.qa.assistant.contract.AssistantTaskEventPort;
 import com.svedentsov.qa.rag.pipeline.RagFlowContext;
 import com.svedentsov.qa.rag.pipeline.RagPipelineStep;
 import com.svedentsov.qa.shared.exception.PromptInjectionException;
@@ -32,6 +33,7 @@ public class PromptGuardStep implements RagPipelineStep {
     private final PromptService promptService;
     private final ObjectMapper objectMapper;
     private final TaskLifecycleService taskLifecycleService;
+    private final AssistantTaskEventPort taskEventPort;
     private final JsonExtractorUtil jsonExtractorUtil;
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -59,21 +61,19 @@ public class PromptGuardStep implements RagPipelineStep {
         if (query.length() > 150 || query.contains("{") || query.contains("}")) {
             log.info("Запуск AI-анализа безопасности для подозрительного запроса...");
 
-            taskLifecycleService.getActiveTaskForSession(context.sessionId())
-                    .doOnNext(task -> taskLifecycleService.emitEvent(task.getId(), new UniversalResponse.StatusUpdate("Проверка безопасности запроса...")))
-                    .subscribe();
-
-            return promptService.renderAsync("promptGuardPrompt", Map.of("query", query))
-                    .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.FAST_RELIABLE, true))
-                    .flatMap(tuple -> {
-                        SecurityCheckResponse check = parseLlmResponse(tuple.getT1());
-                        if (!check.is_safe()) {
-                            log.error("!!! Prompt Injection (AI) detected !!! Причина: {}", check.reasoning());
-                            return Mono.error(new PromptInjectionException("Запрос отклонен системой безопасности: " + check.reasoning(), query));
-                        }
-                        log.info("AI-фильтр подтвердил безопасность запроса.");
-                        return Mono.just(context);
-                    });
+            return taskLifecycleService.getActiveTaskForSession(context.sessionId())
+                    .doOnNext(task -> taskEventPort.emit(task.getId(), new AssistantStreamEvent.StatusUpdate("Проверка безопасности запроса...")))
+                    .then(Mono.defer(() -> promptService.renderAsync("promptGuardPrompt", Map.of("query", query))
+                            .flatMap(promptString -> llmClient.callChat(new Prompt(promptString), ModelCapability.FAST_RELIABLE, true))
+                            .flatMap(tuple -> {
+                                SecurityCheckResponse check = parseLlmResponse(tuple.getT1());
+                                if (!check.is_safe()) {
+                                    log.error("!!! Prompt Injection (AI) detected !!! Причина: {}", check.reasoning());
+                                    return Mono.error(new PromptInjectionException("Запрос отклонен системой безопасности: " + check.reasoning(), query));
+                                }
+                                log.info("AI-фильтр подтвердил безопасность запроса.");
+                                return Mono.just(context);
+                            })));
         }
 
         return Mono.just(context);

@@ -60,6 +60,33 @@ class AgentTaskInputPayloadTest {
     }
 
     @Test
+    void unwrapsVerifiedWorkspaceStepInputForTheRuntimeRequest() throws Exception {
+        UUID sessionId = UUID.randomUUID();
+        AgentTask task = task("""
+                {
+                  "schemaVersion":"workspace-step-task-v1",
+                  "workspaceId":"10000000-0000-0000-0000-000000000001",
+                  "input":{"sessionId":"%s","query":"Analyze requirement risks","task":"requirements"}
+                }
+                """.formatted(sessionId));
+
+        AgentTaskInputPayload payload = AgentTaskInputPayload.fromTask(task, objectMapper);
+
+        assertThat(payload.sessionId()).isEqualTo(sessionId);
+        assertThat(payload.queryOrAssignedAgent(task)).isEqualTo("Analyze requirement risks");
+        assertThat(payload.values()).doesNotContainKey("schemaVersion");
+    }
+
+    @Test
+    void rejectsWorkspaceEnvelopeWithoutObjectInput() {
+        assertThatThrownBy(() -> AgentTaskInputPayload.fromTask(task("""
+                {"schemaVersion":"workspace-step-task-v1","input":"not-an-object"}
+                """), objectMapper))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Workspace step input");
+    }
+
+    @Test
     void throwsForMalformedJsonAndInvalidSessionIdInStrictHelpers() {
         assertThatThrownBy(() -> AgentTaskInputPayload.fromTask(task("{bad-json"), objectMapper))
                 .isInstanceOf(JsonProcessingException.class);
@@ -121,6 +148,19 @@ class AgentTaskInputPayloadTest {
                 .doesNotContainKey(null);
         Map<String, Object> nestedPayload = (Map<String, Object>) payload.values().get("nested");
         assertThat(nestedPayload).containsEntry("456", "вложенное значение");
+    }
+
+    @Test
+    void nullTaskAndScopedSessionBoundariesAreStable() throws Exception {
+        AgentTaskInputPayload empty = AgentTaskInputPayload.fromTask(null, objectMapper);
+        UUID sessionId = UUID.randomUUID();
+
+        assertThat(empty.values()).isEmpty();
+        assertThat(empty.withScopedSessionId(null)).isSameAs(empty);
+        assertThat(empty.queryOrDefault(null, "fallback")).isEqualTo("fallback");
+        AgentTaskInputPayload scoped = empty.withScopedSessionId(sessionId);
+        assertThat(scoped.sessionId()).isEqualTo(sessionId);
+        assertThat(scoped.withScopedSessionId(sessionId).sessionId()).isEqualTo(sessionId);
     }
 
     private static AgentTask task(String inputPayload) {

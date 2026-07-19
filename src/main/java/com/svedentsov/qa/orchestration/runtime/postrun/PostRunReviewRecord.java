@@ -32,6 +32,30 @@ public class PostRunReviewRecord {
     private String candidateRefsJson;
     private Integer retryCount;
     private Instant nextRetryAt;
+    private Long generation;
+    private String phase;
+    private Instant availableAt;
+    private String claimedBy;
+    private UUID claimToken;
+    private Instant claimedAt;
+    private Instant leaseExpiresAt;
+    private Instant heartbeatAt;
+    private Integer attemptCount;
+    private Integer maxAttempts;
+    private Long optimisticVersion;
+    private Instant cancelRequestedAt;
+    private String cancelRequestedBy;
+    private String cancelReasonCode;
+    private String reviewerOutputJson;
+    private String reviewerOutputHash;
+    private UUID evidencePackageId;
+    private String evidencePackageHash;
+    private String evidenceGateVerdict;
+    private String evidenceGateReason;
+    private String evidencePolicyVersion;
+    private UUID derivedFromReviewId;
+    private String derivationKind;
+    private String derivationKey;
     private Instant createdAt;
     private Instant startedAt;
     private Instant completedAt;
@@ -187,6 +211,198 @@ public class PostRunReviewRecord {
 
     public void setNextRetryAt(Instant nextRetryAt) {
         this.nextRetryAt = nextRetryAt;
+    }
+
+    public Long getGeneration() {
+        return generation;
+    }
+
+    public void setGeneration(Long generation) {
+        this.generation = generation;
+    }
+
+    public String getPhase() {
+        return phase;
+    }
+
+    public void setPhase(String phase) {
+        this.phase = phase;
+    }
+
+    public Instant getAvailableAt() {
+        return availableAt;
+    }
+
+    public void setAvailableAt(Instant availableAt) {
+        this.availableAt = availableAt;
+    }
+
+    public String getClaimedBy() {
+        return claimedBy;
+    }
+
+    public void setClaimedBy(String claimedBy) {
+        this.claimedBy = claimedBy;
+    }
+
+    public UUID getClaimToken() {
+        return claimToken;
+    }
+
+    public void setClaimToken(UUID claimToken) {
+        this.claimToken = claimToken;
+    }
+
+    public Instant getClaimedAt() {
+        return claimedAt;
+    }
+
+    public void setClaimedAt(Instant claimedAt) {
+        this.claimedAt = claimedAt;
+    }
+
+    public Instant getLeaseExpiresAt() {
+        return leaseExpiresAt;
+    }
+
+    public void setLeaseExpiresAt(Instant leaseExpiresAt) {
+        this.leaseExpiresAt = leaseExpiresAt;
+    }
+
+    public Instant getHeartbeatAt() {
+        return heartbeatAt;
+    }
+
+    public void setHeartbeatAt(Instant heartbeatAt) {
+        this.heartbeatAt = heartbeatAt;
+    }
+
+    public Integer getAttemptCount() {
+        return attemptCount;
+    }
+
+    public void setAttemptCount(Integer attemptCount) {
+        this.attemptCount = attemptCount;
+    }
+
+    public Integer getMaxAttempts() {
+        return maxAttempts;
+    }
+
+    public void setMaxAttempts(Integer maxAttempts) {
+        this.maxAttempts = maxAttempts;
+    }
+
+    public Long getOptimisticVersion() {
+        return optimisticVersion;
+    }
+
+    public void setOptimisticVersion(Long optimisticVersion) {
+        this.optimisticVersion = optimisticVersion;
+    }
+
+    public Instant getCancelRequestedAt() {
+        return cancelRequestedAt;
+    }
+
+    public void setCancelRequestedAt(Instant cancelRequestedAt) {
+        this.cancelRequestedAt = cancelRequestedAt;
+    }
+
+    public String getCancelRequestedBy() {
+        return cancelRequestedBy;
+    }
+
+    public void setCancelRequestedBy(String cancelRequestedBy) {
+        this.cancelRequestedBy = cancelRequestedBy;
+    }
+
+    public String getCancelReasonCode() {
+        return cancelReasonCode;
+    }
+
+    public void setCancelReasonCode(String cancelReasonCode) {
+        this.cancelReasonCode = cancelReasonCode;
+    }
+
+    public String getReviewerOutputJson() {
+        return reviewerOutputJson;
+    }
+
+    public void setReviewerOutputJson(String reviewerOutputJson) {
+        this.reviewerOutputJson = reviewerOutputJson;
+    }
+
+    public String getReviewerOutputHash() {
+        return reviewerOutputHash;
+    }
+
+    public void setReviewerOutputHash(String reviewerOutputHash) {
+        this.reviewerOutputHash = reviewerOutputHash;
+    }
+
+    public UUID getEvidencePackageId() {
+        return evidencePackageId;
+    }
+
+    public void setEvidencePackageId(UUID evidencePackageId) {
+        this.evidencePackageId = evidencePackageId;
+    }
+
+    public String getEvidencePackageHash() {
+        return evidencePackageHash;
+    }
+
+    public void setEvidencePackageHash(String evidencePackageHash) {
+        this.evidencePackageHash = evidencePackageHash;
+    }
+
+    public String getEvidenceGateVerdict() {
+        return evidenceGateVerdict;
+    }
+
+    public void setEvidenceGateVerdict(String evidenceGateVerdict) {
+        this.evidenceGateVerdict = evidenceGateVerdict;
+    }
+
+    public String getEvidenceGateReason() {
+        return evidenceGateReason;
+    }
+
+    public void setEvidenceGateReason(String evidenceGateReason) {
+        this.evidenceGateReason = evidenceGateReason;
+    }
+
+    public String getEvidencePolicyVersion() {
+        return evidencePolicyVersion;
+    }
+
+    public void setEvidencePolicyVersion(String evidencePolicyVersion) {
+        this.evidencePolicyVersion = evidencePolicyVersion;
+    }
+
+    public UUID getDerivedFromReviewId() {
+        return derivedFromReviewId;
+    }
+
+    public void setDerivedFromReviewId(UUID derivedFromReviewId) {
+        this.derivedFromReviewId = derivedFromReviewId;
+    }
+
+    public String getDerivationKind() {
+        return derivationKind;
+    }
+
+    public void setDerivationKind(String derivationKind) {
+        this.derivationKind = derivationKind;
+    }
+
+    public String getDerivationKey() {
+        return derivationKey;
+    }
+
+    public void setDerivationKey(String derivationKey) {
+        this.derivationKey = derivationKey;
     }
 
     public Instant getCreatedAt() {

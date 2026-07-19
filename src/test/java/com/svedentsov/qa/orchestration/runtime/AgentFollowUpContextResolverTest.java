@@ -5,6 +5,7 @@ import com.svedentsov.qa.chat.domain.model.ChatMessage;
 import com.svedentsov.qa.chat.domain.model.MessageRole;
 import com.svedentsov.qa.orchestration.dto.InteractionMode;
 import com.svedentsov.qa.orchestration.dto.UniversalRequest;
+import com.svedentsov.qa.orchestration.config.AgentWorkflowProperties;
 import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import com.svedentsov.qa.web.domain.model.FileMetadata;
 import com.svedentsov.qa.web.domain.repository.FileMetadataRepository;
@@ -20,11 +21,26 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 class AgentFollowUpContextResolverTest {
 
     private final ChatMessageRepository repository = mock(ChatMessageRepository.class);
     private final AgentFollowUpContextResolver resolver = new AgentFollowUpContextResolver(repository);
+
+    @Test
+    void registryEnabledLeavesAttachmentFreeFollowUpForDurableAcceptedTurnInheritance() {
+        AgentWorkflowProperties properties = new AgentWorkflowProperties();
+        properties.setSourceRegistryEnabled(true);
+        resolver.setWorkflowProperties(properties);
+        UniversalRequest request = request("show the exact document content", UUID.randomUUID());
+
+        StepVerifier.create(resolver.resolve(request))
+                .assertNext(resolved -> assertThat(resolved).isSameAs(request))
+                .verifyComplete();
+
+        verifyNoInteractions(repository);
+    }
 
     @Test
     void inheritsRecentNamedFileForExactTextFollowUp() {
@@ -51,6 +67,29 @@ class AgentFollowUpContextResolverTest {
                     assertThat(resolved.knowledgePageIds()).isNull();
                     assertThat(resolved.query()).isEqualTo(request.query());
                 })
+                .verifyComplete();
+    }
+
+    @Test
+    void inheritsOnlyRecentAttachmentForTokenRepeatFollowUp() {
+        UUID sessionId = UUID.randomUUID();
+        UUID fileId = UUID.randomUUID();
+        UniversalRequest request = request(
+                "Повтори токен из ранее загруженного файла, не выбирая его заново.",
+                sessionId
+        );
+        when(repository.findLatestBySessionId(sessionId, 20))
+                .thenReturn(Flux.just(
+                        message(MessageRole.ASSISTANT, null),
+                        message(MessageRole.USER, List.of(Map.of(
+                                "id", fileId.toString(),
+                                "name", "agent-mode-file-a-20260718.txt",
+                                "type", "FILE"
+                        )))
+                ));
+
+        StepVerifier.create(resolver.resolve(request))
+                .assertNext(resolved -> assertThat(resolved.fileIds()).containsExactly(fileId))
                 .verifyComplete();
     }
 
@@ -97,7 +136,7 @@ class AgentFollowUpContextResolverTest {
                 .fileName(fileName)
                 .build();
         when(securityContextAccessor.getCurrentUsername()).thenReturn(Mono.just("svedentsov@gmail.com"));
-        when(fileRepository.findByUserNameAndFileName("svedentsov@gmail.com", fileName))
+        when(fileRepository.findFirstByUserNameAndFileNameOrderByCreatedAtDesc("svedentsov@gmail.com", fileName))
                 .thenReturn(Mono.just(metadata));
 
         StepVerifier.create(resolver.resolve(request))
@@ -131,7 +170,7 @@ class AgentFollowUpContextResolverTest {
                 .fileName(fileName)
                 .build();
         when(securityContextAccessor.getCurrentUsername()).thenReturn(Mono.just("svedentsov@gmail.com"));
-        when(fileRepository.findByUserNameAndFileName("svedentsov@gmail.com", fileName))
+        when(fileRepository.findFirstByUserNameAndFileNameOrderByCreatedAtDesc("svedentsov@gmail.com", fileName))
                 .thenReturn(Mono.just(metadata));
 
         StepVerifier.create(resolver.resolve(request))
@@ -167,6 +206,24 @@ class AgentFollowUpContextResolverTest {
         UUID pageId = UUID.randomUUID();
         UniversalRequest request = request(
                 "show document http://localhost:8080/knowledge/" + pageId + "?tab=content",
+                sessionId
+        );
+
+        StepVerifier.create(resolver.resolve(request))
+                .assertNext(resolved -> {
+                    assertThat(resolved).isNotSameAs(request);
+                    assertThat(resolved.fileIds()).isNull();
+                    assertThat(resolved.knowledgePageIds()).containsExactly(pageId);
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void resolvesKnowledgePageUrlBeforeLexicalFollowUpGate() {
+        UUID sessionId = UUID.randomUUID();
+        UUID pageId = UUID.randomUUID();
+        UniversalRequest request = request(
+                "напиши содержимое http://localhost:8080/knowledge/" + pageId,
                 sessionId
         );
 

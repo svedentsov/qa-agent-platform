@@ -3,7 +3,6 @@ package com.svedentsov.qa.orchestration.runtime.mode;
 import com.svedentsov.qa.orchestration.config.AgentWorkflowProperties;
 import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionType;
 import com.svedentsov.qa.orchestration.runtime.CapabilityProfile;
-import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityType;
 import org.springframework.beans.factory.config.YamlMapFactoryBean;
 import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.core.io.Resource;
@@ -195,10 +194,10 @@ final class AgentRuntimeModeCustomConfigLoader {
     ) {
         ModeCapabilityPolicy source = base.capabilities();
         return new ModeCapabilityPolicy(
-            narrowedEnumSet(
+            narrowedStringSet(
                 "allowedTypes",
                 source.allowedTypes(),
-                enumSet(AgentCapabilityType.class, config.get("allowedTypes")),
+                stringSet(config.get("allowedTypes")),
                 properties
             ),
             narrowedStringSet("allowedLevels", source.allowedLevels(), stringSet(config.get("allowedLevels")), properties),
@@ -235,21 +234,6 @@ final class AgentRuntimeModeCustomConfigLoader {
         result.put("customMode", true);
         result.put("basedOn", basedOn);
         return Map.copyOf(result);
-    }
-
-    private static <E extends Enum<E>> Set<E> narrowedEnumSet(
-        String field,
-        Set<E> base,
-        Set<E> requested,
-        AgentWorkflowProperties properties
-    ) {
-        if (requested.isEmpty()) {
-            return base;
-        }
-        if (!properties.isRuntimeModesCustomConfigAllowScopeExpansion() && !base.containsAll(requested)) {
-            throw invalid("Custom runtime mode не может расширять " + field + " относительно basedOn");
-        }
-        return requested;
     }
 
     private static Set<String> narrowedStringSet(

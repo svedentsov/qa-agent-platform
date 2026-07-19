@@ -16,7 +16,7 @@ public class VerificationPostProcessor implements RagPostProcessor {
 
     @Override
     public CompletableFuture<Void> process(RagProcessingContext context) {
-        verifierService.verify(context.documents(), context.response().answer());
-        return CompletableFuture.completedFuture(null);
+        return verifierService.verify(context.documents(), context.response().answer())
+                .toFuture();
     }
 }

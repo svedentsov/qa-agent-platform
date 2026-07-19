@@ -99,6 +99,30 @@ class ToolRegistryServiceTest {
                 .contains("DATA_MASKING_APPROVE");
         assertThat(policyList(maskingPolicy, "writeScopes"))
                 .contains("database:masked-subset");
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> maskingContract = (Map<String, Object>) descriptor(
+                descriptors,
+                "data-subset-masker"
+        ).get("contract");
+        @SuppressWarnings("unchecked")
+        List<String> maskingRequiredFields = (List<String>) maskingContract.get("requiredFields");
+        assertThat(maskingRequiredFields)
+                .containsExactly("tableSchema", "goal");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> maskingFields = (Map<String, Object>) maskingContract.get("fields");
+        assertThat(maskingFields).containsKeys("tableSchema", "goal", "limit", "dryRun");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> tableSchemaField = (Map<String, Object>) maskingFields.get("tableSchema");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> limitField = (Map<String, Object>) maskingFields.get("limit");
+        assertThat(tableSchemaField).containsEntry("type", "string");
+        assertThat(limitField).containsEntry("type", "integer");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> maskingInputSchema = (Map<String, Object>) maskingContract.get("inputSchema");
+        assertThat(maskingInputSchema)
+                .containsEntry("type", "object")
+                .containsEntry("required", List.of("tableSchema", "goal"));
     }
 
     private Map<String, Object> descriptor(List<Map<String, Object>> descriptors, String name) {

@@ -105,10 +105,10 @@ public class AiAgentTestingScenarioDetailService {
                 .flatMap(row -> activeVersion(scenarioId)
                         .switchIfEmpty(Mono.error(new IllegalArgumentException("Активная версия сценария не найдена")))
                         .flatMap(version -> testbenchService.createRun(
-                                        new RunCreateRequest(row.agentName(), version.id(), null, version.modelConfig()),
+                                new RunCreateRequest(row.agentName(), version.id(), null, version.modelConfig()),
                                         requireActor(createdBy, "createdBy")
                                 )
-                                .doOnNext(run -> testbenchService.executeRunAsync(run.runId()))
+                                .flatMap(run -> testbenchService.executeRunAsync(run.runId()).thenReturn(run))
                                 .map(run -> new ScenarioRunLaunchResponse(
                                         run.runId(),
                                         scenarioId,

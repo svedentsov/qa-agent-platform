@@ -8,6 +8,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -104,5 +105,49 @@ class PlannerPromptSanitizerTest {
                 .startsWith("[UNTRUSTED_USER_OR_REFERENCE_TEXT]")
                 .contains("[TRUNCATED]");
         assertThat(result.report().redactedFields()).contains("goal", "query");
+    }
+
+    @Test
+    void preservesNullAndAlreadyMarkedTextWhileRedactingEverySensitiveKeyForm() {
+        when(piiRedactionService.isEnabled()).thenReturn(false);
+        Map<String, Object> context = new LinkedHashMap<>();
+        context.put("password", "p");
+        context.put("client-secret", "s");
+        context.put("access_token", "t");
+        context.put("api_key", "k");
+        context.put("authorization", "a");
+        context.put("cookie", "c");
+        context.put("credential", "d");
+        context.put("private_key", "e");
+        context.put("connection-string", "f");
+        context.put("email", "person@example.test");
+        context.put("user-id", "user-1");
+        context.put("content", "[UNTRUSTED_USER_OR_REFERENCE_TEXT]\nalready marked");
+        context.put("nullable", null);
+        context.put("query", List.of(42, "nested text"));
+
+        PlannerPromptSanitizer.SanitizedPlannerInput result = sanitizer.sanitize(null, context);
+
+        assertThat(result.goal()).isNull();
+        assertThat(result.context())
+                .containsEntry("password", "[REDACTED_SECRET]")
+                .containsEntry("client-secret", "[REDACTED_SECRET]")
+                .containsEntry("access_token", "[REDACTED_SECRET]")
+                .containsEntry("api_key", "[REDACTED_SECRET]")
+                .containsEntry("authorization", "[REDACTED_SECRET]")
+                .containsEntry("cookie", "[REDACTED_SECRET]")
+                .containsEntry("credential", "[REDACTED_SECRET]")
+                .containsEntry("private_key", "[REDACTED_SECRET]")
+                .containsEntry("connection-string", "[REDACTED_SECRET]")
+                .containsEntry("email", "[REDACTED_IDENTITY]")
+                .containsEntry("user-id", "[REDACTED_IDENTITY]")
+                .containsEntry("nullable", null);
+        assertThat((String) result.context().get("content"))
+                .isEqualTo("[UNTRUSTED_USER_OR_REFERENCE_TEXT]\nalready marked");
+        assertThat(result.report().piiRedactionEnabled()).isFalse();
+        assertThat(result.report().untrustedFields()).containsExactly("query[1]");
+        assertThat(result.report().redactedFields())
+                .contains("password", "client-secret", "access_token", "api_key", "authorization",
+                        "cookie", "credential", "private_key", "connection-string", "email", "user-id");
     }
 }

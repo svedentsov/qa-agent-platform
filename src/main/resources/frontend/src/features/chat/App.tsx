@@ -15,7 +15,6 @@ import { ChatInput } from './components/ChatInput';
 import { ChatHeader } from './components/ChatHeader';
 import { ScrollOverlay } from '../../components/scroll/organisms/ScrollOverlay';
 import { useChatTurnMarkers } from './hooks/useChatTurnMarkers';
-import { useCodexE2EChatAutosend } from './hooks/useCodexE2EChatAutosend';
 import styles from './App.module.css';
 import chatViewStyles from '../../components/markdown/ChatMarkdownView.module.css';
 
@@ -89,12 +88,6 @@ export const App: FC<AppProps> = ({
   const chatContainerStyle = useMemo(() => ({
     '--chat-composer-overlay-height': `${composerOverlayHeight}px`,
   }) as CSSProperties, [composerOverlayHeight]);
-
-  useCodexE2EChatAutosend({
-    isLoading: state.isLoading,
-    isStreaming: state.isStreaming,
-    sendMessage,
-  });
 
   useEffect(() => {
     const overlay = composerOverlayRef.current;
@@ -361,6 +354,8 @@ export const App: FC<AppProps> = ({
               className={`${styles.messageAnchor} ${chatViewStyles.messageAnchor}`}
               data-chat-message-id={msg.id}
               data-chat-message-type={msg.type}
+              data-task-id={msg.taskId || undefined}
+              data-status={msg.runtimeStatus || undefined}
             >
               <ChatMessage
                 sessionId={sessionId}
@@ -449,6 +444,9 @@ export const App: FC<AppProps> = ({
             onCancelRuntime={actions.cancelRuntime}
             onResumeRuntime={actions.resumeRuntime}
             onUpload={actions.uploadFile}
+            uploadFailures={state.uploadFailures}
+            onRetryUpload={actions.retryUpload}
+            onDismissUpload={actions.dismissUpload}
             onToggleFileSelection={actions.toggleFileSelection}
             isUploading={state.isUploading}
             selectedFileIds={state.selectedFileIds}

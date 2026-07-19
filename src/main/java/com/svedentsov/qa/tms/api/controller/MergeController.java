@@ -1,5 +1,7 @@
 package com.svedentsov.qa.tms.api.controller;
 
+import com.svedentsov.qa.tms.infrastructure.security.CurrentUser;
+
 import com.svedentsov.qa.tms.agent.skills.TestCaseMergeSkill;
 import com.svedentsov.qa.tms.api.dto.MergeDtos.MergeExecuteRequest;
 import com.svedentsov.qa.tms.api.dto.MergeDtos.MergeHistoryRecord;
@@ -43,7 +45,7 @@ public class MergeController {
     public Mono<ResponseEntity<MergePreviewResponse>> previewMerge(
             @Valid @RequestBody MergePreviewRequest request,
             @Parameter(hidden = true)
-            @RequestHeader(value = "X-User-Name", required = true) String userName) {
+            @CurrentUser String userName) {
 
         log.info("Preview merge request: {} test cases", request.testCaseIds().size());
 
@@ -78,7 +80,7 @@ public class MergeController {
     public Mono<ResponseEntity<MergeResultResponse>> executeMerge(
             @Valid @RequestBody MergeExecuteRequest request,
             @Parameter(hidden = true)
-            @RequestHeader(value = "X-User-Name", required = true) String userName) {
+            @CurrentUser String userName) {
 
         log.info("Execute merge request: {} test cases", request.testCaseIds().size());
 
@@ -161,7 +163,7 @@ public class MergeController {
     public Mono<ResponseEntity<RollbackResponse>> rollbackMerge(
             @PathVariable UUID mergeId,
             @Parameter(hidden = true)
-            @RequestHeader(value = "X-User-Name", required = true) String userName) {
+            @CurrentUser String userName) {
 
         log.info("Rollback merge request: {}", mergeId);
 

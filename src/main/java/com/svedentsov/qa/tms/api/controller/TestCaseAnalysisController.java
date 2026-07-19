@@ -1,5 +1,7 @@
 package com.svedentsov.qa.tms.api.controller;
 
+import com.svedentsov.qa.tms.infrastructure.security.CurrentUser;
+
 import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.tms.agent.api.controller.AbstractAgentController;
@@ -139,7 +141,7 @@ public class TestCaseAnalysisController extends AbstractAgentController {
     @Operation(summary = "Запустить AI-ревью тест-кейса")
     public Mono<ResponseEntity<AgentResult>> runReviewAgent(
             @PathVariable UUID id,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
+            @CurrentUser String userName) {
 
         return executeForTestCase(AgentType.TEST_CASE_ANALYZER.getName(), id, null);
     }
@@ -148,7 +150,7 @@ public class TestCaseAnalysisController extends AbstractAgentController {
     @Operation(summary = "Анализ приоритета тест-кейса")
     public Mono<ResponseEntity<AgentResult>> analyzeTestCasePriority(
             @PathVariable UUID id,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
+            @CurrentUser String userName) {
 
         return executeForTestCase(AgentType.TEST_CASE_ANALYZER.getName(), id, null);
     }
@@ -157,7 +159,7 @@ public class TestCaseAnalysisController extends AbstractAgentController {
     @Operation(summary = "Предложить умные теги")
     public Mono<ResponseEntity<AgentResult>> suggestTags(
             @PathVariable UUID id,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
+            @CurrentUser String userName) {
 
         return executeForTestCase(AgentType.TEST_CASE_ANALYZER.getName(), id, null);
     }
@@ -167,7 +169,7 @@ public class TestCaseAnalysisController extends AbstractAgentController {
     public Mono<ResponseEntity<AgentResult>> analyzeDependencies(
             @PathVariable UUID id,
             @RequestBody List<UUID> relatedTestCaseIds,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
+            @CurrentUser String userName) {
 
         AgentContext context = contextBuilder.forDependencyAnalysis(id, relatedTestCaseIds);
         return executeWithContext(AgentType.TEST_CASE_ANALYZER.getName(), context);

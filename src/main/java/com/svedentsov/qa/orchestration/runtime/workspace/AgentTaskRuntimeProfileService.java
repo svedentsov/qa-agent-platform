@@ -23,9 +23,9 @@ public class AgentTaskRuntimeProfileService {
     private final ObjectMapper objectMapper;
 
     public AgentTaskRuntimeProfileService(
-            AgentRuntimeModeRegistry registry,
-            AgentRuntimeModeFingerprintService fingerprintService,
-            ObjectMapper objectMapper
+        AgentRuntimeModeRegistry registry,
+        AgentRuntimeModeFingerprintService fingerprintService,
+        ObjectMapper objectMapper
     ) {
         this.registry = registry;
         this.fingerprintService = fingerprintService;
@@ -34,36 +34,35 @@ public class AgentTaskRuntimeProfileService {
 
     public AgentTaskRuntimeProfileSnapshot freeze(String requestedRuntimeModeId) {
         AgentRuntimeModeSpec spec = registry.find(normalize(requestedRuntimeModeId))
-                .orElseGet(() -> registry.required(AgentRuntimeModeRegistry.AGENT_DEFAULT));
+            .orElseGet(() -> registry.required(AgentRuntimeModeRegistry.AGENT_DEFAULT));
         String fingerprint = fingerprintService.fingerprint(spec);
         List<String> allowedTypes = spec.capabilities().allowedTypes().stream()
-                .map(Enum::name)
-                .sorted()
-                .toList();
+            .sorted()
+            .toList();
         AgentTaskRuntimeProfileSnapshot snapshot = new AgentTaskRuntimeProfileSnapshot(
-                spec.id(),
-                fingerprint,
-                hasText(requestedRuntimeModeId) ? "USER_REQUEST" : "CAPABILITY_PROFILE",
-                spec.displayName(),
-                allowedAgentIds(spec),
-                allowedTypes,
-                Map.of(
-                        "requireApprovalForAnySideEffect", spec.approval().requireApprovalForAnySideEffect(),
-                        "requireApprovalForExternalIntegration", spec.approval().requireApprovalForExternalIntegration(),
-                        "requireApprovalForWriteScope", spec.approval().requireApprovalForWriteScope(),
-                        "requireApprovalForHighRisk", spec.approval().requireApprovalForHighRisk()
-                ),
-                Map.of(
-                        "allowMemoryProposals", spec.mutations().allowMemoryProposals(),
-                        "allowSkillUpdateProposals", spec.mutations().allowSkillUpdateProposals(),
-                        "allowDirectMemoryMutation", spec.mutations().allowDirectMemoryMutation(),
-                        "allowDirectSkillMutation", spec.mutations().allowDirectSkillMutation()
-                ),
-                Map.of(
-                        "uiBrowserRequired", true,
-                        "retestRequiredAfterDefect", true
-                ),
-                raw(spec, fingerprint, allowedTypes)
+            spec.id(),
+            fingerprint,
+            hasText(requestedRuntimeModeId) ? "USER_REQUEST" : "CAPABILITY_PROFILE",
+            spec.displayName(),
+            allowedAgentIds(spec),
+            allowedTypes,
+            Map.of(
+                "requireApprovalForAnySideEffect", spec.approval().requireApprovalForAnySideEffect(),
+                "requireApprovalForExternalIntegration", spec.approval().requireApprovalForExternalIntegration(),
+                "requireApprovalForWriteScope", spec.approval().requireApprovalForWriteScope(),
+                "requireApprovalForHighRisk", spec.approval().requireApprovalForHighRisk()
+            ),
+            Map.of(
+                "allowMemoryProposals", spec.mutations().allowMemoryProposals(),
+                "allowSkillUpdateProposals", spec.mutations().allowSkillUpdateProposals(),
+                "allowDirectMemoryMutation", spec.mutations().allowDirectMemoryMutation(),
+                "allowDirectSkillMutation", spec.mutations().allowDirectSkillMutation()
+            ),
+            Map.of(
+                "uiBrowserRequired", true,
+                "retestRequiredAfterDefect", true
+            ),
+            raw(spec, fingerprint, allowedTypes)
         );
         return snapshot;
     }
@@ -73,9 +72,9 @@ public class AgentTaskRuntimeProfileService {
             return false;
         }
         return registry.find(runtimeModeId)
-                .map(fingerprintService::fingerprint)
-                .filter(storedFingerprint::equals)
-                .isPresent();
+            .map(fingerprintService::fingerprint)
+            .filter(storedFingerprint::equals)
+            .isPresent();
     }
 
     public String toJson(AgentTaskRuntimeProfileSnapshot snapshot) {
@@ -121,82 +120,6 @@ public class AgentTaskRuntimeProfileService {
         String id = spec.id();
         if (AgentRuntimeModeRegistry.ARCHITECT_PLAN.equals(id)) {
             return List.of(
-                    "architectural-health-governor",
-                    "autonomous-maintenance",
-                    "git-inspector",
-                    "code-parser",
-                    "dependency-graph-builder",
-                    "dependency-graph",
-                    "arch-consistency-mapper",
-                    "impact-analyzer",
-                    "code-quality-impact-estimator",
-                    "performance-bottleneck-finder",
-                    "performance-predictor",
-                    "code-refactoring",
-                    "refactoring-strategist",
-                    "architecture-review-synthesizer",
-                    "prioritization",
-                    "autonomous-developer",
-                    "root-cause-analyzer",
-                    "test-coverage-analyzer",
-                    "self-improving-test-designer",
-                    "adversarial-tester",
-                    "test-case-reviewer",
-                    "test-quality-gate"
-            );
-        }
-        if (AgentRuntimeModeRegistry.TMS_WORKER.equals(id)) {
-            return List.of(
-                    "tms-chat",
-                    "test-case-draft-generator",
-                    "test-case-detail-generator",
-                    "test-case-generator",
-                    "test-case-analyzer",
-                    "test-case-bulk-operations",
-                    "test-case-pairing-agent",
-                    "test-case-recommendation-agent",
-                    "test-case-impact-agent",
-                    "test-case-observer-agent",
-                    "multi-agent-editor",
-                    "test-case-reviewer",
-                    "test-coverage-analyzer",
-                    "test-suite-optimizer",
-                    "test-run-analytics",
-                    "test-debt-analyzer",
-                    "test-integration",
-                    "agent-jira-integration",
-                    "agent-confluence-integration",
-                    "agent-cicd-integration",
-                    "self-improving-test-designer",
-                    "adversarial-tester",
-                    "test-quality-gate"
-            );
-        }
-        if (AgentRuntimeModeRegistry.SECURITY_REVIEW.equals(id)) {
-            return List.of(
-                    "policy-guardian",
-                    "rbac-extractor",
-                    "auth-risk-detector",
-                    "sast",
-                    "auth-test-builder",
-                    "fuzzing-test-generator",
-                    "privacy-compliance-checker",
-                    "geo-legal-navigator",
-                    "data-contract-enforcer",
-                    "sca-compliance",
-                    "dast-test-generator",
-                    "security-log-analyzer",
-                    "security-risk-scorer",
-                    "compliance-report-generator",
-                    "security-report-aggregator",
-                    "test-quality-gate"
-            );
-        }
-        if (AgentRuntimeModeRegistry.CI_CD_SAFE.equals(id)) {
-            return List.of("agent-cicd-integration", "flakiness-tracker", "test-run-analytics");
-        }
-        return List.of(
-                "autonomous-developer",
                 "architectural-health-governor",
                 "autonomous-maintenance",
                 "git-inspector",
@@ -212,57 +135,133 @@ public class AgentTaskRuntimeProfileService {
                 "refactoring-strategist",
                 "architecture-review-synthesizer",
                 "prioritization",
-                "incident-commander",
+                "autonomous-developer",
                 "root-cause-analyzer",
-                "bug-report-summarizer",
-                "bug-duplicate-detector",
-                "bug-report-enhancer",
-                "bug-repro-script-generator",
                 "test-coverage-analyzer",
-                "api-contract",
-                "data-model",
-                "service-layer",
-                "component-scaffold",
-                "auto-test-generator",
-                "contract-test-generator",
-                "generated-code-aggregator",
                 "self-improving-test-designer",
                 "adversarial-tester",
-                "user-behavior-simulator",
-                "accessibility-auditor",
-                "ux-heuristics-evaluator",
-                "hierarchical-checklist-builder",
-                "test-data-ops-orchestrator",
-                "test-data-conversational",
-                "synthetic-data-builder",
-                "data-generator",
-                "dp-synthetic-data-generator",
-                "data-subset-masker",
-                "rag-test-data-generator",
-                "test-data-binding",
-                "data-summarizer",
-                "chart-generator",
-                "mermaid-diagram-generator",
-                "executive-governor",
-                "jira-metrics-fetcher",
-                "git-metrics-fetcher",
-                "cicd-metrics-fetcher",
-                "cloud-cost-fetcher",
-                "metrics-fetcher",
-                "engineering-velocity-governor",
-                "bug-pattern-detector",
-                "defect-trend-miner",
-                "defect-economics-modeler",
-                "user-feedback-fetcher",
-                "user-feedback-clusterer",
-                "federated-insights",
-                "feature-gap-analyzer",
-                "product-portfolio-strategist",
-                "roi-synthesizer",
-                "sprint-planner",
-                "strategic-initiative-planner",
                 "test-case-reviewer",
                 "test-quality-gate"
+            );
+        }
+        if (AgentRuntimeModeRegistry.TMS_WORKER.equals(id)) {
+            return List.of(
+                "tms-chat",
+                "test-case-draft-generator",
+                "test-case-detail-generator",
+                "test-case-generator",
+                "test-case-analyzer",
+                "test-case-bulk-operations",
+                "test-case-pairing-agent",
+                "test-case-recommendation-agent",
+                "test-case-impact-agent",
+                "test-case-observer-agent",
+                "multi-agent-editor",
+                "test-case-reviewer",
+                "test-coverage-analyzer",
+                "test-suite-optimizer",
+                "test-run-analytics",
+                "test-debt-analyzer",
+                "test-integration",
+                "agent-jira-integration",
+                "agent-confluence-integration",
+                "agent-cicd-integration",
+                "self-improving-test-designer",
+                "adversarial-tester",
+                "test-quality-gate"
+            );
+        }
+        if (AgentRuntimeModeRegistry.SECURITY_REVIEW.equals(id)) {
+            return List.of(
+                "policy-guardian",
+                "rbac-extractor",
+                "auth-risk-detector",
+                "sast",
+                "auth-test-builder",
+                "fuzzing-test-generator",
+                "privacy-compliance-checker",
+                "geo-legal-navigator",
+                "data-contract-enforcer",
+                "sca-compliance",
+                "dast-test-generator",
+                "security-log-analyzer",
+                "security-risk-scorer",
+                "compliance-report-generator",
+                "security-report-aggregator",
+                "test-quality-gate"
+            );
+        }
+        if (AgentRuntimeModeRegistry.CI_CD_SAFE.equals(id)) {
+            return List.of("agent-cicd-integration", "flakiness-tracker", "test-run-analytics");
+        }
+        return List.of(
+            "autonomous-developer",
+            "architectural-health-governor",
+            "autonomous-maintenance",
+            "git-inspector",
+            "code-parser",
+            "dependency-graph-builder",
+            "dependency-graph",
+            "arch-consistency-mapper",
+            "impact-analyzer",
+            "code-quality-impact-estimator",
+            "performance-bottleneck-finder",
+            "performance-predictor",
+            "code-refactoring",
+            "refactoring-strategist",
+            "architecture-review-synthesizer",
+            "prioritization",
+            "incident-commander",
+            "root-cause-analyzer",
+            "bug-report-summarizer",
+            "bug-duplicate-detector",
+            "bug-report-enhancer",
+            "bug-repro-script-generator",
+            "test-coverage-analyzer",
+            "api-contract",
+            "data-model",
+            "service-layer",
+            "component-scaffold",
+            "auto-test-generator",
+            "contract-test-generator",
+            "generated-code-aggregator",
+            "self-improving-test-designer",
+            "adversarial-tester",
+            "user-behavior-simulator",
+            "accessibility-auditor",
+            "ux-heuristics-evaluator",
+            "hierarchical-checklist-builder",
+            "test-data-ops-orchestrator",
+            "test-data-conversational",
+            "synthetic-data-builder",
+            "data-generator",
+            "dp-synthetic-data-generator",
+            "data-subset-masker",
+            "rag-test-data-generator",
+            "test-data-binding",
+            "data-summarizer",
+            "chart-generator",
+            "mermaid-diagram-generator",
+            "executive-governor",
+            "jira-metrics-fetcher",
+            "git-metrics-fetcher",
+            "cicd-metrics-fetcher",
+            "cloud-cost-fetcher",
+            "metrics-fetcher",
+            "engineering-velocity-governor",
+            "bug-pattern-detector",
+            "defect-trend-miner",
+            "defect-economics-modeler",
+            "user-feedback-fetcher",
+            "user-feedback-clusterer",
+            "federated-insights",
+            "feature-gap-analyzer",
+            "product-portfolio-strategist",
+            "roi-synthesizer",
+            "sprint-planner",
+            "strategic-initiative-planner",
+            "test-case-reviewer",
+            "test-quality-gate"
         );
     }
 

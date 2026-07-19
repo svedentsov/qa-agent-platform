@@ -24,6 +24,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static com.svedentsov.qa.agentops.application.service.AgentOpsActorTestFixture.ACTOR_ID;
+import static com.svedentsov.qa.agentops.application.service.AgentOpsActorTestFixture.authenticatedActorResolver;
 
 @ExtendWith(MockitoExtension.class)
 class AgentMetricsEvaluationRunServiceTest {
@@ -41,7 +43,9 @@ class AgentMetricsEvaluationRunServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new AgentMetricsEvaluationRunService(dashboardService, supportQualityService, evaluationRunRepository);
+        service = new AgentMetricsEvaluationRunService(
+                dashboardService, supportQualityService, evaluationRunRepository, authenticatedActorResolver()
+        );
     }
 
     @Test
@@ -96,6 +100,7 @@ class AgentMetricsEvaluationRunServiceTest {
         assertEquals("new-agent", captor.getValue().agentName());
         assertEquals("gpt-4.1", captor.getValue().modelName());
         assertEquals("support", captor.getValue().packageCode());
+        assertEquals(ACTOR_ID, captor.getValue().createdBy());
     }
 
     @Test

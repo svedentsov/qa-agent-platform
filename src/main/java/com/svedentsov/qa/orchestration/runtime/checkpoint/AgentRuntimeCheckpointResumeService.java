@@ -1,101 +1,144 @@
 package com.svedentsov.qa.orchestration.runtime.checkpoint;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.chat.domain.ChatMessageRepository;
-import com.svedentsov.qa.chat.domain.model.ChatMessage;
 import com.svedentsov.qa.chat.domain.model.MessageRole;
-import com.svedentsov.qa.orchestration.DialogManager;
-import com.svedentsov.qa.orchestration.dto.InteractionMode;
-import com.svedentsov.qa.orchestration.runtime.AgentRuntimeJsonTracePayload;
-import com.svedentsov.qa.orchestration.runtime.AgentRuntimeTraceEvent;
-import com.svedentsov.qa.shared.task.TaskLifecycleService;
-import lombok.RequiredArgsConstructor;
+import com.svedentsov.qa.orchestration.conversation.ConversationSessionService;
+import com.svedentsov.qa.orchestration.runtime.transcript.AgentRuntimeNativeRunRecord;
+import com.svedentsov.qa.orchestration.runtime.transcript.AgentRuntimeNativeRunStatus;
+import com.svedentsov.qa.orchestration.runtime.transcript.AgentRuntimeRecoveryOutcome;
+import com.svedentsov.qa.orchestration.runtime.transcript.AgentRuntimeTranscriptException;
+import com.svedentsov.qa.orchestration.runtime.transcript.AgentRuntimeTranscriptFailureCode;
+import com.svedentsov.qa.orchestration.runtime.transcript.AgentRuntimeTranscriptOperations;
+import com.svedentsov.qa.orchestration.runtime.transcript.AgentRuntimeTranscriptService;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Mono;
 
 import java.util.List;
-import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Возобновляет агентский ответ из recoverable checkpoint, сохраненного в последнем сообщении ассистента.
- *
- * <p>Сервис является границей между чатовой историей, lifecycle-задачей и UI-кнопкой "продолжить":
- * он не запускает новый агентский цикл, а достраивает пользовательский ответ, трассу и статус задачи
- * из уже сохраненного checkpoint-контекста.</p>
+ * Manual entry point for the same fenced native-transcript recovery protocol used at startup.
+ * Chat workflow traces are compatibility read models only: they can establish the owning session,
+ * but they can never manufacture a new run, assistant answer, or successful task transition.
  */
 @Service
-@RequiredArgsConstructor
 public class AgentRuntimeCheckpointResumeService {
 
     private final ChatMessageRepository chatMessageRepository;
-    private final DialogManager dialogManager;
-    private final TaskLifecycleService taskLifecycleService;
-    private final ObjectMapper objectMapper;
+    private final ConversationSessionService conversationSessionService;
+    private final AgentRuntimeTranscriptService transcriptService;
+    private final AgentRuntimeTranscriptOperations transcriptOperations;
 
-    @Transactional
+    public AgentRuntimeCheckpointResumeService(
+            ChatMessageRepository chatMessageRepository,
+            ConversationSessionService conversationSessionService,
+            AgentRuntimeTranscriptService transcriptService,
+            AgentRuntimeTranscriptOperations transcriptOperations
+    ) {
+        this.chatMessageRepository = Objects.requireNonNull(chatMessageRepository, "chatMessageRepository");
+        this.conversationSessionService = Objects.requireNonNull(
+                conversationSessionService,
+                "conversationSessionService"
+        );
+        this.transcriptService = Objects.requireNonNull(transcriptService, "transcriptService");
+        this.transcriptOperations = Objects.requireNonNull(transcriptOperations, "transcriptOperations");
+    }
+
     public Mono<AgentRuntimeCheckpointResumeResponse> resume(UUID taskId, String actor) {
         if (taskId == null) {
             return Mono.error(new IllegalArgumentException("Нужно указать ID задачи."));
         }
-        return chatMessageRepository.findTopByTaskIdAndRoleOrderByCreatedAtDesc(taskId, MessageRole.ASSISTANT)
-                .switchIfEmpty(Mono.error(new IllegalArgumentException("Для задачи не найдено сообщение ассистента: " + taskId)))
-                .flatMap(message -> {
-                    AgentRuntimeRecoverableCheckpointPayload checkpoint = recoverableCheckpoint(message);
-                    String answer = checkpoint.answerOr("Восстановлено из контрольной точки.");
-                    String marker = checkpoint.marker();
-                    List<Map<String, Object>> trace = resumedTrace(message, checkpoint, actor);
-                    return dialogManager.findOrCreateSession(message.getSessionId())
-                            .flatMap(session -> dialogManager.saveTurnWithWorkflowTrace(
-                                    session,
-                                    "",
-                                    answer,
-                                    taskId,
-                                    null,
-                                    message.getParentId(),
-                                    List.of(),
-                                    List.of(),
-                                    List.of(),
-                                    InteractionMode.AGENT,
-                                    trace
-                            ))
-                            .then(taskLifecycleService.completeTask(taskId))
-                            .thenReturn(new AgentRuntimeCheckpointResumeResponse(
-                                    taskId,
-                                    message.getSessionId(),
-                                    "RESUMED",
-                                    answer,
-                                    marker,
-                                    true
-                            ));
-                });
+        return chatMessageRepository.findTopByTaskIdAndRoleOrderByCreatedAtDesc(
+                        taskId,
+                        MessageRole.ASSISTANT
+                )
+                .switchIfEmpty(Mono.error(new IllegalArgumentException(
+                        "Для задачи не найдено сообщение ассистента: " + taskId
+                )))
+                .flatMap(message -> conversationSessionService
+                        .findAndVerifyOwnership(message.getSessionId())
+                        .then(Mono.defer(() -> exactRecoverableRun(taskId, message.getSessionId())))
+                        .flatMap(run -> transcriptOperations.recoverOne(
+                                        run.runId(),
+                                        recoveryOwner(actor)
+                                )
+                                .map(outcome -> response(taskId, run.sessionId(), outcome))));
     }
 
-    private AgentRuntimeRecoverableCheckpointPayload recoverableCheckpoint(ChatMessage message) {
-        return trace(message).stream()
-                .filter(item -> AgentRuntimeTraceEvent.RUNTIME_RECOVERABLE_CHECKPOINT.equals(item.get("event")))
-                .map(item -> AgentRuntimeRecoverableCheckpointPayload.fromDetails(item.get("details")))
-                .filter(AgentRuntimeRecoverableCheckpointPayload::recoverable)
+    private Mono<AgentRuntimeNativeRunRecord> exactRecoverableRun(UUID taskId, UUID sessionId) {
+        if (!transcriptService.enabled()) {
+            return Mono.error(failure(
+                    AgentRuntimeTranscriptFailureCode.TRANSCRIPT_DISABLED,
+                    "Durable native transcript recovery is disabled; a chat trace cannot be resumed safely."
+            ));
+        }
+        return transcriptService.findRunsByTask(taskId)
+                .filter(run -> Objects.equals(run.sessionId(), sessionId))
+                .collectList()
+                .flatMap(this::selectRecoverableRun);
+    }
+
+    private Mono<AgentRuntimeNativeRunRecord> selectRecoverableRun(
+            List<AgentRuntimeNativeRunRecord> runs
+    ) {
+        List<AgentRuntimeNativeRunRecord> recoverable = runs.stream()
+                .filter(run -> run.status() == AgentRuntimeNativeRunStatus.RUNNING
+                        || run.status() == AgentRuntimeNativeRunStatus.RESUME_PENDING)
+                .toList();
+        if (recoverable.size() == 1) {
+            return Mono.just(recoverable.getFirst());
+        }
+        if (recoverable.size() > 1) {
+            return Mono.error(failure(
+                    AgentRuntimeTranscriptFailureCode.INVALID_TRANSCRIPT,
+                    "Task has more than one recoverable native run."
+            ));
+        }
+        AgentRuntimeNativeRunRecord manual = runs.stream()
+                .filter(run -> run.status() == AgentRuntimeNativeRunStatus.RECOVERY_ACTION_REQUIRED)
                 .findFirst()
-                .orElseThrow(() -> new IllegalStateException("Для задачи не найдена восстанавливаемая контрольная точка: " + message.getTaskId()));
+                .orElse(null);
+        if (manual != null) {
+            return Mono.error(failure(
+                    AgentRuntimeTranscriptFailureCode.RECOVERY_ACTION_REQUIRED,
+                    "The durable run requires explicit manual resolution and cannot be auto-resumed."
+            ));
+        }
+        return Mono.error(failure(
+                AgentRuntimeTranscriptFailureCode.INVALID_TRANSCRIPT,
+                "No active durable native run is available for recovery."
+        ));
     }
 
-    private List<Map<String, Object>> resumedTrace(ChatMessage message, AgentRuntimeRecoverableCheckpointPayload checkpoint, String actor) {
-        List<Map<String, Object>> trace = new java.util.ArrayList<>(trace(message));
-        trace.add(AgentRuntimeCheckpointResumedTraceEvent.from(message, checkpoint, actor).toMap());
-        return List.copyOf(trace);
+    private AgentRuntimeCheckpointResumeResponse response(
+            UUID taskId,
+            UUID sessionId,
+            AgentRuntimeRecoveryOutcome outcome
+    ) {
+        boolean resumed = outcome.runtimeStatus() != null && outcome.failureCode() == null;
+        String answer = resumed
+                ? "Durable run recovery finished with outcome " + outcome.runtimeStatus().name() + "."
+                : "Durable run was not auto-resumed; manual recovery is required.";
+        return new AgentRuntimeCheckpointResumeResponse(
+                taskId,
+                sessionId,
+                outcome.durableStatus().name(),
+                answer,
+                "native-run:" + outcome.runId(),
+                resumed
+        );
     }
 
-    private List<Map<String, Object>> trace(ChatMessage message) {
-        if (message.getWorkflowTrace() == null || message.getWorkflowTrace().asString().isBlank()) {
-            return List.of();
-        }
-        try {
-            return AgentRuntimeJsonTracePayload.parseOrThrow(message.getWorkflowTrace().asString(), objectMapper);
-        } catch (JsonProcessingException error) {
-            throw new IllegalStateException("Не удалось прочитать сохраненную трассу сценария.", error);
-        }
+    private String recoveryOwner(String actor) {
+        String value = actor == null || actor.isBlank() ? "manual-checkpoint-recovery" : actor.trim();
+        return value.length() <= 255 ? value : value.substring(0, 255);
+    }
+
+    private AgentRuntimeTranscriptException failure(
+            AgentRuntimeTranscriptFailureCode code,
+            String message
+    ) {
+        return new AgentRuntimeTranscriptException(code, message);
     }
 }

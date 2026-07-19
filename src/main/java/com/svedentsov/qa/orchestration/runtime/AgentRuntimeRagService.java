@@ -1,11 +1,11 @@
 package com.svedentsov.qa.orchestration.runtime;
 
-import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeRagRequestArguments;
-
+import com.svedentsov.qa.orchestration.dto.UniversalRequest;
 import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
 import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
-
-import com.svedentsov.qa.orchestration.dto.UniversalRequest;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeRagRequestArguments;
+import com.svedentsov.qa.orchestration.runtime.evidence.AgentRuntimeRagEvidenceRegistrar;
+import com.svedentsov.qa.orchestration.runtime.source.SourceFailureCode;
 import com.svedentsov.qa.rag.api.dto.RagQueryRequest;
 import com.svedentsov.qa.rag.domain.model.RagAnswer;
 import com.svedentsov.qa.rag.fast.FastRagAnswerService;
@@ -19,15 +19,7 @@ import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -42,35 +34,46 @@ import java.util.regex.Pattern;
 public class AgentRuntimeRagService {
 
     private static final String UUID_REGEX =
-            "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
+        "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
     private static final Pattern TMS_TEST_CASE_PATH = Pattern.compile(
-            "(?i)(?:/api/v1/tms/test-cases|/tms)/(" + UUID_REGEX + ")(?:/(?:edit|view))?"
+        "(?i)(?:/api/v1/tms/test-cases|/tms)/(" + UUID_REGEX + ")(?:/(?:edit|view))?"
     );
     private static final Pattern TMS_TEST_CASE_URI = Pattern.compile("(?i)tms:test-case:(" + UUID_REGEX + ")");
     private static final Pattern UUID_PATTERN = Pattern.compile(UUID_REGEX);
 
     private static final String NO_FAST_RAG_ANSWER =
-            "Локальная проверка базы знаний выполнена, но подходящих источников для ответа не найдено. "
-                    + "Выберите файл или страницу знаний, добавьте источник в базу знаний или уточните запрос.";
+        "Локальная проверка базы знаний выполнена, но подходящих источников для ответа не найдено. "
+            + "Выберите файл или страницу знаний, добавьте источник в базу знаний или уточните запрос.";
 
     private final FastRagAnswerService fastRagAnswerService;
     private final TestCaseCrudService testCaseCrudService;
     private final TestCaseSearchService testCaseSearchService;
+    private final AgentRuntimeRagEvidenceRegistrar evidenceRegistrar;
 
     @Autowired
     public AgentRuntimeRagService(
-            FastRagAnswerService fastRagAnswerService,
-            Optional<TestCaseCrudService> testCaseCrudService,
-            Optional<TestCaseSearchService> testCaseSearchService
+        FastRagAnswerService fastRagAnswerService,
+        Optional<TestCaseCrudService> testCaseCrudService,
+        Optional<TestCaseSearchService> testCaseSearchService,
+        Optional<AgentRuntimeRagEvidenceRegistrar> evidenceRegistrar
     ) {
         this.fastRagAnswerService = fastRagAnswerService;
         this.testCaseCrudService = testCaseCrudService == null ? null : testCaseCrudService.orElse(null);
         this.testCaseSearchService = testCaseSearchService == null ? null : testCaseSearchService.orElse(null);
+        this.evidenceRegistrar = evidenceRegistrar == null ? null : evidenceRegistrar.orElse(null);
+    }
+
+    public AgentRuntimeRagService(
+        FastRagAnswerService fastRagAnswerService,
+        Optional<TestCaseCrudService> testCaseCrudService,
+        Optional<TestCaseSearchService> testCaseSearchService
+    ) {
+        this(fastRagAnswerService, testCaseCrudService, testCaseSearchService, Optional.empty());
     }
 
     AgentRuntimeRagService(
-            FastRagAnswerService fastRagAnswerService,
-            Optional<TestCaseCrudService> testCaseCrudService
+        FastRagAnswerService fastRagAnswerService,
+        Optional<TestCaseCrudService> testCaseCrudService
     ) {
         this(fastRagAnswerService, testCaseCrudService, Optional.empty());
     }
@@ -90,49 +93,54 @@ public class AgentRuntimeRagService {
         RagQueryRequest request = request(decision, state);
         if (request.query() == null || request.query().isBlank()) {
             return Mono.just(new AgentRuntimeObservation(
-                    "CALL_RAG",
-                    AgentRuntimeObservation.Status.FAILURE,
-                    "Нужно указать RAG-запрос.",
-                    AgentRuntimeRagFailureDetails.missingQuery().toMap()
+                "CALL_RAG",
+                AgentRuntimeObservation.Status.FAILURE,
+                "Нужно указать RAG-запрос.",
+                AgentRuntimeRagFailureDetails.missingQuery().toMap()
             ));
         }
         return fastRagAnswerService.answer(request)
-                .map(this::toObservation)
-                .switchIfEmpty(Mono.just(AgentRuntimeObservation.unsupported("CALL_RAG", NO_FAST_RAG_ANSWER)))
-                .onErrorResume(error -> Mono.just(new AgentRuntimeObservation(
-                        "CALL_RAG",
-                        AgentRuntimeObservation.Status.FAILURE,
-                        errorMessage(error),
-                        AgentRuntimeRagFailureDetails.executionError(error).toMap()
-                )));
+            .flatMap(answer -> registerEvidence(state, answer)
+                .thenReturn(toObservation(answer)))
+            .switchIfEmpty(Mono.just(AgentRuntimeObservation.unsupported("CALL_RAG", NO_FAST_RAG_ANSWER)))
+            .onErrorResume(error -> Mono.just(new AgentRuntimeObservation(
+                "CALL_RAG",
+                AgentRuntimeObservation.Status.FAILURE,
+                errorMessage(error),
+                AgentRuntimeRagFailureDetails.executionError(error).toMap()
+            )));
+    }
+
+    private Mono<Void> registerEvidence(AgentRuntimeState state, RagAnswer answer) {
+        return evidenceRegistrar == null ? Mono.empty() : evidenceRegistrar.register(state, answer);
     }
 
     private Mono<AgentRuntimeObservation> retrieveTmsTestCase(UUID testCaseId) {
         if (testCaseCrudService == null) {
             return Mono.just(new AgentRuntimeObservation(
-                    "CALL_RAG",
-                    AgentRuntimeObservation.Status.UNSUPPORTED,
-                    "TMS test case reference was found, but the TMS reader is not available.",
-                    Map.of(
-                            "decisionType", "CALL_RAG",
-                            "evidenceType", "TMS_TEST_CASE",
-                            "testCaseId", testCaseId.toString()
-                    )
+                "CALL_RAG",
+                AgentRuntimeObservation.Status.UNSUPPORTED,
+                "TMS test case reference was found, but the TMS reader is not available.",
+                Map.of(
+                    "decisionType", "CALL_RAG",
+                    "evidenceType", "TMS_TEST_CASE",
+                    "testCaseId", testCaseId.toString()
+                )
             ));
         }
         return testCaseCrudService.getTestCase(testCaseId)
-                .map(this::toTmsObservation)
-                .onErrorResume(error -> Mono.just(new AgentRuntimeObservation(
-                        "CALL_RAG",
-                        AgentRuntimeObservation.Status.FAILURE,
-                        errorMessage(error),
-                        Map.of(
-                                "decisionType", "CALL_RAG",
-                                "evidenceType", "TMS_TEST_CASE",
-                                "testCaseId", testCaseId.toString(),
-                                "errorType", error.getClass().getSimpleName()
-                        )
-                )));
+            .map(this::toTmsObservation)
+            .onErrorResume(error -> Mono.just(new AgentRuntimeObservation(
+                "CALL_RAG",
+                AgentRuntimeObservation.Status.FAILURE,
+                errorMessage(error),
+                Map.of(
+                    "decisionType", "CALL_RAG",
+                    "evidenceType", "TMS_TEST_CASE",
+                    "testCaseId", testCaseId.toString(),
+                    "errorType", error.getClass().getSimpleName()
+                )
+            )));
     }
 
     private Mono<AgentRuntimeObservation> retrieveTmsTitleLookup(AgentRuntimeDecision decision, AgentRuntimeState state) {
@@ -141,34 +149,34 @@ public class AgentRuntimeRagService {
             return Mono.just(tmsTitleLookupEmptyObservation(""));
         }
         return Flux.fromIterable(queries)
-                .concatMap(query -> testCaseSearchService.searchByText(null, query, 0, 20)
-                        .map(response -> new TmsTitleLookupAttempt(query, response)))
-                .filter(attempt -> attempt.response() != null
-                        && attempt.response().content() != null
-                        && !attempt.response().content().isEmpty())
-                .next()
-                .map(this::toTmsTitleLookupObservation)
-                .switchIfEmpty(Mono.just(tmsTitleLookupEmptyObservation(queries.getFirst())))
-                .onErrorResume(error -> Mono.just(new AgentRuntimeObservation(
-                        "CALL_RAG",
-                        AgentRuntimeObservation.Status.FAILURE,
-                        errorMessage(error),
-                        Map.of(
-                                "decisionType", "CALL_RAG",
-                                "evidenceType", "TMS_TEST_CASE_TITLE_LOOKUP",
-                                "intent", "test_case_title_lookup",
-                                "errorType", error.getClass().getSimpleName()
-                        )
-                )));
+            .concatMap(query -> testCaseSearchService.searchByText(null, query, 0, 20)
+                .map(response -> new TmsTitleLookupAttempt(query, response)))
+            .filter(attempt -> attempt.response() != null
+                && attempt.response().content() != null
+                && !attempt.response().content().isEmpty())
+            .next()
+            .map(this::toTmsTitleLookupObservation)
+            .switchIfEmpty(Mono.just(tmsTitleLookupEmptyObservation(queries.getFirst())))
+            .onErrorResume(error -> Mono.just(new AgentRuntimeObservation(
+                "CALL_RAG",
+                AgentRuntimeObservation.Status.FAILURE,
+                errorMessage(error),
+                Map.of(
+                    "decisionType", "CALL_RAG",
+                    "evidenceType", "TMS_TEST_CASE_TITLE_LOOKUP",
+                    "intent", "test_case_title_lookup",
+                    "errorType", error.getClass().getSimpleName()
+                )
+            )));
     }
 
     private AgentRuntimeObservation toTmsTitleLookupObservation(TmsTitleLookupAttempt attempt) {
         List<TestCaseResponse> testCases = attempt.response().content();
         List<String> titles = testCases.stream()
-                .map(TestCaseResponse::title)
-                .filter(this::hasText)
-                .distinct()
-                .toList();
+            .map(TestCaseResponse::title)
+            .filter(this::hasText)
+            .distinct()
+            .toList();
         String summary = formatTitleList(titles, attempt.query());
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("decisionType", "CALL_RAG");
@@ -179,16 +187,16 @@ public class AgentRuntimeRagService {
         details.put("searchQuery", attempt.query());
         details.put("totalElements", attempt.response().totalElements());
         details.put("testCaseIds", testCases.stream()
-                .map(TestCaseResponse::id)
-                .filter(id -> id != null)
-                .map(UUID::toString)
-                .toList());
+            .map(TestCaseResponse::id)
+            .filter(id -> id != null)
+            .map(UUID::toString)
+            .toList());
         details.put("titles", titles);
         return new AgentRuntimeObservation(
-                "CALL_RAG",
-                AgentRuntimeObservation.Status.SUCCESS,
-                summary,
-                details
+            "CALL_RAG",
+            AgentRuntimeObservation.Status.SUCCESS,
+            summary,
+            details
         );
     }
 
@@ -197,40 +205,57 @@ public class AgentRuntimeRagService {
         details.put("decisionType", "CALL_RAG");
         details.put("evidenceType", "TMS_TEST_CASE_TITLE_LOOKUP");
         details.put("intent", "test_case_title_lookup");
-        details.put("terminalAnswer", true);
         details.put("sourceCount", 0);
         details.put("searchQuery", query);
+        details.put("failureCode", SourceFailureCode.NO_RELEVANT_CHUNK.name());
+        details.put("retryable", SourceFailureCode.NO_RELEVANT_CHUNK.retryable());
         return new AgentRuntimeObservation(
-                "CALL_RAG",
-                AgentRuntimeObservation.Status.SUCCESS,
-                "По TMS-поиску не найдено тест-кейсов, связанных с указанной функциональностью.",
-                details
+            "CALL_RAG",
+            AgentRuntimeObservation.Status.FAILURE,
+            "По TMS-поиску не найдено тест-кейсов, связанных с указанной функциональностью.",
+            details
         );
     }
 
     private AgentRuntimeObservation toObservation(RagAnswer answer) {
-        return new AgentRuntimeObservation(
+        AgentRuntimeRagObservationDetails observationDetails = new AgentRuntimeRagObservationDetails(answer);
+        Map<String, Object> details = observationDetails.toMap();
+        boolean hasEvidence = answer != null
+            && answer.sourceCitations() != null
+            && answer.sourceCitations().stream().anyMatch(java.util.Objects::nonNull);
+        if (!hasEvidence) {
+            Map<String, Object> failureDetails = new LinkedHashMap<>(details);
+            failureDetails.put("failureCode", SourceFailureCode.NO_RELEVANT_CHUNK.name());
+            failureDetails.put("retryable", SourceFailureCode.NO_RELEVANT_CHUNK.retryable());
+            return new AgentRuntimeObservation(
                 "CALL_RAG",
-                AgentRuntimeObservation.Status.SUCCESS,
-                answer.answer(),
-                new AgentRuntimeRagObservationDetails(answer).toMap()
+                AgentRuntimeObservation.Status.FAILURE,
+                answer == null ? NO_FAST_RAG_ANSWER : answer.answer(),
+                failureDetails
+            );
+        }
+        return new AgentRuntimeObservation(
+            "CALL_RAG",
+            AgentRuntimeObservation.Status.SUCCESS,
+            answer.answer(),
+            details
         );
     }
 
     private AgentRuntimeObservation toTmsObservation(TestCaseResponse testCase) {
         String summary = formatTestCase(testCase);
         return new AgentRuntimeObservation(
-                "CALL_RAG",
-                AgentRuntimeObservation.Status.SUCCESS,
-                summary,
-                tmsObservationDetails(testCase, summary)
+            "CALL_RAG",
+            AgentRuntimeObservation.Status.SUCCESS,
+            summary,
+            tmsObservationDetails(testCase, summary)
         );
     }
 
     private RagQueryRequest request(AgentRuntimeDecision decision, AgentRuntimeState state) {
         UniversalRequest universalRequest = state == null ? null : state.request();
         return AgentRuntimeRagRequestArguments.from(decision, universalRequest)
-                .toRagQueryRequest(universalRequest);
+            .toRagQueryRequest(universalRequest);
     }
 
     private Optional<UUID> tmsTestCaseId(AgentRuntimeDecision decision, AgentRuntimeState state) {
@@ -264,8 +289,8 @@ public class AgentRuntimeRagService {
     private boolean isTmsTitleLookup(AgentRuntimeDecision decision, AgentRuntimeState state) {
         AgentRuntimeDecisionArgumentsSnapshot arguments = AgentRuntimeDecisionArgumentsSnapshot.from(decision);
         String intent = firstNonBlank(
-                stringValue(arguments.value("intent")),
-                stringValue(arguments.value("action"))
+            stringValue(arguments.value("intent")),
+            stringValue(arguments.value("action"))
         );
         if ("test_case_title_lookup".equalsIgnoreCase(intent)) {
             return true;
@@ -276,8 +301,8 @@ public class AgentRuntimeRagService {
         }
         String lower = query.toLowerCase(Locale.ROOT);
         return containsAny(lower, "тест", "test", "test-case", "test case", "tms")
-                && containsAny(lower, "назв", "список", "перечень", "names", "titles", "list")
-                && containsAny(lower, "функциональ", "связан", "related", "feature", "functionality", "по ");
+            && containsAny(lower, "назв", "список", "перечень", "names", "titles", "list")
+            && containsAny(lower, "функциональ", "связан", "related", "feature", "functionality", "по ");
     }
 
     private List<String> tmsTitleLookupQueries(String query) {
@@ -289,11 +314,11 @@ public class AgentRuntimeRagService {
         queries.add(normalized);
         addPaymentCardTitleLookupQueries(query, queries);
         String withoutBankingQualifier = normalized
-                .replace("банковской", " ")
-                .replace("банковская", " ")
-                .replace("bank", " ")
-                .replaceAll("\\s+", " ")
-                .trim();
+            .replace("банковской", " ")
+            .replace("банковская", " ")
+            .replace("bank", " ")
+            .replaceAll("\\s+", " ")
+            .trim();
         if (hasText(withoutBankingQualifier)) {
             queries.add(withoutBankingQualifier);
         }
@@ -325,14 +350,14 @@ public class AgentRuntimeRagService {
             return "";
         }
         Set<String> stopWords = Set.of(
-                "верни", "мне", "все", "всех", "названия", "название", "названий",
-                "тестов", "тесты", "тест", "тесткейсов", "тест-кейсов", "связанных", "связанные",
-                "с", "со", "по", "для", "функциональностью", "функциональности", "ответь",
-                "только", "списком", "перечень", "без", "пояснений", "all", "names", "titles",
-                "tests", "test", "related", "feature", "functionality", "list", "only",
-                "найди", "через", "семантический", "поиск", "сценарию", "пользователь",
-                "возможны", "отказ", "из", "за", "id", "найденных", "кейсы", "кейсов",
-                "тест-кейсы", "тест-кейс"
+            "верни", "мне", "все", "всех", "названия", "название", "названий",
+            "тестов", "тесты", "тест", "тесткейсов", "тест-кейсов", "связанных", "связанные",
+            "с", "со", "по", "для", "функциональностью", "функциональности", "ответь",
+            "только", "списком", "перечень", "без", "пояснений", "all", "names", "titles",
+            "tests", "test", "related", "feature", "functionality", "list", "only",
+            "найди", "через", "семантический", "поиск", "сценарию", "пользователь",
+            "возможны", "отказ", "из", "за", "id", "найденных", "кейсы", "кейсов",
+            "тест-кейсы", "тест-кейс"
         );
         String[] tokens = query.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+");
         List<String> useful = new ArrayList<>();
@@ -389,27 +414,27 @@ public class AgentRuntimeRagService {
     }
 
     private Optional<UUID> contextReferenceTestCaseId(
-            AgentRuntimeDecisionArgumentsSnapshot arguments,
-            AgentRuntimeState state
+        AgentRuntimeDecisionArgumentsSnapshot arguments,
+        AgentRuntimeState state
     ) {
         if (state == null || state.context() == null || state.context().payload() == null) {
             return Optional.empty();
         }
         Object referencesValue = state.context().payload().get(AgentTurnContextBuilder.CONTEXT_REFERENCES_KEY);
         String requested = firstNonBlank(
-                stringValue(arguments.value("contextReferenceId")),
-                stringValue(arguments.value("referenceId")),
-                stringValue(arguments.value("sourceId")),
-                stringValue(arguments.value("sourceUri"))
+            stringValue(arguments.value("contextReferenceId")),
+            stringValue(arguments.value("referenceId")),
+            stringValue(arguments.value("sourceId")),
+            stringValue(arguments.value("sourceUri"))
         );
         if (referencesValue instanceof AgentContextReferences references) {
             return references.references().stream()
-                    .filter(this::isTmsTestCaseReference)
-                    .filter(reference -> referenceMatches(reference, requested))
-                    .map(reference -> tmsReferenceId(firstNonBlank(reference.sourceUri(), reference.sourceId())))
-                    .filter(Optional::isPresent)
-                    .map(Optional::get)
-                    .findFirst();
+                .filter(this::isTmsTestCaseReference)
+                .filter(reference -> referenceMatches(reference, requested))
+                .map(reference -> tmsReferenceId(firstNonBlank(reference.sourceUri(), reference.sourceId())))
+                .filter(Optional::isPresent)
+                .map(Optional::get)
+                .findFirst();
         }
         AgentContextReferencePayloadView view = AgentContextReferencePayloadView.from(referencesValue);
         Object rawReferences = view.value("references");
@@ -417,13 +442,13 @@ public class AgentRuntimeRagService {
             return Optional.empty();
         }
         return items.stream()
-                .map(AgentContextReferencePayloadView::from)
-                .filter(item -> "TMS_TEST_CASE".equalsIgnoreCase(stringValue(item.value("type"))))
-                .filter(item -> referenceMatches(item, requested))
-                .map(item -> tmsReferenceId(firstNonBlank(stringValue(item.value("sourceUri")), stringValue(item.value("sourceId")))))
-                .filter(Optional::isPresent)
-                .map(Optional::get)
-                .findFirst();
+            .map(AgentContextReferencePayloadView::from)
+            .filter(item -> "TMS_TEST_CASE".equalsIgnoreCase(stringValue(item.value("type"))))
+            .filter(item -> referenceMatches(item, requested))
+            .map(item -> tmsReferenceId(firstNonBlank(stringValue(item.value("sourceUri")), stringValue(item.value("sourceId")))))
+            .filter(Optional::isPresent)
+            .map(Optional::get)
+            .findFirst();
     }
 
     private boolean isTmsTestCaseReference(AgentContextReference reference) {
@@ -435,8 +460,8 @@ public class AgentRuntimeRagService {
             return true;
         }
         return requested.equals(reference.referenceId())
-                || requested.equals(reference.sourceId())
-                || requested.equals(reference.sourceUri());
+            || requested.equals(reference.sourceId())
+            || requested.equals(reference.sourceUri());
     }
 
     private boolean referenceMatches(AgentContextReferencePayloadView reference, String requested) {
@@ -444,8 +469,8 @@ public class AgentRuntimeRagService {
             return true;
         }
         return requested.equals(stringValue(reference.value("referenceId")))
-                || requested.equals(stringValue(reference.value("sourceId")))
-                || requested.equals(stringValue(reference.value("sourceUri")));
+            || requested.equals(stringValue(reference.value("sourceId")))
+            || requested.equals(stringValue(reference.value("sourceUri")));
     }
 
     private Optional<UUID> singleUuidValue(Object value) {
@@ -532,8 +557,8 @@ public class AgentRuntimeRagService {
         source.put("sourceName", testCase.id() == null ? "TMS test case" : "TMS test case " + testCase.id());
         source.put("textSnippet", summary);
         source.put("metadata", Map.of(
-                "docType", "tms_test_case",
-                "testCaseId", testCase.id() == null ? "" : testCase.id().toString()
+            "docType", "tms_test_case",
+            "testCaseId", testCase.id() == null ? "" : testCase.id().toString()
         ));
         return source;
     }
@@ -569,15 +594,15 @@ public class AgentRuntimeRagService {
             return List.of();
         }
         return steps.stream()
-                .map(step -> {
-                    Map<String, Object> item = new LinkedHashMap<>();
-                    putIfPresent(item, "order", step.order());
-                    putIfPresent(item, "action", step.action());
-                    putIfPresent(item, "testData", step.testData());
-                    putIfPresent(item, "expectedResult", step.expectedResult());
-                    return item;
-                })
-                .toList();
+            .map(step -> {
+                Map<String, Object> item = new LinkedHashMap<>();
+                putIfPresent(item, "order", step.order());
+                putIfPresent(item, "action", step.action());
+                putIfPresent(item, "testData", step.testData());
+                putIfPresent(item, "expectedResult", step.expectedResult());
+                return item;
+            })
+            .toList();
     }
 
     private String formatTestCase(TestCaseResponse testCase) {

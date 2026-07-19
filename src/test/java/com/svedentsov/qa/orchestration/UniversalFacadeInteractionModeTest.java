@@ -1,18 +1,26 @@
 package com.svedentsov.qa.orchestration;
 
 import com.svedentsov.qa.agent.routing.QueryIntent;
+import com.svedentsov.qa.assistant.contract.AssistantStreamEvent;
+import com.svedentsov.qa.assistant.contract.AssistantTurnRequest;
 import com.svedentsov.qa.orchestration.config.AgentWorkflowProperties;
+import com.svedentsov.qa.orchestration.compatibility.UniversalAssistantContractMapper;
+import com.svedentsov.qa.orchestration.conversation.ConversationQueryService;
 import com.svedentsov.qa.orchestration.dto.InteractionMode;
 import com.svedentsov.qa.orchestration.dto.UniversalRequest;
 import com.svedentsov.qa.orchestration.dto.UniversalResponse;
-import com.svedentsov.qa.orchestration.dto.UniversalSyncResponse;
-import com.svedentsov.qa.orchestration.handlers.IntentHandler;
+import com.svedentsov.qa.orchestration.handlers.AssistantIntentHandler;
 import com.svedentsov.qa.orchestration.runtime.AgentFollowUpContextResolver;
+import com.svedentsov.qa.orchestration.runtime.AssistantTurnAuthorizationLeaseRegistry;
 import com.svedentsov.qa.rag.fast.FastRagEligibilityPolicy;
+import com.svedentsov.qa.iam.security.BackgroundAuthorizationLease;
+import com.svedentsov.qa.iam.security.BackgroundAuthorizationService;
+import org.reactivestreams.Publisher;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import reactor.adapter.JdkFlowAdapter;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
@@ -20,6 +28,7 @@ import reactor.test.StepVerifier;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -32,6 +41,41 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class UniversalFacadeInteractionModeTest {
 
+    /** Keeps the characterization-test vocabulary while production no longer exposes the facade. */
+    private static final class UniversalFacade extends OrchestrationService {
+        private UniversalFacade(
+                IntentRouter intentRouter,
+                TaskOrchestrator taskOrchestrator,
+                List<AssistantIntentHandler> handlers,
+                ConversationQueryService conversationQueryService,
+                FastRagEligibilityPolicy fastRagEligibilityPolicy,
+                AgentWorkflowProperties workflowProperties,
+                AgentFollowUpContextResolver followUpContextResolver
+        ) {
+            super(intentRouter, taskOrchestrator, handlers, conversationQueryService,
+                    fastRagEligibilityPolicy, workflowProperties, followUpContextResolver,
+                    passThroughAuthorization(), new AssistantTurnAuthorizationLeaseRegistry());
+        }
+
+        private Flux<UniversalResponse> processStream(UniversalRequest request) {
+            return JdkFlowAdapter.flowPublisherToFlux(
+                            stream(UniversalAssistantContractMapper.toAssistantTurnRequest(request)))
+                    .map(UniversalAssistantContractMapper::toUniversalResponse);
+        }
+    }
+
+    private static BackgroundAuthorizationService passThroughAuthorization() {
+        BackgroundAuthorizationService authorization = mock(BackgroundAuthorizationService.class);
+        BackgroundAuthorizationLease lease = mock(BackgroundAuthorizationLease.class);
+        when(authorization.currentLease()).thenReturn(Mono.empty());
+        when(authorization.captureLease(any(), any())).thenReturn(Mono.just(lease));
+        when(authorization.authorizeStreamingSideEffect(same(lease), any())).thenAnswer(invocation -> {
+            Supplier<? extends Publisher<?>> sideEffect = invocation.getArgument(1);
+            return Flux.from(sideEffect.get());
+        });
+        return authorization;
+    }
+
     @Mock
     private IntentRouter intentRouter;
 
@@ -39,13 +83,13 @@ class UniversalFacadeInteractionModeTest {
     private TaskOrchestrator taskOrchestrator;
 
     @Mock
-    private DialogManager dialogManager;
+    private ConversationQueryService dialogManager;
 
     @Test
     void chatModeUsesChatHandlerWithoutRouterInference() {
-        IntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
-        IntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
-        IntentHandler directHandler = handler(QueryIntent.DIRECT_INVOCATION);
+        AssistantIntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
+        AssistantIntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
+        AssistantIntentHandler directHandler = handler(QueryIntent.DIRECT_INVOCATION);
         UniversalFacade facade = facade(chatHandler, agentHandler, directHandler);
         UniversalRequest request = request("Explain flaky tests", InteractionMode.CHAT);
 
@@ -62,9 +106,9 @@ class UniversalFacadeInteractionModeTest {
 
     @Test
     void agentModeUsesWorkflowHandlerForPlainText() {
-        IntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
-        IntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
-        IntentHandler directHandler = handler(QueryIntent.DIRECT_INVOCATION);
+        AssistantIntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
+        AssistantIntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
+        AssistantIntentHandler directHandler = handler(QueryIntent.DIRECT_INVOCATION);
         UniversalFacade facade = facade(chatHandler, agentHandler, directHandler);
         UniversalRequest request = request("Build a regression plan", InteractionMode.AGENT);
 
@@ -81,9 +125,9 @@ class UniversalFacadeInteractionModeTest {
 
     @Test
     void agentModeRoutesSlashInvocationThroughWorkflow() {
-        IntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
-        IntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
-        IntentHandler directHandler = handler(QueryIntent.DIRECT_INVOCATION);
+        AssistantIntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
+        AssistantIntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
+        AssistantIntentHandler directHandler = handler(QueryIntent.DIRECT_INVOCATION);
         UniversalFacade facade = facade(chatHandler, agentHandler, directHandler);
         UniversalRequest request = request("/test-quality-gate check release", InteractionMode.AGENT);
 
@@ -99,18 +143,29 @@ class UniversalFacadeInteractionModeTest {
     }
 
     @Test
-    void chatModeKeepsSlashDirectInvocation() {
-        IntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
-        IntentHandler directHandler = handler(QueryIntent.DIRECT_INVOCATION);
-        UniversalFacade facade = facade(chatHandler, directHandler);
-        UniversalRequest request = request("/accessibility-auditor analyze html", InteractionMode.CHAT);
+    void chatModePromotesSlashInvocationToSecuredAgentWorkflow() {
+        AssistantIntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
+        AssistantIntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
+        AssistantIntentHandler directHandler = handler(QueryIntent.DIRECT_INVOCATION);
+        UniversalFacade facade = facade(chatHandler, agentHandler, directHandler);
+        UUID clientTurnId = UUID.randomUUID();
+        UniversalRequest request = withClientTurnId(
+                request("/accessibility-auditor analyze html", InteractionMode.CHAT),
+                clientTurnId
+        );
 
-        when(dialogManager.getHistoryForRequest(request)).thenReturn(Mono.just(List.of()));
-        when(taskOrchestrator.executeStream(any(UniversalRequest.class), same(directHandler)))
-                .thenReturn(Flux.just(new UniversalResponse.Content("direct")));
+        when(dialogManager.getHistoryForRequest(argThat(value ->
+                value.mode() == InteractionMode.AGENT
+                        && clientTurnId.equals(value.clientTurnId()))))
+                .thenReturn(Mono.just(List.of()));
+        when(taskOrchestrator.executeStream(
+                org.mockito.ArgumentMatchers.<UniversalRequest>argThat(value -> value.mode() == InteractionMode.AGENT
+                        && clientTurnId.equals(value.clientTurnId())),
+                same(agentHandler)
+        )).thenReturn(Flux.just(new UniversalResponse.Content("agent")));
 
         StepVerifier.create(facade.processStream(request))
-                .expectNext(new UniversalResponse.Content("direct"))
+                .expectNext(new UniversalResponse.Content("agent"))
                 .verifyComplete();
 
         verifyNoInteractions(intentRouter);
@@ -118,9 +173,9 @@ class UniversalFacadeInteractionModeTest {
 
     @Test
     void chatModeWithKnowledgePagesUsesRagHandlerWithoutRouterInference() {
-        IntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
-        IntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
-        IntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
+        AssistantIntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
+        AssistantIntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
+        AssistantIntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
         UniversalFacade facade = facade(chatHandler, ragHandler, agentHandler);
         UniversalRequest request = request(
                 "Summarize attached knowledge",
@@ -141,8 +196,8 @@ class UniversalFacadeInteractionModeTest {
 
     @Test
     void chatModeWithIndexedFactLookupUsesRagHandlerWithoutRouterInference() {
-        IntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
-        IntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
+        AssistantIntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
+        AssistantIntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
         UniversalFacade facade = facade(chatHandler, ragHandler);
         UniversalRequest request = request("What SLA and owner does the Gold plan have?", InteractionMode.CHAT);
 
@@ -158,8 +213,8 @@ class UniversalFacadeInteractionModeTest {
 
     @Test
     void chatModeWithControlledNoAnswerLookupUsesRagHandlerWithoutRouterInference() {
-        IntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
-        IntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
+        AssistantIntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
+        AssistantIntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
         UniversalFacade facade = facade(chatHandler, ragHandler);
         UniversalRequest request = request("What pending token is configured?", InteractionMode.CHAT);
 
@@ -175,8 +230,8 @@ class UniversalFacadeInteractionModeTest {
 
     @Test
     void chatModePlainQuestionWithoutFactIntentStaysChat() {
-        IntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
-        IntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
+        AssistantIntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
+        AssistantIntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
         UniversalFacade facade = facade(chatHandler, ragHandler);
         UniversalRequest request = request("How are you?", InteractionMode.CHAT);
 
@@ -193,9 +248,9 @@ class UniversalFacadeInteractionModeTest {
 
     @Test
     void agentModeWithKnowledgePagesUsesRagHandler() {
-        IntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
-        IntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
-        IntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
+        AssistantIntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
+        AssistantIntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
+        AssistantIntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
         UniversalFacade facade = facade(chatHandler, ragHandler, agentHandler);
         UniversalRequest request = request(
                 "Build a test strategy from attached knowledge",
@@ -215,10 +270,10 @@ class UniversalFacadeInteractionModeTest {
     }
 
     @Test
-    void agentModeWithKnowledgePagesUsesWorkflowWhenAgentFirstRouteEnabled() {
-        IntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
-        IntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
-        IntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
+    void agentModeWithKnowledgePagesUsesRagWhenAgentFirstRouteEnabled() {
+        AssistantIntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
+        AssistantIntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
+        AssistantIntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
         UniversalFacade facade = facadeWithAgentFirstRoute(chatHandler, ragHandler, agentHandler);
         UniversalRequest request = request(
                 "Build a test strategy from attached knowledge",
@@ -227,22 +282,21 @@ class UniversalFacadeInteractionModeTest {
                 List.of(UUID.randomUUID())
         );
 
-        when(dialogManager.getHistoryForRequest(request)).thenReturn(Mono.just(List.of()));
-        when(taskOrchestrator.executeStream(any(UniversalRequest.class), same(agentHandler)))
-                .thenReturn(Flux.just(new UniversalResponse.Content("agent")));
+        when(taskOrchestrator.executeStream(any(UniversalRequest.class), same(ragHandler)))
+                .thenReturn(Flux.just(new UniversalResponse.Content("rag")));
 
         StepVerifier.create(facade.processStream(request))
-                .expectNext(new UniversalResponse.Content("agent"))
+                .expectNext(new UniversalResponse.Content("rag"))
                 .verifyComplete();
 
-        verifyNoInteractions(intentRouter);
+        verifyNoInteractions(intentRouter, dialogManager);
     }
 
     @Test
     void agentModeWithKnowledgePagesUsesRagHandlerForFactQuestion() {
-        IntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
-        IntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
-        IntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
+        AssistantIntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
+        AssistantIntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
+        AssistantIntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
         UniversalFacade facade = facade(chatHandler, ragHandler, agentHandler);
         UniversalRequest request = request(
                 "What SLA and owner does the attached policy have?",
@@ -263,9 +317,9 @@ class UniversalFacadeInteractionModeTest {
 
     @Test
     void agentModeWithFilesUsesRagHandler() {
-        IntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
-        IntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
-        IntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
+        AssistantIntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
+        AssistantIntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
+        AssistantIntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
         UniversalFacade facade = facade(chatHandler, ragHandler, agentHandler);
         UniversalRequest request = request(
                 "Analyze attached requirements",
@@ -285,10 +339,10 @@ class UniversalFacadeInteractionModeTest {
     }
 
     @Test
-    void agentModeWithFilesUsesWorkflowWhenAgentFirstRouteEnabled() {
-        IntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
-        IntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
-        IntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
+    void agentModeWithFilesUsesRagWhenAgentFirstRouteEnabled() {
+        AssistantIntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
+        AssistantIntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
+        AssistantIntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
         UniversalFacade facade = facadeWithAgentFirstRoute(chatHandler, ragHandler, agentHandler);
         UniversalRequest request = request(
                 "Analyze attached requirements",
@@ -297,22 +351,21 @@ class UniversalFacadeInteractionModeTest {
                 null
         );
 
-        when(dialogManager.getHistoryForRequest(request)).thenReturn(Mono.just(List.of()));
-        when(taskOrchestrator.executeStream(any(UniversalRequest.class), same(agentHandler)))
-                .thenReturn(Flux.just(new UniversalResponse.Content("agent")));
+        when(taskOrchestrator.executeStream(any(UniversalRequest.class), same(ragHandler)))
+                .thenReturn(Flux.just(new UniversalResponse.Content("rag")));
 
         StepVerifier.create(facade.processStream(request))
-                .expectNext(new UniversalResponse.Content("agent"))
+                .expectNext(new UniversalResponse.Content("rag"))
                 .verifyComplete();
 
-        verifyNoInteractions(intentRouter);
+        verifyNoInteractions(intentRouter, dialogManager);
     }
 
     @Test
     void agentModeWithEmptySelectedFileUsesRagHandlerForControlledNoAnswer() {
-        IntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
-        IntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
-        IntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
+        AssistantIntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
+        AssistantIntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
+        AssistantIntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
         UniversalFacade facade = facade(chatHandler, ragHandler, agentHandler);
         UniversalRequest request = request(
                 "Summarize the selected empty file.",
@@ -333,9 +386,9 @@ class UniversalFacadeInteractionModeTest {
 
     @Test
     void agentModeWithFilesUsesRagHandlerForFactQuestion() {
-        IntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
-        IntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
-        IntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
+        AssistantIntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
+        AssistantIntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
+        AssistantIntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
         UniversalFacade facade = facade(chatHandler, ragHandler, agentHandler);
         UniversalRequest request = request(
                 "What owner is configured in the attached file?",
@@ -356,9 +409,9 @@ class UniversalFacadeInteractionModeTest {
 
     @Test
     void agentModeResolvesFollowUpFileContextBeforeRouting() {
-        IntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
-        IntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
-        IntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
+        AssistantIntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
+        AssistantIntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
+        AssistantIntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
         AgentFollowUpContextResolver followUpContextResolver = mock(AgentFollowUpContextResolver.class);
         UniversalFacade facade = facadeWithResolver(followUpContextResolver, chatHandler, ragHandler, agentHandler);
         UniversalRequest request = request(
@@ -381,9 +434,9 @@ class UniversalFacadeInteractionModeTest {
 
     @Test
     void agentModeWithIndexedFactLookupUsesRagHandlerWithoutAttachment() {
-        IntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
-        IntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
-        IntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
+        AssistantIntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
+        AssistantIntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
+        AssistantIntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
         UniversalFacade facade = facade(chatHandler, ragHandler, agentHandler);
         UniversalRequest request = request("What MET-003 token is indexed?", InteractionMode.AGENT);
 
@@ -399,9 +452,9 @@ class UniversalFacadeInteractionModeTest {
 
     @Test
     void agentModeWithIndexedFactLookupUsesWorkflowWhenAgentFirstRouteEnabled() {
-        IntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
-        IntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
-        IntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
+        AssistantIntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
+        AssistantIntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
+        AssistantIntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
         UniversalFacade facade = facadeWithAgentFirstRoute(chatHandler, ragHandler, agentHandler);
         UniversalRequest request = request("What MET-003 token is indexed?", InteractionMode.AGENT);
 
@@ -418,8 +471,8 @@ class UniversalFacadeInteractionModeTest {
 
     @Test
     void agentModeWithCustomAgentMentionUsesWorkflowWhenAgentFirstRouteEnabled() {
-        IntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
-        IntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
+        AssistantIntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
+        AssistantIntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
         UniversalFacade facade = facadeWithAgentFirstRoute(chatHandler, agentHandler);
         UniversalRequest request = requestWithAgentMentions(
                 "Ask selected custom reviewer",
@@ -439,9 +492,31 @@ class UniversalFacadeInteractionModeTest {
     }
 
     @Test
+    void agentModeWithFileAndCustomAgentMentionKeepsExplicitAgentWorkflow() {
+        AssistantIntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
+        AssistantIntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
+        UniversalFacade facade = facadeWithAgentFirstRoute(ragHandler, agentHandler);
+        UniversalRequest request = withFileIds(requestWithAgentMentions(
+                "Ask selected reviewer to inspect the attached file",
+                InteractionMode.AGENT,
+                List.of(customAgentMention())
+        ), List.of(UUID.randomUUID()));
+
+        when(dialogManager.getHistoryForRequest(request)).thenReturn(Mono.just(List.of()));
+        when(taskOrchestrator.executeStream(any(UniversalRequest.class), same(agentHandler)))
+                .thenReturn(Flux.just(new UniversalResponse.Content("agent")));
+
+        StepVerifier.create(facade.processStream(request))
+                .expectNext(new UniversalResponse.Content("agent"))
+                .verifyComplete();
+
+        verifyNoInteractions(intentRouter);
+    }
+
+    @Test
     void agentModeWithSlashCustomAgentMentionUsesWorkflowWhenAgentFirstRouteEnabled() {
-        IntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
-        IntentHandler directHandler = handler(QueryIntent.DIRECT_INVOCATION);
+        AssistantIntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
+        AssistantIntentHandler directHandler = handler(QueryIntent.DIRECT_INVOCATION);
         UniversalFacade facade = facadeWithAgentFirstRoute(agentHandler, directHandler);
         UniversalRequest request = requestWithAgentMentions(
                 "/Custom Reviewer use selected instructions",
@@ -462,7 +537,7 @@ class UniversalFacadeInteractionModeTest {
 
     @Test
     void agentModeWorkflowRouteTraceIsPassedThroughReactorContext() {
-        IntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
+        AssistantIntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
         UniversalFacade facade = facadeWithAgentFirstRoute(agentHandler);
         UniversalRequest request = request("Build a regression plan", InteractionMode.AGENT);
 
@@ -470,7 +545,7 @@ class UniversalFacadeInteractionModeTest {
         when(taskOrchestrator.executeStream(any(UniversalRequest.class), same(agentHandler)))
                 .thenReturn(Flux.deferContextual(contextView -> {
                     @SuppressWarnings("unchecked")
-                    List<Map<String, Object>> trace = contextView.get(AgentWorkflowIntentHandler.ROUTE_TRACE_CONTEXT_KEY);
+                    List<Map<String, Object>> trace = contextView.get(AgentWorkflowUseCase.ROUTE_TRACE_CONTEXT_KEY);
                     Map<String, Object> event = trace.get(0);
                     @SuppressWarnings("unchecked")
                     Map<String, Object> details = (Map<String, Object>) event.get("details");
@@ -502,8 +577,8 @@ class UniversalFacadeInteractionModeTest {
 
     @Test
     void chatModeWithCustomAgentMentionKeepsChatHandler() {
-        IntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
-        IntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
+        AssistantIntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
+        AssistantIntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
         UniversalFacade facade = facadeWithAgentFirstRoute(chatHandler, agentHandler);
         UniversalRequest request = requestWithAgentMentions(
                 "Ask selected custom reviewer",
@@ -523,9 +598,9 @@ class UniversalFacadeInteractionModeTest {
 
     @Test
     void agentModeWithExactIdentifierSourceLookupUsesRagHandlerWithoutAttachment() {
-        IntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
-        IntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
-        IntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
+        AssistantIntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
+        AssistantIntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
+        AssistantIntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
         UniversalFacade facade = facade(chatHandler, ragHandler, agentHandler);
         UniversalRequest request = request("На каких страницах встречается информация UNSELECTED-065?", InteractionMode.AGENT);
 
@@ -541,9 +616,9 @@ class UniversalFacadeInteractionModeTest {
 
     @Test
     void agentModeWithExactIdentifierSourceLookupAndModelOverrideUsesRagHandlerWithoutAttachment() {
-        IntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
-        IntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
-        IntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
+        AssistantIntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
+        AssistantIntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
+        AssistantIntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
         UniversalFacade facade = facade(chatHandler, ragHandler, agentHandler);
         UniversalRequest request = request(
                 "На каких страницах встречается информация UNSELECTED-065?",
@@ -554,7 +629,8 @@ class UniversalFacadeInteractionModeTest {
         );
 
         when(taskOrchestrator.executeStream(
-                argThat(routedRequest -> "llama3.1:8b".equals(routedRequest.modelName())),
+                org.mockito.ArgumentMatchers.<UniversalRequest>argThat(
+                        routedRequest -> "llama3.1:8b".equals(routedRequest.modelName())),
                 same(ragHandler)
         )).thenReturn(Flux.just(new UniversalResponse.Content("rag")));
 
@@ -567,9 +643,9 @@ class UniversalFacadeInteractionModeTest {
 
     @Test
     void agentModeWithControlledNoAnswerLookupUsesRagHandlerWithoutAttachment() {
-        IntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
-        IntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
-        IntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
+        AssistantIntentHandler chatHandler = handler(QueryIntent.CHITCHAT);
+        AssistantIntentHandler ragHandler = handler(QueryIntent.RAG_QUERY);
+        AssistantIntentHandler agentHandler = handler(QueryIntent.AGENT_WORKFLOW);
         UniversalFacade facade = facade(chatHandler, ragHandler, agentHandler);
         UniversalRequest request = request("What pending token is configured?", InteractionMode.AGENT);
 
@@ -583,17 +659,17 @@ class UniversalFacadeInteractionModeTest {
         verifyNoInteractions(intentRouter, dialogManager);
     }
 
-    private UniversalFacade facade(IntentHandler... handlers) {
+    private UniversalFacade facade(AssistantIntentHandler... handlers) {
         return facade(new AgentWorkflowProperties(), handlers);
     }
 
-    private UniversalFacade facadeWithAgentFirstRoute(IntentHandler... handlers) {
+    private UniversalFacade facadeWithAgentFirstRoute(AssistantIntentHandler... handlers) {
         AgentWorkflowProperties properties = new AgentWorkflowProperties();
         properties.setRouteAgentModeFirst(true);
         return facade(properties, handlers);
     }
 
-    private UniversalFacade facade(AgentWorkflowProperties properties, IntentHandler... handlers) {
+    private UniversalFacade facade(AgentWorkflowProperties properties, AssistantIntentHandler... handlers) {
         return new UniversalFacade(
                 intentRouter,
                 taskOrchestrator,
@@ -605,7 +681,7 @@ class UniversalFacadeInteractionModeTest {
         );
     }
 
-    private UniversalFacade facadeWithResolver(AgentFollowUpContextResolver followUpContextResolver, IntentHandler... handlers) {
+    private UniversalFacade facadeWithResolver(AgentFollowUpContextResolver followUpContextResolver, AssistantIntentHandler... handlers) {
         return new UniversalFacade(
                 intentRouter,
                 taskOrchestrator,
@@ -631,7 +707,27 @@ class UniversalFacadeInteractionModeTest {
                 request.promptUsages(),
                 request.agentMentions(),
                 request.modelName(),
-                request.mode()
+                request.mode(),
+                request.clientTurnId()
+        );
+    }
+
+    private UniversalRequest withClientTurnId(UniversalRequest request, UUID clientTurnId) {
+        return new UniversalRequest(
+                request.query(),
+                request.sessionId(),
+                request.parentMessageId(),
+                request.context(),
+                request.history(),
+                request.ragOptions(),
+                request.openApiSource(),
+                request.fileIds(),
+                request.knowledgePageIds(),
+                request.promptUsages(),
+                request.agentMentions(),
+                request.modelName(),
+                request.mode(),
+                clientTurnId
         );
     }
 
@@ -707,20 +803,20 @@ class UniversalFacadeInteractionModeTest {
         );
     }
 
-    private IntentHandler handler(QueryIntent intent) {
-        return new IntentHandler() {
+    private AssistantIntentHandler handler(QueryIntent intent) {
+        return new AssistantIntentHandler() {
             @Override
-            public QueryIntent canHandle() {
+            public QueryIntent intent() {
                 return intent;
             }
 
             @Override
-            public Mono<UniversalSyncResponse> handleSync(UniversalRequest request, UUID taskId) {
+            public Mono<Void> execute(AssistantTurnRequest request, UUID taskId) {
                 return Mono.empty();
             }
 
             @Override
-            public Flux<UniversalResponse> handleStream(UniversalRequest request, UUID taskId) {
+            public Flux<AssistantStreamEvent> streamTurn(AssistantTurnRequest request, UUID taskId) {
                 return Flux.empty();
             }
         };

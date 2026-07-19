@@ -14,11 +14,11 @@ public class AgentExperienceSafetyChecker {
 
     public SafetyResult check(AgentExperienceCreateRequest request) {
         String combined = String.join(" ",
-                nullToEmpty(request.title()),
-                nullToEmpty(request.summary()),
-                nullToEmpty(request.lesson()),
-                nullToEmpty(request.redactedExcerpt()),
-                String.valueOf(request.metadata())
+            nullToEmpty(request.title()),
+            nullToEmpty(request.summary()),
+            nullToEmpty(request.lesson()),
+            nullToEmpty(request.redactedExcerpt()),
+            String.valueOf(request.metadata())
         ).toLowerCase(Locale.ROOT);
         List<String> blockers = new ArrayList<>();
         List<String> warnings = new ArrayList<>();

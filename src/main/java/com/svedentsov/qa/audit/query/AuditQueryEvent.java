@@ -1,0 +1,61 @@
+package com.svedentsov.qa.audit.query;
+
+import com.fasterxml.jackson.databind.JsonNode;
+
+import java.time.Instant;
+import java.util.UUID;
+
+public record AuditQueryEvent(
+        UUID eventId,
+        String eventType,
+        short schemaVersion,
+        String category,
+        Instant occurredAt,
+        Instant observedAt,
+        Instant recordedAt,
+        String environment,
+        String action,
+        String outcome,
+        String severity,
+        String summaryCode,
+        String reasonCode,
+        String diagnosticRef,
+        String actorType,
+        String actorId,
+        String actorDisplaySnapshot,
+        String initiatorType,
+        String initiatorId,
+        String initiatorDisplaySnapshot,
+        String parentActorType,
+        String parentActorId,
+        String parentActorDisplaySnapshot,
+        String targetType,
+        String targetId,
+        String targetDisplaySnapshot,
+        UUID tenantId,
+        UUID projectId,
+        String resourceScopeType,
+        String resourceScopeId,
+        String requestId,
+        String correlationId,
+        UUID causationEventId,
+        String traceId,
+        UUID sessionId,
+        UUID taskId,
+        UUID runId,
+        UUID executionId,
+        UUID workspaceId,
+        UUID toolCallId,
+        UUID parentRunId,
+        String sourceSystem,
+        String sourceRecordType,
+        String sourceRecordId,
+        long sourceSequence,
+        String provenance,
+        String dataClassification,
+        String redactionStatus,
+        String retentionClass,
+        JsonNode changes,
+        JsonNode metadata
+) {
+}

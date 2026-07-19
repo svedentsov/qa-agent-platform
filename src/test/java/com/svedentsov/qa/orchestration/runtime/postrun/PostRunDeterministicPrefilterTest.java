@@ -78,6 +78,47 @@ class PostRunDeterministicPrefilterTest {
         assertThat(result.reason()).isEqualTo("post_run_review_disabled");
     }
 
+    @Test
+    void handlesMissingEvidenceBlankModesAndConfiguredModeListBoundaries() {
+        assertThat(prefilter.evaluate(null).reason()).isEqualTo("missing_evidence");
+        properties.setSkipReviewerRuntimeModes(new java.util.ArrayList<>(List.of(" ", " custom_mode ")));
+        properties.getSkipReviewerRuntimeModes().add(null);
+
+        assertThat(prefilter.evaluate(evidence(
+                "COMPLETED", false, null, List.of())).reason()).isEqualTo("boring_success_no_signal");
+        assertThat(prefilter.evaluate(evidence(
+                "COMPLETED", false, " ", List.of())).reason()).isEqualTo("boring_success_no_signal");
+        assertThat(prefilter.evaluate(evidence(
+                "COMPLETED", false, "CUSTOM_MODE", List.of())).reason())
+                .isEqualTo("reviewer_runtime_mode_skipped");
+    }
+
+    @Test
+    void coversDisabledFailureSuccessAndNoOpRecordingPolicies() {
+        properties.setRunForFailedTrajectories(false);
+        assertThat(prefilter.evaluate(evidence(
+                "FAILED", true, "TMS_WORKER", List.of())).reason())
+                .isEqualTo("failed_trajectory_review_disabled");
+
+        properties.setRunForFailedTrajectories(true);
+        assertThat(prefilter.evaluate(evidence(
+                "FAILED", false, "TMS_WORKER", List.of(PostRunReviewSignal.FAILED_TRAJECTORY))).reviewRequired())
+                .isTrue();
+        assertThat(prefilter.evaluate(evidence(
+                "COMPLETED", false, "TMS_WORKER", List.of(PostRunReviewSignal.MEMORY_PROPOSED))).reason())
+                .isEqualTo("signals_present");
+
+        properties.setRunForSuccessfulTrajectories(false);
+        assertThat(prefilter.evaluate(evidence(
+                "COMPLETED", false, "TMS_WORKER", List.of())).reason())
+                .isEqualTo("successful_trajectory_review_disabled");
+        properties.setRunForSuccessfulTrajectories(true);
+        properties.setRecordNoOp(false);
+        assertThat(prefilter.evaluate(evidence(
+                "COMPLETED", false, "TMS_WORKER", List.of())).terminalOutcome())
+                .isEqualTo(PostRunReviewOutcome.SKIPPED_BY_POLICY);
+    }
+
     private PostRunEvidencePackage evidence(
             String status,
             boolean containsError,
@@ -98,7 +139,8 @@ class PostRunDeterministicPrefilterTest {
                 List.of("agent_runtime_final_answer"),
                 List.of(),
                 signals,
-                Map.of()
+                Map.of(),
+                PostRunEvidenceProvenance.REAL
         );
     }
 }

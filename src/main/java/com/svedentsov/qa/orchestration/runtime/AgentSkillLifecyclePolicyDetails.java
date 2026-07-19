@@ -11,10 +11,10 @@ import java.util.Map;
  * {@link #toMap()}.</p>
  */
 record AgentSkillLifecyclePolicyDetails(
-        String targetRef,
-        boolean skillWriteBlocked,
-        String reason,
-        AgentSkillLifecycleAuditEvent auditEvent
+    String targetRef,
+    boolean skillWriteBlocked,
+    String reason,
+    AgentSkillLifecycleAuditEvent auditEvent
 ) {
 
     private static final String POLICY = "progressive_disclosure";
@@ -23,25 +23,25 @@ record AgentSkillLifecyclePolicyDetails(
         targetRef = safeTarget(targetRef);
         reason = AgentRuntimeRedactor.redactText(reason == null ? "" : reason.trim());
         auditEvent = auditEvent == null
-                ? AgentSkillLifecycleAuditEvent.proposalRequired(reason, targetRef)
-                : auditEvent;
+            ? AgentSkillLifecycleAuditEvent.proposalRequired(reason, targetRef)
+            : auditEvent;
     }
 
     static AgentSkillLifecyclePolicyDetails blocked(String reason, String targetRef) {
         return new AgentSkillLifecyclePolicyDetails(
-                targetRef,
-                true,
-                reason,
-                AgentSkillLifecycleAuditEvent.blocked(reason, targetRef)
+            targetRef,
+            true,
+            reason,
+            AgentSkillLifecycleAuditEvent.blocked(reason, targetRef)
         );
     }
 
     static AgentSkillLifecyclePolicyDetails proposalRequired(String targetRef) {
         return new AgentSkillLifecyclePolicyDetails(
-                targetRef,
-                false,
-                "proposal_required",
-                AgentSkillLifecycleAuditEvent.proposalRequired("proposal_required", targetRef)
+            targetRef,
+            false,
+            "proposal_required",
+            AgentSkillLifecycleAuditEvent.proposalRequired("proposal_required", targetRef)
         );
     }
 
@@ -74,9 +74,9 @@ record AgentSkillLifecyclePolicyDetails(
  * Хранит компактный набор данных Agent Skill Lifecycle Audit Event, передаваемый внутри контура agent runtime.
  */
 record AgentSkillLifecycleAuditEvent(
-        String decision,
-        String reason,
-        String targetRef
+    String decision,
+    String reason,
+    String targetRef
 ) {
 
     private static final String EVENT_TYPE = "SKILL_UPDATE_POLICY";
@@ -85,8 +85,8 @@ record AgentSkillLifecycleAuditEvent(
         decision = AgentRuntimeRedactor.redactText(decision == null ? "" : decision.trim());
         reason = AgentRuntimeRedactor.redactText(reason == null ? "" : reason.trim());
         targetRef = targetRef == null || targetRef.isBlank()
-                ? "skill:new"
-                : AgentRuntimeRedactor.redactText(targetRef.trim());
+            ? "skill:new"
+            : AgentRuntimeRedactor.redactText(targetRef.trim());
     }
 
     static AgentSkillLifecycleAuditEvent blocked(String reason, String targetRef) {

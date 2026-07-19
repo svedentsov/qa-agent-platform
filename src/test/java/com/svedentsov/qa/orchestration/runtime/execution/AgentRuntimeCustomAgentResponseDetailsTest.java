@@ -3,8 +3,8 @@ package com.svedentsov.qa.orchestration.runtime.execution;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeRedactor;
 
 import com.svedentsov.qa.agent.builder.api.dto.CustomAgentTestResponse;
+import com.svedentsov.qa.assistant.contract.AssistantSkillInvocation;
 import com.svedentsov.qa.orchestration.dto.AgentInvocationDto;
-import com.svedentsov.qa.orchestration.dto.SkillInvocationDto;
 import org.junit.jupiter.api.Test;
 
 import java.time.OffsetDateTime;
@@ -30,7 +30,7 @@ class AgentRuntimeCustomAgentResponseDetailsTest {
                 List.of(),
                 true
         );
-        SkillInvocationDto skill = new SkillInvocationDto(
+        AssistantSkillInvocation skill = new AssistantSkillInvocation(
                 "skill-1",
                 "Risk Review",
                 "Find risk",
@@ -103,7 +103,7 @@ class AgentRuntimeCustomAgentResponseDetailsTest {
                 List.of(),
                 true
         );
-        SkillInvocationDto skill = new SkillInvocationDto(
+        AssistantSkillInvocation skill = new AssistantSkillInvocation(
                 "skill TOKEN_SECRET_CUSTOM_AGENT_DETAILS_20260630",
                 "Risk TOKEN_SECRET_CUSTOM_AGENT_DETAILS_20260630",
                 "Find risk",

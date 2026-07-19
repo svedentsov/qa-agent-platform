@@ -42,6 +42,7 @@ final class ScheduledAgentRuntimeExecutionResultRenderer {
                 reliabilityMetadata
         ).toMap();
         boolean success = result.completed();
+        String failureType = success ? null : runtimeFailureType(result);
         return new JobExecutionResult(
                 success,
                 success ? AgentRuntimeRedactor.redactText(result.finalAnswer()) : "Агентский режим завершился без полного планового результата.",
@@ -49,7 +50,7 @@ final class ScheduledAgentRuntimeExecutionResultRenderer {
                 durationMs(startedAt),
                 1L,
                 false,
-                success ? null : INCOMPLETE_RUNTIME_RESULT
+                failureType
         );
     }
 
@@ -211,6 +212,13 @@ final class ScheduledAgentRuntimeExecutionResultRenderer {
 
     private static boolean hasText(String value) {
         return value != null && !value.isBlank();
+    }
+
+    private static String runtimeFailureType(AgentRuntimeResult result) {
+        if (result == null || result.status() == null) {
+            return INCOMPLETE_RUNTIME_RESULT;
+        }
+        return "AGENT_RUNTIME_" + result.status().name();
     }
 
     private static long durationMs(Instant startedAt) {

@@ -9,5 +9,7 @@ public enum PostRunReviewStatus {
     COMPLETED,
     SKIPPED,
     FAILED_RETRYABLE,
-    FAILED_FINAL
+    FAILED_FINAL,
+    CANCELLED,
+    RECOVERY_ACTION_REQUIRED
 }

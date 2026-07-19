@@ -22,6 +22,7 @@ public class AgentTaskLease {
     private Instant claimedAt;
     private Instant heartbeatAt;
     private Instant expiresAt;
+    private Long fencingToken;
 
     public UUID getTaskId() {
         return taskId;
@@ -61,5 +62,13 @@ public class AgentTaskLease {
 
     public void setExpiresAt(Instant expiresAt) {
         this.expiresAt = expiresAt;
+    }
+
+    public Long getFencingToken() {
+        return fencingToken;
+    }
+
+    public void setFencingToken(Long fencingToken) {
+        this.fencingToken = fencingToken;
     }
 }

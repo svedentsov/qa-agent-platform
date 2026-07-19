@@ -15,6 +15,7 @@ import com.svedentsov.qa.orchestration.runtime.capability.AgentCapability;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityType;
 import reactor.core.publisher.Mono;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -71,10 +72,12 @@ final class AgentRuntimeDelegatedTaskExecutor {
         }
         if (backgroundDelegation(decision, state)) {
             return subtaskService.delegateInBackground(decision, state, taskId, approvalSatisfied, approvalId)
-                    .map(observation -> approvalExecutionDecorator.decorate(observation, approvalSatisfied, approvalId, state));
+                    .map(observation -> approvalExecutionDecorator.decorate(observation, approvalSatisfied, approvalId, state))
+                    .map(observation -> withTerminalDelegationIntent(decision, observation));
         }
         return subtaskService.delegate(decision, state, taskId, approvalSatisfied, approvalId)
-                .map(observation -> approvalExecutionDecorator.decorate(observation, approvalSatisfied, approvalId, state));
+                .map(observation -> approvalExecutionDecorator.decorate(observation, approvalSatisfied, approvalId, state))
+                .map(observation -> withTerminalDelegationIntent(decision, observation));
     }
 
     private Mono<AgentRuntimeObservation> executeParallelDelegatedTask(
@@ -118,7 +121,46 @@ final class AgentRuntimeDelegatedTaskExecutor {
             }
         }
         return subtaskService.delegateParallel(decision, state, taskId, approvalSatisfied, approvalId)
-                .map(observation -> approvalExecutionDecorator.decorate(observation, approvalSatisfied, approvalId, state));
+                .map(observation -> approvalExecutionDecorator.decorate(observation, approvalSatisfied, approvalId, state))
+                .map(observation -> withTerminalDelegationIntent(decision, observation));
+    }
+
+    private AgentRuntimeObservation withTerminalDelegationIntent(
+            AgentRuntimeDecision decision,
+            AgentRuntimeObservation observation
+    ) {
+        if (observation == null || observation.status() == AgentRuntimeObservation.Status.PENDING_APPROVAL) {
+            return observation;
+        }
+        AgentRuntimeDecisionArgumentsSnapshot arguments = AgentRuntimeDecisionArgumentsSnapshot.from(decision);
+        if (!arguments.booleanValue("terminalAnswer") || !arguments.booleanValue("explicitDelegation")) {
+            return observation;
+        }
+        Map<String, Object> details = new LinkedHashMap<>(observation.details());
+        details.put("terminalAnswer", true);
+        details.put("terminalAnswerReason", AgentRuntimeDecisionArgumentsSnapshot.firstNonBlank(
+                observation.status() == AgentRuntimeObservation.Status.SUCCESS
+                        ? arguments.stringValue("terminalAnswerReason")
+                        : arguments.stringValue("terminalFailureReason"),
+                observation.status() == AgentRuntimeObservation.Status.SUCCESS
+                        ? "EXPLICIT_DELEGATION_SUCCESS"
+                        : "EXPLICIT_DELEGATION_FAILURE"
+        ));
+        details.put("explicitDelegation", true);
+        if (observation.status() == AgentRuntimeObservation.Status.SUCCESS) {
+            details.put("delegatedResultSynthesized", true);
+            details.put("synthesisSource", "CHILD_FINAL_ANSWER");
+        }
+        return new AgentRuntimeObservation(
+                observation.capabilityName(),
+                observation.status(),
+                observation.summary(),
+                details,
+                observation.messageRole(),
+                observation.messageName(),
+                observation.messageContent(),
+                observation.plannerMessageContent()
+        );
     }
 
     private boolean parallelDelegation(AgentRuntimeDecision decision, AgentRuntimeState state) {

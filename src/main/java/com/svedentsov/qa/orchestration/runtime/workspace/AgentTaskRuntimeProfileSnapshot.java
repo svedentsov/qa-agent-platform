@@ -9,16 +9,16 @@ import java.util.Map;
  * Хранит компактный набор данных Agent Task Runtime Profile Snapshot, передаваемый внутри контура рабочих областей agent runtime.
  */
 public record AgentTaskRuntimeProfileSnapshot(
-        String runtimeModeId,
-        String fingerprint,
-        String selectedBy,
-        String displayName,
-        List<String> allowedAgentIds,
-        List<String> allowedCapabilityTypes,
-        Map<String, Object> approval,
-        Map<String, Object> mutations,
-        Map<String, Object> testing,
-        Map<String, Object> raw
+    String runtimeModeId,
+    String fingerprint,
+    String selectedBy,
+    String displayName,
+    List<String> allowedAgentIds,
+    List<String> allowedCapabilityTypes,
+    Map<String, Object> approval,
+    Map<String, Object> mutations,
+    Map<String, Object> testing,
+    Map<String, Object> raw
 ) {
     public AgentTaskRuntimeProfileSnapshot {
         allowedAgentIds = List.copyOf(allowedAgentIds == null ? List.of() : allowedAgentIds);

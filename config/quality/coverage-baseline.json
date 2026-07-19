@@ -1,0 +1,213 @@
+{
+  "schemaVersion": 2,
+  "exclusions": "config/quality/coverage-exclusions.txt",
+  "coverageScopes": {
+    "assistantModule": {
+      "description": "Прикладной код оркестрации и рукописный договор помощника",
+      "includes": [
+        "com/svedentsov/qa/orchestration/**/*.class",
+        "com/svedentsov/qa/assistant/contract/**/*.class"
+      ],
+      "minimumOuterClassCount": 1350,
+      "minimum": {
+        "line": 0.80,
+        "branch": 0.70
+      }
+    },
+    "runtimeKernel": {
+      "description": "Чистый автомат состояния и договоры времени, идентификаторов и задержек",
+      "includes": [
+        "com/svedentsov/qa/orchestration/runtime/state/*.class",
+        "com/svedentsov/qa/orchestration/determinism/OrchestrationBackoffPolicy.class",
+        "com/svedentsov/qa/orchestration/determinism/OrchestrationIdSource.class",
+        "com/svedentsov/qa/orchestration/determinism/OrchestrationTimeSource.class"
+      ],
+      "minimumOuterClassCount": 8,
+      "minimum": {
+        "line": 0.95,
+        "branch": 0.90
+      }
+    },
+    "criticalTransitions": {
+      "description": "Автомат состояния и все выделенные правила переходов рабочего пространства",
+      "includes": [
+        "com/svedentsov/qa/orchestration/runtime/state/*.class",
+        "com/svedentsov/qa/orchestration/runtime/workspace/verification/*TransitionPolicy*.class",
+        "com/svedentsov/qa/orchestration/runtime/workspace/journey/**/*TransitionPolicy*.class"
+      ],
+      "minimumOuterClassCount": 11,
+      "minimum": {
+        "line": 0.90,
+        "branch": 0.85
+      }
+    },
+    "criticalAuthorizationApproval": {
+      "description": "Проверка полномочий, границ доступа и подтверждения опасных действий",
+      "includes": [
+        "com/svedentsov/qa/orchestration/security/**/*.class",
+        "com/svedentsov/qa/orchestration/runtime/approval/**/*.class",
+        "com/svedentsov/qa/orchestration/runtime/capability/AgentCapabilityApprovalPolicy*.class",
+        "com/svedentsov/qa/orchestration/runtime/mode/ModeApprovalPolicy*.class",
+        "com/svedentsov/qa/orchestration/runtime/workspace/journey/qaassistant/*Approval*.class",
+        "com/svedentsov/qa/orchestration/runtime/workspace/journey/qaassistant/*AccessGuard*.class"
+      ],
+      "minimumOuterClassCount": 35,
+      "minimum": {
+        "line": 0.90,
+        "branch": 0.85
+      }
+    },
+    "criticalPersistence": {
+      "description": "Идемпотентность, аренда, ограждающие токены, журналы и устойчивое исполнение",
+      "includes": [
+        "com/svedentsov/qa/orchestration/durability/**/*.class",
+        "com/svedentsov/qa/orchestration/journal/**/*.class",
+        "com/svedentsov/qa/orchestration/conversation/projection/**/*.class",
+        "com/svedentsov/qa/orchestration/runtime/admission/**/*.class",
+        "com/svedentsov/qa/orchestration/runtime/taskboard/**/*.class",
+        "com/svedentsov/qa/orchestration/runtime/transcript/**/*.class",
+        "com/svedentsov/qa/orchestration/runtime/workspace/execution/**/*.class"
+      ],
+      "minimumOuterClassCount": 125,
+      "minimum": {
+        "line": 0.90,
+        "branch": 0.85
+      }
+    },
+    "criticalEvidenceQuality": {
+      "description": "Доказательства, достоверность источников, итоговая проверка и оценка качества",
+      "includes": [
+        "com/svedentsov/qa/orchestration/runtime/evidence/**/*.class",
+        "com/svedentsov/qa/orchestration/runtime/grounding/**/*.class",
+        "com/svedentsov/qa/orchestration/runtime/postrun/**/*.class",
+        "com/svedentsov/qa/orchestration/runtime/workspace/verification/**/*.class"
+      ],
+      "minimumOuterClassCount": 125,
+      "minimum": {
+        "line": 0.90,
+        "branch": 0.85
+      }
+    }
+  },
+  "mutation": {
+    "minimum": {
+      "scorePercent": 70,
+      "coveredCodePercent": 75,
+      "testStrengthPercent": 70
+    },
+    "categories": {
+      "stateTransitions": {
+        "minimumProductionSourceCount": 5,
+        "minimumTestSourceCount": 3,
+        "targetClasses": [
+          "com.svedentsov.qa.orchestration.runtime.state.*",
+          "com.svedentsov.qa.orchestration.TurnTerminalStateCoordinator",
+          "com.svedentsov.qa.orchestration.runtime.TurnOutcome",
+          "com.svedentsov.qa.orchestration.runtime.workspace.verification.*TransitionPolicy",
+          "com.svedentsov.qa.orchestration.runtime.workspace.journey.defect.DefectJourneyTransitionPolicy",
+          "com.svedentsov.qa.orchestration.runtime.workspace.journey.security.SecurityJourneyTransitionPolicy"
+        ],
+        "targetTests": [
+          "com.svedentsov.qa.orchestration.runtime.state.*Test",
+          "com.svedentsov.qa.orchestration.TurnTerminalStateCoordinatorTest",
+          "com.svedentsov.qa.orchestration.runtime.TurnOutcomeTest",
+          "com.svedentsov.qa.orchestration.runtime.workspace.verification.*Test",
+          "com.svedentsov.qa.orchestration.runtime.workspace.journey.defect.DefectJourneyTransitionPolicyTest"
+        ]
+      },
+      "authorizationApproval": {
+        "minimumProductionSourceCount": 10,
+        "minimumTestSourceCount": 10,
+        "targetClasses": [
+          "com.svedentsov.qa.orchestration.security.*",
+          "com.svedentsov.qa.orchestration.runtime.approval.*",
+          "com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityApprovalPolicy",
+          "com.svedentsov.qa.orchestration.runtime.mode.ModeApprovalPolicy",
+          "com.svedentsov.qa.orchestration.runtime.workspace.journey.qaassistant.QaAssistantApprovalWorkflow",
+          "com.svedentsov.qa.orchestration.runtime.workspace.journey.qaassistant.SpringQaAssistantAccessGuard"
+        ],
+        "targetTests": [
+          "com.svedentsov.qa.orchestration.security.*Test",
+          "com.svedentsov.qa.orchestration.runtime.approval.*Test",
+          "com.svedentsov.qa.orchestration.runtime.capability.*Approval*Test",
+          "com.svedentsov.qa.orchestration.runtime.mode.*Test",
+          "com.svedentsov.qa.orchestration.runtime.workspace.journey.qaassistant.*Test"
+        ]
+      },
+      "leaseFencingIdempotency": {
+        "minimumProductionSourceCount": 10,
+        "minimumTestSourceCount": 8,
+        "targetClasses": [
+          "com.svedentsov.qa.orchestration.durability.*",
+          "com.svedentsov.qa.orchestration.runtime.admission.RuntimeAdmissionPolicy",
+          "com.svedentsov.qa.orchestration.runtime.admission.RuntimeAdmissionLimits",
+          "com.svedentsov.qa.orchestration.runtime.admission.RuntimeAdmissionLease",
+          "com.svedentsov.qa.orchestration.runtime.admission.RuntimeLeaseFence",
+          "com.svedentsov.qa.orchestration.runtime.admission.SessionTurnLease",
+          "com.svedentsov.qa.orchestration.runtime.taskboard.AgentTaskBoardService",
+          "com.svedentsov.qa.orchestration.runtime.taskboard.AgentTaskResultReentryService",
+          "com.svedentsov.qa.orchestration.runtime.taskboard.AgentTaskStatus"
+        ],
+        "targetTests": [
+          "com.svedentsov.qa.orchestration.durability.*Test",
+          "com.svedentsov.qa.orchestration.runtime.admission.*Test",
+          "com.svedentsov.qa.orchestration.runtime.taskboard.*Test"
+        ]
+      },
+      "retryDeadlineBudget": {
+        "minimumProductionSourceCount": 5,
+        "minimumTestSourceCount": 4,
+        "targetClasses": [
+          "com.svedentsov.qa.orchestration.determinism.SeededOrchestrationBackoffPolicy",
+          "com.svedentsov.qa.orchestration.durability.QueueRetryPolicy",
+          "com.svedentsov.qa.orchestration.runtime.AgentRuntimeBudget",
+          "com.svedentsov.qa.orchestration.runtime.AgentRuntimeDeadline",
+          "com.svedentsov.qa.orchestration.runtime.resilience.*"
+        ],
+        "targetTests": [
+          "com.svedentsov.qa.orchestration.determinism.*Test",
+          "com.svedentsov.qa.orchestration.durability.QueueRetryPolicyTest",
+          "com.svedentsov.qa.orchestration.runtime.AgentRuntimeBudgetTest",
+          "com.svedentsov.qa.orchestration.runtime.AgentRuntimeDeadlineTest",
+          "com.svedentsov.qa.orchestration.runtime.resilience.*Test"
+        ]
+      },
+      "evidenceQuality": {
+        "minimumProductionSourceCount": 5,
+        "minimumTestSourceCount": 5,
+        "targetClasses": [
+          "com.svedentsov.qa.orchestration.runtime.evidence.AgentRuntimeCitationProjector",
+          "com.svedentsov.qa.orchestration.runtime.evidence.AgentRuntimeGroundedFinalGate",
+          "com.svedentsov.qa.orchestration.runtime.evidence.AgentRuntimeValidatedEvidenceCollector",
+          "com.svedentsov.qa.orchestration.runtime.postrun.PostRunEvidenceScopeVerifier",
+          "com.svedentsov.qa.orchestration.runtime.postrun.PostRunQualityGateEvaluator",
+          "com.svedentsov.qa.orchestration.runtime.workspace.verification.EvidenceIntegrity"
+        ],
+        "targetTests": [
+          "com.svedentsov.qa.orchestration.runtime.evidence.*Test",
+          "com.svedentsov.qa.orchestration.runtime.postrun.PostRunEvidenceScopeVerifierTest",
+          "com.svedentsov.qa.orchestration.runtime.postrun.PostRunQualityGateEvaluatorTest",
+          "com.svedentsov.qa.orchestration.runtime.workspace.verification.*Evidence*Test"
+        ]
+      },
+      "statusErrorMapping": {
+        "minimumProductionSourceCount": 4,
+        "minimumTestSourceCount": 4,
+        "targetClasses": [
+          "com.svedentsov.qa.orchestration.OrchestrationErrorFactory",
+          "com.svedentsov.qa.orchestration.TurnTerminalStateCoordinator",
+          "com.svedentsov.qa.orchestration.runtime.TurnOutcome",
+          "com.svedentsov.qa.orchestration.runtime.execution.AgentRuntimeResultRenderer",
+          "com.svedentsov.qa.orchestration.stream.AssistantTurnStreamProjection"
+        ],
+        "targetTests": [
+          "com.svedentsov.qa.orchestration.OrchestrationErrorFactoryTest",
+          "com.svedentsov.qa.orchestration.TurnTerminalStateCoordinatorTest",
+          "com.svedentsov.qa.orchestration.runtime.TurnOutcomeTest",
+          "com.svedentsov.qa.orchestration.runtime.execution.AgentRuntimeResultRendererTest",
+          "com.svedentsov.qa.orchestration.stream.AssistantTurnStreamProjectionTest"
+        ]
+      }
+    }
+  }
+}

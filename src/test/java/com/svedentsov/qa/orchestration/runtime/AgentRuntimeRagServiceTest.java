@@ -104,6 +104,34 @@ class AgentRuntimeRagServiceTest {
     }
 
     @Test
+    void classifiesAnswerWithoutEvidenceAsTypedFailureInsteadOfSuccessfulObservation() {
+        AgentRuntimeRagService service = new AgentRuntimeRagService(fastRagAnswerService);
+        RagAnswer answer = new RagAnswer(
+                "No information was found in the selected sources.",
+                List.of(),
+                List.of(),
+                "FAST_RAG",
+                null,
+                null,
+                0,
+                8L,
+                "fast-rag"
+        );
+        when(fastRagAnswerService.answer(any(RagQueryRequest.class))).thenReturn(Mono.just(answer));
+
+        StepVerifier.create(service.retrieve(AgentRuntimeDecision.callRag(Map.of(), "need docs"), state()))
+                .assertNext(observation -> {
+                    assertThat(observation.status()).isEqualTo(AgentRuntimeObservation.Status.FAILURE);
+                    assertThat(observation.details())
+                            .containsEntry("sourceCount", 0)
+                            .containsEntry("failureCode", "NO_RELEVANT_CHUNK")
+                            .containsEntry("retryable", false)
+                            .doesNotContainKey("terminalAnswer");
+                })
+                .verifyComplete();
+    }
+
+    @Test
     void usesDecisionQueryAndRagOptionsWhenProvided() {
         AgentRuntimeRagService service = new AgentRuntimeRagService(fastRagAnswerService);
         when(fastRagAnswerService.answer(any(RagQueryRequest.class))).thenReturn(Mono.empty());
@@ -212,6 +240,38 @@ class AgentRuntimeRagServiceTest {
                             .containsEntry("evidenceType", "TMS_TEST_CASE_TITLE_LOOKUP")
                             .containsEntry("terminalAnswer", true)
                             .containsEntry("intent", "test_case_title_lookup");
+                })
+                .verifyComplete();
+
+        verifyNoInteractions(fastRagAnswerService, testCaseCrudService);
+    }
+
+    @Test
+    void classifiesEmptyTmsTitleLookupAsTypedNoEvidenceFailure() {
+        AgentRuntimeRagService service = new AgentRuntimeRagService(
+                fastRagAnswerService,
+                Optional.empty(),
+                Optional.of(testCaseSearchService)
+        );
+        when(testCaseSearchService.searchByText(any(), any(), anyInt(), anyInt()))
+                .thenReturn(Mono.just(new TestCaseSearchResponse(
+                        List.of(), 0, 0, 0, 20, true, true
+                )));
+
+        StepVerifier.create(service.retrieve(
+                        AgentRuntimeDecision.callRag(Map.of(
+                                "query", "missing scenario",
+                                "intent", "test_case_title_lookup"
+                        ), "need tms titles"),
+                        state("missing scenario")
+                ))
+                .assertNext(observation -> {
+                    assertThat(observation.status()).isEqualTo(AgentRuntimeObservation.Status.FAILURE);
+                    assertThat(observation.details())
+                            .containsEntry("sourceCount", 0)
+                            .containsEntry("failureCode", "NO_RELEVANT_CHUNK")
+                            .containsEntry("retryable", false)
+                            .doesNotContainKey("terminalAnswer");
                 })
                 .verifyComplete();
 

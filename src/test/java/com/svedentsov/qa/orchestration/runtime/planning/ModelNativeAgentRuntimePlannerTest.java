@@ -1,5 +1,8 @@
 package com.svedentsov.qa.orchestration.runtime.planning;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.orchestration.config.AgentWorkflowProperties;
@@ -7,6 +10,8 @@ import com.svedentsov.qa.orchestration.dto.AgentInvocationDto;
 import com.svedentsov.qa.orchestration.dto.InteractionMode;
 import com.svedentsov.qa.orchestration.dto.UniversalRequest;
 import com.svedentsov.qa.orchestration.runtime.AgentContextReferenceResolver;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeDeadline;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeDeadlineExceededException;
 import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionType;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeObservation;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeState;
@@ -17,23 +22,34 @@ import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalog
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityType;
 import com.svedentsov.qa.orchestration.runtime.capability.CapabilityAvailability;
 import com.svedentsov.qa.shared.llm.ModelCapability;
+import com.svedentsov.qa.shared.llm.LlmProvider;
+import com.svedentsov.qa.shared.llm.LlmRequestOptions;
 import com.svedentsov.qa.shared.llm.UnifiedLlmClient;
 import com.svedentsov.qa.shared.util.JsonExtractorUtil;
+import com.svedentsov.qa.orchestration.observability.OrchestrationTelemetry;
+import com.svedentsov.qa.orchestration.runtime.mode.AgentRuntimeModeMetrics;
+import com.svedentsov.qa.orchestration.runtime.provider.AgentRuntimeProviderToolCallAdapter;
+import com.svedentsov.qa.orchestration.runtime.provider.UnifiedLlmAgentRuntimePlannerAdapter;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.slf4j.LoggerFactory;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -80,6 +96,74 @@ class ModelNativeAgentRuntimePlannerTest {
     }
 
     @Test
+    void forwardsConfiguredOllamaPlannerModel() {
+        UnifiedLlmClient llmClient = mock(UnifiedLlmClient.class);
+        AgentWorkflowProperties properties = enabledProperties();
+        properties.setRuntimePlannerProvider(LlmProvider.OLLAMA);
+        properties.setRuntimePlannerModelName("qwen3:30b");
+        ModelNativeAgentRuntimePlanner planner = planner(llmClient, properties);
+
+        when(llmClient.callForJsonWithTokenUsage(
+                anyString(),
+                eq(ModelCapability.FAST_RELIABLE),
+                any(LlmRequestOptions.class)
+        )).thenReturn(tokenUsage("""
+                {"type":"FINAL_ANSWER","target":null,"arguments":{"answer":"Configured Ollama planner answered."},"rationale":"configured model"}
+                """));
+
+        StepVerifier.create(planner.decide(state(request("Use the configured planner", List.of()), catalog())))
+                .assertNext(decision -> assertThat(decision.type()).isEqualTo(AgentRuntimeDecisionType.FINAL_ANSWER))
+                .verifyComplete();
+
+        ArgumentCaptor<LlmRequestOptions> optionsCaptor = ArgumentCaptor.forClass(LlmRequestOptions.class);
+        verify(llmClient).callForJsonWithTokenUsage(
+                anyString(),
+                eq(ModelCapability.FAST_RELIABLE),
+                optionsCaptor.capture()
+        );
+        assertThat(optionsCaptor.getValue().effectiveProvider()).isEqualTo(LlmProvider.OLLAMA);
+        assertThat(optionsCaptor.getValue().modelName()).isEqualTo("qwen3:30b");
+        assertThat(optionsCaptor.getValue().json()).isTrue();
+        assertThat(optionsCaptor.getValue().applySystemPrompt()).isFalse();
+        verify(llmClient, never()).callForJsonWithTokenUsage(anyString(), eq(ModelCapability.FAST_RELIABLE));
+    }
+
+    @Test
+    void explicitRequestModelOverridesConfiguredOllamaPlannerModel() {
+        UnifiedLlmClient llmClient = mock(UnifiedLlmClient.class);
+        AgentWorkflowProperties properties = enabledProperties();
+        properties.setRuntimePlannerProvider(LlmProvider.OLLAMA);
+        properties.setRuntimePlannerModelName("qwen3:30b");
+        ModelNativeAgentRuntimePlanner planner = planner(llmClient, properties);
+        UniversalRequest request = requestWithModel(
+                "Use the measured seed alias",
+                "gpt-oss:20b"
+        );
+
+        when(llmClient.callForJsonWithTokenUsage(
+                anyString(),
+                eq(ModelCapability.FAST_RELIABLE),
+                any(LlmRequestOptions.class)
+        )).thenReturn(tokenUsage("""
+                {"type":"FINAL_ANSWER","target":null,"arguments":{"answer":"Measured alias used."},"rationale":"audited request model"}
+                """));
+
+        StepVerifier.create(planner.decide(state(request, catalog())))
+                .assertNext(decision -> assertThat(decision.type()).isEqualTo(AgentRuntimeDecisionType.FINAL_ANSWER))
+                .verifyComplete();
+
+        ArgumentCaptor<LlmRequestOptions> optionsCaptor = ArgumentCaptor.forClass(LlmRequestOptions.class);
+        verify(llmClient).callForJsonWithTokenUsage(
+                anyString(),
+                eq(ModelCapability.FAST_RELIABLE),
+                optionsCaptor.capture()
+        );
+        assertThat(optionsCaptor.getValue().effectiveProvider()).isEqualTo(LlmProvider.OLLAMA);
+        assertThat(optionsCaptor.getValue().modelName())
+                .isEqualTo("gpt-oss:20b");
+    }
+
+    @Test
     void slashMentionStillUsesModelPlanner() {
         UnifiedLlmClient llmClient = mock(UnifiedLlmClient.class);
         AgentWorkflowProperties properties = enabledProperties();
@@ -112,17 +196,133 @@ class ModelNativeAgentRuntimePlannerTest {
         UnifiedLlmClient llmClient = mock(UnifiedLlmClient.class);
         AgentWorkflowProperties properties = enabledProperties();
         ModelNativeAgentRuntimePlanner planner = planner(llmClient, properties);
+        String rawProviderFailure =
+                "500 POST http://localhost:11434/api/chat raw tool arguments={secret-payload}";
+        Logger plannerLogger = (Logger) LoggerFactory.getLogger(ModelNativeAgentRuntimePlanner.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        plannerLogger.addAppender(appender);
 
         when(llmClient.callForJsonWithTokenUsage(anyString(), eq(ModelCapability.FAST_RELIABLE)))
-                .thenReturn(Mono.error(new IllegalStateException("provider unavailable")));
+                .thenReturn(Mono.error(new IllegalStateException(rawProviderFailure)));
 
-        StepVerifier.create(planner.decide(state(request("use session_search query: abc", List.of()), catalog())))
+        try {
+            StepVerifier.create(planner.decide(state(request("use session_search query: abc", List.of()), catalog())))
+                    .assertNext(decision -> {
+                        assertThat(decision.type()).isEqualTo(AgentRuntimeDecisionType.CONTROLLED_STOP);
+                        assertThat(decision.rationale())
+                                .contains("Провайдер планировщика модели завершился ошибкой")
+                                .doesNotContain("localhost", "secret-payload", "500 POST");
+                        assertThat(decision.arguments()).containsEntry("runtimeStatus", "PROVIDER_ERROR");
+                        assertThat(decision.arguments()).containsEntry(
+                                "answer",
+                                "Не удалось получить ответ от модели. Повторите попытку позже."
+                        );
+                        assertThat(decision.arguments().toString())
+                                .doesNotContain("localhost", "secret-payload", "500 POST");
+                        assertThat(decision.target()).isNull();
+                    })
+                    .verifyComplete();
+        } finally {
+            plannerLogger.detachAppender(appender);
+            appender.stop();
+        }
+
+        String capturedLogs = appender.list.stream()
+                .map(ILoggingEvent::getFormattedMessage)
+                .reduce("", (left, right) -> left + "\n" + right);
+        assertThat(capturedLogs)
+                .contains("errorType=IllegalStateException")
+                .doesNotContain(rawProviderFailure, "localhost", "secret-payload", "500 POST");
+    }
+
+    @Test
+    void expiredAbsoluteDeadlineDoesNotStartProviderTransport() {
+        UnifiedLlmClient llmClient = mock(UnifiedLlmClient.class);
+        ModelNativeAgentRuntimePlanner planner = planner(llmClient, enabledProperties());
+        AgentRuntimeState state = withDeadline(
+                state(request("do not start expired transport", List.of()), catalog()),
+                Instant.now().minusSeconds(1)
+        );
+
+        StepVerifier.create(planner.decide(state))
+                .expectErrorSatisfies(error -> {
+                    assertThat(error).isInstanceOf(AgentRuntimeDeadlineExceededException.class);
+                    assertThat(((AgentRuntimeDeadlineExceededException) error).stage())
+                            .isEqualTo("planner-model");
+                })
+                .verify();
+
+        verifyNoInteractions(llmClient);
+    }
+
+    @Test
+    void remainingDeadlineCancelsBlockingProviderAndStaysTypedAsTimeout() {
+        UnifiedLlmClient llmClient = mock(UnifiedLlmClient.class);
+        ModelNativeAgentRuntimePlanner planner = planner(llmClient, enabledProperties());
+        AtomicBoolean cancelled = new AtomicBoolean();
+        AgentRuntimeState state = withDeadline(
+                state(request("cancel blocked transport at deadline", List.of()), catalog()),
+                Instant.now().plusMillis(75)
+        );
+        when(llmClient.callForJsonWithTokenUsage(anyString(), eq(ModelCapability.FAST_RELIABLE)))
+                .thenReturn(Mono.<UnifiedLlmClient.TokenUsageResponse>never()
+                        .doOnCancel(() -> cancelled.set(true)));
+
+        StepVerifier.create(planner.decide(state))
+                .expectError(AgentRuntimeDeadlineExceededException.class)
+                .verify(Duration.ofSeconds(2));
+
+        assertThat(cancelled).isTrue();
+    }
+
+    @Test
+    void plannerCallTimeoutStopsBlockedProviderBeforeOverallRuntimeDeadline() {
+        UnifiedLlmClient llmClient = mock(UnifiedLlmClient.class);
+        AgentWorkflowProperties properties = enabledProperties();
+        properties.setRuntimePlannerCallTimeoutSeconds(1);
+        ModelNativeAgentRuntimePlanner planner = planner(llmClient, properties);
+        AtomicBoolean cancelled = new AtomicBoolean();
+        AgentRuntimeState state = withDeadline(
+                state(request("do not wait for the overall runtime deadline", List.of()), catalog()),
+                Instant.now().plusSeconds(30)
+        );
+        when(llmClient.callForJsonWithTokenUsage(anyString(), eq(ModelCapability.FAST_RELIABLE)))
+                .thenReturn(Mono.<UnifiedLlmClient.TokenUsageResponse>never()
+                        .doOnCancel(() -> cancelled.set(true)));
+
+        StepVerifier.create(planner.decide(state))
                 .assertNext(decision -> {
                     assertThat(decision.type()).isEqualTo(AgentRuntimeDecisionType.CONTROLLED_STOP);
-                    assertThat(decision.rationale()).contains("Планировщик модели");
-                    assertThat(decision.target()).isNull();
+                    assertThat(decision.arguments()).containsEntry("runtimeStatus", "PROVIDER_ERROR");
                 })
                 .verifyComplete();
+
+        assertThat(cancelled).isTrue();
+    }
+
+    @Test
+    void repeatedBlankPlannerResponsesStopBeforeThirdProviderCall() {
+        UnifiedLlmClient llmClient = mock(UnifiedLlmClient.class);
+        ModelNativeAgentRuntimePlanner planner = planner(llmClient, enabledProperties());
+        AgentRuntimeObservation blankRepair = new AgentRuntimePlannerRepairException(
+                "Planner returned invalid JSON.",
+                Map.of("error", "JsonProcessingException [diagnostic=runtime-error-test]")
+        ).observation();
+
+        StepVerifier.create(planner.decide(state(
+                        request("create several test cases", List.of()),
+                        catalog(),
+                        List.of(blankRepair, blankRepair),
+                        2
+                )))
+                .assertNext(decision -> {
+                    assertThat(decision.type()).isEqualTo(AgentRuntimeDecisionType.CONTROLLED_STOP);
+                    assertThat(decision.arguments()).containsEntry("runtimeStatus", "PROVIDER_ERROR");
+                })
+                .verifyComplete();
+
+        verifyNoInteractions(llmClient);
     }
 
     @Test
@@ -215,12 +415,17 @@ class ModelNativeAgentRuntimePlannerTest {
     }
 
     private ModelNativeAgentRuntimePlanner planner(UnifiedLlmClient llmClient, AgentWorkflowProperties properties) {
+        ObjectMapper objectMapper = new ObjectMapper();
+        AgentRuntimeModeMetrics metrics = AgentRuntimeModeMetrics.noop();
         return new ModelNativeAgentRuntimePlanner(
-                llmClient,
-                new ObjectMapper(),
-                new JsonExtractorUtil(new ObjectMapper()),
+                new UnifiedLlmAgentRuntimePlannerAdapter(llmClient, properties, objectMapper, metrics),
+                new AgentRuntimeProviderToolCallAdapter(objectMapper),
+                objectMapper,
+                new JsonExtractorUtil(objectMapper),
                 new DefaultAgentRuntimePlanner(),
-                properties
+                properties,
+                metrics,
+                OrchestrationTelemetry.noop()
         );
     }
 
@@ -261,6 +466,16 @@ class ModelNativeAgentRuntimePlannerTest {
         );
     }
 
+    private AgentRuntimeState withDeadline(AgentRuntimeState state, Instant deadline) {
+        return new AgentRuntimeState(
+                state.request(),
+                new AgentRuntimeDeadline(deadline).attach(state.context()),
+                state.catalog(),
+                state.observations(),
+                state.iteration()
+        );
+    }
+
     private UniversalRequest request(String query, List<AgentInvocationDto> mentions) {
         return new UniversalRequest(
                 query,
@@ -275,6 +490,24 @@ class ModelNativeAgentRuntimePlannerTest {
                 null,
                 mentions,
                 null,
+                InteractionMode.AGENT
+        );
+    }
+
+    private UniversalRequest requestWithModel(String query, String modelName) {
+        return new UniversalRequest(
+                query,
+                UUID.randomUUID(),
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                List.of(),
+                modelName,
                 InteractionMode.AGENT
         );
     }

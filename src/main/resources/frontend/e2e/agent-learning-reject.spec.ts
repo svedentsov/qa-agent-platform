@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { installAuthenticatedSessionMock } from './fixtures/auth-session-mock';
 
 const jsonHeaders = {
   'content-type': 'application/json; charset=utf-8',
@@ -175,6 +176,7 @@ async function installRejectMocks(page: Page, state: { reject: number; body?: un
 
     await route.fulfill({ status: 404, headers: jsonHeaders, body: JSON.stringify({ message: `No mock route for ${path}` }) });
   });
+  await installAuthenticatedSessionMock(page);
 }
 
 test.describe('Agent Learning reject workflow', () => {

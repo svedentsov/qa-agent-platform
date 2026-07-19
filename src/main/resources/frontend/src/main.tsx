@@ -1,83 +1,92 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import './index.css';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { installCsrfFetchInterceptor } from './security/csrfFetch';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'react-hot-toast';
-
-import { WelcomePage } from './pages/WelcomePage';
-import { AgentsPage } from './features/agents/AgentsPage';
-import { AgentBuilderPage } from './features/agents/builder';
-import { AgentHistoryPage } from './features/agents/AgentHistoryPage';
-import { AgentDraftTestbenchPage, AgentTestbenchPage } from './features/agents/testbench';
 import {
+    AbExperimentsPage,
+    AgentBuilderPage,
+    AgentDoctorHealthPage,
+    AgentDraftTestbenchPage,
+    AgentEvaluationPage,
+    AgentEvaluationPanelPage,
+    AgentExperienceMemoryPage,
+    AgentHistoryPage,
+    AgentLearningPage,
+    AgentPostRunReviewsPage,
+    AgentRuntimeTaskBoardPage,
+    AgentRuntimeTrajectoriesPage,
+    AgentsPage,
+    AgentSkillCuratorPage,
+    AgentTaskWorkspacesPage,
+    AgentTestbenchPage,
     AIAgentTestingComparePage,
     AIAgentTestingPage,
     AIAgentTestingRunDetailPage,
+    AIAgentTestingRuntimeDiagnosticsPage,
     AIAgentTestingScenarioDetailPage,
     AIAgentTestingScenariosPage,
-} from './features/ai-agent-testing';
-import { getScenarioBuilderPath } from './features/ai-agent-testing/testingNavigation';
-import { PipelinesPage } from './features/pipelines/PipelinesPage';
-import { DocsPage } from './pages/DocsPage';
-import { SettingsPage } from './features/settings/SettingsPage';
-import { IntegrationsPage } from './features/integrations/IntegrationsPage';
-import { ModelsPage } from './features/models';
-import {
-    KnowledgeBasePage,
-    KnowledgeEditorPage,
-} from './features/knowledge';
-import { TestCasesPage, TestCaseUnifiedPage } from './features/tms';
-import { DataToolsPage } from './features/tms/pages/DataToolsPage';
-import { PromptsPage } from './features/prompts';
-import { SkillsPage } from './features/skills';
-import { AgentDoctorHealthPage } from './features/agent-doctor-health';
-import { AgentExperienceMemoryPage } from './features/agent-experience-memory';
-import { AgentLearningPage, LearningJourneyPage } from './features/agent-learning';
-import { AgentSkillCuratorPage } from './features/skill-curator';
-import { IssuesPage, IssueDetailPage } from './features/issues';
-import { SchedulePage } from './features/schedule';
-import { ObservabilityCostPerformancePage } from './features/agentops/observability';
-import { AbExperimentsPage } from './features/agentops/ab-experiments';
-import {
-    AgentEvaluationPage,
-    AgentEvaluationPanelPage,
+    AlertsEscalationsPage,
+    AuditPage,
+    ChatPage,
+    CitationAuditPage,
+    DataToolsPage,
+    DocsPage,
     DomainManagementPage,
     DomainProfilesPage,
-    ProfileComparisonPage,
-    EvaluationProfileEditorPage,
+    EvaluationAlertsDashboardPage,
     EvaluationModelsPage,
+    EvaluationProfileEditorPage,
+    EvidenceTracePage,
+    FailureDiagnosticsPage,
     FormulaLabPage,
-    NormalizationWorkbenchPage,
+    IntegrationsPage,
+    IssueDetailPage,
+    IssuesPage,
+    KnowledgeBasePage,
+    KnowledgeEditorPage,
+    LearningJourneyPage,
     MetricCatalogPage,
     MetricDomainsPage,
     MetricLibraryPage,
     MetricRelationsPage,
+    MetricRiskDashboardPage,
     MetricsHubPage,
+    ModelsPage,
+    NormalizationWorkbenchPage,
+    ObservabilityCostPerformancePage,
+    PipelinesPage,
+    ProfileComparisonPage,
+    PromptsPage,
+    RagEvaluationDashboardPage,
     RawSignalRegistryPage,
-    SignalContractsPage,
-    FailureDiagnosticsPage,
-    EvidenceTracePage,
     RunInspectorPage,
+    RunLineagePage,
     RunMonitoringPage,
     RunReviewDetailsPage,
-    RunLineagePage,
-    SignalMetricMappingPage,
+    ScenarioBuilderPage,
+    ScenarioCoverageMatrixPage,
+    ScenarioLibraryPage,
+    ScenarioReleaseApprovalPage,
+    SchedulePage,
+    SecurityCompliancePage,
+    SettingsPage,
+    SignalAnomalyCenterPage,
+    SignalContractsPage,
     SignalCoverageMatrixPage,
     SignalDomainUsageMatrixPage,
+    SignalMetricMappingPage,
     SignalQualityRulesPage,
-    AlertsEscalationsPage,
-    EvaluationAlertsDashboardPage,
+    SkillsPage,
     SourceHealthPage,
     SupportQualityPage,
-    RagEvaluationDashboardPage,
-    CitationAuditPage,
-    MetricRiskDashboardPage,
-    SignalAnomalyCenterPage,
+    TestCasesPage,
+    TestCaseUnifiedPage,
     TrendsDriftPage,
-    SecurityCompliancePage,
-} from './features/agentops/governance';
-
-import { ChatPage } from './features/chat/ChatPage';
+    WelcomePage,
+} from './routing/lazyPages';
+import { getScenarioBuilderPath } from './features/ai-agent-testing/testingNavigation';
 
 import { RootSidebar } from './components/RootSidebar';
 import { ThemeApplier } from './components/ThemeApplier';
@@ -86,44 +95,16 @@ import { SettingsProvider } from './features/settings/SettingsContext';
 
 import { RouterProvider, useRouter } from './hooks/useRouter';
 import { usePrefetchPages } from './hooks/usePrefetchPages';
+import { LoginPage, AuthLoadingScreen } from './features/auth/LoginPage';
+import { PasswordChangeGate } from './features/auth/PasswordChangeGate';
+import { AUTH_UNAUTHORIZED_EVENT } from './features/auth/authEvents';
+import { createLoginPath } from './features/auth/authNavigation';
+import { clearAuthenticatedClientState } from './features/auth/clearAuthenticatedState';
+import { useAuthStore } from './state/useUserStore';
+import { useSettingsDialogStore } from './state/useSettingsDialogStore';
+import { queryClient } from './queryClient';
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 1000 * 60 * 5,
-      refetchOnWindowFocus: false,
-      placeholderData: (previousData: unknown) => previousData,
-      gcTime: 1000 * 60 * 30,
-    },
-  },
-});
-
-const AIAgentTestingRuntimeDiagnosticsPage = React.lazy(() => import('./features/ai-agent-testing/AIAgentTestingRuntimeDiagnosticsPage')
-    .then((module) => ({ default: module.AIAgentTestingRuntimeDiagnosticsPage })));
-
-const AgentRuntimeTaskBoardPage = React.lazy(() => import('./features/ai-agent-testing/AgentRuntimeTaskBoardPage')
-    .then((module) => ({ default: module.AgentRuntimeTaskBoardPage })));
-
-const AgentTaskWorkspacesPage = React.lazy(() => import('./features/ai-agent-testing/AgentTaskWorkspacesPage')
-    .then((module) => ({ default: module.AgentTaskWorkspacesPage })));
-
-const AgentRuntimeTrajectoriesPage = React.lazy(() => import('./features/ai-agent-testing/AgentRuntimeTrajectoriesPage')
-    .then((module) => ({ default: module.AgentRuntimeTrajectoriesPage })));
-
-const AgentPostRunReviewsPage = React.lazy(() => import('./features/ai-agent-testing/AgentPostRunReviewsPage')
-    .then((module) => ({ default: module.AgentPostRunReviewsPage })));
-
-const ScenarioBuilderPage = React.lazy(() => import('./features/agentops/scenario-builder')
-    .then((module) => ({ default: module.ScenarioBuilderPage })));
-
-const ScenarioLibraryPage = React.lazy(() => import('./features/agentops/scenario-library')
-    .then((module) => ({ default: module.ScenarioLibraryPage })));
-
-const ScenarioReleaseApprovalPage = React.lazy(() => import('./features/agentops/scenario-release-approval')
-    .then((module) => ({ default: module.ScenarioReleaseApprovalPage })));
-
-const ScenarioCoverageMatrixPage = React.lazy(() => import('./features/agentops/scenario-coverage-matrix')
-    .then((module) => ({ default: module.ScenarioCoverageMatrixPage })));
+installCsrfFetchInterceptor();
 
 type AppRoute = {
     path: string;
@@ -131,6 +112,7 @@ type AppRoute = {
 };
 
 const routes: AppRoute[] = [
+    { path: '/audit', PageComponent: AuditPage },
     { path: '/schedule', PageComponent: SchedulePage },
     { path: '/ai-agent-testing', PageComponent: AIAgentTestingPage },
     { path: '/agents/builder', PageComponent: AgentBuilderPage },
@@ -140,7 +122,8 @@ const routes: AppRoute[] = [
     { path: '/docs', PageComponent: DocsPage },
     { path: '/integrations', PageComponent: IntegrationsPage },
     { path: '/models', PageComponent: ModelsPage },
-    { path: '/settings', PageComponent: SettingsPage },
+    { path: '/users', PageComponent: SettingsPage },
+    { path: '/access', PageComponent: SettingsPage },
     { path: '/knowledge', PageComponent: KnowledgeBasePage },
     { path: '/prompts', PageComponent: PromptsPage },
     { path: '/skills', PageComponent: SkillsPage },
@@ -271,6 +254,9 @@ const PageRouter = () => {
     const legacyTestCasePathMatch = pathname.match(/^\/tms\/test-cases\/([^\/]+)(?:\/edit)?$/);
     const tmsTestCasePathMatch = pathname.match(/^\/tms\/([a-f0-9-]+)$/i);
     const redirectPath = (() => {
+        if (pathname === '/qa-assistant') {
+            return '/welcome';
+        }
         if (pathname.startsWith('/files')) {
             return '/knowledge';
         }
@@ -481,7 +467,9 @@ const PageContentBoundary = () => {
 
     return (
         <AppErrorBoundary key={`${pathname}${search}`} onRecover={() => navigate('/knowledge')}>
-            <PageRouter />
+            <PageSuspense>
+                <PageRouter />
+            </PageSuspense>
         </AppErrorBoundary>
     );
 };
@@ -501,9 +489,61 @@ const AppLayout = () => {
 };
 
 const AppShell = () => {
-    const { pathname } = useRouter();
+    const { pathname, search, replace } = useRouter();
+    const status = useAuthStore((state) => state.status);
+    const authIssue = useAuthStore((state) => state.authIssue);
+    const user = useAuthStore((state) => state.user);
+    const bootstrap = useAuthStore((state) => state.bootstrap);
+
+    React.useEffect(() => {
+        if (status === 'unknown') void bootstrap();
+    }, [bootstrap, status]);
+
+    React.useEffect(() => {
+        const handleUnauthorized = () => {
+            const currentAuth = useAuthStore.getState();
+            if (pathname === '/login' || currentAuth.status !== 'authenticated') return;
+            currentAuth.markAnonymous('session-expired');
+            clearAuthenticatedClientState(queryClient);
+            replace(createLoginPath(pathname, search, 'session-expired'));
+        };
+        window.addEventListener(AUTH_UNAUTHORIZED_EVENT, handleUnauthorized);
+        return () => window.removeEventListener(AUTH_UNAUTHORIZED_EVENT, handleUnauthorized);
+    }, [pathname, replace, search]);
+
+    React.useEffect(() => {
+        if (pathname !== '/login' && status === 'anonymous') {
+            const navigationReason = authIssue === 'session-expired' || authIssue === 'password-changed'
+                ? authIssue
+                : undefined;
+            replace(createLoginPath(pathname, search, navigationReason));
+        }
+    }, [authIssue, pathname, replace, search, status]);
+
+    if (pathname === '/login') return <LoginPage />;
+    if (status !== 'authenticated') return <AuthLoadingScreen />;
+    if (user?.mustChangePassword) return <PasswordChangeGate />;
+
     const isFullScreenWorkbench = pathname.startsWith('/agents/') && pathname.endsWith('/testbench');
     return isFullScreenWorkbench ? <PageContentBoundary /> : <AppLayout />;
+};
+
+const SettingsDialogHost = () => {
+    const isOpen = useSettingsDialogStore((state) => state.isOpen);
+    const closeSettings = useSettingsDialogStore((state) => state.closeSettings);
+    const status = useAuthStore((state) => state.status);
+
+    React.useEffect(() => {
+        if (isOpen && status !== 'authenticated') closeSettings();
+    }, [closeSettings, isOpen, status]);
+
+    if (!isOpen || status !== 'authenticated') return null;
+
+    return (
+        <React.Suspense fallback={null}>
+            <SettingsPage overlay onClose={closeSettings} />
+        </React.Suspense>
+    );
 };
 
 const AppRoot = () => {
@@ -523,6 +563,7 @@ const AppRoot = () => {
                 />
                 <RouterProvider>
                     <AppShell />
+                    <SettingsDialogHost />
                 </RouterProvider>
             </SettingsProvider>
         </QueryClientProvider>

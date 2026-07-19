@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config'
+import { configDefaults, defineConfig } from 'vitest/config'
 import type { Connect, Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
@@ -59,7 +59,6 @@ const devApiMutationProxy = (): Plugin => ({
             || lowerKey === 'expect'
             || lowerKey === 'origin'
             || lowerKey === 'referer'
-            || lowerKey === 'cookie'
             || lowerKey.startsWith('sec-fetch-')
           ) {
             return
@@ -78,13 +77,26 @@ const devApiMutationProxy = (): Plugin => ({
         })
         const payload = Buffer.from(await upstream.arrayBuffer())
         response.statusCode = upstream.status
+        const headersWithSetCookie = upstream.headers as Headers & {
+          getSetCookie?: () => string[]
+        }
+        const setCookies = headersWithSetCookie.getSetCookie?.() ?? []
         upstream.headers.forEach((value, key) => {
           const lowerKey = key.toLowerCase()
-          if (lowerKey === 'connection' || lowerKey === 'keep-alive' || lowerKey === 'transfer-encoding' || lowerKey === 'content-length') {
+          if (
+            lowerKey === 'connection'
+            || lowerKey === 'keep-alive'
+            || lowerKey === 'transfer-encoding'
+            || lowerKey === 'content-length'
+            || (lowerKey === 'set-cookie' && setCookies.length > 0)
+          ) {
             return
           }
           response.setHeader(key, value)
         })
+        if (setCookies.length > 0) {
+          response.setHeader('set-cookie', setCookies)
+        }
         response.setHeader('content-length', String(payload.length))
         response.end(payload)
       } catch (error) {
@@ -103,6 +115,9 @@ export default defineConfig({
   plugins: [react(), devApiMutationProxy()],
   test: {
     environment: 'jsdom',
+    // Playwright owns the real-backend browser suite. Importing those specs in
+    // Vitest produces zero-test suites and false failures before a browser starts.
+    exclude: [...configDefaults.exclude, 'e2e/**', 'e2e-real/**'],
   },
   resolve: {
     alias: {
@@ -163,10 +178,21 @@ export default defineConfig({
       },
       output: {
         entryFileNames: `[name].js`,
-        chunkFileNames: `[name].js`,
-        assetFileNames: `[name].[ext]`,
+        // The SPA shell cache-busts the fixed main entry. Lazy chunks and their CSS must carry
+        // content hashes themselves; otherwise a deployment can load a fresh shell with stale
+        // route code (most visibly the chat runtime) from the browser cache.
+        chunkFileNames: `[name]-[hash].js`,
+        assetFileNames: assetInfo => assetInfo.name === 'main.css'
+          ? `[name].[ext]`
+          : `[name]-[hash].[ext]`,
         manualChunks(id: string) {
           const moduleId = normalizeModuleId(id)
+          // Vite's dynamic-import helper is shared by the shell and every lazy
+          // route. Keep it independent so Rollup cannot attach that tiny runtime
+          // module to a heavy feature vendor chunk (and make it eager by proxy).
+          if (moduleId.includes('vite/preload-helper')) {
+            return 'runtime-preload'
+          }
           if (!moduleId.includes('/node_modules/')) {
             return undefined
           }

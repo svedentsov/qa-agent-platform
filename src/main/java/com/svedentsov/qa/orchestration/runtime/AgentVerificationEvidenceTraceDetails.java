@@ -1,23 +1,23 @@
 package com.svedentsov.qa.orchestration.runtime;
 
-import java.util.List;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
  * Типизированная модель trace details для evidence freshness.
  */
 record AgentVerificationEvidenceTraceDetails(
-        String evidenceId,
-        AgentVerificationEvidenceStatus status,
-        String subjectType,
-        String subjectId,
-        String subjectVersion,
-        String referenceSetHash,
-        String verificationHash,
-        String staleReason,
-        List<String> relatedReferenceIds,
-        boolean rawEvidenceIncluded
+    String evidenceId,
+    AgentVerificationEvidenceStatus status,
+    String subjectType,
+    String subjectId,
+    String subjectVersion,
+    String referenceSetHash,
+    String verificationHash,
+    String staleReason,
+    List<String> relatedReferenceIds,
+    boolean rawEvidenceIncluded
 ) {
 
     AgentVerificationEvidenceTraceDetails {
@@ -30,25 +30,25 @@ record AgentVerificationEvidenceTraceDetails(
         verificationHash = safe(verificationHash, "");
         staleReason = safe(staleReason, "");
         relatedReferenceIds = List.copyOf(relatedReferenceIds == null
-                ? List.of()
-                : relatedReferenceIds.stream()
-                        .map(referenceId -> safe(referenceId, ""))
-                        .toList());
+            ? List.of()
+            : relatedReferenceIds.stream()
+            .map(referenceId -> safe(referenceId, ""))
+            .toList());
         rawEvidenceIncluded = false;
     }
 
     static AgentVerificationEvidenceTraceDetails from(AgentVerificationEvidence evidence) {
         return new AgentVerificationEvidenceTraceDetails(
-                evidence.evidenceId(),
-                evidence.status(),
-                evidence.subjectType(),
-                evidence.subjectId(),
-                evidence.subjectVersion(),
-                evidence.referenceSetHash(),
-                evidence.verificationHash(),
-                evidence.staleReason(),
-                evidence.relatedReferenceIds(),
-                false
+            evidence.evidenceId(),
+            evidence.status(),
+            evidence.subjectType(),
+            evidence.subjectId(),
+            evidence.subjectVersion(),
+            evidence.referenceSetHash(),
+            evidence.verificationHash(),
+            evidence.staleReason(),
+            evidence.relatedReferenceIds(),
+            false
         );
     }
 

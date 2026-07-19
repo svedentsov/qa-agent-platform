@@ -4,6 +4,8 @@ import com.svedentsov.qa.chat.api.dto.ChatMessageDto;
 import com.svedentsov.qa.chat.domain.model.ChatMessage;
 import com.svedentsov.qa.chat.domain.model.ChatSession;
 import com.svedentsov.qa.chat.domain.model.MessageRole;
+import com.svedentsov.qa.assistant.contract.AssistantConversationPort;
+import com.svedentsov.qa.assistant.contract.AssistantEvidenceCitation;
 import com.svedentsov.qa.monitoring.domain.RagAuditLogRepository;
 import com.svedentsov.qa.monitoring.model.RagAuditLog;
 import com.svedentsov.qa.shared.config.properties.AppProperties;
@@ -14,13 +16,17 @@ import com.svedentsov.qa.shared.task.TaskLifecycleService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import reactor.adapter.JdkFlowAdapter;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.time.OffsetDateTime;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -37,6 +43,7 @@ public class ChatSessionService {
     private final AppProperties appProperties;
     private final TaskLifecycleService taskLifecycleService;
     private final SecurityContextAccessor securityContextAccessor;
+    private final AssistantConversationPort assistantConversation;
 
     @Transactional(readOnly = true)
     public Flux<ChatSession> searchChatsForCurrentUser(String searchTerm) {
@@ -55,13 +62,31 @@ public class ChatSessionService {
         return sessionsFlux.collectList()
                 .flatMapMany(sessions -> Flux.fromIterable(sessions)
                         .concatMap(session ->
-                                chatMessageRepository.findTopBySessionIdOrderByCreatedAtDesc(session.getSessionId())
-                                        .doOnNext(session::setLastMessage)
+                                Mono.when(
+                                                chatMessageRepository.findTopBySessionIdOrderByCreatedAtDesc(
+                                                                session.getSessionId()
+                                                        )
+                                                        .doOnNext(session::setLastMessage)
+                                                        .then(),
+                                                JdkFlowAdapter.flowPublisherToFlux(
+                                                                assistantConversation.findActiveBranchId(session.getSessionId())
+                                                        )
+                                                        .next()
+                                                        .doOnNext(session::setActiveBranchId)
+                                                        .then()
+                                        )
                                         .thenReturn(session)
                         ));
         });
     }
 
+    /**
+     * The neutral conversation port deliberately uses the Java Flow boundary. Its subscription
+     * must begin only after the chat row is committed, otherwise the branch service receives a
+     * separate connection and cannot see the new row. A failed branch creation is compensated
+     * by deleting the just-created session.
+     */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public Mono<ChatSession> createNewChat() {
         return securityContextAccessor.getCurrentUsername()
                 .flatMap(username -> {
@@ -82,10 +107,31 @@ public class ChatSessionService {
                                             .chatName(newName)
                                             .sortOrder(maxSortOrder + 1)
                                             .build();
-                                    return chatSessionRepository.save(newSession);
+                                    return chatSessionRepository.save(newSession)
+                                            .flatMap(saved -> resolveCreatedChatBranch(saved, username));
                                 })
                 );
                 });
+    }
+
+    private Mono<ChatSession> resolveCreatedChatBranch(ChatSession saved, String username) {
+        return JdkFlowAdapter.flowPublisherToFlux(
+                        assistantConversation.resolveActiveBranch(saved.getSessionId(), username)
+                )
+                .next()
+                .switchIfEmpty(Mono.error(new IllegalStateException(
+                        "Created chat session has no durable default branch"
+                )))
+                .map(activeBranchId -> {
+                    saved.setActiveBranchId(activeBranchId);
+                    return saved;
+                })
+                .onErrorResume(error -> chatSessionRepository.deleteById(saved.getSessionId())
+                        .onErrorResume(cleanupError -> {
+                            error.addSuppressed(cleanupError);
+                            return Mono.empty();
+                        })
+                        .then(Mono.error(error)));
     }
 
     public Mono<ChatSession> findOrCreateSession(UUID sessionId) {
@@ -104,10 +150,41 @@ public class ChatSessionService {
                 .then();
     }
 
-    public Mono<Void> setActiveBranch(UUID sessionId, UUID parentMessageId, UUID activeChildId) {
+    public Mono<UUID> setActiveBranch(UUID sessionId, UUID parentMessageId, UUID activeChildId) {
+        return securityContextAccessor.getCurrentUsername()
+                .flatMap(username -> JdkFlowAdapter.flowPublisherToFlux(
+                                assistantConversation.switchToAssistant(sessionId, activeChildId, username)
+                        )
+                        .next()
+                        .flatMap(activeBranchId -> findAndVerifyOwnership(sessionId)
+                                .flatMap(session -> {
+                                    if (parentMessageId != null) {
+                                        session.getActiveBranches().put(
+                                                parentMessageId.toString(),
+                                                activeChildId.toString()
+                                        );
+                                        return chatSessionRepository.save(session);
+                                    }
+                                    return Mono.just(session);
+                                })
+                                .thenReturn(activeBranchId)));
+    }
+
+    /**
+     * Compatibility-only projection for the legacy parent -> assistant JSON map. Completing an
+     * older in-flight run must never switch the durable active branch selected by the user.
+     */
+    public Mono<Void> recordAssistantBranchCompatibility(
+            UUID sessionId,
+            UUID parentMessageId,
+            UUID assistantMessageId
+    ) {
         return findAndVerifyOwnership(sessionId)
                 .flatMap(session -> {
-                    session.getActiveBranches().put(parentMessageId.toString(), activeChildId.toString());
+                    session.getActiveBranches().put(
+                            parentMessageId.toString(),
+                            assistantMessageId.toString()
+                    );
                     return chatSessionRepository.save(session);
                 })
                 .then();
@@ -170,6 +247,41 @@ public class ChatSessionService {
                 }))
                 .sort(Comparator.comparing(ChatMessage::getCreatedAt))
                 .collectList()
+                .flatMapMany(messages -> includeImmediateBranchChoices(sessionId, messages));
+    }
+
+    /**
+     * The runtime transcript must stay active-branch-only, but a user still needs the IDs of the
+     * sibling assistant answers in order to switch branches. Loading just the immediate children
+     * of user turns already visible in the active transcript preserves both requirements: no
+     * inactive descendants enter prompt/history resolution, while the UI can render its branch
+     * selector and ask the server to activate a sibling.
+     */
+    private Flux<ChatMessageDto> includeImmediateBranchChoices(
+            UUID sessionId,
+            List<ChatMessage> activeMessages
+    ) {
+        List<UUID> visibleUserTurnIds = activeMessages.stream()
+                .filter(message -> message.getRole() == MessageRole.USER)
+                .map(ChatMessage::getId)
+                .filter(java.util.Objects::nonNull)
+                .distinct()
+                .toList();
+        if (visibleUserTurnIds.isEmpty()) {
+            return enrichMessagesWithAuditLogs(activeMessages);
+        }
+
+        return chatMessageRepository.findBySessionIdAndParentIdIn(sessionId, visibleUserTurnIds)
+                .filter(message -> message.getRole() == MessageRole.ASSISTANT)
+                .collectList()
+                .map(branchChoices -> {
+                    Map<UUID, ChatMessage> uniqueMessages = new LinkedHashMap<>();
+                    activeMessages.forEach(message -> uniqueMessages.put(message.getId(), message));
+                    branchChoices.forEach(message -> uniqueMessages.putIfAbsent(message.getId(), message));
+                    return uniqueMessages.values().stream()
+                            .sorted(Comparator.comparing(ChatMessage::getCreatedAt))
+                            .toList();
+                })
                 .flatMapMany(this::enrichMessagesWithAuditLogs);
     }
 
@@ -178,22 +290,47 @@ public class ChatSessionService {
             return Flux.empty();
         }
 
+        List<UUID> assistantMessageIds = messages.stream()
+                .filter(msg -> msg.getRole() == MessageRole.ASSISTANT && msg.getId() != null)
+                .map(ChatMessage::getId)
+                .distinct()
+                .toList();
         List<UUID> taskIdsToFetch = messages.stream()
                 .filter(msg -> msg.getRole() == MessageRole.ASSISTANT && msg.getTaskId() != null)
                 .map(ChatMessage::getTaskId)
                 .distinct()
                 .toList();
-        if (taskIdsToFetch.isEmpty()) {
-            return Flux.fromIterable(messages).map(ChatMessageDto::fromEntity);
-        }
-        return ragAuditLogRepository.findByTaskIdIn(taskIdsToFetch)
-                .collectMap(RagAuditLog::getTaskId, Function.identity())
-                .flatMapMany(auditLogsMap -> Flux.fromIterable(messages)
+
+        Mono<Map<UUID, RagAuditLog>> auditLogs = taskIdsToFetch.isEmpty()
+                ? Mono.just(Map.of())
+                : ragAuditLogRepository.findByTaskIdIn(taskIdsToFetch)
+                        .collectMap(RagAuditLog::getTaskId, Function.identity());
+        Mono<Map<UUID, List<AssistantEvidenceCitation>>> durableCitations = assistantMessageIds.isEmpty()
+                ? Mono.just(Map.of())
+                : JdkFlowAdapter.flowPublisherToFlux(
+                                assistantConversation.citationsForMessages(assistantMessageIds)
+                        )
+                        .collectList()
+                        .map(citations -> citations.stream().collect(Collectors.groupingBy(
+                                AssistantEvidenceCitation::assistantMessageId,
+                                LinkedHashMap::new,
+                                Collectors.toList()
+                        )));
+
+        return Mono.zip(auditLogs, durableCitations)
+                .flatMapMany(tuple -> Flux.fromIterable(messages)
                         .map(message -> {
-                            if (message.getTaskId() != null && auditLogsMap.containsKey(message.getTaskId())) {
-                                return ChatMessageDto.fromEntityWithAudit(message, auditLogsMap.get(message.getTaskId()));
-                            }
-                            return ChatMessageDto.fromEntity(message);
+                            RagAuditLog auditLog = message.getTaskId() == null
+                                    ? null
+                                    : tuple.getT1().get(message.getTaskId());
+                            List<AssistantEvidenceCitation> linked = message.getId() == null
+                                    ? List.of()
+                                    : tuple.getT2().getOrDefault(message.getId(), List.of());
+                            return ChatMessageDto.fromEntityWithResolvedCitations(
+                                    message,
+                                    auditLog,
+                                    AssistantCitationProjector.project(linked)
+                            );
                         })
                 );
     }

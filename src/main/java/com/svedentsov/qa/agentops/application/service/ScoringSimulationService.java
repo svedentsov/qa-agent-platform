@@ -64,6 +64,7 @@ public class ScoringSimulationService {
     private final SourceDataCollectionService sourceDataCollectionService;
     private final AgentOpsJsonService jsonService;
     private final FormulaScoringService formulaScoringService;
+    private final AgentOpsActorResolver actorResolver;
 
     public Mono<ScoringSimulationResponse> simulate(UUID modelVersionId, ScoringSimulationRequest request) {
         if (request == null) {
@@ -76,15 +77,16 @@ public class ScoringSimulationService {
         Mono<AgentOpsEvaluationModelVersion> versionMono = versionRepository.findById(modelVersionId)
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Версия модели оценки не найдена: " + modelVersionId)));
 
-        return Mono.zip(versionMono, resolveGroupRules(modelVersionId, request), resolveRules(modelVersionId, request))
+        return actorResolver.resolve(request.createdBy())
+                .flatMap(actor -> Mono.zip(versionMono, resolveGroupRules(modelVersionId, request), resolveRules(modelVersionId, request))
                 .flatMap(tuple -> resolveMetricValues(modelVersionId, tuple.getT3(), request)
                         .map(values -> {
                             ScoringResult result = calculate(modelVersionId, tuple.getT2(), tuple.getT3(), values, tuple.getT1(), request);
                             ScoringSimulationResponse response = responseMapper.map(tuple.getT1(), result, request.runId());
                             return enrichResponse(modelVersionId, tuple.getT1(), tuple.getT2(), tuple.getT3(), values, request, response);
                         }))
-                .flatMap(response -> validationRunService.recordSimulation(modelVersionId, response, request.createdBy())
-                        .thenReturn(response));
+                .flatMap(response -> validationRunService.recordSimulation(modelVersionId, response, actor)
+                        .thenReturn(response)));
     }
 
     private Mono<List<ScoringMetricRule>> resolveRules(UUID modelVersionId, ScoringSimulationRequest request) {

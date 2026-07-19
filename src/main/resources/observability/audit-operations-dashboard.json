@@ -1,0 +1,180 @@
+{
+  "__inputs": [
+    {"name": "DS_PROMETHEUS", "label": "Prometheus", "type": "datasource", "pluginId": "prometheus", "pluginName": "Prometheus"}
+  ],
+  "__requires": [
+    {"type": "grafana", "id": "grafana", "name": "Grafana", "version": "11.0.0"},
+    {"type": "panel", "id": "timeseries", "name": "Time series", "version": ""},
+    {"type": "datasource", "id": "prometheus", "name": "Prometheus", "version": "1.0.0"}
+  ],
+  "annotations": {"list": []},
+  "editable": false,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [
+    {"asDropdown": false, "icon": "external link", "includeVars": false, "keepTime": true, "tags": [], "targetBlank": true, "title": "Audit operations runbook", "type": "link", "url": "docs/audit/10-operations-runbook.md"}
+  ],
+  "panels": [
+    {
+      "id": 1, "type": "timeseries", "title": "Events appended", "gridPos": {"h": 8, "w": 6, "x": 0, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "targets": [{"expr": "sum(rate(audit_events_appended_total[5m]))", "legendFormat": "events/s", "refId": "A"}]
+    },
+    {
+      "id": 2, "type": "timeseries", "title": "Append failures", "gridPos": {"h": 8, "w": 6, "x": 6, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "targets": [{"expr": "sum(increase(audit_event_append_failures_total[5m]))", "legendFormat": "failures", "refId": "A"}]
+    },
+    {
+      "id": 3, "type": "timeseries", "title": "Outbox claimable", "gridPos": {"h": 8, "w": 6, "x": 12, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "targets": [{"expr": "max(audit_outbox_claimable)", "legendFormat": "claimable", "refId": "A"}]
+    },
+    {
+      "id": 4, "type": "timeseries", "title": "Outbox oldest age", "gridPos": {"h": 8, "w": 6, "x": 18, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "targets": [{"expr": "max(audit_outbox_oldest_age_seconds)", "legendFormat": "seconds", "refId": "A"}]
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "Quarantined outbox", "gridPos": {"h": 8, "w": 6, "x": 0, "y": 8},
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "targets": [{"expr": "max(audit_outbox_quarantined)", "legendFormat": "quarantined", "refId": "A"}]
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "Retention backlog", "gridPos": {"h": 8, "w": 6, "x": 6, "y": 8},
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "targets": [{"expr": "max(audit_retention_backlog)", "legendFormat": "eligible rows", "refId": "A"}]
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "Retention batches", "gridPos": {"h": 8, "w": 6, "x": 12, "y": 8},
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "targets": [{"expr": "increase(audit_retention_completed_total[24h])", "legendFormat": "batches", "refId": "A"}]
+    },
+    {
+      "id": 8, "type": "timeseries", "title": "Retention deleted rows", "gridPos": {"h": 8, "w": 6, "x": 18, "y": 8},
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "targets": [{"expr": "increase(audit_retention_deleted_events_total[24h])", "legendFormat": "rows", "refId": "A"}]
+    },
+    {
+      "id": 9, "type": "timeseries", "title": "Retention failures", "gridPos": {"h": 8, "w": 6, "x": 0, "y": 16},
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "targets": [{"expr": "increase(audit_retention_failures_total[1h])", "legendFormat": "failures", "refId": "A"}]
+    },
+    {
+      "id": 10, "type": "timeseries", "title": "Integrity mismatches", "gridPos": {"h": 8, "w": 6, "x": 6, "y": 16},
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "targets": [{"expr": "max(audit_reconciliation_integrity_mismatches)", "legendFormat": "mismatches", "refId": "A"}]
+    },
+    {
+      "id": 11, "type": "timeseries", "title": "Missing retention self-events", "gridPos": {"h": 8, "w": 6, "x": 12, "y": 16},
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "targets": [{"expr": "max(audit_retention_receipts_missing)", "legendFormat": "missing", "refId": "A"}]
+    },
+    {
+      "id": 12, "type": "timeseries", "title": "Source coverage", "gridPos": {"h": 8, "w": 6, "x": 18, "y": 16},
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "targets": [
+        {"expr": "min(audit_source_contract_coverage_ratio)", "legendFormat": "contract", "refId": "A"},
+        {"expr": "max(audit_source_runtime_completeness_known)", "legendFormat": "runtime known", "refId": "B"}
+      ]
+    },
+    {
+      "id": 13, "type": "timeseries", "title": "Operations monitor failures", "gridPos": {"h": 8, "w": 12, "x": 0, "y": 24},
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "targets": [{"expr": "increase(audit_operations_monitor_failures_total[15m])", "legendFormat": "failures", "refId": "A"}]
+    },
+    {
+      "id": 14, "type": "timeseries", "title": "Receipt repairs", "gridPos": {"h": 8, "w": 12, "x": 12, "y": 24},
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "targets": [{"expr": "increase(audit_reconciliation_repairs_total[24h])", "legendFormat": "projected receipts", "refId": "A"}]
+    },
+    {
+      "id": 15, "type": "timeseries", "title": "Rejected events", "gridPos": {"h": 8, "w": 6, "x": 0, "y": 32},
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "targets": [{"expr": "increase(audit_events_rejected_total[5m])", "legendFormat": "rejected", "refId": "A"}]
+    },
+    {
+      "id": 16, "type": "timeseries", "title": "Query p95", "gridPos": {"h": 8, "w": 6, "x": 6, "y": 32},
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "targets": [{"expr": "histogram_quantile(0.95, sum by (le) (rate(audit_query_duration_seconds_bucket[5m])))", "legendFormat": "seconds", "refId": "A"}]
+    },
+    {
+      "id": 17, "type": "timeseries", "title": "Query failures", "gridPos": {"h": 8, "w": 6, "x": 12, "y": 32},
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "targets": [{"expr": "increase(audit_query_failures_total[15m])", "legendFormat": "failures", "refId": "A"}]
+    },
+    {
+      "id": 18, "type": "timeseries", "title": "Export requested and completed", "gridPos": {"h": 8, "w": 6, "x": 18, "y": 32},
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "targets": [
+        {"expr": "increase(audit_export_jobs_requested_total[1h])", "legendFormat": "requested", "refId": "A"},
+        {"expr": "increase(audit_export_jobs_completed_total[1h])", "legendFormat": "completed", "refId": "B"}
+      ]
+    },
+    {
+      "id": 19, "type": "timeseries", "title": "Export failures", "gridPos": {"h": 8, "w": 6, "x": 0, "y": 40},
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "targets": [{"expr": "increase(audit_export_jobs_failed_total[15m])", "legendFormat": "failed", "refId": "A"}]
+    },
+    {
+      "id": 20, "type": "timeseries", "title": "Export backlog", "gridPos": {"h": 8, "w": 6, "x": 6, "y": 40},
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "targets": [{"expr": "max(audit_export_backlog)", "legendFormat": "jobs", "refId": "A"}]
+    },
+    {
+      "id": 21, "type": "timeseries", "title": "Export backlog age and overdue", "gridPos": {"h": 8, "w": 6, "x": 12, "y": 40},
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "targets": [
+        {"expr": "max(audit_export_oldest_age_seconds)", "legendFormat": "age seconds", "refId": "A"},
+        {"expr": "max(audit_export_overdue)", "legendFormat": "overdue jobs", "refId": "B"}
+      ]
+    },
+    {
+      "id": 22, "type": "timeseries", "title": "Export cleanup failures", "gridPos": {"h": 8, "w": 6, "x": 18, "y": 40},
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "targets": [
+        {"expr": "increase(audit_export_cleanup_failures_total[15m])", "legendFormat": "failures", "refId": "A"},
+        {"expr": "increase(audit_export_cleanup_repairs_total[15m])", "legendFormat": "repaired", "refId": "B"}
+      ]
+    },
+    {
+      "id": 23, "type": "timeseries", "title": "Export metadata purged", "gridPos": {"h": 8, "w": 12, "x": 0, "y": 48},
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "targets": [{"expr": "increase(audit_export_metadata_purged_total[24h])", "legendFormat": "rows", "refId": "A"}]
+    },
+    {
+      "id": 24, "type": "timeseries", "title": "Export monitor failures", "gridPos": {"h": 8, "w": 12, "x": 12, "y": 48},
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "targets": [{"expr": "increase(audit_export_monitor_failures_total[15m])", "legendFormat": "failures", "refId": "A"}]
+    },
+    {
+      "id": 25, "type": "timeseries", "title": "Instrumented runtime completeness probe", "gridPos": {"h": 8, "w": 12, "x": 0, "y": 56},
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "targets": [
+        {"expr": "max(audit_source_runtime_instrumented_probe_available)", "legendFormat": "probe available", "refId": "A"},
+        {"expr": "max(audit_source_runtime_instrumented_coverage_ratio)", "legendFormat": "catalog breadth", "refId": "B"},
+        {"expr": "max(audit_source_runtime_instrumented_window_pending)", "legendFormat": "pending grace", "refId": "C"}
+      ]
+    },
+    {
+      "id": 26, "type": "timeseries", "title": "Instrumented runtime completeness defects", "gridPos": {"h": 8, "w": 12, "x": 12, "y": 56},
+      "datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"},
+      "targets": [
+        {"expr": "max(audit_source_runtime_instrumented_window_missing)", "legendFormat": "missing", "refId": "A"},
+        {"expr": "max(audit_source_runtime_instrumented_window_duplicates)", "legendFormat": "duplicates", "refId": "B"},
+        {"expr": "max(audit_source_runtime_instrumented_window_event_type_mismatches)", "legendFormat": "event type", "refId": "C"},
+        {"expr": "max(audit_source_runtime_instrumented_window_integrity_mismatches)", "legendFormat": "integrity", "refId": "D"}
+      ]
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 39,
+  "style": "dark",
+  "tags": ["audit", "security", "operations"],
+  "templating": {"list": []},
+  "time": {"from": "now-6h", "to": "now"},
+  "timezone": "browser",
+  "title": "QA Agent Platform — Audit Operations",
+  "uid": "qa-agent-audit-operations",
+  "version": 1
+}

@@ -69,7 +69,8 @@ class PostRunAiLearningReviewerTest {
                 List.of("event"),
                 List.of(),
                 List.of(),
-                Map.of()
+                Map.of(),
+                PostRunEvidenceProvenance.REAL
         );
     }
 }

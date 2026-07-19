@@ -24,6 +24,7 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -44,6 +45,8 @@ public class DocumentEnhancerAgent implements ToolAgent {
     private final TokenizationService tokenizationService;
 
     private static final int MAX_ANALYSIS_TOKENS = 2048;
+    private static final String INVALID_CANDIDATE_CHUNK_IDS_MESSAGE =
+            "candidateChunkIds must be a list containing only UUID values or UUID strings.";
 
     @Override
     public String getName() {
@@ -61,14 +64,29 @@ public class DocumentEnhancerAgent implements ToolAgent {
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public Mono<AgentResult> execute(AgentContext context) {
         if (context.payload().containsKey("document_text")) {
             return enhanceSingleDocument(context);
         }
 
-        List<UUID> candidateIds = (List<UUID>) context.payload().get("candidateChunkIds");
-        if (candidateIds == null || candidateIds.isEmpty()) {
+        Object rawCandidateIds = context.payload().get("candidateChunkIds");
+        if (rawCandidateIds == null) {
+            return Mono.just(new AgentResult(getName(), AgentResult.Status.SUCCESS, "Нет документов для улучшения.", Map.of()));
+        }
+        if (!(rawCandidateIds instanceof List<?> values)) {
+            return Mono.just(invalidCandidateChunkIdsResult());
+        }
+
+        List<UUID> candidateIds = new ArrayList<>(values.size());
+        for (Object value : values) {
+            UUID candidateId = parseCandidateChunkId(value);
+            if (candidateId == null) {
+                return Mono.just(invalidCandidateChunkIdsResult());
+            }
+            candidateIds.add(candidateId);
+        }
+
+        if (candidateIds.isEmpty()) {
             return Mono.just(new AgentResult(getName(), AgentResult.Status.SUCCESS, "Нет документов для улучшения.", Map.of()));
         }
 
@@ -76,6 +94,32 @@ public class DocumentEnhancerAgent implements ToolAgent {
                 .flatMap(this::enhanceDocumentInDb)
                 .collectList()
                 .map(results -> new AgentResult(getName(), AgentResult.Status.SUCCESS, "Обработка " + results.size() + " документов завершена.", Map.of("processedDocs", results)));
+    }
+
+    private UUID parseCandidateChunkId(Object value) {
+        if (value instanceof UUID uuid) {
+            return uuid;
+        }
+        if (value instanceof String stringValue) {
+            try {
+                return UUID.fromString(stringValue);
+            } catch (IllegalArgumentException ignored) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private AgentResult invalidCandidateChunkIdsResult() {
+        return new AgentResult(
+                getName(),
+                AgentResult.Status.FAILURE,
+                INVALID_CANDIDATE_CHUNK_IDS_MESSAGE,
+                Map.of(
+                        "field", "candidateChunkIds",
+                        "acceptedElementTypes", List.of("UUID", "UUID string")
+                )
+        );
     }
 
     private Mono<AgentResult> enhanceSingleDocument(AgentContext context) {

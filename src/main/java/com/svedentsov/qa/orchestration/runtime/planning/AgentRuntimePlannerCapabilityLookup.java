@@ -12,14 +12,23 @@ import java.util.List;
  */
 final class AgentRuntimePlannerCapabilityLookup {
 
-    private static final int MAX_VISIBLE_CAPABILITIES = 60;
-
     boolean executableAgent(AgentCapabilityCatalog catalog, String target) {
         if (catalog == null || target == null || target.isBlank()) {
             return false;
         }
         return catalog.visible().stream().anyMatch(capability -> matchesExecutableAgent(capability, target))
                 || catalog.deferrable().stream().anyMatch(capability -> matchesExecutableAgent(capability, target));
+    }
+
+    boolean knownAgentTarget(AgentCapabilityCatalog catalog, String target) {
+        if (catalog == null || target == null || target.isBlank()) {
+            return false;
+        }
+        return catalog.allCapabilities().stream().anyMatch(capability -> capability != null
+                && target.equals(capability.name())
+                && (capability.type() == AgentCapabilityType.SYSTEM_AGENT
+                || capability.type() == AgentCapabilityType.TOOL_AGENT
+                || capability.type() == AgentCapabilityType.CUSTOM_AGENT));
     }
 
     boolean knownCapability(AgentCapabilityCatalog catalog, String target) {
@@ -49,6 +58,15 @@ final class AgentRuntimePlannerCapabilityLookup {
                 || catalog.deferrable().stream().anyMatch(capability -> matchesExecutablePipeline(capability, target));
     }
 
+    boolean knownPipelineTarget(AgentCapabilityCatalog catalog, String target) {
+        if (catalog == null || target == null || target.isBlank()) {
+            return false;
+        }
+        return catalog.allCapabilities().stream().anyMatch(capability -> capability != null
+                && target.equals(capability.name())
+                && capability.type() == AgentCapabilityType.PIPELINE);
+    }
+
     List<String> knownCapabilityNames(AgentCapabilityCatalog catalog) {
         if (catalog == null) {
             return List.of();
@@ -57,7 +75,6 @@ final class AgentRuntimePlannerCapabilityLookup {
                 .map(AgentCapability::name)
                 .filter(name -> name != null)
                 .sorted()
-                .limit(MAX_VISIBLE_CAPABILITIES)
                 .toList();
     }
 
@@ -70,7 +87,6 @@ final class AgentRuntimePlannerCapabilityLookup {
                 .map(AgentCapability::name)
                 .filter(name -> name != null)
                 .sorted()
-                .limit(MAX_VISIBLE_CAPABILITIES)
                 .toList();
     }
 
@@ -83,7 +99,6 @@ final class AgentRuntimePlannerCapabilityLookup {
                 .map(AgentCapability::name)
                 .filter(name -> name != null)
                 .sorted()
-                .limit(MAX_VISIBLE_CAPABILITIES)
                 .toList();
     }
 
@@ -98,7 +113,6 @@ final class AgentRuntimePlannerCapabilityLookup {
                 .map(AgentCapability::name)
                 .filter(name -> name != null)
                 .sorted()
-                .limit(MAX_VISIBLE_CAPABILITIES)
                 .toList();
     }
 

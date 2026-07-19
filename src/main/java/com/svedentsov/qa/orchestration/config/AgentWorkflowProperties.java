@@ -18,6 +18,24 @@ import java.util.Map;
 public class AgentWorkflowProperties {
 
     private boolean enabled = true;
+    private boolean agentRuntimeV2Enabled = false;
+    private boolean sourceRegistryEnabled = false;
+    private boolean groundedFinalGateEnabled = false;
+    private boolean signedContextPacketEnabled = false;
+    private boolean nativeToolTranscriptEnabled = false;
+    private boolean nativeToolTranscriptStartupRecoveryEnabled = false;
+    private int nativeToolTranscriptRecoveryBatchSize = 20;
+    private int nativeToolTranscriptRecoveryLeaseSeconds = 120;
+    private int nativeToolTranscriptRecoveryStaleSeconds = 300;
+    private int nativeToolTranscriptRetentionDays = 30;
+    private int nativeToolTranscriptCleanupBatchSize = 100;
+    private String signedContextPacketKeyId = "";
+    private String signedContextPacketSecret = "";
+    private Map<String, String> signedContextPacketVerificationKeys = new LinkedHashMap<>();
+    private int signedContextPacketTtlSeconds = 86_400;
+    private int signedContextPacketRecoveryTtlSeconds = 86_400;
+    private int signedContextPacketMaxEvidence = 8;
+    private int signedContextPacketMaxExcerptChars = 2_000;
     private boolean emitTrace = true;
     private boolean routeAgentModeFirst = false;
     private boolean runtimeLoopEnabled = true;
@@ -46,6 +64,8 @@ public class AgentWorkflowProperties {
     private int runtimeMaxIterations = 5;
     private int runtimeMaxAgentCalls = 5;
     private int runtimeMaxDurationSeconds = 120;
+    private int runtimePlannerCallTimeoutSeconds = 30;
+    private int runtimeTerminalPersistenceGraceMillis = 5_000;
     private int runtimeMaxEstimatedTokens = 64_000;
     private String runtimeCostProvider = "runtime-estimate";
     private String runtimeCostCurrency = "USD";

@@ -5,6 +5,7 @@ import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.agent.AgentContext;
+import com.svedentsov.qa.assistant.contract.AssistantInteractionMode;
 import com.svedentsov.qa.chat.domain.ChatMessageRepository;
 import com.svedentsov.qa.chat.domain.ChatSessionRepository;
 import com.svedentsov.qa.chat.domain.model.ChatMessage;
@@ -122,7 +123,7 @@ class AgentBackgroundChildResultReentryServiceTest {
         assertThat(saved.getParentId()).isEqualTo(parentId);
         assertThat(saved.getTaskId()).isEqualTo(parentExecutionId);
         assertThat(saved.getRole()).isEqualTo(MessageRole.ASSISTANT);
-        assertThat(saved.getInteractionMode()).isEqualTo(InteractionMode.AGENT);
+        assertThat(saved.getInteractionMode()).isEqualTo(AssistantInteractionMode.AGENT);
         assertThat(saved.getContent()).isEqualTo("Результат фоновой дочерней задачи: Checklist finished");
 
         List<Map<String, Object>> trace = objectMapper.readValue(saved.getWorkflowTrace().asString(), TRACE_TYPE);

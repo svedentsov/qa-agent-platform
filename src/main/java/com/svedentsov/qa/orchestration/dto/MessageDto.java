@@ -11,13 +11,13 @@ import org.springframework.ai.chat.messages.MessageType;
  */
 @Schema(description = "Объект передачи данных для одного сообщения в истории чата")
 public record MessageDto(
-        @Schema(description = "Тип сообщения", requiredMode = Schema.RequiredMode.REQUIRED, example = "USER")
-        @NotBlank
-        String type,
+    @Schema(description = "Тип сообщения", requiredMode = Schema.RequiredMode.REQUIRED, example = "USER")
+    @NotBlank
+    String type,
 
-        @Schema(description = "Текст сообщения", requiredMode = Schema.RequiredMode.REQUIRED)
-        @NotBlank
-        String content
+    @Schema(description = "Текст сообщения", requiredMode = Schema.RequiredMode.REQUIRED)
+    @NotBlank
+    String content
 ) {
     @JsonCreator
     public MessageDto(@JsonProperty("type") String type, @JsonProperty("content") String content) {

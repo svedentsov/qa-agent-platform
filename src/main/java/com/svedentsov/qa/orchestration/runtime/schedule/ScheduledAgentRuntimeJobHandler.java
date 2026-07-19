@@ -3,9 +3,11 @@ package com.svedentsov.qa.orchestration.runtime.schedule;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.orchestration.dto.UniversalRequest;
+import com.svedentsov.qa.orchestration.improvement.contract.ImprovementContractValues;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeResult;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeService;
 import com.svedentsov.qa.orchestration.runtime.AgentTurnContextBuilder;
+import com.svedentsov.qa.orchestration.runtime.OrchestrationBackgroundProcessSupervisor;
 import com.svedentsov.qa.orchestration.runtime.trajectory.AgentRuntimeTrajectoryService;
 import com.svedentsov.qa.schedule.dto.ParameterSchemaField;
 import com.svedentsov.qa.schedule.entity.ScheduledJob;
@@ -16,6 +18,7 @@ import com.svedentsov.qa.schedule.model.ResultProducingJobHandler;
 import com.svedentsov.qa.schedule.model.ScheduleMappingLevel;
 import com.svedentsov.qa.schedule.model.ScheduleTargetType;
 import com.svedentsov.qa.schedule.model.ScheduledExecutionMode;
+import com.svedentsov.qa.shared.reactive.BackgroundTaskSupervisor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.lang.Nullable;
@@ -49,6 +52,7 @@ public class ScheduledAgentRuntimeJobHandler implements ResultProducingJobHandle
     private final ScheduledGateResultParser gateResultParser = new ScheduledGateResultParser();
     private final ScheduledDeterministicJobDispatcher deterministicDispatcher;
     private final ScheduledAgentRuntimeMetrics metrics;
+    private final BackgroundTaskSupervisor backgroundTaskSupervisor;
 
     @Autowired
     public ScheduledAgentRuntimeJobHandler(
@@ -58,7 +62,8 @@ public class ScheduledAgentRuntimeJobHandler implements ResultProducingJobHandle
             ScheduledAgentSafetyProfile safetyProfile,
             ObjectProvider<JobHandlerRegistry> jobHandlerRegistryProvider,
             @Nullable AgentRuntimeTrajectoryService trajectoryService,
-            @Nullable ScheduledAgentRuntimeMetrics metrics
+            @Nullable ScheduledAgentRuntimeMetrics metrics,
+            BackgroundTaskSupervisor backgroundTaskSupervisor
     ) {
         this.runtimeService = runtimeServiceProvider::getObject;
         this.contextBuilder = contextBuilder;
@@ -66,7 +71,9 @@ public class ScheduledAgentRuntimeJobHandler implements ResultProducingJobHandle
         this.requestFactory = new ScheduledAgentRuntimeRequestFactory(objectMapper);
         this.safetyProfile = safetyProfile;
         this.deterministicDispatcher = new ScheduledDeterministicJobDispatcher(jobHandlerRegistryProvider::getObject, objectMapper);
-        this.trajectoryRecorder = new ScheduledAgentRuntimeTrajectoryRecorder(trajectoryService, leaseRegistry);
+        this.backgroundTaskSupervisor = backgroundTaskSupervisor;
+        this.trajectoryRecorder = new ScheduledAgentRuntimeTrajectoryRecorder(
+                trajectoryService, leaseRegistry, backgroundTaskSupervisor);
         this.metrics = metrics == null ? ScheduledAgentRuntimeMetrics.noop() : metrics;
     }
 
@@ -84,7 +91,9 @@ public class ScheduledAgentRuntimeJobHandler implements ResultProducingJobHandle
         this.requestFactory = new ScheduledAgentRuntimeRequestFactory(objectMapper);
         this.safetyProfile = safetyProfile;
         this.deterministicDispatcher = new ScheduledDeterministicJobDispatcher(jobHandlerRegistry, objectMapper);
-        this.trajectoryRecorder = new ScheduledAgentRuntimeTrajectoryRecorder(trajectoryService, leaseRegistry);
+        this.backgroundTaskSupervisor = new OrchestrationBackgroundProcessSupervisor();
+        this.trajectoryRecorder = new ScheduledAgentRuntimeTrajectoryRecorder(
+                trajectoryService, leaseRegistry, backgroundTaskSupervisor);
         this.metrics = ScheduledAgentRuntimeMetrics.noop();
     }
 
@@ -139,7 +148,9 @@ public class ScheduledAgentRuntimeJobHandler implements ResultProducingJobHandle
                 trajectoryRecorder.record(job, request, runId, syntheticResult, executionResult);
                 return recordResult(job, executionMode, executionResult);
             }
-            AgentRuntimeResult result = contextBuilder.build(request)
+            AgentRuntimeResult result = backgroundTaskSupervisor.await(
+                    "scheduled-agent-runtime:" + runId,
+                    contextBuilder.build(request)
                     .map(context -> requestFactory.withScheduleMetadata(
                             context,
                             job,
@@ -148,8 +159,8 @@ public class ScheduledAgentRuntimeJobHandler implements ResultProducingJobHandle
                             safetyProfile.runtimeMetadata(),
                             leaseRegistry.reliabilityMetadata(job, runId)
                     ))
-                    .flatMap(context -> runtimeService.get().run(request, context, runId))
-                    .block(leaseRegistry.timeout(job));
+                    .flatMap(context -> runtimeService.get().run(request, context, runId)),
+                    leaseRegistry.timeout(job));
             JobExecutionResult executionResult = ScheduledAgentRuntimeExecutionResultRenderer.fromRuntimeResult(
                     startedAt,
                     job,
@@ -167,9 +178,11 @@ public class ScheduledAgentRuntimeJobHandler implements ResultProducingJobHandle
             );
             return recordResult(job, executionMode, executionResult);
         } catch (ScheduledExecutionModeException ex) {
-            return recordResult(job, executionMode, ScheduledAgentRuntimeExecutionResultRenderer.failure(startedAt, ex.getMessage(), ex.failureType()));
+            return recordResult(job, executionMode, ScheduledAgentRuntimeExecutionResultRenderer.failure(
+                    startedAt, ex.safeMessage(), ex.failureType()));
         } catch (ScheduledAgentRuntimeRequestValidationException ex) {
-            return recordResult(job, executionMode, ScheduledAgentRuntimeExecutionResultRenderer.failure(startedAt, ex.getMessage(), ex.failureType()));
+            return recordResult(job, executionMode, ScheduledAgentRuntimeExecutionResultRenderer.failure(
+                    startedAt, ex.safeMessage(), ex.failureType()));
         } finally {
             leaseRegistry.release(jobId, runId);
         }
@@ -209,10 +222,11 @@ public class ScheduledAgentRuntimeJobHandler implements ResultProducingJobHandle
         } catch (ScheduledExecutionModeException ex) {
             throw ex;
         } catch (Exception ex) {
+            String safeFailure = ImprovementContractValues.safeErrorSummary(ex);
             JobExecutionResult handlerFailure = new JobExecutionResult(
                     false,
-                    firstNonBlank(ex.getMessage(), "No-agent handler failed."),
-                    Map.of("error", firstNonBlank(ex.getMessage(), "No-agent handler failed.")),
+                    safeFailure,
+                    Map.of("error", safeFailure),
                     0L,
                     1L,
                     false,
@@ -255,7 +269,7 @@ public class ScheduledAgentRuntimeJobHandler implements ResultProducingJobHandle
                     job,
                     runId,
                     gateHandlerClass,
-                    ex.getMessage(),
+                    ImprovementContractValues.safeErrorSummary(ex),
                     ScheduledAgentRuntimeFailureTypes.GATED_AGENT_GATE_EXCEPTION,
                     null,
                     executionMetadata(job, runId, ScheduledExecutionMode.GATED_AGENT, Map.of("agentSkipped", true))
@@ -343,7 +357,9 @@ public class ScheduledAgentRuntimeJobHandler implements ResultProducingJobHandle
             return executionResult;
         }
         Map<String, Object> safetyMetadata = merge(safetyProfile.runtimeMetadata(), metadata);
-        AgentRuntimeResult result = contextBuilder.build(request)
+        AgentRuntimeResult result = backgroundTaskSupervisor.await(
+                "scheduled-gated-agent-runtime:" + runId,
+                contextBuilder.build(request)
                 .map(context -> requestFactory.withScheduleMetadata(
                         context,
                         job,
@@ -352,8 +368,8 @@ public class ScheduledAgentRuntimeJobHandler implements ResultProducingJobHandle
                         safetyMetadata,
                         leaseRegistry.reliabilityMetadata(job, runId)
                 ))
-                .flatMap(context -> runtimeService.get().run(request, context, runId))
-                .block(leaseRegistry.timeout(job));
+                .flatMap(context -> runtimeService.get().run(request, context, runId)),
+                leaseRegistry.timeout(job));
         JobExecutionResult executionResult = ScheduledAgentRuntimeExecutionResultRenderer.fromRuntimeResult(
                 startedAt,
                 job,

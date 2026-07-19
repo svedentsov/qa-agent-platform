@@ -100,7 +100,7 @@ public class AgentTaskCommandExecutor implements DeterministicCommandExecutor {
                         existing.setBlockedReason(null);
                     }
                     Mono<Void> leaseCleanup = terminalOrQueued(nextStatus)
-                            ? leaseRepository.deleteById(id).onErrorResume(error -> Mono.empty())
+                            ? leaseRepository.deleteById(id)
                             : Mono.empty();
                     return taskRepository.save(existing)
                             .delayUntil(saved -> leaseCleanup)
@@ -116,7 +116,6 @@ public class AgentTaskCommandExecutor implements DeterministicCommandExecutor {
         return taskRepository.findById(id)
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Agent task not found: " + id)))
                 .flatMap(existing -> leaseRepository.deleteById(id)
-                        .onErrorResume(error -> Mono.empty())
                         .then(taskRepository.deleteById(id))
                         .thenReturn(DeterministicCommandExecutionResult.executed(
                                 snapshot(existing),

@@ -2,8 +2,9 @@ package com.svedentsov.qa.chat.domain.model;
 
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
-import com.svedentsov.qa.orchestration.dto.InteractionMode;
-import com.svedentsov.qa.orchestration.dto.PromptUsageDto;
+import com.svedentsov.qa.assistant.contract.AssistantInteractionMode;
+import com.svedentsov.qa.assistant.contract.AssistantPromptUsage;
+import com.svedentsov.qa.assistant.contract.AssistantRuntimeStatus;
 import com.svedentsov.qa.rag.domain.model.SourceCitation;
 import io.r2dbc.postgresql.codec.Json;
 import org.springframework.data.annotation.CreatedDate;
@@ -36,6 +37,12 @@ public class ChatMessage {
     @Column("parent_id")
     private UUID parentId;
 
+    @Column("branch_id")
+    private UUID branchId;
+
+    @Column("turn_id")
+    private UUID turnId;
+
     @Column("task_id")
     private UUID taskId;
 
@@ -63,16 +70,19 @@ public class ChatMessage {
     private List<Map<String, String>> attachments;
 
     @Column("prompt_usages")
-    private List<PromptUsageDto> promptUsages;
+    private List<AssistantPromptUsage> promptUsages;
 
     @Column("workflow_trace")
     private Json workflowTrace;
+
+    @Column("runtime_status")
+    private AssistantRuntimeStatus runtimeStatus;
 
     @Column("source_citations")
     private List<SourceCitation> sourceCitations;
 
     @Column("interaction_mode")
-    private InteractionMode interactionMode;
+    private AssistantInteractionMode interactionMode;
 
     @NotNull
     @CreatedDate

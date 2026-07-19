@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page, TestInfo } from '@playwright/test';
+import { installAuthenticatedSessionMock } from './fixtures/auth-session-mock';
 
 const jsonHeaders = {
   'content-type': 'application/json; charset=utf-8',
@@ -239,6 +240,7 @@ async function installJourneyMocks(page: Page, state: JourneyMockState = { detai
 
     await route.fulfill({ status: 404, headers: jsonHeaders, body: JSON.stringify({ message: `No mock route for ${journeyPath}` }) });
   });
+  await installAuthenticatedSessionMock(page);
 }
 
 function filterEvents(params: URLSearchParams, items: typeof promotedEvent[]) {

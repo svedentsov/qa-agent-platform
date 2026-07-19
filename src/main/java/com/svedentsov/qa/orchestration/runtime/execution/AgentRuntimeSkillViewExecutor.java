@@ -15,6 +15,7 @@ import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
 import com.svedentsov.qa.orchestration.dto.AgentInvocationDto;
 import com.svedentsov.qa.orchestration.dto.SkillInvocationDto;
 import com.svedentsov.qa.orchestration.dto.SkillInvocationFileDto;
+import com.svedentsov.qa.orchestration.compatibility.UniversalAssistantContractMapper;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapability;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalog;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityType;
@@ -114,6 +115,7 @@ final class AgentRuntimeSkillViewExecutor {
                         List.of(),
                         taskId
                 )
+                .map(UniversalAssistantContractMapper::toLegacySkillInvocations)
                 .flatMap(skills -> {
                     SkillInvocationDto skill = findSkill(skills, capability);
                     if (skill == null) {

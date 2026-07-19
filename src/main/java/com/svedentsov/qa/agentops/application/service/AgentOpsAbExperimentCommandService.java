@@ -1,5 +1,6 @@
 package com.svedentsov.qa.agentops.application.service;
 
+import com.svedentsov.qa.shared.reactive.BackgroundTaskSupervisor;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.svedentsov.qa.agentops.api.dto.request.AgentOpsAbExperimentPromoteRequest;
 import com.svedentsov.qa.agentops.api.dto.request.AgentOpsAbExperimentRequest;
@@ -20,6 +21,10 @@ import com.svedentsov.qa.agentops.domain.ab.repository.AgentOpsAbExperimentRunSt
 import com.svedentsov.qa.agentops.domain.ab.repository.AgentOpsAbExperimentVariantRepository;
 import com.svedentsov.qa.agentops.domain.scoring.entity.AgentOpsScorecard;
 import com.svedentsov.qa.agentops.domain.scoring.repository.AgentOpsScorecardRepository;
+import com.svedentsov.qa.iam.domain.IamPermissionCatalog;
+import com.svedentsov.qa.iam.security.AuthorizationResourceScope;
+import com.svedentsov.qa.iam.security.BackgroundAuthorizationService;
+import com.svedentsov.qa.iam.security.BackgroundAuthorizationLease;
 import com.svedentsov.qa.shared.tokenization.TokenizationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -56,12 +61,16 @@ public class AgentOpsAbExperimentCommandService {
     private final AgentOpsScorecardRepository scorecardRepository;
     private final AgentOpsJsonService jsonService;
     private final TokenizationService tokenizationService;
+    private final BackgroundTaskSupervisor backgroundTaskSupervisor;
+    private final AgentOpsActorResolver actorResolver;
+    private final BackgroundAuthorizationService backgroundAuthorizationService;
 
     public Mono<AgentOpsAbExperiment> create(AgentOpsAbExperimentRequest request) {
         AgentOpsAbExperimentRequest safe = request == null ? AgentOpsAbExperimentRequest.builder().build() : request;
         validateCreateRequest(safe);
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
-        AgentOpsAbExperiment experiment = AgentOpsAbExperiment.builder()
+        return actorResolver.resolve(safe.createdBy())
+                .map(actor -> AgentOpsAbExperiment.builder()
                 .projectId(safe.projectId())
                 .code(blankToDefault(safe.code(), slug(safe.name())))
                 .name(safe.name().trim())
@@ -82,12 +91,12 @@ public class AgentOpsAbExperimentCommandService {
                 .summary(jsonService.toJson(safe.summary() == null ? Map.of() : safe.summary()))
                 .problemCases(jsonService.toJson(List.of()))
                 .recommendations(jsonService.toJson(List.of()))
-                .createdBy(blankToNull(safe.createdBy()))
+                .createdBy(actor)
                 .createdAt(now)
                 .updatedAt(now)
-                .build();
-        return experimentRepository.save(experiment)
-                .flatMap(saved -> saveInitialVariants(saved, safe, now).thenReturn(saved));
+                .build())
+                .flatMap(experiment -> experimentRepository.save(experiment)
+                .flatMap(saved -> saveInitialVariants(saved, safe, now).thenReturn(saved)));
     }
 
     public Mono<AgentOpsAbExperimentRunProgressResponse> launchRun(UUID experimentId, AgentOpsAbExperimentRunRequest request) {
@@ -95,12 +104,26 @@ public class AgentOpsAbExperimentCommandService {
             return Mono.error(new IllegalArgumentException("experimentId обязателен"));
         }
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
-        return experimentRepository.findById(experimentId)
+        String requestedActor = request == null ? null : request.requestedBy();
+        return actorResolver.resolve(requestedActor)
+                .flatMap(actor -> experimentRepository.findById(experimentId)
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("A/B-эксперимент не найден: " + experimentId)))
                 .flatMap(experiment -> runRepository.findLatestByExperimentId(experimentId)
                         .filter(run -> "RUNNING".equalsIgnoreCase(run.getStatus()))
                         .flatMap(this::progressForRun)
-                        .switchIfEmpty(Mono.defer(() -> createRun(experiment, request, now))));
+                        .switchIfEmpty(Mono.defer(() -> backgroundAuthorizationService.captureLease(
+                                        IamPermissionCatalog.AGENTOPS_MODEL_EDIT,
+                                        AuthorizationResourceScope.instance("agentops-ab-experiment:" + experimentId)
+                                )
+                                .flatMap(snapshot -> createRun(
+                                        experiment,
+                                        AgentOpsAbExperimentRunRequest.builder()
+                                                .requestedBy(actor)
+                                                .forceRecalculate(request == null ? null : request.forceRecalculate())
+                                                .build(),
+                                        now,
+                                        snapshot
+                                ))))));
     }
 
     public Mono<AgentOpsAbExperimentRunProgressResponse> getProgress(UUID experimentId) {
@@ -117,7 +140,8 @@ public class AgentOpsAbExperimentCommandService {
             return Mono.error(new IllegalArgumentException("experimentId обязателен"));
         }
         AgentOpsAbExperimentPromoteRequest safe = request == null ? AgentOpsAbExperimentPromoteRequest.builder().build() : request;
-        return experimentRepository.findById(experimentId)
+        return actorResolver.resolve(safe.requestedBy())
+                .flatMap(actor -> experimentRepository.findById(experimentId)
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("A/B-эксперимент не найден: " + experimentId)))
                 .flatMap(experiment -> variantRepository.findByExperimentIdAndRole(experimentId, "VARIANT")
                         .switchIfEmpty(Mono.error(new IllegalArgumentException("Вариант не найден для эксперимента: " + experimentId)))
@@ -141,14 +165,15 @@ public class AgentOpsAbExperimentCommandService {
                             return resetBaseline
                                     .then(variantRepository.save(variant))
                                     .then(experimentRepository.save(experiment));
-                        }));
+                        })));
     }
 
     public Mono<AgentOpsAbExperimentRunProgressResponse> cancelRun(UUID experimentId) {
         if (experimentId == null) {
             return Mono.error(new IllegalArgumentException("experimentId обязателен"));
         }
-        return runRepository.findLatestByExperimentId(experimentId)
+        return actorResolver.resolve(null)
+                .flatMap(actor -> runRepository.findLatestByExperimentId(experimentId)
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("A/B-запуск не найден для эксперимента: " + experimentId)))
                 .flatMap(run -> {
                     if (!"RUNNING".equalsIgnoreCase(run.getStatus())) {
@@ -171,13 +196,14 @@ public class AgentOpsAbExperimentCommandService {
                                         return stepRepository.save(step);
                                     })
                                     .then(progressForRun(saved)));
-                });
+                }));
     }
 
     private Mono<AgentOpsAbExperimentRunProgressResponse> createRun(
             AgentOpsAbExperiment experiment,
             AgentOpsAbExperimentRunRequest request,
-            OffsetDateTime now
+            OffsetDateTime now,
+            BackgroundAuthorizationLease authorizationSnapshot
     ) {
         String requestedBy = request == null ? null : blankToNull(request.requestedBy());
         AgentOpsAbExperimentRun run = AgentOpsAbExperimentRun.builder()
@@ -201,7 +227,20 @@ public class AgentOpsAbExperimentCommandService {
                     return experimentRepository.save(experiment)
                             .then(saveDefaultSteps(saved, now))
                             .then(Mono.defer(() -> {
-                                executeSupportQualityPair(experiment, saved, request).subscribe();
+                                backgroundTaskSupervisor.launch(
+                                        "agentops-ab-experiment:" + saved.getId(),
+                                        backgroundAuthorizationService.authorizeStreamingSideEffect(
+                                                        authorizationSnapshot,
+                                                        () -> executeSupportQualityPair(
+                                                                experiment,
+                                                                saved,
+                                                                request,
+                                                                authorizationSnapshot
+                                                        ))
+                                                .then()
+                                                .onErrorResume(error -> failAbRun(saved, error)
+                                                        .then(Mono.error(error)))
+                                );
                                 return progressForRun(saved);
                             }));
                 });
@@ -210,7 +249,8 @@ public class AgentOpsAbExperimentCommandService {
     private Mono<AgentOpsAbExperimentRun> executeSupportQualityPair(
             AgentOpsAbExperiment experiment,
             AgentOpsAbExperimentRun run,
-            AgentOpsAbExperimentRunRequest request
+            AgentOpsAbExperimentRunRequest request,
+            BackgroundAuthorizationLease authorizationSnapshot
     ) {
         String requestedBy = request == null ? null : blankToNull(request.requestedBy());
         Mono<AgentOpsAbExperimentVariant> baselineMono = variantRepository.findByExperimentIdAndRole(experiment.getId(), "BASELINE")
@@ -226,14 +266,20 @@ public class AgentOpsAbExperimentCommandService {
                     return markStep(run.getId(), "prepare_dataset", "COMPLETED", 100, now)
                             .then(markStep(run.getId(), "baseline_execution", "RUNNING", 30, now))
                             .then(saveRunProgress(run, "RUNNING", 24, null, now))
-                            .then(supportQualityService.startRun(toSupportQualityRequest(experiment, baseline, requestedBy)))
+                            .then(backgroundAuthorizationService.authorizeSideEffect(
+                                    authorizationSnapshot,
+                                    () -> supportQualityService.startRun(
+                                            toSupportQualityRequest(experiment, baseline, requestedBy))))
                             .flatMap(baselineResponse -> {
                                 OffsetDateTime afterBaseline = OffsetDateTime.now(ZoneOffset.UTC);
                                 run.setBaselineEvaluationRunId(baselineResponse.runId());
                                 return markStep(run.getId(), "baseline_execution", supportStepStatus(baselineResponse), supportStepProgress(baselineResponse), afterBaseline)
                                         .then(markStep(run.getId(), "variant_execution", "RUNNING", 30, afterBaseline))
                                         .then(saveRunProgress(run, "RUNNING", 52, null, afterBaseline))
-                                        .then(supportQualityService.startRun(toSupportQualityRequest(experiment, variant, requestedBy)))
+                                        .then(backgroundAuthorizationService.authorizeSideEffect(
+                                                authorizationSnapshot,
+                                                () -> supportQualityService.startRun(
+                                                        toSupportQualityRequest(experiment, variant, requestedBy))))
                                         .flatMap(variantResponse -> {
                                             OffsetDateTime afterVariant = OffsetDateTime.now(ZoneOffset.UTC);
                                             run.setVariantEvaluationRunId(variantResponse.runId());

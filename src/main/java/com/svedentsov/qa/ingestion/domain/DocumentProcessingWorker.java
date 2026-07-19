@@ -4,6 +4,8 @@ import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.indexing.IndexingPipelineService;
 import com.svedentsov.qa.indexing.IndexingRequest;
+import com.svedentsov.qa.iam.security.BackgroundAuthorizationService;
+import com.svedentsov.qa.iam.security.BackgroundAuthorizationLease;
 import com.svedentsov.qa.ingestion.domain.model.DocumentJob;
 import com.svedentsov.qa.optimization.DocumentEnhancerAgent;
 import com.svedentsov.qa.optimization.model.EnhancedMetadata;
@@ -36,6 +38,7 @@ public class DocumentProcessingWorker {
     private final DocumentEnhancerAgent enhancerAgent;
     private final BulkheadRegistry bulkheadRegistry;
     private final TokenizationService tokenizationService;
+    private final BackgroundAuthorizationService backgroundAuthorizationService;
 
     private static final String MDC_REQUEST_ID_KEY = "requestId";
     private static final String BULKHEAD_NAME = "documentIngestion";
@@ -59,7 +62,14 @@ public class DocumentProcessingWorker {
     }
 
     public Mono<Void> processDocument(UUID jobId) {
-        return Mono.defer(() -> executeProcessing(jobId))
+        return processDocument(jobId, null);
+    }
+
+    public Mono<Void> processDocument(
+            UUID jobId,
+            BackgroundAuthorizationLease authorizationSnapshot
+    ) {
+        return Mono.defer(() -> executeProcessing(jobId, authorizationSnapshot))
                 .transformDeferred(BulkheadOperator.of(bulkhead))
                 .subscribeOn(Schedulers.boundedElastic())
                 .onErrorResume(e -> {
@@ -68,19 +78,25 @@ public class DocumentProcessingWorker {
                 });
     }
 
-    private Mono<Void> executeProcessing(UUID jobId) {
+    private Mono<Void> executeProcessing(
+            UUID jobId,
+            BackgroundAuthorizationLease authorizationSnapshot
+    ) {
         String requestId = "ingest-" + jobId.toString().substring(0, 8);
 
         return jobRepository.findById(jobId)
                 .switchIfEmpty(Mono.error(new ProcessingException("Job not found: " + jobId)))
                 .doOnNext(job -> log.info("Starting processing for document: {}", job.getSourceName()))
-                .flatMap(this::processJobLogic)
+                .flatMap(job -> processJobLogic(job, authorizationSnapshot))
                 .flatMap(job -> updateJobStatus(job, null))
                 .onErrorResume(e -> handleProcessingError(jobId, e))
                 .contextWrite(Context.of(MDC_REQUEST_ID_KEY, requestId));
     }
 
-    private Mono<DocumentJob> processJobLogic(DocumentJob job) {
+    private Mono<DocumentJob> processJobLogic(
+            DocumentJob job,
+            BackgroundAuthorizationLease authorizationSnapshot
+    ) {
         // Безопасное усечение текста с использованием токенизатора
         String textForAgent = tokenizationService.truncate(
                 job.getTextContent(),
@@ -89,13 +105,27 @@ public class DocumentProcessingWorker {
 
         log.debug("Calling AI Agent for metadata enhancement...");
 
-        return enhancerAgent.execute(new AgentContext(Map.of("document_text", textForAgent)))
+        Mono<AgentResult> enhancement = authorizationSnapshot == null
+                ? enhancerAgent.execute(new AgentContext(Map.of("document_text", textForAgent)))
+                : backgroundAuthorizationService.authorizeSideEffect(
+                        authorizationSnapshot,
+                        () -> enhancerAgent.execute(new AgentContext(Map.of(
+                                "document_text", textForAgent))));
+
+        return enhancement
                 .map(this::extractEnhancedMetadata)
-                .flatMap(enhancedMetadata -> runIndexingPipeline(job, enhancedMetadata))
+                .flatMap(enhancedMetadata -> runIndexingPipeline(
+                        job,
+                        enhancedMetadata,
+                        authorizationSnapshot))
                 .thenReturn(job);
     }
 
-    private Mono<Void> runIndexingPipeline(DocumentJob job, EnhancedMetadata enhancedMetadata) {
+    private Mono<Void> runIndexingPipeline(
+            DocumentJob job,
+            EnhancedMetadata enhancedMetadata,
+            BackgroundAuthorizationLease authorizationSnapshot
+    ) {
         Map<String, Object> finalMetadata = new HashMap<>(job.getMetadata());
         finalMetadata.put("summary", enhancedMetadata.summary());
         finalMetadata.put("keywords", enhancedMetadata.keywords());
@@ -108,7 +138,11 @@ public class DocumentProcessingWorker {
         );
 
         log.debug("Enhancement complete. Starting indexing pipeline...");
-        return indexingPipelineService.process(indexingRequest);
+        return authorizationSnapshot == null
+                ? indexingPipelineService.process(indexingRequest)
+                : backgroundAuthorizationService.authorizeSideEffect(
+                        authorizationSnapshot,
+                        () -> indexingPipelineService.process(indexingRequest));
     }
 
     private Mono<Void> handleProcessingError(UUID jobId, Throwable error) {

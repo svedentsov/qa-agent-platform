@@ -16,21 +16,21 @@ import java.util.UUID;
  * чтобы дочерние сервисы не могли расширить область доступа через мутацию исходного request.</p>
  */
 public record AgentRuntimeIsolationEnvelope(
-        UUID sessionId,
-        String username,
-        String userId,
-        List<String> roles,
-        List<String> permissions,
-        String tenantId,
-        String projectId,
-        List<String> authorizedTenantIds,
-        List<String> authorizedProjectIds,
-        InteractionMode mode,
-        CapabilityProfile capabilityProfile,
-        String requestSource,
-        String runtimeModeId,
-        String runtimeModeFingerprint,
-        String runtimeModeSelectedBy
+    UUID sessionId,
+    String username,
+    String userId,
+    List<String> roles,
+    List<String> permissions,
+    String tenantId,
+    String projectId,
+    List<String> authorizedTenantIds,
+    List<String> authorizedProjectIds,
+    InteractionMode mode,
+    CapabilityProfile capabilityProfile,
+    String requestSource,
+    String runtimeModeId,
+    String runtimeModeFingerprint,
+    String runtimeModeSelectedBy
 ) {
 
     public AgentRuntimeIsolationEnvelope {
@@ -46,35 +46,35 @@ public record AgentRuntimeIsolationEnvelope(
     }
 
     public AgentRuntimeIsolationEnvelope(
-            UUID sessionId,
-            String username,
-            String userId,
-            List<String> roles,
-            List<String> permissions,
-            String tenantId,
-            String projectId,
-            List<String> authorizedTenantIds,
-            List<String> authorizedProjectIds,
-            InteractionMode mode,
-            CapabilityProfile capabilityProfile,
-            String requestSource
+        UUID sessionId,
+        String username,
+        String userId,
+        List<String> roles,
+        List<String> permissions,
+        String tenantId,
+        String projectId,
+        List<String> authorizedTenantIds,
+        List<String> authorizedProjectIds,
+        InteractionMode mode,
+        CapabilityProfile capabilityProfile,
+        String requestSource
     ) {
         this(
-                sessionId,
-                username,
-                userId,
-                roles,
-                permissions,
-                tenantId,
-                projectId,
-                authorizedTenantIds,
-                authorizedProjectIds,
-                mode,
-                capabilityProfile,
-                requestSource,
-                "",
-                "",
-                ""
+            sessionId,
+            username,
+            userId,
+            roles,
+            permissions,
+            tenantId,
+            projectId,
+            authorizedTenantIds,
+            authorizedProjectIds,
+            mode,
+            capabilityProfile,
+            requestSource,
+            "",
+            "",
+            ""
         );
     }
 
@@ -83,21 +83,21 @@ public record AgentRuntimeIsolationEnvelope(
         List<String> tenantIds = identity == null ? List.of() : identity.tenantIds();
         List<String> projectIds = identity == null ? List.of() : identity.projectIds();
         return new AgentRuntimeIsolationEnvelope(
-                request == null ? null : request.sessionId(),
-                identity == null ? null : identity.username(),
-                identity == null ? null : identity.userId(),
-                identity == null ? List.of() : identity.roles(),
-                identity == null ? List.of() : identity.permissions(),
-                firstOrNull(tenantIds),
-                firstOrNull(projectIds),
-                tenantIds,
-                projectIds,
-                request == null ? null : request.mode(),
-                profile,
-                "universal",
-                "",
-                "",
-                ""
+            request == null ? null : request.sessionId(),
+            identity == null ? null : identity.username(),
+            identity == null ? null : identity.userId(),
+            identity == null ? List.of() : identity.roles(),
+            identity == null ? List.of() : identity.permissions(),
+            firstOrNull(tenantIds),
+            firstOrNull(projectIds),
+            tenantIds,
+            projectIds,
+            request == null ? null : request.mode(),
+            profile,
+            "universal",
+            "",
+            "",
+            ""
         );
     }
 
@@ -106,21 +106,21 @@ public record AgentRuntimeIsolationEnvelope(
             return this;
         }
         return new AgentRuntimeIsolationEnvelope(
-                sessionId,
-                username,
-                userId,
-                roles,
-                permissions,
-                tenantId,
-                projectId,
-                authorizedTenantIds,
-                authorizedProjectIds,
-                mode,
-                resolution.effectiveMode().compatibilityProfile(),
-                requestSource,
-                resolution.effectiveMode().id(),
-                resolution.fingerprint(),
-                resolution.selectedBy().name()
+            sessionId,
+            username,
+            userId,
+            roles,
+            permissions,
+            tenantId,
+            projectId,
+            authorizedTenantIds,
+            authorizedProjectIds,
+            mode,
+            resolution.effectiveMode().compatibilityProfile(),
+            requestSource,
+            resolution.effectiveMode().id(),
+            resolution.fingerprint(),
+            resolution.selectedBy().name()
         );
     }
 

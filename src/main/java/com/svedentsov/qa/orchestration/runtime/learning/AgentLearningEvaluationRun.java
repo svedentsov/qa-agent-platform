@@ -20,6 +20,19 @@ public class AgentLearningEvaluationRun {
     private String trajectorySetId;
     private String baselineVersionRef;
     private String candidateVersionRef;
+    private UUID candidateRevisionId;
+    private String candidateRevisionHash;
+    private String candidateArtifactHash;
+    private String candidateArtifactVerificationStatus;
+    private UUID evaluationSetId;
+    private String evaluationSetHash;
+    private String evaluatorVersion;
+    private int sampleSize;
+    private double standardError;
+    private double confidenceLevel;
+    private double confidenceLowerBound;
+    private double minimumScoreDelta;
+    private Boolean confidenceConditionMet;
     private double scoreBefore;
     private double scoreAfter;
     private double scoreDelta;
@@ -83,6 +96,110 @@ public class AgentLearningEvaluationRun {
 
     public void setCandidateVersionRef(String candidateVersionRef) {
         this.candidateVersionRef = candidateVersionRef;
+    }
+
+    public UUID getCandidateRevisionId() {
+        return candidateRevisionId;
+    }
+
+    public void setCandidateRevisionId(UUID candidateRevisionId) {
+        this.candidateRevisionId = candidateRevisionId;
+    }
+
+    public String getCandidateRevisionHash() {
+        return candidateRevisionHash;
+    }
+
+    public void setCandidateRevisionHash(String candidateRevisionHash) {
+        this.candidateRevisionHash = candidateRevisionHash;
+    }
+
+    public String getCandidateArtifactHash() {
+        return candidateArtifactHash;
+    }
+
+    public void setCandidateArtifactHash(String candidateArtifactHash) {
+        this.candidateArtifactHash = candidateArtifactHash;
+    }
+
+    public String getCandidateArtifactVerificationStatus() {
+        return candidateArtifactVerificationStatus;
+    }
+
+    public void setCandidateArtifactVerificationStatus(String candidateArtifactVerificationStatus) {
+        this.candidateArtifactVerificationStatus = candidateArtifactVerificationStatus;
+    }
+
+    public UUID getEvaluationSetId() {
+        return evaluationSetId;
+    }
+
+    public void setEvaluationSetId(UUID evaluationSetId) {
+        this.evaluationSetId = evaluationSetId;
+    }
+
+    public String getEvaluationSetHash() {
+        return evaluationSetHash;
+    }
+
+    public void setEvaluationSetHash(String evaluationSetHash) {
+        this.evaluationSetHash = evaluationSetHash;
+    }
+
+    public String getEvaluatorVersion() {
+        return evaluatorVersion;
+    }
+
+    public void setEvaluatorVersion(String evaluatorVersion) {
+        this.evaluatorVersion = evaluatorVersion;
+    }
+
+    public int getSampleSize() {
+        return sampleSize;
+    }
+
+    public void setSampleSize(int sampleSize) {
+        this.sampleSize = sampleSize;
+    }
+
+    public double getStandardError() {
+        return standardError;
+    }
+
+    public void setStandardError(double standardError) {
+        this.standardError = standardError;
+    }
+
+    public double getConfidenceLevel() {
+        return confidenceLevel;
+    }
+
+    public void setConfidenceLevel(double confidenceLevel) {
+        this.confidenceLevel = confidenceLevel;
+    }
+
+    public double getConfidenceLowerBound() {
+        return confidenceLowerBound;
+    }
+
+    public void setConfidenceLowerBound(double confidenceLowerBound) {
+        this.confidenceLowerBound = confidenceLowerBound;
+    }
+
+    public double getMinimumScoreDelta() {
+        return minimumScoreDelta;
+    }
+
+    public void setMinimumScoreDelta(double minimumScoreDelta) {
+        this.minimumScoreDelta = minimumScoreDelta;
+    }
+
+    public Boolean getConfidenceConditionMet() {
+        return confidenceConditionMet;
+    }
+
+    public void setConfidenceConditionMet(Boolean confidenceConditionMet) {
+        this.confidenceConditionMet = confidenceConditionMet;
     }
 
     public double getScoreBefore() {
@@ -149,4 +266,3 @@ public class AgentLearningEvaluationRun {
         this.finishedAt = finishedAt;
     }
 }
-

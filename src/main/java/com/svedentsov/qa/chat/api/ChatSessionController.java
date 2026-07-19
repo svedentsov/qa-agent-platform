@@ -44,8 +44,18 @@ public class ChatSessionController {
     }
 
     @PutMapping("/{sessionId}/active-branch")
-    public Mono<ResponseEntity<Void>> setActiveBranch(@PathVariable UUID sessionId, @Valid @RequestBody ChatSessionDto.UpdateActiveBranchRequest request) {
-        return chatSessionService.setActiveBranch(sessionId, request.parentMessageId(), request.activeChildId()).thenReturn(ResponseEntity.ok().build());
+    public Mono<ResponseEntity<ChatSessionDto.ActiveBranchResponse>> setActiveBranch(
+            @PathVariable UUID sessionId,
+            @Valid @RequestBody ChatSessionDto.UpdateActiveBranchRequest request
+    ) {
+        return chatSessionService.setActiveBranch(
+                        sessionId,
+                        request.parentMessageId(),
+                        request.activeChildId()
+                )
+                .map(activeBranchId -> ResponseEntity.ok(
+                        new ChatSessionDto.ActiveBranchResponse(activeBranchId)
+                ));
     }
 
     @PutMapping("/{sessionId}/pin")

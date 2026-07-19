@@ -1,5 +1,7 @@
 package com.svedentsov.qa.tms.api.controller;
 
+import com.svedentsov.qa.tms.infrastructure.security.CurrentUser;
+
 import com.svedentsov.qa.tms.api.dto.TestCaseResponse;
 import com.svedentsov.qa.tms.api.dto.TestCaseVersionResponse;
 import com.svedentsov.qa.tms.application.mapper.TestCaseMapper;
@@ -91,7 +93,7 @@ public class TestCaseVersionController {
     public Mono<ResponseEntity<TestCaseResponse>> restoreVersion(
             @PathVariable UUID testCaseId,
             @PathVariable Integer versionNumber,
-            @Parameter(hidden = true) @RequestHeader(value = "X-User-Name", required = true) String userName) {
+            @CurrentUser String userName) {
         return versionService.restoreVersion(testCaseId, versionNumber, userName)
                 .map(testCaseMapper::toTestCaseResponse)
                 .map(ResponseEntity::ok);

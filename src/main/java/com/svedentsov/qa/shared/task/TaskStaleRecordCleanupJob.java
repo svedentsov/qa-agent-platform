@@ -1,64 +1,112 @@
 package com.svedentsov.qa.shared.task;
 
-import com.svedentsov.qa.shared.task.model.AsyncTask;
-import lombok.RequiredArgsConstructor;
+import com.svedentsov.qa.orchestration.runtime.OrchestrationBackgroundProcessSupervisor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Mono;
 
 import java.time.Duration;
 import java.time.OffsetDateTime;
-import java.util.stream.Collectors;
+import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
 
+/** Reconciles old RUNNING projections without ever overriding a live admission owner. */
 @Slf4j
 @Component
-@RequiredArgsConstructor
 public class TaskStaleRecordCleanupJob {
 
-    private final AsyncTaskRepository taskRepository;
     private static final Duration STALE_THRESHOLD = Duration.ofMinutes(10);
+
+    private final AsyncTaskRepository taskRepository;
+    private final TaskLifecycleService taskLifecycleService;
+    private final OrphanedTurnRecoveryService turnRecoveryService;
+    private final OrchestrationBackgroundProcessSupervisor backgroundSupervisor;
+    private final AtomicBoolean reconciliationRunning = new AtomicBoolean();
+
+    public TaskStaleRecordCleanupJob(
+            AsyncTaskRepository taskRepository,
+            TaskLifecycleService taskLifecycleService,
+            OrphanedTurnRecoveryService turnRecoveryService,
+            OrchestrationBackgroundProcessSupervisor backgroundSupervisor
+    ) {
+        this.taskRepository = Objects.requireNonNull(taskRepository, "taskRepository");
+        this.taskLifecycleService = Objects.requireNonNull(taskLifecycleService, "taskLifecycleService");
+        this.turnRecoveryService = Objects.requireNonNull(turnRecoveryService, "turnRecoveryService");
+        this.backgroundSupervisor = Objects.requireNonNull(backgroundSupervisor, "backgroundSupervisor");
+    }
 
     @EventListener(ApplicationReadyEvent.class)
     public void cleanupOnStartup(ApplicationReadyEvent event) {
-        log.info("Запуск очистки 'зависших' задач при старте приложения...");
-        cleanupStaleTasks().block(); // Блокируемся, так как это разовая задача при старте
-    }
-
-    @Scheduled(cron = "0 */15 * * * *") // Запускаем каждые 15 минут, как и раньше
-    public void cleanupPeriodically() {
-        log.debug("Плановый запуск очистки 'зависших' задач...");
-        cleanupStaleTasks().subscribe(
-                count -> {
-                    if (count > 0) {
-                        log.warn("Плановая очистка: {} 'зависших' задач было прервано.", count);
-                    } else {
-                        log.info("Плановая очистка: 'зависшие' задачи не обнаружены.");
-                    }
-                },
-                error -> log.error("Ошибка при плановой очистке 'зависших' задач.", error)
+        backgroundSupervisor.launch(
+                "stale-task-startup-cleanup",
+                reconcileOnStartup()
+                        .doOnNext(count -> log.info(
+                                "Startup task reconciliation closed {} orphaned tasks",
+                                count))
+                        .then()
         );
     }
 
-    @Transactional
-    public Mono<Long> cleanupStaleTasks() {
-        final OffsetDateTime threshold = OffsetDateTime.now().minus(STALE_THRESHOLD);
+    @Scheduled(fixedDelayString = "${app.agent-runtime.task-reconciliation-interval:PT30S}")
+    public void cleanupPeriodically() {
+        if (!reconciliationRunning.compareAndSet(false, true)) {
+            return;
+        }
+        try {
+            backgroundSupervisor.launch(
+                    "outstanding-task-periodic-reconciliation",
+                    reconcileOutstandingTasks()
+                            .doOnNext(count -> log.info(
+                                    "Outstanding task reconciliation closed {} orphaned tasks",
+                                    count))
+                            .doFinally(ignored -> reconciliationRunning.set(false))
+                            .then());
+        } catch (RuntimeException error) {
+            reconciliationRunning.set(false);
+            throw error;
+        }
+    }
 
-        return taskRepository.findStuckTasks()
-                .filter(task -> task.getUpdatedAt().isBefore(threshold))
-                .collectList()
-                .filter(stuckTasks -> !stuckTasks.isEmpty())
-                .flatMap(stuckTasks -> {
-                    log.warn("Обнаружено {} 'зависших' задач (не обновлялись с {}). Установка статуса FAILED. ID: {}",
-                            stuckTasks.size(), threshold, stuckTasks.stream().map(AsyncTask::getId).collect(Collectors.toList()));
-                    stuckTasks.forEach(task -> task.markAsFailed(
-                            String.format("Задача прервана по таймауту. Последнее обновление: %s", task.getUpdatedAt())
-                    ));
-                    return taskRepository.saveAll(stuckTasks).count();
-                })
-                .defaultIfEmpty(0L);
+    public Mono<Long> cleanupStaleTasks() {
+        OffsetDateTime threshold = OffsetDateTime.now().minus(STALE_THRESHOLD);
+        return closeOrphans(taskRepository.findStuckTasks()
+                .filter(task -> task.getUpdatedAt() != null && task.getUpdatedAt().isBefore(threshold))
+        ).flatMap(count -> turnRecoveryService.recoverOutstanding().thenReturn(count));
+    }
+
+    /** Admission ownership, rather than record age, is the startup safety boundary. */
+    Mono<Long> reconcileOnStartup() {
+        return reconcileOutstandingTasks();
+    }
+
+    /**
+     * Re-checks every open projection so a lease that was still live during startup is
+     * recovered promptly after it expires. {@link TaskLifecycleService#cancelIfOrphaned(UUID)}
+     * remains the atomic safety boundary and refuses to terminalize work owned by a live instance.
+     */
+    Mono<Long> reconcileOutstandingTasks() {
+        return closeOrphans(taskRepository.findStuckTasks())
+                .flatMap(count -> turnRecoveryService.recoverOutstanding().thenReturn(count));
+    }
+
+    private Mono<Long> closeOrphans(reactor.core.publisher.Flux<com.svedentsov.qa.shared.task.model.AsyncTask> tasks) {
+        return tasks
+                .concatMap(task -> taskLifecycleService.cancelIfOrphaned(task.getId())
+                        .flatMap(closed -> closed
+                                ? turnRecoveryService.recover(task.getId()).thenReturn(true)
+                                : Mono.just(false))
+                        .onErrorResume(error -> {
+                            log.warn(
+                                    "Failed to reconcile task {}: {}",
+                                    task.getId(),
+                                    error.getClass().getSimpleName()
+                            );
+                            return Mono.just(false);
+                        }))
+                .filter(Boolean::booleanValue)
+                .count();
     }
 }

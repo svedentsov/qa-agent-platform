@@ -1,5 +1,6 @@
 package com.svedentsov.qa.orchestration.runtime;
 
+import com.svedentsov.qa.assistant.contract.AssistantSafePathPolicy;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
@@ -7,9 +8,9 @@ import java.nio.file.Path;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-class AgentSafePathValidatorTest {
+class AssistantSafePathPolicyTest {
 
-    private final AgentSafePathValidator validator = new AgentSafePathValidator();
+    private final AssistantSafePathPolicy validator = new AssistantSafePathPolicy();
 
     @Test
     void acceptsSafeNamesAndRejectsReservedOrPathLikeNames() {
@@ -27,9 +28,9 @@ class AgentSafePathValidatorTest {
     void resolvesOnlyRelativePathsInsideRoot() {
         Path root = Path.of("build", "safe-root");
 
-        AgentSafePathValidator.SafePathDecision accepted =
+        AssistantSafePathPolicy.SafePathDecision accepted =
                 validator.resolveUnderRoot(root, "profiles/main.agent.md", "profilePath");
-        AgentSafePathValidator.SafePathDecision rejected =
+        AssistantSafePathPolicy.SafePathDecision rejected =
                 validator.resolveUnderRoot(root, "../outside.agent.md", "profilePath");
 
         assertThat(accepted.accepted()).isTrue();
@@ -65,7 +66,7 @@ class AgentSafePathValidatorTest {
         assertRejected(validator.normalizeArchiveMember("CON/SKILL.md", "path"), "reserved-name");
     }
 
-    private void assertRejected(AgentSafePathValidator.SafePathDecision decision, String reason) {
+    private void assertRejected(AssistantSafePathPolicy.SafePathDecision decision, String reason) {
         assertThat(decision.accepted()).isFalse();
         assertThat(decision.reason()).isEqualTo(reason);
     }

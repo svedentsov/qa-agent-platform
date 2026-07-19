@@ -11,6 +11,12 @@ export const asTraceArray = (value: unknown): TraceMap[] => Array.isArray(value)
     ? (value.filter(item => item && typeof item === 'object') as TraceMap[])
     : [];
 
+const TECHNICAL_TRACE_CODE_PATTERN = /^(agent_|runtime[._]|workflow_|route_|scheduled_|post_run_|retrieval_|[a-z][a-z0-9]*(?:[._-][a-z0-9]+)+$)/;
+
+const isTechnicalTraceCode = (value: unknown): boolean => {
+    return typeof value === 'string' && TECHNICAL_TRACE_CODE_PATTERN.test(value.trim());
+};
+
 export const statusLabel = (status?: string): string => {
     switch (status) {
         case 'COMPLETED':
@@ -19,6 +25,16 @@ export const statusLabel = (status?: string): string => {
             return 'Успешно';
         case 'FAILED':
             return 'Ошибка';
+        case 'PROVIDER_ERROR':
+            return 'Ошибка провайдера';
+        case 'TIMEOUT':
+            return 'Тайм-аут';
+        case 'CONTROLLED_STOP':
+            return 'Остановлено контролируемо';
+        case 'BUDGET_EXHAUSTED':
+            return 'Бюджет исчерпан';
+        case 'INCOMPLETE':
+            return 'Неполный результат';
         case 'CANCELLED':
             return 'Отменено';
         case 'RUNNING':
@@ -45,105 +61,8 @@ export const statusLabel = (status?: string): string => {
             return 'Ожидает подтверждения';
         case 'UNKNOWN':
             return 'Неизвестно';
-        case 'agent_runtime_started':
-            return 'Агентский режим запущен';
-        case 'agent_runtime_decision':
-            return 'Решение агентского режима';
-        case 'agent_runtime_observation':
-            return 'Наблюдение агентского режима';
-        case 'approval_required':
-            return 'Требуется подтверждение';
-        case 'agent_runtime_final_answer':
-            return 'Итоговый ответ агентского режима';
-        case 'runtime.interrupted':
-            return 'Агентский режим прерван';
-        case 'runtime.cancelled':
-            return 'Агентский режим отменен';
-        case 'runtime.rejected':
-            return 'Агентский режим отклонен';
-        case 'ROUTE_RECOMMENDED':
-            return 'Маршрут агентов предложен';
-        case 'ROUTE_FROZEN':
-            return 'Маршрут зафиксирован';
-        case 'ROUTE_STARTED':
-            return 'Маршрут запущен';
-        case 'ROUTE_GATE_PASSED':
-            return 'Проверка маршрута пройдена';
-        case 'SUBAGENT_STARTED':
-            return 'Агент начал работу';
-        case 'SUBAGENT_PROGRESS':
-            return 'Агент выполняет шаг';
-        case 'SUBAGENT_FINISHED':
-            return 'Агент завершил шаг';
-        case 'ROUTE_STEP_ARTIFACT_RECORDED':
-            return 'Артефакт шага сохранен';
         default:
             return status || 'Событие';
-    }
-};
-
-export const eventLabel = (event?: string): string => {
-    switch (event) {
-        case 'agent_runtime_started':
-            return 'Агентский режим запущен';
-        case 'agent_runtime_decision':
-            return 'Решение агентского режима';
-        case 'agent_runtime_observation':
-            return 'Наблюдение агентского режима';
-        case 'agent_runtime_final_answer':
-            return 'Итоговый ответ агентского режима';
-        case 'approval_required':
-            return 'Требуется подтверждение';
-        case 'runtime.interrupted':
-            return 'Агентский режим прерван';
-        case 'runtime.cancelled':
-            return 'Агентский режим отменен';
-        case 'runtime.rejected':
-            return 'Агентский режим отклонен';
-        case 'runtime_recoverable_checkpoint':
-            return 'Восстанавливаемая контрольная точка';
-        case 'runtime_checkpoint_resumed':
-            return 'Контрольная точка возобновлена';
-        case 'agent_runtime_approval_result_reentered':
-            return 'Результат подтверждения добавлен в чат';
-        case 'agent_runtime_approval_rejected_reentered':
-            return 'Отклонение подтверждения добавлено в чат';
-        case 'agent_child_approval_result_reentered':
-            return 'Результат дочернего подтверждения добавлен в чат';
-        case 'agent_child_approval_rejected_reentered':
-            return 'Отклонение дочернего подтверждения добавлено в чат';
-        case 'agent_background_child_result_reentered':
-            return 'Результат фоновой дочерней задачи добавлен в чат';
-        case 'agent_task_board_result_reentered':
-            return 'Результат доски задач добавлен в чат';
-        case 'workflow_context_retrieved':
-            return 'Контекст загружен';
-        case 'workflow_completed':
-            return 'Сценарий завершен';
-        case 'workflow_failed':
-            return 'Сценарий завершился ошибкой';
-        case 'workflow_cancelled':
-            return 'Сценарий отменен';
-        case 'workflow_started':
-            return 'Сценарий запущен';
-        case 'ROUTE_RECOMMENDED':
-            return 'Маршрут агентов предложен';
-        case 'ROUTE_FROZEN':
-            return 'Маршрут зафиксирован';
-        case 'ROUTE_STARTED':
-            return 'Маршрут запущен';
-        case 'ROUTE_GATE_PASSED':
-            return 'Проверка маршрута пройдена';
-        case 'SUBAGENT_STARTED':
-            return 'Агент начал работу';
-        case 'SUBAGENT_PROGRESS':
-            return 'Агент выполняет шаг';
-        case 'SUBAGENT_FINISHED':
-            return 'Агент завершил шаг';
-        case 'ROUTE_STEP_ARTIFACT_RECORDED':
-            return 'Артефакт шага сохранен';
-        default:
-            return event ? 'Служебная запись' : 'Запись потока';
     }
 };
 
@@ -161,7 +80,7 @@ export const proposalTypeLabel = (value?: string): string => {
 export const compactDetails = (details?: TraceMap): string | null => {
     if (!details) return null;
     const candidates = [details.message, details.reason, details.errorType, details.status]
-        .filter(value => typeof value === 'string' && value.trim())
+        .filter(value => typeof value === 'string' && value.trim() && !isTechnicalTraceCode(value))
         .map(String);
     const value = candidates[0] ?? null;
     return value ? statusLabel(value) : null;
@@ -223,6 +142,25 @@ export const mergedDetails = (details?: TraceMap): TraceMap => {
         ? details.details as TraceMap
         : {};
     return { ...(details ?? {}), ...nested };
+};
+
+export const traceEventTitle = (item?: WorkflowTraceEvent): string => {
+    const details = mergedDetails(item?.details);
+    const candidates = [
+        item?.title,
+        details.title,
+        details.summary,
+        details.reason,
+        item?.message,
+        compactDetails(item?.details),
+    ];
+    for (const candidate of candidates) {
+        const value = stringValue(candidate);
+        if (value && !isTechnicalTraceCode(value)) {
+            return value;
+        }
+    }
+    return 'Событие';
 };
 
 type TraceDetailBadge = { label: string; value: string; href?: string };
@@ -371,6 +309,11 @@ export const approvalMetadataBadges = (approval: TraceMap): Array<{ label: strin
         }
     };
 
+    push('Риск', approval.riskLevel || provenance.riskLevel
+        || ((approval.sideEffectBlocked === true || approval.requiresApproval === true)
+            ? 'Действие с побочным эффектом'
+            : ''));
+    push('Цель', approval.approvalGoal || provenance.approvalGoal || approval.rationale || provenance.rationale);
     push('Область подтверждения', approval.approvalScope || provenance.approvalScope);
     push('Источник действия', approval.sourceSurface || provenance.sourceSurface);
     push('ID действия', approval.requestedActionId || provenance.requestedActionId);
@@ -399,7 +342,7 @@ export const approvalMetadataBadges = (approval: TraceMap): Array<{ label: strin
     if (approval.approvalRawPayloadIncluded === false || provenance.rawPayloadIncluded === false) {
         push('Сырая нагрузка', 'скрыта');
     }
-    return badges.slice(0, 9);
+    return badges.slice(0, 11);
 };
 
 export const isProposalTrace = (item?: WorkflowTraceEvent): boolean => {

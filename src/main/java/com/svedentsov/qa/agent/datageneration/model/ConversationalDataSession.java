@@ -26,7 +26,7 @@ public class ConversationalDataSession {
     /**
      * ID пользователя, создавшего сессию.
      */
-    private Long userId;
+    private String userId;
 
     /**
      * ID проекта (опционально).

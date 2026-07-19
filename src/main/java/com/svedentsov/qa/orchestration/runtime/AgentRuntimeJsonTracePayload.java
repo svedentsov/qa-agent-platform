@@ -27,7 +27,7 @@ public final class AgentRuntimeJsonTracePayload {
     }
 
     public static List<Map<String, Object>> parseOrThrow(String raw, ObjectMapper objectMapper)
-            throws JsonProcessingException {
+        throws JsonProcessingException {
         if (!AgentRuntimeRequestInputValues.hasText(raw)) {
             return List.of();
         }
@@ -58,7 +58,7 @@ public final class AgentRuntimeJsonTracePayload {
     }
 
     public static String writeRedacted(List<Map<String, Object>> trace, ObjectMapper objectMapper)
-            throws JsonProcessingException {
+        throws JsonProcessingException {
         ObjectMapper mapper = objectMapper == null ? DEFAULT_OBJECT_MAPPER : objectMapper;
         return mapper.writeValueAsString(redactedCopy(trace));
     }
@@ -68,25 +68,25 @@ public final class AgentRuntimeJsonTracePayload {
             return List.of();
         }
         return trace.stream()
-                .map(AgentRuntimeRedactor::redactMap)
-                .toList();
+            .map(AgentRuntimeRedactor::redactMap)
+            .toList();
     }
 
     private static MismatchedInputException arrayRequired(JsonNode root) {
         String nodeType = root == null ? "NULL" : root.getNodeType().name();
         return MismatchedInputException.from(
-                (JsonParser) null,
-                List.class,
-                "JSON-трасса должна быть массивом, получен тип " + nodeType
+            (JsonParser) null,
+            List.class,
+            "JSON-трасса должна быть массивом, получен тип " + nodeType
         );
     }
 
     private static MismatchedInputException itemObjectRequired(int index, JsonNode item) {
         String nodeType = item == null ? "NULL" : item.getNodeType().name();
         return MismatchedInputException.from(
-                (JsonParser) null,
-                Map.class,
-                "Элемент JSON-трассы с индексом " + index + " должен быть объектом, получен тип " + nodeType
+            (JsonParser) null,
+            Map.class,
+            "Элемент JSON-трассы с индексом " + index + " должен быть объектом, получен тип " + nodeType
         );
     }
 }

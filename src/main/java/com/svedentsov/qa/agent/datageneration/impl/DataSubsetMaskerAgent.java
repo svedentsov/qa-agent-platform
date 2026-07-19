@@ -46,6 +46,34 @@ public class DataSubsetMaskerAgent implements ToolAgent {
     }
 
     @Override
+    public Map<String, Object> getInputSchema() {
+        return Map.of(
+                "type", "object",
+                "additionalProperties", true,
+                "required", List.of("tableSchema", "goal"),
+                "properties", Map.of(
+                        "tableSchema", Map.of(
+                                "type", "string",
+                                "description", "SQL DDL schema used to generate a representative subset."
+                        ),
+                        "goal", Map.of(
+                                "type", "string",
+                                "description", "Subset and masking objective."
+                        ),
+                        "limit", Map.of(
+                                "type", "integer",
+                                "minimum", 1,
+                                "description", "Maximum number of representative rows."
+                        ),
+                        "dryRun", Map.of(
+                                "type", "boolean",
+                                "description", "Generate SQL without executing or masking the subset."
+                        )
+                )
+        );
+    }
+
+    @Override
     public boolean canHandle(AgentContext context) {
         return context.payload().containsKey("tableSchema") && context.payload().containsKey("goal");
     }

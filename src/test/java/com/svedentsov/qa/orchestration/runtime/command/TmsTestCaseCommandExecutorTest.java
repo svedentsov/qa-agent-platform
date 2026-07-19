@@ -304,6 +304,106 @@ class TmsTestCaseCommandExecutorTest {
     }
 
     @Test
+    void readOnlyListSupportsAndValidatesOnlyExactCommands() {
+        TmsTestCaseReadOnlyCommandExecutor executor = new TmsTestCaseReadOnlyCommandExecutor(
+                mock(TestCaseRepository.class));
+        assertThat(executor.supports(null)).isFalse();
+        assertThat(executor.supports(listCommand(5, "", null))).isTrue();
+        assertThat(executor.supports(command(DeterministicCommandIntent.UPDATE_FIELD,
+                "title", "new"))).isFalse();
+        assertThat(executor.validate(null).valid()).isFalse();
+
+        DeterministicCommandExtraction invalidProject = new DeterministicCommandExtraction(
+                DeterministicCommandDomain.TMS, DeterministicCommandIntent.LIST, "testCase",
+                "bad-uuid", "title", "", DeterministicCommandRisk.LOW, false, 1,
+                "test", "list", Map.of());
+        assertThat(executor.validate(new DeterministicCommandExecutionRequest(invalidProject)).valid())
+                .isFalse();
+        assertThat(executor.validate(new DeterministicCommandExecutionRequest(
+                listCommand(5, "", PROJECT_ID))).valid()).isTrue();
+    }
+
+    @Test
+    void readOnlyListUsesProjectSearchFiltersArchivedAndBuildsEmptySummary() {
+        TestCaseRepository repository = mock(TestCaseRepository.class);
+        TmsTestCaseReadOnlyCommandExecutor executor = new TmsTestCaseReadOnlyCommandExecutor(repository);
+        TestCase archived = testCaseEntity("Archived card case");
+        archived.setStatus(TestCaseStatus.ARCHIVED);
+        TestCase visible = testCaseEntity("Visible card case");
+        when(repository.searchByTextInProject(PROJECT_ID, "card", 100, 0))
+                .thenReturn(Flux.just(archived, visible));
+
+        StepVerifier.create(executor.execute(new DeterministicCommandExecutionRequest(
+                        listCommand(100, "card", PROJECT_ID))))
+                .assertNext(result -> {
+                    assertThat(result.newValue()).isEqualTo(List.of("Visible card case"));
+                    assertThat(result.details()).containsEntry("projectId", PROJECT_ID.toString())
+                            .containsEntry("limit", 100);
+                })
+                .verifyComplete();
+
+        when(repository.searchByTextInProject(PROJECT_ID, "missing", 60, 0))
+                .thenReturn(Flux.empty());
+        when(repository.findAllByProjectIdAndStatusNotOrderByCreatedAtDesc(
+                PROJECT_ID, TestCaseStatus.ARCHIVED)).thenReturn(Flux.empty());
+        StepVerifier.create(executor.execute(new DeterministicCommandExecutionRequest(
+                        listCommand(0, "missing", PROJECT_ID))))
+                .assertNext(result -> {
+                    assertThat(result.newValue()).isEqualTo(List.of());
+                    assertThat(result.summary()).contains("missing").contains(PROJECT_ID.toString());
+                    assertThat(result.details()).containsEntry("limit", 20)
+                            .containsEntry("returnedCount", 0);
+                })
+                .verifyComplete();
+    }
+
+    @Test
+    void fallbackTokenizationSupportsStopWordsStemsAndBlankTitles() {
+        TestCaseRepository repository = mock(TestCaseRepository.class);
+        TmsTestCaseReadOnlyCommandExecutor executor = new TmsTestCaseReadOnlyCommandExecutor(repository);
+        TestCase blank = testCaseEntity("   ");
+        TestCase payment = testCaseEntity("Payment receipt");
+        when(repository.searchByText("test case list", 20, 0)).thenReturn(Flux.empty());
+        when(repository.searchByText("payments", 20, 0)).thenReturn(Flux.empty());
+        when(repository.findAllByStatusNotOrderByCreatedAtDesc(TestCaseStatus.ARCHIVED))
+                .thenReturn(Flux.just(blank, payment));
+
+        StepVerifier.create(executor.execute(new DeterministicCommandExecutionRequest(
+                        listCommand(5, "test case list", null))))
+                .assertNext(result -> assertThat(result.newValue())
+                        .isEqualTo(List.of("Payment receipt")))
+                .verifyComplete();
+        StepVerifier.create(executor.execute(new DeterministicCommandExecutionRequest(
+                        listCommand(5, "payments", null))))
+                .assertNext(result -> assertThat(result.newValue())
+                        .isEqualTo(List.of("Payment receipt")))
+                .verifyComplete();
+    }
+
+    @Test
+    void privateTextHelpersCoverEveryStopTokenAndLimitRepresentation() throws Exception {
+        TmsTestCaseReadOnlyCommandExecutor executor = new TmsTestCaseReadOnlyCommandExecutor(
+                mock(TestCaseRepository.class));
+        java.lang.reflect.Method stop = TmsTestCaseReadOnlyCommandExecutor.class
+                .getDeclaredMethod("isLookupStopToken", String.class);
+        stop.setAccessible(true);
+        for (String token : List.of("test", "case", "title", "name", "list", "all")) {
+            assertThat(stop.invoke(executor, token)).isEqualTo(true);
+        }
+        assertThat(stop.invoke(executor, "payment")).isEqualTo(false);
+        java.lang.reflect.Method stem = TmsTestCaseReadOnlyCommandExecutor.class
+                .getDeclaredMethod("lookupStem", String.class);
+        stem.setAccessible(true);
+        assertThat(stem.invoke(executor, new Object[]{null})).isEqualTo("");
+        assertThat(stem.invoke(executor, "card")).isEqualTo("card");
+        assertThat(stem.invoke(executor, "payments")).isEqualTo("paym");
+        java.lang.reflect.Method titles = TmsTestCaseReadOnlyCommandExecutor.class
+                .getDeclaredMethod("titles", List.class);
+        titles.setAccessible(true);
+        assertThat(titles.invoke(executor, new Object[]{null})).isEqualTo(List.of());
+    }
+
+    @Test
     void clonesTestCaseThroughCloneServiceWithRequestedTitleAndContextUser() {
         CloneService cloneService = mock(CloneService.class);
         TmsTestCaseCloneCommandExecutor executor = new TmsTestCaseCloneCommandExecutor(cloneService);

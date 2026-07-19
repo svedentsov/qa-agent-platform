@@ -1,11 +1,15 @@
 package com.svedentsov.qa.orchestration.runtime.loop;
 
 import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
+import com.svedentsov.qa.orchestration.determinism.OrchestrationTimeSource;
+import com.svedentsov.qa.orchestration.determinism.SystemOrchestrationTimeSource;
 
 import com.svedentsov.qa.orchestration.runtime.*;
 import com.svedentsov.qa.orchestration.config.AgentWorkflowProperties;
+import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityDiscovery;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
 
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -15,23 +19,47 @@ import java.util.Objects;
 /**
  * Централизует события трассы и детали бюджета/использования провайдера в цикле агентской среды.
  */
-final class AgentRuntimeLoopTraceSupport {
+@Component
+class AgentRuntimeLoopTraceSupport {
 
     private static final String EVENT_DECISION = AgentRuntimeTraceEvent.AGENT_RUNTIME_DECISION;
     private static final String EVENT_OBSERVATION = AgentRuntimeTraceEvent.AGENT_RUNTIME_OBSERVATION;
     private static final String EVENT_APPROVAL_REQUIRED = AgentRuntimeTraceEvent.APPROVAL_REQUIRED;
 
     private final AgentWorkflowProperties workflowProperties;
+    private final OrchestrationTimeSource timeSource;
 
     AgentRuntimeLoopTraceSupport(AgentWorkflowProperties workflowProperties) {
+        this(workflowProperties, new SystemOrchestrationTimeSource());
+    }
+
+    @Autowired
+    AgentRuntimeLoopTraceSupport(
+            AgentWorkflowProperties workflowProperties,
+            OrchestrationTimeSource timeSource
+    ) {
         this.workflowProperties = workflowProperties;
+        this.timeSource = Objects.requireNonNull(timeSource, "timeSource");
     }
 
     void addTrace(List<Map<String, Object>> trace, String event, String message, Map<String, Object> details) {
+        addTrace(trace, event, message, details, null);
+    }
+
+    void addTrace(
+            List<Map<String, Object>> trace,
+            String event,
+            String message,
+            Map<String, Object> details,
+            AgentRuntimeCorrelationIds correlationIds
+    ) {
         if (!workflowProperties.isEmitTrace() || !workflowProperties.isTrajectoryEnabled()) {
             return;
         }
-        trace.add(AgentRuntimeLoopTraceItem.from(event, message, details, Instant.now()).toMap());
+        Map<String, Object> correlatedDetails = correlationIds == null
+                ? details
+                : correlationIds.enrichTraceDetails(details);
+        trace.add(AgentRuntimeLoopTraceItem.from(event, message, correlatedDetails, timeSource.now()).toMap());
     }
 
     Map<String, Object> withBudgetDetails(
@@ -88,7 +116,11 @@ final class AgentRuntimeLoopTraceSupport {
                     budget == null ? 0.0 : budget.outputCostPer1kTokens()
             ));
         }
-        return AgentRuntimeImmutableMaps.copyNestedNullableValues(safeDetails);
+        Map<String, Object> immutableDetails = AgentRuntimeImmutableMaps.copyNestedNullableValues(safeDetails);
+        AgentRuntimeCorrelationIds correlationIds = correlation(state);
+        return correlationIds == null
+                ? immutableDetails
+                : correlationIds.withoutToolCallId().enrichTraceDetails(immutableDetails);
     }
 
     String observationEvent(AgentRuntimeObservation observation) {
@@ -107,6 +139,12 @@ final class AgentRuntimeLoopTraceSupport {
         return AgentRuntimeDecisionTraceDetails.from(decision).toMap();
     }
 
+    Map<String, Object> decisionDetails(AgentRuntimeDecision decision, AgentRuntimeState state) {
+        Map<String, Object> details = new LinkedHashMap<>(decisionDetails(decision));
+        details.put("capabilityDisclosure", AgentCapabilityDiscovery.disclose(state).traceSummary());
+        return AgentRuntimeImmutableMaps.copyNestedNullableValues(details);
+    }
+
     Map<String, Object> observationDetails(AgentRuntimeObservation observation) {
         return AgentRuntimeObservationTraceDetails.from(observation).toMap();
     }
@@ -117,6 +155,10 @@ final class AgentRuntimeLoopTraceSupport {
                 : trace.stream()
                 .map(AgentRuntimeImmutableMaps::copyNestedNullableValues)
                 .toList();
+    }
+
+    AgentRuntimeCorrelationIds correlation(AgentRuntimeState state) {
+        return state == null ? null : AgentRuntimeCorrelationIds.from(state.context());
     }
 
     private AgentRuntimeProviderUsageLedger providerUsageLedger(

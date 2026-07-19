@@ -32,18 +32,30 @@ public class AgentOpsIncidentService {
     private final AgentOpsIncidentRepository incidentRepository;
     private final AgentOpsAlertEventActionRepository actionRepository;
     private final AgentOpsJsonService jsonService;
+    private final AgentOpsActorResolver actorResolver;
 
     public Mono<AgentOpsEvaluationAlertsDashboardResponse.IncidentDto> createFromAlert(
             UUID alertId,
             AgentOpsAlertActionRequest request
     ) {
         AgentOpsAlertActionRequest safeRequest = request == null ? AgentOpsAlertActionRequest.builder().build() : request;
-        return alertRepository.findById(alertId)
+        return actorResolver.resolve(safeRequest.actor())
+                .flatMap(actor -> alertRepository.findById(alertId)
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Alert не найден: " + alertId)))
                 .flatMap(alert -> incidentRepository.findByAlertId(alertId)
-                        .flatMap(existing -> recordAction(alert, existing, safeRequest).thenReturn(existing))
-                        .switchIfEmpty(Mono.defer(() -> createIncident(alert, safeRequest))))
+                        .flatMap(existing -> recordAction(alert, existing, withActor(safeRequest, actor)).thenReturn(existing))
+                        .switchIfEmpty(Mono.defer(() -> createIncident(alert, withActor(safeRequest, actor))))))
                 .map(this::toDto);
+    }
+
+    private AgentOpsAlertActionRequest withActor(AgentOpsAlertActionRequest request, String actor) {
+        return AgentOpsAlertActionRequest.builder()
+                .projectId(request.projectId())
+                .actor(actor)
+                .comment(request.comment())
+                .assignee(request.assignee())
+                .snoozeUntil(request.snoozeUntil())
+                .build();
     }
 
     private Mono<AgentOpsIncident> createIncident(AgentAlert alert, AgentOpsAlertActionRequest request) {

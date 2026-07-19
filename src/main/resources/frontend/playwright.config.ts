@@ -2,19 +2,27 @@ import { defineConfig, devices } from '@playwright/test';
 
 const port = Number(process.env.PLAYWRIGHT_PORT || 4175);
 const npmCommand = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+const requestedWorkers = Number(process.env.PLAYWRIGHT_WORKERS ?? 2);
+const workers = Number.isInteger(requestedWorkers) && requestedWorkers > 0
+  ? Math.min(requestedWorkers, 2)
+  : 2;
 
 export default defineConfig({
   testDir: './e2e',
+  outputDir: 'test-results/ui-contract-mocked',
   timeout: 30_000,
   fullyParallel: true,
+  // The full mocked gate follows the Docker-backed suites and opens enough concurrent sockets
+  // to exhaust the Windows ephemeral buffer even with four workers. Keep the gate deterministic.
+  workers,
   expect: {
     timeout: 10_000,
   },
   retries: process.env.CI ? 1 : 0,
   reporter: [
     ['list'],
-    ['html', { outputFolder: 'playwright-report', open: 'never' }],
-    ['json', { outputFile: 'playwright-report/agent-mode-results.json' }],
+    ['html', { outputFolder: 'playwright-report/ui-contract-mocked', open: 'never' }],
+    ['json', { outputFile: 'playwright-report/ui-contract-mocked-results.json' }],
   ],
   use: {
     baseURL: `http://127.0.0.1:${port}`,
@@ -24,7 +32,7 @@ export default defineConfig({
   },
   projects: [
     {
-      name: 'chromium',
+      name: 'ui-contract-mocked-chromium',
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 1440, height: 900 },

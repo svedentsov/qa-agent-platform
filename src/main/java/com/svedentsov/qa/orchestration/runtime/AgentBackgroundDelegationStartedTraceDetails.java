@@ -10,13 +10,13 @@ import java.util.UUID;
  * Типизированная модель трассы для успешного старта фоновой дочерней задачи.
  */
 record AgentBackgroundDelegationStartedTraceDetails(
-        AgentRuntimeState state,
-        String target,
-        UUID parentExecutionId,
-        UUID childExecutionId,
-        AgentAsyncDelegationRegistry.Registration registration,
-        boolean approvalSatisfied,
-        @Nullable String approvalId
+    AgentRuntimeState state,
+    String target,
+    UUID parentExecutionId,
+    UUID childExecutionId,
+    AgentAsyncDelegationRegistry.Registration registration,
+    boolean approvalSatisfied,
+    @Nullable String approvalId
 ) {
 
     Map<String, Object> toMap() {
@@ -42,8 +42,8 @@ record AgentBackgroundDelegationStartedTraceDetails(
 
     private String parentTraceId(AgentRuntimeState state) {
         return state == null || state.context() == null || state.context().traceId() == null
-                ? ""
-                : AgentRuntimeRedactor.redactText(state.context().traceId());
+            ? ""
+            : AgentRuntimeRedactor.redactText(state.context().traceId());
     }
 
     private String id(UUID value) {

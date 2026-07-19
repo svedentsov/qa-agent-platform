@@ -44,13 +44,17 @@ class AgentRuntimeApprovalRequiredTraceDetailsTest {
                 false,
                 true,
                 CapabilityAvailability.available(),
-                Map.of(),
+                Map.of("riskLevel", "HIGH"),
                 List.of("side-effect")
         );
         AgentRuntimeDecision decision = new AgentRuntimeDecision(
                 AgentRuntimeDecisionType.CALL_AGENT,
                 "file-writer",
-                Map.of("path", "README.md", "approvalScope", "once"),
+                Map.of(
+                        "path", "README.md",
+                        "approvalScope", "once",
+                        "goal", "Обновить документацию безопасным способом"
+                ),
                 "Нужно обновить файл"
         );
         UniversalRequest request = new UniversalRequest(
@@ -105,10 +109,12 @@ class AgentRuntimeApprovalRequiredTraceDetailsTest {
                 .containsEntry("capabilityType", "RUNTIME_ACTION")
                 .containsEntry("decisionType", "CALL_AGENT")
                 .containsEntry("requiresApproval", true)
+                .containsEntry("riskLevel", "HIGH")
+                .containsEntry("approvalGoal", "Обновить документацию безопасным способом")
                 .containsEntry("expiresAt", "2026-06-29T10:00:00Z")
                 .containsEntry("taskId", taskId.toString())
                 .containsEntry("sessionId", sessionId.toString())
-                .containsEntry("argumentKeys", List.of("approvalScope", "path"))
+                .containsEntry("argumentKeys", List.of("approvalScope", "goal", "path"))
                 .containsEntry("approvalPersisted", true)
                 .containsEntry("approvalRawPayloadIncluded", false);
     }
@@ -150,9 +156,10 @@ class AgentRuntimeApprovalRequiredTraceDetailsTest {
         String secret = "TOKEN_SECRET_APPROVAL_REQUIRED_TRACE_20260630";
         Map<String, Object> arguments = new LinkedHashMap<>();
         arguments.put(secret, "unsafe argument key");
+        arguments.put("goal", "Обновить файл token=" + secret);
 
         Map<String, Object> details = AgentRuntimeApprovalRequiredTraceDetails.from(
-                capability("file-writer token=" + secret),
+                capability("file-writer token=" + secret, Map.of("riskLevel", "HIGH token=" + secret)),
                 AgentRuntimeDecision.callAgent("file-writer token=" + secret, arguments, "side effect"),
                 null,
                 null,
@@ -165,6 +172,8 @@ class AgentRuntimeApprovalRequiredTraceDetailsTest {
                 .contains(AgentRuntimeRedactor.REDACTED);
         assertThat(details.get("target").toString()).contains(AgentRuntimeRedactor.REDACTED);
         assertThat(details.get("argumentKeys").toString()).contains(AgentRuntimeRedactor.REDACTED);
+        assertThat(details.get("riskLevel").toString()).contains(AgentRuntimeRedactor.REDACTED);
+        assertThat(details.get("approvalGoal").toString()).contains(AgentRuntimeRedactor.REDACTED);
     }
 
     @Test
@@ -196,6 +205,10 @@ class AgentRuntimeApprovalRequiredTraceDetailsTest {
     }
 
     private AgentCapability capability(String name) {
+        return capability(name, Map.of());
+    }
+
+    private AgentCapability capability(String name, Map<String, Object> metadata) {
         return new AgentCapability(
                 name,
                 AgentCapabilityType.RUNTIME_ACTION,
@@ -205,7 +218,7 @@ class AgentRuntimeApprovalRequiredTraceDetailsTest {
                 false,
                 true,
                 CapabilityAvailability.available(),
-                Map.of(),
+                metadata,
                 List.of("side-effect")
         );
     }

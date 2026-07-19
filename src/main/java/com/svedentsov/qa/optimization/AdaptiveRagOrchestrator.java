@@ -26,7 +26,8 @@ public class AdaptiveRagOrchestrator {
                 .flatMap(profilerResult -> {
                     QueryProfile profile = (QueryProfile) profilerResult.details().get("queryProfile");
                     RagQueryRequest adjustedRequest = adjustRequestBasedOnProfile(request, profile);
-                    return ragApplicationService.processRagRequestAsync(adjustedRequest, taskId);
+                    return ragApplicationService.processRagRequestAsync(
+                        adjustedRequest.toAssistantTurnRequest(), taskId);
                 });
     }
 
@@ -42,7 +43,8 @@ public class AdaptiveRagOrchestrator {
                     originalRequest.fileIds(),
                     originalRequest.knowledgePageIds(),
                     originalRequest.promptUsages(),
-                    originalRequest.modelName()
+                    originalRequest.modelName(),
+                    originalRequest.clientTurnId()
             );
         }
 
@@ -57,7 +59,8 @@ public class AdaptiveRagOrchestrator {
                     originalRequest.fileIds(),
                     originalRequest.knowledgePageIds(),
                     originalRequest.promptUsages(),
-                    originalRequest.modelName()
+                    originalRequest.modelName(),
+                    originalRequest.clientTurnId()
             );
         }
         log.info("Применение 'Default' RAG-стратегии.");

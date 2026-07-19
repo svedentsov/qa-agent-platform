@@ -2,6 +2,9 @@ package com.svedentsov.qa.tms.application.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.svedentsov.qa.shared.reactive.BackgroundTaskSupervisor;
+import com.svedentsov.qa.iam.security.BackgroundAuthorizationService;
+import com.svedentsov.qa.iam.security.StaleBackgroundAuthorizationException;
 import com.svedentsov.qa.tms.api.dto.GenerateDraftRequest;
 import com.svedentsov.qa.tms.api.dto.GeneratedTestCasesResponse;
 import com.svedentsov.qa.tms.domain.draftgeneration.entity.DraftGenerationRun;
@@ -38,6 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith(MockitoExtension.class)
 class DraftGenerationRunServiceTest {
@@ -52,6 +56,10 @@ class DraftGenerationRunServiceTest {
     private TestCaseRepository testCaseRepository;
     @Mock
     private RequirementService requirementService;
+    @Mock
+    private BackgroundTaskSupervisor backgroundTaskSupervisor;
+    @Mock
+    private BackgroundAuthorizationService backgroundAuthorizationService;
 
     private ObjectMapper objectMapper;
     private DraftGenerationRunService service;
@@ -67,7 +75,9 @@ class DraftGenerationRunServiceTest {
                 requirementService,
                 new DraftGenerationQualityService(),
                 new DraftGenerationProgressService(),
-                objectMapper
+                objectMapper,
+                backgroundTaskSupervisor,
+                backgroundAuthorizationService
         );
     }
 
@@ -169,6 +179,19 @@ class DraftGenerationRunServiceTest {
                     assertFalse(raw.contains("Структурированный результат восстановлен из сохраненных черновиков"));
                 })
                 .verifyComplete();
+    }
+
+    @Test
+    void staleAuthorizationPreventsAsyncRunFromBeingDetached() {
+        UUID runId = UUID.randomUUID();
+        when(backgroundAuthorizationService.captureLease(any(), any()))
+                .thenReturn(Mono.error(new StaleBackgroundAuthorizationException()));
+
+        StepVerifier.create(service.executeRunAsync(runId))
+                .expectError(StaleBackgroundAuthorizationException.class)
+                .verify();
+
+        verifyNoInteractions(backgroundTaskSupervisor);
     }
 
     private Json json(Object value) {

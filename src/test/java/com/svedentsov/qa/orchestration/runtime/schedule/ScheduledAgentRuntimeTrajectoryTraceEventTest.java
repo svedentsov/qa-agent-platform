@@ -30,7 +30,9 @@ class ScheduledAgentRuntimeTrajectoryTraceEventTest {
                 "Готово",
                 false,
                 List.of(),
-                List.of(Map.of("event", "agent_runtime_started"))
+                List.of(Map.of("event", "agent_runtime_started")),
+                null,
+                java.util.List.of()
         );
         JobExecutionResult executionResult = new JobExecutionResult(
                 true,
@@ -59,6 +61,7 @@ class ScheduledAgentRuntimeTrajectoryTraceEventTest {
         assertThat(details.get("runtimeRunId")).isEqualTo(runId.toString());
         assertThat(details.get("success")).isEqualTo(true);
         assertThat(details.get("completed")).isEqualTo(true);
+        assertThat(details.get("runtimeStatus")).isEqualTo("COMPLETED");
         assertThat(details.get("skipMemory")).isEqualTo(true);
         assertThat(details.get("targetType")).isEqualTo(ScheduleTargetType.AGENT.name());
         assertThat(details.get("triggerType")).isEqualTo(JobTriggerType.CRON.name());
@@ -74,7 +77,9 @@ class ScheduledAgentRuntimeTrajectoryTraceEventTest {
                 "Готово",
                 true,
                 List.of(),
-                List.of()
+                List.of(),
+                null,
+                java.util.List.of()
         );
         JobExecutionResult executionResult = new JobExecutionResult(
                 true,
@@ -96,6 +101,7 @@ class ScheduledAgentRuntimeTrajectoryTraceEventTest {
 
         Map<?, ?> details = (Map<?, ?>) trace.getLast().get("details");
         assertThat(details.get("scheduledHeartbeatAt")).isNull();
+        assertThat(details.get("runtimeStatus")).isEqualTo("INCOMPLETE");
     }
 
     @Test
@@ -109,7 +115,9 @@ class ScheduledAgentRuntimeTrajectoryTraceEventTest {
                 "Готово",
                 false,
                 List.of(),
-                List.of()
+                List.of(),
+                null,
+                java.util.List.of()
         );
         JobExecutionResult executionResult = new JobExecutionResult(
                 true,
@@ -125,6 +133,7 @@ class ScheduledAgentRuntimeTrajectoryTraceEventTest {
         reliability.put("runtimeRunId", "wrong-run");
         reliability.put("success", false);
         reliability.put("completed", false);
+        reliability.put("runtimeStatus", "WRONG_STATUS");
         reliability.put("skipMemory", false);
         reliability.put("targetType", "WRONG_TARGET");
         reliability.put("triggerType", "WRONG_TRIGGER");
@@ -143,6 +152,7 @@ class ScheduledAgentRuntimeTrajectoryTraceEventTest {
         assertThat(details.get("runtimeRunId")).isEqualTo(runId.toString());
         assertThat(details.get("success")).isEqualTo(true);
         assertThat(details.get("completed")).isEqualTo(true);
+        assertThat(details.get("runtimeStatus")).isEqualTo("COMPLETED");
         assertThat(details.get("skipMemory")).isEqualTo(true);
         assertThat(details.get("targetType")).isEqualTo(ScheduleTargetType.AGENT.name());
         assertThat(details.get("triggerType")).isEqualTo(JobTriggerType.CRON.name());
@@ -161,7 +171,9 @@ class ScheduledAgentRuntimeTrajectoryTraceEventTest {
                 "done",
                 false,
                 List.of(),
-                List.of()
+                List.of(),
+                null,
+                java.util.List.of()
         );
         JobExecutionResult executionResult = new JobExecutionResult(
                 true,
@@ -211,7 +223,9 @@ class ScheduledAgentRuntimeTrajectoryTraceEventTest {
                 "done",
                 false,
                 List.of(),
-                List.of(startedEvent)
+                List.of(startedEvent),
+                null,
+                java.util.List.of()
         );
         JobExecutionResult executionResult = new JobExecutionResult(
                 true,

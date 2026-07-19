@@ -71,6 +71,7 @@ public class NormalizationWorkbenchService {
     private final ScoreVerdictThresholdService verdictThresholdService;
     private final AgentOpsAuditService auditService;
     private final MetricsHubSnapshotService metricsHubSnapshotService;
+    private final AgentOpsActorResolver actorResolver;
 
     public Mono<NormalizationWorkbenchResponse> getWorkbench(
             UUID modelVersionId,
@@ -134,19 +135,20 @@ public class NormalizationWorkbenchService {
         int safeDistributionDays = request.distributionDays() == null || request.distributionDays() <= 0
                 ? DEFAULT_DISTRIBUTION_DAYS
                 : request.distributionDays();
-        return versionRepository.findById(request.modelVersionId())
+        return actorResolver.resolve(request.updatedBy())
+                .flatMap(actor -> versionRepository.findById(request.modelVersionId())
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Версия модели оценки не найдена: " + request.modelVersionId())))
-                .flatMap(version -> saveIntoMutableVersion(version, request))
+                .flatMap(version -> saveIntoMutableVersion(version, request, actor))
                 .flatMap(savedVersion -> auditService.record(
                                 null,
                                 "evaluation_model_version",
                                 savedVersion.getId(),
                                 "update_normalization",
-                                request.updatedBy(),
+                                actor,
                                 auditDetails(request, savedVersion)
                         )
                         .then(metricsHubSnapshotService.invalidateAll())
-                        .then(getWorkbench(savedVersion.getId(), request.projectId(), safeDistributionDays)));
+                        .then(getWorkbench(savedVersion.getId(), request.projectId(), safeDistributionDays))));
     }
 
     private Mono<AgentOpsEvaluationModelVersion> resolveVersion(UUID modelVersionId, UUID projectId) {
@@ -160,10 +162,11 @@ public class NormalizationWorkbenchService {
 
     private Mono<AgentOpsEvaluationModelVersion> saveIntoMutableVersion(
             AgentOpsEvaluationModelVersion version,
-            NormalizationWorkbenchSaveRequest request
+            NormalizationWorkbenchSaveRequest request,
+            String actor
     ) {
         if ("published".equalsIgnoreCase(version.getStatus())) {
-            return clonePublishedVersionAndSave(version, request);
+            return clonePublishedVersionAndSave(version, request, actor);
         }
         return ruleRepository.findByModelVersionIdOrderBySortOrderAsc(version.getId())
                 .collectList()
@@ -176,7 +179,8 @@ public class NormalizationWorkbenchService {
 
     private Mono<AgentOpsEvaluationModelVersion> clonePublishedVersionAndSave(
             AgentOpsEvaluationModelVersion sourceVersion,
-            NormalizationWorkbenchSaveRequest request
+            NormalizationWorkbenchSaveRequest request,
+            String actor
     ) {
         Mono<List<AgentOpsEvaluationModelMetricRule>> metricRulesMono = ruleRepository
                 .findByModelVersionIdOrderBySortOrderAsc(sourceVersion.getId())
@@ -194,7 +198,7 @@ public class NormalizationWorkbenchService {
                             .formula(sourceVersion.getFormula())
                             .normalizationConfig(sourceVersion.getNormalizationConfig())
                             .verdictThresholds(sourceVersion.getVerdictThresholds())
-                            .createdBy(request.updatedBy())
+                            .createdBy(actor)
                             .build();
                     return versionRepository.save(draft)
                             .flatMap(savedDraft -> {

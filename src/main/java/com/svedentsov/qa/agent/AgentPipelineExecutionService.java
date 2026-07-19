@@ -1,6 +1,7 @@
 package com.svedentsov.qa.agent;
 
 import com.svedentsov.qa.agent.dynamic.ExecutionState;
+import com.svedentsov.qa.agent.dynamic.ExecutionStateContextCodec;
 import com.svedentsov.qa.agent.dynamic.ExecutionStateRepository;
 import com.svedentsov.qa.agent.orchestration.execution.FailurePolicy;
 import com.svedentsov.qa.agent.orchestration.execution.WorkflowBudgetService;
@@ -8,6 +9,7 @@ import com.svedentsov.qa.agent.orchestration.execution.WorkflowGraphScheduler;
 import com.svedentsov.qa.agent.orchestration.execution.WorkflowStepProcessor;
 import com.svedentsov.qa.agent.orchestration.model.ComputableGraph;
 import com.svedentsov.qa.agent.orchestration.planner.StaticPipelinePlanner;
+import com.svedentsov.qa.assistant.contract.AssistantCorrelationContext;
 import com.svedentsov.qa.shared.exception.PipelineContractException;
 import com.svedentsov.qa.shared.exception.ProcessingException;
 import lombok.RequiredArgsConstructor;
@@ -33,17 +35,36 @@ public class AgentPipelineExecutionService {
     private final StaticPipelinePlanner staticPipelinePlanner;
     private final WorkflowBudgetService budgetService;
     private final WorkflowGraphScheduler graphScheduler;
+    private final ExecutionStateContextCodec executionStateContextCodec;
 
     public Mono<List<AgentResult>> runPipeline(String pipelineName, AgentContext initialContext) {
         return runPipeline(pipelineName, initialContext, null);
     }
 
     public Mono<List<AgentResult>> runPipeline(String pipelineName, AgentContext initialContext, UUID executionId) {
+        return runPipelineInternal(pipelineName, initialContext, executionId, false);
+    }
+
+    public Mono<List<AgentResult>> runPipelineApproved(
+            String pipelineName,
+            AgentContext initialContext,
+            UUID executionId,
+            String approvalId
+    ) {
+        return runPipelineInternal(pipelineName, initialContext, executionId, true);
+    }
+
+    private Mono<List<AgentResult>> runPipelineInternal(
+            String pipelineName,
+            AgentContext initialContext,
+            UUID executionId,
+            boolean approvalSatisfied
+    ) {
         Map<String, Object> plannerPayload = new HashMap<>(initialContext.payload());
         plannerPayload.put("pipelineName", pipelineName);
 
         return staticPipelinePlanner.plan(new AgentContext(plannerPayload))
-                .flatMap(graph -> startExecution(graph, initialContext, executionId));
+                .flatMap(graph -> startExecution(graph, initialContext, executionId, approvalSatisfied));
     }
 
     public Mono<AgentResult> runPipelineAndGetFinalResult(String pipelineName, AgentContext context) {
@@ -58,11 +79,49 @@ public class AgentPipelineExecutionService {
     }
 
     public Mono<AgentResult> runSingleAgent(String agentName, AgentContext context) {
+        return runSingleAgentInternal(agentName, context, false);
+    }
+
+    public Mono<AgentResult> runSingleAgentApproved(String agentName, AgentContext context, String approvalId) {
+        return runSingleAgentInternal(agentName, context, true);
+    }
+
+    private Mono<AgentResult> runSingleAgentInternal(
+            String agentName,
+            AgentContext context,
+            boolean approvalSatisfied
+    ) {
         ComputableGraph.Node node = new ComputableGraph.Node(agentName, agentName, Map.of(), List.of());
-        return startExecution(new ComputableGraph(List.of(node)), context, context.sessionId())
+        return startExecution(
+                new ComputableGraph(List.of(node)),
+                context,
+                singleAgentExecutionId(context),
+                approvalSatisfied
+        )
                 .filter(results -> !results.isEmpty())
                 .map(List::getFirst)
                 .switchIfEmpty(Mono.error(() -> new ProcessingException("Single agent " + agentName + " execution failed")));
+    }
+
+    private UUID singleAgentExecutionId(AgentContext context) {
+        if (context == null) {
+            return null;
+        }
+        Object correlation = context.payload().get(AssistantCorrelationContext.CONTEXT_KEY);
+        if (correlation instanceof AssistantCorrelationContext typedCorrelation) {
+            Object executionId = typedCorrelation.toTraceMap().get("executionId");
+            if (executionId instanceof UUID uuid) {
+                return uuid;
+            }
+            if (executionId instanceof String value) {
+                try {
+                    return UUID.fromString(value);
+                } catch (IllegalArgumentException ignored) {
+                    // Fall back to the legacy session-scoped execution coordinate below.
+                }
+            }
+        }
+        return context.sessionId();
     }
 
     @Transactional
@@ -84,7 +143,7 @@ public class AgentPipelineExecutionService {
                             .noneMatch(result -> "pipeline-cancellation".equals(result.agentName()))) {
                         state.getExecutionHistory().add(cancellationResult());
                     }
-                    return executionStateRepository.save(state);
+                    return saveState(state);
                 })
                 .then();
     }
@@ -96,37 +155,52 @@ public class AgentPipelineExecutionService {
                 .flatMap(state -> {
                     state.setStatus(ExecutionState.Status.RUNNING);
                     state.setResumedAfterApproval(true);
-                    return executionStateRepository.save(state)
+                    return saveState(state)
                             .flatMap(this::continueExecution);
                 })
                 .then();
     }
 
     private Mono<List<AgentResult>> startExecution(ComputableGraph graph, AgentContext initialContext, UUID sessionId) {
+        return startExecution(graph, initialContext, sessionId, false);
+    }
+
+    private Mono<List<AgentResult>> startExecution(
+            ComputableGraph graph,
+            AgentContext initialContext,
+            UUID sessionId,
+            boolean approvalSatisfied
+    ) {
         // Reuse the supplied sessionId for retries by replacing the previous execution state.
         if (sessionId != null) {
             return executionStateRepository.findById(sessionId)
                     .flatMap(existingState -> {
                         log.debug("Existing ExecutionState id={} found, replacing before retry", sessionId);
                         return executionStateRepository.delete(existingState)
-                                .then(createAndStartExecution(graph, initialContext, sessionId));
+                                .then(createAndStartExecution(graph, initialContext, sessionId, approvalSatisfied));
                     })
-                    .switchIfEmpty(createAndStartExecution(graph, initialContext, sessionId));
+                    .switchIfEmpty(createAndStartExecution(graph, initialContext, sessionId, approvalSatisfied));
         }
 
         // Without a sessionId, create a new execution state.
-        return createAndStartExecution(graph, initialContext, null);
+        return createAndStartExecution(graph, initialContext, null, approvalSatisfied);
     }
 
-    private Mono<List<AgentResult>> createAndStartExecution(ComputableGraph graph, AgentContext initialContext, UUID sessionId) {
+    private Mono<List<AgentResult>> createAndStartExecution(
+            ComputableGraph graph,
+            AgentContext initialContext,
+            UUID sessionId,
+            boolean approvalSatisfied
+    ) {
         OffsetDateTime now = OffsetDateTime.now();
         ComputableGraph scheduledGraph = graphScheduler.schedule(graph);
 
         ExecutionState.ExecutionStateBuilder builder = ExecutionState.builder()
                 .status(ExecutionState.Status.RUNNING)
                 .planSteps(scheduledGraph.nodes())
-                .accumulatedContext(new HashMap<>(initialContext.payload()))
+                .accumulatedContext(executionStateContextCodec.durableSnapshot(initialContext.payload()))
                 .currentStepIndex(0)
+                .resumedAfterApproval(approvalSatisfied)
                 .executionHistory(new ArrayList<>())
                 .createdAt(now)
                 .updatedAt(now);
@@ -166,12 +240,12 @@ public class AgentPipelineExecutionService {
                     List<ComputableGraph.Node> planSteps = state.getPlanSteps() == null ? List.of() : state.getPlanSteps();
                     if (state.getCurrentStepIndex() >= planSteps.size()) {
                         state.setStatus(ExecutionState.Status.COMPLETED);
-                        return executionStateRepository.save(state).map(this::historyWithPipelineTrace);
+                        return saveState(state).map(this::historyWithPipelineTrace);
                     }
 
                     ComputableGraph.Node node = planSteps.get(state.getCurrentStepIndex());
                     return stepProcessor.processStep(node, state)
-                            .flatMap(stepResult -> executionStateRepository.save(state)
+                            .flatMap(stepResult -> saveState(state)
                                     .thenReturn(stepResult))
                             .flatMap(stepResult -> {
                                 if (stepResult.replanRequested()) {
@@ -198,7 +272,7 @@ public class AgentPipelineExecutionService {
         state.setStatus(ExecutionState.Status.FAILED);
         state.getExecutionHistory().add(result);
         appendRecoveryEvent(state, "REPLAN_FAILED", Map.of("reason", message));
-        return executionStateRepository.save(state).map(this::historyWithPipelineTrace);
+        return saveState(state).map(this::historyWithPipelineTrace);
     }
 
     private Mono<List<AgentResult>> finalizeBatch(UUID executionId) {
@@ -212,7 +286,7 @@ public class AgentPipelineExecutionService {
                     List<ComputableGraph.Node> planSteps = state.getPlanSteps() == null ? List.of() : state.getPlanSteps();
                     if (state.getCurrentStepIndex() >= planSteps.size()) {
                         state.setStatus(ExecutionState.Status.COMPLETED);
-                        return executionStateRepository.save(state).map(this::historyWithPipelineTrace);
+                        return saveState(state).map(this::historyWithPipelineTrace);
                     }
                     return Mono.just(historyWithPipelineTrace(state));
                 });
@@ -314,6 +388,11 @@ public class AgentPipelineExecutionService {
             state.setAccumulatedContext(new HashMap<>());
         }
         return state.getAccumulatedContext();
+    }
+
+    private Mono<ExecutionState> saveState(ExecutionState state) {
+        state.setAccumulatedContext(executionStateContextCodec.durableSnapshot(state.getAccumulatedContext()));
+        return executionStateRepository.save(state);
     }
 
     private UUID extractSessionId(AgentContext context) {

@@ -7,9 +7,9 @@ import java.util.Map;
  * Типизированная модель трассы для одного вызова провайдера языковой модели.
  */
 record AgentRuntimeProviderUsageTraceDetails(
-        String source,
-        long promptTokens,
-        long completionTokens
+    String source,
+    long promptTokens,
+    long completionTokens
 ) {
 
     AgentRuntimeProviderUsageTraceDetails {
@@ -20,9 +20,9 @@ record AgentRuntimeProviderUsageTraceDetails(
 
     static AgentRuntimeProviderUsageTraceDetails from(AgentRuntimeProviderUsage usage) {
         return new AgentRuntimeProviderUsageTraceDetails(
-                usage.source(),
-                usage.promptTokens(),
-                usage.completionTokens()
+            usage.source(),
+            usage.promptTokens(),
+            usage.completionTokens()
         );
     }
 

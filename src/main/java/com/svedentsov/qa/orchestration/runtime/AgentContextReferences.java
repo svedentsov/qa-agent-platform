@@ -10,10 +10,10 @@ import java.util.Map;
  * траектория должны содержать ссылки и хеш набора, а не полный текст источников.</p>
  */
 public record AgentContextReferences(
-        List<AgentContextReference> references,
-        int referenceCount,
-        boolean rawContentIncluded,
-        String referenceSetHash
+    List<AgentContextReference> references,
+    int referenceCount,
+    boolean rawContentIncluded,
+    String referenceSetHash
 ) {
 
     public AgentContextReferences {

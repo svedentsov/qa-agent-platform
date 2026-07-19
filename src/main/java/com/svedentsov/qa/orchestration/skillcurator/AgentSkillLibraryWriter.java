@@ -47,32 +47,33 @@ public class AgentSkillLibraryWriter {
         }
         if (dryRun) {
             return Mono.just(new SkillWriteResult(
-                    proposal.targetSkillId(),
-                    proposal.targetSkillVersionId(),
-                    true,
-                    "dry_run_ok",
-                    Map.of("action", proposal.action().name())
+                proposal.targetSkillId(),
+                proposal.targetSkillVersionId(),
+                true,
+                "dry_run_ok",
+                Map.of("action", proposal.action().name())
             ));
         }
         return switch (proposal.action()) {
             case CREATE -> create(proposal);
             case UPDATE, MERGE -> updateOrMerge(proposal);
             case DEPRECATE -> deprecate(proposal);
-            case REJECT -> Mono.error(new ResponseStatusException(HttpStatus.CONFLICT, "Rejected action cannot be applied"));
+            case REJECT ->
+                Mono.error(new ResponseStatusException(HttpStatus.CONFLICT, "Rejected action cannot be applied"));
         };
     }
 
     private Mono<SkillWriteResult> create(AgentSkillProposal proposal) {
         String slug = validationService.slugify(proposal.title() + "-" + proposal.proposalId().toString().substring(0, 8));
         CreateSkillRequest request = new CreateSkillRequest(
-                slug,
-                proposal.title(),
-                proposal.summary(),
-                proposal.proposedSkillMd(),
-                List.of()
+            slug,
+            proposal.title(),
+            proposal.summary(),
+            proposal.proposedSkillMd(),
+            List.of()
         );
         return skillService.createSkill(request)
-                .map(detail -> result(detail, false, "created"));
+            .map(detail -> result(detail, false, "created"));
     }
 
     private Mono<SkillWriteResult> updateOrMerge(AgentSkillProposal proposal) {
@@ -81,20 +82,20 @@ public class AgentSkillLibraryWriter {
             return Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST, "Target skill is required"));
         }
         return skillService.getSkill(targetSkillId)
-                .flatMap(detail -> {
-                    assertTargetVersionUnchanged(proposal, detail);
-                    String current = detail.currentVersion() == null ? "" : detail.currentVersion().skillMd();
-                    String next = proposal.action() == ProposalAction.MERGE
-                            ? merge(current, proposal.proposedSkillMd(), proposal)
-                            : proposal.proposedSkillMd();
-                    CreateSkillVersionRequest request = new CreateSkillVersionRequest(
-                            next,
-                            List.of(),
-                            "Agent Skill Curator proposal " + proposal.proposalId()
-                    );
-                    return skillService.createVersion(targetSkillId, request);
-                })
-                .map(detail -> result(detail, false, proposal.action() == ProposalAction.MERGE ? "merged" : "updated"));
+            .flatMap(detail -> {
+                assertTargetVersionUnchanged(proposal, detail);
+                String current = detail.currentVersion() == null ? "" : detail.currentVersion().skillMd();
+                String next = proposal.action() == ProposalAction.MERGE
+                    ? merge(current, proposal.proposedSkillMd(), proposal)
+                    : proposal.proposedSkillMd();
+                CreateSkillVersionRequest request = new CreateSkillVersionRequest(
+                    next,
+                    List.of(),
+                    "Agent Skill Curator proposal " + proposal.proposalId()
+                );
+                return skillService.createVersion(targetSkillId, request);
+            })
+            .map(detail -> result(detail, false, proposal.action() == ProposalAction.MERGE ? "merged" : "updated"));
     }
 
     private Mono<SkillWriteResult> deprecate(AgentSkillProposal proposal) {
@@ -103,9 +104,9 @@ public class AgentSkillLibraryWriter {
             return Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST, "Target skill is required"));
         }
         return skillService.getSkill(targetSkillId)
-                .doOnNext(detail -> assertTargetVersionUnchanged(proposal, detail))
-                .then(skillService.archive(targetSkillId))
-                .thenReturn(new SkillWriteResult(targetSkillId, null, false, "deprecated", Map.of("action", "DEPRECATE")));
+            .doOnNext(detail -> assertTargetVersionUnchanged(proposal, detail))
+            .then(skillService.archive(targetSkillId))
+            .thenReturn(new SkillWriteResult(targetSkillId, null, false, "deprecated", Map.of("action", "DEPRECATE")));
     }
 
     private void assertTargetVersionUnchanged(AgentSkillProposal proposal, SkillDetailResponse detail) {
@@ -120,9 +121,9 @@ public class AgentSkillLibraryWriter {
         String safeCurrent = current == null ? "" : current.trim();
         String safeProposed = proposed == null ? "" : proposed.trim();
         return safeCurrent
-                + "\n\n---\n\n"
-                + "## Curator merge proposal " + proposal.proposalId() + "\n\n"
-                + safeProposed;
+            + "\n\n---\n\n"
+            + "## Curator merge proposal " + proposal.proposalId() + "\n\n"
+            + safeProposed;
     }
 
     private SkillWriteResult result(SkillDetailResponse detail, boolean dryRun, String action) {
@@ -135,11 +136,11 @@ public class AgentSkillLibraryWriter {
      * Хранит компактный набор данных Skill Write Result, передаваемый внутри контура куратора навыков агентов.
      */
     public record SkillWriteResult(
-            UUID skillId,
-            UUID skillVersionId,
-            boolean dryRun,
-            String action,
-            Map<String, Object> metadata
+        UUID skillId,
+        UUID skillVersionId,
+        boolean dryRun,
+        String action,
+        Map<String, Object> metadata
     ) {
         public SkillWriteResult {
             metadata = SkillCuratorCollections.metadata(metadata);

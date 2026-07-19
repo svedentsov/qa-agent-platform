@@ -1,22 +1,20 @@
 package com.svedentsov.qa.orchestration.runtime;
 
-import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeTaskTextArguments;
-
-import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
-
 import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeTaskTextArguments;
 
 /**
  * Нормализует текст и подзадачу для возврата результата фонового дочернего запуска в чат.
  */
 record AgentBackgroundChildResultReentryPayload(
-        AgentRuntimeDecision decision,
-        AgentRuntimeObservation observation
+    AgentRuntimeDecision decision,
+    AgentRuntimeObservation observation
 ) {
 
     static AgentBackgroundChildResultReentryPayload from(
-            AgentRuntimeDecision decision,
-            AgentRuntimeObservation observation
+        AgentRuntimeDecision decision,
+        AgentRuntimeObservation observation
     ) {
         return new AgentBackgroundChildResultReentryPayload(decision, observation);
     }
@@ -26,9 +24,9 @@ record AgentBackgroundChildResultReentryPayload(
             return "";
         }
         String summary = AgentRuntimeDecisionArgumentsSnapshot.firstNonBlank(
-                observation.summary(),
-                observation.messageContent(),
-                observation.plannerMessageContent()
+            observation.summary(),
+            observation.messageContent(),
+            observation.plannerMessageContent()
         );
         return switch (observation.status()) {
             case SUCCESS -> "Результат фоновой дочерней задачи: " + summary;
@@ -40,6 +38,6 @@ record AgentBackgroundChildResultReentryPayload(
 
     String subtask() {
         return AgentRuntimeTaskTextArguments.from(decision)
-                .subtaskTaskOrQuery(null, "Фоновая делегированная дочерняя задача.");
+            .subtaskTaskOrQuery(null, "Фоновая делегированная дочерняя задача.");
     }
 }

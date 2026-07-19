@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_USER_PROFILE, useUserStore } from '../../../../state/useUserStore';
 import { agentOpsGovernanceApi } from '../api/agentOpsGovernanceApi';
 import {
   useRawSignalDetail,
@@ -255,6 +256,12 @@ const renderPage = () => {
 };
 
 describe('RawSignalRegistryPage', () => {
+  beforeEach(() => useUserStore.setState({
+    user: DEFAULT_USER_PROFILE,
+    status: 'authenticated',
+    isAuthenticated: true,
+  }));
+
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();

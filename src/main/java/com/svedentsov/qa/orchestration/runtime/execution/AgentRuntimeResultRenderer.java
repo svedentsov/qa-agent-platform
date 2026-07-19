@@ -46,10 +46,71 @@ final class AgentRuntimeResultRenderer {
 
     static String summaryOrStatus(AgentResult result) {
         String primaryDetailsText = primaryDetailsText(result.details());
-        if (primaryDetailsText != null) {
-            return primaryDetailsText;
+        String primary = primaryDetailsText != null
+                ? primaryDetailsText
+                : AgentResultText.summaryOrStatus(result);
+        return appendGeneratedArtifact(primary, result);
+    }
+
+    private static String appendGeneratedArtifact(String primary, AgentResult result) {
+        RenderedArtifact artifact = generatedArtifact(result);
+        if (artifact == null) {
+            return primary;
         }
-        return AgentResultText.summaryOrStatus(result);
+        String code = artifact.code();
+        int longestBacktickRun = 0;
+        int currentBacktickRun = 0;
+        for (int index = 0; index < code.length(); index++) {
+            if (code.charAt(index) == '`') {
+                currentBacktickRun++;
+                longestBacktickRun = Math.max(longestBacktickRun, currentBacktickRun);
+            } else {
+                currentBacktickRun = 0;
+            }
+        }
+        String fence = "`".repeat(Math.max(3, longestBacktickRun + 1));
+        String separator = primary == null || primary.isBlank() ? "" : "\n\n";
+        String trailingNewline = code.endsWith("\n") ? "" : "\n";
+        return (primary == null ? "" : primary)
+                + separator + fence + artifact.language() + "\n"
+                + code + trailingNewline + fence;
+    }
+
+    private static RenderedArtifact generatedArtifact(AgentResult result) {
+        if (result == null || result.details() == null || result.details().isEmpty()) {
+            return null;
+        }
+        Map<String, Object> details = result.details();
+        for (String key : List.of("generatedTestCode", "generatedScript", "code")) {
+            String code = AgentRuntimeDecisionArgumentsSnapshot.stringValueOrNull(details.get(key));
+            if (!hasText(code)) {
+                continue;
+            }
+            String explicitLanguage = AgentRuntimeDecisionArgumentsSnapshot.stringValueOrNull(
+                    details.get("language")
+            );
+            String language;
+            if (hasText(explicitLanguage)) {
+                language = safeMarkdownLanguage(explicitLanguage);
+            } else if ("code".equals(key) && (details.containsKey("diagramType")
+                    || (result.agentName() != null && result.agentName().contains("mermaid")))) {
+                language = "mermaid";
+            } else if (!"code".equals(key)) {
+                language = "java";
+            } else {
+                language = "text";
+            }
+            return new RenderedArtifact(code, language);
+        }
+        return null;
+    }
+
+    private static String safeMarkdownLanguage(String language) {
+        String normalized = language == null ? "" : language.trim();
+        return normalized.matches("[A-Za-z0-9_+.#-]{1,32}") ? normalized : "text";
+    }
+
+    private record RenderedArtifact(String code, String language) {
     }
 
     private static List<AgentResult> userVisibleResults(List<AgentResult> results) {

@@ -1,5 +1,7 @@
 package com.svedentsov.qa.tms.api.controller;
 
+import com.svedentsov.qa.tms.infrastructure.security.CurrentUser;
+
 import com.svedentsov.qa.agent.AgentResult;
 import com.svedentsov.qa.tms.application.util.RequestValidationUtil;
 import com.svedentsov.qa.tms.api.dto.RequirementDto;
@@ -64,7 +66,7 @@ public class RequirementController {
     @Operation(summary = "Create a new requirement")
     public Mono<RequirementDto> createRequirement(
             @RequestBody RequirementDto dto,
-            @RequestHeader(value = "X-User-Id", required = true) String userId) {
+            @CurrentUser String userId) {
         return requirementService.createRequirement(dto, userId);
     }
 
@@ -73,7 +75,7 @@ public class RequirementController {
     public Mono<RequirementDto> updateRequirement(
             @PathVariable UUID id,
             @RequestBody RequirementDto dto,
-            @RequestHeader(value = "X-User-Id", required = true) String userId) {
+            @CurrentUser String userId) {
         return requirementService.updateRequirement(id, dto, userId);
     }
 
@@ -81,7 +83,7 @@ public class RequirementController {
     @Operation(summary = "Approve requirement")
     public Mono<RequirementDto> approveRequirement(
             @PathVariable UUID id,
-            @RequestHeader(value = "X-User-Id", required = true) String userId) {
+            @CurrentUser String userId) {
         return requirementService.approveRequirement(id, userId);
     }
 
@@ -249,7 +251,7 @@ public class RequirementController {
     @Operation(summary = "Create link between test case and requirement")
     public Mono<RequirementLinkDto> createLink(
             @RequestBody CreateLinkRequest request,
-            @RequestHeader(value = "X-User-Id", required = true) String userId) {
+            @CurrentUser String userId) {
         return requirementService.createLink(
                 request.requirementId(),
                 request.testCaseId(),

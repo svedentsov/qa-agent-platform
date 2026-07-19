@@ -1,8 +1,7 @@
 package com.svedentsov.qa.orchestration.runtime;
 
-import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
-
 import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
 
 /**
  * Формирует пользовательский финальный ответ из последнего наблюдения агентской среды.
@@ -52,9 +51,9 @@ final class AgentRuntimeObservationAnswerFormatter {
             return null;
         }
         return AgentRuntimeDecisionArgumentsSnapshot.firstNonBlank(
-                observation.plannerMessageContent(),
-                observation.messageContent(),
-                observation.summary()
+            observation.plannerMessageContent(),
+            observation.messageContent(),
+            observation.summary()
         );
     }
 
@@ -63,9 +62,9 @@ final class AgentRuntimeObservationAnswerFormatter {
             return null;
         }
         return AgentRuntimeDecisionArgumentsSnapshot.firstNonBlank(
-                observation.messageContent(),
-                observation.summary(),
-                observation.plannerMessageContent()
+            observation.messageContent(),
+            observation.summary(),
+            observation.plannerMessageContent()
         );
     }
 

@@ -146,7 +146,7 @@ class AgentRuntimeModeResolverTest {
                 .tag("source", AgentRuntimeModeSelectionSource.USER_REQUEST.name())
                 .tag("profile", CapabilityProfile.AGENT.name())
                 .tag("strict", "true")
-                .tag("fallback", "none")
+                .tag("fallback", "no")
                 .counter()
                 .count()).isEqualTo(1.0);
     }

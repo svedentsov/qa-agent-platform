@@ -1,6 +1,6 @@
 package com.svedentsov.qa.agent.selfmodification.tools;
 
-import com.svedentsov.qa.orchestration.runtime.AgentSafePathValidator;
+import com.svedentsov.qa.assistant.contract.AssistantSafePathPolicy;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import reactor.test.StepVerifier;
@@ -55,7 +55,7 @@ class CodePatcherTest {
 
     private CodePatcher codePatcher() throws ReflectiveOperationException, IOException {
         Files.createDirectories(projectRoot);
-        CodePatcher patcher = new CodePatcher(new AgentSafePathValidator());
+        CodePatcher patcher = new CodePatcher(new AssistantSafePathPolicy());
         setField(patcher, "projectBasePath", projectRoot.toString());
         setField(patcher, "backupDir", projectRoot.resolve("backups").toString());
         return patcher;

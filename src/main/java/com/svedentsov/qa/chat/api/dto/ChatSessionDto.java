@@ -26,6 +26,8 @@ public record ChatSessionDto(
 
         boolean pinned,
 
+        UUID activeBranchId,
+
         Map<String, String> activeBranches
 ) {
     public static ChatSessionDto fromEntity(ChatSession entity) {
@@ -50,6 +52,7 @@ public record ChatSessionDto(
                 content,
                 timestamp,
                 Boolean.TRUE.equals(entity.getPinned()),
+                entity.getActiveBranchId(),
                 branches
         );
     }
@@ -63,8 +66,13 @@ public record ChatSessionDto(
 
     @Schema(description = "DTO для выбора активной ветки")
     public record UpdateActiveBranchRequest(
-            @NotNull UUID parentMessageId,
+            UUID parentMessageId,
             @NotNull UUID activeChildId
+    ) {
+    }
+
+    public record ActiveBranchResponse(
+            @NotNull UUID activeBranchId
     ) {
     }
 

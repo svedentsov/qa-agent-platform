@@ -163,12 +163,17 @@ class AgentLearningCandidateServiceTest {
                         "Missing runtime mode candidate",
                         "Evidence exists, but mode metadata is absent.",
                         Map.of("evidenceRefs", java.util.List.of("trace:0")),
-                        Map.of("runtimeModeFingerprint", "")
+                        Map.of("runtimeModeFingerprint", ""),
+                        UUID.randomUUID(),
+                        "a".repeat(64),
+                        java.util.List.of(UUID.randomUUID())
                 )))
                 .assertNext(saved -> {
                     assertThat(saved.getStatus()).isEqualTo(AgentLearningCandidateStatus.DRAFT.name());
                     assertThat(saved.getGateVerdict()).isEqualTo(AgentLearningGateVerdict.NEEDS_REVIEW.name());
                     assertThat(saved.getRuntimeModeId()).isNull();
+                    assertThat(saved.getIntegrityStatus()).isEqualTo("VERIFIED_IMMUTABLE_EVIDENCE");
+                    assertThat(saved.getExcludedFromLearning()).isFalse();
                 })
                 .verifyComplete();
 

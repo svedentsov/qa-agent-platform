@@ -1,6 +1,7 @@
 import React, { FC } from 'react';
 import { FileText } from 'lucide-react';
 import { Message, SourceCitation } from '../../../types';
+import { abbreviatedIdentity, sourceCitationIdentity } from './sourceCitationIdentity';
 import styles from './Sources.module.css';
 
 interface SourcesProps {
@@ -17,12 +18,22 @@ const getScoreColor = (score?: number) => {
 
 const SourceCard: FC<{ source: SourceCitation; index: number; onClick: () => void; }> = ({ source, index, onClick }) => {
     const percentage = source.similarityScore ? Math.round(source.similarityScore * 100) : null;
+    const identity = sourceCitationIdentity(source);
+    const visibleVersion = abbreviatedIdentity(identity.versionId);
 
     return (
         <button
             onClick={onClick}
             className={styles.sourceCard}
             title="Нажмите, чтобы просмотреть полный текст"
+            aria-label={`Источник ${index + 1}: ${source.sourceName}${visibleVersion ? `, версия ${visibleVersion}` : ''}`}
+            data-testid={`chat-citation-${index}`}
+            data-citation-id={identity.citationId}
+            data-evidence-id={identity.evidenceId}
+            data-source-id={identity.sourceId}
+            data-version-id={identity.versionId}
+            data-content-hash={identity.contentHash}
+            data-chunk-id={source.chunkId}
         >
             <div className={styles.sourceHeader}>
               <div className={styles.sourceIndex}>{index + 1}</div>
@@ -40,6 +51,12 @@ const SourceCard: FC<{ source: SourceCitation; index: number; onClick: () => voi
                   </div>
               )}
             </div>
+            {(identity.sourceId || identity.versionId) && (
+              <div className={styles.sourceIdentity} aria-label="Координаты источника">
+                {identity.sourceId && <span>Источник {abbreviatedIdentity(identity.sourceId)}</span>}
+                {identity.versionId && <span>Версия {visibleVersion}</span>}
+              </div>
+            )}
             <p className={styles.sourceSnippet}>{source.textSnippet}</p>
         </button>
     );

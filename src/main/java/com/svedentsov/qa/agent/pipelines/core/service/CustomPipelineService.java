@@ -3,6 +3,7 @@ package com.svedentsov.qa.agent.pipelines.core.service;
 import com.svedentsov.qa.agent.pipelines.core.domain.CustomPipeline;
 import com.svedentsov.qa.agent.pipelines.core.repository.CustomPipelineRepository;
 import com.svedentsov.qa.agent.registry.AgentRegistryService;
+import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
@@ -25,25 +26,30 @@ public class CustomPipelineService {
 
     private final CustomPipelineRepository repository;
     private final AgentRegistryService agentRegistry;
+    private final SecurityContextAccessor securityContextAccessor;
 
     /**
      * Создать новый пайплайн.
      */
     public Mono<CustomPipeline> createPipeline(CustomPipeline pipeline) {
-        pipeline.setId(UUID.randomUUID());
-        pipeline.setCreatedAt(Instant.now());
-        pipeline.setUpdatedAt(Instant.now());
-        if (pipeline.getIsTemplate() == null) {
-            pipeline.setIsTemplate(false);
-        }
-
-        return repository.existsByName(pipeline.getName())
-                .flatMap(exists -> {
-                    if (exists) {
-                        return Mono.error(new IllegalArgumentException(
-                                "Пайплайн с именем '" + pipeline.getName() + "' уже существует"));
+        return securityContextAccessor.resolveActor(pipeline == null ? null : pipeline.getCreatedBy())
+                .flatMap(actor -> {
+                    pipeline.setId(UUID.randomUUID());
+                    pipeline.setCreatedBy(actor);
+                    pipeline.setCreatedAt(Instant.now());
+                    pipeline.setUpdatedAt(Instant.now());
+                    if (pipeline.getIsTemplate() == null) {
+                        pipeline.setIsTemplate(false);
                     }
-                    return validateAndSave(pipeline);
+
+                    return repository.existsByName(pipeline.getName())
+                            .flatMap(exists -> {
+                                if (exists) {
+                                    return Mono.error(new IllegalArgumentException(
+                                            "Пайплайн с именем '" + pipeline.getName() + "' уже существует"));
+                                }
+                                return validateAndSave(pipeline);
+                            });
                 });
     }
 
@@ -103,7 +109,8 @@ public class CustomPipelineService {
      * Создать пайплайн из шаблона.
      */
     public Mono<CustomPipeline> createFromTemplate(UUID templateId, String newName, String createdBy) {
-        return repository.findById(templateId)
+        return securityContextAccessor.resolveActor(createdBy)
+            .flatMap(actor -> repository.findById(templateId)
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Шаблон не найден")))
                 .flatMap(template -> {
                     CustomPipeline newPipeline = CustomPipeline.builder()
@@ -111,7 +118,7 @@ public class CustomPipelineService {
                             .name(newName)
                             .description(template.getDescription())
                             .stages(deepCopyStages(template.getStages()))
-                            .createdBy(createdBy)
+                            .createdBy(actor)
                             .isTemplate(false)
                             .tags(template.getTags())
                             .createdAt(Instant.now())
@@ -126,7 +133,7 @@ public class CustomPipelineService {
                                 }
                                 return repository.save(newPipeline);
                             });
-                });
+                }));
     }
 
     /**

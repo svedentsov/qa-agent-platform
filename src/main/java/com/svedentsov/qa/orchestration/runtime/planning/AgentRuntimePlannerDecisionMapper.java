@@ -3,10 +3,12 @@ package com.svedentsov.qa.orchestration.runtime.planning;
 import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
 import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
 import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionType;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeFinalAnswerArguments;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalog;
 import com.svedentsov.qa.orchestration.runtime.command.DeterministicCommandExtraction;
 
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -47,7 +49,27 @@ final class AgentRuntimePlannerDecisionMapper {
                             AgentRuntimePlannerDecisionRepairDetails.toolCallAsData(answer).toMap()
                     );
                 }
-                yield new AgentRuntimeDecision(AgentRuntimeDecisionType.FINAL_ANSWER, null, arguments, dto.rationale());
+                AgentRuntimeFinalAnswerArguments finalAnswerArguments;
+                try {
+                    finalAnswerArguments = AgentRuntimeFinalAnswerArguments.fromAnswer(
+                            answer,
+                            plannerArguments.finalAnswerUsedEvidenceIds()
+                    );
+                } catch (IllegalArgumentException error) {
+                    throw repair(
+                            "Planner returned an invalid used-evidence manifest for FINAL_ANSWER.",
+                            AgentRuntimePlannerDecisionRepairDetails.invalidUsedEvidenceManifest(arguments).toMap()
+                    );
+                }
+                Map<String, Object> canonicalArguments = new LinkedHashMap<>(arguments);
+                canonicalArguments.remove("used_evidence_ids");
+                canonicalArguments.putAll(finalAnswerArguments.toMap());
+                yield new AgentRuntimeDecision(
+                        AgentRuntimeDecisionType.FINAL_ANSWER,
+                        null,
+                        canonicalArguments,
+                        dto.rationale()
+                );
             }
             case CAPABILITY_SEARCH -> AgentRuntimeDecision.capabilitySearch(arguments, dto.rationale());
             case SESSION_SEARCH -> AgentRuntimeDecision.sessionSearch(arguments, dto.rationale());
@@ -93,7 +115,7 @@ final class AgentRuntimePlannerDecisionMapper {
             }
             case CALL_AGENT -> {
                 String target = normalized(dto.target());
-                if (!capabilityLookup.executableAgent(catalog, target)) {
+                if (!capabilityLookup.knownAgentTarget(catalog, target)) {
                     throw repair(
                             "Планировщик выбрал недоступного или невыполнимого агента: " + target,
                             AgentRuntimePlannerDecisionRepairDetails
@@ -105,7 +127,7 @@ final class AgentRuntimePlannerDecisionMapper {
             }
             case DELEGATE_TASK -> {
                 String target = normalized(dto.target());
-                if (!capabilityLookup.executableAgent(catalog, target)) {
+                if (!capabilityLookup.knownAgentTarget(catalog, target)) {
                     throw repair(
                             "Планировщик выбрал недоступного или невыполнимого подагента: " + target,
                             AgentRuntimePlannerDecisionRepairDetails
@@ -117,7 +139,7 @@ final class AgentRuntimePlannerDecisionMapper {
             }
             case CALL_PIPELINE -> {
                 String target = normalized(dto.target());
-                if (!capabilityLookup.executablePipeline(catalog, target)) {
+                if (!capabilityLookup.knownPipelineTarget(catalog, target)) {
                     throw repair(
                             "Планировщик выбрал недоступный или невыполнимый конвейер: " + target,
                             AgentRuntimePlannerDecisionRepairDetails
@@ -128,10 +150,16 @@ final class AgentRuntimePlannerDecisionMapper {
                 yield AgentRuntimeDecision.callPipeline(target, arguments, dto.rationale());
             }
             case CALL_RAG -> AgentRuntimeDecision.callRag(arguments, dto.rationale());
+            case SOURCE_LIST, SOURCE_RESOLVE, SOURCE_READ, SOURCE_SEARCH -> new AgentRuntimeDecision(
+                    type,
+                    type.name(),
+                    arguments,
+                    dto.rationale()
+            );
             case DETERMINISTIC_COMMAND -> {
                 try {
                     yield AgentRuntimeDecision.deterministicCommand(
-                            DeterministicCommandExtraction.fromMap(arguments),
+                            DeterministicCommandExtraction.fromMap(arguments).toMap(),
                             dto.rationale()
                     );
                 } catch (RuntimeException error) {
@@ -204,11 +232,7 @@ final class AgentRuntimePlannerDecisionMapper {
         }
         String normalized = value.toLowerCase(Locale.ROOT);
         boolean jsonLike = normalized.contains("{") || normalized.contains("[");
-        boolean toolCallLike = normalized.contains("tool_calls")
-                || normalized.contains("function_call")
-                || normalized.contains("\"function\"")
-                && normalized.contains("\"arguments\"");
-        return jsonLike && toolCallLike;
+        return jsonLike && AgentRuntimeProviderDecisionAdapter.containsSerializedToolCall(value);
     }
 
     private String normalized(String value) {

@@ -177,7 +177,7 @@ public final class AgentRuntimeDeterministicCommandExecutor {
         if (decision != null && decision.type() == AgentRuntimeDecisionType.DETERMINISTIC_COMMAND) {
             return decision;
         }
-        return AgentRuntimeDecision.deterministicCommand(command, decision == null ? null : decision.rationale());
+        return AgentRuntimeDecision.deterministicCommand(command.toMap(), decision == null ? null : decision.rationale());
     }
 
     private AgentCapability capability(DeterministicCommandExtraction command) {

@@ -31,7 +31,7 @@ class AgentRuntimeLogSanitizerTest {
 
         assertThat(summary)
                 .contains("IllegalStateException")
-                .contains(AgentRuntimeRedactor.REDACTED)
+                .contains("diagnostic=runtime-error-")
                 .doesNotContain("TOKEN_SECRET_LOG_20260630");
     }
 
@@ -39,7 +39,7 @@ class AgentRuntimeLogSanitizerTest {
     void usesExceptionTypeWhenMessageIsNull() {
         String summary = AgentRuntimeLogSanitizer.errorSummary(new IllegalStateException((String) null));
 
-        assertThat(summary).isEqualTo("IllegalStateException");
+        assertThat(summary).startsWith("IllegalStateException [diagnostic=runtime-error-");
     }
 
     @Test

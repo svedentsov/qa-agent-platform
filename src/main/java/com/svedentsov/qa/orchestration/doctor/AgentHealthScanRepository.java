@@ -10,6 +10,8 @@ import java.util.UUID;
  */
 public interface AgentHealthScanRepository extends ReactiveCrudRepository<AgentHealthScan, UUID> {
     Flux<AgentHealthScan> findAllByOrderByCreatedAtDesc();
+
     Flux<AgentHealthScan> findByAgentIdOrderByCreatedAtDesc(String agentId);
+
     Flux<AgentHealthScan> findByProjectIdOrderByCreatedAtDesc(String projectId);
 }

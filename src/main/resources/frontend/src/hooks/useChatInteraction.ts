@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { v4 as uuidv4 } from 'uuid';
@@ -10,121 +10,74 @@ import { useFileUpload } from '../features/knowledge/hooks/useFileUpload';
 import { cleanLlmResponse } from '../utils/formatters';
 import { sortChatSessionsByActivity } from '../features/chat/utils/chatSessionSorting';
 
-const hasIds = (ids?: string[]) => Array.isArray(ids) && ids.length > 0;
-const SOURCE_NAME_PATTERN = /[\p{L}\p{N}._-]+\.(?:txt|md|pdf|csv|json|docx?|xlsx?|ya?ml)/giu;
-
-const attachmentIds = (message: Message, type: 'FILE' | 'KNOWLEDGE') =>
-    message.attachments
-        ?.filter(attachment => attachment.type === type)
-        .map(attachment => attachment.id)
-        .filter(Boolean) ?? [];
-
-const sourceNames = (value?: string) => {
-    if (!value) {
-        return [];
-    }
-    SOURCE_NAME_PATTERN.lastIndex = 0;
-    return Array.from(value.matchAll(SOURCE_NAME_PATTERN))
-        .map(match => match[0]?.trim().toLowerCase())
-        .filter(Boolean);
-};
-
-const attachmentNames = (message: Message) =>
-    message.attachments
-        ?.map(attachment => attachment.name?.trim().toLowerCase())
-        .filter(Boolean) ?? [];
-
-const latestAgentSourceContext = (messages: Message[], query?: string) => {
-    const mentionedNames = sourceNames(query);
-    for (let index = messages.length - 1; index >= 0; index -= 1) {
-        const message = messages[index];
-        if (message.type !== 'user') {
-            continue;
-        }
-
-        const fileIds = hasIds(message.fileIds) ? message.fileIds : attachmentIds(message, 'FILE');
-        const knowledgePageIds = hasIds(message.knowledgePageIds) ? message.knowledgePageIds : attachmentIds(message, 'KNOWLEDGE');
-
-        if (hasIds(fileIds) || hasIds(knowledgePageIds)) {
-            if (mentionedNames.length > 0) {
-                const names = attachmentNames(message);
-                const matchesNamedSource = names.some(name => mentionedNames.includes(name));
-                if (!matchesNamedSource) {
-                    continue;
-                }
-            }
-            return {
-                fileIds: hasIds(fileIds) ? fileIds : undefined,
-                knowledgePageIds: hasIds(knowledgePageIds) ? knowledgePageIds : undefined,
-            };
-        }
-    }
-
-    return {};
-};
-
 const useFileAttachment = (sessionId: string) => {
-    const { uploadFilesAsync, isUploading } = useFileUpload();
+    const { uploads, uploadFilesAsync, dismissUpload, isUploading } = useFileUpload();
     const { toggleSelection, getSelectedIds } = useFileSelectionStore();
 
     const handleUploadAndAttach = useCallback((file: File) => {
-        const promise = uploadFilesAsync([file]).then(({ successful }) => {
+        const promise = uploadFilesAsync([file]).then(({ successful, failed = [] }) => {
             if (successful.length > 0) {
                 const uploadedFileId = successful[0].id;
                 if (!getSelectedIds(sessionId).has(uploadedFileId)) {
                     toggleSelection(sessionId, uploadedFileId);
                 }
             }
+            if (failed.length > 0) {
+                throw new Error(`Не удалось загрузить файл ${failed[0].name}`);
+            }
         });
 
-        toast.promise(promise, {
+        void toast.promise(promise, {
             loading: 'Загрузка файла...',
             success: 'Файл успешно загружен и прикреплен.',
-            error: 'Ошибка при загрузке файла.',
+            error: (error) => error instanceof Error ? error.message : 'Ошибка при загрузке файла.',
         });
     }, [getSelectedIds, uploadFilesAsync, sessionId, toggleSelection]);
 
-    return { handleUploadAndAttach, isUploading };
+    const uploadFailures = useMemo(() => uploads
+        .filter(upload => upload.status === 'error')
+        .map(upload => ({
+            id: upload.id,
+            fileName: upload.file.name,
+            error: upload.error || 'Не удалось загрузить файл',
+        })), [uploads]);
+
+    const handleRetryUpload = useCallback((uploadId: string) => {
+        const upload = uploads.find(candidate => candidate.id === uploadId);
+        if (!upload) return;
+        dismissUpload(uploadId);
+        handleUploadAndAttach(upload.file);
+    }, [dismissUpload, handleUploadAndAttach, uploads]);
+
+    return {
+        handleUploadAndAttach,
+        uploadFailures,
+        handleRetryUpload,
+        handleDismissUpload: dismissUpload,
+        isUploading,
+    };
 };
 
 const useMessageSender = (sessionId: string) => {
     const queryClient = useQueryClient();
-    const { startStream, stopStream, requestStreamStatus, requestStreamSteer, requestStreamControl } = useStreamManager();
-    const activateBranchInCache = useCallback((parentMessageId: string, childMessageId: string) => {
-        queryClient.setQueriesData<ChatSession[]>({ queryKey: ['chatSessions'] }, (oldSessions) =>
-            oldSessions?.map(session => {
-                if (session.sessionId !== sessionId) {
-                    return session;
-                }
-
-                return {
-                    ...session,
-                    activeBranches: {
-                        ...(session.activeBranches || {}),
-                        [parentMessageId]: childMessageId,
-                    },
-                };
-            }) ?? []
-        );
-    }, [queryClient, sessionId]);
+    const {
+        startStream,
+        resumePersistedStream,
+        stopStream,
+        requestStreamStatus,
+        requestStreamSteer,
+        requestStreamControl,
+    } = useStreamManager();
 
     const sendMessage = useCallback((inputText: string, fileIds?: string[], knowledgePageIds?: string[], promptUsages?: PromptUsage[], modelName?: string, interactionMode: ChatInteractionMode = 'AGENT', agentMentions?: ChatAgentMention[]) => {
         const historyBeforeSend = queryClient.getQueryData<Message[]>(['messages', sessionId]) || [];
-        const shouldInheritAgentSourceContext = interactionMode === 'AGENT'
-            && fileIds === undefined
-            && knowledgePageIds === undefined;
-        const inheritedSourceContext = shouldInheritAgentSourceContext
-            ? latestAgentSourceContext(historyBeforeSend, inputText)
-            : {};
-        const resolvedFileIds = hasIds(fileIds) ? fileIds : inheritedSourceContext.fileIds ?? fileIds;
-        const resolvedKnowledgePageIds = hasIds(knowledgePageIds) ? knowledgePageIds : inheritedSourceContext.knowledgePageIds ?? knowledgePageIds;
         const userMessage: Message = {
             id: uuidv4(),
             type: 'user',
             text: inputText,
             createdAt: new Date().toISOString(),
-            fileIds: resolvedFileIds,
-            knowledgePageIds: resolvedKnowledgePageIds,
+            fileIds,
+            knowledgePageIds,
             promptUsages,
             agentMentions,
             modelName,
@@ -160,7 +113,7 @@ const useMessageSender = (sessionId: string) => {
             return sortChatSessionsByActivity(updatedSessions);
         });
 
-        startStream(sessionId, inputText, assistantMessage.id, [...historyBeforeSend, userMessage], resolvedFileIds, resolvedKnowledgePageIds, undefined, promptUsages, modelName, interactionMode, agentMentions);
+        startStream(sessionId, inputText, assistantMessage.id, userMessage.id, [...historyBeforeSend, userMessage], fileIds, knowledgePageIds, undefined, promptUsages, modelName, interactionMode, agentMentions);
     }, [queryClient, sessionId, startStream]);
 
     const regenerateMessage = useCallback((messageToRegenerate: Message, currentMessages: Message[]) => {
@@ -208,35 +161,104 @@ const useMessageSender = (sessionId: string) => {
             createdAt: new Date().toISOString(),
         };
 
-        queryClient.setQueryData<Message[]>(['messages', sessionId], (old = []) => [...old, newAssistantMessage]);
-        if (parentMessageId) {
-            activateBranchInCache(parentMessageId, newAssistantMessage.id);
-        }
+        // A transport disconnect intentionally leaves a resumable descriptor. Once the user
+        // explicitly regenerates the same accepted USER turn, that detached descriptor is
+        // superseded and must not be auto-resumed when the fresh descriptor updates the store.
+        useStreamingStore.getState().discardDisconnectedDescriptorsForTurn(
+            sessionId,
+            userMessage.id,
+        );
 
+        // Optimistically project only the fork prefix plus the new answer. Persisted branch state
+        // still comes from the server; keeping old siblings here would make legacy activeBranches
+        // hide the streaming answer and would leak inactive descendants into the visible transcript.
+        queryClient.setQueryData<Message[]>(['messages', sessionId], [...historySlice, newAssistantMessage]);
         const modelName = userMessage.modelName ?? (messageToRegenerate.type === 'assistant' ? messageToRegenerate.generationStats?.model : undefined);
-        startStream(sessionId, userMessage.text, newAssistantMessage.id, historySlice, userMessage.fileIds, userMessage.knowledgePageIds, parentMessageId, userMessage.promptUsages, modelName, userMessage.interactionMode, userMessage.agentMentions);
-    }, [activateBranchInCache, queryClient, sessionId, startStream]);
+        // Regeneration must reproduce the immutable source fingerprint of the original USER turn.
+        // Fresh optimistic messages keep explicit ids; messages loaded from the server expose the
+        // same trusted ids as display attachments.
+        const fileIds = userMessage.fileIds
+            ?? userMessage.attachments?.filter(attachment => attachment.type === 'FILE').map(attachment => attachment.id);
+        const knowledgePageIds = userMessage.knowledgePageIds
+            ?? userMessage.attachments?.filter(attachment => attachment.type === 'KNOWLEDGE').map(attachment => attachment.id);
+        startStream(sessionId, userMessage.text, newAssistantMessage.id, newAssistantMessage.id, historySlice, fileIds, knowledgePageIds, parentMessageId, userMessage.promptUsages, modelName, userMessage.interactionMode, userMessage.agentMentions);
+    }, [queryClient, sessionId, startStream]);
 
-    return { sendMessage, regenerateMessage, stopStream, requestStreamStatus, requestStreamSteer, requestStreamControl };
+    return {
+        sendMessage,
+        regenerateMessage,
+        resumePersistedStream,
+        stopStream,
+        requestStreamStatus,
+        requestStreamSteer,
+        requestStreamControl,
+    };
 };
 
 export function useChatInteraction(sessionId: string, messages: Message[]) {
     const queryClient = useQueryClient();
-    const { sendMessage, regenerateMessage, stopStream, requestStreamStatus, requestStreamSteer, requestStreamControl } = useMessageSender(sessionId);
-    const { handleUploadAndAttach, isUploading } = useFileAttachment(sessionId);
+    const {
+        sendMessage,
+        regenerateMessage,
+        resumePersistedStream,
+        stopStream,
+        requestStreamStatus,
+        requestStreamSteer,
+        requestStreamControl,
+    } = useMessageSender(sessionId);
+    const {
+        handleUploadAndAttach,
+        uploadFailures,
+        handleRetryUpload,
+        handleDismissUpload,
+        isUploading,
+    } = useFileAttachment(sessionId);
     const activeStreams = useStreamingStore((state) => state.activeStreams);
+    const streamDescriptors = useStreamingStore((state) => state.streamDescriptors);
 
-    const isStreaming = useMemo(() => {
-        return messages.some(m => m.isStreaming && activeStreams.has(m.id));
-    }, [messages, activeStreams]);
+    useEffect(() => {
+        for (const descriptor of streamDescriptors.values()) {
+            if (
+                descriptor.sessionId !== sessionId
+                || descriptor.terminal
+                || descriptor.recoveryReason
+                || useStreamingStore.getState().abortControllers.has(descriptor.assistantMessageId)
+            ) {
+                continue;
+            }
+            queryClient.setQueryData<Message[]>(['messages', sessionId], (current = []) => {
+                if (current.some(message => message.id === descriptor.assistantMessageId)) return current;
+                const draft = descriptor.assistantDraft ?? {
+                    id: descriptor.assistantMessageId,
+                    type: 'assistant' as const,
+                    text: '',
+                    createdAt: descriptor.updatedAt,
+                    isStreaming: true,
+                    parentId: descriptor.command.parentMessageId,
+                    interactionMode: descriptor.command.interactionMode,
+                };
+                return [...current, { ...draft, isStreaming: true }];
+            });
+            void resumePersistedStream(descriptor.assistantMessageId);
+        }
+    }, [queryClient, resumePersistedStream, sessionId, streamDescriptors]);
+
+    const isStreaming = useMemo(() => Array.from(activeStreams.values())
+        .some(stream => stream.sessionId === sessionId), [activeStreams, sessionId]);
 
     const getActiveStreamingMessageId = useCallback(() => {
-        const streamingMessage = messages.find(m => m.isStreaming && activeStreams.has(m.id));
+        const streamingMessage = messages.find(message => {
+            const stream = activeStreams.get(message.id);
+            return message.isStreaming && stream?.sessionId === sessionId;
+        });
         if (streamingMessage) {
             return streamingMessage.id;
         }
-        return Array.from(activeStreams.keys()).at(-1) ?? null;
-    }, [messages, activeStreams]);
+        return Array.from(activeStreams.entries())
+            .filter(([, stream]) => stream.sessionId === sessionId)
+            .map(([assistantMessageId]) => assistantMessageId)
+            .at(-1) ?? null;
+    }, [messages, activeStreams, sessionId]);
 
     const handleRegenerate = useCallback((message: Message) => {
         const currentMessages = queryClient.getQueryData<Message[]>(['messages', sessionId]) || [];
@@ -284,6 +306,9 @@ export function useChatInteraction(sessionId: string, messages: Message[]) {
         handleCancelRuntime: () => handleRuntimeControl('CANCEL'),
         handleResumeRuntime: () => handleRuntimeControl('RESUME'),
         handleUploadAndAttach,
+        uploadFailures,
+        handleRetryUpload,
+        handleDismissUpload,
         stopStream,
         isStreaming,
         isUploading,

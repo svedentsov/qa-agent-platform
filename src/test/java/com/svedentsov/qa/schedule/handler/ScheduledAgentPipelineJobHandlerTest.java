@@ -1,6 +1,7 @@
 package com.svedentsov.qa.schedule.handler;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.svedentsov.qa.orchestration.runtime.OrchestrationBackgroundProcessSupervisor;
 import com.svedentsov.qa.agent.AgentContext;
 import com.svedentsov.qa.agent.AgentPipelineExecutionService;
 import com.svedentsov.qa.agent.AgentResult;
@@ -36,7 +37,10 @@ class ScheduledAgentPipelineJobHandlerTest {
 
     @BeforeEach
     void setUp() {
-        handler = new ScheduledAgentPipelineJobHandler(orchestratorService, new ObjectMapper());
+        handler = new ScheduledAgentPipelineJobHandler(
+                orchestratorService,
+                new ObjectMapper(),
+                new OrchestrationBackgroundProcessSupervisor());
     }
 
     @Test

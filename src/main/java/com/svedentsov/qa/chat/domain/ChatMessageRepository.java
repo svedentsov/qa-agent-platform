@@ -17,21 +17,21 @@ import java.util.UUID;
 public interface ChatMessageRepository extends ReactiveCrudRepository<ChatMessage, UUID> {
 
     @ResilientDatabaseOperation
-    @Query("SELECT * FROM (SELECT * FROM chat_messages WHERE session_id = :sessionId ORDER BY created_at DESC LIMIT :limit) AS recent_messages ORDER BY created_at ASC")
+    @Query("SELECT * FROM (SELECT * FROM agent_active_chat_messages WHERE session_id = :sessionId ORDER BY created_at DESC LIMIT :limit) AS recent_messages ORDER BY created_at ASC")
     Flux<ChatMessage> findRecentMessages(UUID sessionId, int limit);
 
     @ResilientDatabaseOperation
-    @Query("SELECT * FROM chat_messages WHERE session_id = :sessionId AND created_at < :before ORDER BY created_at DESC LIMIT :limit")
+    @Query("SELECT * FROM agent_active_chat_messages WHERE session_id = :sessionId AND created_at < :before ORDER BY created_at DESC LIMIT :limit")
     Flux<ChatMessage> findBySessionIdAndCreatedAtBefore(UUID sessionId, OffsetDateTime before, int limit);
 
     @ResilientDatabaseOperation
-    @Query("SELECT * FROM chat_messages WHERE session_id = :sessionId ORDER BY created_at DESC LIMIT :limit")
+    @Query("SELECT * FROM agent_active_chat_messages WHERE session_id = :sessionId ORDER BY created_at DESC LIMIT :limit")
     Flux<ChatMessage> findLatestBySessionId(UUID sessionId, int limit);
 
     @ResilientDatabaseOperation
     @Query("""
             SELECT *
-            FROM chat_messages
+            FROM agent_active_chat_messages
             WHERE session_id = :sessionId
               AND content_tsv @@ websearch_to_tsquery('public.russian_nostop', :query)
             ORDER BY ts_rank_cd(content_tsv, websearch_to_tsquery('public.russian_nostop', :query)) DESC,
@@ -41,6 +41,7 @@ public interface ChatMessageRepository extends ReactiveCrudRepository<ChatMessag
     Flux<ChatMessage> searchBySessionId(UUID sessionId, String query, int limit);
 
     @ResilientDatabaseOperation
+    @Query("SELECT * FROM agent_active_chat_messages WHERE session_id = :sessionId ORDER BY created_at DESC LIMIT 1")
     Mono<ChatMessage> findTopBySessionIdOrderByCreatedAtDesc(UUID sessionId);
 
     @ResilientDatabaseOperation
@@ -57,6 +58,14 @@ public interface ChatMessageRepository extends ReactiveCrudRepository<ChatMessag
 
     @ResilientDatabaseOperation
     Flux<ChatMessage> findByParentId(UUID parentId);
+
+    /**
+     * Loads only the immediate assistant alternatives for user turns that are already present in
+     * the active transcript. These rows are selector metadata for the chat UI; descendants from an
+     * inactive branch remain excluded by {@code agent_active_chat_messages}.
+     */
+    @ResilientDatabaseOperation
+    Flux<ChatMessage> findBySessionIdAndParentIdIn(UUID sessionId, Collection<UUID> parentIds);
 
     @ResilientDatabaseOperation
     Mono<Void> deleteAllByIdIn(Collection<UUID> ids);

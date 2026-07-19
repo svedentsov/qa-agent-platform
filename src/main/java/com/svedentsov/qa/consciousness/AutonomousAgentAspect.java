@@ -28,30 +28,26 @@ public class AutonomousAgentAspect {
             @SuppressWarnings("unchecked")
             Mono<AgentResult> resultMono = (Mono<AgentResult>) returnValue;
             return resultMono
-                    .doOnSuccess(result -> {
-                        if (result == null) {
-                            log.warn("Агент {} вернул null результат", agentName);
-                            return;
-                        }
+                    .flatMap(result -> {
                         CoreEmotionStateService.EmotionEvent event;
                         if (result.status() == AgentResult.Status.SUCCESS) {
                             event = CoreEmotionStateService.EmotionEvent.AGENT_SUCCESS;
                         } else {
                             event = CoreEmotionStateService.EmotionEvent.AGENT_FAILURE;
                         }
-                        emotionStateService.recordEvent(event, agentName, result.details())
-                                .subscribe(
-                                        null,
-                                        error -> log.warn("Не удалось обновить эмоциональное состояние после агента {}", agentName, error)
-                                );
+                        return emotionStateService.recordEvent(event, agentName, result.details())
+                                .thenReturn(result);
                     })
-                    .doOnError(error -> {
-                        emotionStateService.recordEvent(
+                    .onErrorResume(error -> emotionStateService.recordEvent(
                                 CoreEmotionStateService.EmotionEvent.AGENT_FAILURE,
                                 agentName,
                                 Map.of("error", error.getMessage() != null ? error.getMessage() : "Неизвестная ошибка")
-                        ).subscribe();
-                    });
+                        )
+                        .onErrorResume(recordError -> {
+                            error.addSuppressed(recordError);
+                            return Mono.empty();
+                        })
+                        .then(Mono.error(error)));
         }
         return returnValue;
     }

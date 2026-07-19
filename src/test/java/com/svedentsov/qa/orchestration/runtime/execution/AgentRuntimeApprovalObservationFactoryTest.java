@@ -18,6 +18,8 @@ import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalog
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityType;
 import com.svedentsov.qa.orchestration.runtime.capability.CapabilityAvailability;
 import com.svedentsov.qa.orchestration.runtime.mode.AgentRuntimeModeMetrics;
+import com.svedentsov.qa.orchestration.determinism.SystemOrchestrationIdSource;
+import com.svedentsov.qa.orchestration.determinism.SystemOrchestrationTimeSource;
 import com.svedentsov.qa.orchestration.runtime.mode.AgentRuntimeModeRegistry;
 import com.svedentsov.qa.orchestration.runtime.mode.AgentRuntimeModeSpec;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -35,8 +37,12 @@ class AgentRuntimeApprovalObservationFactoryTest {
     @Test
     void recordsApprovalRequiredRuntimeModeMetric() {
         SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
-        AgentRuntimeApprovalObservationFactory factory = new AgentRuntimeApprovalObservationFactory(null);
-        factory.configureRuntimeModeMetrics(new AgentRuntimeModeMetrics(meterRegistry));
+        AgentRuntimeApprovalObservationFactory factory = new AgentRuntimeApprovalObservationFactory(
+                null,
+                new AgentRuntimeModeMetrics(meterRegistry),
+                new SystemOrchestrationTimeSource(),
+                new SystemOrchestrationIdSource()
+        );
         AgentRuntimeModeSpec mode = new AgentRuntimeModeRegistry().required(AgentRuntimeModeRegistry.AGENT_DEFAULT);
         AgentCapability capability = capability();
         AgentRuntimeDecision decision = AgentRuntimeDecision.callAgent(

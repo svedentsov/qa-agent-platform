@@ -54,7 +54,7 @@ class AgentRuntimeDeterministicCommandExecutorTest {
         );
         DeterministicCommandExtraction command = scheduleCommand();
 
-        StepVerifier.create(executor.execute(AgentRuntimeDecision.deterministicCommand(command, "update cron"), null, UUID.randomUUID()))
+        StepVerifier.create(executor.execute(AgentRuntimeDecision.deterministicCommand(command.toMap(), "update cron"), null, UUID.randomUUID()))
                 .assertNext(observation -> {
                     assertThat(observation.status()).isEqualTo(AgentRuntimeObservation.Status.PENDING_APPROVAL);
                     assertThat(observation.details()).containsEntry("approvalId", "approval-1");
@@ -95,7 +95,7 @@ class AgentRuntimeDeterministicCommandExecutorTest {
         DeterministicCommandExtraction command = scheduleCommand();
 
         StepVerifier.create(executor.executeApproved(
-                        AgentRuntimeDecision.deterministicCommand(command, "update cron"),
+                        AgentRuntimeDecision.deterministicCommand(command.toMap(), "update cron"),
                         null,
                         UUID.randomUUID(),
                         "approval-42"
@@ -171,7 +171,7 @@ class AgentRuntimeDeterministicCommandExecutorTest {
         );
 
         StepVerifier.create(executor.execute(AgentRuntimeDecision.deterministicCommand(
-                        tmsCreateCommandWithoutProject(),
+                        tmsCreateCommandWithoutProject().toMap(),
                         "create test case"
                 ), null, UUID.randomUUID()))
                 .assertNext(observation -> {

@@ -10,12 +10,18 @@ import { useStreamManager } from './useStreamManager';
 
 const mocks = vi.hoisted(() => ({
   streamChatResponse: vi.fn(),
+  cancelAssistantStream: vi.fn(),
   sendAgentRuntimeControlCommand: vi.fn(),
   toastError: vi.fn(),
+  CursorExpiredError: class AssistantStreamCursorExpiredError extends Error {},
+  ProtocolError: class AssistantStreamProtocolError extends Error {},
 }));
 
 vi.mock('../api', () => ({
+  AssistantStreamCursorExpiredError: mocks.CursorExpiredError,
+  AssistantStreamProtocolError: mocks.ProtocolError,
   api: {
+    cancelAssistantStream: mocks.cancelAssistantStream,
     sendAgentRuntimeControlCommand: mocks.sendAgentRuntimeControlCommand,
   },
   streamChatResponse: mocks.streamChatResponse,
@@ -43,6 +49,7 @@ describe('useStreamManager', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.clearAllMocks();
+    mocks.cancelAssistantStream.mockResolvedValue(undefined);
     mocks.sendAgentRuntimeControlCommand.mockResolvedValue({
       type: 'INTERRUPT',
       accepted: true,
@@ -53,7 +60,9 @@ describe('useStreamManager', () => {
     useStreamingStore.setState({
       activeStreams: new Map(),
       abortControllers: new Map(),
+      streamDescriptors: new Map(),
     });
+    window.sessionStorage.clear();
     useSessionStore.setState({
       currentSessionId: 'session-1',
       lastActiveSessionId: 'session-1',
@@ -67,7 +76,143 @@ describe('useStreamManager', () => {
     vi.useRealTimers();
   });
 
-  it('keeps already streamed text locally and does not refetch messages after aborting generation', async () => {
+  it('persists canonical failed outcome metadata only after the terminal event is applied', async () => {
+    const queryClient = new QueryClient({defaultOptions: {queries: {retry: false}}});
+    queryClient.setQueryData<Message[]>(['messages', 'session-1'], [{
+      id: 'assistant-terminal',
+      type: 'assistant',
+      text: '',
+      createdAt: '2026-07-11T10:00:00.000Z',
+      isStreaming: true,
+    }]);
+    mocks.streamChatResponse.mockImplementation(async function* (...args: unknown[]) {
+      const options = args[12] as {
+        onEventApplied: (metadata: Record<string, unknown>) => void;
+      };
+      yield {type: 'content', text: 'partial'};
+      options.onEventApplied({
+        eventId: 'dddddddd-dddd-4ddd-8ddd-000000000001',
+        sequence: 0,
+        runId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+        sessionId: 'session-1',
+        correlationId: 'client-terminal',
+        eventType: 'content',
+        occurredAt: '2026-07-11T10:00:00.000Z',
+        terminal: false,
+      });
+      yield {
+        type: 'error',
+        message: 'Provider failed safely',
+        outcome: 'PROVIDER_ERROR',
+        errorCode: 'PROVIDER_FAILURE',
+        diagnosticReference: 'diag-safe-1',
+      };
+      options.onEventApplied({
+        eventId: 'dddddddd-dddd-4ddd-8ddd-000000000002',
+        sequence: 1,
+        runId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+        sessionId: 'session-1',
+        correlationId: 'client-terminal',
+        eventType: 'failed',
+        occurredAt: '2026-07-11T10:00:01.000Z',
+        terminal: true,
+      });
+    });
+
+    const {result} = renderHook(() => useStreamManager(), {wrapper: createWrapper(queryClient)});
+    await act(async () => {
+      await result.current.startStream(
+        'session-1', 'question', 'assistant-terminal', 'client-terminal', [],
+      );
+    });
+
+    expect(queryClient.getQueryData<Message[]>(['messages', 'session-1'])?.[0]).toMatchObject({
+      text: 'partial',
+      error: 'Provider failed safely',
+      assistantOutcome: 'PROVIDER_ERROR',
+      errorCode: 'PROVIDER_FAILURE',
+      errorDiagnosticReference: 'diag-safe-1',
+    });
+    expect(useStreamingStore.getState().streamDescriptors.get('assistant-terminal')).toMatchObject({
+      lastAppliedSequence: 1,
+      terminal: true,
+      terminalOutcome: 'PROVIDER_ERROR',
+      terminalErrorCode: 'PROVIDER_FAILURE',
+    });
+  });
+
+  it('shows a controlled recovery message when the backend disconnects mid-stream', async () => {
+    const queryClient = new QueryClient({defaultOptions: {queries: {retry: false}}});
+    queryClient.setQueryData<Message[]>(['messages', 'session-1'], [{
+      id: 'assistant-disconnected',
+      type: 'assistant',
+      text: '',
+      createdAt: '2026-07-19T00:00:00.000Z',
+      isStreaming: true,
+      interactionMode: 'AGENT',
+    }]);
+    mocks.streamChatResponse.mockImplementation(async function* () {
+      throw new TypeError('Failed to fetch');
+    });
+
+    const {result} = renderHook(() => useStreamManager(), {wrapper: createWrapper(queryClient)});
+    await act(async () => {
+      await result.current.startStream(
+        'session-1',
+        'long running request',
+        'assistant-disconnected',
+        'client-disconnected',
+        [],
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        'AGENT',
+      );
+    });
+
+    const recoveryMessage = 'Соединение с сервером прервано. После восстановления сервиса обновите страницу или повторите запрос.';
+    expect(mocks.toastError).toHaveBeenCalledWith(recoveryMessage);
+    expect(queryClient.getQueryData<Message[]>(['messages', 'session-1'])?.[0]).toMatchObject({
+      id: 'assistant-disconnected',
+      error: recoveryMessage,
+      isStreaming: false,
+    });
+    expect(useStreamingStore.getState().activeStreams.has('assistant-disconnected')).toBe(false);
+  });
+
+  it('marks an expired cursor for canonical refetch instead of silently restarting the turn', async () => {
+    const queryClient = new QueryClient({defaultOptions: {queries: {retry: false}}});
+    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
+    queryClient.setQueryData<Message[]>(['messages', 'session-1'], [{
+      id: 'assistant-expired',
+      type: 'assistant',
+      text: 'durable prefix',
+      createdAt: '2026-07-11T10:00:00.000Z',
+      isStreaming: true,
+    }]);
+    mocks.streamChatResponse.mockImplementation(async function* () {
+      throw new mocks.CursorExpiredError('cursor expired');
+    });
+
+    const {result} = renderHook(() => useStreamManager(), {wrapper: createWrapper(queryClient)});
+    await act(async () => {
+      await result.current.startStream(
+        'session-1', 'question', 'assistant-expired', 'stable-client-turn', [],
+      );
+    });
+
+    expect(useStreamingStore.getState().streamDescriptors.get('assistant-expired')).toMatchObject({
+      recoveryReason: 'CURSOR_EXPIRED',
+      terminal: false,
+      command: {clientTurnId: 'stable-client-turn'},
+    });
+    expect(invalidateSpy).toHaveBeenCalledWith({queryKey: ['messages', 'session-1']});
+    expect(invalidateSpy).toHaveBeenCalledWith({queryKey: ['chatSessions']});
+  });
+
+  it('keeps already streamed text locally and reconciles it after durable cancellation', async () => {
     const queryClient = new QueryClient({
       defaultOptions: {
         queries: {
@@ -88,6 +233,7 @@ describe('useStreamManager', () => {
     mocks.streamChatResponse.mockImplementation(async function* (
       _query: string,
       _sessionId: string,
+      _clientTurnId: string,
       signal: AbortSignal,
     ) {
       yield { type: 'content', text: 'partial answer' };
@@ -110,6 +256,7 @@ describe('useStreamManager', () => {
         'session-1',
         'question',
         'assistant-1',
+        'client-turn-1',
         [],
       );
     });
@@ -120,6 +267,7 @@ describe('useStreamManager', () => {
 
     expect(useStreamingStore.getState().activeStreams.get('assistant-1')?.text)
       .toBe('partial answer');
+    expect(mocks.streamChatResponse.mock.calls[0][2]).toBe('client-turn-1');
 
     act(() => {
       result.current.stopStream('assistant-1');
@@ -140,15 +288,17 @@ describe('useStreamManager', () => {
         isStreaming: false,
       });
 
-    expect(invalidateSpy).not.toHaveBeenCalled();
+    expect(invalidateSpy).toHaveBeenCalledWith({queryKey: ['messages', 'session-1']});
+    expect(invalidateSpy).toHaveBeenCalledWith({queryKey: ['chatSessions']});
+    expect(invalidateSpy).toHaveBeenCalledTimes(2);
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2500);
     });
-    expect(invalidateSpy).not.toHaveBeenCalled();
+    expect(invalidateSpy).toHaveBeenCalledTimes(2);
   });
 
-  it('sends an agent runtime interrupt command when stopping a stream with a task id', async () => {
+  it('sends an owner-bound durable cancellation when stopping a stream', async () => {
     const queryClient = new QueryClient({
       defaultOptions: {
         queries: {
@@ -168,6 +318,7 @@ describe('useStreamManager', () => {
     mocks.streamChatResponse.mockImplementation(async function* (
       _query: string,
       _sessionId: string,
+      _clientTurnId: string,
       signal: AbortSignal,
     ) {
       yield { type: 'task_started', taskId: 'task-control-1' };
@@ -190,6 +341,7 @@ describe('useStreamManager', () => {
         'session-1',
         'question',
         'assistant-control',
+        'client-turn-control',
         [],
       );
     });
@@ -206,16 +358,14 @@ describe('useStreamManager', () => {
       await streamPromise;
     });
 
-    expect(mocks.sendAgentRuntimeControlCommand).toHaveBeenCalledWith({
-      type: 'INTERRUPT',
-      taskId: 'task-control-1',
+    expect(mocks.cancelAssistantStream).toHaveBeenCalledWith({
+      clientTurnId: 'client-turn-control',
       sessionId: 'session-1',
-      message: 'Пользователь остановил генерацию из чата.',
-      requestedAt: expect.any(String),
     });
+    expect(mocks.sendAgentRuntimeControlCommand).not.toHaveBeenCalled();
   });
 
-  it('waits for the runtime interrupt command before aborting the stream', async () => {
+  it('aborts the stream immediately while the runtime interrupt command remains in flight', async () => {
     const queryClient = new QueryClient({
       defaultOptions: {
         queries: {
@@ -231,21 +381,19 @@ describe('useStreamManager', () => {
       isStreaming: true,
     };
     let abortSeen = false;
-    let resolveControl!: () => void;
+    let resolveCancellation!: () => void;
 
     queryClient.setQueryData<Message[]>(['messages', 'session-1'], [assistantMessage]);
-    mocks.sendAgentRuntimeControlCommand.mockImplementationOnce(() => new Promise((resolve) => {
-      resolveControl = () => resolve({
-        type: 'INTERRUPT',
-        accepted: true,
-        status: 'CANCELLED',
-        message: 'Запрошено прерывание выполнения агентского режима.',
-        handledAt: '2026-06-27T00:00:00.000Z',
+    mocks.cancelAssistantStream.mockImplementationOnce(() => {
+      expect(abortSeen).toBe(true);
+      return new Promise<void>((resolve) => {
+        resolveCancellation = resolve;
       });
-    }));
+    });
     mocks.streamChatResponse.mockImplementation(async function* (
       _query: string,
       _sessionId: string,
+      _clientTurnId: string,
       signal: AbortSignal,
     ) {
       yield { type: 'task_started', taskId: 'task-control-order-1' };
@@ -267,6 +415,7 @@ describe('useStreamManager', () => {
         'session-1',
         'question',
         'assistant-control-order',
+        'client-turn-control-order',
         [],
       );
     });
@@ -282,23 +431,65 @@ describe('useStreamManager', () => {
     await act(async () => {
       await Promise.resolve();
     });
-    expect(mocks.sendAgentRuntimeControlCommand).toHaveBeenCalledWith(expect.objectContaining({
-      type: 'INTERRUPT',
-      taskId: 'task-control-order-1',
+    expect(mocks.cancelAssistantStream).toHaveBeenCalledWith({
+      clientTurnId: 'client-turn-control-order',
       sessionId: 'session-1',
-    }));
-    expect(abortSeen).toBe(false);
+    });
+    expect(abortSeen).toBe(true);
+    await act(async () => {
+      await streamPromise;
+    });
+    expect(useStreamingStore.getState().activeStreams.has('assistant-control-order')).toBe(false);
+    expect(useStreamingStore.getState().streamDescriptors.has('assistant-control-order')).toBe(false);
+    expect(window.sessionStorage.getItem('qa.assistant.stream-descriptors.v1')).toBe('[]');
 
     await act(async () => {
-      resolveControl();
+      resolveCancellation();
       await Promise.resolve();
     });
+  });
+
+  it('requests durable cancellation by client turn even before task_started arrives', async () => {
+    const queryClient = new QueryClient({defaultOptions: {queries: {retry: false}}});
+    queryClient.setQueryData<Message[]>(['messages', 'session-1'], [{
+      id: 'assistant-early-stop',
+      type: 'assistant',
+      text: '',
+      createdAt: '2026-07-18T10:00:00.000Z',
+      isStreaming: true,
+    }]);
+    mocks.streamChatResponse.mockImplementation(async function* (
+      _query: string,
+      _sessionId: string,
+      _clientTurnId: string,
+      signal: AbortSignal,
+    ) {
+      await new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(createAbortError()), {once: true});
+      });
+    });
+
+    const {result} = renderHook(() => useStreamManager(), {wrapper: createWrapper(queryClient)});
+    let streamPromise!: Promise<void>;
+    act(() => {
+      streamPromise = result.current.startStream(
+        'session-1',
+        'question',
+        'assistant-early-stop',
+        'client-turn-early-stop',
+        [],
+      );
+      result.current.stopStream('assistant-early-stop');
+    });
+
     await act(async () => {
       await streamPromise;
     });
 
-    expect(abortSeen).toBe(true);
-    expect(useStreamingStore.getState().activeStreams.has('assistant-control-order')).toBe(false);
+    expect(mocks.cancelAssistantStream).toHaveBeenCalledWith({
+      clientTurnId: 'client-turn-early-stop',
+      sessionId: 'session-1',
+    });
   });
 
   it('requests backend runtime status and updates the active stream status text', async () => {
@@ -608,6 +799,7 @@ describe('useStreamManager', () => {
         'session-1',
         'question',
         'assistant-trace',
+        'client-turn-trace',
         [],
       );
     });
@@ -629,6 +821,166 @@ describe('useStreamManager', () => {
             },
           },
         ],
+      });
+  });
+
+  it('exposes a durable approval trace snapshot while the SSE stream is still pending', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: {
+          retry: false,
+        },
+      },
+    });
+    const assistantMessage: Message = {
+      id: 'assistant-live-approval',
+      taskId: 'task-live-approval',
+      type: 'assistant',
+      text: '',
+      createdAt: '2026-07-18T10:00:00.000Z',
+      interactionMode: 'AGENT',
+      isStreaming: true,
+    };
+    let releaseStream!: () => void;
+    const streamHold = new Promise<void>(resolve => {
+      releaseStream = resolve;
+    });
+
+    queryClient.setQueryData<Message[]>(['messages', 'session-1'], [assistantMessage]);
+    mocks.streamChatResponse.mockImplementation(async function* () {
+      yield {
+        type: 'workflow_trace',
+        event: 'turn_committed',
+        title: 'Durable workflow trace',
+        message: 'The committed assistant trace is available.',
+        details: {
+          events: [
+            {
+              event: 'agent_runtime_started',
+              title: 'Runtime started',
+              details: { status: 'RUNNING' },
+            },
+            {
+              event: 'approval_required',
+              title: 'Approval required',
+              message: 'Approval is required before the side effect.',
+              details: {
+                status: 'PENDING_APPROVAL',
+                details: {
+                  approvalRequired: true,
+                  approvalId: 'approval-live-123',
+                  target: 'data-subset-masker',
+                },
+              },
+            },
+          ],
+        },
+      };
+      await streamHold;
+    });
+
+    const { result } = renderHook(() => useStreamManager(), {
+      wrapper: createWrapper(queryClient),
+    });
+
+    let streamPromise!: Promise<void>;
+    act(() => {
+      streamPromise = result.current.startStream(
+        'session-1',
+        'mask a production subset',
+        'assistant-live-approval',
+        'client-turn-live-approval',
+        [],
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        'AGENT',
+      );
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    const pendingTrace = useStreamingStore.getState()
+      .activeStreams.get('assistant-live-approval')?.workflowTrace;
+    expect(pendingTrace).toEqual([
+      {
+        event: 'agent_runtime_started',
+        title: 'Runtime started',
+        message: undefined,
+        details: { status: 'RUNNING' },
+      },
+      {
+        event: 'approval_required',
+        title: 'Approval required',
+        message: 'Approval is required before the side effect.',
+        details: {
+          status: 'PENDING_APPROVAL',
+          details: {
+            approvalRequired: true,
+            approvalId: 'approval-live-123',
+            target: 'data-subset-masker',
+          },
+        },
+      },
+    ]);
+    expect(pendingTrace?.some(event => event.event === 'turn_committed')).toBe(false);
+    expect(useStreamingStore.getState().activeStreams.get('assistant-live-approval')?.statusText)
+      .toBe('Approval is required before the side effect.');
+
+    await act(async () => {
+      releaseStream();
+      await streamPromise;
+    });
+  });
+
+  it('keeps a typed non-success done status on the finalized assistant message', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const assistantMessage: Message = {
+      id: 'assistant-timeout',
+      type: 'assistant',
+      text: '',
+      createdAt: '2026-06-22T10:00:00.000Z',
+      isStreaming: true,
+      interactionMode: 'AGENT',
+    };
+
+    queryClient.setQueryData<Message[]>(['messages', 'session-1'], [assistantMessage]);
+    mocks.streamChatResponse.mockImplementation(async function* () {
+      yield { type: 'content', text: 'partial grounded answer' };
+      yield { type: 'done', message: 'runtime timeout', runtimeStatus: 'TIMEOUT' };
+    });
+
+    const { result } = renderHook(() => useStreamManager(), {
+      wrapper: createWrapper(queryClient),
+    });
+
+    await act(async () => {
+      await result.current.startStream(
+        'session-1',
+        'question',
+        'assistant-timeout',
+        'client-turn-timeout',
+        [],
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        'AGENT',
+      );
+    });
+
+    expect(queryClient.getQueryData<Message[]>(['messages', 'session-1'])?.[0])
+      .toMatchObject({
+        id: 'assistant-timeout',
+        text: 'partial grounded answer',
+        runtimeStatus: 'TIMEOUT',
       });
   });
 
@@ -659,6 +1011,7 @@ describe('useStreamManager', () => {
     mocks.streamChatResponse.mockImplementation(async function* (
       _query: string,
       _sessionId: string,
+      _clientTurnId: string,
       signal: AbortSignal,
     ) {
       yield { type: 'sources', sources: [source], finalPrompt: 'prompt with live source' };
@@ -681,6 +1034,7 @@ describe('useStreamManager', () => {
         'session-1',
         'question',
         'assistant-live-sources',
+        'client-turn-live-sources',
         [],
       );
     });
@@ -737,6 +1091,7 @@ describe('useStreamManager', () => {
         'session-1',
         'question',
         'assistant-status-steps',
+        'client-turn-status-steps',
         [],
       );
     });
@@ -796,6 +1151,7 @@ describe('useStreamManager', () => {
         'session-1',
         'question',
         'assistant-fast-stats',
+        'client-turn-fast-stats',
         [],
       );
     });
@@ -863,6 +1219,7 @@ describe('useStreamManager', () => {
         'session-1',
         'question',
         'assistant-live-stats',
+        'client-turn-live-stats',
         [],
       );
     });
@@ -922,6 +1279,7 @@ describe('useStreamManager', () => {
         'session-1',
         'question',
         'assistant-agent-fast-path',
+        'client-turn-agent-fast-path',
         [],
         undefined,
         undefined,
@@ -967,6 +1325,7 @@ describe('useStreamManager', () => {
     mocks.streamChatResponse.mockImplementation(async function* (
       _query: string,
       _sessionId: string,
+      _clientTurnId: string,
       signal: AbortSignal,
     ) {
       yield {
@@ -994,6 +1353,7 @@ describe('useStreamManager', () => {
         'session-1',
         'question',
         'assistant-progress',
+        'client-turn-progress',
         [],
       );
     });
@@ -1034,6 +1394,7 @@ describe('useStreamManager', () => {
     mocks.streamChatResponse.mockImplementation(async function* (
       _query: string,
       _sessionId: string,
+      _clientTurnId: string,
       signal: AbortSignal,
     ) {
       await new Promise((_resolve, reject) => {
@@ -1055,6 +1416,7 @@ describe('useStreamManager', () => {
         'session-1',
         'question',
         'assistant-empty-abort',
+        'client-turn-empty-abort',
         [],
       );
     });
@@ -1103,6 +1465,7 @@ describe('useStreamManager', () => {
     mocks.streamChatResponse.mockImplementation(async function* (
       _query: string,
       _sessionId: string,
+      _clientTurnId: string,
       signal: AbortSignal,
     ) {
       await new Promise((_resolve, reject) => {
@@ -1124,6 +1487,7 @@ describe('useStreamManager', () => {
         'session-1',
         'question',
         'assistant-agent-empty-abort',
+        'client-turn-agent-empty-abort',
         [],
         undefined,
         undefined,
@@ -1147,6 +1511,7 @@ describe('useStreamManager', () => {
         id: 'assistant-agent-empty-abort',
         text: 'Генерация остановлена пользователем.',
         interactionMode: 'AGENT',
+        runtimeStatus: 'CANCELLED',
         workflowTrace: [
           {
             event: 'runtime.interrupted',

@@ -11,8 +11,12 @@ import java.util.UUID;
  */
 public interface AgentDiagnosisRepository extends ReactiveCrudRepository<AgentDiagnosis, UUID> {
     Flux<AgentDiagnosis> findAllByOrderByUpdatedAtDesc();
+
     Flux<AgentDiagnosis> findByScanIdOrderByCreatedAtDesc(UUID scanId);
+
     Flux<AgentDiagnosis> findByStatusOrderByUpdatedAtDesc(String status);
+
     Mono<Long> countByStatus(String status);
+
     Mono<Long> countBySeverity(String severity);
 }

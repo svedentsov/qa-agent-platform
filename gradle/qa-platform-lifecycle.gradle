@@ -1,0 +1,17 @@
+tasks.register('orchestrationContractGenerationGate') {
+    group = 'verification'
+    description = 'Verifies generated assistant contracts and their backward compatibility policy.'
+    dependsOn(
+            tasks.named('verifyAssistantContractGeneration'),
+            tasks.named('assistantContractCompatibilityGate'))
+}
+
+tasks.named('orchestrationCiGate') {
+    dependsOn(
+            tasks.named('orchestrationQualityGate'),
+            tasks.named('orchestrationContractGenerationGate'))
+}
+
+tasks.named('check') {
+    dependsOn(tasks.named('orchestrationCiGate'))
+}

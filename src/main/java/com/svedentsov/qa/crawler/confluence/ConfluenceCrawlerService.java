@@ -56,14 +56,13 @@ public class ConfluenceCrawlerService {
                     .filter(IntegrationConfig::isActive)
                     .next();
 
-            configMono
+            return configMono
                     .switchIfEmpty(Mono.error(new ResourceNotFoundException("Active Confluence integration not found")))
                     .flatMap(config -> executeSmartCrawling(config, spaceKey, category))
                     .subscribeOn(Schedulers.boundedElastic())
                     .doFinally(sig -> spaceLocks.get(spaceKey).set(false))
-                    .subscribe(null, err -> log.error("Error crawling space {}: {}", spaceKey, err.getMessage()));
-
-            return Mono.just(true);
+                    .doOnError(err -> log.error("Error crawling space {}: {}", spaceKey, err.getMessage()))
+                    .thenReturn(true);
         });
     }
 

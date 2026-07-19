@@ -59,4 +59,21 @@ final record AgentRuntimeApprovalResumedContextPayload(
         }
         return AgentRuntimeImmutableMaps.copyNestedNullableValues(payload);
     }
+
+    /**
+     * Applies the durable approval decision to an already security-validated resume payload.
+     * No signed authority data is parsed or revalidated on this post-CAS path.
+     */
+    static Map<String, Object> withApprovalDecision(
+            Map<String, Object> prevalidatedPayload,
+            PendingApproval approval
+    ) {
+        Map<String, Object> payload = new LinkedHashMap<>(
+                AgentRuntimeImmutableMaps.copyNestedNullableValues(prevalidatedPayload)
+        );
+        payload.put(APPROVAL_ID, approval == null ? null : approval.getId());
+        payload.put(APPROVAL_RESUME, true);
+        payload.put(APPROVED_BY, approval == null ? null : approval.getApprovedBy());
+        return AgentRuntimeImmutableMaps.copyNestedNullableValues(payload);
+    }
 }

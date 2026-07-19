@@ -34,7 +34,6 @@ public class AgentRuntimeModeFingerprintService {
                 .sorted()
                 .collect(Collectors.joining(",")),
             spec.capabilities().allowedTypes().stream()
-                .map(Enum::name)
                 .sorted()
                 .collect(Collectors.joining(",")),
             sorted(spec.capabilities().allowedLevels()),

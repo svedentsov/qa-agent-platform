@@ -1,7 +1,6 @@
 package com.svedentsov.qa.orchestration.skillcurator;
 
-import com.svedentsov.qa.orchestration.runtime.trajectory.AgentRuntimeTrajectory;
-import com.svedentsov.qa.orchestration.runtime.trajectory.AgentRuntimeTrajectoryService;
+import com.svedentsov.qa.orchestration.improvement.contract.CompletedRunEvidence;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
@@ -12,21 +11,16 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
-
 class AgentSkillCandidateFactoryTest {
 
-    private final AgentRuntimeTrajectoryService trajectoryService = mock(AgentRuntimeTrajectoryService.class);
     private final AgentSkillCandidateFactory factory = new AgentSkillCandidateFactory(
-            trajectoryService,
-            Clock.fixed(Instant.parse("2026-07-03T00:00:00Z"), ZoneOffset.UTC)
+            Clock.fixed(Instant.parse("2026-07-03T00:00:00Z"), ZoneOffset.UTC),
+            namespace -> UUID.fromString("00000000-0000-0000-0000-000000000501")
     );
 
     @Test
     void successfulRuntimeTraceCreatesCandidateWithEvidenceRefs() {
-        AgentRuntimeTrajectory trajectory = trajectory();
-        when(trajectoryService.parseTrace(trajectory)).thenReturn(List.of(
+        CompletedRunEvidence trajectory = trajectory(List.of(
                 Map.of(
                         "event", "test_case_generated",
                         "details", Map.of(
@@ -39,13 +33,16 @@ class AgentSkillCandidateFactoryTest {
 
         AgentSkillCandidate candidate = factory.fromTrajectory(trajectory);
 
+        assertThat(candidate.candidateId())
+                .isEqualTo(UUID.fromString("00000000-0000-0000-0000-000000000501"));
+        assertThat(candidate.createdAt()).isEqualTo(Instant.parse("2026-07-03T00:00:00Z"));
         assertThat(candidate.source()).isEqualTo(CandidateSource.RUNTIME_TRAJECTORY);
         assertThat(candidate.status()).isEqualTo(CandidateStatus.EXTRACTED);
         assertThat(candidate.evidence().evidenceRefs()).contains(
-                "trajectory:" + trajectory.getId(),
-                "assistantMessage:" + trajectory.getAssistantMessageId(),
-                "task:" + trajectory.getTaskId(),
-                "session:" + trajectory.getSessionId()
+                "trajectory:" + trajectory.trajectoryId(),
+                "assistantMessage:" + trajectory.assistantMessageId(),
+                "task:" + trajectory.sourceTaskId(),
+                "session:" + trajectory.sessionId()
         );
         assertThat(candidate.evidence().eventNames()).containsExactly("test_case_generated", "coverage_reviewed");
         assertThat(candidate.proposedScope().domain()).isEqualTo("test-design");
@@ -54,18 +51,28 @@ class AgentSkillCandidateFactoryTest {
         assertThat(candidate.proposedBody()).doesNotContain("SECRET_TOKEN_SHOULD_NOT_APPEAR");
     }
 
-    private AgentRuntimeTrajectory trajectory() {
-        AgentRuntimeTrajectory trajectory = new AgentRuntimeTrajectory();
-        trajectory.setId(UUID.randomUUID());
-        trajectory.setSessionId(UUID.randomUUID());
-        trajectory.setTaskId(UUID.randomUUID());
-        trajectory.setAssistantMessageId(UUID.randomUUID());
-        trajectory.setInteractionMode("AGENT");
-        trajectory.setStatus("COMPLETED");
-        trajectory.setEventCount(2);
-        trajectory.setFinalEvent("final_answer");
-        trajectory.setContainsError(false);
-        trajectory.setCreatedAt(Instant.parse("2026-07-03T00:00:00Z"));
-        return trajectory;
+    private CompletedRunEvidence trajectory(List<Map<String, Object>> trace) {
+        return new CompletedRunEvidence(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                "AGENT",
+                "COMPLETED",
+                2,
+                "final_answer",
+                false,
+                "",
+                "",
+                Instant.parse("2026-07-03T00:00:00Z"),
+                trace,
+                "REAL",
+                "VERIFIED",
+                "a".repeat(64),
+                false,
+                true,
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                Map.of()
+        );
     }
 }

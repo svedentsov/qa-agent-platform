@@ -10,9 +10,9 @@ import java.util.Map;
  * кодом траектории и повтора для дочерних делегированных прогонов.</p>
  */
 record AgentChildTrajectoryTraceEvent(
-        String event,
-        String message,
-        Map<String, Object> details
+    String event,
+    String message,
+    Map<String, Object> details
 ) {
 
     AgentChildTrajectoryTraceEvent {

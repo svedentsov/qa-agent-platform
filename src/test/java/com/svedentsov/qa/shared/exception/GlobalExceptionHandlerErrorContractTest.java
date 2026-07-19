@@ -1,0 +1,63 @@
+package com.svedentsov.qa.shared.exception;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.svedentsov.qa.shared.metrics.MetricService;
+import com.svedentsov.qa.shared.task.BusySessionException;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.converter.json.ProblemDetailJacksonMixin;
+import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
+import org.springframework.mock.web.server.MockServerWebExchange;
+import reactor.test.StepVerifier;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+
+import java.util.UUID;
+
+class GlobalExceptionHandlerErrorContractTest {
+
+    @Test
+    void busySessionReturnsStableConflictWithoutTaskIdentifiers() throws Exception {
+        ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules()
+                .addMixIn(ProblemDetail.class, ProblemDetailJacksonMixin.class);
+        GlobalExceptionHandler handler = new GlobalExceptionHandler(mock(MetricService.class), objectMapper);
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.post("/api/v1/orchestrator/stream").build()
+        );
+        UUID sessionId = UUID.randomUUID();
+        UUID activeTaskId = UUID.randomUUID();
+
+        StepVerifier.create(handler.handle(
+                        exchange,
+                        new BusySessionException(sessionId, activeTaskId, "REJECT")))
+                .verifyComplete();
+
+        var body = objectMapper.readTree(exchange.getResponse().getBodyAsString().block());
+        assertThat(exchange.getResponse().getStatusCode().value()).isEqualTo(409);
+        assertThat(body.path("code").asText()).isEqualTo("CONFLICT");
+        assertThat(body.toString()).doesNotContain(sessionId.toString(), activeTaskId.toString());
+    }
+
+    @Test
+    void unexpectedFailureReturnsStableRedactedProblemContract() throws Exception {
+        ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules()
+                .addMixIn(ProblemDetail.class, ProblemDetailJacksonMixin.class);
+        GlobalExceptionHandler handler = new GlobalExceptionHandler(mock(MetricService.class), objectMapper);
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/api/v1/orchestrator/agent-runtime/diagnostics").build()
+        );
+
+        StepVerifier.create(handler.handle(exchange, new RuntimeException(
+                        "token=secret-value path=C:\\private\\tenant-a"
+                )))
+                .verifyComplete();
+
+        var body = objectMapper.readTree(exchange.getResponse().getBodyAsString().block());
+        assertThat(body.path("code").asText()).isEqualTo("INTERNAL_FAILURE");
+        assertThat(body.path("category").asText()).isEqualTo("internal");
+        assertThat(body.path("retryable").asBoolean()).isFalse();
+        assertThat(body.path("diagnosticReference").asText()).startsWith("http-error-");
+        assertThat(body.toString()).doesNotContain("secret-value", "private", "tenant-a");
+    }
+}

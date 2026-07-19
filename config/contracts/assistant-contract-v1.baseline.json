@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:qa-agent-platform:assistant-contract:v1",
+  "title": "Assistant contract v1 compatibility baseline",
+  "type": "object",
+  "$defs": {
+    "turnOutcome": {"type":"string","enum":["SUCCEEDED","FAILED","SKIPPED","BLOCKED","PARTIAL","TIMED_OUT","CANCELLED","PENDING_APPROVAL","CONTROLLED_STOP","PROVIDER_ERROR","BUDGET_EXHAUSTED"]},
+    "errorCode": {"type":"string","enum":["VALIDATION","AUTHORIZATION","POLICY_DENIED","DEPENDENCY_UNAVAILABLE","TIMEOUT","CONFLICT","INTEGRITY_FAILURE","PAYLOAD_TOO_LARGE","PROVIDER_FAILURE","INTERNAL_FAILURE"]},
+    "traceEvent": {"type":"string","enum":["ROUTE_RECOMMENDED"]},
+    "assistantEventType": {"type":"string","enum":["run_started","progress","content","sources","code","statistics","trace","artifact","completed","failed"]},
+    "trustScoreReport": {
+      "type":"object","additionalProperties":false,
+      "required":["finalScore","confidenceScore","recencyScore","authorityScore","justification"],
+      "properties":{"finalScore":{"type":"integer"},"confidenceScore":{"type":"integer"},"recencyScore":{"type":"integer"},"authorityScore":{"type":"integer"},"justification":{"type":"string"}}
+    },
+    "turnCommand": {
+      "type":"object","additionalProperties":false,
+      "required":["commandId","text","attachmentIds","knowledgeSourceIds","attributes"],
+      "properties":{
+        "commandId":{"type":"string","format":"uuid"},"sessionId":{"type":["string","null"],"format":"uuid"},"parentTurnId":{"type":["string","null"],"format":"uuid"},
+        "text":{"type":"string","minLength":1},"context":{"type":["string","null"]},"model":{"type":["string","null"]},"interactionMode":{"type":["string","null"]},
+        "attachmentIds":{"type":"array","items":{"type":"string","format":"uuid"}},"knowledgeSourceIds":{"type":"array","items":{"type":"string","format":"uuid"}},
+        "attributes":{"type":"object","additionalProperties":{"type":"string"}}
+      }
+    },
+    "routeRecommendation":{"type":"object","additionalProperties":true,"required":["event","title","message"],"properties":{"event":{"const":"ROUTE_RECOMMENDED"},"title":{"type":"string"},"message":{"type":"string"}}},
+    "turnEventEnvelope": {
+      "type":"object","additionalProperties":false,
+      "required":["schemaVersion","eventId","sequence","correlationId","provenance","eventType","occurredAt","payload"],
+      "properties":{
+        "schemaVersion":{"const":1},"eventId":{"type":"string","format":"uuid"},"sequence":{"type":"integer","minimum":0},
+        "runId":{"type":["string","null"],"format":"uuid"},"sessionId":{"type":["string","null"],"format":"uuid"},"correlationId":{"type":"string","format":"uuid"},
+        "provenance":{"type":"string","minLength":1},"eventType":{"type":"string","minLength":1},"occurredAt":{"type":"string","format":"date-time"},"payload":{"type":"object"}
+      }
+    }
+  }
+}

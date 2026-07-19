@@ -46,8 +46,8 @@ record AgentRuntimeRagObservationDetails(RagAnswer answer) {
             return List.of();
         }
         return citations.stream()
-                .map(this::sourceDetails)
-                .toList();
+            .map(this::sourceDetails)
+            .toList();
     }
 
     private static RagAnswer snapshot(RagAnswer source) {
@@ -55,20 +55,20 @@ record AgentRuntimeRagObservationDetails(RagAnswer answer) {
             return null;
         }
         List<SourceCitation> citations = source.sourceCitations() == null
-                ? null
-                : source.sourceCitations().stream()
-                        .map(AgentRuntimeRagObservationDetails::snapshotCitation)
-                        .toList();
+            ? null
+            : source.sourceCitations().stream()
+            .map(AgentRuntimeRagObservationDetails::snapshotCitation)
+            .toList();
         return new RagAnswer(
-                source.answer(),
-                citations,
-                source.queryFormationHistory(),
-                source.finalPrompt(),
-                source.trustScoreReport(),
-                source.validationReport(),
-                source.totalTokens(),
-                source.durationMs(),
-                source.modelName()
+            source.answer(),
+            citations,
+            source.queryFormationHistory(),
+            source.finalPrompt(),
+            source.trustScoreReport(),
+            source.validationReport(),
+            source.totalTokens(),
+            source.durationMs(),
+            source.modelName()
         );
     }
 
@@ -77,11 +77,11 @@ record AgentRuntimeRagObservationDetails(RagAnswer answer) {
             return null;
         }
         return new SourceCitation(
-                citation.sourceName(),
-                citation.textSnippet(),
-                AgentRuntimeImmutableMaps.copyNestedNullableValues(citation.metadata()),
-                citation.chunkId(),
-                citation.similarityScore()
+            citation.sourceName(),
+            citation.textSnippet(),
+            AgentRuntimeImmutableMaps.copyNestedNullableValues(citation.metadata()),
+            citation.chunkId(),
+            citation.similarityScore()
         );
     }
 
@@ -96,7 +96,7 @@ record AgentRuntimeRagObservationDetails(RagAnswer answer) {
         putIfPresent(source, "similarityScore", citation.similarityScore());
         if (citation.metadata() != null && !citation.metadata().isEmpty()) {
             source.put("metadata", AgentRuntimeRedactor.redactNullableMap(
-                    AgentRuntimeImmutableMaps.copyNestedNullableValues(citation.metadata())
+                AgentRuntimeImmutableMaps.copyNestedNullableValues(citation.metadata())
             ));
         }
         return AgentRuntimeImmutableMaps.copyNestedNullableValues(source);

@@ -12,18 +12,18 @@ import java.util.Map;
  * Map-представление остается только для совместимости с текущей полезной нагрузкой промпта.</p>
  */
 record AgentRuntimeSkillMetadata(
-        String id,
-        String name,
-        String description,
-        String version,
-        String versionId,
-        String contentHash,
-        String validationStatus,
-        String sourceType,
-        String ownerAgent,
-        Integer fileCount,
-        Boolean hasSkillMd,
-        Boolean resolved
+    String id,
+    String name,
+    String description,
+    String version,
+    String versionId,
+    String contentHash,
+    String validationStatus,
+    String sourceType,
+    String ownerAgent,
+    Integer fileCount,
+    Boolean hasSkillMd,
+    Boolean resolved
 ) {
 
     private static final String SKILL_LIFECYCLE_POLICY = "progressive_disclosure";
@@ -41,40 +41,40 @@ record AgentRuntimeSkillMetadata(
     }
 
     static AgentRuntimeSkillMetadata fromSkill(
-            SkillInvocationDto skill,
-            String ownerAgent,
-            int maxDescriptionChars
+        SkillInvocationDto skill,
+        String ownerAgent,
+        int maxDescriptionChars
     ) {
         return new AgentRuntimeSkillMetadata(
-                skill == null ? null : skill.id(),
-                skill == null ? null : skill.name(),
-                skill == null ? null : truncate(skill.description(), maxDescriptionChars),
-                skill == null ? null : skill.version(),
-                skill == null ? null : skill.versionId(),
-                skill == null ? null : skill.contentHash(),
-                skill == null ? null : skill.validationStatus(),
-                skill == null ? null : skill.sourceType(),
-                ownerAgent,
-                skill == null ? 0 : skill.filesOrEmpty().size(),
-                skill != null && skill.skillMd() != null && !skill.skillMd().isBlank(),
-                null
+            skill == null ? null : skill.id(),
+            skill == null ? null : skill.name(),
+            skill == null ? null : truncate(skill.description(), maxDescriptionChars),
+            skill == null ? null : skill.version(),
+            skill == null ? null : skill.versionId(),
+            skill == null ? null : skill.contentHash(),
+            skill == null ? null : skill.validationStatus(),
+            skill == null ? null : skill.sourceType(),
+            ownerAgent,
+            skill == null ? 0 : skill.filesOrEmpty().size(),
+            skill != null && skill.skillMd() != null && !skill.skillMd().isBlank(),
+            null
         );
     }
 
     static AgentRuntimeSkillMetadata unresolvedReference(String skillId, String ownerAgent) {
         return new AgentRuntimeSkillMetadata(
-                skillId,
-                "skill:" + skillId,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                ownerAgent,
-                null,
-                null,
-                false
+            skillId,
+            "skill:" + skillId,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            ownerAgent,
+            null,
+            null,
+            false
         );
     }
 

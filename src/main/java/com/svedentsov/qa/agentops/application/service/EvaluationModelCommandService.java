@@ -211,7 +211,8 @@ public class EvaluationModelCommandService {
             return Mono.error(new IllegalArgumentException("Список правил не должен быть пустым"));
         }
 
-        return versionRepository.findById(modelVersionId)
+        return actorResolver.resolve(request.updatedBy())
+                .flatMap(actor -> versionRepository.findById(modelVersionId)
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Версия модели оценки не найдена: " + modelVersionId)))
                 .flatMap(version -> {
                     if ("published".equalsIgnoreCase(version.getStatus())) {
@@ -222,17 +223,17 @@ public class EvaluationModelCommandService {
                             .toList();
                     return ruleRepository.deleteByModelVersionId(modelVersionId)
                             .thenMany(ruleRepository.saveAll(rules))
-                            .then(validate(modelVersionId, request.updatedBy()))
+                            .then(validateAs(modelVersionId, actor))
                             .flatMap(validation -> auditService.record(
                                             null,
                                             "evaluation_model_version",
                                             modelVersionId,
                                             "update_rules",
-                                            request.updatedBy(),
+                                            actor,
                                             java.util.Map.of("rulesCount", rules.size())
                                     )
                                     .thenReturn(validation));
-                });
+                }));
     }
 
     public Mono<EvaluationModelValidationResponse> updateGroupRules(
@@ -243,7 +244,8 @@ public class EvaluationModelCommandService {
             return Mono.error(new IllegalArgumentException("Список правил групп не должен быть пустым"));
         }
 
-        return versionRepository.findById(modelVersionId)
+        return actorResolver.resolve(request.updatedBy())
+                .flatMap(actor -> versionRepository.findById(modelVersionId)
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Версия модели оценки не найдена: " + modelVersionId)))
                 .flatMap(version -> {
                     if ("published".equalsIgnoreCase(version.getStatus())) {
@@ -254,17 +256,17 @@ public class EvaluationModelCommandService {
                             .toList();
                     return groupRuleRepository.deleteByModelVersionId(modelVersionId)
                             .thenMany(groupRuleRepository.saveAll(groupRules))
-                            .then(validate(modelVersionId, request.updatedBy()))
+                            .then(validateAs(modelVersionId, actor))
                             .flatMap(validation -> auditService.record(
                                             null,
                                             "evaluation_model_version",
                                             modelVersionId,
                                             "update_group_rules",
-                                            request.updatedBy(),
+                                            actor,
                                             Map.of("groupRulesCount", groupRules.size())
                                     )
                                     .thenReturn(validation));
-                });
+                }));
     }
 
     public Mono<EvaluationModelValidationResponse> bulkUpdateRules(
@@ -274,7 +276,8 @@ public class EvaluationModelCommandService {
         if (request == null) {
             return Mono.error(new IllegalArgumentException("Запрос массового обновления обязателен"));
         }
-        return versionRepository.findById(modelVersionId)
+        return actorResolver.resolve(request.updatedBy())
+                .flatMap(actor -> versionRepository.findById(modelVersionId)
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Версия модели оценки не найдена: " + modelVersionId)))
                 .flatMap(version -> {
                     if ("published".equalsIgnoreCase(version.getStatus())) {
@@ -289,18 +292,18 @@ public class EvaluationModelCommandService {
                                 }
                                 selected.forEach(rule -> applyBulkPatch(rule, request));
                                 return ruleRepository.saveAll(rules)
-                                        .then(validate(modelVersionId, request.updatedBy()))
+                                        .then(validateAs(modelVersionId, actor))
                                         .flatMap(validation -> auditService.record(
                                                         null,
                                                         "evaluation_model_version",
                                                         modelVersionId,
                                                         "bulk_update_rules",
-                                                        request.updatedBy(),
+                                                        actor,
                                                         Map.of("updatedRules", selected.size())
                                                 )
                                                 .thenReturn(validation));
                             });
-                });
+                }));
     }
 
     public Mono<EvaluationModelValidationResponse> bulkUpdateGroupRules(
@@ -310,7 +313,8 @@ public class EvaluationModelCommandService {
         if (request == null) {
             return Mono.error(new IllegalArgumentException("Запрос массового обновления групп обязателен"));
         }
-        return versionRepository.findById(modelVersionId)
+        return actorResolver.resolve(request.updatedBy())
+                .flatMap(actor -> versionRepository.findById(modelVersionId)
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Версия модели оценки не найдена: " + modelVersionId)))
                 .flatMap(version -> {
                     if ("published".equalsIgnoreCase(version.getStatus())) {
@@ -325,18 +329,18 @@ public class EvaluationModelCommandService {
                                 }
                                 selected.forEach(rule -> applyGroupBulkPatch(rule, request));
                                 return groupRuleRepository.saveAll(groupRules)
-                                        .then(validate(modelVersionId, request.updatedBy()))
+                                        .then(validateAs(modelVersionId, actor))
                                         .flatMap(validation -> auditService.record(
                                                         null,
                                                         "evaluation_model_version",
                                                         modelVersionId,
                                                         "bulk_update_group_rules",
-                                                        request.updatedBy(),
+                                                        actor,
                                                         Map.of("updatedGroups", selected.size())
                                                 )
                                                 .thenReturn(validation));
                             });
-                });
+                }));
     }
 
     public Mono<EvaluationModelValidationResponse> validate(UUID modelVersionId) {
@@ -344,8 +348,13 @@ public class EvaluationModelCommandService {
     }
 
     public Mono<EvaluationModelValidationResponse> validate(UUID modelVersionId, String requestedBy) {
+        return actorResolver.resolve(requestedBy)
+                .flatMap(actor -> validateAs(modelVersionId, actor));
+    }
+
+    private Mono<EvaluationModelValidationResponse> validateAs(UUID modelVersionId, String actor) {
         return validationService.validate(modelVersionId)
-                .flatMap(validation -> validationRunService.recordValidation(validation, requestedBy)
+                .flatMap(validation -> validationRunService.recordValidation(validation, actor)
                         .thenReturn(validation));
     }
 
@@ -354,7 +363,8 @@ public class EvaluationModelCommandService {
     }
 
     public Mono<EvaluationModelVersionResponse> publish(UUID modelVersionId, String requestedBy) {
-        return validate(modelVersionId, requestedBy)
+        return actorResolver.resolve(requestedBy)
+                .flatMap(actor -> validateAs(modelVersionId, actor)
                 .flatMap(validation -> {
                     if (!validation.valid()) {
                         return Mono.error(new IllegalArgumentException("Версия модели не прошла валидацию: " + validation.errors()));
@@ -376,9 +386,7 @@ public class EvaluationModelCommandService {
                                         return modelRepository.save(model).thenReturn(savedVersion);
                                     }));
                 })
-                .flatMap(version -> {
-                    String actor = requestedBy == null || requestedBy.isBlank() ? version.getCreatedBy() : requestedBy;
-                    return auditService.record(
+                .flatMap(version -> auditService.record(
                                     null,
                                     "evaluation_model_version",
                                     version.getId(),
@@ -387,13 +395,14 @@ public class EvaluationModelCommandService {
                                     java.util.Map.of("modelId", version.getModelId().toString(), "version", version.getVersion())
                             )
                             .then(metricsHubSnapshotService.invalidateAll())
-                            .thenReturn(version);
-                })
+                            .thenReturn(version))
+                )
                 .map(this::mapVersion);
     }
 
     public Mono<EvaluationModelVersionResponse> revertToSource(UUID draftVersionId, String requestedBy) {
-        return versionRepository.findById(draftVersionId)
+        return actorResolver.resolve(requestedBy)
+                .flatMap(actor -> versionRepository.findById(draftVersionId)
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Версия модели оценки не найдена: " + draftVersionId)))
                 .flatMap(draft -> {
                     if ("published".equalsIgnoreCase(draft.getStatus())) {
@@ -417,13 +426,13 @@ public class EvaluationModelCommandService {
                                                         "evaluation_model_version",
                                                         saved.getId(),
                                                         "revert_to_source",
-                                                        requestedBy,
+                                                        actor,
                                                         Map.of("sourceVersionId", source.getId().toString())
                                                 )
                                                 .then(metricsHubSnapshotService.invalidateAll())
                                                 .thenReturn(saved));
                             });
-                })
+                }))
                 .map(this::mapVersion);
     }
 

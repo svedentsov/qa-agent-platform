@@ -1,5 +1,6 @@
 package com.svedentsov.qa.agentops.application.service;
 
+import com.svedentsov.qa.shared.reactive.BackgroundTaskSupervisor;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.svedentsov.qa.agent.registry.AgentRegistryService;
 import com.svedentsov.qa.agent.registry.model.AgentDefinition;
@@ -14,6 +15,10 @@ import com.svedentsov.qa.agentops.domain.scenariogenerator.repository.AgentOpsGe
 import com.svedentsov.qa.agentops.domain.scenariogenerator.repository.AgentOpsScenarioGenerationRunRepository;
 import com.svedentsov.qa.agentops.domain.supportquality.entity.AgentOpsPackageScenario;
 import com.svedentsov.qa.agentops.domain.supportquality.repository.AgentOpsPackageScenarioRepository;
+import com.svedentsov.qa.iam.domain.IamPermissionCatalog;
+import com.svedentsov.qa.iam.security.AuthorizationResourceScope;
+import com.svedentsov.qa.iam.security.BackgroundAuthorizationService;
+import com.svedentsov.qa.iam.security.BackgroundAuthorizationLease;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
@@ -55,6 +60,8 @@ public class AgentOpsScenarioGeneratorService {
     private final AgentOpsScenarioQualityGateService qualityGateService;
     private final AgentOpsJsonService jsonService;
     private final AgentOpsActorResolver actorResolver;
+    private final BackgroundTaskSupervisor backgroundTaskSupervisor;
+    private final BackgroundAuthorizationService backgroundAuthorizationService;
 
     public Mono<ScenarioGenerationEstimateResponse> estimate(ScenarioGenerationRequest request) {
         ScenarioGenerationRequest safeRequest = normalizeRequest(request);
@@ -172,13 +179,26 @@ public class AgentOpsScenarioGeneratorService {
                             .createdAt(now)
                             .updatedAt(now)
                             .build();
-                    return generationRunRepository.save(run)
-                            .map(saved -> {
-                                if (!Boolean.TRUE.equals(safeRequest.dryRun())) {
-                                    launchGeneration(saved, safeRequest, actor, agentName, agentLevel);
-                                }
-                                return toResponse(saved, estimate);
-                            });
+                    if (Boolean.TRUE.equals(safeRequest.dryRun())) {
+                        return generationRunRepository.save(run)
+                                .map(saved -> toResponse(saved, estimate));
+                    }
+                    return backgroundAuthorizationService.captureLease(
+                                    IamPermissionCatalog.AGENTOPS_MODEL_EDIT,
+                                    AuthorizationResourceScope.instance(
+                                            "agentops-scenario-generation:" + run.getId()))
+                            .flatMap(authorizationSnapshot -> generationRunRepository.save(run)
+                                    .map(saved -> {
+                                        launchGeneration(
+                                                saved,
+                                                safeRequest,
+                                                actor,
+                                                agentName,
+                                                agentLevel,
+                                                authorizationSnapshot
+                                        );
+                                        return toResponse(saved, estimate);
+                                    }));
                 });
     }
 
@@ -225,12 +245,27 @@ public class AgentOpsScenarioGeneratorService {
             ScenarioGenerationRequest request,
             String actor,
             String agentName,
-            String agentLevel
+            String agentLevel,
+            BackgroundAuthorizationLease authorizationSnapshot
     ) {
-        generateIntoRun(run, request, actor, agentName, agentLevel)
-                .onErrorResume(CancellationException.class, error -> generationRunRepository.findById(run.getId()).map(this::toResponse))
-                .onErrorResume(error -> failRun(run, error))
-                .subscribe();
+        backgroundTaskSupervisor.launch(
+                "agentops-scenario-generation:" + run.getId(),
+                backgroundAuthorizationService.authorizeStreamingSideEffect(
+                                authorizationSnapshot,
+                                () -> generateIntoRun(
+                                        run,
+                                        request,
+                                        actor,
+                                        agentName,
+                                        agentLevel,
+                                        authorizationSnapshot
+                                ))
+                        .singleOrEmpty()
+                        .onErrorResume(CancellationException.class,
+                                error -> generationRunRepository.findById(run.getId()).map(this::toResponse))
+                        .onErrorResume(error -> failRun(run, error))
+                        .then()
+        );
     }
 
     private Mono<ScenarioGenerationRunResponse> generateIntoRun(
@@ -238,7 +273,8 @@ public class AgentOpsScenarioGeneratorService {
             ScenarioGenerationRequest request,
             String actor,
             String agentName,
-            String agentLevel
+            String agentLevel,
+            BackgroundAuthorizationLease authorizationSnapshot
     ) {
         Mono<List<AgentOpsGeneratedScenario>> generatedBaseMono = generatedScenarioRepository
                 .findCatalogBase(request.projectId(), request.agentId(), null, 500)
@@ -248,17 +284,25 @@ public class AgentOpsScenarioGeneratorService {
                 .collectList();
 
         return Mono.zip(generatedBaseMono, packageBaseMono)
-                .flatMap(tuple -> generateCandidates(run, request, agentName, new ArrayList<>(), 0)
-                        .flatMap(candidates -> persistCandidates(
+                .flatMap(tuple -> generateCandidates(
                                 run,
                                 request,
-                                actor,
                                 agentName,
-                                agentLevel,
-                                tuple.getT1(),
-                                tuple.getT2(),
-                                candidates
-                        )));
+                                new ArrayList<>(),
+                                0,
+                                authorizationSnapshot)
+                        .flatMap(candidates -> backgroundAuthorizationService.authorizeSideEffect(
+                                authorizationSnapshot,
+                                () -> persistCandidates(
+                                        run,
+                                        request,
+                                        actor,
+                                        agentName,
+                                        agentLevel,
+                                        tuple.getT1(),
+                                        tuple.getT2(),
+                                        candidates
+                                ))));
     }
 
     private Mono<List<AgentOpsScenarioGenerationCandidate>> generateCandidates(
@@ -266,9 +310,16 @@ public class AgentOpsScenarioGeneratorService {
             ScenarioGenerationRequest request,
             String agentName,
             List<AgentOpsScenarioGenerationCandidate> accumulated,
-            int attempt
+            int attempt,
+            BackgroundAuthorizationLease authorizationSnapshot
     ) {
-        return assertNotCancelled(run.getId()).then(generateCandidatesUnchecked(run, request, agentName, accumulated, attempt));
+        return assertNotCancelled(run.getId()).then(generateCandidatesUnchecked(
+                run,
+                request,
+                agentName,
+                accumulated,
+                attempt,
+                authorizationSnapshot));
     }
 
     private Mono<List<AgentOpsScenarioGenerationCandidate>> generateCandidatesUnchecked(
@@ -276,7 +327,8 @@ public class AgentOpsScenarioGeneratorService {
             ScenarioGenerationRequest request,
             String agentName,
             List<AgentOpsScenarioGenerationCandidate> accumulated,
-            int attempt
+            int attempt,
+            BackgroundAuthorizationLease authorizationSnapshot
     ) {
         int target = request.scenarioCount();
         if (accumulated.size() >= target) {
@@ -299,14 +351,26 @@ public class AgentOpsScenarioGeneratorService {
         run.setUpdatedAt(OffsetDateTime.now(ZoneOffset.UTC));
 
         return generationRunRepository.save(run)
-                .then(promptService.generate(request, agentName, Math.min(LLM_BATCH_SIZE, remaining), existingTitles))
+                .then(backgroundAuthorizationService.authorizeSideEffect(
+                        authorizationSnapshot,
+                        () -> promptService.generate(
+                                request,
+                                agentName,
+                                Math.min(LLM_BATCH_SIZE, remaining),
+                                existingTitles)))
                 .flatMap(batch -> {
                     int before = accumulated.size();
                     mergeUnique(accumulated, batch, target);
                     if (accumulated.size() == before && !batch.isEmpty()) {
                         return Mono.error(new IllegalStateException("LLM вернула только дублирующиеся кандидаты сценариев"));
                     }
-                    return generateCandidates(run, request, agentName, accumulated, attempt + 1);
+                    return generateCandidates(
+                            run,
+                            request,
+                            agentName,
+                            accumulated,
+                            attempt + 1,
+                            authorizationSnapshot);
                 });
     }
 

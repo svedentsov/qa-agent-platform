@@ -9,6 +9,8 @@ export const transformMessageDtoToModel = (dto: ServerMessageDto): Message => ({
   taskId: dto.taskId,
   requestId: dto.requestId,
   parentId: dto.parentId ?? undefined,
+  branchId: dto.branchId,
+  turnId: dto.turnId,
   type: dto.role === 'USER' ? 'user' : 'assistant',
   text: dto.content,
   createdAt: dto.createdAt,
@@ -21,6 +23,7 @@ export const transformMessageDtoToModel = (dto: ServerMessageDto): Message => ({
   attachments: dto.attachments,
   promptUsages: dto.promptUsages,
   workflowTrace: dto.workflowTrace,
+  runtimeStatus: dto.runtimeStatus,
   interactionMode: dto.interactionMode,
   isStreaming: false,
 });
@@ -54,7 +57,7 @@ export const mergeTransientMessageState = (serverMessages: Message[], cachedMess
             ?? findBy(cached => cached.text === message.text && cached.interactionMode === message.interactionMode);
     };
 
-    return serverMessages.map(message => {
+    const mergedServerMessages = serverMessages.map(message => {
         if (message.type !== 'assistant') {
             return message;
         }
@@ -70,6 +73,29 @@ export const mergeTransientMessageState = (serverMessages: Message[], cachedMess
             workflowTrace: hasItems(message.workflowTrace) ? message.workflowTrace : cached.workflowTrace,
         };
     });
+
+    // A cancellation request can complete just before the canonical assistant projection is
+    // visible to the messages query. Preserve only the terminal local cancellation paired with
+    // an already-persisted user turn; the next refetch replaces it through the shared parent id.
+    const serverUserIds = new Set(
+        serverMessages.filter(message => message.type === 'user').map(message => message.id),
+    );
+    const serverAssistantParentIds = new Set(
+        serverMessages
+            .filter(message => message.type === 'assistant' && Boolean(message.parentId))
+            .map(message => message.parentId),
+    );
+    const pendingCancellationProjections = cachedMessages.filter(message =>
+        message.type === 'assistant'
+        && message.runtimeStatus === 'CANCELLED'
+        && message.isStreaming === false
+        && Boolean(message.parentId)
+        && serverUserIds.has(message.parentId as string)
+        && !serverAssistantParentIds.has(message.parentId),
+    );
+
+    return [...mergedServerMessages, ...pendingCancellationProjections]
+        .sort((left, right) => new Date(left.createdAt).getTime() - new Date(right.createdAt).getTime());
 };
 
 export function useChatMessages(sessionId: string) {

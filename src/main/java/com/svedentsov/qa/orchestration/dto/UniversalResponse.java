@@ -5,34 +5,32 @@ import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.svedentsov.qa.agent.buganalysis.model.BugAnalysisReport;
 import com.svedentsov.qa.agent.codegeneration.api.dto.CodeGenerationResponse;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeStatus;
+import com.svedentsov.qa.assistant.contract.AssistantErrorCode;
+import com.svedentsov.qa.orchestration.OrchestrationErrorFactory;
 import com.svedentsov.qa.rag.api.dto.StreamingResponsePart;
 import com.svedentsov.qa.rag.domain.model.QueryFormationStep;
 import com.svedentsov.qa.rag.domain.model.SourceCitation;
 import io.swagger.v3.oas.annotations.media.Schema;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 
 /**
  * Задает локальный контракт Universal Response для контура DTO универсального orchestration API.
  */
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
 @JsonSubTypes({
-        @JsonSubTypes.Type(value = UniversalResponse.TaskStarted.class, name = "task_started"),
-        @JsonSubTypes.Type(value = UniversalResponse.StatusUpdate.class, name = "status_update"),
-        @JsonSubTypes.Type(value = UniversalResponse.ThinkingThought.class, name = "thinking_thought"),
-        @JsonSubTypes.Type(value = UniversalResponse.Content.class, name = "content"),
-        @JsonSubTypes.Type(value = UniversalResponse.Sources.class, name = "sources"),
-        @JsonSubTypes.Type(value = UniversalResponse.WorkflowTrace.class, name = "workflow_trace"),
-        @JsonSubTypes.Type(value = UniversalResponse.Code.class, name = "code"),
-        @JsonSubTypes.Type(value = UniversalResponse.Done.class, name = "done"),
-        @JsonSubTypes.Type(value = UniversalResponse.Error.class, name = "error"),
-        @JsonSubTypes.Type(value = UniversalResponse.BugAnalysis.class, name = "bugAnalysis"),
-        @JsonSubTypes.Type(value = UniversalResponse.Statistics.class, name = "stats")})
+    @JsonSubTypes.Type(value = UniversalResponse.TaskStarted.class, name = "task_started"),
+    @JsonSubTypes.Type(value = UniversalResponse.StatusUpdate.class, name = "status_update"),
+    @JsonSubTypes.Type(value = UniversalResponse.ThinkingThought.class, name = "thinking_thought"),
+    @JsonSubTypes.Type(value = UniversalResponse.Content.class, name = "content"),
+    @JsonSubTypes.Type(value = UniversalResponse.Sources.class, name = "sources"),
+    @JsonSubTypes.Type(value = UniversalResponse.WorkflowTrace.class, name = "workflow_trace"),
+    @JsonSubTypes.Type(value = UniversalResponse.Code.class, name = "code"),
+    @JsonSubTypes.Type(value = UniversalResponse.Done.class, name = "done"),
+    @JsonSubTypes.Type(value = UniversalResponse.Error.class, name = "error"),
+    @JsonSubTypes.Type(value = UniversalResponse.BugAnalysis.class, name = "bugAnalysis"),
+    @JsonSubTypes.Type(value = UniversalResponse.Statistics.class, name = "stats")})
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public sealed interface UniversalResponse {
 
@@ -79,9 +77,15 @@ public sealed interface UniversalResponse {
     /**
      * Хранит компактный набор данных Workflow Trace, передаваемый внутри контура DTO универсального orchestration API.
      */
-    record WorkflowTrace(String event, String message, Map<String, Object> details) implements UniversalResponse {
+    record WorkflowTrace(String event, String title, String message,
+                         Map<String, Object> details) implements UniversalResponse {
+        public WorkflowTrace(String event, String message, Map<String, Object> details) {
+            this(event, null, message, details);
+        }
+
         public WorkflowTrace {
             details = immutableObjectMapOrNull(details);
+            title = workflowTraceTitle(title, message, details, event);
         }
     }
 
@@ -100,13 +104,23 @@ public sealed interface UniversalResponse {
     /**
      * Хранит компактный набор данных Done, передаваемый внутри контура DTO универсального orchestration API.
      */
-    record Done(String message) implements UniversalResponse {
+    record Done(String message, AgentRuntimeStatus runtimeStatus) implements UniversalResponse {
+        public Done(String message) {
+            this(message, null);
+        }
     }
 
     /**
      * Хранит компактный набор данных Error, передаваемый внутри контура DTO универсального orchestration API.
      */
-    record Error(String message) implements UniversalResponse {
+    record Error(String message, AssistantErrorCode code, boolean retryable, String diagnosticReference)
+            implements UniversalResponse {
+        public Error {
+            message = message == null || message.isBlank() ? "Assistant operation failed." : message.trim();
+            code = code == null ? AssistantErrorCode.INTERNAL_FAILURE : code;
+            retryable = code.retryable();
+            diagnosticReference = diagnosticReference == null ? "" : diagnosticReference.trim();
+        }
     }
 
     /**
@@ -114,11 +128,11 @@ public sealed interface UniversalResponse {
      */
     @Schema(description = "Метрики генерации (модель, скорость, токены)")
     record Statistics(
-            String model,
-            Integer totalTokens,
-            Long durationMs,
-            Double tokensPerSecond,
-            boolean tokenMetricsApplicable
+        String model,
+        Integer totalTokens,
+        Long durationMs,
+        Double tokensPerSecond,
+        boolean tokenMetricsApplicable
     ) implements UniversalResponse {
     }
 
@@ -126,11 +140,12 @@ public sealed interface UniversalResponse {
         return switch (part) {
             case StreamingResponsePart.Content c -> new Content(c.text());
             case StreamingResponsePart.Sources s ->
-                    new Sources(s.sources(), s.queryFormationHistory(), s.finalPrompt());
+                new Sources(s.sources(), s.queryFormationHistory(), s.finalPrompt());
             case StreamingResponsePart.Done d -> new Done(d.message());
-            case StreamingResponsePart.Error e -> new Error(e.message());
+            case StreamingResponsePart.Error e ->
+                OrchestrationErrorFactory.of(AssistantErrorCode.PROVIDER_FAILURE, "Сервис ИИ не смог сформировать ответ.");
             case StreamingResponsePart.Statistics s ->
-                    new Statistics(s.model(), s.totalTokens(), s.durationMs(), s.tokensPerSecond(), s.tokenMetricsApplicable());
+                new Statistics(s.model(), s.totalTokens(), s.durationMs(), s.tokensPerSecond(), s.tokenMetricsApplicable());
         };
     }
 
@@ -167,6 +182,67 @@ public sealed interface UniversalResponse {
         Map<String, Object> snapshot = new LinkedHashMap<>();
         values.forEach((key, value) -> snapshot.put(key, immutableJsonValue(value)));
         return Collections.unmodifiableMap(snapshot);
+    }
+
+    private static String workflowTraceTitle(
+        String explicitTitle,
+        String message,
+        Map<String, Object> details,
+        String event
+    ) {
+        String title = textValue(explicitTitle);
+        if (title != null) {
+            return title;
+        }
+        title = traceDetailText(details, "title", "summary", "reason");
+        if (title != null) {
+            return title;
+        }
+        title = traceNestedDetailText(details, "title", "summary", "reason", "message");
+        if (title != null) {
+            return title;
+        }
+        title = textValue(message);
+        if (title != null) {
+            return title;
+        }
+        return null;
+    }
+
+    private static String traceDetailText(Map<String, Object> details, String... keys) {
+        if (details == null || details.isEmpty()) {
+            return null;
+        }
+        for (String key : keys) {
+            String value = textValue(details.get(key));
+            if (value != null) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    private static String traceNestedDetailText(Map<String, Object> details, String... keys) {
+        if (details == null || !(details.get("details") instanceof Map<?, ?> nested)) {
+            return null;
+        }
+        for (String key : keys) {
+            String value = textValue(nested.get(key));
+            if (value != null) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    private static String textValue(Object value) {
+        if (value instanceof String string && !string.isBlank()) {
+            return string.trim();
+        }
+        if (value instanceof Number || value instanceof Boolean) {
+            return value.toString();
+        }
+        return null;
     }
 
     private static Object immutableJsonValue(Object value) {

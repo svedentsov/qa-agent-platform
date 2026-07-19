@@ -1,6 +1,8 @@
 package com.svedentsov.qa.orchestration.runtime.api;
 
 import com.svedentsov.qa.orchestration.runtime.trajectory.AgentRuntimeTrajectoryService;
+import com.svedentsov.qa.orchestration.runtime.trajectory.AgentRuntimeTrajectory;
+import com.svedentsov.qa.orchestration.security.OrchestrationResourceScopeAuthorizer;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +27,7 @@ import java.util.UUID;
 public class AgentRuntimeTrajectoryController {
 
     private final AgentRuntimeTrajectoryService trajectoryService;
+    private final OrchestrationResourceScopeAuthorizer scopeAuthorizer;
 
     @GetMapping("/trajectories")
     @Operation(summary = "Получить список обезличенных сохраняемых траекторий агентского режима для повтора и оценки")
@@ -33,6 +36,7 @@ public class AgentRuntimeTrajectoryController {
             @RequestParam(defaultValue = "50") int limit
     ) {
         return trajectoryService.list(sessionId, limit)
+                .concatMap(trajectory -> requireAccess(trajectory).thenReturn(trajectory))
                 .map(trajectory -> AgentRuntimeTrajectoryApiDtos.Trajectory.from(
                         trajectory,
                         trajectoryService.parseTrace(trajectory),
@@ -47,6 +51,7 @@ public class AgentRuntimeTrajectoryController {
             @PathVariable UUID assistantMessageId
     ) {
         return trajectoryService.getByAssistantMessageId(assistantMessageId)
+                .flatMap(trajectory -> requireAccess(trajectory).thenReturn(trajectory))
                 .map(trajectory -> AgentRuntimeTrajectoryApiDtos.Trajectory.from(
                         trajectory,
                         trajectoryService.parseTrace(trajectory),
@@ -60,7 +65,13 @@ public class AgentRuntimeTrajectoryController {
     public Mono<AgentRuntimeTrajectoryApiDtos.ReplayEvaluation> replayEvalRuntimeTrajectory(
             @PathVariable UUID trajectoryId
     ) {
-        return trajectoryService.replayEval(trajectoryId)
+        return trajectoryService.get(trajectoryId)
+                .flatMap(trajectory -> requireAccess(trajectory)
+                        .then(Mono.defer(() -> trajectoryService.replayEval(trajectoryId))))
                 .map(AgentRuntimeTrajectoryApiDtos.ReplayEvaluation::from);
+    }
+
+    private Mono<Void> requireAccess(AgentRuntimeTrajectory trajectory) {
+        return scopeAuthorizer.verify(null, null, trajectory.getSessionId());
     }
 }

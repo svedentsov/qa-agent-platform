@@ -8,6 +8,7 @@ import { KnowledgeEditor } from '../components/editor';
 import { useKnowledgeEditor } from '../hooks/useKnowledgeEditor';
 import { useKnowledgeTree } from '../hooks/useKnowledgeTree';
 import { useKnowledgeRouteTransition } from '../hooks/useKnowledgeRouteTransition';
+import { useRouter } from '../../../hooks/useRouter';
 import { KnowledgeTreeSidebar } from '../components/KnowledgeTreeSidebar';
 import { useKnowledgeStore } from '../store/useKnowledgeStore';
 import { UnifiedItem } from '../types';
@@ -24,6 +25,8 @@ interface KnowledgeEditorPageProps {
 
 const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, itemType = 'page', fileName, readOnly = false }) => {
     const { navigateWithTransition } = useKnowledgeRouteTransition();
+    const { search } = useRouter();
+    const isAttachmentView = readOnly && new URLSearchParams(search).get('view') === 'attachment';
     const [showSaveConfirmation, setShowSaveConfirmation] = useState(false);
     const handleSaveRef = useRef<(contentOverride?: string) => Promise<void>>(async () => undefined);
     
@@ -43,7 +46,9 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
         save,
         create,
     } = useKnowledgeEditor({ pageId, fileId, itemType, fileName });
-    const { items: treeItems, isLoading: isTreeLoading } = useKnowledgeTree(selectedSpaceId);
+    const { items: treeItems, isLoading: isTreeLoading } = useKnowledgeTree(
+        isAttachmentView ? null : selectedSpaceId
+    );
     const isNewPage = currentItemType === 'page' && !pageId && !fileId;
 
     // Обработчик сохранения
@@ -190,9 +195,19 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
 
         return content ?? '';
     }, [content, currentItemType, isNewPage, page]);
+    const authoritativeFileName = useMemo(() => {
+        if (currentItemType !== 'file' || !fileId) {
+            return undefined;
+        }
+
+        const fileItem = treeItems.find(item => item.type === 'file' && item.id === fileId);
+        return fileItem?.fileName || fileItem?.title;
+    }, [currentItemType, fileId, treeItems]);
     const documentHeaderTitle = isNewPage
         ? 'Название страницы'
-        : title || (currentItemType === 'file' ? fileName || 'Файл' : 'Название страницы');
+        : currentItemType === 'file'
+            ? authoritativeFileName || fileName || title || 'Файл'
+            : title || 'Название страницы';
     const documentTitlePlaceholder = currentItemType === 'file' ? 'Файл' : 'Название страницы';
     const showEditorPageTitle = currentItemType === 'file' && !readOnly;
     const editorPageTitle = showEditorPageTitle ? title : undefined;
@@ -208,7 +223,7 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
                     isTreeLoading={isTreeLoading}
                     activeItemId={pageId ?? fileId ?? null}
                     onOpenItem={handleOpenTreeItem}
-                    showEditActions={!readOnly || currentItemType === 'file'}
+                    showEditActions={!readOnly || (currentItemType === 'file' && !isAttachmentView)}
                 />
                 
                 {/* Right Content */}
@@ -253,7 +268,7 @@ const KnowledgeEditorPage: FC<KnowledgeEditorPageProps> = ({ pageId, fileId, ite
                                     >
                                         Назад
                                     </Button>
-                                    {readOnly && ((currentItemType === 'file' && fileId) || (currentItemType === 'page' && pageId)) && (
+                                    {readOnly && !isAttachmentView && ((currentItemType === 'file' && fileId) || (currentItemType === 'page' && pageId)) && (
                                         <Button
                                             variant="primary"
                                             icon={<Edit size={16} />}

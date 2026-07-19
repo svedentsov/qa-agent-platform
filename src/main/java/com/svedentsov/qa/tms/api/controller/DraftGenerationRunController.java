@@ -1,5 +1,7 @@
 package com.svedentsov.qa.tms.api.controller;
 
+import com.svedentsov.qa.tms.infrastructure.security.CurrentUser;
+
 import com.svedentsov.qa.tms.api.dto.DraftGenerationDtos.DraftGenerationCompareRequest;
 import com.svedentsov.qa.tms.api.dto.DraftGenerationDtos.DraftGenerationCompareResponse;
 import com.svedentsov.qa.tms.api.dto.DraftGenerationDtos.DraftGenerationProgressEvent;
@@ -42,10 +44,10 @@ public class DraftGenerationRunController {
     @Operation(summary = "Создать и запустить прогон генерации черновиков")
     public Mono<ResponseEntity<DraftGenerationRunResponse>> createRun(
             @RequestBody DraftGenerationRunRequest request,
-            @RequestHeader(value = "X-User-Id", required = true) String userId
+            @CurrentUser String userId
     ) {
         return runService.createRun(request, userId)
-                .doOnNext(response -> runService.executeRunAsync(response.runId()))
+                .flatMap(response -> runService.executeRunAsync(response.runId()).thenReturn(response))
                 .map(response -> ResponseEntity.accepted().body(response));
     }
 
@@ -71,10 +73,10 @@ public class DraftGenerationRunController {
     @Operation(summary = "Повторить прогон генерации черновиков")
     public Mono<ResponseEntity<DraftGenerationRunResponse>> retryRun(
             @PathVariable UUID runId,
-            @RequestHeader(value = "X-User-Id", required = true) String userId
+            @CurrentUser String userId
     ) {
         return runService.retryRun(runId, userId)
-                .doOnNext(response -> runService.executeRunAsync(response.runId()))
+                .flatMap(response -> runService.executeRunAsync(response.runId()).thenReturn(response))
                 .map(response -> ResponseEntity.accepted().body(response))
                 .defaultIfEmpty(ResponseEntity.notFound().build());
     }

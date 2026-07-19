@@ -15,11 +15,11 @@ import java.util.List;
  * воспроизводимыми.</p>
  */
 public record AgentRuntimeState(
-        UniversalRequest request,
-        AgentContext context,
-        AgentCapabilityCatalog catalog,
-        List<AgentRuntimeObservation> observations,
-        int iteration
+    UniversalRequest request,
+    AgentContext context,
+    AgentCapabilityCatalog catalog,
+    List<AgentRuntimeObservation> observations,
+    int iteration
 ) {
 
     public AgentRuntimeState {

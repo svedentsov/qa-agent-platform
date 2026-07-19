@@ -106,7 +106,10 @@ class AgentTaskRuntimeContextMetadataTest {
                 "taskWorkspaceId", "workspace-1",
                 "taskWorkspacePath", "C:/repo/.agent-worktrees/workspace-1",
                 "taskWorkspaceRuntimeModeId", "ARCHITECT_PLAN",
-                "taskWorkspaceRuntimeModeFingerprint", "mode_123"
+                "taskWorkspaceRuntimeModeFingerprint", "mode_123",
+                "workspaceCapabilityId", "qa.requirements.analyze",
+                "workspaceCapabilityVersion", "1",
+                "workspaceCapabilityType", "SYSTEM_AGENT"
         ));
 
         Map<String, Object> metadata = AgentTaskRuntimeContextMetadata.from(task, "worker-1", input).toMap();
@@ -117,6 +120,25 @@ class AgentTaskRuntimeContextMetadataTest {
                 .containsEntry("taskWorkspaceWorkingDirectory", "C:/repo/.agent-worktrees/workspace-1")
                 .containsEntry("taskWorkspaceRuntimeModeId", "ARCHITECT_PLAN")
                 .containsEntry("taskWorkspaceRuntimeModeFingerprint", "mode_123")
+                .containsEntry("workspaceCapabilityId", "qa.requirements.analyze")
+                .containsEntry("workspaceCapabilityVersion", "1")
+                .containsEntry("workspaceCapabilityType", "SYSTEM_AGENT")
                 .containsEntry(AgentTurnContextBuilder.CAPABILITY_PROFILE_KEY, "TASK_WORKER");
+    }
+    @Test
+    void missingTaskInputAndIdentifiersProduceNullableSafeMetadata() {
+        AgentTaskRuntimeContextMetadata absent = AgentTaskRuntimeContextMetadata.from(null, null, null);
+        AgentTask withoutIds = new AgentTask();
+        AgentTaskRuntimeContextMetadata partial = AgentTaskRuntimeContextMetadata.from(
+                withoutIds, "worker", AgentTaskInputPayload.fromApi(Map.of()));
+
+        assertThat(absent.toMap())
+                .containsEntry("agentTaskId", null)
+                .containsEntry("agentTaskBoardId", null)
+                .containsEntry("agentTaskWorkerId", null);
+        assertThat(partial.toMap())
+                .containsEntry("agentTaskId", null)
+                .containsEntry("agentTaskBoardId", null)
+                .containsEntry("agentTaskWorkerId", "worker");
     }
 }

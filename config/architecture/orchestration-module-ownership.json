@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "sourceRoot": "src/main/java",
+  "rootProjectPath": ":",
+  "rootDependencies": [],
+  "modules": {
+    "assistant-contract": {
+      "projectPath": ":",
+      "description": "Независимые договоры внешнего помощника и их сгенерированные формы",
+      "includes": [
+        "com/svedentsov/qa/assistant/contract/*.java",
+        "com/svedentsov/qa/assistant/contract/generated/*.java"
+      ],
+      "excludes": [],
+      "projectDependencies": []
+    },
+    "runtime-kernel": {
+      "projectPath": ":",
+      "description": "Чистый автомат состояния и нейтральные источники времени, идентификаторов и задержек",
+      "includes": [
+        "com/svedentsov/qa/orchestration/runtime/state/*.java",
+        "com/svedentsov/qa/orchestration/determinism/OrchestrationBackoffPolicy.java",
+        "com/svedentsov/qa/orchestration/determinism/OrchestrationIdSource.java",
+        "com/svedentsov/qa/orchestration/determinism/OrchestrationTimeSource.java"
+      ],
+      "excludes": [],
+      "projectDependencies": []
+    },
+    "capability-spi": {
+      "projectPath": ":",
+      "description": "Устойчивые типы и решения границы возможностей агентской среды",
+      "includes": [
+        "com/svedentsov/qa/orchestration/capability/spi/*.java",
+        "com/svedentsov/qa/orchestration/runtime/capability/AgentCapabilityMetadataSupport.java",
+        "com/svedentsov/qa/orchestration/runtime/capability/AgentCapabilityType.java",
+        "com/svedentsov/qa/orchestration/runtime/capability/CapabilityAvailabilityStatus.java",
+        "com/svedentsov/qa/orchestration/runtime/capability/spi/AgentRuntimeCapabilityPolicyDecision.java"
+      ],
+      "excludes": [],
+      "projectDependencies": []
+    },
+    "governance": {
+      "projectPath": ":",
+      "description": "Проверяемая политика пробного включения, независимые подписи, аварийный выключатель, наблюдение и автоматический откат",
+      "includes": [
+        "com/svedentsov/qa/orchestration/runtime/improvement/canary/CanaryAuthorityReceiptStore.java",
+        "com/svedentsov/qa/orchestration/runtime/improvement/canary/CanaryContracts.java",
+        "com/svedentsov/qa/orchestration/runtime/improvement/canary/CanaryException.java",
+        "com/svedentsov/qa/orchestration/runtime/improvement/canary/CanaryFailureCode.java",
+        "com/svedentsov/qa/orchestration/runtime/improvement/canary/CanaryHashing.java",
+        "com/svedentsov/qa/orchestration/runtime/improvement/canary/CanaryIntegrity.java",
+        "com/svedentsov/qa/orchestration/runtime/improvement/canary/CanaryObservationPort.java",
+        "com/svedentsov/qa/orchestration/runtime/improvement/canary/CanaryOperationalRecords.java",
+        "com/svedentsov/qa/orchestration/runtime/improvement/canary/CanaryPolicy.java",
+        "com/svedentsov/qa/orchestration/runtime/improvement/canary/CanaryRepository.java",
+        "com/svedentsov/qa/orchestration/runtime/improvement/canary/CanaryRollbackPort.java",
+        "com/svedentsov/qa/orchestration/runtime/improvement/canary/CanaryRouteOutcomeStore.java",
+        "com/svedentsov/qa/orchestration/runtime/improvement/canary/EmergencyStopVerifier.java",
+        "com/svedentsov/qa/orchestration/runtime/improvement/canary/HumanApprovalVerifier.java",
+        "com/svedentsov/qa/orchestration/runtime/improvement/canary/LearningEvaluationResultPort.java"
+      ],
+      "excludes": [],
+      "projectDependencies": []
+    },
+    "durable-execution": {
+      "projectPath": ":",
+      "description": "Нейтральные правила очередей, аренды, повторов, сверки и идемпотентности",
+      "includes": [
+        "com/svedentsov/qa/orchestration/durability/*.java"
+      ],
+      "excludes": [],
+      "projectDependencies": []
+    },
+    "grounding": {
+      "projectPath": ":",
+      "description": "Чистые утверждения, цитаты и оценки достоверности, свежести и противоречий",
+      "includes": [
+        "com/svedentsov/qa/orchestration/runtime/grounding/*.java"
+      ],
+      "excludes": [],
+      "projectDependencies": []
+    },
+    "qa-workspace": {
+      "projectPath": ":",
+      "description": "Договоры, планировщик, проверяющие и прикладной сервис единого QA-помощника",
+      "includes": [
+        "com/svedentsov/qa/orchestration/runtime/workspace/journey/qaassistant/QaAssistantAccessGuard.java",
+        "com/svedentsov/qa/orchestration/runtime/workspace/journey/qaassistant/QaAssistantApprovalVerifier.java",
+        "com/svedentsov/qa/orchestration/runtime/workspace/journey/qaassistant/QaAssistantCodec.java",
+        "com/svedentsov/qa/orchestration/runtime/workspace/journey/qaassistant/QaAssistantContextVerifier.java",
+        "com/svedentsov/qa/orchestration/runtime/workspace/journey/qaassistant/QaAssistantContracts.java",
+        "com/svedentsov/qa/orchestration/runtime/workspace/journey/qaassistant/QaAssistantHashing.java",
+        "com/svedentsov/qa/orchestration/runtime/workspace/journey/qaassistant/QaAssistantIntegrity.java",
+        "com/svedentsov/qa/orchestration/runtime/workspace/journey/qaassistant/QaAssistantPlanner.java",
+        "com/svedentsov/qa/orchestration/runtime/workspace/journey/qaassistant/QaAssistantRepository.java",
+        "com/svedentsov/qa/orchestration/runtime/workspace/journey/qaassistant/QaAssistantRunVerifier.java",
+        "com/svedentsov/qa/orchestration/runtime/workspace/journey/qaassistant/QaAssistantService.java",
+        "com/svedentsov/qa/orchestration/runtime/workspace/journey/qaassistant/QaAssistantTransactionBoundary.java",
+        "com/svedentsov/qa/orchestration/runtime/workspace/journey/qaassistant/QaAssistantUseCases.java",
+        "com/svedentsov/qa/orchestration/runtime/workspace/journey/qaassistant/QaAssistantWorkspaceScopeVerifier.java",
+        "com/svedentsov/qa/orchestration/runtime/workspace/journey/qaassistant/QaIntentCatalog.java",
+        "com/svedentsov/qa/orchestration/runtime/workspace/journey/qaassistant/QaJourneyLauncherPort.java"
+      ],
+      "excludes": [],
+      "projectDependencies": []
+    },
+    "assistant-improvement": {
+      "projectPath": ":",
+      "description": "Общий вход улучшений, нейтральные запросы неизменяемых свидетельств и единая кодировка JSON",
+      "includes": [
+        "com/svedentsov/qa/orchestration/improvement/contract/*.java",
+        "com/svedentsov/qa/orchestration/improvement/codec/*.java"
+      ],
+      "excludes": [],
+      "projectDependencies": []
+    }
+  }
+}

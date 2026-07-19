@@ -1,14 +1,16 @@
 package com.svedentsov.qa.orchestration.context;
 
 import com.svedentsov.qa.agent.AgentContext;
-import com.svedentsov.qa.agent.orchestration.security.WorkflowSecurityContextKeys;
+import com.svedentsov.qa.agent.orchestration.security.WorkflowAclGrantResolver;
+import com.svedentsov.qa.agent.orchestration.security.WorkflowSecurityContext;
 import com.svedentsov.qa.knowledge.service.KnowledgeBaseService;
 import com.svedentsov.qa.orchestration.dto.UniversalRequest;
+import com.svedentsov.qa.orchestration.runtime.source.SourceFailureCode;
+import com.svedentsov.qa.orchestration.runtime.source.SourceResolutionException;
 import com.svedentsov.qa.rag.domain.retrieval.DocumentFtsRepository;
 import com.svedentsov.qa.shared.security.RequestIdentity;
 import com.svedentsov.qa.web.application.service.FileContentService;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.ai.document.Document;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
@@ -29,8 +31,6 @@ import java.util.stream.Collectors;
  * Описывает вложенный компонент Agent Workflow Context Enricher, используемый в контуре универсального агентского workflow.
  */
 @Component
-@RequiredArgsConstructor
-@Slf4j
 public class AgentWorkflowContextEnricher {
 
     public static final String KNOWLEDGE_CONTEXT_KEY = "knowledgeContext";
@@ -45,13 +45,53 @@ public class AgentWorkflowContextEnricher {
     private final KnowledgeBaseService knowledgeBaseService;
     private final FileContentService fileContentService;
     private final DocumentFtsRepository ftsRepository;
+    private final WorkflowAclGrantResolver workflowAclGrantResolver;
+
+    @Autowired
+    public AgentWorkflowContextEnricher(
+            KnowledgeBaseService knowledgeBaseService,
+            FileContentService fileContentService,
+            DocumentFtsRepository ftsRepository,
+            WorkflowAclGrantResolver workflowAclGrantResolver
+    ) {
+        this.knowledgeBaseService = knowledgeBaseService;
+        this.fileContentService = fileContentService;
+        this.ftsRepository = ftsRepository;
+        this.workflowAclGrantResolver = workflowAclGrantResolver;
+    }
+
+    public AgentWorkflowContextEnricher(
+            KnowledgeBaseService knowledgeBaseService,
+            FileContentService fileContentService,
+            DocumentFtsRepository ftsRepository
+    ) {
+        this(
+                knowledgeBaseService,
+                fileContentService,
+                ftsRepository,
+                new WorkflowAclGrantResolver(new com.svedentsov.qa.agent.orchestration.security.WorkflowAclProperties())
+        );
+    }
 
     public Mono<AgentContext> enrich(UniversalRequest request) {
         return Mono.deferContextual(contextView -> {
-            AgentContext baseContext = withRequestIdentity(request.toAgentContext(),
-                    contextView.hasKey(RequestIdentity.CONTEXT_KEY)
-                            ? contextView.get(RequestIdentity.CONTEXT_KEY)
-                            : null);
+            RequestIdentity identity = contextView.hasKey(RequestIdentity.CONTEXT_KEY)
+                    ? contextView.get(RequestIdentity.CONTEXT_KEY)
+                    : null;
+            AgentContext securedContext = WorkflowSecurityContext.applyAuthoritativeIdentity(
+                    request.toAgentContext(),
+                    identity,
+                    workflowAclGrantResolver.resolve(identity)
+            );
+            Map<String, Object> securedPayload = new LinkedHashMap<>(securedContext.payload());
+            if (request.mode() != null) {
+                securedPayload.put("mode", request.mode().name());
+            }
+            AgentContext baseContext = new AgentContext(
+                    securedContext.sessionId(),
+                    securedContext.traceId(),
+                    securedPayload
+            );
             if (!hasExplicitContext(request)) {
                 return Mono.just(baseContext);
             }
@@ -68,31 +108,99 @@ public class AgentWorkflowContextEnricher {
     }
 
     private Flux<Document> explicitDocuments(UniversalRequest request) {
-        return ftsRepository.findIndexedByExplicitSources(request.knowledgePageIds(), request.fileIds(), MAX_DOCUMENTS)
+        if (request.knowledgePageIds() != null
+                && request.knowledgePageIds().stream().anyMatch(Objects::isNull)) {
+            return Flux.error(new SourceResolutionException(SourceFailureCode.SOURCE_NOT_FOUND, null));
+        }
+        Mono<KnowledgeBaseService.AuthorizedKnowledgePages> authorizedPages =
+                knowledgeBaseService.authorizeExplicitPages(request.knowledgePageIds());
+        Mono<FileContentService.AuthorizedFiles> authorizedFiles = CollectionUtils.isEmpty(request.fileIds())
+                ? Mono.just(new FileContentService.AuthorizedFiles(null, List.of()))
+                : fileContentService.authorizeExplicitFiles(request.fileIds());
+        return Mono.zip(authorizedPages, authorizedFiles)
+                .flatMap(tuple -> mergeAuthorizedSources(tuple.getT1(), tuple.getT2()))
+                .flatMapMany(selection -> indexedExplicitDocuments(selection)
                 .flatMapMany(indexedDocuments -> {
                     List<Document> indexed = indexedDocuments == null ? List.of() : indexedDocuments;
-                    List<UUID> missingPageIds = missingIds(request.knowledgePageIds(), indexed, "page_id");
-                    List<UUID> missingFileIds = missingIds(request.fileIds(), indexed, "source_file_id", "file_id");
+                    List<UUID> missingPageIds = missingIds(
+                            selection.pages().pageIds(), indexed, "page_id"
+                    );
+                    List<UUID> missingFileIds = missingIds(
+                            selection.files().fileIds(), indexed, "source_file_id", "file_id"
+                    );
                     return Flux.concat(
                             Flux.fromIterable(indexed),
-                            fallbackKnowledgeDocuments(missingPageIds),
+                            fallbackKnowledgeDocuments(
+                                    missingPageIds,
+                                    knowledgeBaseService.documents(selection.pages())
+                            ),
                             fallbackFileDocuments(missingFileIds)
                     );
-                });
+                }));
     }
 
-    private Flux<Document> fallbackKnowledgeDocuments(List<UUID> pageIds) {
+    private Mono<List<Document>> indexedExplicitDocuments(AuthorizedExplicitSources selection) {
+        if (selection.owner() == null) {
+            return ftsRepository.findIndexedByExplicitSources(
+                    selection.pages().pageIds(),
+                    selection.files().fileIds(),
+                    MAX_DOCUMENTS
+            );
+        }
+        return ftsRepository.findIndexedByExplicitSources(
+                selection.pages().pageIds(),
+                selection.files().fileIds(),
+                MAX_DOCUMENTS,
+                null,
+                selection.owner()
+        );
+    }
+
+    private Flux<Document> fallbackKnowledgeDocuments(
+            List<UUID> pageIds,
+            List<Document> authorizedDocuments
+    ) {
         if (pageIds == null || pageIds.isEmpty()) {
             return Flux.empty();
         }
         return Flux.defer(() -> {
-                    Flux<Document> documents = knowledgeBaseService.getDocuments(pageIds);
-                    return documents == null ? Flux.empty() : documents;
+                    List<Document> resolved = authorizedDocuments == null ? List.of() : authorizedDocuments;
+                    List<UUID> unresolvedIds = missingIds(pageIds, resolved, "page_id", "pageId");
+                    if (!unresolvedIds.isEmpty()) {
+                        return Flux.error(new SourceResolutionException(
+                                SourceFailureCode.SOURCE_NOT_FOUND,
+                                unresolvedIds.getFirst()
+                        ));
+                    }
+                    return Flux.fromIterable(orderByRequestedIds(
+                            pageIds, resolved, "page_id", "pageId"
+                    ));
                 })
-                .onErrorResume(error -> {
-                    log.warn("Не удалось загрузить резервный явный контекст страниц базы знаний для {} страниц: {}", pageIds.size(), error.getMessage());
-                    return Flux.empty();
-                });
+                .onErrorMap(error -> !(error instanceof SourceResolutionException),
+                        error -> new SourceResolutionException(SourceFailureCode.SOURCE_NOT_READY, pageIds.getFirst(), error));
+    }
+
+    private Mono<AuthorizedExplicitSources> mergeAuthorizedSources(
+            KnowledgeBaseService.AuthorizedKnowledgePages pages,
+            FileContentService.AuthorizedFiles files
+    ) {
+        String pageOwner = normalizeOwner(pages.owner());
+        String fileOwner = normalizeOwner(files.owner());
+        if (pageOwner != null && fileOwner != null && !pageOwner.equals(fileOwner)) {
+            UUID sourceId = !pages.pageIds().isEmpty()
+                    ? pages.pageIds().getFirst()
+                    : files.fileIds().isEmpty() ? null : files.fileIds().getFirst();
+            return Mono.error(new SourceResolutionException(SourceFailureCode.SOURCE_FORBIDDEN, sourceId));
+        }
+        return Mono.just(new AuthorizedExplicitSources(
+                pages,
+                files,
+                pageOwner != null ? pageOwner : fileOwner
+        ));
+    }
+
+    private String normalizeOwner(String owner) {
+        return owner == null || owner.isBlank() ? null : owner.trim();
     }
 
     private Flux<Document> fallbackFileDocuments(List<UUID> fileIds) {
@@ -101,12 +209,14 @@ public class AgentWorkflowContextEnricher {
         }
         return Flux.defer(() -> {
                     Flux<Document> documents = fileContentService.getDocuments(fileIds);
-                    return documents == null ? Flux.empty() : documents;
+                    return documents == null
+                            ? Flux.error(new SourceResolutionException(SourceFailureCode.EXTRACTION_FAILED, fileIds.getFirst()))
+                            : documents;
                 })
-                .onErrorResume(error -> {
-                    log.warn("Не удалось загрузить резервный явный файловый контекст для {} файлов: {}", fileIds.size(), error.getMessage());
-                    return Flux.empty();
-                });
+                .switchIfEmpty(Flux.error(new SourceResolutionException(
+                        SourceFailureCode.SOURCE_NOT_FOUND,
+                        fileIds.getFirst()
+                )));
     }
 
     private List<UUID> missingIds(List<UUID> requestedIds, List<Document> documents, String... metadataKeys) {
@@ -126,6 +236,29 @@ public class AgentWorkflowContextEnricher {
                 .filter(id -> !indexedIds.contains(id.toString()))
                 .distinct()
                 .toList();
+    }
+
+    private List<Document> orderByRequestedIds(
+            List<UUID> requestedIds,
+            List<Document> documents,
+            String... metadataKeys
+    ) {
+        if (requestedIds == null || requestedIds.isEmpty() || documents == null || documents.isEmpty()) {
+            return List.of();
+        }
+        List<Document> ordered = new ArrayList<>();
+        for (UUID requestedId : requestedIds) {
+            if (requestedId == null) {
+                continue;
+            }
+            String value = requestedId.toString();
+            documents.stream()
+                    .filter(document -> safeMetadata(document).entrySet().stream()
+                            .anyMatch(entry -> contains(metadataKeys, entry.getKey())
+                                    && value.equals(Objects.toString(entry.getValue(), ""))))
+                    .forEach(ordered::add);
+        }
+        return List.copyOf(ordered);
     }
 
     private boolean contains(String[] values, String target) {
@@ -186,33 +319,6 @@ public class AgentWorkflowContextEnricher {
         Map<String, Object> payload = new HashMap<>(baseContext.payload());
         payload.put(KNOWLEDGE_CONTEXT_KEY, knowledgeContext);
         return new AgentContext(baseContext.sessionId(), baseContext.traceId(), payload);
-    }
-
-    private AgentContext withRequestIdentity(AgentContext baseContext, RequestIdentity identity) {
-        if (identity == null) {
-            return baseContext;
-        }
-        Map<String, Object> identityPayload = new LinkedHashMap<>();
-        putIfPresent(identityPayload, "username", identity.username());
-        putIfPresent(identityPayload, "userId", identity.userId());
-        identityPayload.put("roles", identity.roles());
-        identityPayload.put("permissions", identity.permissions());
-        identityPayload.put("projectIds", identity.projectIds());
-        identityPayload.put("tenantIds", identity.tenantIds());
-
-        Map<String, Object> payload = new HashMap<>(baseContext.payload());
-        payload.put(WorkflowSecurityContextKeys.REQUEST_IDENTITY, identityPayload);
-        putScope(payload, "projectId", WorkflowSecurityContextKeys.AUTHORIZED_PROJECT_IDS, identity.projectIds());
-        putScope(payload, "tenantId", WorkflowSecurityContextKeys.AUTHORIZED_TENANT_IDS, identity.tenantIds());
-        return new AgentContext(baseContext.sessionId(), baseContext.traceId(), payload);
-    }
-
-    private void putScope(Map<String, Object> payload, String selectedKey, String authorizedKey, List<String> values) {
-        if (values == null || values.isEmpty()) {
-            return;
-        }
-        payload.put(authorizedKey, values);
-        payload.putIfAbsent(selectedKey, values.getFirst());
     }
 
     private Map<String, Object> safeMetadata(Document document) {
@@ -304,5 +410,12 @@ public class AgentWorkflowContextEnricher {
         if (value != null && !value.isBlank()) {
             target.put(key, value);
         }
+    }
+
+    private record AuthorizedExplicitSources(
+            KnowledgeBaseService.AuthorizedKnowledgePages pages,
+            FileContentService.AuthorizedFiles files,
+            String owner
+    ) {
     }
 }

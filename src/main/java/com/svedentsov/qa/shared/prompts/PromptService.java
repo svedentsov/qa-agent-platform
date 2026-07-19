@@ -151,21 +151,31 @@ public class PromptService {
 
     public String render(String templateName, Map<String, Object> model) {
         try {
-            // Сбрасываем флаг прерывания перед вызовом block(),
-            // так как Reactor может кидать исключение если поток помечен как прерванный
-            boolean wasInterrupted = Thread.interrupted();
-            if (wasInterrupted) {
-                log.debug("Сброшен флаг прерывания перед рендерингом промпта {}", templateName);
-            }
-
-            String content = getPromptSource(templateName).block();
+            String content = resolveDefaultPromptContent(templateName);
             if (content == null) {
-                throw new IllegalArgumentException("Prompt not found for: " + templateName);
+                throw new IllegalArgumentException(
+                        "Synchronous prompt rendering only supports classpath templates; use renderAsync for stored prompt: "
+                                + templateName
+                );
             }
             return renderString(templateName, content, model);
         } catch (Exception e) {
             throw new RuntimeException("Failed to render prompt: " + templateName, e);
         }
+    }
+
+    private String resolveDefaultPromptContent(String name) {
+        String direct = defaultPromptContentCache.get(name);
+        if (direct != null) {
+            return direct;
+        }
+        String kebab = toKebabCase(name);
+        String normalized = defaultPromptContentCache.get(kebab);
+        if (normalized != null) {
+            return normalized;
+        }
+        String withSuffix = kebab + (kebab.endsWith("-prompt") ? ".ftl" : PROMPT_SUFFIX);
+        return defaultPromptContentCache.get(withSuffix);
     }
 
     public Mono<String> renderAsync(String templateName, Map<String, Object> model) {

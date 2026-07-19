@@ -1,5 +1,7 @@
 package com.svedentsov.qa.agenttesting.api.controller;
 
+import com.svedentsov.qa.tms.infrastructure.security.CurrentUser;
+
 import com.svedentsov.qa.agenttesting.api.dto.response.AiAgentTestingOverviewDtos.OverviewDto;
 import com.svedentsov.qa.agenttesting.api.dto.response.AiAgentTestingRunDtos.RunCompareDto;
 import com.svedentsov.qa.agenttesting.api.dto.response.AiAgentTestingRunDtos.RunDetailDto;
@@ -83,7 +85,7 @@ public class AiAgentTestingController {
     @Operation(summary = "Запустить сценарий AI-агента")
     public Mono<ResponseEntity<ScenarioRunLaunchResponse>> launchScenario(
             @PathVariable UUID scenarioId,
-            @RequestHeader(value = "X-User-Id", required = true) String userId
+            @CurrentUser String userId
     ) {
         return scenarioDetailService.launchScenario(scenarioId, userId)
                 .map(run -> ResponseEntity.accepted().body(run))
@@ -96,7 +98,7 @@ public class AiAgentTestingController {
             @PathVariable UUID scenarioId,
             @PathVariable String itemCode,
             @RequestBody(required = false) ScenarioApprovalChecklistUpdateRequest request,
-            @RequestHeader(value = "X-User-Id", required = true) String userId
+            @CurrentUser String userId
     ) {
         boolean checked = request != null && Boolean.TRUE.equals(request.checked());
         return scenarioDetailService.updateChecklistItem(scenarioId, itemCode, checked, userId)
@@ -108,7 +110,7 @@ public class AiAgentTestingController {
     @Operation(summary = "Повторить прогон AI-агента")
     public Mono<ResponseEntity<TestbenchRunDto>> rerun(
             @PathVariable UUID runId,
-            @RequestHeader(value = "X-User-Id", required = true) String userId
+            @CurrentUser String userId
     ) {
         return runDetailService.rerun(runId, userId)
                 .map(run -> ResponseEntity.accepted().body(run))
@@ -119,7 +121,7 @@ public class AiAgentTestingController {
     @Operation(summary = "Утвердить прогон как baseline")
     public Mono<BaselineDto> approveBaseline(
             @PathVariable UUID runId,
-            @RequestHeader(value = "X-User-Id", required = true) String userId
+            @CurrentUser String userId
     ) {
         return runDetailService.approveBaseline(runId, userId);
     }

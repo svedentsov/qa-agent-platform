@@ -43,18 +43,22 @@ public class WebhookController {
         envelopeSecurityService.requireLoopbackWhenInsecureMode(request, securityService.usesDefaultWebhookSecret(), "github");
 
         return payloadMono.defaultIfEmpty("")
-                .map(payload -> {
+                .flatMap(payload -> {
                     envelopeSecurityService.requireBodyWithinLimit(payload);
                     if (!securityService.isValidGitHubSignature(payload, signature)) {
                         log.warn("Получен webhook GitHub с невалидной подписью.");
-                        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).<Void>build();
+                        return Mono.just(ResponseEntity.status(HttpStatus.UNAUTHORIZED).<Void>build());
                     }
-                    log.info("Получен валидный webhook GitHub, событие: '{}'. Запуск асинхронной обработки.", eventType);
+                    log.info("Получен валидный webhook GitHub, событие: '{}'. Обработка включена в HTTP-цепочку.", eventType);
                     if (!envelopeSecurityService.markFirstDelivery("github", eventType, signature, payload)) {
-                        return ResponseEntity.accepted().<Void>build();
+                        return Mono.just(ResponseEntity.status(HttpStatus.CONFLICT).<Void>build());
                     }
-                    eventProcessingService.processGitHubEvent(eventType, payload);
-                    return ResponseEntity.accepted().<Void>build();
+                    return eventProcessingService.processGitHubEvent(eventType, payload)
+                            .thenReturn(ResponseEntity.noContent().<Void>build())
+                            .doOnError(error -> envelopeSecurityService.releaseDelivery(
+                                    "github", eventType, signature, payload))
+                            .doOnCancel(() -> envelopeSecurityService.releaseDelivery(
+                                    "github", eventType, signature, payload));
                 });
     }
 
@@ -72,15 +76,19 @@ public class WebhookController {
             return Mono.just(ResponseEntity.status(HttpStatus.UNAUTHORIZED).build());
         }
 
-        log.info("Получен валидный webhook Jira. Запуск асинхронной обработки.");
+        log.info("Получен валидный webhook Jira. Обработка включена в HTTP-цепочку.");
         return payloadMono.defaultIfEmpty("")
-                .map(payload -> {
+                .flatMap(payload -> {
                     envelopeSecurityService.requireBodyWithinLimit(payload);
                     if (!envelopeSecurityService.markFirstDelivery("jira", "jira", authToken, payload)) {
-                        return ResponseEntity.accepted().<Void>build();
+                        return Mono.just(ResponseEntity.status(HttpStatus.CONFLICT).<Void>build());
                     }
-                    eventProcessingService.processJiraEvent(payload);
-                    return ResponseEntity.accepted().<Void>build();
+                    return eventProcessingService.processJiraEvent(payload)
+                            .thenReturn(ResponseEntity.noContent().<Void>build())
+                            .doOnError(error -> envelopeSecurityService.releaseDelivery(
+                                    "jira", "jira", authToken, payload))
+                            .doOnCancel(() -> envelopeSecurityService.releaseDelivery(
+                                    "jira", "jira", authToken, payload));
                 });
     }
 }

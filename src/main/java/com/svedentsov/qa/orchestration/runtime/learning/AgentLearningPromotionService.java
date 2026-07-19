@@ -3,6 +3,7 @@ package com.svedentsov.qa.orchestration.runtime.learning;
 import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeRedactor;
 import com.svedentsov.qa.orchestration.runtime.AgentSessionMemoryVectorService;
+import com.svedentsov.qa.orchestration.runtime.improvement.canary.CanaryService;
 import com.svedentsov.qa.orchestration.memory.AgentExperienceCreateRequest;
 import com.svedentsov.qa.orchestration.memory.AgentExperienceMemoryService;
 import com.svedentsov.qa.orchestration.memory.ExperienceStatus;
@@ -23,7 +24,11 @@ import com.svedentsov.qa.orchestration.skillcurator.SkillScope;
 import com.svedentsov.qa.skills.api.dto.SkillDtos.CreateSkillVersionRequest;
 import com.svedentsov.qa.skills.api.dto.SkillDtos.SkillDetailResponse;
 import com.svedentsov.qa.skills.application.SkillService;
+import com.svedentsov.qa.shared.exception.AccessDeniedException;
+import com.svedentsov.qa.shared.security.RequestIdentity;
+import com.svedentsov.qa.shared.security.SecurityContextAccessor;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Service;
@@ -38,8 +43,13 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
+import java.util.function.ToIntFunction;
+
+import static com.svedentsov.qa.orchestration.runtime.improvement.canary.CanaryContracts.*;
 
 /**
  * Applies evaluated learning candidates to active surfaces. This is the only
@@ -63,16 +73,37 @@ public class AgentLearningPromotionService {
     private final AgentSkillCuratorProperties skillCuratorProperties;
     private final AgentLearningMetrics metrics;
 
+    private CanaryService reviewedCanaryService;
+    private SecurityContextAccessor securityContextAccessor;
+    private AgentLearningSkillCanaryExecutor skillCanaryExecutor;
+
+    @Autowired
+    void configureReviewedCanary(
+            CanaryService reviewedCanaryService,
+            SecurityContextAccessor securityContextAccessor
+    ) {
+        this.reviewedCanaryService = reviewedCanaryService;
+        this.securityContextAccessor = securityContextAccessor;
+    }
+
+    @Autowired
+    void configureSkillCanaryExecutor(AgentLearningSkillCanaryExecutor skillCanaryExecutor) {
+        this.skillCanaryExecutor = Objects.requireNonNull(skillCanaryExecutor, "skillCanaryExecutor");
+    }
+
     @Transactional
     public Mono<AgentLearningPromotionResult> promote(UUID candidateId, AgentLearningPromotionRequest request) {
         ensureEnabled();
         AgentLearningPromotionRequest safeRequest = safe(request);
         return candidateService.get(candidateId)
                 .flatMap(candidate -> requirePromotable(candidate)
-                        .then(requireEvaluation(candidate))
-                        .then(requireManualApproval(candidate, safeRequest))
+                        .then(Mono.defer(() -> requireEligibleEvidenceProvenance(candidate)))
+                        .then(Mono.defer(() -> requireEvaluation(candidate)))
+                        .then(Mono.defer(() -> requireManualApproval(candidate, safeRequest)))
                         .then(Mono.defer(() -> switch (safeRequest.promotionMode()) {
-                            case CANARY -> canary(candidate, safeRequest);
+                            case CANARY -> Mono.error(new ResponseStatusException(
+                                    HttpStatus.CONFLICT,
+                                    "Use the reviewed canary start operation"));
                             case DRY_RUN -> dryRun(candidate, safeRequest);
                             case PROMOTE -> promoteNow(candidate, safeRequest);
                         })));
@@ -109,6 +140,186 @@ public class AgentLearningPromotionService {
                                     .map(event -> result(saved, event.getId())))
                             .doOnNext(result -> metrics.rollback(type(candidate), "manual"));
                 });
+    }
+
+    public Mono<ApprovalSignature> signCanaryApproval(PromotionApprovalClaim claim) {
+        ensureCanaryOperational();
+        PromotionApprovalClaim value = Objects.requireNonNull(claim, "claim");
+        return trustedIdentity()
+                .flatMap(identity -> candidateService.get(value.candidateId())
+                        .then(reviewedCanaryService.issueApprovalSignature(
+                                value,
+                                identitySubject(identity),
+                                identity.authorities(),
+                                Instant.now())));
+    }
+
+    @Transactional
+    public Mono<CanaryPlan> startCanary(StartCanaryCommand requested) {
+        ensureEnabled();
+        ensureCanaryOperational();
+        if (!properties.isCanaryEnabled()) {
+            return Mono.error(new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Agent learning canary rollout is disabled"));
+        }
+        StartCanaryCommand value = Objects.requireNonNull(requested, "requested");
+        return candidateService.get(value.candidate().candidateId())
+                .flatMap(candidate -> requirePromotable(candidate)
+                        .then(Mono.defer(() -> requireEligibleEvidenceProvenance(candidate)))
+                        .then(Mono.defer(() -> {
+                            if (type(candidate) != AgentLearningCandidateType.SKILL_PATCH) {
+                                return Mono.<CanaryPlan>error(new ResponseStatusException(
+                                        HttpStatus.CONFLICT,
+                                        "Проверяемый запуск пока имеет исполнитель только для SKILL_PATCH"));
+                            }
+                            ApprovalSignature owner = value.approvalClaim().signatures().stream()
+                                    .filter(signature -> signature.role() == ApprovalRole.IMPROVEMENT_OWNER)
+                                    .findFirst()
+                                    .orElseThrow(() -> new ResponseStatusException(
+                                            HttpStatus.CONFLICT,
+                                            "Improvement owner approval is required"));
+                            return skillCanaryExecutor.prepare(candidate)
+                                    .flatMap(prepared -> {
+                                        StartCanaryCommand serverCommand = new StartCanaryCommand(
+                                                value.planId(),
+                                                AgentLearningCanaryProjection.scope(candidate),
+                                                AgentLearningCanaryProjection.candidate(candidate, owner.subject()),
+                                                value.cohort(),
+                                                value.rollbackPolicy(),
+                                                value.approvalClaim(),
+                                                Instant.now());
+                                        return reviewedCanaryService.start(serverCommand)
+                                                .flatMap(plan -> skillCanaryExecutor.bind(plan, prepared)
+                                                        .then(markReviewedCanary(
+                                                                candidate, plan, owner.subject()))
+                                                        .thenReturn(plan));
+                                    });
+                        })));
+    }
+
+    public Mono<ExposureReceipt> admitCanary(UUID planId, UUID exposureId) {
+        ensureCanaryOperational();
+        return trustedIdentity()
+                .flatMap(identity -> reviewedCanaryService.plan(planId)
+                        .flatMap(plan -> reviewedCanaryService.admit(exposure(
+                                plan, exposureId, identitySubject(identity)))));
+    }
+
+    public Mono<CanaryPlan> canaryPlan(UUID planId) {
+        ensureCanaryOperational();
+        return reviewedCanaryService.plan(planId);
+    }
+
+    public <T> Mono<T> executeCanary(
+            UUID planId,
+            UUID exposureId,
+            String stableSubjectKey,
+            Mono<T> baselineOperation,
+            Mono<T> candidateOperation,
+            ToIntFunction<T> qualityBasisPoints,
+            Predicate<T> criticalIncident
+    ) {
+        ensureCanaryOperational();
+        return reviewedCanaryService.plan(planId)
+                .flatMap(plan -> reviewedCanaryService.execute(
+                        exposure(plan, exposureId, stableSubjectKey),
+                        baselineOperation,
+                        candidateOperation,
+                        qualityBasisPoints,
+                        criticalIncident));
+    }
+
+    public Mono<MonitoringResult> monitorCanary(UUID planId, UUID monitoringId) {
+        ensureCanaryOperational();
+        return reviewedCanaryService.monitor(new MonitorCommand(
+                monitoringId, planId, Instant.now()));
+    }
+
+    public Mono<EmergencyStopResult> emergencyStopCanary(EmergencyStopClaim requested) {
+        ensureCanaryOperational();
+        return trustedIdentity().flatMap(identity -> reviewedCanaryService.issueEmergencyStop(
+                requested,
+                identitySubject(identity),
+                identity.authorities(),
+                Instant.now()));
+    }
+
+    public Mono<EmergencyStopResult> emergencyStopCanary(
+            UUID stopId,
+            EmergencyTarget target,
+            String reason
+    ) {
+        String safeReason = firstNonBlank(reason, "Аварийное отключение пробного запуска");
+        Instant now = Instant.now();
+        EmergencyStopClaim request = new EmergencyStopClaim(
+                Objects.requireNonNull(stopId, "stopId"),
+                Objects.requireNonNull(target, "target"),
+                EmergencyAuthorityRole.ORCHESTRATION_ADMIN,
+                "server-resolved-admin",
+                new SanitizedText(
+                        safeReason,
+                        AgentLearningEvaluationIntegrity.sha256("requested-reason:" + safeReason)),
+                now,
+                "server-will-issue-receipt",
+                AgentLearningEvaluationIntegrity.sha256("pending-emergency-receipt:" + stopId),
+                AgentLearningEvaluationIntegrity.sha256("pending-emergency-payload:" + stopId));
+        return emergencyStopCanary(request);
+    }
+
+    private Mono<Void> markReviewedCanary(
+            AgentLearningCandidate candidate,
+            CanaryPlan plan,
+            String ownerSubject
+    ) {
+        candidate.setStatus(AgentLearningCandidateStatus.CANARY.name());
+        candidate.setPromotedRef("canary-plan:" + plan.planId());
+        candidate.setRollbackRef(plan.evaluation().baselineVersionRef());
+        candidate.setDecidedAt(plan.createdAt());
+        candidate.setDecidedBy(ownerSubject);
+        candidate.setDecisionReason("Started reviewed canary rollout");
+        return candidateService.save(candidate)
+                .flatMap(saved -> candidateService.audit(
+                        saved.getId(),
+                        plan.evaluation().evaluationId(),
+                        "reviewed_canary_started",
+                        ownerSubject,
+                        Map.of(
+                                "planId", plan.planId().toString(),
+                                "planHash", plan.planHash(),
+                                "baselineVersionRef", plan.evaluation().baselineVersionRef(),
+                                "candidateVersionRef", plan.candidate().versionRef())))
+                .doOnNext(ignored -> metrics.promotion(type(candidate), AgentLearningPromotionMode.CANARY))
+                .then();
+    }
+
+    private ExposureCommand exposure(CanaryPlan plan, UUID exposureId, String stableSubjectKey) {
+        String subjectHash = AgentLearningEvaluationIntegrity.sha256(
+                "reviewed-canary-subject:" + firstNonBlank(stableSubjectKey, "unknown"));
+        return new ExposureCommand(
+                Objects.requireNonNull(exposureId, "exposureId"),
+                plan.planId(),
+                plan.scope(),
+                subjectHash,
+                Instant.now());
+    }
+
+    private Mono<RequestIdentity> trustedIdentity() {
+        if (securityContextAccessor == null) {
+            return Mono.error(new IllegalStateException("Trusted security context is unavailable"));
+        }
+        return securityContextAccessor.getCurrentTrustedIdentity()
+                .switchIfEmpty(Mono.error(new AccessDeniedException(
+                        "Для управления пробным запуском нужна доверенная серверная личность")));
+    }
+
+    private String identitySubject(RequestIdentity identity) {
+        return firstNonBlank(identity.userId(), identity.username());
+    }
+
+    private void ensureCanaryOperational() {
+        if (reviewedCanaryService == null || skillCanaryExecutor == null) {
+            throw new IllegalStateException("Reviewed canary service is unavailable");
+        }
     }
 
     private Mono<AgentLearningPromotionResult> canary(AgentLearningCandidate candidate, AgentLearningPromotionRequest request) {
@@ -395,9 +606,13 @@ public class AgentLearningPromotionService {
 
     private Mono<Void> rollbackSideEffect(AgentLearningCandidate candidate, AgentLearningPromotionRequest request) {
         String rollbackRef = candidate.getRollbackRef();
-        if (rollbackRef != null && rollbackRef.startsWith("skillVersion:")) {
+        if (rollbackRef != null && (rollbackRef.startsWith("skillVersion:")
+                || rollbackRef.startsWith("skill-version://"))) {
             UUID skillId = skillId(candidate, safeMap(candidateService.patch(candidate)));
-            UUID versionId = parseUuid(rollbackRef.substring("skillVersion:".length()));
+            String versionValue = rollbackRef.startsWith("skillVersion:")
+                    ? rollbackRef.substring("skillVersion:".length())
+                    : rollbackRef.substring("skill-version://".length());
+            UUID versionId = parseUuid(versionValue);
             if (skillId != null && versionId != null) {
                 return databaseClient.sql("""
                                 UPDATE skills
@@ -501,14 +716,44 @@ public class AgentLearningPromotionService {
     }
 
     private Mono<Void> requirePromotable(AgentLearningCandidate candidate) {
+        if (Boolean.TRUE.equals(candidate.getExcludedFromLearning())) {
+            return Mono.error(new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Candidate is excluded by orchestration integrity audit"
+            ));
+        }
+        if (candidate.getEvidencePackageId() == null
+                || candidate.getEvidencePackageHash() == null
+                || !candidate.getEvidencePackageHash().matches("[0-9a-f]{64}")
+                || !"VERIFIED_IMMUTABLE_EVIDENCE".equals(candidate.getIntegrityStatus())) {
+            return Mono.error(new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Candidate has no verified immutable evidence package"
+            ));
+        }
         AgentLearningCandidateStatus status = status(candidate);
         if (status == AgentLearningCandidateStatus.BLOCKED
-                || AgentLearningGateVerdict.BLOCKED.name().equals(candidate.getGateVerdict())
-                || AgentLearningGateVerdict.FAILED.name().equals(candidate.getGateVerdict())) {
+                || !AgentLearningGateVerdict.PASSED.name().equals(candidate.getGateVerdict())) {
             return Mono.error(new ResponseStatusException(HttpStatus.CONFLICT, "Candidate is blocked by learning gate"));
         }
         if (status != AgentLearningCandidateStatus.EVALUATED && status != AgentLearningCandidateStatus.CANARY) {
             return Mono.error(new ResponseStatusException(HttpStatus.CONFLICT, "Candidate must be evaluated before promotion"));
+        }
+        return Mono.empty();
+    }
+
+    private Mono<Void> requireEligibleEvidenceProvenance(AgentLearningCandidate candidate) {
+        Map<String, Object> patch = safeMap(candidateService.patch(candidate));
+        if (!"post_run_review".equals(firstText(patch, "source"))) {
+            return Mono.empty();
+        }
+        String provenance = firstText(patch, "evidenceProvenance");
+        boolean eligible = truthy(patch.get("productionLearningEligible"));
+        if (!eligible || !"REAL".equals(provenance)) {
+            return Mono.error(new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Post-run evidence provenance does not permit production learning promotion"
+            ));
         }
         return Mono.empty();
     }
@@ -521,8 +766,14 @@ public class AgentLearningPromotionService {
                 .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.CONFLICT, "Evaluation is required before promotion")))
                 .flatMap(run -> {
                     AgentLearningGateVerdict verdict = gateVerdict(run.getGateVerdict());
-                    if (verdict == AgentLearningGateVerdict.FAILED || verdict == AgentLearningGateVerdict.BLOCKED) {
+                    if (verdict != AgentLearningGateVerdict.PASSED) {
                         return Mono.error(new ResponseStatusException(HttpStatus.CONFLICT, "Evaluation gate does not permit promotion: " + verdict));
+                    }
+                    if (!AgentLearningEvaluationIntegrity.isPositivePromotionProof(candidate, run)) {
+                        return Mono.error(new ResponseStatusException(
+                                HttpStatus.CONFLICT,
+                                "Evaluation result is not a positive proof for the frozen candidate and evaluation set"
+                        ));
                     }
                     return Mono.empty();
                 });

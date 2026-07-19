@@ -5,6 +5,8 @@ import com.svedentsov.qa.orchestration.runtime.AgentRuntimeImmutableMaps;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeRedactor;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeState;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapability;
+import com.svedentsov.qa.orchestration.determinism.SystemOrchestrationIdSource;
+import com.svedentsov.qa.orchestration.determinism.SystemOrchestrationTimeSource;
 
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -26,14 +28,20 @@ record AgentRuntimeSideEffectCheckpointDetails(
 ) {
 
     Map<String, Object> toMap() {
+        return toMap(
+                new SystemOrchestrationIdSource().next("approval-checkpoint"),
+                new SystemOrchestrationTimeSource().now());
+    }
+
+    Map<String, Object> toMap(UUID checkpointId, Instant createdAt) {
         Map<String, Object> checkpoint = new LinkedHashMap<>();
-        checkpoint.put("checkpointId", UUID.randomUUID().toString());
+        checkpoint.put("checkpointId", checkpointId.toString());
         checkpoint.put("checkpointType", "pre_side_effect");
         checkpoint.put("storage", "pending_approvals.context");
         checkpoint.put("persistedBeforeMutation", true);
         checkpoint.put("mutationsBlockedUntilApproval", true);
         checkpoint.put("payloadRedacted", true);
-        checkpoint.put("createdAt", Instant.now().toString());
+        checkpoint.put("createdAt", createdAt.toString());
         if (taskId != null) {
             checkpoint.put("taskId", taskId.toString());
         }

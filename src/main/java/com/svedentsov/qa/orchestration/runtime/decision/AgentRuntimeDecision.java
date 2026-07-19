@@ -4,9 +4,9 @@ import com.svedentsov.qa.orchestration.runtime.AgentRuntimeProviderUsage;
 
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeImmutableMaps;
 
-import com.svedentsov.qa.orchestration.runtime.command.DeterministicCommandExtraction;
-
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Решение планировщика о следующем шаге агентской среды.
@@ -50,10 +50,14 @@ public record AgentRuntimeDecision(
     }
 
     public static AgentRuntimeDecision finalAnswer(String answer) {
+        return finalAnswer(answer, List.of());
+    }
+
+    public static AgentRuntimeDecision finalAnswer(String answer, List<UUID> usedEvidenceIds) {
         return new AgentRuntimeDecision(
                 AgentRuntimeDecisionType.FINAL_ANSWER,
                 null,
-                AgentRuntimeFinalAnswerArguments.fromAnswer(answer).toMap(),
+                AgentRuntimeFinalAnswerArguments.fromAnswer(answer, usedEvidenceIds).toMap(),
                 "Финальный ответ"
         );
     }
@@ -94,11 +98,11 @@ public record AgentRuntimeDecision(
         return new AgentRuntimeDecision(AgentRuntimeDecisionType.CALL_PIPELINE, pipelineName, arguments, rationale);
     }
 
-    public static AgentRuntimeDecision deterministicCommand(DeterministicCommandExtraction command, String rationale) {
+    public static AgentRuntimeDecision deterministicCommand(Map<String, Object> command, String rationale) {
         return new AgentRuntimeDecision(
                 AgentRuntimeDecisionType.DETERMINISTIC_COMMAND,
                 "DETERMINISTIC_COMMAND",
-                command == null ? Map.of() : command.toMap(),
+                command == null ? Map.of() : command,
                 rationale
         );
     }
@@ -109,6 +113,23 @@ public record AgentRuntimeDecision(
 
     public static AgentRuntimeDecision controlledStop(String rationale) {
         return new AgentRuntimeDecision(AgentRuntimeDecisionType.CONTROLLED_STOP, null, Map.of(), rationale);
+    }
+
+    /**
+     * Returns a controlled terminal response with explicit user-facing text.
+     *
+     * <p>This is intentionally separate from {@link #finalAnswer(String)}: a clarification or
+     * safe stop is not a successful grounded answer and therefore must not be promoted to
+     * {@code COMPLETED} merely because it contains useful text.</p>
+     */
+    public static AgentRuntimeDecision controlledStopWithAnswer(String answer, String rationale) {
+        String normalizedAnswer = normalize(answer);
+        return new AgentRuntimeDecision(
+                AgentRuntimeDecisionType.CONTROLLED_STOP,
+                null,
+                normalizedAnswer == null ? Map.of() : Map.of("answer", normalizedAnswer),
+                rationale
+        );
     }
 
     private static String normalize(String value) {

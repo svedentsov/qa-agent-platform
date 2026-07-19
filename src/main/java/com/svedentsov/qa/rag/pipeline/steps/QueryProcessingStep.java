@@ -1,6 +1,7 @@
 package com.svedentsov.qa.rag.pipeline.steps;
 
-import com.svedentsov.qa.orchestration.dto.UniversalResponse;
+import com.svedentsov.qa.assistant.contract.AssistantStreamEvent;
+import com.svedentsov.qa.assistant.contract.AssistantTaskEventPort;
 import com.svedentsov.qa.rag.agent.QueryProcessingPipeline;
 import com.svedentsov.qa.rag.pipeline.RagFlowContext;
 import com.svedentsov.qa.rag.pipeline.RagPipelineStep;
@@ -19,16 +20,15 @@ public class QueryProcessingStep implements RagPipelineStep {
 
     private final QueryProcessingPipeline queryProcessingPipeline;
     private final TaskLifecycleService taskLifecycleService;
+    private final AssistantTaskEventPort taskEventPort;
 
     @Override
     public Mono<RagFlowContext> process(RagFlowContext context) {
         log.info("Шаг [10] Query Processing: запуск обработки запроса '{}'", context.originalQuery());
 
-        taskLifecycleService.getActiveTaskForSession(context.sessionId())
-                .doOnNext(task -> taskLifecycleService.emitEvent(task.getId(), new UniversalResponse.StatusUpdate("Анализирую ваш вопрос...")))
-                .subscribe();
-
-        return queryProcessingPipeline.process(context.originalQuery())
-                .map(context::withProcessedQueries);
+        return taskLifecycleService.getActiveTaskForSession(context.sessionId())
+                .doOnNext(task -> taskEventPort.emit(task.getId(), new AssistantStreamEvent.StatusUpdate("Анализирую ваш вопрос...")))
+                .then(Mono.defer(() -> queryProcessingPipeline.process(context.originalQuery())
+                        .map(context::withProcessedQueries)));
     }
 }

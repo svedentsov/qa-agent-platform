@@ -26,35 +26,35 @@ public class AgentConversationMemoryService {
         List<MessageDto> history = request.history();
         int skip = Math.max(0, history.size() - MAX_RECENT_MESSAGES);
         List<AgentRuntimeMessageSummary> recentMessages = history.stream()
-                .skip(skip)
-                .filter(message -> message != null && hasText(message.content()))
-                .map(message -> AgentRuntimeMessageSummary.from(message, MAX_MESSAGE_CHARS))
-                .toList();
+            .skip(skip)
+            .filter(message -> message != null && hasText(message.content()))
+            .map(message -> AgentRuntimeMessageSummary.from(message, MAX_MESSAGE_CHARS))
+            .toList();
         String summary = truncate(String.join("\n", recentMessages.stream()
-                .map(AgentRuntimeMessageSummary::summaryLine)
-                .toList()), MAX_SUMMARY_CHARS);
+            .map(AgentRuntimeMessageSummary::summaryLine)
+            .toList()), MAX_SUMMARY_CHARS);
         return new AgentConversationMemorySnapshot(
-                summary,
-                history.size(),
-                skip > 0 || recentMessages.stream().anyMatch(AgentRuntimeMessageSummary::truncated),
-                recentMessages,
-                openGoals(history)
+            summary,
+            history.size(),
+            skip > 0 || recentMessages.stream().anyMatch(AgentRuntimeMessageSummary::truncated),
+            recentMessages,
+            openGoals(history)
         );
     }
 
     private List<String> openGoals(List<MessageDto> history) {
         return history.stream()
-                .filter(message -> message != null && hasText(message.content()))
-                .filter(message -> message.type() != null && message.type().equalsIgnoreCase("USER"))
-                .map(message -> truncate(message.content(), MAX_MESSAGE_CHARS))
-                .skip(Math.max(0, userMessageCount(history) - 3))
-                .toList();
+            .filter(message -> message != null && hasText(message.content()))
+            .filter(message -> message.type() != null && message.type().equalsIgnoreCase("USER"))
+            .map(message -> truncate(message.content(), MAX_MESSAGE_CHARS))
+            .skip(Math.max(0, userMessageCount(history) - 3))
+            .toList();
     }
 
     private long userMessageCount(List<MessageDto> history) {
         return history.stream()
-                .filter(message -> message != null && message.type() != null && message.type().equalsIgnoreCase("USER"))
-                .count();
+            .filter(message -> message != null && message.type() != null && message.type().equalsIgnoreCase("USER"))
+            .count();
     }
 
     private String truncate(String value, int maxChars) {

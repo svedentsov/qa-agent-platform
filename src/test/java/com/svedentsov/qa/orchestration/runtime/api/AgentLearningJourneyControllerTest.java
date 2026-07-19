@@ -3,6 +3,8 @@ package com.svedentsov.qa.orchestration.runtime.api;
 import com.svedentsov.qa.orchestration.runtime.learning.AgentLearningJourneyDtos;
 import com.svedentsov.qa.orchestration.runtime.learning.AgentLearningJourneyQuery;
 import com.svedentsov.qa.orchestration.runtime.learning.AgentLearningJourneyService;
+import com.svedentsov.qa.orchestration.security.OrchestrationResourceScopeAuthorizer;
+import com.svedentsov.qa.shared.security.RequestIdentity;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,6 +24,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 
 @ExtendWith(MockitoExtension.class)
 class AgentLearningJourneyControllerTest {
@@ -31,9 +35,29 @@ class AgentLearningJourneyControllerTest {
     @Mock
     private AgentLearningJourneyService journeyService;
 
+    @Mock
+    private OrchestrationResourceScopeAuthorizer scopeAuthorizer;
+
     @BeforeEach
     void setUp() {
-        webTestClient = WebTestClient.bindToController(new AgentLearningJourneyController(journeyService)).build();
+        org.mockito.Mockito.lenient().when(scopeAuthorizer.verify(
+                org.mockito.ArgumentMatchers.nullable(String.class),
+                org.mockito.ArgumentMatchers.nullable(UUID.class),
+                org.mockito.ArgumentMatchers.nullable(UUID.class)
+        )).thenReturn(Mono.empty());
+        org.mockito.Mockito.lenient().when(scopeAuthorizer.verifyStringScopes(
+                org.mockito.ArgumentMatchers.nullable(String.class),
+                org.mockito.ArgumentMatchers.nullable(String.class),
+                org.mockito.ArgumentMatchers.nullable(String.class)
+        )).thenReturn(Mono.empty());
+        webTestClient = WebTestClient.bindToController(new AgentLearningJourneyController(journeyService, scopeAuthorizer))
+                .webFilter((exchange, chain) -> chain.filter(exchange).contextWrite(context -> context.put(
+                        RequestIdentity.CONTEXT_KEY,
+                        RequestIdentity.authenticated(
+                                "qa-user", "qa-user", List.of(), List.of("ORCHESTRATION_MANAGE"), List.of(), List.of()
+                        )
+                )))
+                .build();
     }
 
     @Test
@@ -104,6 +128,9 @@ class AgentLearningJourneyControllerTest {
     @Test
     void followUpDelegatesActionRequestToService() {
         String artifactRef = "skillVersion:" + UUID.randomUUID();
+        AgentLearningJourneyDtos.ArtifactDetails details = mock(AgentLearningJourneyDtos.ArtifactDetails.class);
+        when(details.scope()).thenReturn(Map.of());
+        when(journeyService.details(artifactRef)).thenReturn(Mono.just(details));
         when(journeyService.followUp(eq(artifactRef), any())).thenReturn(Mono.just(new AgentLearningJourneyDtos.ActionResponse(
                 artifactRef,
                 "CREATE_FOLLOW_UP",
@@ -130,9 +157,27 @@ class AgentLearningJourneyControllerTest {
         ArgumentCaptor<AgentLearningJourneyDtos.ActionRequest> requestCaptor =
                 ArgumentCaptor.forClass(AgentLearningJourneyDtos.ActionRequest.class);
         verify(journeyService).followUp(eq(artifactRef), requestCaptor.capture());
-        assertThat(requestCaptor.getValue().actor()).isEqualTo("ui-reviewer");
+        assertThat(requestCaptor.getValue().actor()).isEqualTo("qa-user");
         assertThat(requestCaptor.getValue().title()).isEqualTo("Уточнить scope");
         assertThat(requestCaptor.getValue().reason()).isEqualTo("Нужно проверить allowed runtime modes");
+    }
+
+    @Test
+    void crossScopeArtifactCannotCreateFollowUp() {
+        String artifactRef = "skillVersion:" + UUID.randomUUID();
+        AgentLearningJourneyDtos.ArtifactDetails details = mock(AgentLearningJourneyDtos.ArtifactDetails.class);
+        when(details.scope()).thenReturn(Map.of("projectId", UUID.randomUUID().toString()));
+        when(journeyService.details(artifactRef)).thenReturn(Mono.just(details));
+        when(scopeAuthorizer.verifyStringScopes(any(), any(), any()))
+                .thenReturn(Mono.error(new com.svedentsov.qa.shared.exception.AccessDeniedException("cross scope")));
+
+        webTestClient.post()
+                .uri("/api/v1/orchestrator/agent-runtime/learning/journey/artifacts/{artifactRef}/follow-up", artifactRef)
+                .bodyValue(Map.of("reason", "test"))
+                .exchange()
+                .expectStatus().isForbidden();
+
+        verify(journeyService, never()).followUp(any(), any());
     }
 
     @Test

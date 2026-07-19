@@ -5,7 +5,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
 import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionType;
 import com.svedentsov.qa.orchestration.runtime.planning.AgentRuntimePlannerDecisionDto;
+import com.svedentsov.qa.orchestration.runtime.planning.AgentRuntimeProviderDecisionAdapter;
 import com.svedentsov.qa.orchestration.runtime.planning.AgentRuntimePlannerRepairException;
+import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.Locale;
@@ -18,7 +20,8 @@ import java.util.Map;
  * `function_call`, `output[]`) и сохраняет метаданные провайдера в аргументах
  * решения, чтобы исполнитель мог вернуть корректный результат инструмента.</p>
  */
-public final class AgentRuntimeProviderToolCallAdapter {
+@Component
+public class AgentRuntimeProviderToolCallAdapter implements AgentRuntimeProviderDecisionAdapter {
 
     private final ObjectMapper objectMapper;
 
@@ -63,6 +66,21 @@ public final class AgentRuntimeProviderToolCallAdapter {
             return providerNativeToolCallDecision(root, providerResponseId);
         }
         return null;
+    }
+
+    @Override
+    public AgentRuntimePlannerDecisionDto adapt(JsonNode response) {
+        return providerNativeDecision(response);
+    }
+
+    @Override
+    public boolean supports(JsonNode response) {
+        return response != null && response.isObject()
+                && (providerToolCallsNode(response) != null
+                || response.has("function_call")
+                || response.has("functionCall")
+                || response.has("function")
+                || response.has("output"));
     }
 
     private AgentRuntimePlannerDecisionDto providerNativeToolCallsDecision(JsonNode toolCalls, String providerResponseId) {

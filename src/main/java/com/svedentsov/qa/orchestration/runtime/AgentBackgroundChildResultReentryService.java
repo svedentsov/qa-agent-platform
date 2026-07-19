@@ -1,7 +1,6 @@
 package com.svedentsov.qa.orchestration.runtime;
 
-import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
-
+import com.svedentsov.qa.assistant.contract.AssistantInteractionMode;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.svedentsov.qa.chat.domain.ChatMessageRepository;
@@ -9,6 +8,7 @@ import com.svedentsov.qa.chat.domain.ChatSessionRepository;
 import com.svedentsov.qa.chat.domain.model.ChatMessage;
 import com.svedentsov.qa.chat.domain.model.MessageRole;
 import com.svedentsov.qa.orchestration.dto.InteractionMode;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
 import com.svedentsov.qa.orchestration.runtime.trajectory.AgentRuntimeTrajectoryService;
 import io.r2dbc.postgresql.codec.Json;
 import lombok.RequiredArgsConstructor;
@@ -44,13 +44,13 @@ public class AgentBackgroundChildResultReentryService {
 
     @Transactional
     public Mono<Void> publish(
-            AgentRuntimeDecision decision,
-            AgentRuntimeState state,
-            UUID parentExecutionId,
-            UUID childExecutionId,
-            UUID asyncDelegationHandleId,
-            String target,
-            AgentRuntimeObservation observation
+        AgentRuntimeDecision decision,
+        AgentRuntimeState state,
+        UUID parentExecutionId,
+        UUID childExecutionId,
+        UUID asyncDelegationHandleId,
+        String target,
+        AgentRuntimeObservation observation
     ) {
         UUID sessionId = sessionId(state);
         if (sessionId == null || childExecutionId == null || observation == null) {
@@ -63,48 +63,41 @@ public class AgentBackgroundChildResultReentryService {
         }
         UUID messageTaskId = parentExecutionId == null ? childExecutionId : parentExecutionId;
         return chatSessionRepository.findById(sessionId)
-                .flatMap(session -> alreadyPublished(sessionId, messageTaskId, content)
-                        .flatMap(alreadyPublished -> alreadyPublished
-                                ? Mono.<Void>empty()
-                                : chatMessageRepository.findTopBySessionIdOrderByCreatedAtDesc(sessionId)
-                                .map(Optional::of)
-                                .defaultIfEmpty(Optional.empty())
-                                .flatMap(parent -> {
-                            List<Map<String, Object>> trace = AgentBackgroundChildResultReentryTrace.from(
-                                    decision,
-                                    state,
-                                    parentExecutionId,
-                                    childExecutionId,
-                                    asyncDelegationHandleId,
-                                    target,
-                                    observation,
-                                    payload
-                            ).toTrace();
-                            ChatMessage message = ChatMessage.builder()
-                                    .sessionId(sessionId)
-                                    .parentId(parent.map(ChatMessage::getId).orElse(null))
-                                    .taskId(messageTaskId)
-                                    .role(MessageRole.ASSISTANT)
-                                    .content(content)
-                                    .interactionMode(InteractionMode.AGENT)
-                                    .workflowTrace(toJson(trace))
-                                    .createdAt(OffsetDateTime.now())
-                                    .build();
-                            return chatMessageRepository.save(message)
-                                    .flatMap(saved -> {
-                                        session.setUpdatedAt(OffsetDateTime.now());
-                                        return chatSessionRepository.save(session)
-                                                .then(recordTrajectory(sessionId, saved, AgentRuntimeRedactor.redactText(payload.subtask()), childExecutionId, content, trace));
-                                    });
-                                })))
-                .doOnError(error -> log.warn(
-                        "Не удалось добавить результат фоновой дочерней задачи в чат. ID сессии={}, ID дочернего выполнения={}, ошибка={}",
-                        sessionId,
-                        childExecutionId,
-                        AgentRuntimeLogSanitizer.errorSummary(error)
-                ))
-                .onErrorResume(error -> Mono.empty())
-                .then();
+            .flatMap(session -> alreadyPublished(sessionId, messageTaskId, content)
+                .flatMap(alreadyPublished -> alreadyPublished
+                    ? Mono.<Void>empty()
+                    : chatMessageRepository.findTopBySessionIdOrderByCreatedAtDesc(sessionId)
+                    .map(Optional::of)
+                    .defaultIfEmpty(Optional.empty())
+                    .flatMap(parent -> {
+                        List<Map<String, Object>> trace = AgentBackgroundChildResultReentryTrace.from(
+                            decision,
+                            state,
+                            parentExecutionId,
+                            childExecutionId,
+                            asyncDelegationHandleId,
+                            target,
+                            observation,
+                            payload
+                        ).toTrace();
+                        ChatMessage message = ChatMessage.builder()
+                            .sessionId(sessionId)
+                            .parentId(parent.map(ChatMessage::getId).orElse(null))
+                            .taskId(messageTaskId)
+                            .role(MessageRole.ASSISTANT)
+                            .content(content)
+                            .interactionMode(AssistantInteractionMode.AGENT)
+                            .workflowTrace(toJson(trace))
+                            .createdAt(OffsetDateTime.now())
+                            .build();
+                        return chatMessageRepository.save(message)
+                            .flatMap(saved -> {
+                                session.setUpdatedAt(OffsetDateTime.now());
+                                return chatSessionRepository.save(session)
+                                    .then(recordTrajectory(sessionId, saved, AgentRuntimeRedactor.redactText(payload.subtask()), childExecutionId, content, trace));
+                            });
+                    })))
+            .then();
     }
 
     private Mono<Boolean> alreadyPublished(UUID sessionId, UUID taskId, String content) {
@@ -112,30 +105,30 @@ public class AgentBackgroundChildResultReentryService {
             return Mono.just(false);
         }
         return chatMessageRepository.findTopBySessionIdAndTaskIdAndRoleAndContentOrderByCreatedAtDesc(sessionId, taskId, MessageRole.ASSISTANT, content)
-                .hasElement();
+            .hasElement();
     }
 
     private Mono<Void> recordTrajectory(
-            UUID sessionId,
-            ChatMessage saved,
-            String subtask,
-            UUID childExecutionId,
-            String content,
-            List<Map<String, Object>> trace
+        UUID sessionId,
+        ChatMessage saved,
+        String subtask,
+        UUID childExecutionId,
+        String content,
+        List<Map<String, Object>> trace
     ) {
         if (trajectoryService == null || saved == null || trace == null || trace.isEmpty()) {
             return Mono.empty();
         }
         UUID assistantMessageId = saved.getId() == null ? UUID.randomUUID() : saved.getId();
         return trajectoryService.recordTurnBestEffort(
-                sessionId,
-                null,
-                assistantMessageId,
-                childExecutionId,
-                InteractionMode.AGENT,
-                subtask,
-                content,
-                AgentRuntimeJsonTracePayload.redactedCopy(trace)
+            sessionId,
+            null,
+            assistantMessageId,
+            childExecutionId,
+            InteractionMode.AGENT,
+            subtask,
+            content,
+            AgentRuntimeJsonTracePayload.redactedCopy(trace)
         );
     }
 

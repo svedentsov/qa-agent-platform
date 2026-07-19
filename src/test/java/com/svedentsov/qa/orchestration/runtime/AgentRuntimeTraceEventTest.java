@@ -32,6 +32,7 @@ class AgentRuntimeTraceEventTest {
                         AgentRuntimeTraceEvent.RUNTIME_CHECKPOINT_RESUMED,
                         AgentRuntimeTraceEvent.RUNTIME_INTERRUPTED,
                         AgentRuntimeTraceEvent.RUNTIME_CANCELLED,
+                        AgentRuntimeTraceEvent.RUNTIME_CANCELLATION_REQUESTED,
                         AgentRuntimeTraceEvent.RUNTIME_REJECTED,
                         AgentRuntimeTraceEvent.RUNTIME_STATUS,
                         AgentRuntimeTraceEvent.AGENT_CHILD_RUNTIME_STARTED,
@@ -57,6 +58,8 @@ class AgentRuntimeTraceEventTest {
         assertThat(AgentRuntimeTraceEvent.isTerminalControlEvent(AgentRuntimeTraceEvent.RUNTIME_REJECTED)).isTrue();
         assertThat(AgentRuntimeTraceEvent.isTerminalControlEvent(AgentRuntimeTraceEvent.RUNTIME_INTERRUPTED)).isTrue();
         assertThat(AgentRuntimeTraceEvent.isTerminalControlEvent(AgentRuntimeTraceEvent.RUNTIME_CANCELLED)).isTrue();
+        assertThat(AgentRuntimeTraceEvent.isTerminalControlEvent(
+                AgentRuntimeTraceEvent.RUNTIME_CANCELLATION_REQUESTED)).isFalse();
         assertThat(AgentRuntimeTraceEvent.isTerminalControlEvent(AgentRuntimeTraceEvent.RUNTIME_STATUS)).isFalse();
     }
 

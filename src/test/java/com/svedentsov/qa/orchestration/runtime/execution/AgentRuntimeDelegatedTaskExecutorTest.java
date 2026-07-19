@@ -65,6 +65,56 @@ class AgentRuntimeDelegatedTaskExecutorTest {
     }
 
     @Test
+    void explicitDelegationPreservesChildLinksAndTerminatesWithSynthesizedChildResult() {
+        AgentRuntimeDelegatedTaskExecutor executor = executor();
+        AgentRuntimeState state = state(systemAgent("root-cause-analyzer"));
+        UUID taskId = UUID.randomUUID();
+        UUID childExecutionId = UUID.randomUUID();
+        AgentRuntimeDecision decision = AgentRuntimeDecision.delegateTask(
+                "root-cause-analyzer",
+                Map.of(
+                        "subtask", "Analyze the synthetic timeout incident",
+                        "explicitDelegation", true,
+                        "terminalAnswer", true,
+                        "terminalAnswerReason", "EXPLICIT_DELEGATION_SUCCESS",
+                        "terminalFailureReason", "EXPLICIT_DELEGATION_FAILURE"
+                ),
+                "explicit read-only delegation"
+        );
+        AgentRuntimeObservation delegated = new AgentRuntimeObservation(
+                "subagent:root-cause-analyzer",
+                AgentRuntimeObservation.Status.SUCCESS,
+                "The synthetic timeout is caused by the exhausted connection pool.",
+                Map.of(
+                        "target", "root-cause-analyzer",
+                        "parentExecutionId", taskId.toString(),
+                        "childExecutionId", childExecutionId.toString(),
+                        "trajectoryExecutionId", childExecutionId.toString()
+                )
+        );
+        when(subtaskService.delegate(decision, state, taskId, false, null)).thenReturn(Mono.just(delegated));
+
+        StepVerifier.create(executor.execute(decision, state, taskId))
+                .assertNext(observation -> {
+                    assertThat(observation.status()).isEqualTo(AgentRuntimeObservation.Status.SUCCESS);
+                    assertThat(observation.summary()).isEqualTo(delegated.summary());
+                    assertThat(observation.details())
+                            .containsEntry("target", "root-cause-analyzer")
+                            .containsEntry("parentExecutionId", taskId.toString())
+                            .containsEntry("childExecutionId", childExecutionId.toString())
+                            .containsEntry("trajectoryExecutionId", childExecutionId.toString())
+                            .containsEntry("terminalAnswer", true)
+                            .containsEntry("terminalAnswerReason", "EXPLICIT_DELEGATION_SUCCESS")
+                            .containsEntry("explicitDelegation", true)
+                            .containsEntry("delegatedResultSynthesized", true)
+                            .containsEntry("synthesisSource", "CHILD_FINAL_ANSWER");
+                })
+                .verifyComplete();
+
+        verify(subtaskService).delegate(decision, state, taskId, false, null);
+    }
+
+    @Test
     void executeRoutesBackgroundDelegationToBackgroundService() {
         AgentRuntimeDelegatedTaskExecutor executor = executor();
         AgentRuntimeState state = state(systemAgent("read-only-checklist"));
@@ -96,15 +146,20 @@ class AgentRuntimeDelegatedTaskExecutorTest {
         AgentRuntimeDelegatedTaskExecutor executor = executor();
         AgentRuntimeState state = state(
                 systemAgent("read-only-checklist"),
-                systemAgent("root-cause-analyzer")
+                systemAgent("explainer")
         );
         UUID taskId = UUID.randomUUID();
+        String checklistSubtask = "Create a read-only verification checklist for the synthetic timeout incident.";
+        String explainerSubtask = "Explain the likely cause and evidence limits for the synthetic timeout incident.";
         AgentRuntimeDecision decision = AgentRuntimeDecision.delegateTask(
                 "read-only-checklist",
                 Map.of(
                         "parallel", true,
-                        "targets", List.of("read-only-checklist", "root-cause-analyzer"),
-                        "subtask", "Проверь параллельно"
+                        "targets", List.of("read-only-checklist", "explainer"),
+                        "subtasks", Map.of(
+                                "read-only-checklist", checklistSubtask,
+                                "explainer", explainerSubtask
+                        )
                 ),
                 "parallel fanout"
         );

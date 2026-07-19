@@ -26,7 +26,8 @@ class AgentRuntimeMigrationPostgresSmokeTest {
             "V301__Create_agent_runtime_update_proposals.sql",
             "V302__Add_agent_session_memory_vector_indexes.sql",
             "V303__Create_agent_runtime_trajectories.sql",
-            "V304__Create_agent_session_lifecycle.sql"
+            "V304__Create_agent_session_lifecycle.sql",
+            "V333__Expand_agent_runtime_trajectory_statuses.sql"
     );
 
     @Container
@@ -55,6 +56,7 @@ class AgentRuntimeMigrationPostgresSmokeTest {
             assertSingleConstraint(connection, "chk_agent_runtime_update_proposals_status");
             assertSingleConstraint(connection, "chk_agent_runtime_trajectories_status");
             assertSingleConstraint(connection, "chk_agent_session_lifecycle_status");
+            assertTrajectoryStatusesAccepted(connection);
         }
     }
 
@@ -110,6 +112,26 @@ class AgentRuntimeMigrationPostgresSmokeTest {
             assertThat(result.getInt(1))
                     .as("constraint %s count", name)
                     .isEqualTo(1);
+        }
+    }
+
+    private void assertTrajectoryStatusesAccepted(Connection connection) throws SQLException {
+        List<String> statuses = new ArrayList<>();
+        for (AgentRuntimeStatus status : AgentRuntimeStatus.values()) {
+            statuses.add(status.name());
+        }
+        statuses.add("FALLBACK");
+        statuses.add("RECOVERABLE_FAILURE");
+        for (String status : statuses) {
+            execute(connection, """
+                    INSERT INTO agent_runtime_trajectories (id, session_id, assistant_message_id, status)
+                    VALUES ('%s', '%s', '%s', '%s')
+                    """.formatted(
+                    java.util.UUID.randomUUID(),
+                    java.util.UUID.randomUUID(),
+                    java.util.UUID.randomUUID(),
+                    status
+            ));
         }
     }
 

@@ -6,16 +6,18 @@ import java.time.Instant;
  * Решение ревьюера по proposal: approve, reject или request changes.
  */
 public record SkillReviewDecision(
-        ProposalStatus decisionStatus,
-        String actor,
-        String reason,
-        Instant decidedAt
+    ProposalStatus decisionStatus,
+    String actor,
+    String reason,
+    Instant decidedAt
 ) {
     public SkillReviewDecision {
         decisionStatus = decisionStatus == null ? ProposalStatus.DRAFT : decisionStatus;
         actor = SkillCuratorCollections.text(actor);
         reason = SkillCuratorCollections.text(reason);
-        decidedAt = decidedAt == null ? Instant.now() : decidedAt;
+        if (decidedAt == null) {
+            throw new IllegalArgumentException("Время решения обязательно");
+        }
     }
 
     public static SkillReviewDecision empty() {

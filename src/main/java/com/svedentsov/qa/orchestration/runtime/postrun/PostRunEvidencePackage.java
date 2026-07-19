@@ -1,5 +1,7 @@
 package com.svedentsov.qa.orchestration.runtime.postrun;
 
+import com.svedentsov.qa.orchestration.improvement.contract.ImprovementContractValues;
+
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -21,13 +23,15 @@ public record PostRunEvidencePackage(
         List<String> traceEvents,
         List<String> artifactRefs,
         List<PostRunReviewSignal> signals,
-        Map<String, Object> summary
+        Map<String, Object> summary,
+        PostRunEvidenceProvenance provenance
 ) {
     public PostRunEvidencePackage {
         traceEvents = List.copyOf(traceEvents == null ? List.of() : traceEvents);
         artifactRefs = List.copyOf(artifactRefs == null ? List.of() : artifactRefs);
         signals = List.copyOf(signals == null ? List.of() : signals);
-        summary = summary == null ? Map.of() : Map.copyOf(summary);
+        summary = ImprovementContractValues.immutableMap(summary);
+        provenance = provenance == null ? PostRunEvidenceProvenance.INCOMPLETE : provenance;
     }
 
     public boolean hasSignal(PostRunReviewSignal signal) {

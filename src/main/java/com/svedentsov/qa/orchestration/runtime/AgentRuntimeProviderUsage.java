@@ -6,9 +6,9 @@ import java.util.Map;
  * Нормализованная запись использования одного обращения к адаптеру планировщика/провайдера.
  */
 public record AgentRuntimeProviderUsage(
-        long promptTokens,
-        long completionTokens,
-        String source
+    long promptTokens,
+    long completionTokens,
+    String source
 ) {
 
     public AgentRuntimeProviderUsage {

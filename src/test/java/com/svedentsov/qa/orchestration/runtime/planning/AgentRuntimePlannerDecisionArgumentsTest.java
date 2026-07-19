@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -111,6 +112,23 @@ class AgentRuntimePlannerDecisionArgumentsTest {
         assertThat(arguments.stringValue("blank")).isNull();
         assertThat(arguments.stringValue("missing")).isNull();
         assertThat(arguments.stringValue(null)).isNull();
+    }
+
+    @Test
+    void parsesOrderedUsedEvidenceIdsAndRejectsInvalidValues() {
+        UUID first = UUID.randomUUID();
+        UUID second = UUID.randomUUID();
+        AgentRuntimePlannerDecisionArguments arguments = new AgentRuntimePlannerDecisionArguments(Map.of(
+                "usedEvidenceIds", List.of(first.toString(), second.toString())
+        ));
+
+        assertThat(arguments.finalAnswerUsedEvidenceIds()).containsExactly(first, second);
+
+        AgentRuntimePlannerDecisionArguments invalid = new AgentRuntimePlannerDecisionArguments(Map.of(
+                "usedEvidenceIds", List.of("not-a-uuid")
+        ));
+        assertThatThrownBy(invalid::finalAnswerUsedEvidenceIds)
+                .isInstanceOf(IllegalArgumentException.class);
     }
 }
 

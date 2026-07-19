@@ -5,6 +5,7 @@ package com.svedentsov.qa.orchestration.runtime.postrun;
  */
 public enum PostRunReviewOutcome {
     NO_OP,
+    NOT_EVALUATED,
     CANDIDATES_CREATED,
     BLOCKED_BY_SAFETY,
     SKIPPED_BY_POLICY,

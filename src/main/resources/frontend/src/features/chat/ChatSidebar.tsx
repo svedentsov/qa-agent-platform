@@ -23,23 +23,6 @@ let savedChatSidebarScrollTop = 0;
 
 const getChatHref = (sessionId: string) => `/chat?sessionId=${sessionId}`;
 
-const getChatDeleteConfirmationMessage = (count: number) => {
-  if (count <= 1) {
-    return 'Вы уверены, что хотите удалить этот чат?';
-  }
-
-  const mod10 = count % 10;
-  const mod100 = count % 100;
-  const chatNoun =
-    mod10 === 1 && mod100 !== 11
-      ? 'чат'
-      : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)
-        ? 'чата'
-        : 'чатов';
-
-  return `Вы уверены, что хотите удалить ${count} ${chatNoun}?`;
-};
-
 export function ChatSidebar({ currentSessionId, isOpen }: ChatSidebarProps) {
   const { searchTerm, setSearchTerm } = useChatSidebarStore();
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
@@ -187,21 +170,14 @@ export function ChatSidebar({ currentSessionId, isOpen }: ChatSidebarProps) {
   const handleDelete = useCallback((sessionIds: string[]) => {
     const sessionIdsToDelete = Array.from(new Set(sessionIds));
 
-    if (
-      sessionIdsToDelete.length === 0 ||
-      !window.confirm(getChatDeleteConfirmationMessage(sessionIdsToDelete.length))
-    ) {
+    if (sessionIdsToDelete.length === 0) {
       return false;
     }
 
     sessionIdsToDelete.forEach((sessionId) => deleteChat(sessionId));
 
-    if (currentSessionId && sessionIdsToDelete.includes(currentSessionId)) {
-      navigate('/chat');
-    }
-
     return true;
-  }, [deleteChat, currentSessionId, navigate]);
+  }, [deleteChat]);
 
   const handleRename = useCallback((sessionId: string, newName: string) => {
     renameChat({ sessionId, newName });

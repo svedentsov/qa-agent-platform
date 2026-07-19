@@ -1,6 +1,6 @@
 package com.svedentsov.qa.agent.builder.api.dto;
 
-import com.svedentsov.qa.orchestration.dto.SkillInvocationDto;
+import com.svedentsov.qa.assistant.contract.AssistantSkillInvocation;
 import com.svedentsov.qa.skills.api.dto.SkillDtos.SkillRunSnapshotResponse;
 
 import java.time.OffsetDateTime;
@@ -16,7 +16,7 @@ public record CustomAgentTestResponse(
         long durationMs,
         String modelName,
         OffsetDateTime createdAt,
-        List<SkillInvocationDto> skillsUsed,
+        List<AssistantSkillInvocation> skillsUsed,
         UUID runId,
         List<SkillRunSnapshotResponse> skillRunSnapshots
 ) {
@@ -29,7 +29,7 @@ public record CustomAgentTestResponse(
             long durationMs,
             String modelName,
             OffsetDateTime createdAt,
-            List<SkillInvocationDto> skillsUsed
+            List<AssistantSkillInvocation> skillsUsed
     ) {
         this(answer, renderedPrompt, promptTokens, completionTokens, totalTokens, durationMs, modelName, createdAt, skillsUsed, null, List.of());
     }

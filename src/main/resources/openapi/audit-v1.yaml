@@ -1,0 +1,609 @@
+openapi: 3.0.3
+info:
+  title: QA Agent Platform Audit API
+  version: 1.1.0
+  description: Safe-by-default Audit read and conditional asynchronous export contract.
+  x-audit-contract-version: 2
+security:
+  - sessionCookie: []
+paths:
+  /api/v1/audit/events:
+    get:
+      operationId: listAuditEvents
+      summary: List canonical Audit event summaries using a signed snapshot cursor
+      parameters:
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Category'
+        - $ref: '#/components/parameters/EventTypeFilter'
+        - $ref: '#/components/parameters/Outcome'
+        - $ref: '#/components/parameters/Severity'
+        - $ref: '#/components/parameters/ActorType'
+        - $ref: '#/components/parameters/ActorId'
+        - $ref: '#/components/parameters/InitiatorType'
+        - $ref: '#/components/parameters/InitiatorId'
+        - $ref: '#/components/parameters/TargetType'
+        - $ref: '#/components/parameters/TargetId'
+        - $ref: '#/components/parameters/ProjectId'
+        - $ref: '#/components/parameters/SourceSystem'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/TraceId'
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/RunId'
+        - $ref: '#/components/parameters/ExecutionId'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/PageLimit'
+      responses:
+        '200':
+          description: Snapshot page
+          headers:
+            Cache-Control:
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EventPage' }
+        '400': { $ref: '#/components/responses/AuditError' }
+        '401': { $ref: '#/components/responses/AuditError' }
+        '403': { $ref: '#/components/responses/AuditError' }
+        '429': { $ref: '#/components/responses/AuditError' }
+        '503': { $ref: '#/components/responses/AuditError' }
+  /api/v1/audit/events/new:
+    get:
+      operationId: probeNewAuditEvents
+      summary: Probe for events recorded after an existing snapshot
+      parameters:
+        - $ref: '#/components/parameters/SinceSnapshot'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Category'
+        - $ref: '#/components/parameters/EventTypeFilter'
+        - $ref: '#/components/parameters/Outcome'
+        - $ref: '#/components/parameters/Severity'
+        - $ref: '#/components/parameters/ActorType'
+        - $ref: '#/components/parameters/ActorId'
+        - $ref: '#/components/parameters/InitiatorType'
+        - $ref: '#/components/parameters/InitiatorId'
+        - $ref: '#/components/parameters/TargetType'
+        - $ref: '#/components/parameters/TargetId'
+        - $ref: '#/components/parameters/ProjectId'
+        - $ref: '#/components/parameters/SourceSystem'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/TraceId'
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/RunId'
+        - $ref: '#/components/parameters/ExecutionId'
+      responses:
+        '200':
+          description: New-event probe
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NewEventsProbe' }
+        '400': { $ref: '#/components/responses/AuditError' }
+        '403': { $ref: '#/components/responses/AuditError' }
+        '429': { $ref: '#/components/responses/AuditError' }
+  /api/v1/audit/events/{eventId}:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    get:
+      operationId: getAuditEvent
+      summary: Read an ordinary field-policy-filtered Audit event detail
+      responses:
+        '200':
+          description: Safe event detail
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EventDetail' }
+        '403': { $ref: '#/components/responses/AuditError' }
+        '404': { $ref: '#/components/responses/AuditError' }
+  /api/v1/audit/events/{eventId}/related:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    get:
+      operationId: listRelatedAuditEvents
+      summary: Resolve bounded typed Audit relationships
+      parameters:
+        - $ref: '#/components/parameters/RelatedLimit'
+      responses:
+        '200':
+          description: Related events with relation reasons
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RelatedEvents' }
+        '403': { $ref: '#/components/responses/AuditError' }
+        '404': { $ref: '#/components/responses/AuditError' }
+  /api/v1/audit/events/{eventId}/sensitive-view:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    post:
+      operationId: revealSensitiveAuditEvent
+      summary: Reveal allowlisted sensitive evidence after recent authentication and self-audit
+      responses:
+        '200':
+          description: Sensitive evidence DTO; canonical storage fields remain excluded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EventDetail' }
+        '403': { $ref: '#/components/responses/AuditError' }
+        '404': { $ref: '#/components/responses/AuditError' }
+        '429': { $ref: '#/components/responses/AuditError' }
+        '503': { $ref: '#/components/responses/AuditError' }
+  /api/v1/audit/facets:
+    get:
+      operationId: getAuditFacets
+      summary: Return bounded catalog facets inside the authorized scope
+      parameters:
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Category'
+        - $ref: '#/components/parameters/EventTypeFilter'
+        - $ref: '#/components/parameters/Outcome'
+        - $ref: '#/components/parameters/Severity'
+        - $ref: '#/components/parameters/ActorType'
+        - $ref: '#/components/parameters/ActorId'
+        - $ref: '#/components/parameters/InitiatorType'
+        - $ref: '#/components/parameters/InitiatorId'
+        - $ref: '#/components/parameters/TargetType'
+        - $ref: '#/components/parameters/TargetId'
+        - $ref: '#/components/parameters/ProjectId'
+        - $ref: '#/components/parameters/SourceSystem'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/TraceId'
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/RunId'
+        - $ref: '#/components/parameters/ExecutionId'
+      responses:
+        '200':
+          description: Bounded facets
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Facets' }
+        '400': { $ref: '#/components/responses/AuditError' }
+        '403': { $ref: '#/components/responses/AuditError' }
+  /api/v1/audit/summary:
+    get:
+      operationId: getAuditSummary
+      summary: Return bounded operational Audit counters
+      parameters:
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Category'
+        - $ref: '#/components/parameters/EventTypeFilter'
+        - $ref: '#/components/parameters/Outcome'
+        - $ref: '#/components/parameters/Severity'
+        - $ref: '#/components/parameters/ActorType'
+        - $ref: '#/components/parameters/ActorId'
+        - $ref: '#/components/parameters/InitiatorType'
+        - $ref: '#/components/parameters/InitiatorId'
+        - $ref: '#/components/parameters/TargetType'
+        - $ref: '#/components/parameters/TargetId'
+        - $ref: '#/components/parameters/ProjectId'
+        - $ref: '#/components/parameters/SourceSystem'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/TraceId'
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/RunId'
+        - $ref: '#/components/parameters/ExecutionId'
+      responses:
+        '200':
+          description: Operational summary
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Summary' }
+        '400': { $ref: '#/components/responses/AuditError' }
+        '403': { $ref: '#/components/responses/AuditError' }
+  /api/v1/audit/event-types:
+    get:
+      operationId: listAuditEventTypes
+      summary: Return the code-first event catalog
+      responses:
+        '200':
+          description: Event type catalog
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/EventType' }
+        '403': { $ref: '#/components/responses/AuditError' }
+  /api/v1/audit/capabilities:
+    get:
+      operationId: getAuditCapabilities
+      summary: Return trusted-principal Audit capabilities
+      responses:
+        '200':
+          description: Runtime capabilities
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Capabilities' }
+        '401': { $ref: '#/components/responses/AuditError' }
+  /api/v1/audit/exports:
+    post:
+      operationId: createAuditExport
+      summary: Create an asynchronous export from an immutable server-side filter and scope snapshot
+      description: Requires AUDIT_EXPORT, recent authentication and the session CSRF token. Export remains feature-flagged off until its conditional gate passes.
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExportCreateRequest' }
+      responses:
+        '202':
+          description: Job accepted; the plaintext one-time token is returned only in this no-store response
+          headers:
+            Cache-Control: { schema: { type: string } }
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExportCreated' }
+        '400': { $ref: '#/components/responses/AuditError' }
+        '403': { $ref: '#/components/responses/AuditError' }
+        '409': { $ref: '#/components/responses/AuditError' }
+        '429': { $ref: '#/components/responses/AuditError' }
+        '503': { $ref: '#/components/responses/AuditError' }
+  /api/v1/audit/exports/{jobId}:
+    parameters:
+      - $ref: '#/components/parameters/ExportJobId'
+    get:
+      operationId: getAuditExport
+      summary: Read an owned export job after live AUDIT_EXPORT authorization
+      responses:
+        '200':
+          description: Safe job metadata; never contains an artifact reference or token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExportStatus' }
+        '403': { $ref: '#/components/responses/AuditError' }
+        '404': { $ref: '#/components/responses/AuditError' }
+    delete:
+      operationId: cancelAuditExport
+      summary: Cancel a pending/processing export and remove partial artifacts
+      description: Requires AUDIT_EXPORT, recent authentication and the session CSRF token.
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Cancelled job
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExportStatus' }
+        '403': { $ref: '#/components/responses/AuditError' }
+        '404': { $ref: '#/components/responses/AuditError' }
+  /api/v1/audit/exports/{jobId}/download:
+    parameters:
+      - $ref: '#/components/parameters/ExportJobId'
+      - $ref: '#/components/parameters/DownloadToken'
+    get:
+      operationId: downloadAuditExport
+      summary: Single-use download with live AUDIT_EXPORT reauthorization and recent authentication
+      responses:
+        '200':
+          description: Decrypted artifact; response is no-store and nosniff
+          headers:
+            Cache-Control: { schema: { type: string } }
+            Content-Disposition: { schema: { type: string } }
+            X-Content-Type-Options: { schema: { type: string, enum: [nosniff] } }
+          content:
+            text/csv:
+              schema: { type: string, format: binary }
+            application/json:
+              schema: { type: string, format: binary }
+        '403': { $ref: '#/components/responses/AuditError' }
+        '404': { $ref: '#/components/responses/AuditError' }
+        '409': { $ref: '#/components/responses/AuditError' }
+        '410': { $ref: '#/components/responses/AuditError' }
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: QA_AGENT_SESSION
+  parameters:
+    EventId:
+      name: eventId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ExportJobId:
+      name: jobId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    DownloadToken:
+      name: X-Audit-Download-Token
+      in: header
+      required: true
+      description: One-time high-entropy token returned only by create; never accepted in a URL.
+      schema: { type: string, minLength: 32, maxLength: 200, writeOnly: true }
+    CsrfToken:
+      name: X-XSRF-TOKEN
+      in: header
+      required: true
+      description: Session-mode CSRF token paired with the XSRF-TOKEN cookie.
+      schema: { type: string, writeOnly: true }
+    From:
+      name: from
+      in: query
+      description: Inclusive UTC lower bound; defaults to 24 hours before `to`.
+      schema: { type: string, format: date-time }
+    To:
+      name: to
+      in: query
+      description: Exclusive UTC upper bound; defaults to the server time.
+      schema: { type: string, format: date-time }
+    Category:
+      name: category
+      in: query
+      description: Catalog category; repeat or use a comma-separated list (maximum 20 values).
+      schema: { type: array, maxItems: 20, items: { type: string } }
+      style: form
+      explode: true
+    EventTypeFilter:
+      name: eventType
+      in: query
+      description: Code-first catalog event type; maximum 20 values.
+      schema: { type: array, maxItems: 20, items: { type: string } }
+      style: form
+      explode: true
+    Outcome:
+      name: outcome
+      in: query
+      schema: { type: array, maxItems: 20, items: { type: string } }
+      style: form
+      explode: true
+    Severity:
+      name: severity
+      in: query
+      schema: { type: array, maxItems: 20, items: { type: string } }
+      style: form
+      explode: true
+    ActorType: { name: actorType, in: query, schema: { type: string } }
+    ActorId: { name: actorId, in: query, schema: { type: string, maxLength: 200 } }
+    InitiatorType: { name: initiatorType, in: query, schema: { type: string } }
+    InitiatorId: { name: initiatorId, in: query, schema: { type: string, maxLength: 200 } }
+    TargetType: { name: targetType, in: query, schema: { type: string, maxLength: 160 } }
+    TargetId: { name: targetId, in: query, schema: { type: string, maxLength: 200 } }
+    ProjectId: { name: projectId, in: query, schema: { type: string, format: uuid } }
+    SourceSystem: { name: sourceSystem, in: query, schema: { type: string, maxLength: 160 } }
+    RequestId: { name: requestId, in: query, schema: { type: string, maxLength: 100 } }
+    CorrelationId: { name: correlationId, in: query, schema: { type: string, maxLength: 100 } }
+    TraceId:
+      name: traceId
+      in: query
+      schema: { type: string, pattern: '^[0-9a-fA-F]{32}$' }
+    SessionId: { name: sessionId, in: query, schema: { type: string, format: uuid } }
+    TaskId: { name: taskId, in: query, schema: { type: string, format: uuid } }
+    RunId: { name: runId, in: query, schema: { type: string, format: uuid } }
+    ExecutionId: { name: executionId, in: query, schema: { type: string, format: uuid } }
+    Cursor:
+      name: cursor
+      in: query
+      description: Opaque signed snapshot/keyset cursor bound to filters and authorized scope.
+      schema: { type: string }
+    PageLimit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+    RelatedLimit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 100 }
+    SinceSnapshot:
+      name: sinceSnapshot
+      in: query
+      required: true
+      description: UTC snapshot timestamp, no older than 31 days.
+      schema: { type: string, format: date-time }
+  responses:
+    AuditError:
+      description: Stable Audit error response
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+  schemas:
+    EventPage:
+      type: object
+      required: [items, hasMore, snapshotAt, sourceHealth, appliedFilters]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/EventListItem' }
+        nextCursor: { type: string, nullable: true }
+        hasMore: { type: boolean }
+        snapshotAt: { type: string, format: date-time }
+        sourceHealth:
+          type: array
+          items: { $ref: '#/components/schemas/SourceHealth' }
+        appliedFilters: { $ref: '#/components/schemas/AppliedFilters' }
+    SourceHealth:
+      type: object
+      required: [source, status, lagSeconds]
+      properties:
+        source: { type: string }
+        status:
+          type: string
+          enum: [CURRENT, PARTIAL, DEGRADED, UNKNOWN]
+        lagSeconds: { type: integer, format: int64, minimum: 0 }
+    AppliedFilters:
+      type: object
+      required: [from, to, categories, eventTypes, outcomes, severities]
+      properties:
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        categories: { type: array, items: { type: string } }
+        eventTypes: { type: array, items: { type: string } }
+        outcomes: { type: array, items: { type: string } }
+        severities: { type: array, items: { type: string } }
+        projectId: { type: string, format: uuid, nullable: true }
+    EventListItem:
+      type: object
+      required: [eventId, eventType, occurredAt, outcome, actor, scope, source]
+      properties:
+        eventId: { type: string, format: uuid }
+        eventType: { type: string }
+        occurredAt: { type: string, format: date-time }
+        recordedAt: { type: string, format: date-time }
+        outcome: { type: string }
+        severity: { type: string }
+        actor: { type: object }
+        initiator: { type: object, nullable: true }
+        target: { type: object, nullable: true }
+        scope: { type: object }
+        correlation: { type: object }
+        source: { type: object }
+        dataClassification: { type: string }
+    EventDetail:
+      type: object
+      required: [event, restrictedFieldsOmitted]
+      properties:
+        event: { $ref: '#/components/schemas/EventListItem' }
+        changes: { type: array }
+        metadata: { type: object }
+        restrictedFieldsOmitted: { type: boolean }
+        targetLink:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/TargetLink'
+    TargetLink:
+      type: object
+      required: [kind, label, href]
+      properties:
+        kind: { type: string, enum: [AGENT_RUN, AGENT_TRAJECTORY] }
+        label: { type: string }
+        href: { type: string, pattern: '^/' }
+    RelatedEvents:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              event: { $ref: '#/components/schemas/EventListItem' }
+              relation:
+                type: string
+                enum: [CAUSED_BY, APPROVAL_CHAIN, SAME_RUN, PARENT_CHILD_RUN, SAME_EXECUTION, SAME_TOOL_CALL, SAME_TASK, SAME_TARGET]
+    Facets:
+      type: object
+      properties:
+        categories: { type: array, items: { $ref: '#/components/schemas/FacetValue' } }
+        eventTypes: { type: array, items: { $ref: '#/components/schemas/FacetValue' } }
+        outcomes: { type: array, items: { $ref: '#/components/schemas/FacetValue' } }
+        severities: { type: array, items: { $ref: '#/components/schemas/FacetValue' } }
+        appliedFilters: { $ref: '#/components/schemas/AppliedFilters' }
+    FacetValue:
+      type: object
+      properties:
+        value: { type: string }
+        count: { type: integer, format: int64 }
+    Summary:
+      type: object
+      properties:
+        total: { type: integer, format: int64 }
+        denied: { type: integer, format: int64 }
+        failures: { type: integer, format: int64 }
+        critical: { type: integer, format: int64 }
+        agentTerminalFailures: { type: integer, format: int64 }
+        sourceLagSeconds: { type: integer, format: int64 }
+        appliedFilters: { $ref: '#/components/schemas/AppliedFilters' }
+    NewEventsProbe:
+      type: object
+      properties:
+        hasNewEvents: { type: boolean }
+        newestRecordedAt: { type: string, format: date-time, nullable: true }
+        checkedAt: { type: string, format: date-time }
+    EventType:
+      type: object
+      properties:
+        eventType: { type: string }
+        schemaVersion: { type: integer }
+        category: { type: string }
+        severity: { type: string }
+        dataClassification: { type: string }
+        retentionClass: { type: string }
+    Capabilities:
+      type: object
+      required: [uiEnabled, view, viewSensitive, export, administer, instanceScopeOnly, maxPageSize, maxRangeDays]
+      properties:
+        uiEnabled: { type: boolean }
+        view: { type: boolean }
+        viewSensitive: { type: boolean }
+        export: { type: boolean }
+        administer: { type: boolean }
+        instanceScopeOnly: { type: boolean }
+        maxPageSize: { type: integer }
+        maxRangeDays: { type: integer }
+    ExportCreateRequest:
+      type: object
+      required: [format]
+      additionalProperties: false
+      properties:
+        format: { type: string, enum: [CSV, JSON] }
+        timezone: { type: string, default: UTC, maxLength: 80 }
+        filters: { $ref: '#/components/schemas/ExportFilters' }
+    ExportFilters:
+      type: object
+      additionalProperties: false
+      properties:
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        categories: { type: array, maxItems: 20, items: { type: string } }
+        eventTypes: { type: array, maxItems: 20, items: { type: string } }
+        outcomes: { type: array, maxItems: 20, items: { type: string } }
+        severities: { type: array, maxItems: 20, items: { type: string } }
+        actorType: { type: string }
+        actorId: { type: string, maxLength: 200 }
+        initiatorType: { type: string }
+        initiatorId: { type: string, maxLength: 200 }
+        targetType: { type: string, maxLength: 160 }
+        targetId: { type: string, maxLength: 200 }
+        projectId: { type: string, format: uuid }
+        sourceSystem: { type: string, maxLength: 160 }
+        requestId: { type: string, maxLength: 100 }
+        correlationId: { type: string, maxLength: 100 }
+        traceId: { type: string, pattern: '^[0-9a-fA-F]{32}$' }
+        sessionId: { type: string, format: uuid }
+        taskId: { type: string, format: uuid }
+        runId: { type: string, format: uuid }
+        executionId: { type: string, format: uuid }
+    ExportCreated:
+      type: object
+      required: [jobId, status, downloadToken, snapshotAt, expiresAt]
+      properties:
+        jobId: { type: string, format: uuid }
+        status: { type: string, enum: [PENDING] }
+        downloadToken: { type: string, writeOnly: true }
+        snapshotAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+    ExportStatus:
+      type: object
+      required: [jobId, status, format, snapshotAt, rowCount, byteCount, createdAt, expiresAt]
+      properties:
+        jobId: { type: string, format: uuid }
+        status: { type: string, enum: [PENDING, PROCESSING, COMPLETED, FAILED, CANCELLED, EXPIRED, DOWNLOADED] }
+        format: { type: string, enum: [CSV, JSON] }
+        snapshotAt: { type: string, format: date-time }
+        rowCount: { type: integer, minimum: 0 }
+        byteCount: { type: integer, format: int64, minimum: 0 }
+        failureCode: { type: string, nullable: true }
+        downloadUrl: { type: string, nullable: true, description: Token-free relative URL. }
+        createdAt: { type: string, format: date-time }
+        completedAt: { type: string, format: date-time, nullable: true }
+        expiresAt: { type: string, format: date-time }
+    ErrorResponse:
+      type: object
+      required: [code, message, diagnosticReference, timestamp]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        diagnosticReference: { type: string }
+        timestamp: { type: string, format: date-time }

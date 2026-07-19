@@ -3,8 +3,8 @@ package com.svedentsov.qa.skills.application;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.svedentsov.qa.orchestration.dto.SkillInvocationDto;
-import com.svedentsov.qa.orchestration.dto.SkillInvocationFileDto;
+import com.svedentsov.qa.assistant.contract.AssistantSkillFile;
+import com.svedentsov.qa.assistant.contract.AssistantSkillInvocation;
 import com.svedentsov.qa.schedule.entity.ScheduledJob;
 import com.svedentsov.qa.schedule.repository.ScheduledJobRepository;
 import com.svedentsov.qa.skills.api.dto.SkillDtos.AgentSkillBindingRequest;
@@ -325,18 +325,80 @@ public class SkillService {
                         .thenMany(getAgentBindings(normalizedAgentId)));
     }
 
-    public Mono<List<SkillInvocationDto>> resolveSkillInvocations(List<String> skillIds, String agentId, UUID runId) {
+    public Mono<List<AssistantSkillInvocation>> resolveSkillInvocations(List<String> skillIds, String agentId, UUID runId) {
+        return resolveSkillInvocationsUnrecorded(skillIds, agentId)
+                .flatMap(skills -> recordRunSnapshots(runId, agentId, skills).thenReturn(skills));
+    }
+
+    Mono<List<AssistantSkillInvocation>> resolveSkillInvocationsUnrecorded(List<String> skillIds, String agentId) {
         List<String> normalizedSkillIds = normalizeIds(skillIds);
-        Mono<List<SkillInvocationDto>> resolved = normalizedSkillIds.isEmpty()
+        return normalizedSkillIds.isEmpty()
                 ? resolveAgentBindingInvocations(agentId).collectList()
                 : Flux.fromIterable(normalizedSkillIds)
                 .take(MAX_RUNTIME_SKILLS)
                 .concatMap(id -> resolveSkillInvocationById(parseUuid(id, "skillId"), null))
                 .collectList();
-        return resolved.flatMap(skills -> recordRunSnapshots(runId, agentId, skills).thenReturn(skills));
     }
 
-    public Mono<Void> recordRunSnapshots(UUID runId, String agentId, List<SkillInvocationDto> skills) {
+    /**
+     * Идемпотентно создаёт неизменяемую версию для проверяемого запуска, не делая её текущей.
+     * База под блокировкой проверяет точную базовую версию и повтор документа.
+     */
+    public Mono<AssistantSkillInvocation> ensureCanaryVersion(
+            UUID skillId,
+            UUID versionId,
+            UUID baselineVersionId,
+            String skillMd,
+            UUID candidateId,
+            String candidateArtifactHash
+    ) {
+        UUID safeSkillId = Objects.requireNonNull(skillId, "skillId");
+        UUID safeVersionId = Objects.requireNonNull(versionId, "versionId");
+        UUID safeBaselineVersionId = Objects.requireNonNull(baselineVersionId, "baselineVersionId");
+        UUID safeCandidateId = Objects.requireNonNull(candidateId, "candidateId");
+        if (candidateArtifactHash == null || !candidateArtifactHash.matches("[0-9a-f]{64}")) {
+            return Mono.error(new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "candidateArtifactHash must be SHA-256"));
+        }
+        SkillValidationService.SkillValidation validation = validationService.validateSkillMd(skillMd);
+        rejectInvalid(validation);
+        String contentHash = validationService.sha256(skillMd);
+        Map<String, Object> source = Map.of(
+                "sourceType", "reviewed_canary",
+                "candidateId", safeCandidateId.toString(),
+                "candidateArtifactHash", candidateArtifactHash,
+                "baselineVersionId", safeBaselineVersionId.toString());
+        return databaseClient.sql("""
+                        SELECT version_id
+                        FROM ensure_skill_runtime_candidate_version(
+                            :versionId, :skillId, :baselineVersionId, :summary, :skillMd,
+                            :contentHash, :validationStatus, :validationErrors, :sourceSnapshot
+                        )
+                        """)
+                .bind("versionId", safeVersionId)
+                .bind("skillId", safeSkillId)
+                .bind("baselineVersionId", safeBaselineVersionId)
+                .bind("summary", "Reviewed canary candidate " + safeCandidateId)
+                .bind("skillMd", skillMd)
+                .bind("contentHash", contentHash)
+                .bind("validationStatus", validation.status())
+                .bind("validationErrors", json(validation.messages()))
+                .bind("sourceSnapshot", json(source))
+                .map((row, metadata) -> row.get("version_id", UUID.class))
+                .one()
+                .switchIfEmpty(Mono.error(new ResponseStatusException(
+                        HttpStatus.CONFLICT, "Canary skill version was not stored")))
+                .flatMap(storedId -> safeVersionId.equals(storedId)
+                        ? resolveSkillInvocationById(safeSkillId, safeVersionId)
+                        : Mono.error(new ResponseStatusException(
+                                HttpStatus.CONFLICT, "Canary skill version replay mismatch")))
+                .flatMap(invocation -> contentHash.equals(invocation.contentHash())
+                        ? Mono.just(invocation)
+                        : Mono.error(new ResponseStatusException(
+                                HttpStatus.CONFLICT, "Canary skill content replay mismatch")));
+    }
+
+    public Mono<Void> recordRunSnapshots(UUID runId, String agentId, List<AssistantSkillInvocation> skills) {
         if (runId == null || skills == null || skills.isEmpty()) {
             return Mono.empty();
         }
@@ -359,7 +421,7 @@ public class SkillService {
                 .all();
     }
 
-    public Mono<SkillInvocationDto> resolveSkillInvocationById(UUID skillId, UUID pinnedVersionId) {
+    public Mono<AssistantSkillInvocation> resolveSkillInvocationById(UUID skillId, UUID pinnedVersionId) {
         DatabaseClient.GenericExecuteSpec spec = databaseClient.sql("""
                         SELECT
                             s.id AS skill_id,
@@ -396,7 +458,7 @@ public class SkillService {
         });
     }
 
-    private Flux<SkillInvocationDto> resolveAgentBindingInvocations(String agentId) {
+    private Flux<AssistantSkillInvocation> resolveAgentBindingInvocations(String agentId) {
         if (safe(agentId).isBlank()) {
             return Flux.empty();
         }
@@ -600,7 +662,7 @@ public class SkillService {
                         .next());
     }
 
-    private Mono<Void> insertSnapshot(UUID runId, String agentId, SkillInvocationDto skill) {
+    private Mono<Void> insertSnapshot(UUID runId, String agentId, AssistantSkillInvocation skill) {
         UUID skillId = parseUuid(skill.id(), "skill.id");
         UUID versionId = parseUuid(skill.versionId(), "skill.versionId");
         DatabaseClient.GenericExecuteSpec spec = databaseClient.sql("""
@@ -689,9 +751,9 @@ public class SkillService {
         }
     }
 
-    private SkillInvocationDto toInvocation(ResolvedSkillRow skill, List<SkillFileResponse> files) {
-        List<SkillInvocationFileDto> invocationFiles = files.stream()
-                .map(file -> new SkillInvocationFileDto(
+    private AssistantSkillInvocation toInvocation(ResolvedSkillRow skill, List<SkillFileResponse> files) {
+        List<AssistantSkillFile> invocationFiles = files.stream()
+                .map(file -> new AssistantSkillFile(
                         file.path(),
                         file.mimeType(),
                         file.contentText(),
@@ -699,7 +761,7 @@ public class SkillService {
                         file.sha256()
                 ))
                 .toList();
-        return new SkillInvocationDto(
+        return new AssistantSkillInvocation(
                 skill.skillId().toString(),
                 skill.name(),
                 skill.description(),

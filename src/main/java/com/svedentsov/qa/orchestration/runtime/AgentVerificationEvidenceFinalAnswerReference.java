@@ -7,11 +7,11 @@ import java.util.Map;
  * Типизированная ссылка финального ответа на verification evidence.
  */
 record AgentVerificationEvidenceFinalAnswerReference(
-        String verificationEvidenceId,
-        String verificationEvidenceStatus,
-        String verificationEvidenceStaleReason,
-        String referenceSetHash,
-        boolean rawEvidenceIncluded
+    String verificationEvidenceId,
+    String verificationEvidenceStatus,
+    String verificationEvidenceStaleReason,
+    String referenceSetHash,
+    boolean rawEvidenceIncluded
 ) {
 
     AgentVerificationEvidenceFinalAnswerReference {
@@ -24,11 +24,11 @@ record AgentVerificationEvidenceFinalAnswerReference(
 
     static AgentVerificationEvidenceFinalAnswerReference from(AgentVerificationEvidence evidence) {
         return new AgentVerificationEvidenceFinalAnswerReference(
-                evidence.evidenceId(),
-                evidence.status().name(),
-                evidence.staleReason(),
-                evidence.referenceSetHash(),
-                false
+            evidence.evidenceId(),
+            evidence.status().name(),
+            evidence.staleReason(),
+            evidence.referenceSetHash(),
+            false
         );
     }
 

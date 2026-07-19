@@ -8,10 +8,10 @@ import java.util.UUID;
  * Типизированная модель трассы для отказа фонового делегирования из-за лимита емкости.
  */
 record AgentBackgroundDelegationCapacityTraceDetails(
-        String target,
-        UUID parentExecutionId,
-        UUID childExecutionId,
-        AgentAsyncDelegationRegistry.Registration registration
+    String target,
+    UUID parentExecutionId,
+    UUID childExecutionId,
+    AgentAsyncDelegationRegistry.Registration registration
 ) {
 
     Map<String, Object> toMap() {

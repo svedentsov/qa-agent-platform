@@ -3,6 +3,7 @@ package com.svedentsov.qa.orchestration.runtime.schedule;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeObservation;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeRedactor;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeResult;
+import com.svedentsov.qa.orchestration.runtime.AgentRuntimeStatus;
 import com.svedentsov.qa.schedule.entity.ScheduledJob;
 import org.junit.jupiter.api.Test;
 
@@ -33,7 +34,9 @@ class ScheduledAgentRuntimeResultDataTest {
                         "Найдены факты",
                         Map.of()
                 )),
-                List.of(Map.of("event", "agent_runtime_started"))
+                List.of(Map.of("event", "agent_runtime_started")),
+                null,
+                java.util.List.of()
         );
 
         Map<String, Object> data = ScheduledAgentRuntimeResultData.from(job, runId, result, reliability).toMap();
@@ -42,6 +45,7 @@ class ScheduledAgentRuntimeResultDataTest {
                 .containsEntry("scheduledJobId", 42L)
                 .containsEntry("runtimeRunId", runId.toString())
                 .containsEntry("completed", true)
+                .containsEntry("runtimeStatus", "COMPLETED")
                 .containsEntry("observationCount", 1)
                 .containsEntry("scheduledHeartbeatAt", null)
                 .containsEntry("scheduledCatchupPolicy", "skip_late_duplicate_tick")
@@ -64,7 +68,9 @@ class ScheduledAgentRuntimeResultDataTest {
                 "Готово",
                 false,
                 List.of(observation),
-                runtimeTrace
+                runtimeTrace,
+                null,
+                java.util.List.of()
         );
         Map<String, Object> reliability = new LinkedHashMap<>();
         reliability.put("scheduledJobId", 999L);
@@ -106,7 +112,9 @@ class ScheduledAgentRuntimeResultDataTest {
                 "done token=" + secret,
                 false,
                 List.of(observation),
-                List.of(Map.of("event", "agent_runtime_started", "details", Map.of("authorization", "Bearer " + secret)))
+                List.of(Map.of("event", "agent_runtime_started", "details", Map.of("authorization", "Bearer " + secret))),
+                null,
+                java.util.List.of()
         );
 
         Map<String, Object> data = ScheduledAgentRuntimeResultData
@@ -128,7 +136,9 @@ class ScheduledAgentRuntimeResultDataTest {
                 "done",
                 false,
                 List.of(),
-                List.of()
+                List.of(),
+                null,
+                java.util.List.of()
         );
 
         ScheduledAgentRuntimeResultData resultData = ScheduledAgentRuntimeResultData.from(
@@ -159,7 +169,9 @@ class ScheduledAgentRuntimeResultDataTest {
                 "done",
                 false,
                 List.of(),
-                List.of()
+                List.of(),
+                null,
+                java.util.List.of()
         );
 
         ScheduledAgentRuntimeResultData resultData = ScheduledAgentRuntimeResultData.from(
@@ -189,7 +201,9 @@ class ScheduledAgentRuntimeResultDataTest {
                 "done",
                 false,
                 List.of(),
-                List.of(Map.of("event", "agent_runtime_started"))
+                List.of(Map.of("event", "agent_runtime_started")),
+                null,
+                java.util.List.of()
         );
 
         Map<String, Object> data = ScheduledAgentRuntimeResultData
@@ -216,8 +230,29 @@ class ScheduledAgentRuntimeResultDataTest {
                 .containsEntry("scheduledJobId", null)
                 .containsEntry("runtimeRunId", null)
                 .containsEntry("completed", false)
+                .containsEntry("runtimeStatus", null)
                 .containsEntry("observationCount", 0)
                 .containsEntry("trace", List.of())
                 .doesNotContainKey("observations");
+    }
+
+    @Test
+    void preservesTypedNonSuccessRuntimeStatusWithPartialAnswer() {
+        AgentRuntimeResult result = new AgentRuntimeResult(
+                "Частичный ответ",
+                true,
+                List.of(),
+                List.of(),
+                AgentRuntimeStatus.TIMEOUT,
+                java.util.List.of()
+        );
+
+        Map<String, Object> data = ScheduledAgentRuntimeResultData
+                .from(null, UUID.randomUUID(), result, Map.of())
+                .toMap();
+
+        assertThat(data)
+                .containsEntry("completed", false)
+                .containsEntry("runtimeStatus", "TIMEOUT");
     }
 }

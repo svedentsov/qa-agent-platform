@@ -4,6 +4,11 @@ import com.svedentsov.qa.ingestion.api.dto.DocumentIngestionRequest;
 import com.svedentsov.qa.ingestion.domain.model.DocumentJob;
 import com.svedentsov.qa.ingestion.domain.model.JobStatus;
 import com.svedentsov.qa.shared.resilience.ResourceGuardService;
+import com.svedentsov.qa.shared.reactive.BackgroundTaskSupervisor;
+import com.svedentsov.qa.iam.domain.IamPermissionCatalog;
+import com.svedentsov.qa.iam.security.AuthorizationResourceScope;
+import com.svedentsov.qa.iam.security.BackgroundAuthorizationService;
+import com.svedentsov.qa.iam.security.BackgroundAuthorizationLease;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -22,6 +27,8 @@ public class DocumentIngestionService {
     private final DocumentJobRepository jobRepository;
     private final DocumentProcessingWorker documentProcessingWorker;
     private final ResourceGuardService resourceGuard;
+    private final BackgroundTaskSupervisor backgroundTaskSupervisor;
+    private final BackgroundAuthorizationService backgroundAuthorizationService;
 
     public Mono<UUID> scheduleDocumentIngestion(DocumentIngestionRequest request) {
         resourceGuard.checkResources("ingestion-" + request.sourceName());
@@ -31,23 +38,37 @@ public class DocumentIngestionService {
 
         DocumentJob newJob = createJobEntity(request);
 
-        return jobRepository.save(newJob)
-                .flatMap(savedJob -> {
-                    log.debug("Задача Job ID {} успешно сохранена. Инициализация воркера.", savedJob.getId());
+        return backgroundAuthorizationService.captureLease(
+                        IamPermissionCatalog.PLATFORM_USE,
+                        AuthorizationResourceScope.instance("document-ingestion"))
+                .flatMap(authorizationSnapshot -> jobRepository.save(newJob)
+                        .flatMap(savedJob -> {
+                            log.debug("Задача Job ID {} успешно сохранена. Инициализация воркера.", savedJob.getId());
 
-                    triggerBackgroundProcessing(savedJob.getId());
+                            triggerBackgroundProcessing(savedJob.getId(), authorizationSnapshot);
 
-                    return Mono.just(savedJob.getId());
-                });
+                            return Mono.just(savedJob.getId());
+                        }));
     }
 
-    private void triggerBackgroundProcessing(UUID jobId) {
-        documentProcessingWorker.processDocument(jobId)
-                .subscribeOn(Schedulers.parallel())
-                .subscribe(
-                        null,
-                        error -> log.error("Не удалось запустить воркер для Job ID {}: {}", jobId, error.getMessage(), error)
-                );
+    private void triggerBackgroundProcessing(
+            UUID jobId,
+            BackgroundAuthorizationLease authorizationSnapshot
+    ) {
+        backgroundTaskSupervisor.launch(
+                "document-ingestion:" + jobId,
+                backgroundAuthorizationService.authorizeStreamingSideEffect(
+                                authorizationSnapshot,
+                                () -> documentProcessingWorker.processDocument(jobId, authorizationSnapshot)
+                                        .subscribeOn(Schedulers.parallel()))
+                        .doOnError(error -> log.error(
+                                "Не удалось запустить воркер для Job ID {}: {}",
+                                jobId,
+                                error.getMessage(),
+                                error
+                        ))
+                        .then()
+        );
     }
 
     private DocumentJob createJobEntity(DocumentIngestionRequest request) {

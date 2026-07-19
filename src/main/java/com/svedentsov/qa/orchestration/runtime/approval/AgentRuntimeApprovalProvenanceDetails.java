@@ -6,6 +6,8 @@ import com.svedentsov.qa.orchestration.runtime.AgentRuntimeIsolationEnvelope;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeRedactor;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeState;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapability;
+import com.svedentsov.qa.orchestration.determinism.SystemOrchestrationIdSource;
+import com.svedentsov.qa.orchestration.determinism.SystemOrchestrationTimeSource;
 
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -23,10 +25,16 @@ record AgentRuntimeApprovalProvenanceDetails(
 ) {
 
     Map<String, Object> toMap() {
+        return toMap(
+                new SystemOrchestrationIdSource().next("approval-requested-action"),
+                new SystemOrchestrationTimeSource().now());
+    }
+
+    Map<String, Object> toMap(UUID requestedActionId, Instant requestedAt) {
         Map<String, Object> provenance = new LinkedHashMap<>();
         provenance.put("schema", "agent-runtime-approval-provenance-v1");
-        provenance.put("requestedActionId", UUID.randomUUID().toString());
-        provenance.put("requestedAt", Instant.now().toString());
+        provenance.put("requestedActionId", requestedActionId.toString());
+        provenance.put("requestedAt", requestedAt.toString());
         provenance.put("approvalScope", approvalScope());
         provenance.put("sourceSurface", safeText(sourceSurface()));
         provenance.put("requestor", safeText(requestor()));

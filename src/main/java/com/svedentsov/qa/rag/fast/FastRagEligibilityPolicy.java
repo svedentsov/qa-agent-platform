@@ -19,6 +19,7 @@ public class FastRagEligibilityPolicy {
     }
 
     public enum Reason {
+        ELIGIBLE_EXPLICIT_SOURCE,
         ELIGIBLE_EXPLICIT_EMPTY_SOURCE_HINT,
         ELIGIBLE_EXPLICIT_FACT,
         ELIGIBLE_EXPLICIT_FACT_COMPARISON,
@@ -176,9 +177,10 @@ public class FastRagEligibilityPolicy {
                 : Decision.rejected(Route.EXPLICIT_SOURCE, Reason.REJECTED_EXPENSIVE_INTENT);
         }
         boolean factIntent = FACT_INTENTS.stream().anyMatch(lower::contains) || request.query().contains("?");
-        return factIntent
-            ? Decision.eligible(Route.EXPLICIT_SOURCE, Reason.ELIGIBLE_EXPLICIT_FACT)
-            : Decision.rejected(Route.EXPLICIT_SOURCE, Reason.REJECTED_NO_FACT_INTENT);
+        return Decision.eligible(
+            Route.EXPLICIT_SOURCE,
+            factIntent ? Reason.ELIGIBLE_EXPLICIT_FACT : Reason.ELIGIBLE_EXPLICIT_SOURCE
+        );
     }
 
     public boolean isIndexedLookupEligible(RagQueryRequest request) {

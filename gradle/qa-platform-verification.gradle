@@ -1,0 +1,686 @@
+import org.gradle.api.tasks.Sync
+import org.gradle.api.tasks.compile.JavaCompile
+import org.gradle.api.tasks.testing.Test
+
+def orchestrationTestGate = { String taskName, String descriptionText, List<String> includes ->
+    tasks.register(taskName, Test) {
+        group = 'verification'
+        description = descriptionText
+        testClassesDirs = sourceSets.test.output.classesDirs
+        classpath = sourceSets.test.runtimeClasspath
+        useJUnitPlatform()
+        jvmArgs '-Xshare:off'
+        outputs.upToDateWhen { false }
+        filter {
+            failOnNoMatchingTests = true
+            includes.each { includeTestsMatching it }
+        }
+    }
+}
+
+def lockedDependencyVerificationTasks = allprojects.collect { project ->
+    project.tasks.named('verifyLockedDependencies')
+}
+tasks.register('orchestrationDependencyIntegrityGate') {
+    group = 'verification'
+    description = 'Verifies strict dependency locks and SHA-256 metadata for the unified root project.'
+    dependsOn(lockedDependencyVerificationTasks)
+}
+
+tasks.register('orchestrationFastGate') {
+    group = 'verification'
+    description = 'Runs the Docker-independent backend unit and component suite.'
+    dependsOn(tasks.named('test'))
+}
+
+def orchestrationArchitectureGate = orchestrationTestGate(
+        'orchestrationArchitectureGate',
+        'Runs architecture, source-boundary, configuration and public-contract guards.',
+        [
+                'com.svedentsov.qa.orchestration.*BoundaryTest',
+                'com.svedentsov.qa.orchestration.**.*BoundaryTest',
+                'com.svedentsov.qa.orchestration.**.*ContractTest',
+                'com.svedentsov.qa.orchestration.runtime.AgentRuntimeV2ContractManifestTest',
+                'com.svedentsov.qa.orchestration.architecture.OrchestrationArchitectureBaselineTest',
+                'com.svedentsov.qa.orchestration.config.*'
+        ])
+def orchestrationSecurityGate = orchestrationTestGate(
+        'orchestrationSecurityGate',
+        'Runs authentication, authorization, ownership, redaction and endpoint scope gates.',
+        [
+                'com.svedentsov.qa.orchestration.security.*',
+                'com.svedentsov.qa.orchestration.**.*ScopeTest',
+                'com.svedentsov.qa.shared.security.*',
+                'com.svedentsov.qa.shared.exception.GlobalExceptionHandlerErrorContractTest',
+                'com.svedentsov.qa.orchestration.OrchestrationPublicErrorBoundaryTest'
+        ])
+
+def orchestrationResilienceGate = orchestrationTestGate(
+        'orchestrationResilienceGate',
+        'Runs determinism, cancellation, timeout, fencing, background supervision and telemetry gates.',
+        [
+                'com.svedentsov.qa.orchestration.determinism.*',
+                'com.svedentsov.qa.orchestration.observability.*',
+                'com.svedentsov.qa.orchestration.runtime.OrchestrationReactiveBoundaryTest',
+                'com.svedentsov.qa.orchestration.runtime.resilience.*',
+                'com.svedentsov.qa.orchestration.runtime.*DurableRecoveryTest',
+                'com.svedentsov.qa.orchestration.runtime.taskboard.*Fencing*',
+                'com.svedentsov.qa.orchestration.stream.AssistantEventStreamVirtualTimeTest'
+        ])
+def orchestrationDurabilityGate = orchestrationTestGate(
+        'orchestrationDurabilityGate',
+        'Runs reusable queue, lease, inbox, reconciliation, metric and monitoring contracts.',
+        [
+                'com.svedentsov.qa.orchestration.durability.*',
+                'com.svedentsov.qa.orchestration.durability.**.*',
+                'com.svedentsov.qa.orchestration.conversation.projection.*QueueProbeTest',
+                'com.svedentsov.qa.orchestration.runtime.source.ingestion.*QueueProbeTest',
+                'com.svedentsov.qa.orchestration.runtime.taskboard.*QueueProbeTest',
+                'com.svedentsov.qa.orchestration.runtime.transcript.*QueueProbeTest',
+                'com.svedentsov.qa.orchestration.runtime.source.ingestion.worker.SourceIngestionWorkerSchedulerTest'
+        ])
+def orchestrationReplayGate = orchestrationTestGate(
+        'orchestrationReplayGate',
+        'Runs journal, transcript, cursor replay, recovery and deterministic replay contracts.',
+        [
+                'com.svedentsov.qa.orchestration.journal.*',
+                'com.svedentsov.qa.orchestration.stream.*',
+                'com.svedentsov.qa.orchestration.conversation.projection.*',
+                'com.svedentsov.qa.orchestration.runtime.transcript.*',
+                'com.svedentsov.qa.orchestration.runtime.checkpoint.AgentRuntimeCheckpointResumeServiceTest',
+                'com.svedentsov.qa.orchestration.runtime.approval.AgentRuntimeApprovalReentryServiceTest',
+                'com.svedentsov.qa.orchestration.runtime.*Replay*',
+                'com.svedentsov.qa.orchestration.runtime.*RecoveryTest',
+                'com.svedentsov.qa.orchestration.determinism.OrchestrationDeterminismBoundaryTest'
+        ])
+orchestrationReplayGate.configure {
+    filter {
+        excludeTestsMatching '*Postgres*'
+        excludeTestsMatching '*IntegrationTest'
+    }
+}
+
+tasks.register('ragFastPathGate', Test) {
+    group = 'verification'
+    description = 'Runs the RAG fast-path quality and latency gate suite.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    jvmArgs '-Xshare:off'
+    shouldRunAfter(tasks.named('test'))
+    outputs.upToDateWhen { false }
+    filter {
+        failOnNoMatchingTests = true
+        includeTestsMatching 'com.svedentsov.qa.rag.fast.RagRouteDecisionServiceTest'
+        includeTestsMatching 'com.svedentsov.qa.rag.fast.FastRagAnswerServiceTest'
+        includeTestsMatching 'com.svedentsov.qa.rag.fast.FastRagSourceScopeExtractorTest'
+        includeTestsMatching 'com.svedentsov.qa.rag.domain.retrieval.DocumentFtsRepositoryTest'
+        includeTestsMatching 'com.svedentsov.qa.orchestration.RagApplicationServiceTest'
+    }
+}
+
+tasks.register('agentRuntimeContractGate', Test) {
+    group = 'verification'
+    description = 'Runs runtime, source, evidence, API and persistence contract tests.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    jvmArgs '-Xshare:off'
+    outputs.upToDateWhen { false }
+    filter {
+        failOnNoMatchingTests = true
+        includeTestsMatching 'com.svedentsov.qa.orchestration.runtime.*'
+        includeTestsMatching 'com.svedentsov.qa.orchestration.runtime.**.*'
+        includeTestsMatching 'com.svedentsov.qa.orchestration.AgentWorkflowUseCaseTest'
+        includeTestsMatching 'com.svedentsov.qa.orchestration.dto.*'
+        includeTestsMatching 'com.svedentsov.qa.chat.**.*'
+        includeTestsMatching 'com.svedentsov.qa.rag.**.*'
+        includeTestsMatching 'com.svedentsov.qa.knowledge.**.*'
+        includeTestsMatching 'com.svedentsov.qa.web.**.*'
+        excludeTestsMatching '*Postgres*'
+        excludeTestsMatching '*IntegrationTest'
+        excludeTestsMatching '*DbSmokeTest'
+        excludeTestsMatching '*MigrationGateTest'
+    }
+}
+
+def agentRuntimeMigrationGateClasses = layout.buildDirectory.dir('classes/java/agentRuntimeMigrationGate')
+def agentRuntimeMigrationGateResources = layout.buildDirectory.dir('resources/agentRuntimeMigrationGate')
+def syncAgentRuntimeMigrationGateResources = tasks.register('syncAgentRuntimeMigrationGateResources', Sync) {
+    from('src/main/resources') { include 'db/migration/**' }
+    into(agentRuntimeMigrationGateResources)
+}
+def compileAgentRuntimeMigrationGate = tasks.register('compileAgentRuntimeMigrationGate', JavaCompile) {
+    source = fileTree('src/test/java') {
+        include 'com/svedentsov/qa/orchestration/runtime/AgentRuntimeMigrationGateTest.java'
+    }
+    destinationDirectory = agentRuntimeMigrationGateClasses
+    classpath = files(sourceSets.main.output.classesDirs, configurations.testCompileClasspath)
+    dependsOn(tasks.named('compileJava'))
+}
+tasks.register('agentRuntimeMigrationGate', Test) {
+    group = 'verification'
+    description = 'Runs the explicit Docker/pgvector Flyway V1-to-latest agent runtime migration gate.'
+    dependsOn(compileAgentRuntimeMigrationGate, syncAgentRuntimeMigrationGateResources)
+    testClassesDirs = files(agentRuntimeMigrationGateClasses)
+    classpath = files(
+            agentRuntimeMigrationGateClasses,
+            sourceSets.main.output.classesDirs,
+            agentRuntimeMigrationGateResources,
+            configurations.testRuntimeClasspath)
+    useJUnitPlatform()
+    jvmArgs '-Xshare:off'
+    systemProperty 'qa.agent-runtime.migration-gate.enabled', 'true'
+    shouldRunAfter(tasks.named('agentRuntimeContractGate'))
+    outputs.upToDateWhen { false }
+    filter {
+        failOnNoMatchingTests = true
+        includeTestsMatching 'com.svedentsov.qa.orchestration.runtime.AgentRuntimeMigrationGateTest'
+    }
+}
+
+// External Gradle scripts use the Node task implementation already loaded by the root plugin.
+def npmTaskType = tasks.named('npm_run_build').get().class.classLoader
+        .loadClass('com.github.gradle.node.npm.task.NpmTask')
+tasks.register('agentRuntimeFrontendTypecheckGate', npmTaskType) {
+    group = 'verification'
+    description = 'Runs strict TypeScript compilation for the frontend runtime contracts.'
+    dependsOn(tasks.named('npmInstall'))
+    args = ['run', 'typecheck']
+    outputs.upToDateWhen { false }
+}
+tasks.register('agentRuntimeFrontendContractGate', npmTaskType) {
+    group = 'verification'
+    description = 'Runs the complete frontend unit and component test suite, including QA assistant contracts.'
+    dependsOn(tasks.named('npmInstall'), tasks.named('agentRuntimeFrontendTypecheckGate'))
+    args = ['run', 'test']
+    outputs.upToDateWhen { false }
+}
+tasks.register('orchestrationFrontendBrowserGate', npmTaskType) {
+    group = 'verification'
+    description = 'Runs the complete mocked-server browser acceptance suite for user journeys and accessibility contracts.'
+    dependsOn(tasks.named('npmInstall'), tasks.named('agentRuntimeFrontendTypecheckGate'))
+    args = ['run', 'e2e:ui-contract-mocked']
+    outputs.upToDateWhen { false }
+}
+
+tasks.register('dockerAvailabilityGate', Exec) {
+    group = 'verification'
+    description = 'Fails when the Docker CLI/daemon required by persistence gates is unavailable.'
+    commandLine 'docker', 'info', '--format', '{{.ServerVersion}}'
+}
+def orchestrationPersistenceGate = orchestrationTestGate(
+        'orchestrationPersistenceGate',
+        'Runs Docker-backed PostgreSQL repository, migration and concurrency tests.',
+        [
+                'com.svedentsov.qa.**.*Postgres*',
+                'com.svedentsov.qa.**.*IntegrationTest',
+                'com.svedentsov.qa.**.*DbSmokeTest'
+        ])
+orchestrationPersistenceGate.configure {
+    dependsOn(tasks.named('dockerAvailabilityGate'), tasks.named('agentRuntimeMigrationGate'))
+    // Full Spring persistence contexts still validate the Neo4j integration contract even
+    // when the test itself only exercises PostgreSQL. Keep production fail-closed while
+    // supplying an explicit non-secret credential to this isolated test JVM.
+    systemProperty 'app.integrations.neo4j.password', 'test-only-persistence-gate-password'
+    // The nine @DataR2dbcTest slices provision their own Testcontainers schema. Allowing the
+    // application Flyway datasource to fall back to localhost would couple the gate to a
+    // developer database and, with fail-closed credentials, must fail. Dedicated migration
+    // tests invoke Flyway explicitly and are unaffected by this slice-only JVM setting.
+    systemProperty 'spring.flyway.enabled', 'false'
+    filter { excludeTestsMatching '*MigrationGateTest' }
+    shouldRunAfter(tasks.named('orchestrationReplayGate'))
+}
+
+def auditContractGate = orchestrationTestGate(
+        'auditContractGate',
+        'Runs canonical Audit catalog, validation, privacy, correlation and outbox contracts.',
+        [
+                'com.svedentsov.qa.audit.**.*',
+                'com.svedentsov.qa.shared.web.RequestId*Test',
+                'com.svedentsov.qa.shared.security.auth.DefaultAuthCanonicalAuditProducerTest',
+                'com.svedentsov.qa.shared.security.auth.AuthSessionWebTest',
+                'com.svedentsov.qa.iam.domain.IamPermissionCatalogContractTest',
+                'com.svedentsov.qa.iam.application.DefaultIamCanonicalAuditProducerTest',
+                'com.svedentsov.qa.iam.security.DefaultAuthorizationDeniedCanonicalAuditProducerTest',
+                'com.svedentsov.qa.iam.security.PermissionDecisionServiceTest',
+                'com.svedentsov.qa.shared.config.DefaultSystemSettingsCanonicalAuditProducerTest',
+                'com.svedentsov.qa.shared.config.SystemSettingsRuntimeSourceBoundaryTest',
+                'com.svedentsov.qa.integrations.service.DefaultIntegrationCanonicalAuditProducerTest',
+                'com.svedentsov.qa.integrations.service.IntegrationServiceTest',
+                'com.svedentsov.qa.integrations.scheduler.IntegrationSyncSchedulerRuntimeSourceBoundaryTest',
+                'com.svedentsov.qa.agentops.application.service.DefaultAgentOpsCanonicalAuditProducerTest'
+        ])
+auditContractGate.configure {
+    filter {
+        excludeTestsMatching '*Postgres*'
+        // The promtool runner is a dedicated Docker-backed G6 gate. Its static
+        // fixture coverage contract remains part of this Docker-independent gate.
+        excludeTestsMatching 'com.svedentsov.qa.audit.observability.AuditPrometheusAlertRulesContainerTest'
+        // External evidence is intentionally conditional and belongs only to
+        // auditReleaseEvidenceGate. Its unconditional validator tests remain here.
+        excludeTestsMatching 'com.svedentsov.qa.audit.release.AuditReleaseEvidenceTest'
+    }
+}
+
+def auditProducerContractGate = orchestrationTestGate(
+        'auditProducerContractGate',
+        'Runs executable IAM/auth, agent, system and integration producer acceptance contracts.',
+        [
+                'com.svedentsov.qa.audit.application.AuditIamAuthProducerAcceptanceTest',
+                'com.svedentsov.qa.audit.application.AuditAgentSystemProducerAcceptanceTest',
+                'com.svedentsov.qa.audit.application.AuditProducerCoverageRegistryTest',
+                'com.svedentsov.qa.audit.application.AuditOperationsObservabilityTest',
+                'com.svedentsov.qa.audit.application.IamAuditBackfillServiceTest',
+                'com.svedentsov.qa.audit.application.IamAuditBackfillArtifactWriterTest',
+                'com.svedentsov.qa.audit.application.IamAuditBackfillCommandTest',
+                'com.svedentsov.qa.audit.application.IamAuditBackfillPropertiesTest',
+                'com.svedentsov.qa.audit.application.AuditProjectorFreshnessStartupValidatorTest',
+                'com.svedentsov.qa.audit.application.AgentRuntimeAuditEventMapperTest',
+                'com.svedentsov.qa.orchestration.runtime.AgentChildContextPayloadTest',
+                'com.svedentsov.qa.orchestration.runtime.AgentSubtaskServiceTest',
+                'com.svedentsov.qa.orchestration.runtime.delegation.AgentDurableDelegationInvocationMapperTest',
+                'com.svedentsov.qa.orchestration.runtime.transcript.AgentRuntimeTranscriptCodecTest',
+                'com.svedentsov.qa.orchestration.runtime.delegation.AgentDurableDelegationAuthorizationTest',
+                'com.svedentsov.qa.shared.security.auth.DefaultAuthCanonicalAuditProducerTest',
+                'com.svedentsov.qa.shared.security.auth.AuthSessionWebTest',
+                'com.svedentsov.qa.iam.application.DefaultIamCanonicalAuditProducerTest',
+                'com.svedentsov.qa.iam.security.DefaultAuthorizationDeniedCanonicalAuditProducerTest',
+                'com.svedentsov.qa.iam.security.PermissionDecisionServiceTest',
+                'com.svedentsov.qa.shared.config.DefaultSystemSettingsCanonicalAuditProducerTest',
+                'com.svedentsov.qa.shared.config.SystemSettingsRuntimeSourceBoundaryTest',
+                'com.svedentsov.qa.integrations.service.DefaultIntegrationCanonicalAuditProducerTest',
+                'com.svedentsov.qa.integrations.service.IntegrationServiceTest',
+                'com.svedentsov.qa.integrations.scheduler.IntegrationSyncSchedulerRuntimeSourceBoundaryTest',
+                'com.svedentsov.qa.agentops.application.service.DefaultAgentOpsCanonicalAuditProducerTest'
+        ])
+
+def auditProducerPersistenceGate = orchestrationTestGate(
+        'auditProducerPersistenceGate',
+        'Runs Docker-backed producer projection, backfill and mutation/audit atomicity checks.',
+        [
+                'com.svedentsov.qa.audit.infrastructure.AgentRuntimeAuditProjectionPostgresTest',
+                'com.svedentsov.qa.audit.infrastructure.PostgresAuditQueryRepositoryTest',
+                'com.svedentsov.qa.audit.infrastructure.IamAuditBackfillPostgresTest',
+                'com.svedentsov.qa.orchestration.runtime.delegation.PostgresDurableDelegationStorePostgresTest',
+                'com.svedentsov.qa.iam.infrastructure.IamProvisioningPostgresTest',
+                'com.svedentsov.qa.integrations.service.IntegrationServiceTransactionPostgresTest'
+        ])
+auditProducerPersistenceGate.configure {
+    dependsOn(tasks.named('dockerAvailabilityGate'), tasks.named('agentRuntimeMigrationGate'))
+    maxParallelForks = 1
+}
+
+tasks.register('auditProducerGate') {
+    group = 'verification'
+    description = 'G2/G3 producer aggregate with exact catalog coverage, durable coordinates and rollback checks.'
+    dependsOn(auditProducerContractGate, auditProducerPersistenceGate)
+}
+
+def auditPersistenceGate = orchestrationTestGate(
+        'auditPersistenceGate',
+        'Runs canonical Audit Flyway, PostgreSQL constraint and database-role tests.',
+        [
+                'com.svedentsov.qa.audit.infrastructure.AuditMigrationUpgradeMatrixPostgresTest',
+                'com.svedentsov.qa.audit.**.*Postgres*',
+                'com.svedentsov.qa.iam.infrastructure.IamProvisioningPostgresTest'
+        ])
+auditPersistenceGate.configure {
+    dependsOn(tasks.named('dockerAvailabilityGate'), tasks.named('agentRuntimeMigrationGate'))
+    filter {
+        // This real-network security test has its own explicit gate. Keeping it out of the
+        // broad persistence wildcard prevents duplicate application/container launches.
+        excludeTestsMatching 'com.svedentsov.qa.audit.api.AuditFullStackHttpPostgresTest'
+        excludeTestsMatching 'com.svedentsov.qa.audit.browser.AuditBrowserFullStackPostgresTest'
+    }
+}
+
+tasks.register('auditFoundationGate') {
+    group = 'verification'
+    description = 'Fail-closed aggregate for the canonical Audit foundation.'
+    dependsOn(auditContractGate, auditPersistenceGate)
+}
+
+def auditExportContractGate = orchestrationTestGate(
+        'auditExportContractGate',
+        'Runs the conditional Audit export security, serialization, artifact and API contracts.',
+        [
+                'com.svedentsov.qa.audit.export.*',
+                'com.svedentsov.qa.audit.api.AuditOpenApiContractTest'
+        ])
+auditExportContractGate.configure {
+    filter { excludeTestsMatching '*Postgres*' }
+}
+
+def auditExportPerformanceGate = orchestrationTestGate(
+        'auditExportPerformanceGate',
+        'Runs the explicit synthetic full-profile EXP-007/PERF-007 production-path 100k-row export workload.',
+        ['com.svedentsov.qa.audit.performance.AuditExportPerformancePostgresTest'])
+auditExportPerformanceGate.configure {
+    dependsOn(tasks.named('dockerAvailabilityGate'), tasks.named('agentRuntimeMigrationGate'))
+    maxParallelForks = 1
+    systemProperty 'audit.export.performance.enabled', 'true'
+    systemProperty 'audit.export.performance.datasetRows',
+            providers.gradleProperty('auditExportPerformanceRows').orElse('1000000').get()
+    systemProperty 'audit.export.performance.buildId',
+            providers.gradleProperty('auditBuildId').orElse('local-unassigned').get()
+}
+
+def auditOutboxPerformanceGate = orchestrationTestGate(
+        'auditOutboxPerformanceGate',
+        'Runs PERF-005/PERF-006 and bounded outbox burst resilience on production PostgreSQL paths.',
+        [
+                'com.svedentsov.qa.audit.performance.AuditOutboxProjectorPerformancePostgresTest',
+                'com.svedentsov.qa.iam.infrastructure.IamProvisioningPostgresTest'
+        ])
+auditOutboxPerformanceGate.configure {
+    dependsOn(tasks.named('dockerAvailabilityGate'), tasks.named('agentRuntimeMigrationGate'))
+    maxParallelForks = 1
+    systemProperty 'audit.outbox.performance.enabled', 'true'
+    systemProperty 'audit.outbox.performance.burstRows',
+            providers.gradleProperty('auditOutboxBurstRows').orElse('1000').get()
+    systemProperty 'audit.outbox.performance.buildId',
+            providers.gradleProperty('auditBuildId').orElse('local-unassigned').get()
+}
+
+def auditRetentionSoakBuildId = providers.gradleProperty('auditBuildId')
+def auditRetentionSoakPerformanceGate = orchestrationTestGate(
+        'auditRetentionSoakPerformanceGate',
+        'Runs the explicit LOCAL SYNTHETIC Audit retention, high-cardinality and temporal co-load profile.',
+        ['com.svedentsov.qa.audit.performance.AuditRetentionSoakPerformancePostgresTest'])
+auditRetentionSoakPerformanceGate.configure {
+    dependsOn(tasks.named('dockerAvailabilityGate'), tasks.named('agentRuntimeMigrationGate'))
+    mustRunAfter(auditOutboxPerformanceGate)
+    maxParallelForks = 1
+    doFirst {
+        if (!auditRetentionSoakBuildId.isPresent()
+                || auditRetentionSoakBuildId.get().trim().isEmpty()) {
+            throw new GradleException(
+                    'auditRetentionSoakPerformanceGate requires nonblank -PauditBuildId=<immutable-build-id>.'
+            )
+        }
+    }
+    systemProperty 'audit.retention.soak.enabled', 'true'
+    systemProperty 'audit.retention.soak.datasetRows',
+            providers.gradleProperty('auditRetentionSoakRows').orElse('1000000').get()
+    systemProperty 'audit.retention.soak.expiredRows',
+            providers.gradleProperty('auditRetentionSoakExpiredRows').orElse('20000').get()
+    systemProperty 'audit.retention.soak.durationSeconds',
+            providers.gradleProperty('auditRetentionSoakDurationSeconds').orElse('30').get()
+    systemProperty 'audit.retention.soak.batchSize',
+            providers.gradleProperty('auditRetentionSoakBatchSize').orElse('5000').get()
+    systemProperty 'audit.retention.soak.buildId',
+            auditRetentionSoakBuildId.orElse('').get()
+}
+
+def auditPerformanceSmokeGate = orchestrationTestGate(
+        'auditPerformanceSmokeGate',
+        'Runs the opt-in synthetic Audit PostgreSQL smoke profile with concurrent ingestion and reads.',
+        ['com.svedentsov.qa.audit.performance.AuditPerformanceProfilePostgresTest'])
+auditPerformanceSmokeGate.configure {
+    dependsOn(tasks.named('dockerAvailabilityGate'), tasks.named('agentRuntimeMigrationGate'))
+    maxParallelForks = 1
+    systemProperty 'audit.performance.enabled', 'true'
+    systemProperty 'audit.performance.profile', 'smoke'
+    systemProperty 'audit.performance.rows',
+            providers.gradleProperty('auditPerformanceSmokeRows').orElse('100000').get()
+    systemProperty 'audit.performance.buildId',
+            providers.gradleProperty('auditBuildId').orElse('local-unassigned').get()
+}
+
+def auditPerformanceFullGate = orchestrationTestGate(
+        'auditPerformanceFullGate',
+        'Runs the explicit one-million-row Audit PostgreSQL performance profile; never part of the default test task.',
+        ['com.svedentsov.qa.audit.performance.AuditPerformanceProfilePostgresTest'])
+auditPerformanceFullGate.configure {
+    dependsOn(
+            tasks.named('dockerAvailabilityGate'),
+            tasks.named('agentRuntimeMigrationGate'),
+            auditOutboxPerformanceGate,
+            auditRetentionSoakPerformanceGate)
+    maxParallelForks = 1
+    systemProperty 'audit.performance.enabled', 'true'
+    systemProperty 'audit.performance.profile', 'full'
+    systemProperty 'audit.performance.rows',
+            providers.gradleProperty('auditPerformanceRows').orElse('1000000').get()
+    systemProperty 'audit.performance.buildId',
+            providers.gradleProperty('auditBuildId').orElse('local-unassigned').get()
+}
+
+tasks.register('auditPerformanceGate') {
+    group = 'verification'
+    description = 'CI-safe synthetic Audit smoke plus production-path outbox/IAM NFR acceptance.'
+    dependsOn(auditPerformanceSmokeGate, auditOutboxPerformanceGate)
+}
+
+def auditSecurityContractGate = orchestrationTestGate(
+        'auditSecurityContractGate',
+        'Runs Audit query, cursor, scope, recent-auth, rollout configuration and API security contracts.',
+        [
+                'com.svedentsov.qa.audit.api.*',
+                'com.svedentsov.qa.audit.query.*',
+                'com.svedentsov.qa.audit.security.*',
+                'com.svedentsov.qa.audit.config.*',
+                'com.svedentsov.qa.audit.application.AuditQueryServiceTest',
+                'com.svedentsov.qa.audit.application.AuditQueryServiceExtendedTest',
+                'com.svedentsov.qa.audit.application.AuditSensitiveViewServiceTest',
+                'com.svedentsov.qa.audit.application.AuditSourceHealthServiceTest',
+                'com.svedentsov.qa.audit.application.AuditTelemetryTest',
+                'com.svedentsov.qa.audit.application.AuditTrustedContextResolverTest',
+                'com.svedentsov.qa.shared.security.ProductionSecurityStartupValidatorTest'
+        ])
+auditSecurityContractGate.configure {
+    filter {
+        excludeTestsMatching 'com.svedentsov.qa.audit.api.AuditFullStackHttpPostgresTest'
+    }
+}
+
+def auditFullStackHttpGate = orchestrationTestGate(
+        'auditFullStackHttpGate',
+        'Runs real Reactor Netty HTTP, session/CSRF and dedicated-role PostgreSQL Audit acceptance.',
+        ['com.svedentsov.qa.audit.api.AuditFullStackHttpPostgresTest'])
+auditFullStackHttpGate.configure {
+    dependsOn(tasks.named('dockerAvailabilityGate'), tasks.named('agentRuntimeMigrationGate'))
+    maxParallelForks = 1
+}
+
+def auditBrowserGeneratedResources = layout.buildDirectory.dir('generated-audit-browser-resources')
+
+tasks.register('installAuditJavaPlaywrightChromium', JavaExec) {
+    group = 'verification'
+    description = 'Installs the Chromium revision required by Java Playwright Audit acceptance.'
+    classpath = configurations.runtimeClasspath
+    mainClass.set('com.microsoft.playwright.CLI')
+    args('install', 'chromium')
+}
+
+def prepareAuditBrowserAssets = tasks.register('prepareAuditBrowserAssets', Sync) {
+    group = 'verification'
+    description = 'Builds an isolated production Vite bundle classpath root for real Audit browser acceptance.'
+    dependsOn(tasks.named('npm_run_build'))
+    from(file('src/main/resources/static/assets')) {
+        into('static/assets')
+    }
+    into(auditBrowserGeneratedResources)
+}
+
+def auditBrowserFullStackGate = orchestrationTestGate(
+        'auditBrowserFullStackGate',
+        'Runs Chromium -> Reactor Netty/session/CSRF -> PostgreSQL Audit and encrypted export acceptance.',
+        ['com.svedentsov.qa.audit.browser.AuditBrowserFullStackPostgresTest'])
+auditBrowserFullStackGate.configure {
+    dependsOn(
+            tasks.named('dockerAvailabilityGate'),
+            tasks.named('agentRuntimeMigrationGate'),
+            tasks.named('processResources'),
+            prepareAuditBrowserAssets)
+    classpath = files(auditBrowserGeneratedResources) + classpath
+    maxParallelForks = 1
+}
+
+tasks.register('auditExportGate') {
+    group = 'verification'
+    description = 'Conditional export gate; the feature flag must remain OFF until this task and load review pass.'
+    dependsOn(auditExportContractGate, auditPersistenceGate, auditExportPerformanceGate,
+            auditBrowserFullStackGate)
+}
+
+tasks.register('auditSecurityGate') {
+    group = 'verification'
+    description = 'G4 technical aggregate for Audit API and server-side security controls.'
+    dependsOn(auditSecurityContractGate, auditFullStackHttpGate, auditBrowserFullStackGate,
+            auditPersistenceGate)
+}
+
+tasks.register('auditFrontendBrowserGate', npmTaskType) {
+    group = 'verification'
+    description = 'Runs focused Audit Playwright acceptance and accessibility journeys.'
+    dependsOn(tasks.named('npmInstall'), tasks.named('agentRuntimeFrontendTypecheckGate'))
+    // Keep the focused Audit run below the Windows socket-buffer exhaustion boundary.
+    args = ['run', 'e2e', '--', 'e2e/audit.spec.ts', '--workers=2']
+    outputs.upToDateWhen { false }
+}
+
+tasks.register('auditFrontendGate') {
+    group = 'verification'
+    description = 'G5 Audit frontend aggregate: typecheck, all Vitest contracts, focused browser journey and build.'
+    dependsOn(
+            tasks.named('agentRuntimeFrontendTypecheckGate'),
+            tasks.named('agentRuntimeFrontendContractGate'),
+            tasks.named('auditFrontendBrowserGate'),
+            auditBrowserFullStackGate,
+            tasks.named('npm_run_build'))
+}
+
+def auditOperationsContractGate = orchestrationTestGate(
+        'auditOperationsContractGate',
+        'Runs aggregate observability, replay, reconciliation, retention and release-safety contracts.',
+        [
+                'com.svedentsov.qa.audit.application.AuditOperations*Test',
+                'com.svedentsov.qa.audit.application.AuditOutbox*Test',
+                'com.svedentsov.qa.audit.application.AuditReconciliation*Test',
+                'com.svedentsov.qa.audit.application.AuditRetention*Test',
+                'com.svedentsov.qa.audit.application.AuditSourceHealthServiceTest',
+                 'com.svedentsov.qa.audit.config.AuditRolloutSafetyValidatorTest'
+         ])
+
+def auditPrometheusAlertRulesGate = orchestrationTestGate(
+        'auditPrometheusAlertRulesGate',
+        'Runs pinned official promtool syntax and 18/18 local firing/recovery semantics for Audit alerts.',
+        [
+                'com.svedentsov.qa.audit.observability.AuditPrometheusAlertRulesContractTest',
+                'com.svedentsov.qa.audit.observability.AuditPrometheusAlertRulesContainerTest'
+        ])
+auditPrometheusAlertRulesGate.configure {
+    dependsOn(tasks.named('dockerAvailabilityGate'))
+    maxParallelForks = 1
+    systemProperty 'audit.prometheus.alert.rules.enabled', 'true'
+    systemProperty 'audit.prometheus.alert.rules.buildId',
+            providers.gradleProperty('auditBuildId').orElse('local-unassigned').get()
+}
+
+def auditOperatorEvidenceContractGate = tasks.register('auditOperatorEvidenceContractGate', Exec) {
+    group = 'verification'
+    description = 'Runs fail-closed PowerShell contracts for Audit volume, target UI journeys, accessibility review, shadow-readiness, backfill and rollback evidence.'
+    workingDir(rootDir)
+    outputs.upToDateWhen { false }
+    doFirst {
+        boolean windows = System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('windows')
+        String script = file('scripts/audit/Test-AuditOperatorEvidenceContracts.ps1').absolutePath
+        commandLine(windows
+                ? ['powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script]
+                : ['pwsh', '-NoProfile', '-File', script])
+    }
+}
+
+tasks.register('auditOperationsGate') {
+    group = 'verification'
+    description = 'G6 technical aggregate for synthetic performance, retention, resilience and operations assets.'
+    dependsOn(
+            auditOperationsContractGate,
+            auditOperatorEvidenceContractGate,
+            auditPrometheusAlertRulesGate,
+            auditPersistenceGate,
+            auditPerformanceFullGate)
+}
+
+def auditReleaseEvidenceGate = orchestrationTestGate(
+        'auditReleaseEvidenceGate',
+        'Validates external G7 approvals, rollback evidence and completed 24-72h observation.',
+        ['com.svedentsov.qa.audit.release.AuditReleaseEvidenceTest'])
+def auditReleaseExpectedCommit = providers.gradleProperty('auditReleaseExpectedCommit')
+        .orElse(providers.environmentVariable('AUDIT_RELEASE_COMMIT_ID'))
+def auditReleaseExpectedBuildId = providers.gradleProperty('auditReleaseExpectedBuildId')
+        .orElse(providers.environmentVariable('AUDIT_RELEASE_BUILD_ID'))
+auditReleaseEvidenceGate.configure {
+    doFirst {
+        if (!providers.gradleProperty('auditReleaseEvidence').isPresent()) {
+            throw new GradleException(
+                    'auditReleaseGate requires -PauditReleaseEvidence=<completed evidence JSON>; '
+                            + 'the repository template is intentionally PENDING.'
+            )
+        }
+        if (!auditReleaseExpectedCommit.isPresent()
+                || auditReleaseExpectedCommit.get().trim().isEmpty()) {
+            throw new GradleException(
+                    'auditReleaseGate requires -PauditReleaseExpectedCommit=<trusted CI commit> '
+                            + 'or AUDIT_RELEASE_COMMIT_ID.'
+            )
+        }
+        if (!auditReleaseExpectedBuildId.isPresent()
+                || auditReleaseExpectedBuildId.get().trim().isEmpty()) {
+            throw new GradleException(
+                    'auditReleaseGate requires -PauditReleaseExpectedBuildId=<immutable CI build ID> '
+                            + 'or AUDIT_RELEASE_BUILD_ID.'
+            )
+        }
+    }
+    systemProperty 'audit.release.evidence.enabled', 'true'
+    systemProperty 'audit.release.evidence.path',
+            providers.gradleProperty('auditReleaseEvidence').orElse('').get()
+    systemProperty 'audit.release.expected.commit', auditReleaseExpectedCommit.orElse('').get()
+    systemProperty 'audit.release.expected.build-id', auditReleaseExpectedBuildId.orElse('').get()
+}
+
+tasks.register('auditTechnicalReleaseGate') {
+    group = 'verification'
+    description = 'Automatable Audit G1-G6 aggregate; does not claim external approval or production observation.'
+    dependsOn(
+            tasks.named('auditFoundationGate'),
+            'auditProducerGate',
+            tasks.named('auditSecurityGate'),
+            tasks.named('auditFrontendGate'),
+            tasks.named('auditOperationsGate'))
+}
+
+tasks.register('auditReleaseGate') {
+    group = 'verification'
+    description = 'Fail-closed G7 aggregate requiring technical gates plus real external evidence.'
+    dependsOn(tasks.named('auditTechnicalReleaseGate'), auditReleaseEvidenceGate)
+}
+
+tasks.register('orchestrationFrontendGate') {
+    group = 'verification'
+    description = 'Runs frontend typecheck, all component tests, browser acceptance tests and production asset build.'
+    dependsOn(
+            tasks.named('verifyAssistantContractGeneration'),
+            tasks.named('agentRuntimeFrontendTypecheckGate'),
+            tasks.named('agentRuntimeFrontendContractGate'),
+            tasks.named('orchestrationFrontendBrowserGate'),
+            tasks.named('npm_run_build'))
+}
+
+tasks.register('orchestrationCiGate') {
+    group = 'verification'
+    description = 'Fail-closed aggregate gate for backend, architecture, persistence, security, resilience, replay and frontend.'
+    dependsOn(
+            tasks.named('orchestrationDependencyIntegrityGate'),
+            tasks.named('orchestrationFastGate'),
+            orchestrationArchitectureGate,
+            orchestrationPersistenceGate,
+            orchestrationSecurityGate,
+            orchestrationResilienceGate,
+            orchestrationDurabilityGate,
+            orchestrationReplayGate,
+            tasks.named('orchestrationFrontendGate'))
+}

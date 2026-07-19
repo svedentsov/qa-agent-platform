@@ -34,6 +34,10 @@ public class AgentRuntimeTrajectory {
     private Json traceJson;
     private Json replayFixtureJson;
     private Json evalSummaryJson;
+    private String executionProvenance;
+    private String integrityStatus;
+    private String integrityHash;
+    private Boolean excludedFromLearning;
     private Instant createdAt;
 
     public UUID getId() {
@@ -154,6 +158,38 @@ public class AgentRuntimeTrajectory {
 
     public void setEvalSummaryJson(Json evalSummaryJson) {
         this.evalSummaryJson = evalSummaryJson;
+    }
+
+    public String getExecutionProvenance() {
+        return executionProvenance;
+    }
+
+    public void setExecutionProvenance(String executionProvenance) {
+        this.executionProvenance = executionProvenance;
+    }
+
+    public String getIntegrityStatus() {
+        return integrityStatus;
+    }
+
+    public void setIntegrityStatus(String integrityStatus) {
+        this.integrityStatus = integrityStatus;
+    }
+
+    public String getIntegrityHash() {
+        return integrityHash;
+    }
+
+    public void setIntegrityHash(String integrityHash) {
+        this.integrityHash = integrityHash;
+    }
+
+    public Boolean getExcludedFromLearning() {
+        return excludedFromLearning;
+    }
+
+    public void setExcludedFromLearning(Boolean excludedFromLearning) {
+        this.excludedFromLearning = excludedFromLearning;
     }
 
     public Instant getCreatedAt() {

@@ -12,6 +12,7 @@ import io.github.resilience4j.timelimiter.TimeLimiter;
 import io.github.resilience4j.timelimiter.TimeLimiterRegistry;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
+import org.springframework.ai.ollama.api.OllamaChatOptions;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -40,20 +41,37 @@ public class ResilientLlmExecutor {
     }
 
     public <T> Mono<T> execute(Supplier<Mono<T>> monoSupplier) {
+        return execute(monoSupplier, null);
+    }
+
+    public <T> Mono<T> execute(Supplier<Mono<T>> monoSupplier, OllamaChatOptions effectiveOptions) {
         return metricService.recordTimer("llm.requests", () ->
-                Mono.defer(monoSupplier)
-                        .transformDeferred(RetryOperator.of(retry))
-                        .transformDeferred(TimeLimiterOperator.of(timeLimiter))
-                        .transformDeferred(CircuitBreakerOperator.of(circuitBreaker))
+                standardMono(monoSupplier)
         );
     }
 
     public <T> Flux<T> executeStream(Supplier<Flux<T>> fluxSupplier) {
+        return executeStream(fluxSupplier, null);
+    }
+
+    public <T> Flux<T> executeStream(Supplier<Flux<T>> fluxSupplier, OllamaChatOptions effectiveOptions) {
         return metricService.recordTimerFlux("llm.requests.stream", () ->
-                Flux.defer(fluxSupplier)
-                        .transformDeferred(RetryOperator.of(retry))
-                        .transformDeferred(TimeLimiterOperator.of(timeLimiter))
-                        .transformDeferred(CircuitBreakerOperator.of(circuitBreaker))
+                standardFlux(fluxSupplier)
         );
     }
+
+    private <T> Mono<T> standardMono(Supplier<Mono<T>> supplier) {
+        return Mono.defer(supplier)
+                .transformDeferred(RetryOperator.of(retry))
+                .transformDeferred(TimeLimiterOperator.of(timeLimiter))
+                .transformDeferred(CircuitBreakerOperator.of(circuitBreaker));
+    }
+
+    private <T> Flux<T> standardFlux(Supplier<Flux<T>> supplier) {
+        return Flux.defer(supplier)
+                .transformDeferred(RetryOperator.of(retry))
+                .transformDeferred(TimeLimiterOperator.of(timeLimiter))
+                .transformDeferred(CircuitBreakerOperator.of(circuitBreaker));
+    }
+
 }

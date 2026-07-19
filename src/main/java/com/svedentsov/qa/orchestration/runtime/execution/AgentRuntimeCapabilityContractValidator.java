@@ -8,7 +8,12 @@ import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecision;
 
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapability;
 import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityCatalog;
+import com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityInputSchema;
+import com.svedentsov.qa.agent.orchestration.security.WorkflowSecurityContext;
+import com.svedentsov.qa.orchestration.runtime.decision.AgentRuntimeDecisionArgumentsSnapshot;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Optional;
 
@@ -32,11 +37,32 @@ final class AgentRuntimeCapabilityContractValidator {
         if (decision == null || decision.target() == null || state == null || state.catalog() == null) {
             return Optional.empty();
         }
+        List<String> reservedKeys = WorkflowSecurityContext.reservedKeys(
+                AgentRuntimeDecisionArgumentsSnapshot.from(decision).values()
+        );
+        if (!reservedKeys.isEmpty()) {
+            return Optional.of(new AgentRuntimeObservation(
+                    decision.type().name(),
+                    AgentRuntimeObservation.Status.FAILURE,
+                    "Capability arguments contain reserved security fields: " + String.join(", ", reservedKeys) + ".",
+                    Map.of(
+                            "failureCode", "RESERVED_SECURITY_ARGUMENT",
+                            "reservedKeys", reservedKeys,
+                            "target", decision.target()
+                    )
+            ));
+        }
         Optional<AgentCapability> capability = capability(state.catalog(), decision.target());
         if (capability.isEmpty()) {
             return Optional.empty();
         }
-        AgentCapabilityContractRequirements requirements = AgentCapabilityContractRequirements.from(capability.get());
+        if (capability.get().availability() == null || !capability.get().availability().isAvailable()) {
+            return Optional.empty();
+        }
+        AgentCapabilityInputSchema inputSchema = AgentCapabilityInputSchema.from(capability.get());
+        AgentCapabilityContractRequirements requirements = new AgentCapabilityContractRequirements(
+                inputSchema.requiredFields()
+        );
         if (requirements.isEmpty()) {
             return Optional.empty();
         }
@@ -45,6 +71,13 @@ final class AgentRuntimeCapabilityContractValidator {
         if (missingFields.isEmpty()) {
             return Optional.empty();
         }
+        Map<String, Object> details = new LinkedHashMap<>(AgentCapabilityContractValidationDetails.from(
+                decision,
+                capability.get(),
+                requirements.requiredFields(),
+                missingFields
+        ).toMap());
+        details.put("capabilitySchema", inputSchema.traceSummary());
         return Optional.of(new AgentRuntimeObservation(
                 decision.type().name(),
                 AgentRuntimeObservation.Status.FAILURE,
@@ -52,12 +85,7 @@ final class AgentRuntimeCapabilityContractValidator {
                         + " нужно указать обязательные поля: "
                         + String.join(", ", missingFields)
                         + ".",
-                AgentCapabilityContractValidationDetails.from(
-                        decision,
-                        capability.get(),
-                        requirements.requiredFields(),
-                        missingFields
-                ).toMap()
+                details
         ));
     }
 

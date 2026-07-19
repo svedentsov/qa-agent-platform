@@ -10,9 +10,9 @@ import java.util.Map;
  * уже готовую дочернюю траекторию и отдельную запись возврата результата.</p>
  */
 record AgentBackgroundChildResultReentryTraceEvent(
-        String event,
-        String message,
-        Map<String, Object> details
+    String event,
+    String message,
+    Map<String, Object> details
 ) {
 
     AgentBackgroundChildResultReentryTraceEvent {

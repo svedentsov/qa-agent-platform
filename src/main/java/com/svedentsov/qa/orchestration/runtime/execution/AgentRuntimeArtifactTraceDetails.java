@@ -57,6 +57,11 @@ public record AgentRuntimeArtifactTraceDetails(
         details.put("artifactPreviewTruncated", artifact.preview().length() < artifact.originalLength());
         details.put("artifactPreviewRedacted", true);
         details.put("artifactRawContentInTrace", false);
+        details.put("artifactDurable", artifact.verificationStatus() == com.svedentsov.qa.orchestration.runtime.AgentRuntimeArtifactResolutionStatus.RESOLVED);
+        details.put("artifactVerificationStatus", artifact.verificationStatus().name());
+        details.put("artifactSchemaVersion", artifact.schemaVersion());
+        details.put("artifactMediaType", artifact.mediaType());
+        details.put("artifactExpiresAt", artifact.expiresAt().toString());
         details.put("aggregateOutputBudgetApplied", true);
         details.put("aggregateOutputBudgetChars", aggregateOutputBudgetChars);
         details.put("aggregateOutputCharsBefore", aggregateOutputCharsBefore);

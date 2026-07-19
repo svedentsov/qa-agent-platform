@@ -1,1 +1,12 @@
+buildscript {
+    repositories {
+        gradlePluginPortal()
+    }
+    dependencies {
+        classpath 'info.solidsoft.gradle.pitest:gradle-pitest-plugin:1.19.0'
+    }
+}
+
+apply from: file('gradle/qa-platform-bootstrap.settings.gradle')
+
 rootProject.name = 'qa-agent-platform'

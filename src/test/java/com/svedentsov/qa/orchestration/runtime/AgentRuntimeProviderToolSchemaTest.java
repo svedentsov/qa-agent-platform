@@ -47,8 +47,16 @@ class AgentRuntimeProviderToolSchemaTest {
         Map<String, Object> callAgentTarget = targetSchema(toolByName(definitions, "CALL_AGENT"));
         Map<String, Object> pipelineTarget = targetSchema(toolByName(definitions, "CALL_PIPELINE"));
         Map<String, Object> skillTarget = targetSchema(toolByName(definitions, "SKILL_VIEW"));
+        Map<String, Object> sourceSearch = toolByName(definitions, "source_search");
 
-        assertThat(required(finalAnswer)).containsExactly("answer");
+        assertThat(required(finalAnswer)).containsExactly("answer", "usedEvidenceIds");
+        Map<String, Object> evidenceIds = propertySchema(finalAnswer, "usedEvidenceIds");
+        assertThat(evidenceIds)
+                .containsEntry("type", "array")
+                .containsEntry("uniqueItems", true);
+        assertThat((Map<String, Object>) evidenceIds.get("items"))
+                .containsEntry("type", "string")
+                .containsEntry("format", "uuid");
         assertThat((List<String>) callAgentTarget.get("enum"))
                 .containsExactly("root-cause-analyzer")
                 .doesNotContain("jira-ticket-creator");
@@ -58,6 +66,13 @@ class AgentRuntimeProviderToolSchemaTest {
                 .containsExactly("release-readiness-pipeline");
         assertThat((List<String>) skillTarget.get("enum"))
                 .containsExactly("skill:api-e2e");
+        assertThat(required(sourceSearch))
+                .containsExactly("query", "limit", "maxBytes", "maxTokens");
+        assertThat((Map<String, Object>) sourceSearch.get("parameters"))
+                .containsEntry("additionalProperties", false);
+        assertThat(propertySchema(sourceSearch, "versionId"))
+                .containsEntry("type", "string")
+                .containsEntry("format", "uuid");
     }
 
     @Test
@@ -166,6 +181,13 @@ class AgentRuntimeProviderToolSchemaTest {
     private List<String> required(Map<String, Object> tool) {
         Map<String, Object> parameters = (Map<String, Object>) tool.get("parameters");
         return (List<String>) parameters.get("required");
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> propertySchema(Map<String, Object> tool, String property) {
+        Map<String, Object> parameters = (Map<String, Object>) tool.get("parameters");
+        Map<String, Object> properties = (Map<String, Object>) parameters.get("properties");
+        return (Map<String, Object>) properties.get(property);
     }
 
     private Map<String, Object> toolByName(List<Map<String, Object>> tools, String name) {

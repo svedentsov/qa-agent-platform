@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
@@ -111,5 +112,34 @@ class RagAgentOpsRuntimeRecorderTest {
         assertTrue(signalCodes.contains("retrieved_document_count"));
         assertTrue(signalCodes.contains("reranked_document_count"));
         assertTrue(signalCodes.contains("answer_latency_ms"));
+    }
+
+    @Test
+    void shouldPropagateRuntimePersistenceFailure() {
+        UUID runId = UUID.randomUUID();
+        IllegalStateException failure = new IllegalStateException("runtime persistence failed");
+        RagAnswer answer = new RagAnswer(
+                "A grounded answer that is long enough to be evaluated as a claim.",
+                List.of(),
+                List.of(),
+                "prompt",
+                null,
+                null,
+                32,
+                100L,
+                "test-model"
+        );
+        when(runtimePersistenceService.recordRuntime(any(), any())).thenReturn(Mono.error(failure));
+
+        StepVerifier.create(recorder.recordCompletedRun(RagAgentOpsRuntimeRecorder.RagRuntimeCommand.builder()
+                        .runId(runId)
+                        .agentName("rag")
+                        .query("query")
+                        .answer(answer)
+                        .retrievedDocuments(List.of())
+                        .rerankedDocuments(List.of())
+                        .build()))
+                .expectErrorSatisfies(error -> assertSame(failure, error))
+                .verify();
     }
 }

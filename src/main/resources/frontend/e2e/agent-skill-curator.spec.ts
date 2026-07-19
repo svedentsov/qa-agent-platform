@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page, TestInfo } from '@playwright/test';
+import { installAuthenticatedSessionMock } from './fixtures/auth-session-mock';
 
 const jsonHeaders = {
   'content-type': 'application/json; charset=utf-8',
@@ -119,6 +120,7 @@ async function installCuratorMocks(page: Page) {
     }
     await route.fulfill({ status: 200, headers: jsonHeaders, body: JSON.stringify({}) });
   });
+  await installAuthenticatedSessionMock(page);
 }
 
 test.describe('Agent Skill Curator UI', () => {

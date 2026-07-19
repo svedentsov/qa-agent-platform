@@ -164,7 +164,7 @@ describe('ProjectSidebar', () => {
 
     await user.click(actionButton);
 
-    expect(screen.getByRole('button', { name: 'Open' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'Open' })).toBeTruthy();
     expect(onSelect).not.toHaveBeenCalled();
   });
 

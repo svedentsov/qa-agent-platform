@@ -3,6 +3,7 @@ package com.svedentsov.qa.orchestration.runtime.approval;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeImmutableMaps;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeRedactor;
 import com.svedentsov.qa.orchestration.runtime.AgentRuntimeState;
+import com.svedentsov.qa.orchestration.runtime.AgentTurnContextBuilder;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -44,7 +45,9 @@ final record AgentRuntimeApprovalRuntimeContext(Map<String, Object> values) {
             AGENT_TASK_BOARD_ID,
             AGENT_TASK_TRACE_ID,
             AGENT_TASK_ASSIGNED_AGENT,
-            AGENT_TASK_CAPABILITY_PROFILE
+            AGENT_TASK_CAPABILITY_PROFILE,
+            AgentTurnContextBuilder.RUNTIME_MODE_ID_KEY,
+            AgentTurnContextBuilder.RUNTIME_MODE_FINGERPRINT_KEY
     );
 
     AgentRuntimeApprovalRuntimeContext {
@@ -61,6 +64,11 @@ final record AgentRuntimeApprovalRuntimeContext(Map<String, Object> values) {
             if (value != null) {
                 context.put(key, value);
             }
+        }
+        AgentRuntimeApprovalExecutionPrincipal executionPrincipal =
+                AgentRuntimeApprovalExecutionPrincipal.from(state);
+        if (executionPrincipal.present()) {
+            context.put(AgentRuntimeApprovalExecutionPrincipal.CONTEXT_KEY, executionPrincipal.toMap());
         }
         return new AgentRuntimeApprovalRuntimeContext(context);
     }

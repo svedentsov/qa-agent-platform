@@ -133,8 +133,8 @@ class AgentRuntimeModeRegistryTest {
         assertThat(custom.capabilities().allowWriteScopes()).isFalse();
         assertThat(custom.capabilities().allowedTypes())
                 .containsExactlyInAnyOrder(
-                        com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityType.RUNTIME_ACTION,
-                        com.svedentsov.qa.orchestration.runtime.capability.AgentCapabilityType.RAG
+                        "RUNTIME_ACTION",
+                        "RAG"
                 );
         assertThat(custom.metadata())
                 .containsEntry("customMode", true)
@@ -159,5 +159,186 @@ class AgentRuntimeModeRegistryTest {
         assertThatThrownBy(() -> new AgentRuntimeModeRegistry(properties, new DefaultResourceLoader()))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("allowWriteScopes");
+    }
+
+    @Test
+    void rejectsEveryMalformedCustomModeShapeAndReservedIdentity() throws Exception {
+        invalidYaml("scalar-modes.yml", "modes: invalid", "list");
+        invalidYaml("scalar-item.yml", "modes:\n  - invalid", "YAML object");
+        invalidYaml("missing-id.yml", "modes:\n  - basedOn: CHAT_READONLY", "id");
+        invalidYaml("built-in-id.yml", """
+                modes:
+                  - id: CHAT_READONLY
+                    basedOn: CHAT_READONLY
+                """, "CHAT_READONLY");
+        Path reserved = tempDir.resolve("reserved-id.yml");
+        Files.writeString(reserved, """
+                modes:
+                  - id: POST_RUN_REVIEWER
+                    basedOn: CHAT_READONLY
+                """);
+        AgentWorkflowProperties reservedProperties = customProperties(reserved);
+        assertThatThrownBy(() -> AgentRuntimeModeCustomConfigLoader.load(
+                reservedProperties, new DefaultResourceLoader(), java.util.Map.of(
+                        AgentRuntimeModeRegistry.CHAT_READONLY,
+                        registry.required(AgentRuntimeModeRegistry.CHAT_READONLY))))
+                .hasMessageContaining("reserved id");
+        invalidYaml("unknown-base.yml", """
+                modes:
+                  - id: custom_unknown
+                    basedOn: DOES_NOT_EXIST
+                """, "basedOn");
+        invalidYaml("duplicate-id.yml", """
+                modes:
+                  - id: custom_duplicate
+                    basedOn: CHAT_READONLY
+                  - id: custom_duplicate
+                    basedOn: CHAT_READONLY
+                """, "CUSTOM_DUPLICATE");
+    }
+
+    @Test
+    void rejectsEveryUnapprovedCompatibilityDecisionAndCapabilityExpansion() throws Exception {
+        invalidYaml("reserved-profile.yml", """
+                modes:
+                  - id: custom_worker
+                    basedOn: CHAT_READONLY
+                    compatibilityProfile: TASK_WORKER
+                """, "reserved compatibilityProfile");
+        invalidYaml("admin-profile.yml", """
+                modes:
+                  - id: custom_admin
+                    basedOn: CHAT_READONLY
+                    compatibilityProfile: ADMIN
+                """, "ADMIN");
+        invalidYaml("changed-profile.yml", """
+                modes:
+                  - id: custom_agent
+                    basedOn: CHAT_READONLY
+                    compatibilityProfile: AGENT
+                """, "compatibilityProfile");
+        invalidYaml("readonly-expansion.yml", """
+                modes:
+                  - id: custom_mutable
+                    basedOn: CHAT_READONLY
+                    readOnlyByDefault: false
+                """, "readOnlyByDefault");
+        invalidYaml("decision-expansion.yml", """
+                modes:
+                  - id: custom_decision
+                    basedOn: CHAT_READONLY
+                    allowedDecisions: [FINAL_ANSWER, CALL_AGENT]
+                """, "allowed decisions");
+        invalidYaml("capability-expansion.yml", """
+                modes:
+                  - id: custom_capability
+                    basedOn: ARCHITECT_PLAN
+                    capabilities:
+                      allowedTypes: [RUNTIME_ACTION, UNKNOWN_TYPE]
+                """, "allowedTypes");
+        invalidYaml("permission-expansion.yml", """
+                modes:
+                  - id: custom_pipeline
+                    basedOn: CHAT_READONLY
+                    capabilities:
+                      allowPipelines: true
+                """, "allowPipelines");
+        invalidYaml("bad-enum.yml", """
+                modes:
+                  - id: custom_enum
+                    basedOn: CHAT_READONLY
+                    allowedDecisions: [NOT_A_DECISION]
+                """, "AgentRuntimeDecisionType");
+        invalidYaml("bad-capability-map.yml", """
+                modes:
+                  - id: custom_bad_map
+                    basedOn: CHAT_READONLY
+                    capabilities: invalid
+                """, "YAML object");
+    }
+
+    @Test
+    void explicitExpansionFlagLoadsMapFormAliasesApprovalAndCommaSets() throws Exception {
+        Path yaml = tempDir.resolve("expanded-runtime-modes.yml");
+        Files.writeString(yaml, """
+                modes:
+                  CUSTOM_EXPANDED:
+                    extends: CHAT_READONLY
+                    displayName: Expanded custom
+                    compatibilityProfile: ADMIN
+                    readOnly: false
+                    allowedDecisionTypes: FINAL_ANSWER,CALL_AGENT
+                    deniedDecisionTypes: CONTROLLED_STOP
+                    capabilities:
+                      allowedTypes: RUNTIME_ACTION,RAG
+                      allowedLevels: L2,L3
+                      allowedCategories: qa,security
+                      allowedTags: safe,reviewed
+                      deniedTags: dangerous
+                      deniedNames: destructive-agent
+                      allowCustomAgents: true
+                      allowPipelines: true
+                      allowExternalIntegrations: true
+                      allowWriteScopes: true
+                      allowAdminRisk: true
+                    approval:
+                      requireApprovalForAnySideEffect: true
+                      requireApprovalForExternalIntegration: true
+                      requireApprovalForWriteScope: true
+                      requireApprovalForHighRisk: true
+                      allowApprovalBypassOnResume: true
+                    metadata:
+                      owner: qa-platform
+                """);
+        AgentWorkflowProperties properties = customProperties(yaml);
+        properties.setRuntimeModesCustomConfigAllowScopeExpansion(true);
+
+        AgentRuntimeModeSpec custom = new AgentRuntimeModeRegistry(
+                properties, new DefaultResourceLoader()).required("custom_expanded");
+
+        assertThat(custom.compatibilityProfile()).isEqualTo(CapabilityProfile.ADMIN);
+        assertThat(custom.persona().readOnlyByDefault()).isFalse();
+        assertThat(custom.decisions().allowedDecisionTypes())
+                .contains(AgentRuntimeDecisionType.CALL_AGENT);
+        assertThat(custom.decisions().deniedDecisionTypes())
+                .contains(AgentRuntimeDecisionType.CONTROLLED_STOP);
+        assertThat(custom.capabilities().allowCustomAgents()).isTrue();
+        assertThat(custom.capabilities().allowPipelines()).isTrue();
+        assertThat(custom.capabilities().allowExternalIntegrations()).isTrue();
+        assertThat(custom.capabilities().allowWriteScopes()).isTrue();
+        assertThat(custom.capabilities().allowAdminRisk()).isTrue();
+        assertThat(custom.metadata()).containsEntry("owner", "qa-platform")
+                .containsEntry("customMode", true);
+    }
+
+    @Test
+    void disabledBlankAndMissingCustomConfigBehaveDeterministically() {
+        assertThat(AgentRuntimeModeCustomConfigLoader.load(null, null, java.util.Map.of()))
+                .isEmpty();
+        AgentWorkflowProperties blank = new AgentWorkflowProperties();
+        blank.setRuntimeModesCustomConfigEnabled(true);
+        blank.setRuntimeModesConfigLocation(" ");
+        assertThat(AgentRuntimeModeCustomConfigLoader.load(blank, null, java.util.Map.of()))
+                .isEmpty();
+        AgentWorkflowProperties missing = new AgentWorkflowProperties();
+        missing.setRuntimeModesCustomConfigEnabled(true);
+        missing.setRuntimeModesConfigLocation("file:/definitely/missing/runtime-modes.yml");
+        assertThatThrownBy(() -> new AgentRuntimeModeRegistry(missing, new DefaultResourceLoader()))
+                .hasMessageContaining("runtime-modes.yml");
+    }
+
+    private void invalidYaml(String file, String yaml, String message) throws Exception {
+        Path path = tempDir.resolve(file);
+        Files.writeString(path, yaml);
+        AgentWorkflowProperties properties = customProperties(path);
+        assertThatThrownBy(() -> new AgentRuntimeModeRegistry(properties,
+                new DefaultResourceLoader())).isInstanceOf(IllegalStateException.class);
+    }
+
+    private AgentWorkflowProperties customProperties(Path yaml) {
+        AgentWorkflowProperties properties = new AgentWorkflowProperties();
+        properties.setRuntimeModesCustomConfigEnabled(true);
+        properties.setRuntimeModesConfigLocation(yaml.toUri().toString());
+        return properties;
     }
 }

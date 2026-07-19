@@ -19,4 +19,14 @@ class FastRagSourceScopeExtractorTest {
                 "In source \"RAG UI Beta 20260624\", what API rate limit is configured?"
         )).containsExactly("RAG UI Beta 20260624");
     }
+
+    @Test
+    void extractsUnquotedFileNameWithoutTreatingFieldIdentifiersAsSources() {
+        assertThat(FastRagSourceScopeExtractor.sourceNames(
+                "Выведи только UNIQUE_TOKEN из файла agent-mode-file-a-20260718.txt."
+        )).containsExactly("agent-mode-file-a-20260718.txt");
+        assertThat(FastRagSourceScopeExtractor.sourceNames(
+                "Выведи только UNIQUE_TOKEN из выбранного источника."
+        )).isEmpty();
+    }
 }

@@ -13,10 +13,10 @@ public record AgentRuntimeProviderUsageLedger(List<AgentRuntimeProviderUsage> en
 
     public AgentRuntimeProviderUsageLedger {
         entries = entries == null
-                ? List.of()
-                : entries.stream()
-                .filter(entry -> entry != null)
-                .toList();
+            ? List.of()
+            : entries.stream()
+            .filter(entry -> entry != null)
+            .toList();
     }
 
     public static AgentRuntimeProviderUsageLedger empty() {
@@ -25,8 +25,8 @@ public record AgentRuntimeProviderUsageLedger(List<AgentRuntimeProviderUsage> en
 
     public static AgentRuntimeProviderUsageLedger single(AgentRuntimeProviderUsage usage) {
         return usage == null
-                ? empty()
-                : new AgentRuntimeProviderUsageLedger(List.of(usage));
+            ? empty()
+            : new AgentRuntimeProviderUsageLedger(List.of(usage));
     }
 
     public boolean hasEntries() {
@@ -39,8 +39,8 @@ public record AgentRuntimeProviderUsageLedger(List<AgentRuntimeProviderUsage> en
 
     public int knownCallCount() {
         return (int) entries.stream()
-                .filter(AgentRuntimeProviderUsage::known)
-                .count();
+            .filter(AgentRuntimeProviderUsage::known)
+            .count();
     }
 
     public boolean hasKnownUsage() {
@@ -49,27 +49,27 @@ public record AgentRuntimeProviderUsageLedger(List<AgentRuntimeProviderUsage> en
 
     public long promptTokens() {
         return entries.stream()
-                .mapToLong(AgentRuntimeProviderUsage::promptTokens)
-                .sum();
+            .mapToLong(AgentRuntimeProviderUsage::promptTokens)
+            .sum();
     }
 
     public long completionTokens() {
         return entries.stream()
-                .mapToLong(AgentRuntimeProviderUsage::completionTokens)
-                .sum();
+            .mapToLong(AgentRuntimeProviderUsage::completionTokens)
+            .sum();
     }
 
     public long totalTokens() {
         return entries.stream()
-                .mapToLong(AgentRuntimeProviderUsage::totalTokens)
-                .sum();
+            .mapToLong(AgentRuntimeProviderUsage::totalTokens)
+            .sum();
     }
 
     public Map<String, Object> traceSummary(double inputCostPer1kTokens, double outputCostPer1kTokens) {
         return AgentRuntimeProviderUsageLedgerTraceDetails.from(
-                this,
-                inputCostPer1kTokens,
-                outputCostPer1kTokens
+            this,
+            inputCostPer1kTokens,
+            outputCostPer1kTokens
         ).toMap();
     }
 }

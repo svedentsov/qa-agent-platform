@@ -1,7 +1,7 @@
 package com.svedentsov.qa.skills.application;
 
-import com.svedentsov.qa.orchestration.dto.SkillInvocationDto;
-import com.svedentsov.qa.orchestration.dto.SkillInvocationFileDto;
+import com.svedentsov.qa.assistant.contract.AssistantSkillFile;
+import com.svedentsov.qa.assistant.contract.AssistantSkillInvocation;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -12,8 +12,8 @@ public class SkillPromptRenderer {
     private static final int MAX_TOTAL_CHARS = 80_000;
     private static final int MAX_FILE_CHARS = 12_000;
 
-    public String render(List<SkillInvocationDto> skills) {
-        List<SkillInvocationDto> usableSkills = usableSkills(skills);
+    public String render(List<AssistantSkillInvocation> skills) {
+        List<AssistantSkillInvocation> usableSkills = usableSkills(skills);
         if (usableSkills.isEmpty()) {
             return "No skills attached.";
         }
@@ -21,7 +21,7 @@ public class SkillPromptRenderer {
         StringBuilder builder = new StringBuilder();
         builder.append("Use these skills only when their description or SKILL.md matches the task.\n\n");
         for (int index = 0; index < usableSkills.size(); index++) {
-            SkillInvocationDto skill = usableSkills.get(index);
+            AssistantSkillInvocation skill = usableSkills.get(index);
             appendSkill(builder, skill, index);
             if (builder.length() >= MAX_TOTAL_CHARS) {
                 builder.append("\n\nAdditional skills were omitted because the skill context budget was reached.");
@@ -34,14 +34,14 @@ public class SkillPromptRenderer {
         return builder.toString();
     }
 
-    public String renderForAgentSection(List<SkillInvocationDto> skills) {
-        List<SkillInvocationDto> usableSkills = usableSkills(skills);
+    public String renderForAgentSection(List<AssistantSkillInvocation> skills) {
+        List<AssistantSkillInvocation> usableSkills = usableSkills(skills);
         if (usableSkills.isEmpty()) {
             return "";
         }
         StringBuilder builder = new StringBuilder();
         for (int index = 0; index < usableSkills.size(); index++) {
-            SkillInvocationDto skill = usableSkills.get(index);
+            AssistantSkillInvocation skill = usableSkills.get(index);
             String name = safe(skill.name()).isBlank() ? "Skill " + (index + 1) : safe(skill.name());
             builder.append("#### ").append(name).append("\n");
             appendLine(builder, "Description", skill.description());
@@ -54,7 +54,7 @@ public class SkillPromptRenderer {
             appendBudgeted(builder, safe(skill.skillMd()), MAX_TOTAL_CHARS - builder.length());
             if (!skill.filesOrEmpty().isEmpty()) {
                 builder.append("\n\nSupporting files:\n");
-                for (SkillInvocationFileDto file : skill.filesOrEmpty()) {
+                for (AssistantSkillFile file : skill.filesOrEmpty()) {
                     builder.append("- `").append(safe(file.path())).append("`\n");
                 }
             }
@@ -65,7 +65,7 @@ public class SkillPromptRenderer {
         return builder.toString();
     }
 
-    private void appendSkill(StringBuilder builder, SkillInvocationDto skill, int index) {
+    private void appendSkill(StringBuilder builder, AssistantSkillInvocation skill, int index) {
         String skillName = safe(skill.name()).isBlank() ? "Skill " + (index + 1) : safe(skill.name());
         builder.append("### Skill ").append(index + 1).append(": ").append(skillName).append("\n");
         appendLine(builder, "Description", skill.description());
@@ -77,10 +77,10 @@ public class SkillPromptRenderer {
         builder.append("\nSKILL.md:\n");
         appendBudgeted(builder, safe(skill.skillMd()), MAX_TOTAL_CHARS);
 
-        List<SkillInvocationFileDto> files = skill.filesOrEmpty();
+        List<AssistantSkillFile> files = skill.filesOrEmpty();
         if (!files.isEmpty() && builder.length() < MAX_TOTAL_CHARS) {
             builder.append("\n\n#### Supporting files\n");
-            for (SkillInvocationFileDto file : files) {
+            for (AssistantSkillFile file : files) {
                 if (builder.length() >= MAX_TOTAL_CHARS) {
                     builder.append("- Additional files omitted because the skill context budget was reached.\n");
                     break;
@@ -100,7 +100,7 @@ public class SkillPromptRenderer {
         }
     }
 
-    private List<SkillInvocationDto> usableSkills(List<SkillInvocationDto> skills) {
+    private List<AssistantSkillInvocation> usableSkills(List<AssistantSkillInvocation> skills) {
         if (skills == null || skills.isEmpty()) {
             return List.of();
         }
